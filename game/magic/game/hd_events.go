@@ -71,7 +71,7 @@ func drawEventNews(dst *ebiten.Image, event RandomEventType, message string, sta
 		y := top + 31 + 10*i
 		skin.Text(dst, line, image.Rect(129, y, 275, y+10), size, skin.Cream, a)
 	}
-	skin.Text(dst, "Click to continue", image.Rect(129, 181-top, 275, 190-top), 6, skin.Quiet, a)
+	skin.Text(dst, "Click or Esc to continue", image.Rect(129, 181-top, 275, 190-top), 6, skin.Quiet, a)
 }
 
 // In classic mode the color alone distinguishes the three conjunctions.

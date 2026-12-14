@@ -28,7 +28,7 @@ func hdInstructions(e help.HelpEntry) help.HelpEntry {
 		// Preserve the structured spell metadata and paragraph separators.
 		e.Text = strings.Replace(e.Text, "at the top of each wizard's gem", "below each known wizard's portrait", 1)
 	case "REDUCED MAP":
-		replace("displays the entire plane", "The inset shows the land around your current view. The pale frame marks the part on the main map. Click to center the view. Choose Cartographer from Info to see the whole plane.")
+		replace("displays the entire plane", "The pale frame marks your view on the main map. Drag the frame to pan or click a spot to center the view there. Point at a square on the main map to survey it. Choose Cartographer from Info to see the whole plane.")
 		replace("actual location of the unit", "The pale ring at the center of the map marks the selected unit.")
 		replace("actual location of the city", "The pale ring at the center of the map marks the selected city.")
 	case "GRAY GEM":
@@ -43,13 +43,13 @@ func hdInstructions(e help.HelpEntry) help.HelpEntry {
 	case "RELATIONS":
 		replace("portrait appears in the gem", "A rival’s card shows their attitude toward you. To open it, right-click their portrait. From worst to best the states are hate, troubled, tense, restless, unease, neutral, relaxed, calm, peaceful, friendly and harmony.")
 	case "FOOD":
-		replace("a small gray food icon", "Food is the city’s total harvest. Each farmer’s output depends on the race of the inhabitants. Net food is what remains after feeding the city. A surplus helps feed your troops. A negative balance shows a shortage. Click either amount for a breakdown.")
+		replace("a small gray food icon", "Made shows the harvest. Used shows what the citizens eat. Net is the food left in this city. Empire combines all cities and feeds the army before converting surplus food to gold. Click any amount for a breakdown.")
 	case "PRODUCTION":
 		replace("10 production", "Production goes toward the building or unit the city is working on. Output per worker depends on race. Click the total to see where the production comes from.")
 	case "GOLD":
-		replace("10 gold, while the smaller icon", "Upkeep is the cost of city buildings per turn. Net gold is the city’s income after upkeep. Rivers, coasts, marketplaces, banks and merchants’ guilds increase trade. Click either amount for a breakdown.")
+		replace("10 gold, while the smaller icon", "Made shows the city’s income. Used covers building upkeep. Net is the gold left in this city. Empire includes all cities, army wages, fame, nobles and food conversion. Click any amount for a breakdown.")
 	case "GOLD MAINTENANCE":
-		replace("gold the city is losing", "Upkeep is the total cost of operating the city’s buildings each turn. Click the amount to see the cost of each building.")
+		replace("gold the city is losing", "The Used column shows what the city pays to operate its buildings each turn. Click the amount to see the cost of each building.")
 	case "MAGICAL POWER":
 		replace("10 power, while the smaller icon", "Power is the amount the city contributes to your magical power each turn. Some races produce power naturally. Religious buildings can also provide it. Click the total for a breakdown.")
 	case "SPELL RESEARCH":
@@ -57,13 +57,13 @@ func hdInstructions(e help.HelpEntry) help.HelpEntry {
 	case "CITY VIEW":
 		replace("darkened corners", "Your city works the surrounding land except for the four corners. A ½ marks a tile shared with another city. Each city receives half its yield.")
 	case "PORTRAIT":
-		replace("on a gem corresponding", "The portrait identifies the wizard. Look beside it for the wizard’s name and special abilities.")
+		replace("on a gem corresponding", "The portrait identifies the wizard. Point to a special ability beside the portrait to see its effects.")
 	case "STATISTICS":
-		replace("personality of the wizard", "A rival’s card shows fame, attitude and any treaty with you. The symbols below show their realms of magic and how many books they own in each. The bottom of the card lists their heroes.")
+		replace("personality of the wizard", "A rival’s card shows fame, attitude and any treaty with you. The shelf shows their spellbooks by realm. The bottom of the card lists their heroes.")
 	case "SPELL RANKS":
-		replace("one book indicating one spell pick", "The symbol identifies the realm of magic. The number beside its name gives the wizard’s spellbook count in that realm.")
+		replace("one book indicating one spell pick", "Each spine represents one spellbook. The numbers below the shelf show how many books the wizard owns in each realm.")
 	case "MAP":
-		replace("units are shown as tiny dots", "The map shows explored territory. Dots mark cities and rings mark visible armies. Their colors identify the owners. Point to a tile for its terrain and coordinates. Click to center the main map there or right-click to close without moving the view.")
+		replace("units are shown as tiny dots", "The map shows explored territory. Dots mark cities and rings mark visible armies. Their colors identify the owners. Point to a tile for its terrain and coordinates. Click to center the main map there. Right-click or press Esc to close without moving the view.")
 	case "CHANGE PLANES":
 		replace("clicking on the fold", "Choose Arcanus or Myrror to view the other plane. Click a tile to center the main map there. Browsing the map never transports your units.")
 	case "ALCHEMY TOGGLE":

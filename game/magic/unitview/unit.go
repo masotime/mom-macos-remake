@@ -445,6 +445,7 @@ func makeItemPopup(uiGroup *uilib.UIElementGroup, cache *lbx.LbxCache, imageCach
     }
     if scale.HD {
         element.RightClick = element.LeftClick
+        element.Escape = element.LeftClick
     }
 
     return element

@@ -5,7 +5,40 @@ import (
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
 )
+
+func TestEscapeFromSpellInlay(t *testing.T) {
+	root := &ui.UI{}
+	root.SetElementsFromArray(nil)
+	active := true
+	spells := spellbook.Spells{Spells: []spellbook.Spell{{Name: "Web"}}}
+	root.AddElements(spellInlay(root, spells, &active, func(spellbook.Spell, int) {
+		t.Fatal("Escape embedded a spell")
+	}))
+	find := func(layer ui.UILayer, back bool) *ui.UIElement {
+		t.Helper()
+		for _, e := range root.GetHighestLayer() {
+			if e.Layer == layer && (back && e.Escape != nil || !back && e.LeftClick != nil && e.Escape == nil) {
+				return e
+			}
+		}
+		t.Fatalf("missing control at layer %d", layer)
+		return nil
+	}
+	sp := find(1, false)
+	sp.LeftClick(sp)
+	cancel := find(2, true)
+	cancel.Escape(cancel)
+	if !active || find(1, false) != sp {
+		t.Fatal("leaving the quantity prompt lost the open spell list")
+	}
+	cancel = find(1, true)
+	cancel.Escape(cancel)
+	if active || len(root.GetHighestLayer()) != 0 {
+		t.Fatal("spell list still active")
+	}
+}
 
 func TestHDChargeLabel(t *testing.T) {
 	p := Power{Name: "Spell Charges", Type: PowerTypeSpellCharges}

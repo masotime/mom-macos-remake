@@ -156,7 +156,7 @@ func drawAudience(dst *ebiten.Image, talk *Talk, enemy *playerlib.Player, rel *p
 			skin.Center(dst, s, image.Rect(20, y, 300, y+dy), min(10.5, float64(dy)*.86), skin.Cream, 1)
 		}
 		if greeting {
-			skin.Center(dst, "Click to continue", image.Rect(50, 174, 270, 190), 8, skin.Gold, 1)
+			skin.Center(dst, "Click to continue   ·   Esc to leave", image.Rect(50, 174, 270, 190), 8, skin.Gold, 1)
 		} else {
 			skin.Line(dst, 90, 181, int(140-min(140, age)), .96)
 		}

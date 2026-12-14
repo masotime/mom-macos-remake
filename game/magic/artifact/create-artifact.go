@@ -1266,7 +1266,7 @@ func ShowCreateArtifactScreen(yield coroutine.YieldFunc, cache *lbx.LbxCache, cr
         okButtons, _ = imageCache.GetImages("spellscr.lbx", 24)
         okRect = util.ImageRect(281, 180, okButtons[0])
     } else {
-        ui.AddElement(workshopButton(image.Rect(219, 175, 262, 193), "Cancel", 0, func(){
+        ui.AddElement(workshopBack(image.Rect(219, 175, 262, 193), "Cancel", 0, func(){
             quit, canceled = true, true
         }))
     }

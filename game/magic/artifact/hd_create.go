@@ -184,6 +184,12 @@ func workshopButton(box image.Rectangle, label string, layer uilib.UILayer, clic
 	}
 }
 
+func workshopBack(box image.Rectangle, label string, layer uilib.UILayer, back func()) *uilib.UIElement {
+	button := workshopButton(box, label, layer, back)
+	button.Escape = button.LeftClickRelease
+	return button
+}
+
 // Keep both popup levels on their own UI layers. Backing out of the
 // quantity prompt leaves the same list page open.
 func spellInlay(ui *uilib.UI, available spellbook.Spells, selected *bool, chosen func(spellbook.Spell, int)) []*uilib.UIElement {
@@ -223,7 +229,7 @@ func spellInlay(ui *uilib.UI, available spellbook.Spells, selected *bool, chosen
 				chosen(spell, i+1)
 			}))
 		}
-		modal = append(modal, workshopButton(image.Rect(134, 121, 186, 137), "Back", 2, back))
+		modal = append(modal, workshopBack(image.Rect(134, 121, 186, 137), "Back", 2, back))
 		ui.AddElements(modal)
 	}
 	for i := range min(perPage, len(available.Spells)) {
@@ -254,6 +260,6 @@ func spellInlay(ui *uilib.UI, available spellbook.Spells, selected *bool, chosen
 		rows = append(rows, workshopButton(image.Rect(31, 166, 92, 182), "Previous", 1, func() { page = max(0, page-1) }),
 			workshopButton(image.Rect(226, 166, 287, 182), "Next", 1, func() { page = min(pages-1, page+1) }))
 	}
-	rows = append(rows, workshopButton(image.Rect(130, 166, 190, 182), "Cancel", 1, func() { closePage(); *selected = false }))
+	rows = append(rows, workshopBack(image.Rect(130, 166, 190, 182), "Cancel", 1, func() { closePage(); *selected = false }))
 	return rows
 }

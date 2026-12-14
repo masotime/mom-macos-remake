@@ -164,7 +164,7 @@ func (game *Game) trainingBattle(yield coroutine.YieldFunc) {
 	log.Print("Training battle opened")
 	defer log.Print("Training battle closed")
 	for yield() == nil {
-		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) && fight.UI.GetHighestLayerValue() == 0 && !fight.IsSelectingSpell() {
 			break
 		}
 		if fight.Update(yield) != combat.CombatStateRunning {

@@ -59,6 +59,13 @@ func (talk *Talk) Clear() {
     talk.Elements = nil
 }
 
+// Only the explicit back or goodbye choice can be invoked by Escape.
+func (talk *Talk) addExit(text string, back func()) {
+    talk.AddItem(text, true, back)
+    exit := talk.Elements[len(talk.Elements)-1]
+    exit.Escape = exit.LeftClick
+}
+
 func (talk *Talk) AddItem(item string, available bool, action func()){
     talk.Items = append(talk.Items, TalkItem{
         Text: item,
@@ -326,7 +333,10 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
         },
     }
 
-    ui.SetElementsFromArray(nil)
+    greeting := &uilib.UIElement{Escape: func(*uilib.UIElement){
+        if !clickedOnce { quit = true }
+    }}
+    ui.SetElementsFromArray([]*uilib.UIElement{greeting})
 
     talk := Talk{
         UI: ui,
@@ -382,7 +392,7 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
 
                 talkMain()
             })
-            talk.AddItem("Forget It", true, talkMain)
+            talk.addExit("Forget It", talkMain)
         }
     }
 
@@ -406,7 +416,7 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
             }
         }
 
-        talk.AddItem("Forget It", true, talkMain)
+        talk.addExit("Forget It", talkMain)
     }
 
     talkEnterPact := func(){
@@ -452,7 +462,7 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
         })
         talk.AddItem("Declaration of War on Another Wizard", !scale.HD, func(){})
         talk.AddItem("Break Alliance With Another Wizard", !scale.HD, func(){})
-        talk.AddItem("Forget It", true, talkMain)
+        talk.addExit("Forget It", talkMain)
     }
 
     talkMain = func(){
@@ -469,7 +479,7 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
         } else {
             talk.AddItem("Exchange spells", willTrade, talkSpells)
         }
-        talk.AddItem("Good Bye", true, func(){
+        talk.addExit("Good Bye", func(){
             quit = true
         })
     }
@@ -506,7 +516,7 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
             }
         }
 
-        talk.AddItem("Forget It", true, talkTribute)
+        talk.addExit("Forget It", talkTribute)
     }
 
     talkTribute = func(){
@@ -526,7 +536,7 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
         } else {
             talk.AddItem("Spells", true, talkTributeSpells)
         }
-        talk.AddItem("Forget It", true, talkMain)
+        talk.addExit("Forget It", talkMain)
     }
 
     talk.Clear()

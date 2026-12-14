@@ -103,9 +103,12 @@ func (end *CombatEndScreen) MakeUI() *uilib.UI {
             extraText = fmt.Sprintf("You lost %v fame and %v units while fleeing", end.Fame, end.UnitsLost)
     }
 
+    closing := false
     element := &uilib.UIElement{
         Rect: image.Rect(0, 0, data.ScreenWidth, data.ScreenHeight),
         LeftClick: func(element *uilib.UIElement){
+            if closing { return }
+            closing = true
             getAlpha = ui.MakeFadeOut(fadeSpeed)
             ui.AddDelay(fadeSpeed, func(){
                 end.State = CombatEndScreenDone
@@ -114,6 +117,7 @@ func (end *CombatEndScreen) MakeUI() *uilib.UI {
     }
     ui.SetElementsFromArray([]*uilib.UIElement{element})
     if scale.HD {
+        element.Escape = element.LeftClick
         element.Draw = func(_ *uilib.UIElement, screen *ebiten.Image) {
             end.drawHDBattleEnd(screen, extraText, extraText2, getAlpha())
         }

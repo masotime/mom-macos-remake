@@ -80,7 +80,7 @@ func drawItemDetail(dst *ebiten.Image, item Artifact, a float32) {
 		skin.Icon(dst, powerImage(p), px, py, 12, a)
 		skin.Text(dst, powerDescription(p), image.Rect(px+16, py, px+width-1, py+12), 8, skin.Cream, a)
 	}
-	skin.Center(dst, "Click to return", image.Rect(x, box.Max.Y-14, right, box.Max.Y-5), 6.6, skin.Quiet, a)
+	skin.Center(dst, "Click or Esc to return", image.Rect(x, box.Max.Y-14, right, box.Max.Y-5), 6.6, skin.Quiet, a)
 }
 
 // DrawHDItem is the more compact panel inside a merchant's offer.

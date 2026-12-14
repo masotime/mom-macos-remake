@@ -2023,6 +2023,7 @@ func (combat *CombatScreen) doSelectTile(yield coroutine.YieldFunc, selecter Tea
         },
     }
 
+    cancelElement.Escape = cancelElement.LeftClickRelease
     elements = append(elements, selectElement, cancelElement)
 
     combat.UI.AddElements(elements)
@@ -2033,6 +2034,11 @@ func (combat *CombatScreen) doSelectTile(yield coroutine.YieldFunc, selecter Tea
         combat.UpdateAnimations()
 
         combat.UI.StandardUpdate()
+        // Consume cancellation here, even if a target was clicked this tick.
+        if quit {
+            yield()
+            return
+        }
         combat.ProcessInput()
         mouseX, mouseY := inputmanager.MousePosition()
         tileX, tileY := combat.ScreenToTile(float64(mouseX), float64(mouseY))
@@ -2133,6 +2139,7 @@ func (combat *CombatScreen) doSelectUnit(yield coroutine.YieldFunc, selecter Tea
         },
     }
 
+    cancelElement.Escape = cancelElement.LeftClickRelease
     elements = append(elements, selectElement, cancelElement)
 
     combat.UI.AddElements(elements)
@@ -2147,6 +2154,11 @@ func (combat *CombatScreen) doSelectUnit(yield coroutine.YieldFunc, selecter Tea
         combat.UpdateAnimations()
 
         combat.UI.StandardUpdate()
+        // Consume cancellation here, even if a target was clicked this tick.
+        if quit {
+            yield()
+            return
+        }
         combat.ProcessInput()
         mouseX, mouseY := inputmanager.MousePosition()
         tileX, tileY := combat.ScreenToTile(float64(mouseX), float64(mouseY))

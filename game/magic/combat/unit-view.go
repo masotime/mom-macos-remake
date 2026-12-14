@@ -73,6 +73,7 @@ func MakeUnitView(cache *lbx.LbxCache, ui *uilib.UI, unit *ArmyUnit) *uilib.UIEl
             Layer: layer,
             Order: 1,
             Rect: image.Rect(257, 142, 306, 159),
+            Escape: func(*uilib.UIElement) { closeCard() },
             LeftClick: func(*uilib.UIElement) { pressed = true },
             LeftClickRelease: func(*uilib.UIElement) {
                 pressed = false

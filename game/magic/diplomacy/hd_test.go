@@ -60,7 +60,8 @@ func TestOfferTargets(t *testing.T) {
 	talk.showOffer(spellbook.Spell{Name: "Web"}, spellbook.Spell{Name: "Flight"})
 	accepted := false
 	talk.AddItem("Yes", true, func() { accepted = true })
-	talk.AddItem("Forget It", true, func() {})
+	declined := false
+	talk.addExit("Forget It", func() { declined = true })
 	check()
 	if len(talk.Elements) != 4 || !talk.offer {
 		t.Fatal("missing offer")
@@ -69,6 +70,14 @@ func TestOfferTargets(t *testing.T) {
 		if card.LeftClick != nil || card.RightClick == nil {
 			t.Fatal("reading a card must be separate from accepting")
 		}
+	}
+	decline := talk.Elements[3]
+	if talk.Elements[2].Escape != nil || decline.Escape == nil {
+		t.Fatal("only declining may be mapped to Escape")
+	}
+	decline.Escape(decline)
+	if accepted || !declined {
+		t.Fatal("Escape failed to decline the trade")
 	}
 	talk.Elements[2].LeftClick(talk.Elements[2])
 	if !accepted {

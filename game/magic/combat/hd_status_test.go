@@ -2,10 +2,33 @@ package combat
 
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"slices"
 	"testing"
 )
+
+func TestHDEscapeBattleReport(t *testing.T) {
+	old := scale.HD
+	scale.HD = true
+	defer func() { scale.HD = old }()
+	for _, result := range []CombatEndScreenResult{CombatEndScreenResultWin, CombatEndScreenResultLose, CombatEndScreenResultRetreat} {
+		end := MakeCombatEndScreen(nil, result, 1, 2, 0, 0)
+		report := end.UI.GetHighestLayer()[0]
+		if report.Escape == nil {
+			t.Fatal("missing battle report keyboard action")
+		}
+		report.Escape(report)
+		report.LeftClick(report)
+		if len(end.UI.Delays) != 1 || end.State != CombatEndScreenRunning {
+			t.Fatal("battle report should fade just once")
+		}
+		end.UI.Delays[0].Func()
+		if end.State != CombatEndScreenDone {
+			t.Fatal("report still open")
+		}
+	}
+}
 
 func TestHDWebStrengthTracksBreakout(t *testing.T) {
 	knights := units.MakeOverworldUnitFromUnit(units.DeathKnights, 0, 0, data.PlaneArcanus, data.BannerRed, &units.NoExperienceInfo{}, &units.NoEnchantments{})
