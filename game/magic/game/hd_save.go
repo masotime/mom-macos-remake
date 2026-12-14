@@ -13,7 +13,8 @@ type SavedMapView struct {
 	Y    int `json:"y"`
 	Zoom int `json:"zoom"`
 	// One-based, reserving zero for an explicitly idle turn.
-	Stack int `json:"stack"`
+	Stack      int  `json:"stack"`
+	CenterTile bool `json:"centerTile,omitempty"`
 }
 
 func (game *Game) saveMapView() *SavedMapView {
@@ -26,7 +27,8 @@ func (game *Game) saveMapView() *SavedMapView {
 	}
 	return &SavedMapView{
 		X: game.Camera.GetX(), Y: game.Camera.GetY(), Zoom: game.hd.zoomLevel(),
-		Stack: slices.Index(p.Stacks, p.SelectedStack) + 1,
+		Stack:      slices.Index(p.Stacks, p.SelectedStack) + 1,
+		CenterTile: game.Camera.DX == 0.5 && game.Camera.DY == 0.5,
 	}
 }
 
@@ -43,6 +45,9 @@ func (game *Game) restoreMapView(v *SavedMapView) {
 		return
 	}
 	game.Camera.Center(world.WrapX(v.X%world.Width()), v.Y)
+	if v.CenterTile {
+		game.Camera.SetOffset(0.5, 0.5)
+	}
 	game.hd.setZoom(v.Zoom)
 	p.SelectedStack = nil
 	if v.Stack > 0 {

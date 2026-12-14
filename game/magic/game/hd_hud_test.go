@@ -143,7 +143,7 @@ func TestHDMiniMapAndControls(t *testing.T) {
 			}
 		}
 	}
-	controls := []image.Rectangle{mini, v.minus(), v.zoom(), v.plus(), v.capital(), v.mapRect()}
+	controls := []image.Rectangle{mini, v.minus(), v.zoom(), v.plus(), v.centerUnit(), v.capital(), v.mapRect()}
 	for i := range tabLabels {
 		controls = append(controls, v.tab(i))
 	}

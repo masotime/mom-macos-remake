@@ -187,6 +187,10 @@ func (game *Game) handleHD(yield coroutine.YieldFunc, p *player.Player) bool {
 			return true
 		}
 	}
+	if p.SelectedStack != nil && selected(game.hd.centerUnit()) {
+		game.centerOnUnit(p.SelectedStack)
+		return true
+	}
 	capital, stop := game.hd.travelControls(p.SelectedStack)
 	if selected(stop) {
 		p.SelectedStack.CurrentPath = nil

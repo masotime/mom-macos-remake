@@ -34,6 +34,7 @@ type hdMapLayer struct {
 
 type hdView struct {
 	pending                    *travelOrder
+	portrait                   *portraitClick
 	site                       hoverSite
 	restored                   bool
 	level                      int

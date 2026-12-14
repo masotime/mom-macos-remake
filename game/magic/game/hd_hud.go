@@ -19,11 +19,12 @@ func (v *hdView) center() int { return (scale.HDWidth + hdMapWidth) / 2 }
 func (v *hdView) tab(i int) image.Rectangle {
 	return image.Rect(i*hdMapWidth/7, 0, (i+1)*hdMapWidth/7, hdMapTop)
 }
-func (v *hdView) miniRect() image.Rectangle { return bounds(v.center()-192, 122, 384, 216) }
-func (v *hdView) minus() image.Rectangle    { return bounds(v.center()-192, 352, 60, 55) }
-func (v *hdView) plus() image.Rectangle     { return bounds(v.center()+132, 352, 60, 55) }
-func (v *hdView) zoom() image.Rectangle     { return bounds(v.center()-128, 352, 256, 55) }
-func (v *hdView) capital() image.Rectangle  { return bounds(v.center()-192, 1136, 384, 78) }
+func (v *hdView) miniRect() image.Rectangle   { return bounds(v.center()-192, 122, 384, 216) }
+func (v *hdView) minus() image.Rectangle      { return bounds(v.center()-192, 352, 60, 55) }
+func (v *hdView) plus() image.Rectangle       { return bounds(v.center()+132, 352, 60, 55) }
+func (v *hdView) zoom() image.Rectangle       { return bounds(v.center()-128, 352, 256, 55) }
+func (v *hdView) centerUnit() image.Rectangle { return bounds(v.center()-192, 1053, 384, 68) }
+func (v *hdView) capital() image.Rectangle    { return bounds(v.center()-192, 1136, 384, 78) }
 func (v *hdView) slot(i int) image.Rectangle {
 	return bounds(v.center()-190+130*(i%3), 571+123*(i/3), 120, 114)
 }
@@ -264,6 +265,12 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 				i++
 			}
 		}
+		if point.In(v.centerUnit()) {
+			hovered = "Double-click a portrait"
+			if _, bound := game.Settings.Keybindings.ConflictingActionForKey(ebiten.KeySpace); !bound {
+				hovered += " or press Space"
+			}
+		}
 		if hovered == "" {
 			hovered = fmt.Sprintf("%d of %d units selected", active, i)
 			if passengers > 0 {
@@ -274,11 +281,12 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 				hovered = fmt.Sprintf("%s left   ·   (%d, %d)", tileCount(len(path)), end.X, end.Y)
 			}
 		}
-		label(screen, hovered, cx, 975, 30, 376, false, cream)
+		label(screen, hovered, cx, 959, 30, 376, false, cream)
 		moves := stack.GetRemainingMoves().ToFloat()
 		movement, icon := unitview.Movement(active > 0 && stack.AllFlyers(), sailing, active > 0 && stack.AllSwimmers())
-		paint(screen, icon, bounds(cx-134, 1024, 55, 55))
-		label(screen, fmt.Sprintf("%s   %.1f", movement, moves), cx+34, 1053, 33, 244, true, celadon)
+		paint(screen, icon, bounds(cx-134, 985, 46, 46))
+		label(screen, fmt.Sprintf("%s   %.1f", movement, moves), cx+34, 1009, 33, 244, true, celadon)
+		hdButton(screen, v.centerUnit(), "Center on unit", false, true)
 		powers := computeUnitBuildPowers(stack)
 		build := "Build"
 		if powers.Meld {
@@ -328,8 +336,8 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 		game.drawActiveEvent(screen, cx, 1050)
 		hdButton(screen, v.next(), "Next Turn", true, true)
 		paint(screen, art.ui[11], bounds(v.next().Min.X+20, v.next().Min.Y+44, 56, 56))
+		hdRule(screen, cx, 1116, 378)
 	}
-	hdRule(screen, cx, 1116, 378)
 	capital, stop := v.travelControls(stack)
 	if !stop.Empty() {
 		hdButton(screen, stop, "Stop route", false, true)

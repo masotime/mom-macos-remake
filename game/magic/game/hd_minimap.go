@@ -26,7 +26,9 @@ func (v *hdView) miniOffset(q image.Point) image.Point {
 }
 
 func insetCenter(cam camera.Camera) image.Point {
-	return image.Pt(int(math.Round(cam.GetOffsetX())), int(math.Round(cam.GetOffsetY())))
+	// A unit can be centered at (x+.5, y+.5). Keep its own tile under the
+	// pointer when the player grabs the minimap.
+	return image.Pt(int(math.Floor(cam.GetOffsetX())), int(math.Floor(cam.GetOffsetY())))
 }
 
 // Return the fixed terrain origin and the movable focus outline in local
@@ -46,6 +48,9 @@ func (v *hdView) insetLayout(cam camera.Camera, m OverworldMap) (image.Point, im
 	left, top := center.X-miniCols/2, center.Y-miniRows/2
 	x, y := cam.GetZoomedX()-float64(left), cam.GetZoomedY()-float64(top)
 	w, h := float64(cam.SizeX)/cam.GetZoom(), float64(cam.SizeY)/cam.GetZoom()
+	// At maximum extent a fractional origin can put an edge just outside.
+	x = max(0, min(x, miniCols-w))
+	y = max(0, min(y, miniRows-h))
 	return center, image.Rect(int(math.Round(x*sx)), int(math.Round(y*sy)), int(math.Round((x+w)*sx)), int(math.Round((y+h)*sy)))
 }
 
@@ -75,6 +80,7 @@ func (game *Game) panInset(yield coroutine.YieldFunc) bool {
 	origin, view := v.insetLayout(cam, world)
 	if inputmanager.LeftClick() {
 		grabbed := down.Sub(v.miniRect().Min).In(view)
+		dx, dy := game.Camera.DX, game.Camera.DY
 		defer func() { v.draggingInset = false }()
 		for {
 			released := inputmanager.LeftClickReleased()
@@ -85,8 +91,10 @@ func (game *Game) panInset(yield coroutine.YieldFunc) bool {
 			if v.draggingInset || absHD(now.X-down.X) >= 4 || absHD(now.Y-down.Y) >= 4 {
 				v.draggingInset, v.insetAnchor = true, origin
 				target := v.insetTarget(origin, down, now, grabbed, world)
-				game.Camera.SetOffset(0, 0)
 				game.Camera.Center(target.X, target.Y)
+				if grabbed {
+					game.Camera.SetOffset(dx, dy)
+				}
 			}
 			if released || !ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
 				break

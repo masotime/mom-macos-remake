@@ -77,6 +77,7 @@ func (camera *Camera) Move(dx int, dy int) {
 func (camera *Camera) Center(x int, y int) {
     camera.X = x
     camera.Y = max(0, y)
+    camera.SetOffset(0, 0)
 }
 
 func (camera *Camera) GetTileBounds() (int, int, int, int) {

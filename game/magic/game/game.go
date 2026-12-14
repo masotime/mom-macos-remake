@@ -277,6 +277,7 @@ type GameEventMoveCamera struct {
     X int
     Y int
     Instant bool // set to true to have the camera move instantly, rather than smoothly scroll
+    CenterTile bool // align the middle of a tile with the middle of the HD map
 }
 
 // https://masterofmagic.fandom.com/wiki/Event
@@ -2898,14 +2899,7 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         game.showHeroLevelUpPopup(yield, levelEvent.Hero)
                         game.Music.PopSong()
                     case *GameEventMoveCamera:
-                        moveCamera := event.(*GameEventMoveCamera)
-                        game.Model.Plane = moveCamera.Plane
-
-                        if moveCamera.Instant {
-                            game.Camera.Center(moveCamera.X, moveCamera.Y)
-                        } else {
-                            game.doMoveCamera(yield, moveCamera.X, moveCamera.Y)
-                        }
+                        game.moveCamera(yield, *event.(*GameEventMoveCamera))
                     case *GameEventMoveUnit:
                         moveUnit := event.(*GameEventMoveUnit)
                         game.doMoveSelectedUnit(yield, moveUnit.Player)
@@ -3564,6 +3558,21 @@ func (game *Game) doInputZoom(yield coroutine.YieldFunc) bool {
 }
 
 func (game *Game) doMoveCamera(yield coroutine.YieldFunc, x int, y int) {
+    game.moveCamera(yield, GameEventMoveCamera{Plane: game.Model.Plane, X: x, Y: y})
+}
+
+func (game *Game) moveCamera(yield coroutine.YieldFunc, move GameEventMoveCamera) {
+    game.Model.Plane = move.Plane
+    x, y := move.X, move.Y
+    offset := 0.0
+    if move.CenterTile {
+        offset = 0.5
+    }
+    if move.Instant {
+        game.Camera.Center(x, y)
+        game.Camera.SetOffset(offset, offset)
+        return
+    }
     camera := game.Camera
 
     if scale.Wide {
@@ -3593,25 +3602,22 @@ func (game *Game) doMoveCamera(yield coroutine.YieldFunc, x int, y int) {
         y = game.Model.CurrentMap().Height()
     }
 
-    dx := game.Model.CurrentMap().XDistance(game.Camera.GetX(), x)
-    dy := y - game.Camera.GetY()
-    length := math.Sqrt(float64(dx * dx + dy * dy))
-
-    angle := math.Atan2(float64(dy), float64(dx))
-    angle_cos := math.Cos(angle)
-    angle_sin := math.Sin(angle)
-
-    steps := 10
-
-    for i := range steps {
-        value := float64(i) / float64(steps) * math.Pi / 2
-        magnitude := length * math.Sin(value)
-        game.Camera.SetOffset(angle_cos * magnitude, angle_sin * magnitude)
-        yield()
+    // Interpolate both endpoints, including their sub-tile offsets. Keep
+    // the short path across the seam even when starting at the tile center.
+    startX, startY := game.Camera.DX, game.Camera.DY
+    dx := float64(game.Model.CurrentMap().XDistance(game.Camera.GetX(), x)) + offset - startX
+    dy := float64(y - game.Camera.GetY()) + offset - startY
+    if dx != 0 || dy != 0 {
+        const steps = 10
+        for i := range steps {
+            t := math.Sin(float64(i) / steps * math.Pi / 2)
+            game.Camera.SetOffset(startX + dx*t, startY + dy*t)
+            yield()
+        }
     }
 
-    game.Camera.SetOffset(0, 0)
     game.Camera.Center(game.Model.CurrentMap().WrapX(x), y)
+    game.Camera.SetOffset(offset, offset)
 }
 
 func (game *Game) ResolveStackAt(x int, y int, plane data.Plane) {
@@ -4176,6 +4182,7 @@ func (game *Game) Update(yield coroutine.YieldFunc) GameState {
         case GameStateRunning:
             if !game.WatchMode || !scale.HD {
                 game.HudUI.StandardUpdate()
+                if game.hd.portrait != nil { game.expirePortraitClick() }
                 if game.WatchMode { game.WatchUI.StandardUpdate() }
             }
 
@@ -6389,14 +6396,7 @@ func (game *Game) MakeHudUI() *uilib.UI {
                                 }
 
                             case ebiten.KeySpace:
-                                stack := game.Model.GetHumanPlayer().SelectedStack
-
-                                if stack != nil {
-                                    select {
-                                        case game.Events <- &GameEventMoveCamera{Plane: stack.Plane(), X: stack.X(), Y: stack.Y()}:
-                                        default:
-                                    }
-                                }
+                                game.centerOnUnit(game.Model.GetHumanPlayer().SelectedStack)
                         }
                     }
                 }
@@ -6590,6 +6590,10 @@ func (game *Game) MakeHudUI() *uilib.UI {
                     Rect: unitRect,
                     PlaySoundLeftClick: true,
                     LeftClick: func(this *uilib.UIElement){
+                        if scale.Wide {
+                            game.clickPortrait(stack, unit)
+                            return
+                        }
                         // cannot toggle stasis units
                         if unit.GetBusy() == units.BusyStatusStasis {
                             return

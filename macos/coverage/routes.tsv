@@ -350,7 +350,7 @@ game/magic/game/hd_heroes.go	drawNamePanel	5	HD art 5	614257ec7538f0402d80702d
 game/magic/game/hd_heroes.go	drawVault	20	HD art 20	6c7e96754ad0abffd428d46f
 game/magic/game/hd_heroes.go	drawVaultHero	5	HD art 5	b4961ee40a3b3d9c827606ef
 game/magic/game/hd_heroes.go	drawVaultSlot	4	HD art 4	0cda3ced742f37971303cea4
-game/magic/game/hd_hud.go	Game.drawHD	18	HD art 10 / canvas 1 / composition 5 / native 2	544142001a95b36f57799c5d
+game/magic/game/hd_hud.go	Game.drawHD	18	HD art 10 / canvas 1 / composition 5 / native 2	cee0b5b0100fb98a02562b00
 game/magic/game/hd_hud.go	hdView.drawThinking	4	HD art 2 / canvas 1 / native 1	51a65a1deca18207051c1b6b
 game/magic/game/hd_hud.go	hdView.highlight	1	composition 1	4f8bc387451678061d0ce2bd
 game/magic/game/hd_mastery.go	Game.masteryEnd	4	canvas 2 / composition 1 / native 1	c9cc2f351210cf8fb597df60

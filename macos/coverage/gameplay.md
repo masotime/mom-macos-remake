@@ -11,6 +11,8 @@
 - **Give an order.** An immediate step takes one click. Two or more steps prompt for confirmation, even on a fast road. A single step queued for a later turn also prompts. Instant Earth Gate travel and keyboard steps stay immediate. The preview marks this turn's travel in gold, later steps in turquoise and the destination with a ring. The arrival estimate assumes uninterrupted travel and treats unknown terrain provisionally.
 - **Move** or **Enter** commits the order. **Cancel**, right-click or **Esc** leaves the previous route, group and movement allowance intact. A partial selection splits off only when the order is accepted.
 - **Find the selected army.** A steady gold frame with two traveling highlights follows its portrait on the overhead map, including a garrison beside a city. The marker draws over the route. Sidebar frames still indicate which members of the group are active. See [mapBadge](../../game/magic/game/hd_art.go), [the border shader](../../game/magic/game/hd_selection.kage) and [the map layers](../../game/magic/game/game.go).
+- **Center on unit.** Pan away and use the button above **Capital**, double-click one sidebar portrait or press **Space** with its default binding. The camera returns to the army's plane and centers the tile at the current zoom. Near the north and south edges, the view stops at the edge of the map. A garrison portrait stays offset to keep the city visible.
+- **Change the group.** A single click applies immediately. A second click on the same portrait within the game's double-click interval restores the previous active group and any patrol or work order. Neither action advances a queued route. The button works independently of click timing.
 - **Inspect the remaining path.** Right-click an army in the field, choose it in **Armies**, or left-click a friendly stack with no army selected on this plane. Clicking the selected stack again keeps the route. **Stop route** clears it.
 - The **Training** button is gone. The development battle is still available with **T** in the optional `-sample` game.
 
@@ -49,6 +51,7 @@ All Go links below are under `game/magic`. The existing saved stack path is also
 | Area | Implementation | Regression checks |
 | --- | --- | --- |
 | Survey and minimap | [Site and tile details](../../game/magic/game/hd_surveyor.go), [full survey](../../game/magic/game/surveyor.go), [drag](../../game/magic/game/hd_minimap.go), [input](../../game/magic/inputmanager/input.go) | [Fog, bonuses, grab offset and seam](../../game/magic/game/hd_navigation_test.go) |
+| Unit focus | [Camera and portraits](../../game/magic/game/hd_focus.go), [camera pan](../../game/magic/game/game.go), [map marker](../../game/magic/game/hd_art.go), [shimmer](../../game/magic/game/hd_selection.kage), [saved view](../../game/magic/game/hd_save.go) | [Selection, orders, seam and zoom](../../game/magic/game/hd_focus_test.go), [shader and hit regions](../../game/magic/game/hd_hud_test.go) |
 | Army orders | [Selection](../../game/magic/game/game.go), [planning](../../game/magic/game/move_order.go), [preview and route](../../game/magic/game/hd_route.go) | [Movement, splits, roads and transport](../../game/magic/game/move_order_test.go), [replay checks](journey.py) |
 | HUD | [Drawing and hit regions](../../game/magic/game/hd_hud.go), [map actions and sample shortcut](../../game/magic/game/hd_sample.go) | [Replay checks](journey.py) |
 | Esc | [Modal input](../../game/magic/ui/ui.go), [spellbooks](../../game/magic/spellbook/spell.go) | [Layers and decisions](../../game/magic/ui/escape_test.go), [combat](../../game/magic/combat/hd_status_test.go), [diplomacy](../../game/magic/diplomacy/hd_test.go), [artifacts](../../game/magic/artifact/hd_label_test.go) |
@@ -74,6 +77,16 @@ The [campaign replays](replays.md) require the original local playtest saves. Us
 python3 macos/coverage/journey.py --out .build/ux/campaign-check
 python3 macos/coverage/journey.py --verify .build/ux/campaign-check
 ```
+
+### Unit focus checks
+
+Use the Alderkeep sample to repeat the checks. The links below point to local captures and stay outside Git.
+
+1. Select the field army, drag the minimap away and click **Center on unit**. Compare the [full map](../../dist/Unit%20focus/map.png) and [five-second crop at 60 fps](../../dist/Unit%20focus/shimmer.mp4). The two highlights travel around a continuously visible frame. Select the [garrison](../../dist/Unit%20focus/garrison.png) and check the city label at both zoom limits.
+2. With a [route queued](../../dist/Unit%20focus/route.png), double-click one portrait in a full or partial group. Check the group, movement allowance, remaining path and **Stop route**. Quickly click two different portraits to check independent toggles. Try a patrolling unit and a unit with no moves left.
+3. Switch planes, use **Center on unit**, then save and reload. Check that the same tile, zoom, group and orders remain. Drag the minimap across the seam and check that there is no initial jump.
+
+The Metal checks sampled a full 150-tick cycle at six badge widths from 22 to 109 pixels. They checked the unpainted portrait interior, continuous rim and identical first and last frames. The sidebar input checks covered all nine zoom levels, the ninth slot, a garrison, split selections, patrol, stasis and exhausted movement.
 
 ### Results on the Mac
 
