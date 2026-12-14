@@ -100,21 +100,34 @@ func (p *Player) diplomaticPair(other *Player) bool {
 	return p != other && !p.IsNeutral() && !other.IsNeutral() && !p.Defeated && !other.Defeated && !p.Banished && !other.Banished
 }
 
-func (p *Player) UpdateRelationsWith(other *Player, turn uint64, difficulty int) {
+func (p *Player) AdvanceTreatyWith(other *Player, turn uint64, difficulty int) {
+	p.advanceTreatyWith(other, turn, difficulty, dice.IntN)
+}
+
+func (p *Player) advanceTreatyWith(other *Player, turn uint64, difficulty int, roll func(int) int) {
 	if !p.diplomaticPair(other) {
 		return
 	}
 	a, b := p.reaction(other), other.reaction(p)
 	a.PeaceCounter = max(0, a.PeaceCounter-1)
 	b.PeaceCounter = max(0, b.PeaceCounter-1)
-	if dice.IntN(2) == 0 {
+	if roll(2) == 0 {
 		switch a.Treaty {
 		case data.TreatyPact:
-			other.react(p, 1+dice.IntN(3), turn, difficulty, false)
+			other.react(p, 1+roll(3), turn, difficulty, true)
 		case data.TreatyAlliance:
-			other.react(p, 1+dice.IntN(6), turn, difficulty, false)
+			other.react(p, 1+roll(6), turn, difficulty, true)
 		}
 	}
+}
+
+// Diplomacy_Growth applies empire pressure after treaty gains and before
+// gravitation. The higher player index supplies the mirrored score.
+func (p *Player) DriftWith(other *Player, turn uint64) {
+	if !p.diplomaticPair(other) {
+		return
+	}
+	a, b := p.reaction(other), other.reaction(p)
 	v := b.drift(turn, 1+dice.IntN(105), 1+dice.IntN(2))
 	a.VisibleRelation, b.VisibleRelation = v, v
 	a.PendingAction, b.PendingAction = false, false
@@ -155,11 +168,17 @@ func (r *Relationship) scaledChange(amount int, personality Personality) int {
 
 // The receiver is the wizard reacting to the actor. Charismatic applies to
 // the actor after all ordinary scaling. Direct tribute changes bypass this.
-func (p *Player) AdjustDiplomaticRelation(actor *Player, amount int) {
-	p.react(actor, amount, 0, 0, false)
+func (p *Player) AdjustDiplomaticRelation(actor *Player, amount int, turn uint64, difficulty int) {
+	p.react(actor, amount, turn, difficulty, false)
 }
 
-func (p *Player) react(actor *Player, amount int, turn uint64, difficulty int, aura bool) {
+// The human pays with a more valuable spell. As with treaty growth and
+// Aura of Majesty, DOS action 0 never queues an audience response.
+func (p *Player) RewardSpellTrade(human *Player) {
+	p.react(human, 5, 0, 0, true)
+}
+
+func (p *Player) react(actor *Player, amount int, turn uint64, difficulty int, passive bool) {
 	if p == actor || p.IsHuman() || p.IsNeutral() || actor.IsNeutral() || amount == 0 || p.Defeated || actor.Defeated {
 		return
 	}
@@ -172,6 +191,15 @@ func (p *Player) react(actor *Player, amount int, turn uint64, difficulty int, a
 		} else {
 			delta /= 2
 		}
+	}
+	// For ordinary incidents during a war, only human offenders
+	// affect peace interest. DOS takes this quarter after Charismatic.
+	if r.Treaty == data.TreatyWar && delta < 0 {
+		if actor.IsHuman() {
+			r.PeaceInterest += delta / 4
+			back.PeaceInterest -= delta / 4
+		}
+		delta = 0
 	}
 	if actor.IsAI() && turn > 200 {
 		if delta > 0 {
@@ -191,11 +219,10 @@ func (p *Player) react(actor *Player, amount int, turn uint64, difficulty int, a
 		} else {
 			r.PeaceInterest += unmodified
 		}
-		if actor.IsHuman() && !aura {
+		if actor.IsHuman() && !passive {
 			if max(delta, -delta) > max(back.ActionStrength, -back.ActionStrength) {
 				back.ActionStrength = delta
 			}
-			r.PendingAction = true
 			back.PendingAction = true
 		}
 	}
@@ -298,7 +325,10 @@ func (p *Player) ReactToGlobal(actor *Player, e data.Enchantment, maintained boo
 	p.react(actor, value, turn, difficulty, e == data.EnchantmentAuraOfMajesty)
 }
 
-// Starting the Spell of Mastery is itself a diplomatic incident.
-func (p *Player) ReactToMastery(actor *Player, turn uint64, difficulty int) {
-	p.react(actor, -50, turn, difficulty, false)
+func (p *Player) ReactToMastery(actor *Player, maintained bool, turn uint64, difficulty int) {
+	amount := -50
+	if maintained {
+		amount /= 2
+	}
+	p.react(actor, amount, turn, difficulty, false)
 }

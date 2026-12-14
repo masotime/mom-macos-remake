@@ -64,7 +64,8 @@ func TestPeaceAndWar(t *testing.T) {
 		t.Errorf("peace %+v", n.opinion)
 	}
 	for i := range turns {
-		n.you.UpdateRelationsWith(n.rival, uint64(i), 2)
+		n.you.AdvanceTreatyWith(n.rival, uint64(i), 2)
+		n.you.DriftWith(n.rival, uint64(i))
 		n.you.RecoverInterestWith(n.rival)
 		if n.opinion.PeaceCounter != turns-i-1 || n.opinion.VisibleRelation != n.mirror.VisibleRelation {
 			t.Fatal("counter or drift")
@@ -125,6 +126,9 @@ func TestTributeAndSpells(t *testing.T) {
 	}
 	if n.exchange(choices[0], b) || !n.exchange(choices[0], a) || !n.rival.KnownSpells.Contains(a) || !n.you.KnownSpells.Contains(b) || n.exchange(choices[0], a) {
 		t.Fatal("exchange validation or transfer failed")
+	}
+	if n.opinion.ActionStrength != 0 || n.opinion.PendingAction || n.mirror.PendingAction {
+		t.Fatal("a generous payment triggered another audience")
 	}
 	if n.opinion.VisibleRelation != 19 {
 		t.Fatalf("more valuable gift with Charismatic: %+v", n.opinion)

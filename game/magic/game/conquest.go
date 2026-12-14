@@ -30,6 +30,19 @@ const (
 
 func (r cityResult) rampage() bool { return r == cityPillaged || r == cityRuins }
 
+// A failed assault still angers the owner of a settled town, even
+// when both armies survive. The town remains in the defender's hands.
+func (m *GameModel) defendedTown(attacker, defender *player.Player, town *city.City) {
+	if town == nil || town.Outpost || town.GetBanner() != defender.GetBanner() {
+		return
+	}
+	penalty := -20
+	if town.HasFortress() {
+		penalty = -60
+	}
+	defender.AdjustDiplomaticRelation(attacker, penalty, m.TurnNumber, int(m.GetDifficulty()))
+}
+
 // Resolve both an empty city and a battle through this same transaction.
 // Size, loot, fortress casters and the original summoning circle must all
 // be evaluated before ownership changes or anyone leaves the garrison.
@@ -63,7 +76,7 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 		attacker.Fame = max(0, attacker.Fame+town.FameForCaptureOrRaze(!raze))
 	}
 	if !town.Outpost && !attacker.IsNeutral() && !defender.IsNeutral() {
-		defender.AdjustDiplomaticRelation(attacker, -40)
+		defender.AdjustDiplomaticRelation(attacker, -40, g.Model.TurnNumber, int(g.Model.GetDifficulty()))
 		attacker.DeclareWar(defender)
 	}
 	if raze {
@@ -179,7 +192,7 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 	report()
 	for _, p := range g.Model.Players {
 		if p != attacker && p != defender {
-			p.AdjustDiplomaticRelation(attacker, penalty)
+			p.AdjustDiplomaticRelation(attacker, penalty, g.Model.TurnNumber, int(g.Model.GetDifficulty()))
 		}
 	}
 	if (attacker.IsHuman() || defender.IsHuman()) && !g.WatchMode {
@@ -228,7 +241,7 @@ func (m *GameModel) resignInExile(winner, loser *player.Player) {
 	}
 	for _, p := range m.Players {
 		if p != winner && p != loser {
-			p.AdjustDiplomaticRelation(winner, -40)
+			p.AdjustDiplomaticRelation(winner, -40, m.TurnNumber, int(m.GetDifficulty()))
 		}
 	}
 	m.eliminate(winner, loser)

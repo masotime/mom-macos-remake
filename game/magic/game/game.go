@@ -4709,6 +4709,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         attackerFame += winner
         defenderFame += loser
     } else if state.HoldsField(combat.TeamDefender) {
+        game.Model.defendedTown(attacker, defender, zone.City)
         winner, loser := battleFame(defender, attacker, attackerStack, defeatedAttackers)
         defenderFame += winner
         attackerFame += loser
@@ -5244,7 +5245,8 @@ func (game *Game) ShowSpellBookCastUI(yield coroutine.YieldFunc, player *playerl
 
                 item = created
             } else if spell.Name == "Spell of Mastery" {
-                game.beginMastery(yield, player)
+                game.Model.startMastery(player)
+                game.showMastery(yield, player)
             }
 
             player.OrderSpell(spell)
@@ -5262,16 +5264,13 @@ func (game *Game) ShowSpellBookCastUI(yield coroutine.YieldFunc, player *playerl
 }
 
 // Every wizard sees this warning when the order begins, even without Detect Magic.
-func (game *Game) beginMastery(yield coroutine.YieldFunc, caster *playerlib.Player) {
+func (game *Game) showMastery(yield coroutine.YieldFunc, caster *playerlib.Player) {
     game.Music.PushSong(musiclib.SongSpellOfMastery)
     logic, draw := mastery.ShowSpellOfMasteryScreen(game.Cache, caster.Wizard.Name)
     game.pushFilm(draw)
     logic(yield)
     game.PopDrawer()
     game.Music.PopSong()
-    for _, other := range game.Model.GetEnemies(caster) {
-        other.ReactToMastery(caster, game.Model.TurnNumber, int(game.Model.GetDifficulty()))
-    }
 }
 
 // A completed Spell of Mastery ends the campaign for every player.

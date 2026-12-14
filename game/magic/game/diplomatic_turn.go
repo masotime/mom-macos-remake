@@ -1,38 +1,66 @@
 package game
 
 import (
-	"cmp"
-	"slices"
-
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/diplomacy"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
 )
 
-// Keep bookkeeping for unknown wizards separate from the discovery events.
-func (model *GameModel) AdvanceDiplomacy() {
+// Apply the diplomatic cost when the order is issued, independent of
+// whether or when a player sees the warning.
+func (model *GameModel) startMastery(caster *player.Player) {
+	for _, other := range model.GetEnemies(caster) {
+		other.ReactToMastery(caster, false, model.TurnNumber, int(model.GetDifficulty()))
+	}
+}
+
+// The order matters. Each spell sees the opinion left by its predecessor.
+// Zero-impact enchantments omitted from the 1.31 monthly loop stay silent.
+var reactionOrder = [...]data.Enchantment{
+	data.EnchantmentEternalNight, data.EnchantmentEvilOmens, data.EnchantmentZombieMastery,
+	data.EnchantmentAuraOfMajesty, data.EnchantmentWindMastery, data.EnchantmentSuppressMagic,
+	data.EnchantmentTimeStop, data.EnchantmentNatureAwareness, data.EnchantmentNaturesWrath,
+	data.EnchantmentHerbMastery, data.EnchantmentChaosSurge, data.EnchantmentDoomMastery,
+	data.EnchantmentGreatWasting, data.EnchantmentMeteorStorm, data.EnchantmentArmageddon,
+	data.EnchantmentTranquility, data.EnchantmentLifeForce, data.EnchantmentCrusade,
+	data.EnchantmentJustCause, data.EnchantmentHolyArms,
+}
+
+func (model *GameModel) reactToMaintainedMagic() {
 	turn, difficulty := model.TurnNumber, int(model.Settings.Difficulty)
 	for _, caster := range model.Players {
 		if caster.IsNeutral() || caster.Defeated || caster.Banished {
 			continue
 		}
-		globals := slices.SortedFunc(slices.Values(caster.GlobalEnchantments.Values()), cmp.Compare)
 		for _, observer := range model.Players {
 			if observer == caster || observer.IsNeutral() || observer.Banished || observer.Defeated {
 				continue
 			}
-			if caster.CastingSpell.Name == "Spell of Mastery" {
-				observer.AdjustDiplomaticRelation(caster, -25)
+			if caster.CastingSpell.IsSpellOfMastery() {
+				observer.ReactToMastery(caster, true, turn, difficulty)
 			}
-			for _, e := range globals {
-				observer.ReactToGlobal(caster, e, true, turn, difficulty)
+			for _, e := range reactionOrder {
+				if caster.HasEnchantment(e) {
+					observer.ReactToGlobal(caster, e, true, turn, difficulty)
+				}
 			}
+		}
+	}
+}
+
+// Keep bookkeeping for unknown wizards separate from the discovery events.
+func (model *GameModel) AdvanceDiplomacy() {
+	turn, difficulty := model.TurnNumber, int(model.Settings.Difficulty)
+	for i, p := range model.Players {
+		for _, other := range model.Players[i+1:] {
+			p.AdvanceTreatyWith(other, turn, difficulty)
 		}
 	}
 	model.empireReactions()
 	for i, p := range model.Players {
 		for _, other := range model.Players[i+1:] {
-			p.UpdateRelationsWith(other, turn, difficulty)
+			p.DriftWith(other, turn)
 		}
 	}
 	for _, offer := range diplomacy.Negotiate(model, model.Players) {
@@ -60,7 +88,7 @@ func (model *GameModel) empireReactions() {
 		}
 		army := other.LatestWizardPower().Army
 		if army > 0 && army < strength && 1+dice.IntN(100) >= strength*50/army && dice.IntN(20) == 0 {
-			other.AdjustDiplomaticRelation(human, -10)
+			other.AdjustDiplomaticRelation(human, -10, model.TurnNumber, int(model.GetDifficulty()))
 		}
 	}
 	land := model.Settings.LandSize
@@ -78,7 +106,7 @@ func (model *GameModel) empireReactions() {
 		}
 		for other, r := range p.PlayerRelations {
 			if r.Treaty != data.TreatyAlliance {
-				other.AdjustDiplomaticRelation(p, -min(15, penalty))
+				other.AdjustDiplomaticRelation(p, -min(15, penalty), model.TurnNumber, int(model.GetDifficulty()))
 			}
 		}
 	}

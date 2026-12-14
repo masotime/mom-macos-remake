@@ -37,20 +37,20 @@ func TestBorderIncidents(t *testing.T) {
 	if !trespassing(w, n.rival, n.you) {
 		t.Fatal("missed wrapped diagonal")
 	}
-	if borderIncident(n.rival, n.you, true) == "" {
+	if borderIncident(w, n.rival, n.you, true) == "" {
 		t.Fatal("no warning")
 	}
-	borderIncident(n.rival, n.you, false)
+	borderIncident(w, n.rival, n.you, false)
 	if n.opinion.WarningCounter != 0 {
 		t.Error("withdrawing should reset warning")
 	}
 	for range 2 {
-		borderIncident(n.rival, n.you, true)
+		borderIncident(w, n.rival, n.you, true)
 	}
 	if !n.you.ProtectedFrom(n.rival) {
 		t.Fatal("ended pact before third turn")
 	}
-	if borderIncident(n.rival, n.you, true) == "" || n.you.ProtectedFrom(n.rival) {
+	if borderIncident(w, n.rival, n.you, true) == "" || n.you.ProtectedFrom(n.rival) {
 		t.Fatal("ignored prolonged violation")
 	}
 }
@@ -75,7 +75,8 @@ func TestAIProposalThresholds(t *testing.T) {
 		t.Fatal("premature war check")
 	}
 	n.opinion.PeaceCounter = 2
-	n.you.UpdateRelationsWith(n.rival, 112, 2)
+	n.you.AdvanceTreatyWith(n.rival, 112, 2)
+	n.you.DriftWith(n.rival, 112)
 	if n.opinion.PeaceCounter != 1 {
 		t.Fatal("incorrect truce countdown")
 	}
@@ -89,7 +90,8 @@ func TestAIProposalThresholds(t *testing.T) {
 	if n.opinion.PeaceCounter != 1 {
 		t.Fatal("interest recovery shortened the truce")
 	}
-	n.you.UpdateRelationsWith(n.rival, 113, 2)
+	n.you.AdvanceTreatyWith(n.rival, 113, 2)
+	n.you.DriftWith(n.rival, 113)
 	if n.opinion.PeaceCounter != 0 {
 		t.Fatal("truce did not expire")
 	}

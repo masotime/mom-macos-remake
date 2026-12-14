@@ -35,6 +35,12 @@ func (g *Game) orderRivalSpell(p *player.Player, s spellbook.Spell) {
 			p.CastingSpell.OverrideCost = s.CastCost * 3
 		}
 	}
+	if p.CastingSpell.IsSpellOfMastery() {
+		g.Model.startMastery(p)
+		if g.Events != nil {
+			g.Events <- &GameEventInvokeRoutine{Routine: func(yield coroutine.YieldFunc) { g.showMastery(yield, p) }}
+		}
+	}
 }
 
 func (g *Game) planRivalMagic(p *player.Player, hadOrder bool) {
@@ -44,9 +50,6 @@ func (g *Game) planRivalMagic(p *player.Player, hadOrder bool) {
 		// the normal idle branch if the first choice didn't result in an order.
 		if hadOrder && p.CastingSpell.Invalid() {
 			g.orderRivalSpell(p, ai.ChooseOrder(p, g.Model, dice.IntN))
-		}
-		if p.CastingSpell.IsSpellOfMastery() {
-			g.Events <- &GameEventInvokeRoutine{Routine: func(yield coroutine.YieldFunc) { g.beginMastery(yield, p) }}
 		}
 	}
 	if ai.ReviewGlobals(p) {

@@ -104,6 +104,7 @@ func (g *Game) settleMonth() {
 			}
 		}
 	}
+	m.reactToMaintainedMagic()
 	g.worldEnchantments()
 	for _, p := range m.Players {
 		if active(p) {

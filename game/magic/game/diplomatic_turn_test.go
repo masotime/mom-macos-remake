@@ -1,0 +1,101 @@
+package game
+
+import (
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+)
+
+func TestMasteryOrderAndMaintenance(t *testing.T) {
+	for _, tc := range []struct {
+		turn         uint64
+		level        data.DifficultySetting
+		charisma     bool
+		start, month int
+	}{
+		{200, data.DifficultyAverage, false, -50, -25},
+		{201, data.DifficultyAverage, false, -25, -12},
+		{201, data.DifficultyIntro, true, -25, -12},
+		{201, data.DifficultyAverage, true, -12, -6},
+		{201, data.DifficultyImpossible, true, -8, -4},
+	} {
+		g, caster, observer, _ := conquestFixture()
+		caster.Human = false
+		if tc.charisma {
+			caster.Wizard.EnableRetort(data.RetortCharismatic)
+		}
+		m := g.Model
+		m.TurnNumber, m.Settings.Difficulty = tc.turn, tc.level
+		if tc.level == data.DifficultyIntro {
+			g.Events = nil
+		}
+		s := spellbook.Spell{Name: "Spell of Mastery", Magic: data.ArcaneMagic, CastCost: 5000}
+		g.orderRivalSpell(caster, s)
+		g.orderRivalSpell(caster, s)
+		if !caster.CastingSpell.IsSpellOfMastery() || g.Events != nil && len(g.Events) != 1 || observer.IsAwareOf(caster) {
+			t.Fatal("unexpected order, duplicate warning or premature contact")
+		}
+		observer.AwarePlayer(caster)
+		caster.AwarePlayer(observer)
+		r, back := observer.PlayerRelations[caster], caster.PlayerRelations[observer]
+		if r.VisibleRelation != tc.start || r.TradeInterest != tc.start || r.PeaceInterest != -12 {
+			t.Errorf("order %+v, got %+v", tc, r)
+		}
+		// Reset opinion so the monthly trigger can be tested at neutral
+		// relations independently of the first order's diminishing returns.
+		r.VisibleRelation, back.VisibleRelation = 0, 0
+		m.reactToMaintainedMagic()
+		if r.VisibleRelation != tc.month || back.VisibleRelation != tc.month || r.TradeInterest != tc.start+tc.month || r.PeaceInterest != -18 {
+			t.Errorf("maintenance %+v, got %+v", tc, r)
+		}
+		caster.InterruptCastingSpell()
+		m.reactToMaintainedMagic()
+		if r.VisibleRelation != tc.month {
+			t.Fatal("continued after interruption")
+		}
+	}
+}
+
+func TestGlobalOpinionOrder(t *testing.T) {
+	g, caster, rival, _ := conquestFixture()
+	caster.AwarePlayer(rival)
+	rival.AwarePlayer(caster)
+	caster.AddEnchantment(data.EnchantmentAuraOfMajesty)
+	caster.AddEnchantment(data.EnchantmentEternalNight)
+	g.Model.reactToMaintainedMagic()
+	// Eternal Night takes opinion to -1, then the positive Aura doubles.
+	if got := rival.PlayerRelations[caster].VisibleRelation; got != 1 {
+		t.Error("monthly global order", got)
+	}
+	if r := caster.PlayerRelations[rival]; r.ActionStrength != -1 || !r.PendingAction || rival.PlayerRelations[caster].PendingAction {
+		t.Errorf("passive spell changed audience response %+v", r)
+	}
+}
+
+func TestDefendedTownIncident(t *testing.T) {
+	for _, tc := range []struct {
+		capital, outpost, war bool
+		score, interest       int
+	}{
+		{true, false, false, -60, -15},
+		{false, false, false, -20, -5},
+		{false, true, false, 0, 0},
+		{true, false, true, -25, -7},
+	} {
+		g, a, b, _ := conquestFixture()
+		c := conquestTown(b, 2, tc.capital)
+		c.Outpost = tc.outpost
+		a.AwarePlayer(b)
+		b.AwarePlayer(a)
+		r := b.PlayerRelations[a]
+		if tc.war {
+			r.Treaty = data.TreatyWar
+			r.VisibleRelation = -25
+		}
+		g.Model.defendedTown(a, b, c)
+		if r.VisibleRelation != tc.score || r.PeaceInterest != tc.interest || !b.OwnsCity(c) || a.OwnsCity(c) {
+			t.Errorf("town %+v reaction %+v", tc, r)
+		}
+	}
+}

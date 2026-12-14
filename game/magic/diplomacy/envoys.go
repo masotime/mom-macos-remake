@@ -52,7 +52,8 @@ func computerTreaty(current data.TreatyType, score int) data.TreatyType {
 	return data.TreatyAlliance
 }
 
-func betweenComputers(a, b *player.Player, difficulty int) {
+func betweenComputers(a, b *player.Player, world DiplomaticWorld) {
+	difficulty := int(world.GetDifficulty())
 	r := a.PlayerRelations[b]
 	score := r.HiddenRelation + r.VisibleRelation + b.Personality.Modifier() + 1 + dice.IntN(100) + (4+dice.IntN(5))*difficulty
 	switch r.Treaty {
@@ -68,7 +69,7 @@ func betweenComputers(a, b *player.Player, difficulty int) {
 	// The 1.31 bilateral spell trade gives each participant a spell they
 	// already know. Avoid changing either player's research pool here.
 	if dice.IntN(20) == 0 {
-		b.AdjustDiplomaticRelation(a, 6+dice.IntN(5))
+		b.AdjustDiplomaticRelation(a, 6+dice.IntN(5), world.GetTurnNumber(), difficulty)
 	}
 	if r.Treaty == data.TreatyWar && r.PeaceInterest > 100 {
 		a.SignTreaty(b, data.TreatyNone)
@@ -177,7 +178,7 @@ func trespassing(world DiplomaticWorld, owner, visitor *player.Player) bool {
 	return false
 }
 
-func borderIncident(rival, visitor *player.Player, violation bool) string {
+func borderIncident(world DiplomaticWorld, rival, visitor *player.Player, violation bool) string {
 	r := visitor.PlayerRelations[rival]
 	if !violation || r.Treaty == data.TreatyWar {
 		r.WarningCounter = 0
@@ -187,20 +188,20 @@ func borderIncident(rival, visitor *player.Player, violation bool) string {
 		r.WarningCounter++
 		switch r.WarningCounter {
 		case 1:
-			rival.AdjustDiplomaticRelation(visitor, -1-dice.IntN(5))
+			rival.AdjustDiplomaticRelation(visitor, -1-dice.IntN(5), world.GetTurnNumber(), int(world.GetDifficulty()))
 			return "Withdraw your soldiers at least three squares from my cities, or our treaty will end."
 		case 2:
 			return ""
 		default:
 			r.WarningCounter = 0
-			rival.AdjustDiplomaticRelation(visitor, -5)
+			rival.AdjustDiplomaticRelation(visitor, -5, world.GetTurnNumber(), int(world.GetDifficulty()))
 			rival.BreakTreaty(visitor)
 			return "Your army stayed within my borders. Our agreement is over."
 		}
 	}
 	r.WarningCounter = 0
 	if dice.IntN(100) < 5 {
-		rival.AdjustDiplomaticRelation(visitor, -1-dice.IntN(5))
+		rival.AdjustDiplomaticRelation(visitor, -1-dice.IntN(5), world.GetTurnNumber(), int(world.GetDifficulty()))
 		if dice.IntN(5) == 0 {
 			return "Keep your soldiers away from my cities."
 		}
@@ -319,9 +320,9 @@ func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
 			if a == b || !active(b) || b.IsHuman() || !a.IsAwareOf(b) || !b.IsAwareOf(a) || dice.IntN(max(1, 15-2*level)) != 0 {
 				continue
 			}
-			betweenComputers(a, b, level)
+			betweenComputers(a, b, world)
 			needForWar(world, human, a, b)
-			borderIncident(b, a, trespassing(world, b, a))
+			borderIncident(world, b, a, trespassing(world, b, a))
 		}
 	}
 	for _, a := range players {
@@ -363,7 +364,7 @@ func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
 				notice = "I declare war on you."
 			}
 		} else {
-			notice = borderIncident(rival, human, trespassing(world, rival, human))
+			notice = borderIncident(world, rival, human, trespassing(world, rival, human))
 		}
 		if notice != "" {
 			events = append(events, &Envoy{Rival: rival, Notice: notice})

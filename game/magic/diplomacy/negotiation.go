@@ -306,7 +306,7 @@ func (n negotiation) exchange(choice exchange, give spellbook.Spell) bool {
 	n.rival.LearnSpell(give)
 	if give.ResearchCost > choice.receive.ResearchCost {
 		n.adjustInterests(20)
-		n.rival.AdjustDiplomaticRelation(n.you, 5)
+		n.rival.RewardSpellTrade(n.you)
 	}
 	return true
 }

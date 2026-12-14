@@ -72,26 +72,26 @@ func TestDiplomaticReactions(t *testing.T) {
 	a.AwarePlayer(b)
 	b.AwarePlayer(a)
 	r, back := b.PlayerRelations[a], a.PlayerRelations[b]
-	b.AdjustDiplomaticRelation(a, 10)
+	b.AdjustDiplomaticRelation(a, 10, 0, 0)
 	if r.VisibleRelation != 20 || back.VisibleRelation != 20 || r.PeaceInterest != 10 || r.StartingRelation != 0 || back.TreatyInterest != 20 {
 		t.Fatalf("positive reaction %+v / %+v", r, back)
 	}
-	b.AdjustDiplomaticRelation(a, -7)
+	b.AdjustDiplomaticRelation(a, -7, 0, 0)
 	if r.VisibleRelation != 13 || back.VisibleRelation != 13 || back.TradeInterest != 13 {
 		t.Fatalf("bad penalty %+v", r)
 	}
 	b.Personality = Lawful
-	b.AdjustDiplomaticRelation(a, -4)
+	b.AdjustDiplomaticRelation(a, -4, 0, 0)
 	if r.VisibleRelation != 5 {
 		t.Fatalf("lawful penalty %+v", r)
 	}
 	r.VisibleRelation = 50
-	b.AdjustDiplomaticRelation(a, 30)
+	b.AdjustDiplomaticRelation(a, 30, 0, 0)
 	if r.VisibleRelation != 65 {
 		t.Error("non-allied cap")
 	}
 	r.Treaty = data.TreatyWar
-	b.AdjustDiplomaticRelation(a, 10)
+	b.AdjustDiplomaticRelation(a, 10, 0, 0)
 	if r.VisibleRelation != -25 || back.VisibleRelation != -25 {
 		t.Error("war cap")
 	}
@@ -170,5 +170,54 @@ func TestSubversionUsesComputerContact(t *testing.T) {
 	delete(rival.PlayerRelations, target)
 	if len(target.Subvert(players)) != 0 || target.PlayerRelations[rival].VisibleRelation != -15 || rival.IsAwareOf(target) {
 		t.Fatal("used target's direction for contact")
+	}
+}
+
+func TestWartimePenalties(t *testing.T) {
+	for _, tc := range []struct {
+		human, charisma bool
+		peace           int
+	}{
+		{true, false, -6}, {true, true, -3}, {false, false, 0}, {false, true, 0},
+	} {
+		a, b := testDiplomats()
+		a.Human = tc.human
+		if tc.charisma {
+			a.Wizard.EnableRetort(data.RetortCharismatic)
+		}
+		a.AwarePlayer(b)
+		b.AwarePlayer(a)
+		r, back := b.PlayerRelations[a], a.PlayerRelations[b]
+		for _, side := range []*Relationship{r, back} {
+			side.Treaty = data.TreatyWar
+			side.VisibleRelation = -25
+		}
+		b.ReactToMastery(a, false, 220, 2)
+		if r.VisibleRelation != -25 || back.VisibleRelation != -25 || r.TradeInterest != 0 || r.TreatyInterest != 0 || r.PeaceInterest != tc.peace || back.PeaceInterest != -tc.peace || back.ActionStrength != 0 || r.Hostility != HostilityWarlike {
+			t.Errorf("wartime Mastery %+v, observer %+v actor %+v", tc, r, back)
+		}
+	}
+}
+
+func TestPassiveTreatyGains(t *testing.T) {
+	for _, tc := range []struct {
+		treaty data.TreatyType
+		amount int
+	}{{data.TreatyPact, 3}, {data.TreatyAlliance, 6}} {
+		a, b := testDiplomats()
+		a.Wizard.EnableRetort(data.RetortCharismatic)
+		a.AwarePlayer(b)
+		b.AwarePlayer(a)
+		r, back := b.PlayerRelations[a], a.PlayerRelations[b]
+		r.Treaty, back.Treaty = tc.treaty, tc.treaty
+		a.advanceTreatyWith(b, 201, 2, func(n int) int {
+			if n == 2 {
+				return 0
+			}
+			return n - 1
+		})
+		if r.VisibleRelation != 2*tc.amount || back.VisibleRelation != r.VisibleRelation || r.PeaceInterest != tc.amount || r.PendingAction || back.PendingAction || back.ActionStrength != 0 {
+			t.Errorf("spontaneous treaty gain %+v %+v", r, back)
+		}
 	}
 }

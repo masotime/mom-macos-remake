@@ -202,7 +202,7 @@ func (g *Game) castArmy(p *player.Player, s spellbook.Spell, blocked func(*city.
 		}
 		g.completedMagic(p, s)
 		if s.Name == "Fire Storm" || s.Name == "Ice Storm" {
-			owner.AdjustDiplomaticRelation(p, -3)
+			owner.AdjustDiplomaticRelation(p, -3, g.Model.TurnNumber, int(g.Model.GetDifficulty()))
 		}
 		if len(observed.units) > 0 {
 			result := observed.result(s.Name)
@@ -243,7 +243,7 @@ func (g *Game) townReaction(p *player.Player, c *city.City, s spellbook.Spell) {
 	cost := map[string]int{"Earthquake": 9, "Corruption": 25, "Raise Volcano": 50, "Chaos Rift": 5, "Call the Void": 20, "Evil Presence": 5, "Famine": 5, "Cursed Lands": 5, "Pestilence": 8}[s.Name]
 	if c != nil && cost > 0 {
 		if owner := g.GetPlayerByBanner(c.GetBanner()); owner != nil {
-			owner.AdjustDiplomaticRelation(p, -cost)
+			owner.AdjustDiplomaticRelation(p, -cost, g.Model.TurnNumber, int(g.Model.GetDifficulty()))
 		}
 	}
 }
