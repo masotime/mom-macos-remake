@@ -107,8 +107,10 @@ type SerializedPlayer struct {
     Cities []citylib.SerializedCity `json:"cities"`
     Stacks []SerializedUnitStack `json:"stacks"`
     HeroUnits []herolib.SerializedHeroUnit `json:"hero-units"`
+    HeroSlots []int `json:"hero-slots,omitempty"`
 
     VaultEquipment []artifact.SerializedArtifact `json:"vault-equipment"`
+    VaultSlots []int `json:"vault-slots,omitempty"`
     CreateArtifact *artifact.SerializedArtifact `json:"create-artifact,omitempty"`
 
     HeroPool []herolib.SerializedHeroUnit `json:"hero-pool"`
@@ -120,6 +122,40 @@ type SerializedPlayer struct {
     WarCoast [2]*image.Point `json:"war-coast,omitzero"`
     UnmetRelations map[data.BannerType]*Relationship `json:"unmet-relations,omitempty"`
     PlayerRelations map[data.BannerType]Relationship `json:"player-relations,omitempty"`
+}
+
+// Preserve the original compact lists for older readers. Only a gap
+// before an occupied position needs additional data.
+func sparseSlots[T any](items []*T) []int {
+    var slots []int
+    for i, item := range items {
+        if item != nil {
+            slots = append(slots, i)
+        }
+    }
+    if len(slots) == 0 || slots[len(slots)-1] == len(slots)-1 {
+        return nil
+    }
+    return slots
+}
+
+// Missing or malformed positions leave the entire legacy order intact.
+// Move from right to left so every destination is already vacant.
+func restoreSlots[T any](items []*T, slots []int) {
+    if len(slots) == 0 || len(slots) > len(items) || len(slots) < len(items) && items[len(slots)] != nil {
+        return
+    }
+    last := -1
+    for i, slot := range slots {
+        if items[i] == nil || slot <= last || slot >= len(items) {
+            return
+        }
+        last = slot
+    }
+    for i := len(slots)-1; i >= 0; i-- {
+        j := slots[i]
+        items[i], items[j] = items[j], items[i]
+    }
 }
 
 func serializeHeros(heroes []*herolib.Hero) []herolib.SerializedHeroUnit {
@@ -284,7 +320,9 @@ func SerializePlayer(player *Player) SerializedPlayer {
         Cities: serializeCities(player.Cities),
         Stacks: serializeStacks(player.Stacks),
         HeroUnits: serializeHeros(player.Heroes[:]),
+        HeroSlots: sparseSlots(player.Heroes[:]),
         VaultEquipment: serializeVaultEquipment(player.VaultEquipment[:]),
+        VaultSlots: sparseSlots(player.VaultEquipment[:]),
         CreateArtifact: serializeCreateArtifact(player.CreateArtifact),
         HeroPool: serializeHeros(slices.Collect(maps.Values(player.HeroPool))),
         PlayerRelations: serializeRelations(player.PlayerRelations),
@@ -506,6 +544,8 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
 
     player.HeroPool = reconstructHeroPool(serialized.HeroPool, allSpells, player.MakeUnitEnchantmentProvider(), player.MakeExperienceInfo())
     player.Heroes = reconstructHeroes(serialized.HeroUnits, allSpells, player.MakeUnitEnchantmentProvider(), player.MakeExperienceInfo())
+    restoreSlots(player.Heroes[:], serialized.HeroSlots)
+    restoreSlots(player.VaultEquipment[:], serialized.VaultSlots)
 
     // Offers, death, dismissal and Resurrection consult the same record as
     // the active roster. Never let the second copy of a saved hero go stale.

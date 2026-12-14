@@ -894,7 +894,7 @@ func loadPlayerData(reader io.Reader) (PlayerData, error) {
 
     // log.Printf("Player offset heroes: 0x%x", playerReader.BytesRead)
 
-    heroData := make([]PlayerHeroData, NumHeroes)
+    heroData := make([]PlayerHeroData, NumPlayerHeroes)
 
     for i := range NumPlayerHeroes {
         heroData[i], err = loadPlayerHeroData(playerReader)

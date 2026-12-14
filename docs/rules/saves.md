@@ -24,3 +24,11 @@ Native writes finish the compressed stream, sync and close a private file, then 
 ## Active Mastery orders from earlier HD saves
 
 Before this audit, HD charged the shrinking Mastery research price to cast the spell. Old native saves have a progress amount but no separate locked price. Loading a near-complete order against the corrected 5,000 base could show progress well over 100% and complete it for free. [Reconstruction](../../game/magic/player/serialize.go) now keeps the old agreed price for that order only. Cancelling and casting anew uses the ordinary rule. A current save's explicit casting price always wins. See [round-trip coverage](../../game/magic/player/casting_save_test.go) and the [startup check](../../macos/coverage/startup.py) that verifies the old Merlin campaign still needs 123 mana after Continue.
+
+## Hero and vault positions
+
+A wizard has [six hero positions](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/ArmyList.c#L623) and [four vault positions](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/ItemScrn.c#L600-L608). The DOS reader allocated the whole 35-hero catalogue for the six active records, leaving 29 phantom entries. It now returns exactly the positions present in the file and skips invalid vault references.
+
+Native saves had another issue. Empty positions vanished, so heroes in positions two and six loaded into positions one and two. Hiring another hero then occupied the wrong vacancy. Keep the compact lists readable by older builds and add optional position lists only for gaps. [Loading](../../game/magic/player/serialize.go) validates the entire list before moving anything. Old saves still load in their recorded order. An earlier gap cannot be inferred once it has been discarded.
+
+[Tests](../../game/magic/player/slot_save_test.go) exercise all 64 hero layouts, all 16 vault layouts, hiring after load and invalid position lists. The [DOS import check](../../game/magic/load/legacy_world_test.go) also compares each position with its original record before and after resaving. All thirteen local files passed.

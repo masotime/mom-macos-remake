@@ -142,6 +142,32 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 			i = neutralSlot
 		} else {
 			expected := save.PlayerData[i]
+			for j, index := range expected.VaultItems {
+				got := p.VaultEquipment[j]
+				if index < 0 || int(index) >= len(save.Items) || save.Items[index].Cost == 0 {
+					if got != nil {
+						t.Fatal("occupied vacant vault slot", i, j)
+					}
+				} else if got == nil || got.Image != int(save.Items[index].IconIndex) || got.Cost != int(save.Items[index].Cost) {
+					t.Fatal("misplaced vault item", i, j)
+				}
+			}
+			if len(expected.HeroData) != len(p.Heroes) {
+				t.Fatalf("player %d has %d hero slots in the file and %d in memory", i, len(expected.HeroData), len(p.Heroes))
+			}
+			for j, officer := range expected.HeroData {
+				got := p.Heroes[j]
+				if officer.Unit < 0 || int(officer.Unit) >= int(save.NumUnits) || int(save.Units[officer.Unit].Owner) != i {
+					if got != nil {
+						t.Fatal("occupied vacant hero slot", i, j)
+					}
+					continue
+				}
+				kind := units.FromRoster(int(save.Units[officer.Unit].TypeIndex))
+				if got == nil || !kind.Equals(got.GetRawUnit()) || got != p.HeroPool[got.HeroType] || p.FindStackByUnit(got) == nil {
+					t.Fatal("misplaced hero", i, j)
+				}
+			}
 			if p.HostilityReview != int(int16(expected.ReevaluateHostilityCountdown)) {
 				t.Fatal("hostility timer", i)
 			}

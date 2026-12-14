@@ -765,7 +765,7 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
 
     var vaultEquipment [4]*artifact.Artifact
     for spot, index := range playerData.VaultItems {
-        if index != -1 {
+        if spot < len(vaultEquipment) && index >= 0 && int(index) < len(artifacts) {
             vaultEquipment[spot] = artifacts[index]
         }
     }
