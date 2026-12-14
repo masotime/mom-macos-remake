@@ -338,6 +338,11 @@ func randomizeBookOrder(books int) []int {
 
 func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.Player, diplomacyAction DiplomacyAction) *uilib.UI {
     knownPlayers := player.GetKnownPlayers()
+    slots := 4
+    if scale.HD {
+        knownPlayers = slices.DeleteFunc(knownPlayers, (*playerlib.Player).IsNeutral)
+        slots = rivalCount(knownPlayers, enemies)
+    }
 
     fonts := fontslib.MakeMagicViewFonts(magic.Cache)
     leftShadow := font.FontOptions{Justify: font.FontJustifyLeft, DropShadow: true, Scale: scale.ScaleAmount}
@@ -388,7 +393,7 @@ func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.
     group := uilib.MakeGroup()
 
     // gems with wizard info
-    for i := range 4 {
+    for i := range slots {
 
         gemPositions := []image.Point{
             image.Pt(24, 4),
@@ -429,7 +434,7 @@ func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.
         var gemDefeated, gemUnknown *ebiten.Image
         var hovered *pact
         position := gemPositions[i]
-        rect := rivalRect(i)
+        rect := rivalRect(i).Add(image.Pt((4-slots)*77/2, 0))
         if !scale.HD {
             gemDefeated, _ = magic.ImageCache.GetImage("magic.lbx", 51, 0)
             gemUnknown, _ = magic.ImageCache.GetImage("magic.lbx", 6, 0)

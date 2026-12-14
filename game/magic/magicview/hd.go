@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -36,6 +37,47 @@ func staffHint(locked, otherLocked, lastLocked, dragging bool) string {
 	}
 }
 
+// Round the display as a group. Independent rounding made real positions
+// on the 53-pixel staffs read as 99% or 101%. Do not change the allocation.
+func shares(d playerlib.PowerDistribution) [3]int {
+	total := d.Mana + d.Research + d.Skill
+	var whole [3]int
+	if total <= 0 {
+		return whole
+	}
+	var rem [3]float64
+	left := 100
+	for i, v := range [...]float64{d.Mana, d.Research, d.Skill} {
+		exact := v * 100 / total
+		whole[i] = int(exact)
+		left -= whole[i]
+		rem[i] = exact - float64(whole[i])
+	}
+	for range left {
+		best := 0
+		for i := range rem {
+			if rem[i] > rem[best] {
+				best = i
+			}
+		}
+		whole[best]++
+		rem[best] = -1
+	}
+	return whole
+}
+
+// Hostility includes neutral raiders. The mirror row only represents rival
+// wizards. Keep known fallen wizards in the row even after GetEnemies drops them.
+func rivalCount(known, enemies []*playerlib.Player) int {
+	n := len(known)
+	for _, enemy := range enemies {
+		if !enemy.IsNeutral() && !slices.Contains(known, enemy) {
+			n++
+		}
+	}
+	return min(4, n)
+}
+
 func researchRate(p *playerlib.Player, power int) string {
 	if !p.ResearchingSpell.Valid() {
 		return "No spell"
@@ -49,6 +91,7 @@ func (m *MagicScreen) drawHD(dst *ebiten.Image, p *playerlib.Player, known []*pl
 	uilib.DrawHDPanel(dst, image.Rect(0, 0, 320, 200), 1)
 	skin.Line(dst, 10, 60, 300, .8)
 	d := p.PowerDistribution
+	percent := shares(d)
 	research := researchRate(p, m.Power)
 	mana := p.ManaFromPower(m.Power)
 	skill := p.CastingSkillPerTurn(m.Power)
@@ -86,7 +129,7 @@ func (m *MagicScreen) drawHD(dst *ebiten.Image, p *playerlib.Player, known []*pl
 			skin.Line(dst, bar.Min.X-4, y, 3, .8)
 			skin.Line(dst, bar.Max.X+1, y, 3, .8)
 		}
-		skin.Center(dst, fmt.Sprintf("%.0f%%", v.value*100), bar, 7.1, skin.Cream, 1)
+		skin.Center(dst, fmt.Sprintf("%d%%", percent[i]), bar, 7.1, skin.Cream, 1)
 		skin.Center(dst, v.rate, image.Rect(cx-20, 155, cx+20, 170), 8, skin.Cream, 1)
 	}
 	skin.Inset(dst, image.Rect(163, 64, 310, 171), false, 1)

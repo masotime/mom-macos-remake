@@ -2,6 +2,8 @@
 
 This log follows the HD engine from `8b3b141`. It covers rule checks, corrections and ways to reproduce them. The earlier [valley playtest](../../macos/playtest/journal.md) used a boosted sample. Its result says little about unassisted play.
 
+See the [standard campaign journal](campaign.md) for the playable check, initial save and issues found in play.
+
 ## Reference and method
 
 Use English DOS 1.31 (GOG labels it 1.3.1). Read the installed files locally, keep them outside Git and compare with the [version-pinned ReMoM reconstruction](https://github.com/jbalcomb/ReMoM/tree/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src). References below identify functions or offsets for comparison. The [wiki](https://masterofmagic.fandom.com/wiki/Master_of_Magic_Wiki) is especially useful for version changes and edge cases. The manual, Community Patch, Insecticide, Caster of Magic and the 2022 edition can disagree with the shipped DOS game. A source comparison, a regression test against a constructed example, and an observation in a real campaign are different levels of evidence.

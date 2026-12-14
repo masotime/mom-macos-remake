@@ -114,3 +114,39 @@ func TestClassicAlchemy(t *testing.T) {
 		}
 	}
 }
+
+func TestDisplayedShares(t *testing.T) {
+	for mana := 0; mana <= 52; mana++ {
+		for research := 0; research <= 52-mana; research++ {
+			d := playerlib.PowerDistribution{Mana: float64(mana) / 52, Research: float64(research) / 52, Skill: float64(52-mana-research) / 52}
+			got := shares(d)
+			if got[0]+got[1]+got[2] != 100 {
+				t.Fatal(d, got)
+			}
+			for i, v := range []float64{d.Mana, d.Research, d.Skill} {
+				if diff := float64(got[i]) - 100*v; diff <= -1 || diff >= 1 {
+					t.Fatal(d, got)
+				}
+			}
+		}
+	}
+	// Actual staff click on Freya's first turn.
+	if got := shares(playerlib.PowerDistribution{Mana: 47.0 / 52, Research: .05307692307692308, Skill: .04307692307692307}); got != [3]int{91, 5, 4} {
+		t.Fatal(got)
+	}
+}
+
+func TestRivalCount(t *testing.T) {
+	a, b, c, neutral := new(playerlib.Player), new(playerlib.Player), new(playerlib.Player), new(playerlib.Player)
+	neutral.Wizard.Banner = data.BannerBrown
+	if n := rivalCount(nil, []*playerlib.Player{a, b, c, neutral}); n != 3 {
+		t.Fatal(n)
+	}
+	a.Defeated = true
+	if n := rivalCount([]*playerlib.Player{a, c}, []*playerlib.Player{b, c, neutral}); n != 3 {
+		t.Fatal(n)
+	}
+	if n := rivalCount(nil, []*playerlib.Player{neutral}); n != 0 {
+		t.Fatal(n)
+	}
+}
