@@ -37,7 +37,7 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 	party, now := movingParty(stack)
 	from := owner.FindCity(stack.X(), stack.Y(), plane)
 	to := owner.FindCity(target.X, target.Y, plane)
-	gate := now && from != nil && to != nil && from.HasEnchantment(data.CityEnchantmentEarthGate) && to.HasEnchantment(data.CityEnchantmentEarthGate) && party.GetRemainingMoves().GreaterThan(fraction.Zero())
+	gate := now && from != nil && to != nil && from != to && from.HasEnchantment(data.CityEnchantmentEarthGate) && to.HasEnchantment(data.CityEnchantmentEarthGate) && party.GetRemainingMoves().GreaterThan(fraction.Zero())
 
 	var path pathfinding.Path
 	if gate {
@@ -69,6 +69,10 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 	}
 
 	if now {
+		if game.wouldStrandPassengers(stack, party) {
+			game.Events <- &GameEventNotice{Message: "Some units would be left at sea without a transport."}
+			return
+		}
 		if stack.HasSailingUnits(true) {
 			stack.DisableNonTransport()
 		} else if inactive := stack.InactiveUnits(); len(inactive) > 0 {
@@ -80,14 +84,20 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 	}
 	stack.SetBuildRoadPath(nil)
 	if gate {
+		x, y := stack.X(), stack.Y()
 		stack.CurrentPath = nil
 		stack.UseMovement(fraction.FromInt(1))
-		if other := owner.FindStack(target.X, target.Y, plane); other != nil {
+		other := owner.FindStack(target.X, target.Y, plane)
+		stack.SetX(target.X)
+		stack.SetY(target.Y)
+		stack.EnableMovers()
+		if other != nil {
 			owner.SelectedStack = owner.MergeStacks(other, stack)
-		} else {
-			stack.SetX(target.X)
-			stack.SetY(target.Y)
 		}
+		owner.RefreshGarrison(x, y, plane)
+		owner.RefreshGarrison(target.X, target.Y, plane)
+		owner.UpdateFogVisibility()
+		game.discoverWizards(yield)
 		game.RefreshUI()
 		return
 	}

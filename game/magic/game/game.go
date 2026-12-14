@@ -5735,121 +5735,6 @@ func (game *Game) IsGlobalEnchantmentActive(enchantment data.Enchantment) bool {
     })
 }
 
-func (game *Game) PlaneShift(stack *playerlib.UnitStack, player *playerlib.Player) error {
-    if game.IsGlobalEnchantmentActive(data.EnchantmentPlanarSeal) {
-        return errors.New("Cannot plane shift while the Planar Seal is in effect")
-    }
-
-    canMove := false
-
-    cityOppositePlane := player.FindCity(stack.X(), stack.Y(), stack.Plane().Opposite())
-
-    mapPlane := game.GetMap(stack.Plane().Opposite())
-
-    tile := mapPlane.GetTile(stack.X(), stack.Y())
-    canMove = cityOppositePlane != nil || stack.AllFlyers() || tile.Tile.IsLand()
-
-    if cityOppositePlane != nil {
-        for _, unit := range stack.ActiveUnits() {
-            if !cityOppositePlane.CanEnter(unit) {
-                canMove = false
-                break
-            }
-        }
-    }
-
-    // cannot planar travel if there is an encounter node
-    if canMove && mapPlane.GetEncounter(stack.X(), stack.Y()) != nil {
-        canMove = false
-    }
-
-    if canMove && tile.Tile.IsWater() && stack.AllLandWalkers() {
-        canMove = false
-    }
-
-    cityStackInfo := game.Model.ComputeCityStackInfo()
-
-    if cityStackInfo.ContainsEnemy(stack.X(), stack.Y(), stack.Plane().Opposite(), player) {
-        canMove = false
-    }
-
-    // no matter what the reason, just emit a message that planar travel is not possible
-    if !canMove {
-        return errors.New("The selected units cannot planar travel at this location.")
-    }
-
-    if canMove {
-        // if there is a friendly stack at the new location then merge the stacks
-        mergeStack := cityStackInfo.FindFriendlyStack(stack.X(), stack.Y(), stack.Plane().Opposite(), player)
-        defer player.RefreshGarrison(stack.X(), stack.Y(), stack.Plane())
-        stack.SetPlane(stack.Plane().Opposite())
-        player.RefreshGarrison(stack.X(), stack.Y(), stack.Plane())
-        if mergeStack != nil {
-            player.MergeStacks(stack, mergeStack)
-        }
-        player.UpdateFogVisibility()
-        game.discoverWizards(nil)
-    }
-
-    return nil
-}
-
-func (game *Game) doPlanarTraval() {
-    // no switching planes if the global enchantment planar seal is in effect
-    if !game.IsGlobalEnchantmentActive(data.EnchantmentPlanarSeal) {
-        player := game.Model.GetHumanPlayer()
-
-        stack := player.SelectedStack
-
-        if stack != nil && stack.Plane() == game.Model.Plane.Opposite() {
-            activeStack := player.SplitActiveStack(stack)
-            // nothing to do
-            if len(activeStack.Units()) == 0 {
-                return
-            }
-
-            travelEnabled := false
-
-            if game.Model.CurrentMap().HasOpenTower(activeStack.X(), activeStack.Y()) {
-                travelEnabled = true
-            } else {
-                cityThisPlane := player.FindCity(activeStack.X(), activeStack.Y(), activeStack.Plane())
-                cityOppositePlane := player.FindCity(activeStack.X(), activeStack.Y(), activeStack.Plane().Opposite())
-                hasAstralGate := (cityThisPlane != nil && cityThisPlane.HasEnchantment(data.CityEnchantmentAstralGate)) ||
-                                 (cityOppositePlane != nil && cityOppositePlane.HasEnchantment(data.CityEnchantmentAstralGate))
-
-                hasPlanarTravel := activeStack.ActiveUnitsHasAbility(data.AbilityPlaneShift)
-
-                if hasAstralGate || hasPlanarTravel {
-                    travelEnabled = true
-                }
-            }
-
-            moved := false
-            if travelEnabled {
-                err := game.PlaneShift(activeStack, player)
-                if err != nil {
-                    select {
-                        case game.Events<- &GameEventNotice{Message: fmt.Sprintf("The selected units cannot planar travel at this location.")}:
-                        default:
-                    }
-                } else {
-                    moved = true
-                    player.SelectedStack = stack
-                    player.UpdateFogVisibility()
-                    game.discoverWizards(nil)
-                }
-            }
-
-            if !moved {
-                if activeStack != stack {
-                    player.MergeStacks(stack, activeStack)
-                }
-            }
-        }
-    }
-}
-
 func (game *Game) OnWaterTile(stack *playerlib.UnitStack) bool {
     mapUse := game.GetMap(stack.Plane())
     tile := mapUse.GetTile(stack.X(), stack.Y())
@@ -5999,7 +5884,7 @@ func (game *Game) MakeHudUI() *uilib.UI {
                                 game.HudUI.AddElements(game.MakeInfoUI(60, 25))
                             case keybindings.Get(keybinds.ActionSwitchPlanes):
                                 game.Model.SwitchPlane()
-                                game.doPlanarTraval()
+                                game.travelBetweenPlanes()
                                 game.RefreshUI()
                             case keybindings.Get(keybinds.ActionDefaultItemEditor):
                                 select {
@@ -6135,7 +6020,7 @@ func (game *Game) MakeHudUI() *uilib.UI {
     // plane button
     elements = append(elements, makeButton(7, 270, 4, false, func(){
         game.Model.SwitchPlane()
-        game.doPlanarTraval()
+        game.travelBetweenPlanes()
 
         game.RefreshUI()
     }))
