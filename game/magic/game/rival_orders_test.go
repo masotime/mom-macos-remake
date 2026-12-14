@@ -57,8 +57,9 @@ func TestRivalUtilityTargets(t *testing.T) {
 	}
 }
 
-func TestRivalOrderAndVault(t *testing.T) {
+func TestRivalOrderAndSalvage(t *testing.T) {
 	m, p, _ := raidWorld()
+	p.Wizard.Banner = data.BannerRed
 	p.AIBehavior = ai.MakeEnemy2AI()
 	g := &Game{Model: m, Events: make(chan GameEvent, 8)}
 	p.Wizard.Retorts = append(p.Wizard.Retorts, data.RetortArtificer)
@@ -78,10 +79,11 @@ func TestRivalOrderAndVault(t *testing.T) {
 	if p.CastingSpell.Name != "Enchant Item" {
 		t.Fatal("overwrote active order")
 	}
+	mana := p.Mana
 	g.doCastSpell(p, p.CastingSpell)
 	g.ProcessEvents(nil)
-	if p.VaultEquipment[0] == nil || p.VaultEquipment[0].Name != "Minor" {
-		t.Fatal("crafted item never reached vault")
+	if p.VaultEquipment[0] != nil || p.Mana != mana+325 {
+		t.Fatal("unclaimed computer item was not salvaged", p.Mana, mana)
 	}
 	if p.CreateArtifact != nil {
 		t.Fatal("work in progress after completion")

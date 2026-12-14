@@ -34,6 +34,7 @@ type CombatEndScreen struct {
     Result CombatEndScreenResult
     report companyReport
     UnitsLost int
+    Items string
     Fame int
     // when fighting in a city, citizens and buildings may be lost
     PopulationLost int

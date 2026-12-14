@@ -1621,11 +1621,9 @@ func (player *Player) LoseUnit(unit units.StackUnit) {
     if player.AIBehavior != nil {
         player.AIBehavior.DidLoseUnit(unit)
 
-        // also count lost heroes
-        for _, hero := range player.Heroes {
-            if hero == unit {
-                player.AIBehavior.DidLoseHero(hero)
-            }
+        // RemoveUnit has already vacated the hero's slot.
+        if h, ok := unit.(*herolib.Hero); ok {
+            player.AIBehavior.DidLoseHero(h)
         }
     }
 }

@@ -4832,8 +4832,10 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     }
 
     previousAttackerFame, previousDefenderFame := attacker.Fame, defender.Fame
-    attackerFame := fallenHeroFame(attackerStack)
-    defenderFame := fallenHeroFame(defenderStack)
+    attackerFame, defenderFame := 0, 0
+    if !state.IsWinner(combat.TeamAttacker) { attackerFame = fallenHeroFame(attackerStack) }
+    if !state.IsWinner(combat.TeamDefender) { defenderFame = fallenHeroFame(defenderStack) }
+    items := gatherItems(state, useStrategicCombat, attacker, defender, attackerStack, defenderStack)
     result := cityHeld
 
     if state == combat.CombatStateAttackerWin || state == combat.CombatStateDefenderFlee {
@@ -4911,6 +4913,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
                 stack, delta = attackerStack, attacker.Fame - previousAttackerFame
             }
             endScreen.ReportCompany(stack.Units(), delta, combatModel.UndeadUnits)
+            endScreen.Items = items.report()
         }
 
         lastDrawer := game.LastDrawer()
@@ -4931,9 +4934,6 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     if popCombatScreen {
         game.PopDrawer()
     }
-
-    // Redistribute equipment of died heros
-    showHeroNotice := false
 
     // recall units
     relocateUnits := func(player *playerlib.Player, units []units.StackUnit) {
@@ -4956,23 +4956,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
         for _, unit := range stack.Units() {
             if unit.GetHealth() <= 0 {
-                player.RemoveUnit(unit)
-
-                if unit.IsHero() {
-                    hero := unit.(*herolib.Hero)
-                    vaultEvents := game.Model.distributeEquipment(player, hero)
-                    if player.IsHuman() {
-                        showHeroNotice = showHeroNotice || len(vaultEvents) > 0
-                    }
-
-                    for _, event := range vaultEvents {
-                        select {
-                            case game.Events <- event:
-                            default:
-                        }
-                    }
-
-                }
+                player.LoseUnit(unit)
             }
         }
     }
@@ -5043,9 +5027,12 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         }
     }
 
-    // this notice has to appear before the vault events are processed
-    if showHeroNotice {
-        game.doNotice(yield, game.HudUI, "One or more heroes died in combat. You must redistribute their equipment.")
+    if len(items.pool) > 0 {
+        if items.recipient.IsHuman() {
+            for _, item := range items.pool { game.doVault(yield, item) }
+        } else {
+            ai.DistributeItems(items.recipient, items.pool...)
+        }
     }
 
     return state

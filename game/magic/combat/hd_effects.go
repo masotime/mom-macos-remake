@@ -169,6 +169,12 @@ func (end *CombatEndScreen) drawHDBattleEnd(dst *ebiten.Image, detail, lost stri
 			detail += fmt.Sprintf("  ·  %d %s lost while fleeing", end.UnitsLost, clause)
 		}
 	}
+	if end.Items != "" {
+		if lost != "" {
+			lost += " · "
+		}
+		lost += end.Items
+	}
 	title := "Your army was defeated"
 	emblem := skin.Badge(skin.Armor)
 	switch result {
