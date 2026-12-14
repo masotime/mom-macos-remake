@@ -140,6 +140,8 @@ func (catalog *Catalog) Replace(index int, item *Artifact) {
         return
     }
 
+    slot.Major = item.Major
+    slot.TotalDefense = item.TotalDefense
     slot.Type = item.Type
     slot.Image = item.Image
     slot.Name = item.Name

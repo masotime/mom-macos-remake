@@ -157,6 +157,9 @@ type Artifact struct {
     Powers []Power
     Requirements []Requirement
 
+    // Defense already includes any armor base in ITEMDATA and imported games.
+    TotalDefense bool
+
     // The final ITEMDATA byte distinguishes major from minor powers.
     Major bool
 
@@ -315,6 +318,7 @@ func (artifact *Artifact) MagicAttackBonus() int {
 
 func (artifact *Artifact) DefenseBonus() int {
     base := addPowers(PowerTypeDefense, artifact.Powers)
+    if artifact.TotalDefense { return base }
     switch artifact.Type {
         case ArtifactTypeChain:
             base += 1
@@ -758,6 +762,7 @@ func ReadArtifacts(cache *lbx.LbxCache) ([]Artifact, error) {
             Image: int(image),
             Cost: int(cost),
             Major: major != 0,
+            TotalDefense: true,
             Type: artifactType,
             Powers: powers,
             Requirements: requirements,

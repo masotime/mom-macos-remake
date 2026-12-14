@@ -608,18 +608,8 @@ func isHeroAbility(ability data.Ability) bool {
 // initial casting skill pool
 // https://masterofmagic.fandom.com/wiki/Caster#Improvement_Table
 func convertCastingSkill(castingSkill int8) float32 {
-    switch castingSkill {
-        case 0: return 0
-        case 1: return 5
-        case 2: return 7.5
-        case 3: return 10
-        case 4: return 12.5
-        case 5: return 15
-        case 6: return 17.5
-        case 7: return 20
-    }
-
-    return 0
+    if castingSkill <= 0 { return 0 }
+    return (float32(castingSkill) + 1) * 2.5
 }
 
 func setHeroData(hero *herolib.Hero, heroData *HeroData) {
@@ -1368,6 +1358,7 @@ func (saveGame *SaveGame) convertArtifacts(spells spellbook.Spells) []*artifact.
             Name: string(firstNonZero(item.Name)),
             Image: int(item.IconIndex),
             Type: typeMap[item.Type],
+            TotalDefense: true,
             Cost: int(item.Cost),
             Powers: powers,
         })

@@ -74,16 +74,16 @@ func TestHero(test *testing.T){
         test.Errorf("Theria should be able to add the Caster ability")
     }
 
-    if !floatEqual(theria.GetAbilityValue(data.AbilityCaster), 2.5) {
-        test.Errorf("Theria should have 2.5 Caster ability but was %v", theria.GetAbilityValue(data.AbilityCaster))
+    if !floatEqual(theria.GetAbilityValue(data.AbilityCaster), 5) {
+        test.Errorf("Theria should have 5 Caster ability but was %v", theria.GetAbilityValue(data.AbilityCaster))
     }
 
     if !theria.AddAbility(data.AbilityCaster) {
         test.Errorf("Theria should be able to add the Caster ability")
     }
 
-    if !floatEqual(theria.GetAbilityValue(data.AbilityCaster), 5) {
-        test.Errorf("Theria should have 5 Caster ability")
+    if !floatEqual(theria.Abilities[data.AbilityCaster].Value, 7.5) || theria.GetCastingSkill() != 7 {
+        test.Errorf("Theria should have 7.5 Caster ability")
     }
 
     if len(theria.GetBaseProgression()) != 0 {
@@ -120,12 +120,13 @@ func TestHeroToHitMeleeEquipment(test *testing.T) {
     base := brax.GetToHitMelee()
 
     brax.Equipment[0] = &artifact.Artifact{
+        Type: artifact.ArtifactTypeSword,
         Powers: []artifact.Power{
-            {Type: artifact.PowerTypeToHit, Amount: 15},
+            {Type: artifact.PowerTypeToHit, Amount: 2},
         },
     }
 
-    if brax.GetToHitMelee() != base + 15 {
+    if brax.GetToHitMelee() != base + 20 {
         test.Errorf("Expected to-hit melee to include the equipped item's to-hit bonus: base=%v with-item=%v", base, brax.GetToHitMelee())
     }
 }

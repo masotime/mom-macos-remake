@@ -1,0 +1,66 @@
+package hero
+
+import (
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"testing"
+)
+
+func TestAttackEquipmentBySlot(t *testing.T) {
+	h := MakeHeroSimple(HeroGunther)
+	melee, thrown := h.GetMeleeAttackPower(), h.GetThrownValue()
+	axe := &artifact.Artifact{Type: artifact.ArtifactTypeAxe, Powers: []artifact.Power{
+		{Type: artifact.PowerTypeAttack, Amount: 3},
+		{Type: artifact.PowerTypeAbility1, Ability: data.ItemAbilityFlaming},
+	}}
+	h.Equipment[0] = axe
+	if thrown == 0 || h.GetMeleeAttackPower() != melee+6 || h.GetThrownValue() != thrown+6 {
+		t.Fatalf("axe %d/%d -> %d/%d", melee, thrown, h.GetMeleeAttackPower(), h.GetThrownValue())
+	}
+	axe.AddPower(artifact.Power{Type: artifact.PowerTypeAbility2, Ability: data.ItemAbilityGiantStrength})
+	if h.GetMeleeAttackPower() != melee+7 || h.GetThrownValue() != thrown+7 {
+		t.Fatal("giant strength")
+	}
+	h = MakeHeroSimple(HeroZaldron)
+	missile := h.GetRangedAttackPower()
+	melee = h.GetMeleeAttackPower()
+	h.Equipment[0] = axe
+	axe.Type = artifact.ArtifactTypeStaff
+	if h.GetRangedAttackPower() != missile+6 || h.GetMeleeAttackPower() != melee {
+		t.Fatal("staff and melee")
+	}
+	axe.Type = artifact.ArtifactTypeBow
+	if h.GetRangedAttackPower() != missile {
+		t.Fatal("bow improving spells")
+	}
+	a := MakeHeroSimple(HeroBrax)
+	if a.GetCastingSkill() != 0 {
+		t.Fatal("fixture")
+	}
+	a.Equipment[2] = &artifact.Artifact{Type: artifact.ArtifactTypeMisc, Powers: []artifact.Power{{Type: artifact.PowerTypeSpellSkill, Amount: 10}}}
+	if a.GetCastingSkill() != 0 {
+		t.Fatal("item created a caster")
+	}
+}
+func TestCatalogArmorTotals(t *testing.T) {
+	a := &artifact.Artifact{Type: artifact.ArtifactTypePlate, Powers: []artifact.Power{{Type: artifact.PowerTypeDefense, Amount: 4}}}
+	if a.DefenseBonus() != 6 {
+		t.Fatal("crafting base")
+	}
+	a.TotalDefense = true
+	save := artifact.SerializeArtifact(a)
+	if got := artifact.ReconstructArtifact(&save, spellbook.Spells{}).DefenseBonus(); got != 4 {
+		t.Fatal(got)
+	}
+}
+func TestThrownStrength(t *testing.T) {
+	u := units.MakeOverworldUnit(units.BarbarianSpearmen, 0, 0, data.PlaneArcanus)
+	u.Experience = 120
+	u.SetWeaponBonus(data.WeaponAdamantium)
+	u.AddEnchantment(data.UnitEnchantmentFlameBlade)
+	if v := u.GetAbilityValue(data.AbilityThrown); v != 1+2+2+2 {
+		t.Fatal("throw", v)
+	}
+}

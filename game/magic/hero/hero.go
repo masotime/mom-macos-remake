@@ -390,7 +390,7 @@ func (hero *Hero) AddAbility(ability data.AbilityType) bool {
 
     if ability == data.AbilityCaster {
         old := hero.Abilities[ability]
-        hero.Abilities[ability] = data.MakeAbilityValue(ability, old.Value + 2.5)
+        hero.Abilities[ability] = data.MakeAbilityValue(ability, max(float32(5), old.Value + 2.5))
         return true
     }
 
@@ -589,7 +589,11 @@ func (hero *Hero) GetEnchantments() []data.UnitEnchantment {
         }
     }
 
-    return append(hero.OverworldUnit.GetEnchantments(), artifactsEnchantments...)
+    out := hero.OverworldUnit.GetEnchantments()
+    for _, e := range artifactsEnchantments {
+        if !slices.Contains(out, e) { out = append(out, e) }
+    }
+    return out
 }
 
 func (hero *Hero) HasEnchantment(enchantment data.UnitEnchantment) bool {
@@ -604,6 +608,7 @@ func (hero *Hero) IsHero() bool {
 
 func (hero *Hero) GetCastingSkill() float32 {
     base := hero.GetCasterValue()
+    if base == 0 { return 0 }
     for _, item := range hero.Equipment {
         if item != nil {
             base += float32(item.SpellSkillBonus())
@@ -667,13 +672,7 @@ func (hero *Hero) GetKnownSpells() []string {
 }
 
 func (hero *Hero) GetToHitMelee() int {
-    base := 30
-
-    for _, item := range hero.GetArtifacts() {
-        if item != nil {
-            base += item.ToHitBonus()
-        }
-    }
+    base := 30 + artifact.Accuracy(hero.GetArtifacts(), artifact.Melee)
 
     level := hero.GetHeroExperienceLevel()
     switch level {
@@ -737,7 +736,7 @@ func (hero *Hero) GetCasterValue() float32 {
     }
 
     level := hero.GetHeroExperienceLevel()
-    return caster.Value * float32(level.ToInt() + 1)
+    return float32(int(caster.Value * float32(level.ToInt() + 1)))
 }
 
 func (hero *Hero) GetThrownValue() int {
@@ -748,7 +747,12 @@ func (hero *Hero) GetThrownValue() int {
     }
 
     level := hero.GetHeroExperienceLevel()
-    return int(thrown.Value) + level.ToInt()
+    power := int(thrown.Value) + level.ToInt()
+    for _, item := range hero.Equipment { power += item.StrengthFor(artifact.Thrown) }
+    for _, enchantment := range hero.GetEnchantments() {
+        power += units.ThrownEnchantmentBonus(enchantment)
+    }
+    return power
 }
 
 func (hero *Hero) GetFireBreathValue() int {
@@ -959,7 +963,7 @@ func (hero *Hero) GetMeleeAttackPower() int {
 
     for _, item := range hero.Equipment {
         if item != nil {
-            base += item.MeleeBonus()
+            base += item.StrengthFor(artifact.Melee)
         }
     }
 
@@ -1026,18 +1030,14 @@ func (hero *Hero) GetRangedAttackPower() int {
         return 0
     }
 
-    for _, item := range hero.Equipment {
-        if item != nil {
-            base += item.RangedAttackBonus()
-        }
-    }
-
+    attack := artifact.Missile
     bonus := 0
-
     if hero.Unit.GetRangedAttackDamageType() == units.DamageRangedMagical {
-        bonus += hero.GetAbilityMagicRangedAttack()
-    } else {
-        bonus += hero.GetAbilityRangedAttack()
+        attack = artifact.MagicShot
+        bonus = hero.GetAbilityMagicRangedAttack()
+    }
+    for _, item := range hero.Equipment {
+        base += item.StrengthFor(attack)
     }
 
     for _, enchantment := range hero.GetEnchantments() {
@@ -1123,34 +1123,9 @@ func (hero *Hero) GetAbilityDefense() int {
 }
 
 func (hero *Hero) GetAbilityToHit() int {
-    level := hero.GetHeroExperienceLevel()
-
-    if hero.HasAbility(data.AbilityBlademaster) {
-        switch level {
-            case units.ExperienceHero: return 0
-            case units.ExperienceMyrmidon: return 10
-            case units.ExperienceCaptain: return 10
-            case units.ExperienceCommander: return 20
-            case units.ExperienceChampionHero: return 20
-            case units.ExperienceLord: return 30
-            case units.ExperienceGrandLord: return 30
-            case units.ExperienceSuperHero: return 40
-            case units.ExperienceDemiGod: return 40
-        }
-    } else if hero.HasAbility(data.AbilitySuperBlademaster) {
-        switch level {
-            case units.ExperienceHero: return 0
-            case units.ExperienceMyrmidon: return 10
-            case units.ExperienceCaptain: return 20
-            case units.ExperienceCommander: return 30
-            case units.ExperienceChampionHero: return 30
-            case units.ExperienceLord: return 40
-            case units.ExperienceGrandLord: return 50
-            case units.ExperienceSuperHero: return 60
-            case units.ExperienceDemiGod: return 80
-        }
-    }
-
+    level := int(hero.GetHeroExperienceLevel()) + 1
+    if hero.HasAbility(data.AbilitySuperBlademaster) { return 10 * (3 * level / 4) }
+    if hero.HasAbility(data.AbilityBlademaster) { return 10 * (level / 2) }
     return 0
 }
 
@@ -1251,10 +1226,6 @@ func (hero *Hero) GetAbilityMelee() int {
     }
 
     return extra
-}
-
-func (hero *Hero) GetAbilityRangedAttack() int {
-    return hero.GetAbilityMelee() / 2
 }
 
 func (hero *Hero) GetAbilityResistance() int {

@@ -12,6 +12,7 @@ type SerializedArtifact struct {
     Cost int `json:"cost"`
     Powers []SerializedPower `json:"powers"`
     Requirements []Requirement `json:"requirements"`
+    TotalDefense bool `json:"total-defense,omitempty"`
     Major bool `json:"major,omitempty"`
     CatalogIndex int `json:"catalog-index"`
 }
@@ -77,6 +78,7 @@ func SerializeArtifact(artifact *Artifact) SerializedArtifact {
         Cost: artifact.Cost,
         Powers: serializePowers(artifact.Powers),
         Requirements: append(make([]Requirement, 0), artifact.Requirements...),
+        TotalDefense: artifact.TotalDefense,
         Major: artifact.Major,
         CatalogIndex: artifact.CatalogIndex,
     }
@@ -90,6 +92,7 @@ func ReconstructArtifact(serialized *SerializedArtifact, allSpells spellbook.Spe
         Cost: serialized.Cost,
         Powers: reconstructPowers(serialized.Powers, allSpells),
         Requirements: serialized.Requirements,
+        TotalDefense: serialized.TotalDefense,
         Major: serialized.Major,
         CatalogIndex: serialized.CatalogIndex,
     }

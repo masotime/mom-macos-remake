@@ -618,7 +618,6 @@ func (item ItemAbility) Enchantment() UnitEnchantment {
         case ItemAbilityResistElements: return UnitEnchantmentResistElements
         case ItemAbilityElementalArmor: return UnitEnchantmentElementalArmor
         // giant strength stacks with the spell, so we need a way to count the number of times this enchantment is applied to a unit
-        case ItemAbilityGiantStrength: return UnitEnchantmentGiantStrength
         case ItemAbilityGuardianWind: return UnitEnchantmentGuardianWind
         case ItemAbilityHaste: return UnitEnchantmentHaste
         case ItemAbilityResistMagic: return UnitEnchantmentResistMagic

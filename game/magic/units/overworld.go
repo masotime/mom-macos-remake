@@ -189,58 +189,43 @@ func (unit *OverworldUnit) SetUndead() {
     unit.Undead = true
 }
 
+// In the original stat record, throws use the ranged field, with their
+// own rules for Flame Blade and Giant Strength.
+func ThrownEnchantmentBonus(e data.UnitEnchantment) int {
+    switch e {
+        case data.UnitEnchantmentGiantStrength, data.UnitEnchantmentBlackChannels: return 1
+        case data.UnitEnchantmentFlameBlade: return 2
+        case data.UnitEnchantmentLionHeart: return 3
+    }
+    return 0
+}
+
 func (unit *OverworldUnit) GetAbilityValue(ability data.AbilityType) float32 {
-    if ability == data.AbilityFireBreath {
-        value := unit.Unit.GetAbilityValue(ability)
-        modifier := float32(0)
-
-        if unit.GetRealm() == data.ChaosMagic && unit.GlobalEnchantments.HasEnchantment(data.EnchantmentChaosSurge) {
-            modifier += 2
-        }
-
-        if value > 0 {
-            return value + modifier
-        }
-
-        if unit.HasEnchantment(data.UnitEnchantmentChaosChannelsFireBreath) {
-            return 2
-        }
-
-        return 0
+    value := unit.Unit.GetAbilityValue(ability)
+    switch ability {
+        case data.AbilityFireBreath, data.AbilityThrown, data.AbilityLightningBreath, data.AbilityDoomGaze:
+            if unit.IsBreathingFire() {
+                if ability == data.AbilityThrown { return 0 }
+                if ability == data.AbilityFireBreath { return 2 }
+            }
+            if value == 0 { return 0 }
+            value += float32(unit.experienceAttackBonus())
+            if unit.GetRealm() == data.ChaosMagic && unit.GlobalEnchantments.HasEnchantment(data.EnchantmentChaosSurge) {
+                value += 2
+            }
+            if ability == data.AbilityThrown {
+                switch unit.WeaponBonus {
+                    case data.WeaponMythril: value++
+                    case data.WeaponAdamantium: value += 2
+                }
+                for _, e := range unit.Enchantments {
+                    value += float32(ThrownEnchantmentBonus(e))
+                }
+            } else if unit.HasEnchantment(data.UnitEnchantmentBlackChannels) {
+                value++
+            }
     }
-
-    if ability == data.AbilityThrown {
-        if unit.IsBreathingFire() { return 0 }
-        value := unit.Unit.GetAbilityValue(ability)
-        modifier := float32(0)
-
-        if unit.GetRealm() == data.ChaosMagic && unit.GlobalEnchantments.HasEnchantment(data.EnchantmentChaosSurge) {
-            modifier += 2
-        }
-
-        if value > 0 {
-            return value + modifier
-        }
-
-        return 0
-    }
-
-    if ability == data.AbilityDoomGaze {
-        value := unit.Unit.GetAbilityValue(ability)
-        if value == 0 {
-            return 0
-        }
-
-        modifier := float32(0)
-
-        if unit.GetRealm() == data.ChaosMagic && unit.GlobalEnchantments.HasEnchantment(data.EnchantmentChaosSurge) {
-            modifier += 2
-        }
-
-        return value + modifier
-    }
-
-    return unit.Unit.GetAbilityValue(ability)
+    return value
 }
 
 func (unit *OverworldUnit) RemoveEnchantment(toRemove data.UnitEnchantment) {
@@ -727,17 +712,11 @@ func (unit *OverworldUnit) GetBaseMeleeAttackPower() int {
         return 0
     }
 
-    level := unit.Parent.GetExperienceLevel()
-    switch level {
-        case ExperienceRecruit:
-        case ExperienceRegular: power += 1
-        case ExperienceVeteran: power += 1
-        case ExperienceElite: power += 2
-        case ExperienceUltraElite: power += 2
-        case ExperienceChampionNormal: power += 3
-    }
+    return power + unit.experienceAttackBonus()
+}
 
-    return power
+func (unit *OverworldUnit) experienceAttackBonus() int {
+    return (int(unit.Parent.GetExperienceLevel()) + 1) / 2
 }
 
 func (unit *OverworldUnit) GetHeroExperienceLevel() HeroExperienceLevel {
@@ -795,17 +774,7 @@ func (unit *OverworldUnit) GetBaseRangedAttackPower() int {
         return 0
     }
 
-    level := unit.GetExperienceLevel()
-    switch level {
-        case ExperienceRecruit:
-        case ExperienceRegular: base += 1
-        case ExperienceVeteran: base += 1
-        case ExperienceElite: base += 2
-        case ExperienceUltraElite: base += 2
-        case ExperienceChampionNormal: base += 3
-    }
-
-    return base
+    return base + unit.experienceAttackBonus()
 }
 
 func (unit *OverworldUnit) RangedEnchantmentBonus(enchantment data.UnitEnchantment) int {
