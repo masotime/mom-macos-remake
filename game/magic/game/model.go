@@ -1282,13 +1282,7 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
             // game.doEncounter(yield, player, stack, encounter, mapUse, stack.X(), stack.Y())
             state := handlers.DoEncounter(player, stack, encounter, mapUse, stack.X(), stack.Y())
 
-            // if we fled the encounter, step back off its tile instead of
-            // lingering on top of the (still-guarded) lair / node / tower
-            if state == combat.CombatStateAttackerFlee {
-                stack.SetX(oldX)
-                stack.SetY(oldY)
-            }
-
+            withdrawAttackers(player, stack, oldX, oldY, state)
             return nil
         }
 
@@ -1304,12 +1298,7 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
                 // state := game.doCombat(yield, player, stack, enemy, enemyStack, zone)
                 state := handlers.DoCombat(player, stack, enemy, enemyStack, zone)
 
-                if state == combat.CombatStateAttackerFlee {
-                    stack.SetX(oldX)
-                    stack.SetY(oldY)
-                } else if state == combat.CombatStateDefenderFlee {
-                    model.doMoveFleeingDefender(enemy, enemyStack)
-                }
+                withdrawAttackers(player, stack, oldX, oldY, state)
 
                 return nil
             }
@@ -1327,36 +1316,6 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
     }
 
     return path
-}
-
-// try to relocate a fleeing stack, kills units that are unable
-func (model *GameModel) doMoveFleeingDefender(player *playerlib.Player, stack *playerlib.UnitStack) {
-    defer player.UpdateUnrest()
-    stackUnits := stack.Units()
-
-    for _, i := range rand.Perm(len(stackUnits)) {
-        unit := stackUnits[i]
-        positions := model.FindEscapePosition(player, unit)
-
-        // kill unit if it can not move
-        if len(positions) == 0 {
-            player.RemoveUnit(unit)
-            continue
-        }
-
-        // set to a random position
-        position := positions[rand.IntN(len(positions))]
-        unit.SetX(position.X)
-        unit.SetY(position.Y)
-
-        // merge stacks
-        stack.RemoveUnit(unit)
-        player.AddStack(playerlib.MakeUnitStackFromUnits([]units.StackUnit{unit}))
-        allStacks := player.FindAllStacks(position.X, position.Y, unit.GetPlane())
-        for i := 1; i < len(allStacks); i++ {
-            player.MergeStacks(allStacks[0], allStacks[i])
-        }
-    }
 }
 
 // try to find a nearby position that the given unit can move to

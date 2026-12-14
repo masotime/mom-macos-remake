@@ -2392,8 +2392,9 @@ type CombatModel struct {
     DefeatedDefenders int
     DefeatedAttackers int
 
-    // track how many units were killed when fleeing, so the number
-    // can be reported after combands ends
+    // Arena matches have no campaign difficulty or computer retreat policy.
+    CampaignDifficulty *data.DifficultySetting
+    retreatCheck [3]int
     DiedWhileFleeing int
 
     Turn Team
@@ -4537,30 +4538,6 @@ func (model *CombatModel) GetOtherArmy(unit *ArmyUnit) *Army {
     return model.DefendingArmy
 }
 
-func (model *CombatModel) flee(army *Army) {
-    for _, unit := range slices.Clone(army.units) {
-        // FIXME: units unable to move always die
-
-        // heroes have a 25% chance to die, normal units 50%
-        chance := 50
-        if unit.Unit.IsHero() {
-            chance = 25
-        }
-
-        // units that are still under the web will always be lost
-        if unit.IsWebbed() {
-            chance = 100
-        }
-
-        if rand.IntN(100) < chance {
-            unit.TakeDamage(unit.GetHealth(), DamageNormal)
-            model.RemoveUnit(unit)
-            model.DiedWhileFleeing += 1
-        }
-    }
-}
-
-// called when the battle ends
 func (model *CombatModel) FinishCombat(state CombatState) {
     model.FinishState = state
     // kill all units that are bound or possessed, or summoned units
@@ -6375,12 +6352,24 @@ func (model *CombatModel) GetLeadershipBonus(unit *ArmyUnit) int {
 
 func (model *CombatModel) FinalState() CombatState {
 
-    if model.CurrentTurn >= MAX_TURNS {
+    if len(model.AttackingArmy.units) == 0 || len(model.DefendingArmy.units) == 0 {
+        state := CombatStateDefenderWin
+        if len(model.AttackingArmy.units) > 0 {
+            state = CombatStateAttackerWin
+            model.AddLogEvent("Attacker wins!")
+        } else {
+            model.AddLogEvent("Defender wins!")
+        }
+        model.FinishCombat(state)
+        return state
+    }
+    if model.CurrentTurn > MAX_TURNS {
         model.AddLogEvent("Combat exceeded maximum number of turns, defender wins")
         model.FinishCombat(CombatStateDefenderWin)
         return CombatStateDefenderWin
     }
 
+    if !model.AttackingArmy.Fled && !model.DefendingArmy.Fled { model.checkRetreat() }
     if model.AttackingArmy.Fled {
         model.flee(model.AttackingArmy)
         model.FinishCombat(CombatStateAttackerFlee)
@@ -6391,18 +6380,6 @@ func (model *CombatModel) FinalState() CombatState {
         model.flee(model.DefendingArmy)
         model.FinishCombat(CombatStateDefenderFlee)
         return CombatStateDefenderFlee
-    }
-
-    if len(model.AttackingArmy.units) == 0 {
-        model.AddLogEvent("Defender wins!")
-        model.FinishCombat(CombatStateDefenderWin)
-        return CombatStateDefenderWin
-    }
-
-    if len(model.DefendingArmy.units) == 0 {
-        model.AddLogEvent("Attacker wins!")
-        model.FinishCombat(CombatStateAttackerWin)
-        return CombatStateAttackerWin
     }
 
     return CombatStateRunning

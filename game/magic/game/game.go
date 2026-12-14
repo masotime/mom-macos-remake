@@ -3597,10 +3597,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
 
                     stack.ExhaustMoves()
                     state := game.doEncounter(yield, player, stack, encounter, mapUse, stack.X(), stack.Y())
-                    if state == combat.CombatStateAttackerFlee {
-                        stack.SetX(oldX)
-                        stack.SetY(oldY)
-                    }
+                    withdrawAttackers(player, stack, oldX, oldY, state)
 
                     game.RefreshUI()
                 } else {
@@ -3639,12 +3636,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
 
                     // note: doCombat will already call defeatCity if the attacker wins the battle
                     state := game.doCombat(yield, player, stack, defenderPlayer, otherStack, zone)
-                    if state == combat.CombatStateAttackerFlee {
-                        stack.SetX(oldX)
-                        stack.SetY(oldY)
-                    } else if state == combat.CombatStateDefenderFlee {
-                        game.Model.doMoveFleeingDefender(defenderPlayer, otherStack)
-                    }
+                    withdrawAttackers(player, stack, oldX, oldY, state)
 
                     stack.ExhaustMoves()
                     game.RefreshUI()
@@ -4762,6 +4754,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     zone.Node = game.Model.GetMap(plane).GetMagicNode(x, y)
     combatModel := combat.MakeCombatModel(game.AllSpells(), defendingArmy, attackingArmy, landscape, plane, zone, game.GetInfluenceMagic(x, y, plane), x, y, events, nil)
     combatModel.DispelOwner = game.Model.DispelOwner
+    combatModel.CampaignDifficulty = &game.Model.Settings.Difficulty
     zone = combatModel.Zone
 
     for _, enchantments := range game.Model.GetAllGlobalEnchantments() {
@@ -4827,6 +4820,15 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     if landscape == combat.CombatLandscapeWater {
         resolveFleet(attackerStack, state.IsWinner(combat.TeamDefender))
         resolveFleet(defenderStack, state.IsWinner(combat.TeamAttacker))
+    }
+
+    attackerStack.ExhaustMoves()
+    defenderStack.ExhaustMoves()
+    if state == combat.CombatStateDefenderFlee {
+        moves, lost := game.Model.planRetreat(defender, defenderStack, recalledDefenders)
+        combatModel.DiedWhileFleeing += lost
+        defeatedDefenders += lost
+        defer completeRetreat(defender, defenderStack, moves)
     }
 
     previousAttackerFame, previousDefenderFame := attacker.Fame, defender.Fame
