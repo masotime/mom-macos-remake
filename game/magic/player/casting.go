@@ -51,6 +51,7 @@ func (p *Player) RemainingSpellCost() int {
 // AdvanceCasting runs after income, training and maintenance. Return true
 // when the caller should resolve the spell and then clear its target.
 func (p *Player) AdvanceCasting() bool {
+	p.trainingFromDrain = 0
 	nominal := p.ComputeCastingSkill()
 	if !p.CastingSpell.Valid() {
 		p.RemainingCastingSkill = nominal

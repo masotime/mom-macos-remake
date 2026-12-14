@@ -607,6 +607,7 @@ func (remote *RemoteAnimateDeadUnitEvent) GetType() RemoteType {
 }
 
 type RemoteManaPoolEvent struct {
+    Training bool `json:"training,omitempty"`
     Type RemoteType `json:"type"`
     ArmyId uint64 `json:"army_id"`
     Amount int `json:"amount"`

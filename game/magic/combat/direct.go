@@ -1,0 +1,135 @@
+package combat
+
+import (
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+// For damage spells the same byte as the summon index holds base attack
+// strength. Extra power uses the undiscounted amount chosen by the caster.
+func boltPower(s spellbook.Spell) int {
+	base := s.Summoned
+	if base == 0 {
+		base = 5
+	} // Synthetic and older spell lists omit the union.
+	step := 1
+	switch s.Name {
+	case "Psionic Blast":
+		step = 2
+	case "Fireball":
+		step = 3
+	}
+	return base + s.SpentAdditionalCost(false)/step
+}
+
+type impact struct {
+	strength                             int
+	realm                                data.MagicType
+	kind                                 units.Damage
+	piercing, illusion, doom, area, warp bool
+}
+
+func lightning(strength int, realm data.MagicType) impact {
+	return impact{strength: strength, realm: realm, kind: units.DamageRangedMagical, piercing: true}
+}
+func fire(strength int, area bool) impact {
+	return impact{strength: strength, realm: data.ChaosMagic, kind: units.DamageFire, area: area}
+}
+
+// Each pulse starts with its own attack roll. A figure hit by overflow
+// gets another defense roll. An area pulse ends at its first figure.
+func (i impact) damage(u *ArmyUnit, roll func(int, int) int) int {
+	if u.IsMagicImmune(i.realm) || u.GetHealth() <= 0 {
+		return 0
+	}
+	p := DamageModifiers{Magic: i.realm, ArmorPiercing: i.piercing, Illusion: i.illusion}
+	dice := defenseDice(u, i.kind, DamageSourceSpell, p)
+	chance := u.ToDefend(p)
+	block := func() int {
+		b := roll(dice, chance)
+		if u.HasEnchantment(data.UnitEnchantmentInvulnerability) {
+			b += 2
+		}
+		return b
+	}
+	count := 1
+	if i.area {
+		count = u.Figures()
+	}
+	if i.warp {
+		count = i.strength
+	}
+	doom := i.doom || u.IsAsleep()
+	hits := u.GetFullHitPoints()
+	front := u.GetDamage() % hits
+	total := -front
+	for k := range count {
+		strength := i.strength
+		if i.warp {
+			strength -= k
+		}
+		n := strength
+		if !doom {
+			n = max(0, roll(strength, 30)-block())
+		}
+		if k == 0 {
+			n += front
+		}
+		for n > hits {
+			total += hits
+			if i.area {
+				n = 0
+				break
+			}
+			n -= hits
+			if !doom {
+				n = max(0, n-block())
+			}
+		}
+		total += n
+	}
+	return min(u.GetHealth(), max(0, total))
+}
+
+func (m *CombatModel) direct(i impact, display AddDamageIndicators) func(*ArmyUnit) {
+	return m.createRemoteProjectileEffect(func(u *ArmyUnit) {
+		hurt := i.damage(u, ComputeRoll)
+		u.TakeDamage(hurt, DamageNormal)
+		m.RemoteDamage(u, DamageNormal, hurt)
+		display.AddDamageIndicator(u, hurt)
+		m.RemoteDamageIndicator(u, hurt)
+		if u.GetHealth() <= 0 {
+			m.KillUnit(u)
+		}
+	})
+}
+
+// Campaign wizards train for the next turn. A stand-alone arena has no
+// persistent skill points. Neither caster recovers spent tactical skill.
+func (a *Army) train(points int) {
+	if p, ok := a.Player.(interface{ TrainFromLifeDrain(int) }); ok {
+		p.TrainFromLifeDrain(points)
+	}
+}
+
+func (m *CombatModel) lifeDrain(u *ArmyUnit, p ArmyPlayer, caster *ArmyUnit, penalty, die int, display AddDamageIndicators) {
+	damage := die - GetResistanceFor(u, data.DeathMagic) + penalty
+	if damage <= 0 {
+		return
+	}
+	u.TakeDamage(damage, DamageUndead)
+	m.RemoteDamage(u, DamageUndead, damage)
+	display.AddDamageIndicator(u, damage)
+	m.RemoteDamageIndicator(u, damage)
+	if caster != nil {
+		m.drainHealing(caster, damage)
+	} else {
+		army := m.GetArmyForPlayer(p)
+		army.train(3 * damage)
+		m.remoteTraining(army, 3*damage)
+	}
+	if u.GetHealth() <= 0 {
+		m.KillUnit(u)
+	}
+}

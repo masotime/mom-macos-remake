@@ -51,7 +51,7 @@ func (m *CombatModel) callLightning(opposing *Army, roll func(int) int) {
 	// An attempt draws from the full deployment, including fallen units.
 	// Each success resets the 30-attempt limit. The original indexes the
 	// strength-8, piercing Nature record for these particular bolts.
-	slots := len(m.AttackingArmy.units) + len(m.DefendingArmy.units) + len(m.AttackingArmy.KilledUnits) + len(m.DefendingArmy.KilledUnits)
+	slots := len(m.AttackingArmy.deployed) + len(m.DefendingArmy.deployed)
 	for bolts := roll(3) + 3; bolts > 0 && len(opposing.units) > 0; bolts-- {
 		var target *ArmyUnit
 		for range 30 {
@@ -64,7 +64,8 @@ func (m *CombatModel) callLightning(opposing *Army, roll func(int) int) {
 		if target == nil {
 			return
 		}
-		hurt, _ := ApplyDamage(target, []int{ComputeRoll(8, 30)}, units.DamageRangedMagical, DamageSourceSpell, DamageModifiers{ArmorPiercing: true, Magic: data.NatureMagic})
+		hurt := lightning(8, data.NatureMagic).damage(target, ComputeRoll)
+		target.TakeDamage(hurt, DamageNormal)
 		m.RemoteCreateLightningBolt(target)
 		m.RemoteDamage(target, DamageNormal, hurt)
 		m.RemoteDamageIndicator(target, hurt)

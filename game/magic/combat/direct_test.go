@@ -1,0 +1,116 @@
+package combat
+
+import (
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"testing"
+)
+
+func TestBoltInfusion(t *testing.T) {
+	for _, v := range []struct {
+		name        string
+		cost, boost int
+	}{
+		{"Ice Bolt", 10, 11}, {"Fire Bolt", 5, 11}, {"Lightning Bolt", 10, 11}, {"Fireball", 15, 3}, {"Psionic Blast", 10, 5},
+	} {
+		s := spellbook.Spell{Name: v.name, CastCost: v.cost, Summoned: 5}
+		if boltPower(s) != 5 {
+			t.Errorf("%s base %d", v.name, boltPower(s))
+		}
+		s.OverrideCost = v.cost + 11
+		if boltPower(s) != 5+v.boost {
+			t.Errorf("%s infused %d", v.name, boltPower(s))
+		}
+	}
+}
+
+func TestSpellPulses(t *testing.T) {
+	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSpearmen)
+	u := m.DefendingArmy.units[0]
+	// The first roll is the attack. Next shields block one per figure.
+	rolls := 0
+	roll := func(n, p int) int {
+		rolls++
+		if rolls == 1 {
+			return n
+		}
+		return min(n, 1)
+	}
+	if n := fire(5, false).damage(u, roll); n != 2 {
+		t.Errorf("expected two casualties, got %d", n)
+	}
+	rolls = 0
+	psionic := impact{strength: 5, realm: data.SorceryMagic, kind: units.DamageRangedMagical, illusion: true}
+	if n := psionic.damage(u, roll); n != 5 {
+		t.Errorf("illusion hit shields, %d", n)
+	}
+	u.Enchantments = []data.UnitEnchantment{data.UnitEnchantmentTrueSight}
+	rolls = 0
+	if n := psionic.damage(u, roll); n != 2 {
+		t.Errorf("true sight ignored, %d", n)
+	}
+	u.Enchantments = []data.UnitEnchantment{data.UnitEnchantmentInvulnerability}
+	u.Curses = []data.UnitEnchantment{data.UnitCurseBlackSleep}
+	never := func(n, p int) int { t.Fatal("rolled against sleeping unit"); return 0 }
+	if n := fire(3, false).damage(u, never); n != 3 {
+		t.Errorf("sleep %d", n)
+	}
+	if n := fire(3, true).damage(u, never); n != u.GetHealth() {
+		t.Errorf("area pulse %d", n)
+	}
+	u.Enchantments = []data.UnitEnchantment{data.UnitEnchantmentRighteousness}
+	if n := fire(3, true).damage(u, never); n != 0 {
+		t.Errorf("righteousness %d", n)
+	}
+	u.Enchantments = []data.UnitEnchantment{data.UnitEnchantmentMagicImmunity}
+	if n := psionic.damage(u, never); n != 0 {
+		t.Errorf("immune %d", n)
+	}
+}
+
+func TestWarpLightningDescends(t *testing.T) {
+	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSpearmen)
+	i := lightning(10, data.ChaosMagic)
+	i.warp = true
+	calls := 0
+	i.damage(m.DefendingArmy.units[0], func(n, chance int) int {
+		if calls%2 == 0 && n != 10-calls/2 {
+			t.Errorf("strength %d at roll %d", n, calls)
+		}
+		calls++
+		return 0
+	})
+	if calls != 20 {
+		t.Error(calls)
+	}
+}
+
+func TestLifeDrainTrainsInsteadOfRefunding(t *testing.T) {
+	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSpearmen)
+	u := m.DefendingArmy.units[0]
+	p := m.AttackingArmy.Player.(*player.Player)
+	p.CastingSkillPower = 21
+	m.AttackingArmy.ManaPool = 1
+	roll := GetResistanceFor(u, data.DeathMagic) + 2
+	u.Enchantments = []data.UnitEnchantment{data.UnitEnchantmentBless}
+	m.lifeDrain(u, p, nil, 0, roll, &FakeDamageIndicator{})
+	if u.UndeadDamage != 0 || p.CastingSkillPower != 21 {
+		t.Fatal("Bless should prevent drain")
+	}
+	u.Enchantments = nil
+	for n := range 2 {
+		m.lifeDrain(u, p, nil, 0, roll, &FakeDamageIndicator{})
+		if p.CastingSkillPower != 27+n*6 || m.AttackingArmy.ManaPool != 1 || p.ComputeCombatCastingSkill() != 5 {
+			t.Errorf("cast %d got %d / %d", n, p.CastingSkillPower, m.AttackingArmy.ManaPool)
+		}
+	}
+	if p.SkillAfterTraining(0) != 6 {
+		t.Error("forecast missed drain")
+	}
+	p.AdvanceCasting()
+	if p.ComputeCombatCastingSkill() != 6 {
+		t.Error("training not credited")
+	}
+}

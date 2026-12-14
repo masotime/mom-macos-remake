@@ -89,6 +89,7 @@ type SerializedPlayer struct {
     PowerDistribution PowerDistribution `json:"power-distribution"`
     SpellOfMasteryCost int `json:"spell-of-mastery-cost"`
     CastingSkillPower int `json:"casting-skill-power"`
+    TrainingFromDrain int `json:"training-from-drain,omitempty"`
     RemainingCastingSkill int `json:"remaining-casting-skill"`
     ResearchingSpell string `json:"researching-spell"`
     ResearchProgress int `json:"research-progress"`
@@ -262,6 +263,7 @@ func SerializePlayer(player *Player) SerializedPlayer {
         PowerDistribution: player.PowerDistribution,
         SpellOfMasteryCost: player.SpellOfMasteryCost,
         CastingSkillPower: player.CastingSkillPower,
+        TrainingFromDrain: player.trainingFromDrain,
         RemainingCastingSkill: player.RemainingCastingSkill,
         ResearchingSpell: player.ResearchingSpell.Name,
         ResearchProgress: player.ResearchProgress,
@@ -440,6 +442,7 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
         PowerDistribution: serialized.PowerDistribution,
         SpellOfMasteryCost: serialized.SpellOfMasteryCost,
         CastingSkillPower: serialized.CastingSkillPower,
+        trainingFromDrain: min(max(0, serialized.TrainingFromDrain), max(0, serialized.CastingSkillPower)),
         RemainingCastingSkill: serialized.RemainingCastingSkill,
         ResearchProgress: serialized.ResearchProgress,
         CastingSpellProgress: serialized.CastingSpellProgress,

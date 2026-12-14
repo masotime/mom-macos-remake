@@ -3289,7 +3289,8 @@ func (model *CombatModel) DoAllUnitsSpell(army *Army, spell spellbook.Spell, tar
         units = model.AttackingArmy.units
     }
 
-    for _, unit := range units {
+    for _, unit := range slices.Clone(units) {
+        if targetKind == TargetEnemy && unit.HasEnchantment(data.UnitEnchantmentWraithForm) { continue }
         if canTarget(unit){
             onTarget(unit)
         }
@@ -3387,23 +3388,23 @@ func (model *CombatModel) doTileTargetSpell(spellSystem SpellSystem, spell spell
 func (model *CombatModel) doUnitTargetSpell(spellSystem SpellSystem, target *ArmyUnit, spell spellbook.Spell, unitCaster *ArmyUnit, army *Army) {
     switch spell.Name {
         case "Fireball":
-            model.AddProjectile(spellSystem.CreateFireballProjectile(target, spell.Cost(false) / 3))
+            model.AddProjectile(spellSystem.CreateFireballProjectile(target, boltPower(spell)))
         case "Ice Bolt":
-            model.AddProjectile(spellSystem.CreateIceBoltProjectile(target, spell.Cost(false)))
+            model.AddProjectile(spellSystem.CreateIceBoltProjectile(target, boltPower(spell)))
         case "Star Fires":
             model.AddProjectile(spellSystem.CreateStarFiresProjectile(target))
         case "Psionic Blast":
-            model.AddProjectile(spellSystem.CreatePsionicBlastProjectile(target, spell.Cost(false) / 2))
+            model.AddProjectile(spellSystem.CreatePsionicBlastProjectile(target, boltPower(spell)))
         case "Doom Bolt":
             model.AddProjectile(spellSystem.CreateDoomBoltProjectile(target))
         case "Fire Bolt":
-            model.AddProjectile(spellSystem.CreateFireBoltProjectile(target, spell.Cost(false)))
+            model.AddProjectile(spellSystem.CreateFireBoltProjectile(target, boltPower(spell)))
         case "Lightning Bolt":
-            model.AddProjectile(spellSystem.CreateLightningBoltProjectile(target, spell.Cost(false) - 5))
+            model.AddProjectile(spellSystem.CreateLightningBoltProjectile(target, boltPower(spell)))
         case "Warp Lightning":
             model.AddProjectile(spellSystem.CreateWarpLightningProjectile(target))
         case "Life Drain":
-            model.AddProjectile(spellSystem.CreateLifeDrainProjectile(target, spell.SpentAdditionalCost(false) / 5 + getSpellSave(unitCaster), army.Player, unitCaster))
+            model.AddProjectile(spellSystem.CreateLifeDrainProjectile(target, spell.SpentAdditionalCost(false) / 5, army.Player, unitCaster))
         case "Dispel Evil":
             model.AddProjectile(spellSystem.CreateDispelEvilProjectile(target, getSpellSave(unitCaster)))
         case "Healing", "Mass Healing":
@@ -3501,9 +3502,9 @@ func (model *CombatModel) doUnitTargetSpell(spellSystem SpellSystem, target *Arm
         case "Flame Strike":
             model.AddProjectile(spellSystem.CreateFlameStrikeProjectile(target))
         case "Holy Word":
-            model.AddProjectile(spellSystem.CreateHolyWordProjectile(target, getSpellSave(unitCaster)))
+            model.AddProjectile(spellSystem.CreateHolyWordProjectile(target, 0))
         case "Death Spell":
-            model.AddProjectile(spellSystem.CreateDeathSpellProjectile(target, getSpellSave(unitCaster)))
+            model.AddProjectile(spellSystem.CreateDeathSpellProjectile(target, 0))
     }
 }
 
@@ -3630,7 +3631,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
     }
 
     targetFantasticDeathOrChaos := func (target *ArmyUnit) bool {
-        realm := target.Unit.GetRealm()
+        realm := target.GetRealm()
         if target.Unit.GetRace() == data.RaceFantastic && (realm == data.ChaosMagic || realm == data.DeathMagic) {
             return true
         }
@@ -5214,7 +5215,7 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
         case RemoteManaPoolType:
             event := event.(*RemoteManaPoolEvent)
             army := model.GetArmyById(event.ArmyId)
-            army.ManaPool += event.Amount
+            if event.Training { army.train(event.Amount) } else { army.ManaPool += event.Amount }
 
         case RemoteAnimateDeadUnitType:
             event := event.(*RemoteAnimateDeadUnitEvent)
@@ -5607,9 +5608,10 @@ func (model *CombatModel) RemoteDamageIndicator(unit *ArmyUnit, damage int) erro
     return nil
 }
 
-func (model *CombatModel) RemoteManaPool(army *Army, amount int) error {
+func (model *CombatModel) remoteTraining(army *Army, amount int) error {
     if model.Remote != nil {
         event := RemoteManaPoolEvent{
+            Training: true,
             Type: RemoteManaPoolType,
             ArmyId: army.Id,
             Amount: amount,
@@ -6144,53 +6146,19 @@ func (model *CombatModel) CreateMindStormProjectileEffect() func (*ArmyUnit) {
 }
 
 func (model *CombatModel) CreateIceBoltProjectileEffect(strength int, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        hurt, _ := ApplyDamage(unit, []int{ComputeRoll(strength, 30)}, units.DamageCold, DamageSourceSpell, DamageModifiers{Magic: data.NatureMagic})
-        model.RemoteDamage(unit, DamageNormal, hurt)
-        damageIndicator.AddDamageIndicator(unit, hurt)
-        model.RemoteDamageIndicator(unit, hurt)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
-    })
+    return model.direct(impact{strength: strength, realm: data.NatureMagic, kind: units.DamageCold}, damageIndicator)
 }
 
 func (model *CombatModel) CreateFireBoltProjectileEffect(strength int, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        fireDamage, _ := ApplyDamage(unit, []int{ComputeRoll(strength, 30)}, units.DamageFire, DamageSourceSpell, DamageModifiers{Magic: data.ChaosMagic})
-        model.RemoteDamage(unit, DamageNormal, fireDamage)
-        damageIndicator.AddDamageIndicator(unit, fireDamage)
-        model.RemoteDamageIndicator(unit, fireDamage)
-
-        model.AddLogEvent(fmt.Sprintf("Firebolt hits %v for %v damage", unit.Unit.GetName(), fireDamage))
-        if unit.GetHealth() <= 0 {
-            model.AddLogEvent(fmt.Sprintf("%v %v is killed", unit.Unit.GetRace(), unit.Unit.GetName()))
-            model.KillUnit(unit)
-        }
-    })
+    return model.direct(fire(strength, false), damageIndicator)
 }
 
 func (model *CombatModel) CreateFireballProjectileEffect(strength int, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        hurt := model.ApplyImmolationDamage(unit, strength)
-        damageIndicator.AddDamageIndicator(unit, hurt)
-        model.RemoteDamageIndicator(unit, hurt)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
-    })
+    return model.direct(fire(strength, true), damageIndicator)
 }
 
 func (model *CombatModel) CreateStarFiresProjectileEffect(damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        hurt, _ := ApplyDamage(unit, []int{ComputeRoll(15, 30)}, units.DamageRangedMagical, DamageSourceSpell, DamageModifiers{})
-        model.RemoteDamage(unit, DamageNormal, hurt)
-        damageIndicator.AddDamageIndicator(unit, hurt)
-        model.RemoteDamageIndicator(unit, hurt)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
-    })
+    return model.direct(impact{strength: 15, realm: data.LifeMagic, kind: units.DamageRangedMagical}, damageIndicator)
 }
 
 func (model *CombatModel) CreateDispelEvilProjectileEffect(damageIndicator AddDamageIndicators, reduceResistance int) func(*ArmyUnit) {
@@ -6223,96 +6191,29 @@ func (model *CombatModel) CreateDispelEvilProjectileEffect(damageIndicator AddDa
 }
 
 func (model *CombatModel) CreatePsionicBlastProjectileEffect(strength int, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        _ = strength // strength currently unused; damage is fixed by spell rules
-        hurt, _ := ApplyDamage(unit, []int{ComputeRoll(15, 30)}, units.DamageRangedMagical, DamageSourceSpell, DamageModifiers{Magic: data.SorceryMagic})
-        model.RemoteDamage(unit, DamageNormal, hurt)
-        damageIndicator.AddDamageIndicator(unit, hurt)
-        model.RemoteDamageIndicator(unit, hurt)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
-    })
+    return model.direct(impact{strength: strength, realm: data.SorceryMagic, kind: units.DamageRangedMagical, illusion: true}, damageIndicator)
 }
 
 func (model *CombatModel) CreateDoomBoltProjectileEffect(damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        damage := 10
-
-        unit.TakeDamage(damage, DamageNormal)
-        model.RemoteDamage(unit, DamageNormal, damage)
-        damageIndicator.AddDamageIndicator(unit, damage)
-        model.RemoteDamageIndicator(unit, damage)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
-    })
+    return model.direct(impact{strength: 10, realm: data.ChaosMagic, kind: units.DamageRangedMagical, doom: true}, damageIndicator)
 }
 
 func (model *CombatModel) CreateLightningBoltProjectileEffect(strength int, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        hurt, _ := ApplyDamage(unit, []int{ComputeRoll(strength, 30)}, units.DamageRangedMagical, DamageSourceSpell, DamageModifiers{ArmorPiercing: true, Magic: data.ChaosMagic})
-        model.RemoteDamage(unit, DamageNormal, hurt)
-        damageIndicator.AddDamageIndicator(unit, hurt)
-        model.RemoteDamageIndicator(unit, hurt)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
-    })
+    return model.direct(lightning(strength, data.ChaosMagic), damageIndicator)
 }
 
 func (model *CombatModel) CreateWarpLightningProjectileEffect(damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        damage := 0
-        // 10 separate attacks are different than a single 55-point attack due to defense
-        for strength := range 10 {
-            hurt, _ := ApplyDamage(unit, []int{ComputeRoll(strength + 1, 30)}, units.DamageRangedMagical, DamageSourceSpell, DamageModifiers{ArmorPiercing: true, Magic: data.ChaosMagic})
-            damage += hurt
-        }
-
-        model.RemoteDamage(unit, DamageNormal, damage)
-
-        damageIndicator.AddDamageIndicator(unit, damage)
-        model.RemoteDamageIndicator(unit, damage)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
-    })
+    return model.direct(impact{strength: 10, realm: data.ChaosMagic, kind: units.DamageRangedMagical, piercing: true, warp: true}, damageIndicator)
 }
 
 func (model *CombatModel) CreateLifeDrainProjectileEffect(reduceResistance int, player ArmyPlayer, unitCaster *ArmyUnit, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        resistance := GetResistanceFor(unit, data.LifeMagic) - reduceResistance
-        damage := rand.N(10) + 1 - resistance
-        if damage > 0 {
-            unit.TakeDamage(damage, DamageUndead)
-            model.RemoteDamage(unit, DamageUndead, damage)
-            damageIndicator.AddDamageIndicator(unit, damage)
-            model.RemoteDamageIndicator(unit, damage)
-            if unitCaster != nil {
-                model.drainHealing(unitCaster, damage)
-            } else {
-                army := model.GetArmyForPlayer(player)
-                army.ManaPool += damage * 3
-                model.RemoteManaPool(army, damage * 3)
-            }
-
-            if unit.GetHealth() <= 0 {
-                model.KillUnit(unit)
-            }
-        }
+        model.lifeDrain(unit, player, unitCaster, reduceResistance, rand.N(10)+1, damageIndicator)
     })
 }
 
 func (model *CombatModel) CreateFlameStrikeProjectileEffect(damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        hurt := model.ApplyImmolationDamage(unit, 15)
-        damageIndicator.AddDamageIndicator(unit, hurt)
-        model.RemoteDamageIndicator(unit, hurt)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
-    })
+    return model.direct(fire(15, true), damageIndicator)
 }
 
 func (model *CombatModel) CreateRecallHeroProjectileEffect() func(*ArmyUnit) {
@@ -6674,8 +6575,8 @@ func (model *CombatModel) CreateDeathSpellProjectileEffect(damageIndicator AddDa
 
         damageIndicator.AddDamageIndicator(unit, damage)
         model.RemoteDamageIndicator(unit, damage)
-        unit.TakeDamage(damage, DamageIrreversable)
-        model.RemoteDamage(unit, DamageIrreversable, damage)
+        unit.TakeDamage(damage, DamageNormal)
+        model.RemoteDamage(unit, DamageNormal, damage)
         if unit.GetHealth() <= 0 {
             model.KillUnit(unit)
         }

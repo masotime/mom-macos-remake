@@ -381,6 +381,7 @@ type Player struct {
 
     // total power points put into the casting skill
     CastingSkillPower int
+    trainingFromDrain int // Included in power, credited to nominal skill at rollover
     // how much casting skill remains in this turn
     RemainingCastingSkill int
 
@@ -1069,10 +1070,16 @@ func (player *Player) FortressSkill() int {
 }
 
 func (player *Player) trainedSkill() int {
-    if player.CastingSkillPower <= 0 {
+    power := player.CastingSkillPower - player.trainingFromDrain
+    if power <= 0 {
         return 0
     }
-    return int((math.Sqrt(float64(4 * player.CastingSkillPower - 3)) + 1) / 2)
+    return int((math.Sqrt(float64(4 * power - 3)) + 1) / 2)
+}
+
+func (player *Player) TrainFromLifeDrain(points int) {
+    player.trainingFromDrain += points
+    player.CastingSkillPower += points
 }
 
 func (player *Player) ComputeCastingSkill() int {
@@ -1100,6 +1107,7 @@ func (player *Player) ReduceCastingSkill(reduceBy int) int {
     }
     // DOS always writes at least the one point needed for skill 1.
     left := max(1, skill - reduceBy)
+    player.trainingFromDrain = 0
     player.CastingSkillPower = left*(left-1) + 1
     return skill - left
 }
