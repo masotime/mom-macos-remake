@@ -1308,6 +1308,7 @@ func makeSummonDemonSpell() spellbook.Spell {
 
 func (unit *ArmyUnit) InitializeSpells(allSpells spellbook.Spells, player ArmyPlayer, defendingCity bool) {
     unit.CastingSkill = unit.Unit.GetCastingSkill()
+    unit.Spells = spellbook.Spells{}
     unit.SpellCharges = make(map[spellbook.Spell]int)
     for _, ability := range unit.Unit.GetAbilities() {
         switch ability.Ability {
@@ -1335,7 +1336,7 @@ func (unit *ArmyUnit) InitializeSpells(allSpells spellbook.Spells, player ArmyPl
     for _, knownSpell := range unit.Unit.GetKnownSpells() {
         spell := allSpells.FindByName(knownSpell)
         if spell.Valid() {
-            unit.Spells.AddSpell(spell)
+            if spell.Eligibility.CanCastInCombat(defendingCity) { unit.Spells.AddSpell(spell) }
         } else {
             log.Error("unable to find spell %v for %v", knownSpell, unit.Unit.GetName())
         }
@@ -1344,7 +1345,10 @@ func (unit *ArmyUnit) InitializeSpells(allSpells spellbook.Spells, player ArmyPl
     if unit.Unit.IsHero() {
         unit.Spells.AddAllSpells(player.GetKnownSpells().CombatSpells(defendingCity))
         for spell, charges := range unit.Unit.GetSpellChargeSpells() {
-            unit.SpellCharges[spell] += charges
+            if spell.Eligibility.CanCastInCombat(defendingCity) {
+                spell.OverrideCost = 0
+                unit.SpellCharges[spell] += charges
+            }
         }
     } else {
         if unit.GetRealm() != data.MagicNone {
@@ -3291,13 +3295,15 @@ func (model *CombatModel) doUnitTargetSpell(spellSystem SpellSystem, target *Arm
 }
 
 func (model *CombatModel) doUnitCast(caster *ArmyUnit, spell spellbook.Spell) {
-    charge, hasCharge := caster.SpellCharges[spell]
-    if hasCharge && charge > 0 {
-        caster.SpellCharges[spell] -= 1
+    // The spell number identifies the embedded power, even with extra mana.
+    base := spell
+    base.OverrideCost = 0
+    if caster.SpellCharges[base] > 0 {
+        caster.SpellCharges[base]--
     } else {
-        // units pay the full cost of a spell with no modifiers
-        caster.CastingSkill -= float32(spell.Cost(false))
+        caster.CastingSkill = max(0, caster.CastingSkill - float32(spell.Cost(false)))
     }
+
     caster.Casted = true
 
     // just by virtue of setting the moves to 0 will cause the next unit to be selected

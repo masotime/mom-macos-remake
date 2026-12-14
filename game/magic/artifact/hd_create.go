@@ -31,9 +31,6 @@ func drawItemName(dst *ebiten.Image, r image.Rectangle, name string, editing boo
 }
 func drawCreationCost(dst *ebiten.Image, item *Artifact, cost int) {
 	count := len(item.Powers)
-	if item.HasSpellCharges() {
-		count--
-	}
 	skin.Icon(dst, skin.Emblem(8), 12, 177, 12, 1)
 	skin.Text(dst, fmt.Sprintf("Cost  %d MP", cost), image.Rect(28, 175, 100, 193), 8.3, skin.Cream, 1)
 	summary := fmt.Sprintf("Powers  %d of 4", count)

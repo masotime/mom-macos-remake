@@ -34,7 +34,24 @@ const (
     CreationCreateArtifact
 )
 
-const CreationScreenCostThreshold = 200  // TODO: validate this again with abilities
+const CreationScreenCostThreshold = 200
+const maxCraftedPowers = 4
+
+// Check list prices before jewelry doubling, book requirements, or discounts.
+// The spell-charge entry costs 1000 in the power list. Its actual price
+// depends on the spell and number of uses, but only Create Artifact offers it.
+func forgeChoices(powers []Power, costs map[Power]int, creation CreationScreen, spells spellbook.Spells) ([]Power, spellbook.Spells) {
+    if creation == CreationEnchantItem {
+        return slices.DeleteFunc(slices.Clone(powers), func(p Power) bool {
+            return costs[p] > CreationScreenCostThreshold
+        }), spellbook.Spells{}
+    }
+    return powers, spells.CombatSpells(true)
+}
+
+func (item *Artifact) canAddPower(limit int) bool {
+    return len(item.Powers) < limit
+}
 
 // a way to know how many books of magic the wizard has
 type MagicLevel interface {
@@ -164,7 +181,8 @@ func ReadPowers(cache *lbx.LbxCache) ([]Power, map[Power]int, map[Power]set.Set[
         if err != nil {
             return nil, nil, nil, fmt.Errorf("read error: %v", err)
         }
-        if string(name) == "+6 Defense" {
+        // The original computes defense from the power index. Entry 11 lists a magnitude of 5.
+        if i == 11 && powerType == PowerTypeDefense {
             amount = 6
         }
 
@@ -203,17 +221,11 @@ func ReadPowers(cache *lbx.LbxCache) ([]Power, map[Power]int, map[Power]set.Set[
     return powers, costs, compatibilities, nil
 }
 
-func groupPowers(powers []Power, costs map[Power]int, compatibilities map[Power]set.Set[ArtifactType], artifactType ArtifactType, creationType CreationScreen) [][]Power {
+func groupPowers(powers []Power, compatibilities map[Power]set.Set[ArtifactType], artifactType ArtifactType) [][]Power {
     grouped := make(map[PowerType][]Power)
     for _, power := range powers {
         artifactTypes := compatibilities[power]
-        cost := costs[power]
-        allowed := artifactTypes.Contains(artifactType)
-        if creationType == CreationEnchantItem {
-            allowed = allowed && cost <= CreationScreenCostThreshold
-        }
-
-        if allowed {
+        if artifactTypes.Contains(artifactType) {
             grouped[power.Type] = append(grouped[power.Type], power)
         }
     }
@@ -305,7 +317,7 @@ func calculateCost(artifact *Artifact, costs map[Power]int) int {
     spellCost := 0
     for _, power := range artifact.Powers {
         if power.Type == PowerTypeSpellCharges {
-            spellCost += power.Amount * power.Spell.Cost(false) * 20
+            spellCost += power.Amount * power.Spell.CastCost * 20
         } else {
             value := costs[power]
             // Jewelry doubles numeric attributes, not special abilities.
@@ -324,7 +336,7 @@ func (item *Artifact) SalvageMana() int {
     return item.Cost / 2
 }
 
-func makePowersFull(ui *uilib.UI, cache *lbx.LbxCache, imageCache *util.ImageCache, fonts ArtifactFonts, picLow int, picHigh int, powerGroups [][]Power, costs map[Power]int, artifact *Artifact, customName *string, selectCount *int) []*uilib.UIElement {
+func makePowersFull(ui *uilib.UI, cache *lbx.LbxCache, imageCache *util.ImageCache, fonts ArtifactFonts, picLow int, picHigh int, powerGroups [][]Power, costs map[Power]int, artifact *Artifact, customName *string, limit int) []*uilib.UIElement {
     var elements []*uilib.UIElement
 
     // image - keep a loaded catalog image if it is already in this type's range
@@ -530,7 +542,6 @@ func makePowersFull(ui *uilib.UI, cache *lbx.LbxCache, imageCache *util.ImageCac
                     if groupSelect != -1 {
                         if groupSelect == i {
                             groupSelect = -1
-                            *selectCount -= 1
                             artifact.RemovePower(power)
                             artifact.Name = getName(artifact, *customName)
                             artifact.Cost = calculateCost(artifact, costs)
@@ -545,15 +556,14 @@ func makePowersFull(ui *uilib.UI, cache *lbx.LbxCache, imageCache *util.ImageCac
                             lastPower = &power
                         }
                     } else {
-                        if *selectCount < 4 {
-                            *selectCount += 1
+                        if artifact.canAddPower(limit) {
                             groupSelect = i
                             artifact.AddPower(power)
                             artifact.Name = getName(artifact, *customName)
                             artifact.Cost = calculateCost(artifact, costs)
                             lastPower = &power
                         } else {
-                            ui.AddElement(uilib.MakeErrorElement(ui, cache, imageCache, "Only four powers may be enchanted into an item", func(){}))
+                            ui.AddElement(uilib.MakeErrorElement(ui, cache, imageCache, fmt.Sprintf("This item can hold up to %d powers.", limit), func(){}))
                         }
 
                     }
@@ -796,7 +806,7 @@ func makeSpellChoiceElements(ui *uilib.UI, imageCache *util.ImageCache, fonts Ar
     return elements
 }
 
-func makeAbilityElements(ui *uilib.UI, cache *lbx.LbxCache, imageCache *util.ImageCache, artifact *Artifact, customName *string, fonts ArtifactFonts, powers []Power, compatibilities map[Power]set.Set[ArtifactType], costs map[Power]int, selectCount *int, wizard spellbook.Wizard, availableSpells spellbook.Spells) []*uilib.UIElement {
+func makeAbilityElements(ui *uilib.UI, cache *lbx.LbxCache, imageCache *util.ImageCache, artifact *Artifact, customName *string, fonts ArtifactFonts, powers []Power, compatibilities map[Power]set.Set[ArtifactType], costs map[Power]int, wizard spellbook.Wizard, availableSpells spellbook.Spells, limit int) []*uilib.UIElement {
     var elements []*uilib.UIElement
 
     var group1 []Power
@@ -871,7 +881,6 @@ func makeAbilityElements(ui *uilib.UI, cache *lbx.LbxCache, imageCache *util.Ima
                             if groupSelect != -1 {
                                 if groupSelect == i {
                                     groupSelect = -1
-                                    *selectCount -= 1
                                     artifact.RemovePower(power)
                                     artifact.Name = getName(artifact, *customName)
                                     artifact.Cost = calculateCost(artifact, costs)
@@ -886,15 +895,14 @@ func makeAbilityElements(ui *uilib.UI, cache *lbx.LbxCache, imageCache *util.Ima
                                     lastPower = &power
                                 }
                             } else {
-                                if *selectCount < 4 {
-                                    *selectCount += 1
+                                if artifact.canAddPower(limit) {
                                     groupSelect = i
                                     artifact.AddPower(power)
                                     artifact.Name = getName(artifact, *customName)
                                     artifact.Cost = calculateCost(artifact, costs)
                                     lastPower = &power
                                 } else {
-                                    ui.AddElement(uilib.MakeErrorElement(ui, cache, imageCache, "Only four powers may be enchanted into an item", func(){}))
+                                    ui.AddElement(uilib.MakeErrorElement(ui, cache, imageCache, fmt.Sprintf("This item can hold up to %d powers.", limit), func(){}))
                                 }
 
                             }
@@ -905,16 +913,14 @@ func makeAbilityElements(ui *uilib.UI, cache *lbx.LbxCache, imageCache *util.Ima
                                 artifact.Name = getName(artifact, *customName)
                                 artifact.Cost = calculateCost(artifact, costs)
                                 selected[i] = false
-                                *selectCount -= 1
-                            } else if *selectCount < 4 {
-                                *selectCount += 1
+                            } else if artifact.canAddPower(limit) {
                                 selected[i] = true
 
                                 artifact.AddPower(power)
                                 artifact.Name = getName(artifact, *customName)
                                 artifact.Cost = calculateCost(artifact, costs)
                             } else {
-                                ui.AddElement(uilib.MakeErrorElement(ui, cache, imageCache, "Only four powers may be enchanted into an item", func(){}))
+                                ui.AddElement(uilib.MakeErrorElement(ui, cache, imageCache, fmt.Sprintf("This item can hold up to %d powers.", limit), func(){}))
                             }
                         }
                     },
@@ -972,12 +978,16 @@ func makeAbilityElements(ui *uilib.UI, cache *lbx.LbxCache, imageCache *util.Ima
                     return
                 }
 
+                if !selected && !artifact.canAddPower(limit) {
+                    ui.AddElement(uilib.MakeErrorElement(ui, cache, imageCache, fmt.Sprintf("This item can hold up to %d powers.", limit), func(){}))
+                    return
+                }
                 selected = !selected
-
                 if selected {
                     ui.AddElements(makeSpellChoiceElements(ui, imageCache, fonts, availableSpells, &selected, func (spell spellbook.Spell, charges int){
                         addedPower = Power{
                             Type: PowerTypeSpellCharges,
+                            Index: 65,
                             Spell: spell,
                             Amount: charges,
                             SpellCharges: charges,
@@ -1160,9 +1170,7 @@ func makeFonts(cache *lbx.LbxCache) ArtifactFonts {
     }
 }
 
-/* returns the artifact that was created and true,
- * otherwise false for cancelled
- */
+// ShowCreateArtifactScreen returns the item and whether creation was canceled.
 func ShowCreateArtifactScreen(yield coroutine.YieldFunc, cache *lbx.LbxCache, creationType CreationScreen, wizard spellbook.Wizard, availableSpells spellbook.Spells, draw *func(*ebiten.Image)) (*Artifact, bool) {
     fonts := makeFonts(cache)
 
@@ -1182,54 +1190,30 @@ func ShowCreateArtifactScreen(yield coroutine.YieldFunc, cache *lbx.LbxCache, cr
 
     ui.SetElementsFromArray(nil)
 
-    var currentArtifact *Artifact
-    var customName string
-
-    type PowerArtifact struct {
-        Elements []*uilib.UIElement
-        AbilityElements []*uilib.UIElement
-        Artifact *Artifact
-    }
-
-    // ui elements for powers that can be selected, based on what item is selected
-    powers := make(map[ArtifactType]PowerArtifact)
-
-    // manually curry
-    makePowers := func(picLow int, picHigh int, artifactType ArtifactType, powers []Power, costs map[Power]int, compatibilities map[Power]set.Set[ArtifactType]) PowerArtifact {
-        var artifact Artifact
-        artifact.Type = artifactType
-        groups := groupPowers(powers, costs, compatibilities, artifactType, creationType)
-        selectCount := 0
-        elements := makePowersFull(ui, cache, &imageCache, fonts, picLow, picHigh, groups, costs, &artifact, &customName, &selectCount)
-        abilityElements := makeAbilityElements(ui, cache, &imageCache, &artifact, &customName, fonts, powers, compatibilities, costs, &selectCount, wizard, availableSpells)
-        return PowerArtifact{
-            Elements: elements,
-            AbilityElements: abilityElements,
-            Artifact: &artifact,
-        }
-    }
-
     powerEntries, costs, compatibilities, err := ReadPowers(cache)
     if err != nil {
         return nil, true
     }
+    powerEntries, availableSpells = forgeChoices(powerEntries, costs, creationType, availableSpells)
+    currentArtifact := &Artifact{CatalogIndex: NotPremade, Major: creationType == CreationCreateArtifact}
+    var customName string
+    var powerElements, abilityElements []*uilib.UIElement
 
-    for kind := ArtifactTypeSword; kind <= ArtifactTypePlate; kind++ {
+    // Changing type keeps all compatible powers, including charges when
+    // switching between staff and wand. Rebuild selection state from the item.
+    updatePowers := func(kind ArtifactType){
+        ui.RemoveElements(powerElements)
+        ui.RemoveElements(abilityElements)
+        FilterPowersForType(currentArtifact, kind, compatibilities)
         low, high := ImageRange(kind)
-        powers[kind] = makePowers(low, high, kind, powerEntries, costs, compatibilities)
-    }
-
-    updatePowers := func(index ArtifactType){
-        for _, each := range powers {
-            ui.RemoveElements(each.Elements)
-            ui.RemoveElements(each.AbilityElements)
-        }
-
-        ui.AddElements(powers[index].Elements)
-        ui.AddElements(powers[index].AbilityElements)
-        currentArtifact = powers[index].Artifact
+        currentArtifact.Image = low
         currentArtifact.Name = getName(currentArtifact, customName)
         currentArtifact.Cost = calculateCost(currentArtifact, costs)
+        groups := groupPowers(powerEntries, compatibilities, kind)
+        powerElements = makePowersFull(ui, cache, &imageCache, fonts, low, high, groups, costs, currentArtifact, &customName, maxCraftedPowers)
+        abilityElements = makeAbilityElements(ui, cache, &imageCache, currentArtifact, &customName, fonts, powerEntries, compatibilities, costs, wizard, availableSpells, maxCraftedPowers)
+        ui.AddElements(powerElements)
+        ui.AddElements(abilityElements)
     }
 
     updatePowers(ArtifactTypeSword)
@@ -1327,6 +1311,7 @@ func ShowCreateArtifactScreen(yield coroutine.YieldFunc, cache *lbx.LbxCache, cr
 
     ui.UnfocusElement()
 
+    currentArtifact.Requirements = RequirementsFromPowers(currentArtifact.Powers)
     return currentArtifact, canceled
 }
 
@@ -1387,7 +1372,6 @@ func ShowDefaultItemEditor(yield coroutine.YieldFunc, cache *lbx.LbxCache, catal
     var currentArtifact, loaded *Artifact
     var powerElements []*uilib.UIElement
     var abilityElements []*uilib.UIElement
-    selectCount := 0
 
     commitCurrent := func(){
         if currentArtifact == nil {
@@ -1408,6 +1392,9 @@ func ShowDefaultItemEditor(yield coroutine.YieldFunc, cache *lbx.LbxCache, catal
         catalog.Replace(currentIndex, currentArtifact)
     }
 
+    // Some shipped designs already exceed the wizard's crafting limit.
+    // The development catalog can replace their powers without enlarging them.
+    limit := maxCraftedPowers
     var refreshPowers func()
     refreshPowers = func(){
         ui.RemoveElements(powerElements)
@@ -1421,11 +1408,9 @@ func ShowDefaultItemEditor(yield coroutine.YieldFunc, cache *lbx.LbxCache, catal
 
         picLow, picHigh := ImageRange(currentArtifact.Type)
         ClampImageToType(currentArtifact)
-        groups := groupPowers(powerEntries, costs, compatibilities, currentArtifact.Type, CreationCreateArtifact)
-        selectCount = len(currentArtifact.Powers)
-        if scale.HD && currentArtifact.HasSpellCharges() { selectCount-- }
-        powerElements = makePowersFull(ui, cache, &imageCache, fonts, picLow, picHigh, groups, costs, currentArtifact, &customName, &selectCount)
-        abilityElements = makeAbilityElements(ui, cache, &imageCache, currentArtifact, &customName, fonts, powerEntries, compatibilities, costs, &selectCount, wizard, availableSpells)
+        groups := groupPowers(powerEntries, compatibilities, currentArtifact.Type)
+        powerElements = makePowersFull(ui, cache, &imageCache, fonts, picLow, picHigh, groups, costs, currentArtifact, &customName, limit)
+        abilityElements = makeAbilityElements(ui, cache, &imageCache, currentArtifact, &customName, fonts, powerEntries, compatibilities, costs, wizard, availableSpells, limit)
         ui.AddElements(powerElements)
         ui.AddElements(abilityElements)
     }
@@ -1448,6 +1433,7 @@ func ShowDefaultItemEditor(yield coroutine.YieldFunc, cache *lbx.LbxCache, catal
             currentArtifact = &Artifact{Type: ArtifactTypeSword, CatalogIndex: index}
         }
         NormalizePowers(currentArtifact, powerEntries)
+        limit = max(maxCraftedPowers, len(currentArtifact.Powers))
         customName = currentArtifact.Name
         refreshPowers()
         loaded = CloneArtifact(currentArtifact)
@@ -1462,10 +1448,10 @@ func ShowDefaultItemEditor(yield coroutine.YieldFunc, cache *lbx.LbxCache, catal
 
     quit := false
     if scale.HD {
-        addCatalogBar(ui, catalog.Len(), func() (*Artifact, int, int) {
+        addCatalogBar(ui, catalog.Len(), func() (*Artifact, int, int, int) {
             cost := loaded.Cost
             if !sameDesign(currentArtifact, loaded) { cost = calculateCost(currentArtifact, costs) }
-            return currentArtifact, currentIndex, cost
+            return currentArtifact, currentIndex, cost, limit
         }, func(delta int){
             commitCurrent()
             if delta == 0 {

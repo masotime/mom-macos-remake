@@ -126,6 +126,9 @@ func (m *CombatModel) planCast(a *Army, u *ArmyUnit, roll func(int) int) spellbo
 				best, rank = s, r
 			}
 		}
+		if best.Valid() && u.Unit.IsHero() {
+			return infuse(best, int(u.CastingSkill), roll)
+		}
 		if best.Valid() || u.CastingSkill < 3 || u.GetRangedAttackPower()-5 > roll(15)+1 {
 			return best
 		}

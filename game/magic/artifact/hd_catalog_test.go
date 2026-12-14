@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
 
@@ -64,7 +65,8 @@ func TestHDWorkshop(t *testing.T) {
 	}
 	for kind := ArtifactTypeSword; kind <= ArtifactTypePlate; kind++ {
 		for _, mode := range []CreationScreen{CreationEnchantItem, CreationCreateArtifact} {
-			layout := attributeLayout(groupPowers(powers, costs, compat, kind, mode))
+			available, _ := forgeChoices(powers, costs, mode, spellbook.Spells{})
+			layout := attributeLayout(groupPowers(available, compat, kind))
 			var boxes []image.Rectangle
 			for _, group := range layout {
 				for _, box := range group {

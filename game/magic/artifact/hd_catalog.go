@@ -82,23 +82,20 @@ func prepareCatalogEdit(item, loaded, source *Artifact, name string, costs map[P
 
 // Keep illustration controls next to the illustration and catalog
 // navigation together in the footer. Both counters stay visible.
-func addCatalogBar(ui *uilib.UI, count int, current func() (*Artifact, int, int), move func(int)) {
+func addCatalogBar(ui *uilib.UI, count int, current func() (*Artifact, int, int, int), move func(int)) {
 	ui.AddElement(&uilib.UIElement{
 		Draw: func(_ *uilib.UIElement, dst *ebiten.Image) {
-			item, index, cost := current()
+			item, index, cost, limit := current()
 			skin.Icon(dst, skin.Emblem(8), 11, 178, 11, 1)
 			skin.Text(dst, fmt.Sprintf("%d MP", cost), image.Rect(25, 175, 63, 193), 8.4, skin.Cream, 1)
 			n := len(item.Powers)
 			spell, charges := item.GetSpellCharge()
-			if charges > 0 {
-				n--
-			}
 			body := image.Rect(67, 175, 147, 193)
 			if charges > 0 {
 				body.Max.Y = 184
 				skin.Center(dst, fmt.Sprintf("%s × %d", spell.DisplayName(), charges), image.Rect(67, 184, 147, 193), 6.7, skin.Cream, 1)
 			}
-			skin.Center(dst, fmt.Sprintf("Powers  %d of 4", n), body, 7.4, skin.Gold, 1)
+			skin.Center(dst, fmt.Sprintf("Powers  %d of %d", n, limit), body, 7.4, skin.Gold, 1)
 			skin.Center(dst, fmt.Sprintf("Item %d / %d", index+1, count), image.Rect(172, 175, 242, 193), 7.4, skin.Cream, 1)
 		},
 	})

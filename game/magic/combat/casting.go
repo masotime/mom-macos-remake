@@ -147,3 +147,31 @@ func combatDispelStrength(spell spellbook.Spell, army *Army, unit *ArmyUnit) int
 	}
 	return strength
 }
+
+// A shortcut is safe only when there is one castable effect and no further
+// choice of strength. Innate abilities always fire at their listed strength.
+func (u *ArmyUnit) singleCast() (spellbook.Spell, bool) {
+	var choice spellbook.Spell
+	for s, n := range u.SpellCharges {
+		if n <= 0 {
+			continue
+		}
+		if choice.Valid() {
+			return spellbook.Spell{}, false
+		}
+		choice = s
+	}
+	for _, s := range u.Spells.Spells {
+		if s.Cost(false) > int(u.CastingSkill) {
+			continue
+		}
+		if choice.Valid() && choice != s {
+			return spellbook.Spell{}, false
+		}
+		choice = s
+	}
+	if choice.IsVariableCost() && int(u.CastingSkill) > choice.CastCost && (u.Unit.IsHero() || u.SpellCharges[choice] == 0) {
+		return spellbook.Spell{}, false
+	}
+	return choice, choice.Valid()
+}

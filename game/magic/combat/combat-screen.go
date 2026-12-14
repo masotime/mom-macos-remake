@@ -1577,29 +1577,13 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
                                 })
                             }
 
-                            if len(unitSpells.Spells) == 0 {
-                                available := 0
-                                var use spellbook.Spell
-                                for spell, charge := range caster.SpellCharges {
-                                    if charge > 0 {
-                                        available += 1
-                                        use = spell
-                                    }
-                                }
-                                if available == 1 {
-                                    doCast(use)
-                                    return
-                                }
-                            }
-
-                            // just invoke the one spell
-                            if len(unitSpells.Spells) == 1 {
-                                spell := unitSpells.Spells[0]
+                            // A single known spell doesn't rule out an item with
+                            // another spell, or the option to boost a variable cast.
+                            if spell, ok := caster.singleCast(); ok {
                                 doCast(spell)
                                 return
                             }
 
-                            // what is casting skill based on for a unit?
                             spellUI := spellbook.MakeSpellBookCastUI(ui, combat.Cache, unitSpells.CombatSpells(defendingCity), caster.SpellCharges, int(caster.CastingSkill), spellbook.Spell{}, 0, false, &UnitCaster{}, &spellPage, func (spell spellbook.Spell, picked bool){
                                 if picked {
                                     doCast(spell)
