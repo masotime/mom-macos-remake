@@ -487,6 +487,12 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
     player.Heroes = reconstructHeroes(serialized.HeroUnits, allSpells, player.MakeUnitEnchantmentProvider(), player.MakeExperienceInfo())
 
     player.Stacks = reconstructStacks(serialized.Stacks, player.Heroes, player.MakeUnitEnchantmentProvider(), player.MakeExperienceInfo())
+    // Legacy saves only have roster order. Retain it until the next save.
+    for unit := range player.Units() {
+        player.lastRecruit = max(player.lastRecruit, unit.RecruitmentOrder())
+        if unit.RecruitmentOrder() == 0 { player.recordRecruitment(unit) }
+    }
+
     if serialized.CastingUnit > 0 && player.CastingSpell.Valid() {
         ordinal := 0
         for u := range player.Units() {

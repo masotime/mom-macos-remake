@@ -399,6 +399,7 @@ type Player struct {
     PowerHistory []WizardPower
 
     Stacks []*UnitStack
+    lastRecruit uint64
     Cities map[data.PlanePoint]*citylib.City
 
     SelectedStack *UnitStack
@@ -890,7 +891,9 @@ func (player *Player) TotalUnitUpkeepGold() int {
     for unit := range player.Units() {
         total += unit.GetUpkeepGold() * rules.Wages / 100
     }
-    return rules.Upkeep(max(0, total - player.GetFame()))
+    // The DOS status screen applies a second difficulty multiplier to
+    // army costs. The actual monthly debit uses the individual wages.
+    return max(0, total - player.GetFame())
 }
 
 func (player *Player) TotalUnitUpkeepFood() int {
@@ -898,7 +901,7 @@ func (player *Player) TotalUnitUpkeepFood() int {
     for unit := range player.Units() {
         total += unit.GetUpkeepFood()
     }
-    return player.Economy().Upkeep(total)
+    return total
 }
 
 // UnitManaUpkeep covers the creature after undead status and Conjurer.
@@ -1138,18 +1141,15 @@ func (player *Player) GoldPerTurn() int {
         return 0
     }
 
-    gold := 0
+    return player.GoldIncome() - player.TotalUnitUpkeepGold()
+}
 
+// GoldIncome is assessed before any units are lost to a shortage.
+func (player *Player) GoldIncome() int {
+    gold := GoldPerNoble * player.GetNobleHeroes() + GoldFromFood(player.FoodPerTurn())
     for _, city := range player.Cities {
         gold += city.GoldSurplus()
     }
-
-    gold -= player.TotalUnitUpkeepGold()
-
-    gold += GoldPerNoble * player.GetNobleHeroes()
-
-    gold += GoldFromFood(player.FoodPerTurn())
-
     return gold
 }
 
@@ -1180,7 +1180,9 @@ func (player *Player) FoodPerTurn() int {
     food := 0
 
     for _, city := range player.Cities {
-        food += city.SurplusFood()
+        // A starving town loses population. Other towns can still
+        // export their entire surpluses to feed the army.
+        food += max(0, city.SurplusFood())
     }
 
     food -= player.TotalUnitUpkeepFood()
@@ -1208,7 +1210,7 @@ func (player *Player) ManaUpkeep(total int) int {
     if player.Wizard.RetortEnabled(data.RetortChanneler) {
         total /= 2
     }
-    return player.Economy().Upkeep(total)
+    return total
 }
 
 func (player *Player) ManaPerTurn(power int, cityEnchantmentsProvider CityEnchantmentsProvider) int {
@@ -1646,6 +1648,15 @@ func (player *Player) GetCities() []*citylib.City {
 }
 
 func (player *Player) AddCity(city *citylib.City) *citylib.City {
+    if city.Founded == 0 {
+        // An ownership change preserves the initial town order.
+        city.Founded = 1
+        if world, ok := player.GlobalEnchantmentsProvider.(interface{ AllCities() []*citylib.City }); ok {
+            for _, other := range world.AllCities() {
+                city.Founded = max(city.Founded, other.Founded+1)
+            }
+        }
+    }
     player.Cities[city.GetPlanePoint()] = city
     return city
 }
@@ -1654,7 +1665,15 @@ func (player *Player) RemoveCity(city *citylib.City) {
     delete(player.Cities, city.GetPlanePoint())
 }
 
+func (player *Player) recordRecruitment(unit units.StackUnit) {
+    player.lastRecruit++
+    unit.SetRecruitmentOrder(player.lastRecruit)
+}
+
 func (player *Player) AddStack(stack *UnitStack) *UnitStack {
+    for _, unit := range stack.Units() {
+        if unit.RecruitmentOrder() == 0 { player.recordRecruitment(unit) }
+    }
     player.Stacks = append(player.Stacks, stack)
     return stack
 }
@@ -1677,6 +1696,7 @@ func (player *Player) CreateUnit(unit units.StackUnit) units.StackUnit {
 }
 
 func (player *Player) AddUnit(unit units.StackUnit) units.StackUnit {
+    player.recordRecruitment(unit)
     stack := player.FindStack(unit.GetX(), unit.GetY(), unit.GetPlane())
     if stack == nil {
         stack = MakeUnitStack()

@@ -1,0 +1,147 @@
+package game
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/fraction"
+)
+
+func supplyFixture() (*Game, *player.Player, *player.Player) {
+	g, p, rival, _ := conquestFixture()
+	land, _ := navigationWorld()
+	other, _ := navigationWorld()
+	g.Model.ArcanusMap, g.Model.MyrrorMap = land.Model.ArcanusMap, other.Model.ArcanusMap
+	g.Model.ArcanusMap.CityProvider = g.Model
+	g.Model.MyrrorMap.CityProvider = g.Model
+	g.Model.Settings.Difficulty = data.DifficultyAverage
+	p.GlobalEnchantmentsProvider, rival.GlobalEnchantmentsProvider = g.Model, g.Model
+	p.TaxRate = fraction.Zero()
+	p.Mana, p.Gold, p.Fame = 0, 0, 0
+	return g, p, rival
+}
+
+func suppliedTown(g *Game, p *player.Player, x, people, farmers int) *city.City {
+	c := city.MakeCity("Supply", x, 6, data.RaceHighMen, make(building.BuildingInfos, 40), g.Model.ArcanusMap, &NoServices{}, p)
+	c.Population, c.Farmers, c.Workers = people*1000, farmers, people-farmers
+	c.ProducingBuilding = building.BuildingNone
+	return p.AddCity(c)
+}
+
+func recruit(p *player.Player, u units.Unit, x int) units.StackUnit {
+	return p.AddUnit(units.MakeOverworldUnitFromUnit(u, x, 1, data.PlaneArcanus, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+}
+
+func TestFoodSalesAndShortage(t *testing.T) {
+	g, p, _ := supplyFixture()
+	a := suppliedTown(g, p, 3, 3, 2)
+	b := suppliedTown(g, p, 10, 3, 2)
+	c := suppliedTown(g, p, 17, 3, 0)
+	if a.SurplusFood() != 1 || b.SurplusFood() != 1 || c.SurplusFood() != -3 || p.FoodPerTurn() != 2 || p.GoldPerTurn() != 1 {
+		t.Fatal(a.SurplusFood(), b.SurplusFood(), c.SurplusFood(), p.FoodPerTurn(), p.GoldPerTurn())
+	}
+	g.settleUpkeep(p, 0, nil)
+	if p.Gold != 1 {
+		t.Fatal(p.Gold)
+	}
+	first := recruit(p, units.HighMenSwordsmen, 1)
+	second := recruit(p, units.HighMenSwordsmen, 2)
+	last := recruit(p, units.HighMenSwordsmen, 1)
+	// Stack order differs from recruitment order.
+	if slices.Equal(slices.Collect(p.Units()), []units.StackUnit{first, second, last}) {
+		t.Fatal("need independent stack order")
+	}
+	save := player.SerializePlayer(p)
+	resumed, _, _ := player.ReconstructPlayer(&save, g.Model, g.Model.allSpells, nil, &NoServices{})
+	roster := recruitmentList(resumed)
+	if len(roster) != 3 || roster[2].GetX() != 1 || roster[2].RecruitmentOrder() != last.RecruitmentOrder() {
+		t.Fatalf("restore %+v", roster)
+	}
+	if recruit(resumed, units.HighMenSpearmen, 2).RecruitmentOrder() <= last.RecruitmentOrder() {
+		t.Fatal("reused ordinal")
+	}
+	gold, food, mana := g.CheckDisband(p)
+	if !food || !gold || mana {
+		t.Fatal(gold, food, mana)
+	}
+	msgs := g.settleUpkeep(p, 0, nil)
+	if len(msgs) != 2 || !strings.Contains(msgs[0], "food") || !strings.Contains(msgs[1], "gold") || p.FindStackByUnit(first) == nil || p.FindStackByUnit(last) != nil || p.FindStackByUnit(second) != nil || p.Gold != 0 {
+		t.Fatal(msgs, p.Gold)
+	}
+}
+
+func TestProtectedUpkeepAndAI(t *testing.T) {
+	g, p, rival := supplyFixture()
+	recruit(p, units.Trireme, 1)
+	h := hero.MakeHeroSimple(hero.HeroBrax)
+	p.AddUnit(h)
+	recruit(rival, units.HighMenSwordsmen, 1)
+	rival.Mana, rival.Gold, rival.Fame = 0, 0, 0
+	recruit(rival, units.MagicSpirit, 2)
+	for _, w := range []*player.Player{p, rival} {
+		if lost := g.settleUpkeep(w, 0, nil); len(lost) != 0 || w.UnitCount() != 2 || w.Gold != 0 || w.Mana != 0 {
+			t.Fatal(w.GetBanner(), lost, w.UnitCount())
+		}
+	}
+	if rival.TotalUnitUpkeepGold() != 1 || rival.TotalUnitUpkeepFood() != 1 || manaBill(rival, g.Model) != 1 {
+		t.Fatal("display-only discount applied to real debit")
+	}
+	g.Model.Settings.Difficulty = data.DifficultyHard
+	if rival.TotalUnitUpkeepGold() != 0 {
+		t.Fatal("discount before total")
+	}
+}
+
+func TestUpkeepPriorities(t *testing.T) {
+	for first := range 4 {
+		g, p, r := supplyFixture()
+		a := suppliedTown(g, p, 3, 4, 3)
+		b := suppliedTown(g, r, 10, 4, 3)
+		a.AddEnchantment(data.CityEnchantmentProsperity, p.GetBanner())
+		a.AddEnchantment(data.CityEnchantmentFamine, r.GetBanner())
+		b.AddEnchantment(data.CityEnchantmentFamine, p.GetBanner())
+		p.GlobalEnchantments.Insert(data.EnchantmentAwareness)
+		p.GlobalEnchantments.Insert(data.EnchantmentJustCause)
+		u := recruit(p, units.Colossus, 1)
+		u.AddEnchantment(data.UnitEnchantmentIronSkin)
+		u.AddEnchantment(data.UnitEnchantmentFlight)
+		v := recruit(p, units.MagicSpirit, 2)
+		p.Mana = manaBill(p, g.Model) - 1
+		if _, _, warn := g.CheckDisband(p); !warn {
+			t.Fatal("missing mana warning")
+		}
+		lost := g.settleUpkeep(p, 0, func(n int) int { return first })
+		if len(lost) != 1 || p.Mana < 0 {
+			t.Fatal(first, lost, p.Mana)
+		}
+		if (len(u.GetUpkeepEnchantments()) == 0) != (first == 0) || (!a.HasEnchantment(data.CityEnchantmentProsperity)) != (first == 1) || (p.GlobalEnchantments.Size() == 0) != (first == 2) || (p.FindStackByUnit(v) == nil) != (first == 3) || !a.HasEnchantment(data.CityEnchantmentFamine) || !b.HasEnchantment(data.CityEnchantmentFamine) {
+			t.Fatal(first, lost)
+		}
+	}
+}
+
+func TestManaWarningsAndPermanents(t *testing.T) {
+	g, p, _ := supplyFixture()
+	p.GlobalEnchantments.Insert(data.EnchantmentAwareness)
+	if _, _, mana := g.CheckDisband(p); !mana {
+		t.Fatal("unfunded spell without a summoning")
+	}
+	a := suppliedTown(g, p, 4, 4, 3)
+	a.AddEnchantment(data.CityEnchantmentProsperity, p.GetBanner())
+	u := recruit(p, units.HighMenSpearmen, 0)
+	u.AddEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin)
+	u.AddEnchantment(data.UnitEnchantmentIronSkin)
+	recruit(p, units.Colossus, 2)
+	rolls := 0
+	notices := g.settleUpkeep(p, 0, func(n int) int { rolls++; return 0 })
+	if len(notices) != 4 || rolls != 4 || p.Mana != 0 || !u.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin) || u.HasEnchantment(data.UnitEnchantmentIronSkin) {
+		t.Fatal(notices, rolls)
+	}
+}

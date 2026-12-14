@@ -41,6 +41,7 @@ type SerializedOverworldUnit struct {
     Y int `json:"y"`
     Damage int `json:"damage"`
     Experience int `json:"experience"`
+    Recruited uint64 `json:"recruited,omitempty"`
     WeaponBonus data.WeaponBonus `json:"weapon-bonus"`
     Undead bool `json:"undead"`
 
@@ -62,6 +63,7 @@ func SerializeOverworldUnit(overworldUnit *OverworldUnit) SerializedOverworldUni
         Y: overworldUnit.Y,
         Damage: overworldUnit.Damage,
         Experience: overworldUnit.Experience,
+        Recruited: overworldUnit.recruited,
         WeaponBonus: overworldUnit.WeaponBonus,
         Undead: overworldUnit.Undead,
         Busy: overworldUnit.Busy,
@@ -80,6 +82,7 @@ func ReconstructOverworldUnit(serialized *SerializedOverworldUnit, globalEnchant
         Y: serialized.Y,
         Damage: serialized.Damage,
         Experience: serialized.Experience,
+        recruited: serialized.Recruited,
         WeaponBonus: serialized.WeaponBonus,
         Undead: serialized.Undead,
         Busy: serialized.Busy,

@@ -26,6 +26,8 @@ type StackUnit interface {
     SetMovesLeft(bool, fraction.Fraction)
     GetRace() data.Race
     GetRealm() data.MagicType
+    RecruitmentOrder() uint64
+    SetRecruitmentOrder(uint64)
     GetUpkeepGold() int
     GetUpkeepFood() int
     GetUpkeepMana() int

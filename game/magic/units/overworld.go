@@ -109,6 +109,7 @@ type OverworldUnit struct {
 
     // to get the level, use the conversion functions in experience.go
     Experience int
+    recruited uint64
     WeaponBonus data.WeaponBonus
     Undead bool
 
@@ -592,6 +593,9 @@ func (unit *OverworldUnit) VisibleFigures() int {
     health_per_figure := float64(unit.Parent.GetMaxHealth()) / float64(unit.Parent.GetVisibleCount())
     return int(math.Ceil(float64(unit.Parent.GetHealth()) / health_per_figure))
 }
+
+func (unit *OverworldUnit) RecruitmentOrder() uint64 { return unit.recruited }
+func (unit *OverworldUnit) SetRecruitmentOrder(value uint64) { unit.recruited = value }
 
 func (unit *OverworldUnit) GetUpkeepGold() int {
     if unit.IsUndead() {

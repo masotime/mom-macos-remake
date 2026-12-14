@@ -2043,13 +2043,12 @@ func (game *Game) doNextTurn(yield coroutine.YieldFunc) {
 
         message := ""
 
-        if goldIssue {
-            message = "Some units do not have enough gold and will disband unless you make more gold. Do you wish to allow them to disband?"
-        } else if foodIssue {
-            message = "Some units do not have enough food and will die unless you allocate more farmers in a city. Do you wish to allow them to die?"
-        } else if manaIssue {
-            message = "Some units do not have enough mana and will disband unless you make more mana. Do you wish to allow them to disband?"
-        }
+        var risks []string
+        if foodIssue { risks = append(risks, "Not enough food for your troops.") }
+        if goldIssue { risks = append(risks, "Not enough gold for wages.") }
+        if manaIssue { risks = append(risks, "Spells or summons may be lost for lack of mana.") }
+        if goldIssue || foodIssue { risks = append(risks, "The newest eligible troops disband first.") }
+        message = strings.Join(risks, " ") + " End the turn anyway?"
 
         group := uilib.MakeGroup()
 
@@ -6988,126 +6987,6 @@ func (game *Game) MaybeBuildRoads(stack *playerlib.UnitStack, player *playerlib.
     return false
 }
 
-/* return a tuple of booleans where each boolean is true if the corresponding resource is not enough
- * to support the units.
- * (gold, food, mana)
- *
- * (false, false, false) means all units are supported.
- */
-func (game *Game) CheckDisband(player *playerlib.Player) (bool, bool, bool) {
-
-    unitsNeedGold := false
-    unitsNeedFood := false
-    unitsNeedMana := false
-
-    for unit := range player.Units() {
-        // dont need to keep checking in this case
-        if unitsNeedGold && unitsNeedFood && unitsNeedMana {
-            break
-        }
-
-        unitsNeedGold = unitsNeedGold || unit.GetUpkeepGold() > 0
-        unitsNeedFood = unitsNeedFood || unit.GetUpkeepFood() > 0
-        unitsNeedMana = unitsNeedMana || unit.GetUpkeepMana() > 0
-    }
-
-    goldPerTurn := player.GoldPerTurn()
-    goldIssue := player.Gold + goldPerTurn < 0 && unitsNeedGold
-    foodIssue := player.FoodPerTurn() < 0 && unitsNeedFood
-
-    // FIXME: can the power be passed in so it doesn't have to be computed multiple times?
-    manaPerTurn := player.ManaPerTurn(game.Model.ComputePower(player), game.Model)
-
-    manaIssue := player.Mana + manaPerTurn < 0 && unitsNeedMana
-
-    return goldIssue, foodIssue, manaIssue
-}
-
-/* disband units due to lack of resources, return an array of messages about units that were lost
- */
-func (game *Game) DisbandUnits(player *playerlib.Player) []string {
-    /*
-    if 2 > 1 {
-        return nil
-    }
-    */
-
-    // keep removing units until the upkeep value can be paid
-    ok := false
-    var disbandedMessages []string
-    for player.UnitCount() > 0 && !ok {
-        ok = true
-
-        goldIssue, foodIssue, manaIssue := game.CheckDisband(player)
-
-        if goldIssue || foodIssue || manaIssue {
-            ok = false
-            disbanded := false
-
-            allUnits := slices.Collect(player.Units())
-
-            // try to disband one unit that is taking up resources
-            for i := len(allUnits) - 1; i >= 0; i-- {
-                unit := allUnits[i]
-                // disband the unit for the right reason
-                if goldIssue && unit.GetUpkeepGold() > 0 {
-                    log.Printf("Disband %v due to lack of gold", unit)
-                    disbandedMessages = append(disbandedMessages, fmt.Sprintf("%v disbanded due to lack of gold", unit.GetName()))
-                    player.RemoveUnit(unit)
-                    disbanded = true
-                    break
-                }
-
-                if foodIssue && unit.GetUpkeepFood() > 0 {
-                    log.Printf("Disband %v due to lack of food", unit)
-                    disbandedMessages = append(disbandedMessages, fmt.Sprintf("%v disbanded due to lack of food", unit.GetName()))
-                    player.RemoveUnit(unit)
-                    disbanded = true
-                    break
-                }
-
-                if manaIssue && unit.GetUpkeepMana() > 0 {
-                    log.Printf("Disband %v due to lack of mana", unit)
-                    disbandedMessages = append(disbandedMessages, fmt.Sprintf("%v disbanded due to lack of mana", unit.GetName()))
-                    player.RemoveUnit(unit)
-                    disbanded = true
-                    break
-                }
-            }
-
-            if !disbanded {
-                // fail safe to make sure we exit the loop in case somehow a unit was not disbanded
-                break
-            }
-
-            var toRemove []units.StackUnit
-            // check land walkers on ocean tiles that do not have valid transport
-            // FIXME: handle not enough transports
-            for _, stack := range player.Stacks {
-                // if the stack can fly for whatever reason then no units will drown
-                if stack.AllFlyers() {
-                    continue
-                }
-                mapUse := game.GetMap(stack.Plane())
-                hasTransport := stack.HasSailingUnits(false)
-                if !hasTransport && !mapUse.GetTile(stack.X(), stack.Y()).Tile.IsLand() {
-                    for _, unit := range stack.Units() {
-                        if unit.IsLandWalker() {
-                            toRemove = append(toRemove, unit)
-                        }
-                    }
-                }
-            }
-
-            for _, unit := range toRemove {
-                player.RemoveUnit(unit)
-            }
-        }
-    }
-
-    return disbandedMessages
-}
-
 // the amount of experience a unit in a stack should get at the end of each turn
 // if there is a hero in the stack then the hero's armsmaster ability applies
 func (game *Game) GetExperienceBonus(stack *playerlib.UnitStack) int {
@@ -7128,54 +7007,6 @@ func (game *Game) GetExperienceBonus(stack *playerlib.UnitStack) int {
     return base + bonus
 }
 
-
-// turn off enchantments that can not be afforded
-func (game *Game) DissipateEnchantments(player *playerlib.Player, power int) {
-    // if time stop is in effect then only check that spell for dissipation, all other spells have no upkeep
-    if player.HasEnchantment(data.EnchantmentTimeStop) { return }
-
-    isManaIssue := func() bool {
-        manaPerTurn := player.ManaPerTurn(power, game.Model)
-        return player.Mana + manaPerTurn < 0
-    }
-
-    // keep removing enchantments until there is no more mana issue
-    for player.GlobalEnchantments.Size() > 0 && isManaIssue() {
-        enchantments := player.GlobalEnchantments.Values()
-        enchantment := enchantments[rand.N(len(enchantments))]
-        player.GlobalEnchantments.Remove(enchantment)
-    }
-
-    // keep removing city enchantments until there is no more mana issue
-    for {
-        enchantments := game.Model.GetCityEnchantmentsByBanner(player.GetBanner())
-        if len(enchantments) == 0 || !isManaIssue() {
-            break
-        }
-
-        enchantment := enchantments[rand.N(len(enchantments))]
-        enchantment.City.CancelEnchantment(enchantment.Enchantment.Enchantment, enchantment.Enchantment.Owner)
-    }
-
-    var enchantedUnits []units.StackUnit
-    for unit := range player.Units() {
-        if len(unit.GetUpkeepEnchantments()) > 0 {
-            enchantedUnits = append(enchantedUnits, unit)
-        }
-    }
-
-    for len(enchantedUnits) > 0 && isManaIssue() {
-        unit := enchantedUnits[rand.N(len(enchantedUnits))]
-        enchantments := unit.GetUpkeepEnchantments()
-        enchantment := enchantments[rand.N(len(enchantments))]
-        unit.RemoveEnchantment(enchantment)
-        if len(unit.GetUpkeepEnchantments()) == 0 {
-            enchantedUnits = slices.DeleteFunc(enchantedUnits, func(u units.StackUnit) bool {
-                return u == unit
-            })
-        }
-    }
-}
 
 func (game *Game) applyChaosChannels(unit *units.OverworldUnit) {
     choices := set.NewSet(
@@ -7328,7 +7159,8 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
         return
     }
 
-    disbandedMessages := game.DisbandUnits(player)
+    power := game.Model.ComputePower(player)
+    disbandedMessages := game.settleUpkeep(player, power, rand.IntN)
 
     if player.IsHuman() && len(disbandedMessages) > 0 {
         select {
@@ -7337,13 +7169,7 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
         }
     }
 
-    power := game.Model.ComputePower(player)
-
-    game.DissipateEnchantments(player, power)
-
     timeStop := player.HasEnchantment(data.EnchantmentTimeStop)
-    player.Gold = max(0, min(playerlib.ReserveLimit, player.Gold + player.GoldPerTurn()))
-    player.Mana += player.ManaPerTurn(power, game.Model)
     if timeStop {
         player.Mana -= data.EnchantmentTimeStop.UpkeepMana()
         if player.Mana < 0 {

@@ -115,6 +115,7 @@ type Enchantment struct {
 }
 
 type City struct {
+    Founded uint64
     Population int
     Farmers int
     Workers int

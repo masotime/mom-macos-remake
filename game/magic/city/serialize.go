@@ -8,6 +8,7 @@ import (
 )
 
 type SerializedCity struct {
+    Founded uint64 `json:"founded,omitempty"`
     Population int
     Farmers int
     Workers int
@@ -29,6 +30,7 @@ type SerializedCity struct {
 func SerializeCity(city *City) SerializedCity {
     return SerializedCity{
         Population: city.Population,
+        Founded: city.Founded,
         Farmers: city.Farmers,
         Workers: city.Workers,
         Rebels: city.Rebels,
@@ -50,6 +52,7 @@ func SerializeCity(city *City) SerializedCity {
 func ReconstructCity(serialized *SerializedCity, catchmentProvider CatchmentProvider, cityServices CityServicesProvider, reignProvider ReignProvider, buildingInfo buildinglib.BuildingInfos) *City {
     return &City{
         Population: serialized.Population,
+        Founded: serialized.Founded,
         Farmers: serialized.Farmers,
         Workers: serialized.Workers,
         Rebels: serialized.Rebels,

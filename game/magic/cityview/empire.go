@@ -197,6 +197,9 @@ func (a *account) food(p *player.Player) {
 			a.earn(r.Name, c.Name, r.Count)
 		}
 		a.pay("Citizens", c.Name, c.RequiredFood())
+		if deficit := -c.SurplusFood(); deficit > 0 {
+			a.pay("Unfed citizens", c.Name, -deficit)
+		}
 	}
 	for u := range p.Units() {
 		a.upkeep(wagesGroup, "Army · "+u.GetName(), unitOrigin(p, u), u.GetUpkeepFood())
