@@ -27,6 +27,7 @@ const (
     CombatEndScreenResultWin CombatEndScreenResult = iota
     CombatEndScreenResultLose
     CombatEndScreenResultRetreat
+    CombatEndScreenResultMutualLoss
 )
 
 type CombatEndScreen struct {
@@ -165,7 +166,7 @@ func (end *CombatEndScreen) MakeUI() *uilib.UI {
     switch end.Result {
         case CombatEndScreenResultWin:
             pic, _ = end.ImageCache.GetImage("scroll.lbx", 10, 0)
-        case CombatEndScreenResultLose, CombatEndScreenResultRetreat:
+        case CombatEndScreenResultLose, CombatEndScreenResultRetreat, CombatEndScreenResultMutualLoss:
             pic, _ = end.ImageCache.GetImage("scroll.lbx", 11, 0)
     }
 
@@ -196,6 +197,8 @@ func (end *CombatEndScreen) MakeUI() *uilib.UI {
         switch end.Result {
             case CombatEndScreenResultWin:
                 titleFont.PrintOptions(screen, titleX, titleY, fontOptions, "You are triumphant")
+            case CombatEndScreenResultMutualLoss:
+                titleFont.PrintOptions(screen, titleX, titleY, fontOptions, "Both armies were lost")
             case CombatEndScreenResultLose:
                 titleFont.PrintOptions(screen, titleX, titleY, fontOptions, "You have been defeated")
             case CombatEndScreenResultRetreat:

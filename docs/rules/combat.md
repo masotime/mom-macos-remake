@@ -1,0 +1,12 @@
+# Battles in 1.31
+
+## Strategic combat
+
+[Battle selection](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L3335), [strategic rounds](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L7849-L8556) and [effective strength](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L8641-L8948) are separate from tactical AI. The local WIZARDS.EXE confirms the side-specific melee tests and long integer reductions at 0x7F9E3–0x7FB94, casualty targeting at 0x7FC2C and the defense and attack curves at 0x7FF43–0x80248.
+
+- Previously every offscreen battle ran through the tactical engine. Strategic Combat Only compared two sums and gave the winner zero wounds. Now a human sees tactics unless they choose the strategic option. AI-only battles resolve strategically. Watch mode retains its explicit spectator view.
+- [Strength and attrition](../../game/magic/combat/strategic.go) use deployed figures, current health, defense, normal ranged fire, close attacks including breath and gaze, and special attacks. The first three rounds allow ranged combat. Then melee exchanges continue while both sides exceed 10 strength. The two blows in each round are simultaneous. The winner converts its surviving percentage to actual wounds, focusing successive three-point hits on a weighted target until it dies.
+- Computer-only battles give each wizard half again as much effective health, strength and magic. Neutral forces and encounter monsters receive no bonus. Lair defenders now have the correct brown banner.
+- Resolve mana by casting range, skill and realm. Hostile nodes suppress the attacker's off-realm books. Preserve the overwrite order for multi-realm wizards, the defender losing its direct spell damage and the melee phase healing from the ranged component.
+- If both sides fall below the threshold the DOS winner is uninitialized. Model the observed loss of both armies without indexing an invalid player or declaring a winner. Use wide arithmetic for large forces and keep casualty weights positive.
+- [Tests](../../game/magic/combat/strategic_test.go) cover both sides of the computer bonus, injured units, a scripted 8-versus-8 with five surviving spearmen, node filtering, mana spent, mutual destruction and 200 seeded ranged matchups. These are synthetic cases, independent of the campaign.

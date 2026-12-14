@@ -48,6 +48,7 @@ const (
     CombatStateAttackerFlee
     CombatStateDefenderFlee
     CombatStateNoCombat
+    CombatStateMutualLoss
 )
 
 func (state CombatState) IsWinner(team Team) bool {
@@ -69,6 +70,7 @@ func (state CombatState) String() string {
         case CombatStateAttackerFlee: return "AttackerFlee"
         case CombatStateDefenderFlee: return "DefenderFlee"
         case CombatStateNoCombat: return "NoCombat"
+        case CombatStateMutualLoss: return "MutualLoss"
     }
 
     return ""

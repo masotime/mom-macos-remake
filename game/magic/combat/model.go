@@ -4537,43 +4537,6 @@ func (model *CombatModel) GetOtherArmy(unit *ArmyUnit) *Army {
     return model.DefendingArmy
 }
 
-// predicts the outcome of a battle just by comparing the relative power level of each army
-func DoStrategicCombat(attackingArmy *Army, defendingArmy *Army) (CombatState, int, int) {
-    fakeModel := CombatModel{
-        AttackingArmy: attackingArmy,
-        DefendingArmy: defendingArmy,
-    }
-
-    for _, unit := range attackingArmy.units {
-        unit.Model = &fakeModel
-    }
-
-    for _, unit := range defendingArmy.units {
-        unit.Model = &fakeModel
-    }
-
-    attackingPower := attackingArmy.GetPower()
-    defendingPower := defendingArmy.GetPower()
-
-    log.Info("strategic combat: attacking power: %v, defending power: %v", attackingPower, defendingPower)
-
-    // FIXME: Allow fleeing?
-
-    if attackingPower > defendingPower {
-        for _, unit := range defendingArmy.units {
-            unit.TakeDamage(unit.GetMaxHealth(), DamageNormal)
-        }
-
-        return CombatStateAttackerWin, 0, len(defendingArmy.units)
-    } else {
-        for _, unit := range attackingArmy.units {
-            unit.TakeDamage(unit.GetMaxHealth(), DamageNormal)
-        }
-
-        return CombatStateDefenderWin, len(attackingArmy.units), 0
-    }
-}
-
 func (model *CombatModel) flee(army *Army) {
     for _, unit := range slices.Clone(army.units) {
         // FIXME: units unable to move always die

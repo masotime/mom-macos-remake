@@ -1,0 +1,115 @@
+package combat
+
+import (
+	"math/rand/v2"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/fraction"
+)
+
+func strategicFixture(human bool, a, b units.Unit) *CombatModel {
+	player, other := makeTestCombatPlayer(human), makeTestCombatPlayer(false)
+	player.Wizard.Banner, other.Wizard.Banner = data.BannerBlue, data.BannerBrown
+	m := &CombatModel{AttackingArmy: &Army{Player: player}, DefendingArmy: &Army{Player: other}}
+	for team, u := range []units.Unit{a, b} {
+		army := m.AttackingArmy
+		if Team(team) == TeamDefender {
+			army = m.DefendingArmy
+		}
+		f := army.AddUnit(units.MakeOverworldUnit(u, 1, 1, data.PlaneArcanus))
+		f.Team, f.Model = Team(team), m
+		army.Range = fraction.FromInt(1)
+	}
+	return m
+}
+
+func TestStrategicStrength(t *testing.T) {
+	for d, hp := range []int{15, 18, 21, 24, 60, 120, 240} {
+		if effectiveHits(10, d) != hp {
+			t.Errorf("defense %d", d)
+		}
+	}
+	for power, v := range []int{0, 34, 80, 160, 240, 360} {
+		if threat(power, 6, 20) != v {
+			t.Errorf("power %d", power)
+		}
+	}
+	for _, human := range []bool{true, false} {
+		m := strategicFixture(human, units.HighMenSpearmen, units.HighMenSpearmen)
+		a := strategicArmy(m.AttackingArmy, data.MagicNone, false, !human)
+		d := strategicArmy(m.DefendingArmy, data.MagicNone, true, !human)
+		if d.melee != 45 || d.hits != 16 || d.raw != 8 {
+			t.Fatalf("spearmen %+v", d)
+		}
+		if human && (a.melee != 45 || a.hits != 16) || !human && (a.melee != 67 || a.hits != 24) {
+			t.Errorf("human %t %+v", human, a)
+		}
+		m.AttackingArmy.units[0].TakeDamage(2, DamageNormal)
+		injured := strategicArmy(m.AttackingArmy, data.MagicNone, false, false)
+		if injured.melee != 34 || injured.hits != 12 || injured.raw != 6 {
+			t.Errorf("injured %+v", injured)
+		}
+	}
+}
+
+func TestStrategicCasualties(t *testing.T) {
+	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSpearmen)
+	a := m.AttackingArmy.units[0]
+	// 4 damage vs 1, followed by 4 vs 0 three more times.
+	rolls := []int{9, 2, 9, 0, 9, 0, 9, 0, 0}
+	if m.resolveStrategic(func(n int) int {
+		if len(rolls) == 0 {
+			t.Fatal("unexpected extra exchange")
+		}
+		k := rolls[0]
+		rolls = rolls[1:]
+		return k
+	}) != CombatStateAttackerWin || a.GetHealth() != 5 || m.DefeatedDefenders != 1 || len(m.DefendingArmy.KilledUnits) != 1 || len(m.DefendingArmy.units) != 0 {
+		t.Errorf("casualty result %v %v %v", m.FinishState, a.GetHealth(), m.DefeatedDefenders)
+	}
+}
+
+func TestStrategicBooks(t *testing.T) {
+	p := makeTestCombatPlayer(true)
+	p.Mana = 40
+	p.Wizard.SetMagicLevel(data.ChaosMagic, 4)
+	p.Wizard.SetMagicLevel(data.LifeMagic, 3)
+	base := &Army{Player: p, Range: fraction.Make(3, 2), ManaPool: 30}
+	side := strategicArmy(base, data.NatureMagic, false, false)
+	if side.skill != 26 || side.cast != 10 || side.attack+side.boost+side.heal != 0 {
+		t.Fatalf("hostile node %+v", side)
+	}
+	side = strategicArmy(base, data.ChaosMagic, false, false)
+	if side.attack != 40 || side.boost != 12 || side.heal != 0 {
+		t.Fatalf("matching node %+v", side)
+	}
+	side = strategicArmy(base, data.NatureMagic, true, false)
+	side.ranged = 100
+	high := func(int) int { return 9 }
+	if side.attack != 40 || side.boost != 4 || side.heal != 6 || side.strike(true, high) != 10 || side.hits != 12 || side.heal != 3 || side.skill != 16 || p.Mana != 25 {
+		t.Fatalf("defending %+v", side)
+	}
+	side.strike(false, high)
+	if side.hits != 20 || side.skill != 11 || side.cast != 5 || p.Mana != 10 {
+		t.Fatalf("melee %+v", side)
+	}
+}
+
+func TestStrategicDeployment(t *testing.T) {
+	random := rand.New(rand.NewPCG(4, 2))
+	for i := range 200 {
+		m := strategicFixture(i%2 == 0, units.HighMenBowmen, units.GreatDrake)
+		if m.resolveStrategic(random.IntN) != CombatStateDefenderWin || m.DefeatedAttackers != 1 || m.DefeatedDefenders != 0 {
+			t.Fatalf("trial %d %v", i, m.FinishState)
+		}
+	}
+}
+
+func TestStrategicMutualLoss(t *testing.T) {
+	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSpearmen)
+	if m.resolveStrategic(func(n int) int { return n - 1 }) != CombatStateMutualLoss || m.DefeatedAttackers != 1 || m.DefeatedDefenders != 1 {
+		t.Fatalf("simultaneous defeat %v", m.FinishState)
+	}
+}

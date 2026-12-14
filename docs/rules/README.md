@@ -66,3 +66,7 @@ See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismat
 ## Spell resolution
 
 [Counterspells, Nightshade, area dispels and global enchantments](dispels.md).
+
+## Combat
+
+[Battle resolution, casualties and retreat](combat.md).

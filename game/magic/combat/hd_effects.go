@@ -172,6 +172,8 @@ func (end *CombatEndScreen) drawHDBattleEnd(dst *ebiten.Image, detail, lost stri
 	title := "Your army was defeated"
 	emblem := skin.Badge(skin.Armor)
 	switch result {
+	case CombatEndScreenResultMutualLoss:
+		title = "Both armies were lost"
 	case CombatEndScreenResultWin:
 		title = "Victory"
 		emblem = skin.Emblem(0)

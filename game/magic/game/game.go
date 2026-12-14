@@ -4465,6 +4465,7 @@ func (game *Game) doEncounter(yield coroutine.YieldFunc, player *playerlib.Playe
 
     wizard := setup.WizardCustom{
         Name: encounter.Type.ShortName(),
+        Banner: data.BannerBrown,
     }
 
     defender := playerlib.MakePlayer(wizard, false, 1, 1, make(map[herolib.HeroType]string), game.Model)
@@ -4743,17 +4744,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     // do graphic combat only if a human is involved
     useHuman := attacker.IsHuman() || defender.IsHuman()
 
-    // the human player's preference lives on Settings (togglable live in the settings
-    // screen); non-human sides use their own StrategicCombat field, which is always true
-    // for ai/monster players.
-    wantsStrategicCombat := func(player *playerlib.Player) bool {
-        if player.IsHuman() {
-            return game.Settings.StrategicCombatOnly
-        }
-        return player.StrategicCombat
-    }
-    // skip the battle screen entirely and auto-resolve if the human has enabled 'Strategic Combat Only'
-    useStrategicCombat := useHuman && !game.WatchMode && wantsStrategicCombat(attacker) && wantsStrategicCombat(defender)
+    // Off-screen battles use the same resolution as the human's Strategic Combat Only option.
+    useStrategicCombat := !game.WatchMode && (!useHuman || game.Settings.StrategicCombatOnly)
 
     attackingArmy := battleArmy(attacker, attackerStack, landscape)
     defendingArmy := battleArmy(defender, defenderStack, landscape)
@@ -4790,9 +4782,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         }
         combatModel.FinishCombat(state)
     } else if useStrategicCombat {
-        state, defeatedAttackers, defeatedDefenders = combat.DoStrategicCombat(attackingArmy, defendingArmy)
-        combatModel.FinishCombat(state)
-    } else if useHuman || game.WatchMode {
+        state = combatModel.ResolveStrategic()
+    } else {
         if !scale.HD { defer mouse.Mouse.SetImage(game.MouseData.Normal) }
 
         controllingPlayer := optional.Of[combat.ArmyPlayer](game.Model.GetHumanPlayer())
@@ -4819,15 +4810,10 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
         game.Music.PopSong()
         combatScreen.MouseState = combat.CombatClickHud
-    } else {
-        // do non-graphical combat (ai vs ai)
-        state = combat.Run(combatModel)
     }
 
-    if !useStrategicCombat {
-        defeatedDefenders = combatModel.DefeatedDefenders
-        defeatedAttackers = combatModel.DefeatedAttackers
-    }
+    defeatedDefenders = combatModel.DefeatedDefenders
+    defeatedAttackers = combatModel.DefeatedAttackers
 
     // FIXME: resolve the attacker/defender stack at the end of combat?
     for _, unit := range combatModel.AttackingArmy.RecalledUnits {
@@ -4904,6 +4890,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         if humanAttacker { fame = attacker.Fame - previousAttackerFame }
 
         switch {
+            case state == combat.CombatStateMutualLoss:
+                result = combat.CombatEndScreenResultMutualLoss
             case state == combat.CombatStateAttackerWin && humanAttacker,
                  state == combat.CombatStateDefenderWin && !humanAttacker:
                 result = combat.CombatEndScreenResultWin
