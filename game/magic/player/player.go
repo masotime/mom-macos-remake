@@ -305,6 +305,15 @@ type WizardPower struct {
     Army int
     Magic int
     SpellResearch int
+
+    // The Historian includes population and uses raw values before
+    // the Astrologer's separate rescaling. Old saves only have bars.
+    History *int `json:"History,omitempty"`
+}
+
+func (power WizardPower) HistoryValue() int {
+    if power.History == nil { return power.TotalPower() }
+    return *power.History
 }
 
 func (power *WizardPower) TotalPower() int {
@@ -923,15 +932,19 @@ func (player *Player) Economy() data.EconomicModifiers {
     return data.DifficultyIntro.Economy(true, false)
 }
 
-func (player *Player) TotalUnitUpkeepGold() int {
+func (player *Player) ArmyWages() int {
     rules := player.Economy()
     total := 0
     for unit := range player.Units() {
         total += unit.GetUpkeepGold() * rules.Wages / 100
     }
+    return total
+}
+
+func (player *Player) TotalUnitUpkeepGold() int {
     // The DOS status screen applies a second difficulty multiplier to
     // army costs. The actual monthly debit uses the individual wages.
-    return max(0, total - player.GetFame())
+    return max(0, player.ArmyWages() - player.GetFame())
 }
 
 func (player *Player) TotalUnitUpkeepFood() int {

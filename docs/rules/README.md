@@ -70,3 +70,7 @@ See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismat
 ## Combat
 
 [Battle resolution, casualties and retreat](combat.md).
+
+## World events and advisors
+
+[Astrologer, Historian and event rules](events.md).

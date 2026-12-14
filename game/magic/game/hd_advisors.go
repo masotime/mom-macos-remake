@@ -119,8 +119,13 @@ func historyPlot(dst *ebiten.Image, players []*playerlib.Player) {
 	count, top := 0, 1
 	for _, p := range players {
 		count = max(count, len(p.PowerHistory))
-		for _, v := range p.PowerHistory {
-			top = max(top, v.TotalPower())
+	}
+	const limit = 288
+	first := max(0, count-limit)
+	count -= first
+	for _, p := range players {
+		for _, v := range p.PowerHistory[min(first, len(p.PowerHistory)):] {
+			top = max(top, v.HistoryValue())
 		}
 	}
 	tick := int(math.Ceil(float64(top) / 4))
@@ -129,7 +134,7 @@ func historyPlot(dst *ebiten.Image, players []*playerlib.Player) {
 		c := chartColor(p.GetBanner())
 		skin.Fill(dst, image.Rect(x, 37, x+6, 43), c, 1)
 		latest := p.LatestWizardPower()
-		skin.Text(dst, fmt.Sprintf("%s   %d", p.Wizard.Name, latest.TotalPower()), image.Rect(x+9, 32, x+288/len(players)-2, 47), 8.4, skin.Cream, 1)
+		skin.Text(dst, fmt.Sprintf("%s   %d", p.Wizard.Name, latest.HistoryValue()), image.Rect(x+9, 32, x+288/len(players)-2, 47), 8.4, skin.Cream, 1)
 	}
 	const x0, x1, y0, y1 = 37, 300, 54, 158
 	skin.Inset(dst, image.Rect(x0, y0, x1, y1), false, 1)
@@ -150,19 +155,20 @@ func historyPlot(dst *ebiten.Image, players []*playerlib.Player) {
 			break
 		}
 		x := x0 + (x1-x0)*month/months
-		label := fmt.Sprintf("%02d · %d", month%12+1, 1400+month/12)
+		label := fmt.Sprintf("%02d · %d", (first+month)%12+1, 1400+(first+month)/12)
 		skin.Center(dst, label, image.Rect(x-16, 160, x+16, 174), 7.1, skin.Quiet, 1)
 	}
 	for _, p := range players {
 		c := chartColor(p.GetBanner())
 		var px, py float32
-		for i, v := range p.PowerHistory {
+		visible := p.PowerHistory[min(first, len(p.PowerHistory)):]
+		for i, v := range visible {
 			x := scale.Scale(float32(x0) + float32(x1-x0)*float32(i)/float32(months))
-			y := scale.Scale(float32(y1) - float32(y1-y0)*float32(max(0, v.TotalPower()))/float32(tick*4))
+			y := scale.Scale(float32(y1) - float32(y1-y0)*float32(max(0, v.HistoryValue()))/float32(tick*4))
 			if i > 0 {
 				vector.StrokeLine(dst, px, py, x, y, 4, c, true)
 			}
-			if i == len(p.PowerHistory)-1 || count <= 24 {
+			if i == len(visible)-1 || count <= 24 {
 				vector.FillCircle(dst, x, y, 6, c, true)
 			}
 			px, py = x, y

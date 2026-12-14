@@ -2817,13 +2817,13 @@ func (game *Game) ShowHistorian(yield coroutine.YieldFunc) {
         maxPower := 0
         for _, player := range players {
             for _, power := range player.PowerHistory {
-                maxPower = max(maxPower, power.TotalPower())
+                maxPower = max(maxPower, power.HistoryValue())
             }
         }
 
         // have some minimum of the Y axis
-        if maxPower < 1000 {
-            maxPower = 1000
+        if maxPower < 160 {
+            maxPower = 160
         }
 
         for i, player := range players {
@@ -2858,7 +2858,7 @@ func (game *Game) ShowHistorian(yield coroutine.YieldFunc) {
                 if !ok {
                     break
                 }
-                power := history.TotalPower()
+                power := history.HistoryValue()
                 if power < 0 {
                     power = 0
                 }
@@ -2957,9 +2957,9 @@ func (game *Game) ShowAstrologer(yield coroutine.YieldFunc) {
 
         // max values used to normalize the bars
         // initial values so that the bars don't immediately take up the full volume
-        maxArmy := 400
-        maxMagic := 400
-        maxResearch := 400
+        maxArmy := 200
+        maxMagic := 200
+        maxResearch := 200
 
         players := append(game.Model.GetHumanPlayer().GetKnownPlayers(), game.Model.GetHumanPlayer())
 
@@ -6903,39 +6903,9 @@ func computeUnitPower(unit units.StackUnit) int {
     return power
 }
 
-func (game *Game) ComputeWizardPower(player *playerlib.Player) playerlib.WizardPower {
-    armyStrength := 0
-
-    for _, stack := range player.Stacks {
-        for _, unit := range stack.Units() {
-            armyStrength += computeUnitPower(unit)
-        }
-    }
-
-    manaPerTurn := player.ManaPerTurn(game.Model.ComputePower(player), game.Model)
-
-    research := 0
-    for _, spell := range player.KnownSpells.Spells {
-        research += spell.ResearchCost
-    }
-
-    return playerlib.WizardPower{
-        Army: armyStrength / 2,
-        Magic: max(0, player.Mana / 2 + manaPerTurn),
-        SpellResearch: research / 20,
-    }
-}
-
 func (game *Game) EndOfTurn() {
-    // put stuff here that should happen when all players have taken their turn
-
-    for _, player := range game.Model.Players {
-        if !player.Defeated {
-            player.AddPowerHistory(game.ComputeWizardPower(player))
-        }
-    }
-
     if game.Model.HasEnchantment(data.EnchantmentTimeStop) {
+        game.Model.recordHistory()
         game.Model.TurnNumber++
         return
     }
@@ -6947,6 +6917,7 @@ func (game *Game) EndOfTurn() {
     }
     game.Model.AdvanceDiplomacy()
     game.Model.coolVolcanoes(dice.IntN)
+    game.Model.recordHistory()
 
     if game.WatchMode {
         log.Printf("---- End of Year %v Summary ----", game.Model.TurnNumber - 1)

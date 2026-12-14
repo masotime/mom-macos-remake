@@ -792,7 +792,14 @@ func (model *GameModel) ComputePower(player *playerlib.Player) int {
 // PowerSources reports each contribution before the final floor and
 // zero minimum. Keep all world settings and mastery effects in one place.
 func (model *GameModel) PowerSources(player *playerlib.Player, report func(name, origin string, value float64)) int {
-    if player.MagicSuspended() || model.ManaShortActive() {
+    if player.MagicSuspended() { return 0 }
+    return model.powerBase(player, report)
+}
+
+// Time Stop blocks spending monthly production but does not erase the
+// underlying power the Astrologer records.
+func (model *GameModel) powerBase(player *playerlib.Player, report func(name, origin string, value float64)) int {
+    if player.Banished || player.CastingSpell.Name == "Spell of Return" || model.ManaShortActive() {
         return 0
     }
 
