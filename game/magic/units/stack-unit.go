@@ -112,6 +112,8 @@ type StackUnit interface {
     GetSpellChargeSpells() map[spellbook.Spell]int
     GetBusy() BusyStatus
     SetBusy(BusyStatus)
+    WorkTurns() int
+    SetWorkTurns(int)
     GetSightRange() int
     GetCastingSkill() float32
     GetSpellSave() int

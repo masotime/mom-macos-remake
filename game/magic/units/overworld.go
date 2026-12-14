@@ -114,6 +114,8 @@ type OverworldUnit struct {
     Undead bool
 
     Busy BusyStatus
+    // Remaining road turns or completed purification turns for this worker.
+    workTurns int
 
     // for engineers to follow
     BuildRoadPath pathfinding.Path
@@ -167,8 +169,12 @@ func (unit *OverworldUnit) GetBusy() BusyStatus {
 }
 
 func (unit *OverworldUnit) SetBusy(busy BusyStatus) {
+    if busy != unit.Busy { unit.workTurns = 0 }
     unit.Busy = busy
 }
+
+func (unit *OverworldUnit) WorkTurns() int { return unit.workTurns }
+func (unit *OverworldUnit) SetWorkTurns(turns int) { unit.workTurns = max(0, turns) }
 
 func (unit *OverworldUnit) GetSpellChargeSpells() map[spellbook.Spell]int {
     return make(map[spellbook.Spell]int)

@@ -409,11 +409,11 @@ type Player struct {
     // warning again on the very next frame. Cleared at the start of each turn.
     SuppressAutoNextTurn bool
 
-    // track how much road work has been done per tile
+    // Legacy native saves kept work by tile. The first update migrates
+    // active projects to the counters on the participating units.
     RoadWorkArcanus map[image.Point]float64
     RoadWorkMyrror map[image.Point]float64
 
-    // work done on purifying tiles
     PurifyWorkArcanus map[image.Point]float64
     PurifyWorkMyrror map[image.Point]float64
 }

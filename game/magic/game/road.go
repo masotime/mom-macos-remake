@@ -4,7 +4,6 @@ import (
     "fmt"
     "image"
     "image/color"
-    "math"
     _ "log"
 
     "github.com/kazzmir/master-of-magic/lib/coroutine"
@@ -16,7 +15,6 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/scale"
     "github.com/kazzmir/master-of-magic/game/magic/inputmanager"
     "github.com/kazzmir/master-of-magic/game/magic/pathfinding"
-    "github.com/kazzmir/master-of-magic/game/magic/units"
     fontslib "github.com/kazzmir/master-of-magic/game/magic/fonts"
     uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
     playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
@@ -26,48 +24,6 @@ import (
     "github.com/hajimehoshi/ebiten/v2"
     "github.com/hajimehoshi/ebiten/v2/vector"
 )
-
-// return the number of engineers in the stack. only consider ones currently building a road if buildingRoad is true
-func ComputeEngineerCount(stack *playerlib.UnitStack, buildingRoad bool) int {
-    engineerCount := 0
-    for _, unit := range stack.Units() {
-        if unit.HasAbility(data.AbilityConstruction) && (!buildingRoad || unit.GetBusy() == units.BusyStatusBuildRoad) {
-            engineerCount += 1
-
-            if unit.GetRace() == data.RaceDwarf {
-                engineerCount += 1
-            }
-
-            if unit.HasEnchantment(data.UnitEnchantmentEndurance) {
-                engineerCount += 1
-            }
-        }
-    }
-
-    return engineerCount
-}
-
-func (game *Game) ComputeRoadTime(path []image.Point, stack *playerlib.UnitStack) int {
-    turns := float64(0)
-
-    engineerCount := ComputeEngineerCount(stack, false)
-
-    mapUse := game.GetMap(stack.Plane())
-
-    for _, point := range path {
-
-        // no cost if road is already there
-        // FIXME: take into account time to walk over road
-        if mapUse.ContainsRoad(point.X, point.Y) {
-            continue
-        }
-
-        work := game.Model.ComputeRoadBuildEffort(point.X, point.Y, stack.Plane())
-        turns += work.TotalWork / math.Pow(work.WorkPerEngineer, float64(engineerCount))
-    }
-
-    return int(turns)
-}
 
 type RoadMap struct {
     *maplib.Map

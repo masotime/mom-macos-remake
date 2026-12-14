@@ -2513,18 +2513,13 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
 
                         path := game.ShowRoadBuilder(yield, stack, player)
                         if len(path) > 0 {
-                            for _, unit := range stack.Units() {
+                            for _, unit := range stack.ActiveUnits() {
                                 if unit.HasAbility(data.AbilityConstruction) {
                                     unit.SetBuildRoadPath(path)
-
-                                    /*
-                                    unit.SetBusy(units.BusyStatusBuildRoad)
-                                    stack.SetActive(unit, false)
-                                    */
                                 }
                             }
 
-                            if !game.MaybeBuildRoads(stack, player) && stack == player.SelectedStack {
+                            if !game.MaybeBuildRoads(stack, player) && player.SelectedStack != nil && len(player.SelectedStack.CurrentPath) > 0 {
                                 select {
                                     case game.Events <- &GameEventMoveUnit{Player: player}:
                                     default:
@@ -3701,6 +3696,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
         stack.SetBuildRoadPath(nil)
     } else if stepsTaken > 0 {
         stack.CurrentPath = stack.CurrentPath[stepsTaken:]
+        if len(stack.CurrentPath) == 0 { finishRoadTravel(stack) }
     }
 
     // there might be some units in the stack that can still move, but if they move as a group
@@ -4136,22 +4132,16 @@ func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player
         moveHandlers := MakeMoveHandlers(game, yield)
 
         for _, stack := range slices.Clone(player.Stacks) {
+            if len(stack.CurrentPath) == 0 && stack.HasMoves() {
+                game.MaybeBuildRoads(stack, player)
+            }
             // stop moving once any unit in the stack has no moves left
             for !stack.AnyOutOfMoves() && len(stack.CurrentPath) > 0 {
                 stack.CurrentPath = game.Model.doAiMoveUnit(moveHandlers, player, stack)
+                if len(stack.CurrentPath) == 0 { finishRoadTravel(stack) }
             }
         }
 
-        // continue any in-progress road building and attempt to meld any node
-        // a stack is now standing on (engineers/melders may have just arrived).
-        for _, stack := range slices.Clone(player.Stacks) {
-            for _, unit := range stack.Units() {
-                if unit.GetBusy() == units.BusyStatusBuildRoad && len(unit.GetBuildRoadPath()) > 0 {
-                    game.MaybeBuildRoads(stack, player)
-                    break
-                }
-            }
-        }
         for _, stack := range slices.Clone(player.Stacks) {
             game.tryMeldNode(stack, player)
         }
@@ -5762,16 +5752,10 @@ func (game *Game) DumpInfo(x int, y int) {
             log.Printf("Stack owner is nil!")
         } else {
             log.Printf("Stack owned by %v", stackOwner.Wizard.Name)
-            roadWork := stackOwner.RoadWorkArcanus
-            if stack.Plane() == data.PlaneMyrror {
-                roadWork = stackOwner.RoadWorkMyrror
-            }
-
-            work, ok := roadWork[image.Pt(x, y)]
-            if ok {
-                log.Printf(" Road work done: %v", work)
-            } else {
-                log.Printf(" No road work")
+            for _, unit := range stack.Units() {
+                if unit.GetBusy() == units.BusyStatusBuildRoad {
+                    log.Printf(" Road work remaining for %v: %d", unit.GetRawUnit().Name, unit.WorkTurns())
+                }
             }
         }
     }
@@ -6727,74 +6711,6 @@ func (game *Game) DoNextUnit(player *playerlib.Player){
     }
 }
 
-// return true if the stack is going to build a road this turn
-func (game *Game) MaybeBuildRoads(stack *playerlib.UnitStack, player *playerlib.Player) bool {
-    var buildRoadUnits []units.StackUnit
-    for _, unit := range stack.Units() {
-        if len(unit.GetBuildRoadPath()) > 0 {
-            buildRoadUnits = append(buildRoadUnits, unit)
-        }
-    }
-
-    if len(buildRoadUnits) > 0 {
-        if len(buildRoadUnits) < len(stack.Units()) {
-            stack = player.SplitStack(stack, buildRoadUnits)
-        }
-
-        stack.EnableMovers()
-        roadPath := buildRoadUnits[0].GetBuildRoadPath()
-        stack.CurrentPath = nil
-
-        useMap := game.GetMap(stack.Plane())
-
-        hasRoad := useMap.ContainsRoad(stack.X(), stack.Y())
-
-        // build a road here
-        if !hasRoad {
-            for _, unit := range buildRoadUnits {
-                unit.SetBusy(units.BusyStatusBuildRoad)
-                stack.SetActive(unit, false)
-                unit.SetBuildRoadPath(roadPath[1:])
-            }
-
-            return true
-        } else {
-
-            // i=1
-            // [R, X, X]
-            // path = [R, X]
-            // roadPath = [X, X]
-
-            // move along the road path until we find a point that doesn't have a road
-            i := 0
-            for i < len(roadPath) {
-                point := roadPath[i]
-                hasRoad := useMap.ContainsRoad(point.X, point.Y)
-                if !hasRoad {
-                    break
-                }
-
-                i += 1
-
-                // log.Printf("Unit stack %v is building road along path %v. Current %v, %v hasRoad=%v", stack, roadPath, stack.X(), stack.Y(), hasRoad)
-            }
-
-            if i >= len(roadPath) {
-                i = len(roadPath) - 1
-            }
-
-            stack.CurrentPath = roadPath[:i+1]
-            for _, unit := range buildRoadUnits {
-                unit.SetBuildRoadPath(roadPath[i:])
-            }
-        }
-    }
-
-    return false
-}
-
-// the amount of experience a unit in a stack should get at the end of each turn
-// if there is a hero in the stack then the hero's armsmaster ability applies
 func (game *Game) GetExperienceBonus(stack *playerlib.UnitStack) int {
     base := 1
     bonus := 0
