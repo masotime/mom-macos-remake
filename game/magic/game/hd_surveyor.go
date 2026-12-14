@@ -94,29 +94,35 @@ func drawHDSurvey(screen *ebiten.Image, game *Game, world *Overworld, selected i
 }
 
 type surveyResources struct {
-	Enabled                                       bool
+	Enabled, Partial                              bool
 	MaximumPopulation, ProductionBonus, GoldBonus int
 }
 
-func (game *Game) surveySite(point image.Point, occupied bool) (string, surveyResources) {
+func (game *Game) surveySite(point image.Point, occupied bool, fog data.FogMap) (string, surveyResources) {
 	x, y := point.X, point.Y
 	plane := game.Model.Plane
-	if !game.Model.CurrentMap().GetTile(x, y).Tile.IsLand() {
-		return "Cannot build cities on water.", surveyResources{}
+	if fog.GetFog(x, y) == data.FogTypeUnexplored {
+		return "Unexplored", surveyResources{}
 	}
-	if !occupied && game.Model.NearCity(point, 3, plane) {
-		return "Another city is within three squares.", surveyResources{}
+	if !occupied {
+		if message := game.Model.siteRestriction(point, plane, fog); message != "" {
+			return message, surveyResources{}
+		}
 	}
-	return "City Resources", surveyResources{
-		Enabled:           true,
-		MaximumPopulation: game.Model.ComputeMaximumPopulation(x, y, plane),
-		ProductionBonus:   game.CityProductionBonus(x, y, plane),
-		GoldBonus:         game.CityGoldBonus(x, y, plane),
+	site := game.Model.CurrentMap().Survey(x, y, fog)
+	if site.Partial {
+		return "Scouted area only", surveyResources{Enabled: true, Partial: true, MaximumPopulation: site.Population, ProductionBonus: site.Production, GoldBonus: site.Trade}
 	}
+	if occupied {
+		if town, _ := game.Model.FindCity(x, y, plane); town != nil {
+			site.Population = town.MaximumCitySize()
+			site.Production = town.ProductionPercent()
+			site.Trade = town.GoldPercent()
+		}
+	}
+	return "City Resources", surveyResources{Enabled: true, MaximumPopulation: site.Population, ProductionBonus: site.Production, GoldBonus: site.Trade}
 }
 
-// Checking a catchment scans the city list for each surrounding square.
-// Reuse the last estimate until the pointer moves or the HUD refreshes.
 type hoverSite struct {
 	world       *maplib.Map
 	pos         image.Point
@@ -126,12 +132,12 @@ type hoverSite struct {
 	resources   surveyResources
 }
 
-func (game *Game) hoverSite(pos image.Point, occupied bool) (string, surveyResources) {
+func (game *Game) hoverSite(pos image.Point, occupied bool, fog data.FogMap) (string, surveyResources) {
 	v := &game.hd.site
 	m := game.Model.CurrentMap()
 	if v.world != m || v.pos != pos || v.turn != game.Model.TurnNumber || v.occupied != occupied {
 		v.world, v.pos, v.turn, v.occupied = m, pos, game.Model.TurnNumber, occupied
-		v.restriction, v.resources = game.surveySite(pos, occupied)
+		v.restriction, v.resources = game.surveySite(pos, occupied, fog)
 	}
 	return v.restriction, v.resources
 }
@@ -165,7 +171,11 @@ func (game *Game) describeTile(world *Overworld, pos image.Point) tileDescriptio
 		return tileDescription{}
 	}
 	tile := m.GetTile(x, y)
-	name := tile.Name(m)
+	name := tile.Tile.Name()
+	trade := tile.TradeBonus(m, world.Fog)
+	if trade == 30 && tile.IsRiverMouth(m) {
+		name = "River Mouth"
+	}
 	node := m.GetMagicNode(x, y)
 	if node != nil {
 		switch node.Kind {
@@ -233,7 +243,7 @@ func (game *Game) describeTile(world *Overworld, pos image.Point) tileDescriptio
 			break
 		}
 	}
-	yields := [3]string{tile.FoodBonus().NormalString(), surveyPercent(tile.ProductionBonus(false)), surveyPercent(tile.GoldBonus(m))}
+	yields := [3]string{tile.FoodBonus().NormalString(), surveyPercent(tile.ProductionBonus(false)), surveyPercent(trade)}
 
 	return tileDescription{name, cityName, yields, details}
 }
@@ -254,7 +264,7 @@ func (game *Game) drawTileSummary(screen *ebiten.Image, world *Overworld, pos im
 	if info.name == "" {
 		return
 	}
-	restriction, site := game.hoverSite(pos, info.city != "")
+	restriction, site := game.hoverSite(pos, info.city != "", world.Fog)
 	name := info.name
 	if info.city != "" {
 		name = info.city + "  ·  " + name
@@ -282,7 +292,11 @@ func (game *Game) drawTileSummary(screen *ebiten.Image, world *Overworld, pos im
 	}
 	row(57, "Tile", "Food "+info.yields[0], info.yields[1], info.yields[2])
 	if site.Enabled {
-		row(86, "City", fmt.Sprintf("Max pop. %d", site.MaximumPopulation), surveyPercent(site.ProductionBonus), surveyPercent(site.GoldBonus))
+		title, population := "City", "Max pop."
+		if site.Partial {
+			title, population = "Partial", "Pop."
+		}
+		row(86, title, fmt.Sprintf("%s %d", population, site.MaximumPopulation), surveyPercent(site.ProductionBonus), surveyPercent(site.GoldBonus))
 	} else {
 		label(screen, "City", x+51, y+86, 23, 87, true, gold)
 		label(screen, restriction, x+302, y+86, 24, 417, false, cream)

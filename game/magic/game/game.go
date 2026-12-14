@@ -3958,10 +3958,7 @@ func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player
                 case *playerlib.AIBuildOutpostDecision:
                     build := decision.(*playerlib.AIBuildOutpostDecision)
 
-                    stack := build.Stack.GetActiveUnitWithAbility(data.AbilityCreateOutpost)
-                    if stack != nil {
-                        game.CreateOutpost(stack, player)
-                    }
+                    game.settleStack(player, build.Stack)
                 case *playerlib.AIBuildRoadDecision:
                     build := decision.(*playerlib.AIBuildRoadDecision)
                     roadStack := build.Stack
@@ -5343,26 +5340,11 @@ func (game *Game) doSpellOfMasteryVictory(yield coroutine.YieldFunc, player *pla
     game.endCampaign(yield, player)
 }
 
-func (game *Game) CityGoldBonus(x int, y int, plane data.Plane) int {
-    mapObject := game.GetMap(plane)
-    tile := mapObject.GetTile(x, y)
-    return tile.GoldBonus(mapObject)
-}
-
-func (game *Game) CityProductionBonus(x int, y int, plane data.Plane) int {
-    mapUse := game.GetMap(plane)
-    catchment := mapUse.GetCatchmentArea(x, y)
-
-    production := 0
-
-    for _, tile := range catchment {
-        production += tile.ProductionBonus(false)
-    }
-
-    return production
-}
-
 func (game *Game) CreateOutpost(settlers units.StackUnit, player *playerlib.Player) *citylib.City {
+    // An earlier order this turn may have used the settler or the site.
+    if !readySettler(settlers) || player.FindStackByUnit(settlers) == nil || !game.Model.IsSettlableLocation(settlers.GetX(), settlers.GetY(), settlers.GetPlane()) {
+        return nil
+    }
     cityName := game.SuggestCityName(settlers.GetRace())
 
     newCity := citylib.MakeCity(cityName, settlers.GetX(), settlers.GetY(), settlers.GetRace(), game.Model.BuildingInfo, game.GetMap(settlers.GetPlane()), game.Model, player)
@@ -5376,9 +5358,16 @@ func (game *Game) CreateOutpost(settlers units.StackUnit, player *playerlib.Play
 
     player.RemoveUnit(settlers)
     player.SelectedStack = nil
-    game.RefreshUI()
     player.AddCity(newCity)
     player.LiftFogSquare(newCity.X, newCity.Y, 2, newCity.Plane)
+    for _, other := range game.Model.Players {
+        if other != player && other.HasEnchantment(data.EnchantmentAwareness) {
+            other.ExploreFogSquare(newCity.X, newCity.Y, 1, newCity.Plane)
+            game.meetWizards(nil, other, player)
+        }
+    }
+    game.RefreshUI()
+    if !player.IsHuman() { return newCity }
 
     stack := player.FindStack(newCity.X, newCity.Y, newCity.Plane)
 
@@ -5395,13 +5384,8 @@ func (game *Game) DoBuildAction(player *playerlib.Player){
     if allowed {
         if powers.CreateOutpost {
             // search for the settlers (the only unit with the create outpost ability
-            for _, settlers := range player.SelectedStack.ActiveUnits() {
-                if game.Model.IsSettlableLocation(settlers.GetX(), settlers.GetY(), settlers.GetPlane()) && settlers.HasAbility(data.AbilityCreateOutpost) {
-                    game.CreateOutpost(settlers, player)
-                    game.RefreshUI()
-                    return
-                }
-            }
+            game.settleStack(player, player.SelectedStack)
+            return
         }
 
         if powers.Meld {

@@ -79,18 +79,28 @@ func TestHoverSurvey(t *testing.T) {
 	if actual.name != "Forest" || actual.yields != [3]string{"1/2", "+3%", "0%"} || len(actual.details) != 2 || actual.details[1].text != "+2 food" {
 		t.Fatalf("%+v", actual)
 	}
-	_, site := g.hoverSite(p, false)
-	if !site.Enabled || site.MaximumPopulation != 12 || site.ProductionBonus != 63 {
+	_, site := g.hoverSite(p, false, w.Fog)
+	if !site.Enabled || !site.Partial || site.MaximumPopulation != 2 || site.ProductionBonus != 3 {
+		t.Fatalf("unexplored neighbors leaked through forecast %+v", site)
+	}
+	for _, column := range w.Fog {
+		for i := range column {
+			column[i] = data.FogTypeExplored
+		}
+	}
+	g.RefreshUI()
+	_, site = g.hoverSite(p, false, w.Fog)
+	if !site.Enabled || site.Partial || site.MaximumPopulation != 12 || site.ProductionBonus != 63 {
 		t.Fatalf("site %+v", site)
 	}
 	city := &citylib.City{X: 29, Y: 8, Plane: g.Model.Plane}
 	g.Model.Players[0].Cities = map[data.PlanePoint]*citylib.City{city.GetPlanePoint(): city}
 	g.RefreshUI()
-	if _, site := g.hoverSite(p, false); site.Enabled {
+	if _, site := g.hoverSite(p, false, w.Fog); site.Enabled {
 		t.Fatal("ignored nearby city across seam")
 	}
 	m.Map.Terrain[15][8] = 1
-	if _, site := g.hoverSite(image.Pt(15, 8), false); site.Enabled {
+	if _, site := g.hoverSite(image.Pt(15, 8), false, w.Fog); site.Enabled {
 		t.Fatal("ocean site offered")
 	}
 	enc := &maplib.ExtraEncounter{Type: maplib.EncounterTypeAncientTemple, Units: []units.Unit{units.HighMenSwordsmen}, ExploredBy: set.MakeSet[maplib.Wizard]()}

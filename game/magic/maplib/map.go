@@ -650,20 +650,9 @@ func (tile *FullTile) FoodBonus() fraction.Fraction {
 
 // percent bonus increase, 3 = 3%
 func (tile *FullTile) GoldBonus(mapObject *Map) int {
-    if tile.Corrupted() {
-        return 0
-    }
-
-    switch {
-        case tile.IsRiverMouth(mapObject): return 30
-        case tile.Tile.TerrainType() == terrain.River: return 20
-        case tile.IsTouchingShore(mapObject, false): return 10
-    }
-
-    return 0
+    return tile.TradeBonus(mapObject, nil)
 }
 
-// percent bonus increase, 3 = 3%
 func (tile *FullTile) ProductionBonus(hasGaiasBlessing bool) int {
     if tile.Corrupted() {
         return 0
@@ -1530,7 +1519,7 @@ func (mapObject *Map) GetTileImage(tileX int, tileY int, animationCounter uint64
 
 func (mapObject *Map) OnShore(x int, y int) bool {
     tile := mapObject.GetTile(x, y)
-    return tile.IsTouchingShore(mapObject, false)
+    return tile.adjacentWater(mapObject, nil)
 }
 
 func (mapObject *Map) ByRiver(x int, y int) bool {
@@ -1546,8 +1535,13 @@ func (mapObject *Map) GetGoldBonus(x int, y int) int {
 // Returns city catchment area (5x5 square minus the corners)
 func (mapObject *Map) GetCatchmentArea(x int, y int) map[image.Point]FullTile {
 
-    area := make(map[image.Point]FullTile)
+    area, _ := mapObject.catchment(x, y, nil)
+    return area
+}
 
+func (mapObject *Map) catchment(x, y int, fog data.FogMap) (map[image.Point]FullTile, bool) {
+    area := make(map[image.Point]FullTile, 21)
+    partial := false
     for dx := -2; dx <= 2; dx++ {
         for dy := -2; dy <= 2; dy++ {
             // ignore corners
@@ -1562,6 +1556,10 @@ func (mapObject *Map) GetCatchmentArea(x int, y int) map[image.Point]FullTile {
             if tile.Valid() {
                 // if any of the tiles are within another city's catchment area, mark this tile as shared
 
+                if fog != nil && fog.GetFog(tileX, tileY) == data.FogTypeUnexplored {
+                    partial = true
+                    continue
+                }
                 shared_loop:
                 for sharedX := -2; sharedX <= 2; sharedX++ {
                     for sharedY := -2; sharedY <= 2; sharedY++ {
@@ -1578,7 +1576,10 @@ func (mapObject *Map) GetCatchmentArea(x int, y int) map[image.Point]FullTile {
                             continue
                         }
 
-                        if mapObject.CityProvider.ContainsCity(sharedTileX, sharedTileY, mapObject.Plane) {
+                        if fog != nil && fog.GetFog(sharedTileX, sharedTileY) == data.FogTypeUnexplored {
+                            continue
+                        }
+                        if mapObject.CityProvider != nil && mapObject.CityProvider.ContainsCity(sharedTileX, sharedTileY, mapObject.Plane) {
                             tile.IsShared = true
                             break shared_loop
                         }
@@ -1590,7 +1591,7 @@ func (mapObject *Map) GetCatchmentArea(x int, y int) map[image.Point]FullTile {
         }
     }
 
-    return area
+    return area, partial
 }
 
 // Returns a square with a side of (radius * 2 + 1), and x, y in the center. May be useful for some spells or area effects

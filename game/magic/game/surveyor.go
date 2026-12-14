@@ -361,7 +361,7 @@ func (game *Game) doSurveyor(yield coroutine.YieldFunc) {
 
             if selectedPoint != newPoint {
                 selectedPoint = newPoint
-                surveyText, resources = game.surveySite(newPoint, cityMap[newPoint] != nil)
+                surveyText, resources = game.surveySite(newPoint, cityMap[newPoint] != nil, overworld.Fog)
                 cityInfoText = fonts.YellowFont.CreateWrappedText(float64(cancelBackground.Bounds().Dx() - 9), 1, surveyText)
             }
         } else {

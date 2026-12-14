@@ -1087,14 +1087,17 @@ func (city *City) GoldIncome() int {
 
     // Trade is capped independently. Round the sum of all percentages
     // once, then add production converted through Trade Goods.
-    percent := 100 + int(city.ComputeTotalBonusPercent())
+    income := (city.GoldTaxation() + city.GoldMinerals()) * (100 + city.GoldPercent()) / 100
+    return city.economy().Production(min(255, income + city.GoldTradeGoods()))
+}
+
+func (city *City) GoldPercent() int {
+    percent := int(city.ComputeTotalBonusPercent())
     if city.Buildings.Contains(buildinglib.BuildingMarketplace) { percent += 50 }
     if city.Buildings.Contains(buildinglib.BuildingBank) { percent += 50 }
     if city.Buildings.Contains(buildinglib.BuildingMerchantsGuild) { percent += 100 }
     if city.HasEnchantment(data.CityEnchantmentProsperity) { percent += 100 }
-
-    income := (city.GoldTaxation() + city.GoldMinerals()) * percent / 100
-    return city.economy().Production(min(255, income + city.GoldTradeGoods()))
+    return percent
 }
 
 func (city *City) GoldSurplus() int {
@@ -1182,13 +1185,17 @@ func (city *City) WorkProductionRate() float32 {
 func (city *City) ProductionBeforeCurse() int {
     if city.Outpost { return 0 }
     base := int(city.ProductionWorkers() + city.ProductionFarmers())
-    percent := 100 + city.terrainPercent()
+    return base * (100 + city.ProductionPercent()) / 100
+}
+
+func (city *City) ProductionPercent() int {
+    percent := city.terrainPercent()
     if city.Buildings.Contains(buildinglib.BuildingSawmill) { percent += 25 }
     if city.Buildings.Contains(buildinglib.BuildingForestersGuild) { percent += 25 }
     if city.Buildings.Contains(buildinglib.BuildingMinersGuild) { percent += 50 }
     if city.Buildings.Contains(buildinglib.BuildingMechaniciansGuild) { percent += 50 }
     if city.HasEnchantment(data.CityEnchantmentInspirations) { percent += 100 }
-    return base * percent / 100
+    return percent
 }
 
 func (city *City) baseWorkProduction() int {

@@ -21,7 +21,6 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/combat"
     buildinglib "github.com/kazzmir/master-of-magic/game/magic/building"
     "github.com/kazzmir/master-of-magic/lib/set"
-    "github.com/kazzmir/master-of-magic/lib/fraction"
     herolib "github.com/kazzmir/master-of-magic/game/magic/hero"
     playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
     citylib "github.com/kazzmir/master-of-magic/game/magic/city"
@@ -255,47 +254,6 @@ func (model *GameModel) FindCity(x int, y int, plane data.Plane) (*citylib.City,
     return nil, nil
 }
 
-func (model *GameModel) FindSettlableLocations(x int, y int, plane data.Plane, fog data.FogMap) []image.Point {
-    tiles := model.GetMap(plane).GetContinentTiles(x, y)
-
-    // compute all pointes that we can't build a city on because they are too close to another city
-    unavailable := make(map[image.Point]bool)
-    for _, city := range model.AllCities() {
-        if city.Plane == plane {
-            // keep a distance of 5 tiles from any other city
-            for dx := -5; dx <= 5; dx++ {
-                for dy := -5; dy <= 5; dy++ {
-                    cx := model.CurrentMap().WrapX(city.X + dx)
-                    cy := city.Y + dy
-
-                    unavailable[image.Pt(cx, cy)] = true
-                }
-            }
-        }
-    }
-
-    var out []image.Point
-
-    for _, tile := range tiles {
-        _, ok := unavailable[image.Pt(tile.X, tile.Y)]
-        if ok {
-            continue
-        }
-
-        if fog[tile.X][tile.Y] == data.FogTypeUnexplored {
-            continue
-        }
-
-        if tile.Corrupted() || tile.HasEncounter() || tile.Tile.IsMagic() {
-            continue
-        }
-
-        out = append(out, image.Pt(tile.X, tile.Y))
-    }
-
-    return out
-}
-
 func (model *GameModel) FindStack(x int, y int, plane data.Plane) (*playerlib.UnitStack, *playerlib.Player) {
     for _, player := range model.Players {
         stack := player.FindStack(x, y, plane)
@@ -320,45 +278,6 @@ func (model *GameModel) GetAggressiveAI() bool {
 
 func (model *GameModel) GetTurnNumber() uint64 {
     return model.TurnNumber
-}
-
-/* true if a settler can build a city here
- * a tile must be land, not corrupted, not have an encounter, not have a magic node, and not be too close to another city
- */
-func (model *GameModel) IsSettlableLocation(x int, y int, plane data.Plane) bool {
-    if !model.NearCity(image.Pt(x, y), 3, plane) {
-        mapUse := model.GetMap(plane)
-        if mapUse.HasCorruption(x, y) || mapUse.GetEncounter(x, y) != nil || mapUse.GetMagicNode(x, y) != nil {
-            return false
-        }
-
-        return mapUse.GetTile(x, y).Tile.IsLand()
-    }
-
-    return false
-}
-
-func (model *GameModel) NearCity(point image.Point, squares int, plane data.Plane) bool {
-    for _, city := range model.AllCities() {
-        if city.Plane == plane {
-            xDiff := model.CurrentMap().XDistance(city.X, point.X)
-            yDiff := city.Y - point.Y
-
-            if xDiff < 0 {
-                xDiff = -xDiff
-            }
-
-            if yDiff < 0 {
-                yDiff = -yDiff
-            }
-
-            if xDiff <= squares && yDiff <= squares {
-                return true
-            }
-        }
-    }
-
-    return false
 }
 
 func (model *GameModel) ManaShortActive() bool {
@@ -754,31 +673,10 @@ func (model *GameModel) GetEnemies(player *playerlib.Player) []*playerlib.Player
 }
 
 func (model *GameModel) ComputeMaximumPopulation(x int, y int, plane data.Plane) int {
-    // find catchment area of x, y
-    // for each square, compute food production
-    // maximum pop is food production
-    maybeCity, _ := model.FindCity(x, y, plane)
-    if maybeCity != nil {
-        return maybeCity.MaximumCitySize()
+    if town, _ := model.FindCity(x, y, plane); town != nil {
+        return town.MaximumCitySize()
     }
-
-    mapUse := model.GetMap(plane)
-    catchment := mapUse.GetCatchmentArea(x, y)
-
-    food := fraction.Zero()
-
-    for _, tile := range catchment {
-        food = food.Add(tile.FoodBonus())
-        bonus := tile.GetBonus()
-        food = food.Add(fraction.FromInt(bonus.FoodBonus()))
-    }
-
-    maximum := int(food.ToFloat())
-    if maximum > 25 {
-        maximum = 25
-    }
-
-    return maximum
+    return model.GetMap(plane).Survey(x, y, nil).Population
 }
 
 // all the cities on the continent containing the given x, y with the given plane, beloning to the given player
