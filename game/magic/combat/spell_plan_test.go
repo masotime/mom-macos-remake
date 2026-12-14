@@ -249,7 +249,11 @@ func TestRecallGate(t *testing.T) {
 	if m.recallWarning(a, "Recall Hero") != "" {
 		t.Fatal("blocked hero on other plane")
 	}
-	m.Zone.City = town
+	m.Zone = ZoneType{City: &city.City{Plane: data.PlaneArcanus}}.forBattle()
+	if m.recallWarning(a, "Recall Hero") != "" {
+		t.Fatal("same coordinates on the other plane")
+	}
+	m.Zone = ZoneType{City: town}.forBattle()
 	if m.recallWarning(a, "Recall Hero") == "" || m.recallWarning(a, "Word of Recall") != "" {
 		t.Fatal("1.31 checks the battlefield only for Recall Hero")
 	}

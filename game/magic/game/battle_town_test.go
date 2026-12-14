@@ -1,0 +1,27 @@
+package game
+
+import (
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/lbx"
+)
+
+func TestBattleSettlesOverworldCity(t *testing.T) {
+	m, neutral, _ := raidWorld()
+	town := m.Players[0].GetCities()[0]
+	ChangeCityOwner(town, m.Players[0], neutral, ChangeCityRemoveOwnerEnchantments)
+	invader := player.MakePlayer(setup.WizardCustom{Banner: data.BannerRed, Race: data.RaceOrc}, false, 14, 10, nil, m)
+	m.Players = append(m.Players, invader)
+	g := &Game{Model: m, Cache: lbx.MakeCacheFromLbxFiles(nil), Events: make(chan GameEvent, 64)}
+	// Only a ship is in port, so the battle is deterministic. The neutral
+	// town is always kept and no human prompts are involved.
+	s := g.doCombat(nil, invader, monsterStack(invader, units.OrcSpearmen), neutral, monsterStack(neutral, units.Galley), combat.ZoneType{City: town})
+	if !s.IsWinner(combat.TeamAttacker) || invader.FindCity(6, 4, data.PlaneArcanus) != town || neutral.FindCity(6, 4, data.PlaneArcanus) != nil {
+		t.Fatal("combat transferred a temporary battlefield copy instead of the campaign town", s)
+	}
+}

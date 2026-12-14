@@ -4633,7 +4633,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     combatModel := combat.MakeCombatModel(game.AllSpells(), defendingArmy, attackingArmy, landscape, plane, zone, game.GetInfluenceMagic(x, y, plane), x, y, events, nil)
     combatModel.DispelOwner = game.Model.DispelOwner
     combatModel.CampaignDifficulty = &game.Model.Settings.Difficulty
-    zone = combatModel.Zone
+    // Keep the campaign town for plunder, ownership and casualties.
+    // The model's copy can lose enchantments for this battle alone.
 
     for _, enchantments := range game.Model.GetAllGlobalEnchantments() {
         if enchantments.Contains(data.EnchantmentEternalNight) {
@@ -4664,7 +4665,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
         attackingArmy.UpkeepReserve = game.Model.combatUpkeepReserve(attacker)
         defendingArmy.UpkeepReserve = game.Model.combatUpkeepReserve(defender)
-        combatScreen := combat.MakeCombatScreen(game.Cache, defendingArmy, attackingArmy, controllingPlayer, landscape, attackerStack.Plane(), zone, combatModel)
+        combatScreen := combat.MakeCombatScreen(game.Cache, defendingArmy, attackingArmy, controllingPlayer, landscape, attackerStack.Plane(), combatModel.Zone, combatModel)
 
         game.PushDrawer(func (screen *ebiten.Image){
             combatScreen.Draw(screen)

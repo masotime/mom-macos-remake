@@ -263,11 +263,16 @@ func (m *CombatModel) recallWarning(a *Army, name string) string {
 		return ""
 	}
 	ruler, ok := a.Player.(interface{ FindSummoningCity() *city.City })
-	if !ok || ruler.FindSummoningCity() == nil {
+	var circle *city.City
+	if ok {
+		circle = ruler.FindSummoningCity()
+	}
+	if circle == nil {
 		return "You need a Summoning Circle to recall troops."
 	}
 	if name == "Recall Hero" {
-		if m.Zone.City == ruler.FindSummoningCity() {
+		// Battlefield enchantments live on a copy of the campaign city.
+		if here := m.Zone.City; here != nil && here.GetPlanePoint() == circle.GetPlanePoint() {
 			return "This battle is already at your Summoning Circle."
 		}
 		if !slices.ContainsFunc(a.units, func(u *ArmyUnit) bool { return u.Unit.IsHero() }) {
