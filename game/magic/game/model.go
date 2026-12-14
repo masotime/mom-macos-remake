@@ -349,7 +349,7 @@ func (model *GameModel) PowerSources(player *playerlib.Player, report func(name,
 // Time Stop blocks spending monthly production but does not erase the
 // underlying power the Astrologer records.
 func (model *GameModel) powerBase(player *playerlib.Player, report func(name, origin string, value float64)) int {
-    if player.Banished || player.CastingSpell.Name == "Spell of Return" || model.ManaShortActive() {
+    if player.InExile() || model.ManaShortActive() {
         return 0
     }
 

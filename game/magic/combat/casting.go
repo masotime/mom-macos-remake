@@ -22,6 +22,9 @@ func (army *Army) battleBook() spellbook.BattleBook {
 		SpellCaster: p, Wizard: p.GetWizard(), Skill: army.ManaPool,
 		Reserve: p.GetMana(), Range: army.Range, UpkeepReserve: army.UpkeepReserve,
 	}
+	if wizard, ok := p.(interface{ InExile() bool }); ok {
+		book.Exiled = wizard.InExile()
+	}
 	if world, ok := p.(interface{ EvilOmensActive() bool }); ok {
 		book.EvilOmens = world.EvilOmensActive()
 	}

@@ -1132,7 +1132,7 @@ func (player *Player) ComputeCastingSkill() int {
 
 // Combat spends nominal skill independently of the overland casting pool.
 func (player *Player) ComputeCombatCastingSkill() int {
-    if player.IsNeutral() || player.Banished || player.CastingSpell.Name == "Spell of Return" {
+    if player.IsNeutral() || player.InExile() {
         return 0
     }
     return player.ComputeCastingSkill()

@@ -5229,7 +5229,7 @@ func (game *Game) doDefaultItemEditor(yield coroutine.YieldFunc) {
 }
 
 func (game *Game) ShowSpellBookCastUI(yield coroutine.YieldFunc, player *playerlib.Player){
-    if player.Banished || player.CastingSpell.Name == "Spell of Return" {
+    if player.InExile() {
         game.Events <- &GameEventNotice{Message: fmt.Sprintf("Spell of Return is being cast automatically. %d mana remaining. You can use Alchemy while banished.", player.RemainingSpellCost())}
         return
     }

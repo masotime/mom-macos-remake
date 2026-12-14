@@ -323,7 +323,7 @@ func castDuration(caster SpellCaster, cost int, active bool) string {
 	}
 	switch {
 	case turns < 0 && limited:
-		return "Needs mana"
+		return "Mana short at current income"
 	case turns < 0:
 		return "Needs skill"
 	case turns == 0:
@@ -389,8 +389,13 @@ func drawCastPage(dst *ebiten.Image, p Page, side int, hover, current Spell, spe
 				}
 			}
 			if !available {
-				detail += "  ·  Unavailable"
 				ink = secondaryInk
+				if book, ok := caster.(BattleBook); ok {
+					detail = sp.Magic.String() + "  ·  " + book.blockedBy(sp)
+					detailInk = burgundy
+				} else {
+					detail += "  ·  Unavailable"
+				}
 			}
 		}
 		skin.Icon(dst, skin.Charm(sp.Name, skin.School(sp.Magic)), x+2, y+3, 13, a)
@@ -492,7 +497,9 @@ func drawCastFooter(dst *ebiten.Image, caster SpellCaster, n, total int, counts 
 	}
 	skin.Center(dst, status, image.Rect(35, 155, 133, 166), 7.2, burgundy, a)
 	right := image.Rect(180, 155, 267, 166)
-	if book, ok := caster.(BattleBook); ok && book.UpkeepReserve > 0 {
+	if book, ok := caster.(BattleBook); ok && book.Exiled {
+		skin.Center(dst, "Finish Spell of Return first", right, 7, burgundy, a)
+	} else if ok && book.UpkeepReserve > 0 {
 		label := fmt.Sprintf("Keep %d MP for upkeep", book.UpkeepReserve)
 		if gap := book.upkeepShortfall(0); gap > 0 {
 			label = fmt.Sprintf("Upkeep short %d MP", gap)

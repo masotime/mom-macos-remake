@@ -15,6 +15,7 @@ type BattleBook struct {
 	UpkeepReserve  int
 	Range          fraction.Fraction
 	EvilOmens      bool
+	Exiled         bool
 }
 
 func CombatMana(skill int, distance fraction.Fraction) int {
@@ -48,7 +49,7 @@ func (b BattleBook) AvailableSkill() int {
 
 // CanAfford uses the same range and entry cost as the tactical spellbook.
 func (b BattleBook) CanAfford(s Spell) bool {
-	return b.required(s) <= b.AvailableSkill()
+	return !b.Exiled && b.required(s) <= b.AvailableSkill()
 }
 
 // Classic checks the base price with Evil Omens when entering the
@@ -85,4 +86,28 @@ func (b BattleBook) quote(s Spell, skill int) (price, detail string) {
 	price = fmt.Sprintf("%d%s MP", CombatMana(skill, b.Range), suffix)
 	detail = fmt.Sprintf("%d%s skill", skill, suffix)
 	return
+}
+
+// blockedBy explains the same entry check as CanAfford. Admission divides
+// the reserve before checking the cost, so the minimum balance can be one
+// point higher than the eventual rounded-down mana payment.
+func (b BattleBook) blockedBy(s Spell) string {
+	if b.Exiled {
+		return "Banished"
+	}
+	need := b.required(s)
+	skill := max(0, need-b.Skill)
+	if b.Range.Numerator <= 0 || b.Range.Denominator <= 0 {
+		return "Unavailable"
+	}
+	mana := max(0, (need*b.Range.Numerator+b.Range.Denominator-1)/b.Range.Denominator-b.Reserve)
+	switch {
+	case skill > 0 && mana > 0:
+		return fmt.Sprintf("Short %d skill and %d MP", skill, mana)
+	case skill > 0:
+		return fmt.Sprintf("Short %d skill", skill)
+	case mana > 0:
+		return fmt.Sprintf("Short %d MP", mana)
+	}
+	return ""
 }

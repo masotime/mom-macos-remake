@@ -231,3 +231,23 @@ func TestCounterNoticeUsesActualPayment(t *testing.T) {
 		t.Fatal("auto must pay without prompting")
 	}
 }
+
+func TestBattleBookInExile(t *testing.T) {
+	p := makeTestCombatPlayer(true)
+	p.CastingSkillPower = 601
+	p.Mana = 1000
+	a := &Army{Player: p, Range: fraction.FromInt(1)}
+	s := spellbook.Spell{SpellType: 1, Magic: data.NatureMagic, CastCost: 5}
+	for _, flag := range []string{"banished", "order", "back"} {
+		p.Banished = flag == "banished"
+		p.CastingSpell = spellbook.Spell{}
+		if flag == "order" {
+			p.CastingSpell.Name = "Spell of Return"
+		}
+		a.ManaPool = initialSkill(p)
+		book := a.battleBook()
+		if book.Exiled != (flag != "back") || book.CanAfford(s) != (flag == "back") {
+			t.Fatal(flag, book.Exiled, a.ManaPool)
+		}
+	}
+}

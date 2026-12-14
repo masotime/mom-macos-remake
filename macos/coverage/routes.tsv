@@ -592,7 +592,7 @@ game/magic/skin/weather.go	Atmosphere	1	native 1	9814065607ffbff6b13e3704
 game/magic/skin/weather.go	init	1	shader 1	0fecca9cb9b0f376eec35fdb
 game/magic/skin/wonders.go	init	4	HD art 1 / composition 1 / native 2	9b7ad273e725c9c4580f7461
 game/magic/spellbook/hd.go	castIndex	8	HD art 8	a5543921e98f28df3ab4e696
-game/magic/spellbook/hd.go	drawCastFooter	3	HD art 3	a8d1fb3bbad3c1fa86f7ba62
+game/magic/spellbook/hd.go	drawCastFooter	4	HD art 4	8837d95d35fcf0e12a7031ae
 game/magic/spellbook/hd.go	drawCastPage	10	HD art 10	f2217aa01e266e7f7e435930
 game/magic/spellbook/hd.go	drawEmptyCastBook	6	HD art 6	a3623a479bfa1777d406f336
 game/magic/spellbook/hd.go	drawSchoolButton	6	HD art 6	66cc1c146baf1ae0144a6a1a

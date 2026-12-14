@@ -84,6 +84,10 @@ func (p *Player) SkillAfterTraining(power int) int {
 	return projected.ComputeCastingSkill()
 }
 
+func (p *Player) InExile() bool {
+	return p.Banished || p.CastingSpell.Name == "Spell of Return"
+}
+
 func (p *Player) MagicSuspended() bool {
-	return p.Banished || p.CastingSpell.Name == "Spell of Return" || (p.GlobalEnchantments != nil && p.HasEnchantment(data.EnchantmentTimeStop))
+	return p.InExile() || (p.GlobalEnchantments != nil && p.HasEnchantment(data.EnchantmentTimeStop))
 }
