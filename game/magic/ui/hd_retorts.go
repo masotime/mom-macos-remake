@@ -19,13 +19,13 @@ func RetortHint(r data.Retort) string {
 	case data.RetortWarlord:
 		effect = "Normal units and heroes fight one experience level higher. New recruits start as Regulars."
 	case data.RetortChanneler:
-		effect = "Cast combat spells without a distance penalty, even on the other plane."
+		effect = "Halve total mana upkeep. Cast combat spells without a distance penalty, even on the other plane."
 	case data.RetortArchmage:
 		effect = "Gain 10 casting skill and 50% more from power invested in skill. Your spells are harder to dispel."
 	case data.RetortArtificer:
 		effect = "Enchant Item and Create Artifact cost 50% less to cast. Salvaged items return their full cost in mana."
 	case data.RetortConjurer:
-		effect = "Summoning spells cost 25% less to cast and gain 25% more research."
+		effect = "Summoning spells cost 25% less and gain 25% more research. Save 1 mana per 4 upkeep on each creature."
 	case data.RetortSageMaster:
 		effect = "Gain 25% more research toward every spell."
 	case data.RetortMyrran:

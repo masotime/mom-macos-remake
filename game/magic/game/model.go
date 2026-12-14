@@ -1366,7 +1366,7 @@ func (model *GameModel) PowerSources(player *playerlib.Player, report func(name,
 
         if magicConjunction != maplib.MagicNodeNone {
             if magicConjunction != node.Kind {
-                multiplier *= 0.5
+                nodePower = math.Floor(nodePower / 2)
             } else {
                 multiplier *= 2
             }

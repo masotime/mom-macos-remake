@@ -50,7 +50,7 @@ func (m *MagicScreen) drawHD(dst *ebiten.Image, p *playerlib.Player, known []*pl
 	skin.Line(dst, 10, 60, 300, .8)
 	d := p.PowerDistribution
 	research := researchRate(p, m.Power)
-	mana := int(math.Round(d.Mana * float64(m.Power)))
+	mana := p.ManaFromPower(m.Power)
 	skill := p.CastingSkillPerTurn(m.Power)
 	for i, v := range []struct {
 		caption string

@@ -480,9 +480,9 @@ func MakePlayer(wizard setup.WizardCustom, human bool, mapWidth int, mapHeight i
         BookOrderSeed1: rand.Uint64(),
         BookOrderSeed2: rand.Uint64(),
         PowerDistribution: PowerDistribution{
-            Mana: 1.0/3,
-            Research: 1.0/3,
-            Skill: 1.0/3,
+            Mana: 0.33,
+            Research: 0.34,
+            Skill: 0.33,
         },
         GlobalEnchantmentsProvider: globalEnchantmentProvider,
     }
@@ -945,11 +945,21 @@ func (player *Player) TotalUnitUpkeepFood() int {
 }
 
 // cost to maintain fantastic creaturess as well as enchantments on units
+// UnitManaUpkeep is the creature's cost after undead status and Conjurer.
+// Unit enchantments are charged separately. Channeler applies to the final bill.
+func (player *Player) UnitManaUpkeep(unit units.StackUnit) int {
+    cost := unit.GetUpkeepMana()
+    if player.Wizard.RetortEnabled(data.RetortConjurer) {
+        cost -= cost / 4
+    }
+    return cost
+}
+
 func (player *Player) TotalUnitUpkeepMana() int {
     total := 0
 
     for unit := range player.Units() {
-        total += unit.GetUpkeepMana()
+        total += player.UnitManaUpkeep(unit)
 
         for _, enchantment := range unit.GetUpkeepEnchantments() {
             total += enchantment.UpkeepMana()
@@ -1047,58 +1057,71 @@ func (player *Player) InterruptCastingSpell() {
 // the base casting skill + any heroes with the caster ability in the fortress
 func (player *Player) ComputeOverworldCastingSkill() int {
     base := player.ComputeCastingSkill()
-    heroes := float32(0)
-
-    // for each hero at the fortress city, add half of their caster ability to the casting skill
-    fortressCity := player.FindFortressCity()
-    if fortressCity != nil {
-        stack := player.FindStack(fortressCity.X, fortressCity.Y, fortressCity.Plane)
-        if stack != nil {
-            for _, unit := range stack.Units() {
-                caster := unit.GetCastingSkill()
-                heroes += caster
+    if city := player.FindFortressCity(); city != nil {
+        for unit := range player.Units() {
+            if unit.IsHero() && unit.GetX() == city.X && unit.GetY() == city.Y && unit.GetPlane() == city.Plane {
+                base += int(unit.GetCastingSkill()) / 2
             }
         }
     }
+    return base
+}
 
-    return base + int(heroes) / 2
+func (player *Player) trainedSkill() int {
+    if player.CastingSkillPower <= 0 {
+        return 0
+    }
+    return int((math.Sqrt(float64(4 * player.CastingSkillPower - 3)) + 1) / 2)
 }
 
 func (player *Player) ComputeCastingSkill() int {
-    if player.CastingSkillPower == 0 {
-        return 0
-    }
-
-    bonus := 0
+    skill := player.trainedSkill()
     if player.Wizard.RetortEnabled(data.RetortArchmage) {
-        bonus = 10
+        skill += 10
     }
-
-    return int((math.Sqrt(float64(4 * player.CastingSkillPower - 3)) + 1) / 2) + bonus
+    return skill
 }
 
-// Used by Cruel Unminding. skillReduction is the actual skill to reduce, but the func reduces the power points put into skill. Returns actual value of the resulting skill (not power) reduction.
+// Cruel Unminding resets progress to the threshold for the reduced skill.
+// The ten free Archmage points are independent of skill investment.
 func (player *Player) ReduceCastingSkill(reduceBy int) int {
-    skillBeforeReduction := player.ComputeCastingSkill()
-    investedPowerToReduce := reduceBy * (2 * skillBeforeReduction - reduceBy - 1) // Formula: to reduce skill by X, the invested power to reduce is "deltaP = X * (2 * skill - X - 1)"
-    // FIXME: Should the power be allowed to be reduced below 0 to nullify Archmage retort? Wiki doesn't know this.
-    investedPowerToReduce = min(player.CastingSkillPower, investedPowerToReduce)
-    player.CastingSkillPower -= investedPowerToReduce
-    // Workaround: reducing the power if the calculated reduction is insufficient due to int rounding errors. This is tested to usually use less than 10 loop iterations unless the initial skill is absurdly high (more than 30000).
-    for player.CastingSkillPower > 0 && player.ComputeCastingSkill() != skillBeforeReduction - reduceBy {
-        player.CastingSkillPower -= 1
+    skill := player.trainedSkill()
+    if reduceBy <= 0 || skill == 0 {
+        return 0
     }
-    return skillBeforeReduction - player.ComputeCastingSkill()
+    // DOS always writes at least the one point needed for skill 1.
+    left := max(1, skill - reduceBy)
+    player.CastingSkillPower = left*(left-1) + 1
+    return skill - left
+}
+
+// Allocate rounds the two staves independently. Research receives the
+// remainder, even when a double rounding consumes one point of city research.
+func (d PowerDistribution) Allocate(power int) (mana, research, skill int) {
+    // Preserve the finer HD slider positions, including legacy saved ratios.
+    // A mathematically exact half can fall just below it in floating point.
+    part := func(ratio float64) int {
+        return int(math.Floor(float64(power)*ratio + 0.5 + 1e-9))
+    }
+    mana, skill = part(d.Mana), part(d.Skill)
+    research = power - mana - skill
+    if d.Research == 0 && research > 0 {
+        if d.Skill == 0 {
+            mana += research
+        } else {
+            skill += research
+        }
+        research = 0
+    }
+    return
 }
 
 func (player *Player) CastingSkillPerTurn(power int) int {
-    bonus := 1.0
-
+    _, _, skill := player.PowerDistribution.Allocate(power)
     if player.Wizard.RetortEnabled(data.RetortArchmage) {
-        bonus = 1.5
+        skill += skill / 2
     }
-
-    return int(float64(power) * player.PowerDistribution.Skill * bonus)
+    return skill
 }
 
 // returns the true effective research per turn for the given spell by taking retorts/spell books into account
@@ -1130,7 +1153,8 @@ func (player *Player) BaseResearchPerTurn() float64 {
 
 // this returns the raw research production per turn, not accounting for retorts or spellbooks
 func (player *Player) SpellResearchPerTurn(power int) float64 {
-    return player.BaseResearchPerTurn() + float64(power) * player.PowerDistribution.Research
+    _, research, _ := player.PowerDistribution.Allocate(power)
+    return max(0, player.BaseResearchPerTurn() + float64(research))
 }
 
 func (player *Player) ComputeTurnsToCast(cost int) int {
@@ -1213,21 +1237,29 @@ func (player *Player) TotalEnchantmentUpkeep(cityEnchantmentsProvider CityEnchan
     return upkeep
 }
 
+// ManaUpkeep halves the combined cost just once, after all per-unit discounts.
+func (player *Player) ManaUpkeep(total int) int {
+    if player.Wizard.RetortEnabled(data.RetortChanneler) {
+        return total / 2
+    }
+    return total
+}
+
 func (player *Player) ManaPerTurn(power int, cityEnchantmentsProvider CityEnchantmentsProvider) int {
     if player.HasEnchantment(data.EnchantmentTimeStop) {
         return 0
     }
 
-    return player.ManaFromPower(power) - player.TotalUnitUpkeepMana() - player.TotalEnchantmentUpkeep(cityEnchantmentsProvider)
+    return player.ManaFromPower(power) - player.ManaUpkeep(player.TotalUnitUpkeepMana() + player.TotalEnchantmentUpkeep(cityEnchantmentsProvider))
 }
 
 // Round once after applying Mana Focusing, including fractional allocations.
 func (player *Player) ManaFromPower(power int) int {
-    amount := float64(power) * player.PowerDistribution.Mana
+    amount, _, _ := player.PowerDistribution.Allocate(power)
     if player.Wizard.RetortEnabled(data.RetortManaFocusing) {
-        amount *= 1.25
+        amount += amount / 4
     }
-    return int(math.Round(amount))
+    return amount
 }
 
 func (player *Player) UpdateTaxRate(rate fraction.Fraction){

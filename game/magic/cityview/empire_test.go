@@ -183,3 +183,56 @@ func TestEmpireManaAndPower(t *testing.T) {
 		t.Fatal("Time Stop should freeze all other upkeep")
 	}
 }
+
+func TestCombinedManaUpkeep(t *testing.T) {
+	p := budgetPlayer()
+	p.Wizard.Retorts = []data.Retort{data.RetortConjurer, data.RetortChanneler, data.RetortManaFocusing}
+	p.PowerDistribution = player.PowerDistribution{Mana: 1}
+	p.AddEnchantment(data.EnchantmentPlanarSeal)
+	var w budgetWorld
+	w.spells = []player.CityEnchantment{{City: p.FindCity(4, 5, data.PlaneArcanus), Enchantment: city.Enchantment{Enchantment: data.CityEnchantmentFamine, Owner: p.GetBanner()}}}
+	total := data.EnchantmentPlanarSeal.UpkeepMana() + data.CityEnchantmentFamine.UpkeepMana()
+	for i := 1; i <= 14; i++ {
+		kind := units.WarBear
+		kind.UpkeepMana = i
+		unit := units.MakeOverworldUnit(kind, i, 8, data.PlaneArcanus)
+		cost := i
+		if i%2 == 0 {
+			unit.SetUndead()
+			cost = cost * 3 / 2
+		}
+		unit.AddEnchantment(data.UnitEnchantmentIronSkin)
+		p.AddUnit(unit)
+		want := (cost*3 + 3) / 4
+		if p.UnitManaUpkeep(unit) != want {
+			t.Fatalf("base %d, got %d want %d", i, p.UnitManaUpkeep(unit), want)
+		}
+		total += want + data.UnitEnchantmentIronSkin.UpkeepMana()
+		expected := 11 - total/2 // 9 + 2 from Mana Focusing
+		if got := p.ManaPerTurn(9, w); got != expected {
+			t.Fatalf("total %d, got %d want %d", total, got, expected)
+		}
+		assertAccount(t, p, w, EmpireMana, expected)
+	}
+}
+
+func TestFortressCasters(t *testing.T) {
+	p := budgetPlayer()
+	c := p.FindCity(4, 5, data.PlaneArcanus)
+	c.Buildings.Insert(building.BuildingFortress)
+	for _, kind := range []hero.HeroType{hero.HeroBrax, hero.HeroTorin} {
+		h := hero.MakeHeroSimple(kind)
+		h.Abilities[data.AbilityCaster] = data.MakeAbilityValue(data.AbilityCaster, 5)
+		h.SetX(c.X)
+		h.SetY(c.Y)
+		p.AddUnit(h)
+	}
+	stack := p.FindStack(c.X, c.Y, c.Plane)
+	p.SplitStack(stack, stack.Units()[:1])
+	u := units.WarBear
+	u.Abilities = []data.Ability{data.MakeAbilityValue(data.AbilityCaster, 10)}
+	p.AddUnit(units.MakeOverworldUnit(u, c.X, c.Y, c.Plane))
+	if got := p.ComputeOverworldCastingSkill() - p.ComputeCastingSkill(); got != 4 {
+		t.Fatalf("two heroes with skill 5 should give 2 each, got %d", got)
+	}
+}

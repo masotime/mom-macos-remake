@@ -33,15 +33,15 @@ func TestSkillReduction(test *testing.T) {
         for reduceBy := 1; reduceBy <= initialSkill; reduceBy++ {
             setPlayerInvestedPower(player, initialSkill)
             actualReduction := player.ReduceCastingSkill(reduceBy)
-            if actualReduction != reduceBy || player.ComputeCastingSkill() != initialSkill - reduceBy {
+            if actualReduction != min(reduceBy, initialSkill-1) || player.ComputeCastingSkill() != max(1, initialSkill - reduceBy) {
                 test.Errorf("Skill reduction from %d by %d doesn't work: reduced by %d, actual skill after reduction is %d", initialSkill, reduceBy, actualReduction, player.ComputeCastingSkill())
             }
         }
     }
 
     // Repeatedly reducing the skill
+    setPlayerInvestedPower(player, 5051) // 5050 points of reductions leave a minimum of one.
     for reduceBy := 1; reduceBy <= 100; reduceBy++ {
-        setPlayerInvestedPower(player, 5050) // 5050 is a sum of all the reductions
         actualReduction := player.ReduceCastingSkill(reduceBy)
         if actualReduction != reduceBy {
             test.Errorf("Cumulative skill reduction by %d doesn't work: reduced by %d, actual skill after reduction is %d", reduceBy, actualReduction, player.ComputeCastingSkill())
@@ -51,7 +51,7 @@ func TestSkillReduction(test *testing.T) {
     // Trying to reduce more than the player has
     setPlayerInvestedPower(player, 5)
     actualReduction := player.ReduceCastingSkill(7)
-    if actualReduction != 5 {
+    if actualReduction != 4 || player.ComputeCastingSkill() != 1 {
         test.Errorf("Reduction of 5 by 7 doesn't work: reduced by %d, actual skill after reduction is %d", actualReduction, player.ComputeCastingSkill())
     }
 }

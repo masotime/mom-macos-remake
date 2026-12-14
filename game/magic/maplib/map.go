@@ -599,7 +599,7 @@ func (node *ExtraMagicNode) GetPower(magicBonus float64) float64 {
         return -5
     }
 
-    return float64(len(node.Zone)) * magicBonus
+    return math.Floor(float64(len(node.Zone)) * magicBonus)
 }
 
 type ExtraVolcano struct {

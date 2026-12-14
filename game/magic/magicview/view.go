@@ -4,7 +4,6 @@ import (
     "fmt"
     "image"
     "cmp"
-    "math"
     "math/rand/v2"
     "slices"
 
@@ -374,9 +373,8 @@ func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.
                 scale.DrawScaled(screen, background, &options)
             }
 
-            mana := int(math.Round(player.PowerDistribution.Mana * float64(magic.Power)))
-            research := int(math.Round(player.PowerDistribution.Research * float64(magic.Power)))
-            skill := magic.Power - (mana + research)
+            mana := player.ManaFromPower(magic.Power)
+            skill := player.CastingSkillPerTurn(magic.Power)
 
             fonts.NormalFont.PrintOptions(screen, float64(56), float64(160), rightShadow, fmt.Sprintf("%v MP", mana))
             if player.ResearchingSpell.Valid() {

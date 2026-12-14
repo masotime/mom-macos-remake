@@ -209,11 +209,16 @@ func (a *account) food(p *player.Player) {
 
 func (a *account) mana(p *player.Player, world EmpireEconomy) {
 	power := world.PowerSources(p, nil)
-	allocated := int(math.Round(float64(power) * p.PowerDistribution.Mana))
+	allocated, _, _ := p.PowerDistribution.Allocate(power)
 	a.earn("Power allocation", fmt.Sprintf("%.1f%% of %d power", p.PowerDistribution.Mana*100, power), allocated)
-	a.earn("Mana Focusing", "25% before rounding", p.ManaFromPower(power)-allocated)
+	a.earn("Mana Focusing", "25% of allocated mana, rounded down", p.ManaFromPower(power)-allocated)
 	for u := range p.Units() {
-		a.upkeep(wagesGroup, "Army · "+u.GetName(), unitOrigin(p, u), u.GetUpkeepMana())
+		cost := p.UnitManaUpkeep(u)
+		origin := unitOrigin(p, u)
+		if cost < u.GetUpkeepMana() {
+			origin += fmt.Sprintf(" · Conjurer saves %d", u.GetUpkeepMana()-cost)
+		}
+		a.upkeep(wagesGroup, "Army · "+u.GetName(), origin, cost)
 		for _, spell := range u.GetUpkeepEnchantments() {
 			a.upkeep(unitGroup, "Unit · "+spell.Name(), u.GetName()+" · "+unitOrigin(p, u), spell.UpkeepMana())
 		}
@@ -225,6 +230,8 @@ func (a *account) mana(p *player.Player, world EmpireEconomy) {
 	for _, spell := range p.GlobalEnchantments.Values() {
 		a.upkeep(globalGroup, spell.String(), "Global enchantment", spell.UpkeepMana())
 	}
+	upkeep := int(a.expenses)
+	a.pay("Channeler discount", "Half the combined upkeep", p.ManaUpkeep(upkeep)-upkeep)
 	a.note = fmt.Sprintf("%.1f%% of %d power goes to mana. Open Power to see its sources.", p.PowerDistribution.Mana*100, power)
 	if world.ManaShortActive() {
 		a.note = "Mana Short halts power generation. Upkeep still applies."

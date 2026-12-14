@@ -36,11 +36,11 @@ func TestPowerSources(t *testing.T) {
 			t.Fatalf("power = %v (%v raw), expected %v", total, raw, want)
 		}
 	}
-	check(0) // 1.5 + 2.5 - 5 + 1
+	check(-1) // 1 + 2 - 5 + 1
 	m.RandomEvents = []*RandomEvent{{Type: RandomEventConjunctionNature}}
-	check(.25)
+	check(-1) // 2 + 1 - 5 + 1
 	p.Wizard.Retorts = []data.Retort{data.RetortNodeMastery, data.RetortNatureMastery}
-	check(10.5)
+	check(6) // 8 + 2 - 5 + 1
 	m.RandomEvents = append(m.RandomEvents, &RandomEvent{Type: RandomEventManaShort})
 	check(0)
 }

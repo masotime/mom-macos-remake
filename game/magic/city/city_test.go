@@ -615,8 +615,8 @@ func TestEnchantments(test *testing.T){
         test.Errorf("City PopulationGrowthRate is not correct: %v", city.PopulationGrowthRate())
     }
 
-    if city.ComputePower() != 0 {
-        // 1 shrine
+    if city.ComputePower() != 2 {
+        // 1.31 Evil Presence removes relief but the Shrine still powers Dark Rituals.
         test.Errorf("City ComputePower is not correct: %v", city.ComputePower())
     }
 
@@ -648,8 +648,8 @@ func TestEnchantments(test *testing.T){
         test.Errorf("City PopulationGrowthRate is not correct: %v", city.PopulationGrowthRate())
     }
 
-    if city.ComputePower() != 0 {
-        // 1 shrine
+    if city.ComputePower() != 2 {
+        // Just Cause does not affect religious power.
         test.Errorf("City ComputePower is not correct: %v", city.ComputePower())
     }
 }

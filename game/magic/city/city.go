@@ -541,27 +541,26 @@ func (city *City) PowerCitizens() int {
     return int(citizenPower * float64(city.Citizens()))
 }
 
-func (city *City) PowerMinerals() int {
-    catchment := city.GetCatchmentArea()
-
-    var extra float32 = 0
-    for _, tile := range catchment {
-        value := float32(tile.GetBonus().PowerBonus())
-        if tile.IsShared {
-            value /= 2
-        }
-        extra += value
-    }
-
+// Bonuses and sharing are rounded independently for each deposit.
+func (city *City) mineralYield(value int, shared bool) int {
     if city.Race == data.RaceDwarf {
-        extra *= 2
+        value *= 2
     }
-
     if city.Buildings.Contains(buildinglib.BuildingMinersGuild) {
-        extra = float32(extra) * 1.5
+        value += value / 2
     }
+    if shared {
+        value /= 2
+    }
+    return value
+}
 
-    return int(extra)
+func (city *City) PowerMinerals() int {
+    power := 0
+    for _, tile := range city.GetCatchmentArea() {
+        power += city.mineralYield(tile.GetBonus().PowerBonus(), tile.IsShared)
+    }
+    return power
 }
 
 func (city *City) PowerFortress() int {
@@ -594,90 +593,58 @@ func (city *City) PowerWizardsGuild() int {
 
 }
 
-func (city *City) PowerShrine() float64 {
-    if !city.Buildings.Contains(buildinglib.BuildingShrine) {
+// In 1.31 Evil Presence affects unrest, but the city's actual religious
+// income still reaches the wizard. Round only after adding Dark Rituals.
+func (city *City) templePower(building buildinglib.Building, base float64) float64 {
+    if !city.Buildings.Contains(building) {
         return 0
     }
-
-    if city.HasEnchantment(data.CityEnchantmentEvilPresence) && !city.ReignProvider.HasDeathBooks() {
-        return 0
-    }
-
-    power := 1 * city.PowerMoonBonus()
-
     if city.ReignProvider.HasDivinePower() || city.ReignProvider.HasInfernalPower() {
-        power *= 1.5
+        return base * 1.5
     }
+    return base
+}
 
-    return power
+func (city *City) PowerShrine() float64 {
+    return city.templePower(buildinglib.BuildingShrine, 1)
 }
 
 func (city *City) PowerTemple() float64 {
-    if !city.Buildings.Contains(buildinglib.BuildingTemple) {
-        return 0
-    }
-
-    if city.HasEnchantment(data.CityEnchantmentEvilPresence) && !city.ReignProvider.HasDeathBooks() {
-        return 0
-    }
-
-    power := 2 * city.PowerMoonBonus()
-
-    if city.ReignProvider.HasDivinePower() || city.ReignProvider.HasInfernalPower() {
-        power *= 1.5
-    }
-
-    return power
+    return city.templePower(buildinglib.BuildingTemple, 2)
 }
 
 func (city *City) PowerParthenon() float64 {
-    if !city.Buildings.Contains(buildinglib.BuildingParthenon) {
-        return 0
-    }
-
-    if city.HasEnchantment(data.CityEnchantmentEvilPresence) && !city.ReignProvider.HasDeathBooks() {
-        return 0
-    }
-
-
-    power := 3 * city.PowerMoonBonus()
-
-    if city.ReignProvider.HasDivinePower() || city.ReignProvider.HasInfernalPower() {
-        power *= 1.5
-    }
-
-    return power
+    return city.templePower(buildinglib.BuildingParthenon, 3)
 }
 
 func (city *City) PowerCathedral() float64 {
-    if !city.Buildings.Contains(buildinglib.BuildingCathedral) {
-        return 0
-    }
+    return city.templePower(buildinglib.BuildingCathedral, 4)
+}
 
-    if city.HasEnchantment(data.CityEnchantmentEvilPresence) && !city.ReignProvider.HasDeathBooks() {
-        return 0
-    }
-
-    power := 4 * city.PowerMoonBonus()
-
-    if city.ReignProvider.HasDivinePower() || city.ReignProvider.HasInfernalPower() {
-        power *= 1.5
-    }
-
-    return power
+func (city *City) religiousPower() float64 {
+    return city.PowerShrine() + city.PowerTemple() + city.PowerParthenon() + city.PowerCathedral()
 }
 
 func (city *City) PowerDarkRituals() float64 {
-    power := 0.0
-
     if city.HasEnchantment(data.CityEnchantmentDarkRituals) {
-        power += city.PowerShrine()
-        power += city.PowerTemple()
-        power += city.PowerParthenon()
-        power += city.PowerCathedral()
+        return city.religiousPower()
     }
+    return 0
+}
 
-    return power
+func (city *City) PowerMoonChange() int {
+    return city.moonChange(int(city.religiousPower() + city.PowerDarkRituals()))
+}
+
+func (city *City) moonChange(power int) int {
+    if power == 0 {
+        return 0
+    }
+    switch city.PowerMoonBonus() {
+        case 2: return power
+        case 0.5: return -(power / 2)
+    }
+    return 0
 }
 
 func (city *City) PowerMoonBonus() float64 {
@@ -706,20 +673,28 @@ func (city *City) PowerMoonBonus() float64 {
 
 /* power production from buildings and citizens
  */
+func (city *City) PowerSuppressed() bool {
+    if city.Citizens() == 0 || city.GetBanner() == data.BannerBrown {
+        return true
+    }
+    events, ok := city.CityServices.(interface { ManaShortActive() bool })
+    return ok && events.ManaShortActive()
+}
+
 func (city *City) ComputePower() int {
+    if city.PowerSuppressed() {
+        return 0
+    }
     power := city.PowerFortress()
     power += city.PowerAlchemistsGuild()
     power += city.PowerWizardsGuild()
     power += city.PowerCitizens()
     power += city.PowerMinerals()
 
-    religiousPower := city.PowerShrine()
-    religiousPower += city.PowerTemple()
-    religiousPower += city.PowerParthenon()
-    religiousPower += city.PowerCathedral()
-    religiousPower += city.PowerDarkRituals()
-
-    return power + int(religiousPower)
+    religious := int(city.religiousPower() + city.PowerDarkRituals())
+    power += religious
+    moon := city.moonChange(religious)
+    return max(0, power + min(0, moon)) + max(0, moon)
 }
 
 func (city *City) UpdateUnrest() {

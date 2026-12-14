@@ -2202,6 +2202,9 @@ func goldSources(city *citylib.City, hd bool) []ResourceUsage {
 }
 
 func (cityScreen *CityScreen) PowerProducers() []ResourceUsage {
+    if cityScreen.City.PowerSuppressed() {
+        return nil
+    }
     var usage []ResourceUsage
 
     add := func(count float32, name string, building buildinglib.Building){
@@ -2225,6 +2228,7 @@ func (cityScreen *CityScreen) PowerProducers() []ResourceUsage {
     add(float32(cityScreen.City.PowerWizardsGuild()), "Wizard's Guild", buildinglib.BuildingWizardsGuild)
     add(float32(cityScreen.City.PowerMinerals()), "Minerals", buildinglib.BuildingNone)
     add(float32(cityScreen.City.PowerDarkRituals()), "Dark Rituals", buildinglib.BuildingNone)
+    add(float32(cityScreen.City.PowerMoonChange()), "Moon event", buildinglib.BuildingNone)
 
     if scale.HD {
         usage = balanceReport(usage, cityScreen.City.ComputePower(), "Rounding")

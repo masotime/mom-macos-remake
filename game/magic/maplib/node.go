@@ -10,26 +10,17 @@ import (
     "github.com/kazzmir/master-of-magic/lib/set"
 )
 
-/* choose X points surrounding the node. 0,0 is the node itself. for arcanus, choose 5-10 points from a 4x4 square.
- * for myrror choose 10-20 points from a 5x5 square.
- */
+// The node itself counts toward the inclusive 5–10 / 10–20 aura sizes.
 func makeZone(plane data.Plane) []image.Point {
-    // choose X points
-    // maxSize := 4
-    numPoints := 0
-    if plane == data.PlaneArcanus {
-        // maxSize = 4
-        numPoints = 5 + rand.IntN(5)
-    } else if plane == data.PlaneMyrror {
-        // maxSize = 5
-        numPoints = 10 + rand.IntN(10)
+    var numPoints int
+    if plane == data.PlaneMyrror {
+        numPoints = 10 + rand.IntN(11)
+    } else {
+        numPoints = 5 + rand.IntN(6)
     }
 
-    // chosen := make(map[image.Point]bool)
     out := make([]image.Point, 0, numPoints)
 
-    // always choose the center, which is where the node itself is
-    // chosen[image.Pt(0, 0)] = true
     out = append(out, image.Pt(0, 0))
 
     numPoints -= 1
