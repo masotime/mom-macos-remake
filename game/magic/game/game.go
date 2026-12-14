@@ -4693,30 +4693,6 @@ func (game *Game) GetInfluenceMagic(x int, y int, plane data.Plane) data.MagicTy
     return data.MagicNone
 }
 
-// 5% chance to destroy a building in every city, and 15% chance to destroy a garrisoned unit
-func (game *Game) maybeDoNaturesWrath(caster *playerlib.Player) {
-    if game.Model.HasRivalEnchantment(caster, data.EnchantmentNaturesWrath) {
-        for _, city := range caster.Cities {
-            city.DamageBuildings(5, rand.IntN)
-
-            stack := caster.FindStack(city.X, city.Y, city.Plane)
-            var removeUnits []units.StackUnit
-            if stack != nil {
-                for _, unit := range stack.Units() {
-                    if rand.N(100) < 15 {
-                        log.Printf("Natures wrath: destroy unit %v", unit.GetName())
-                        removeUnits = append(removeUnits, unit)
-                    }
-                }
-            }
-
-            for _, unit := range removeUnits {
-                caster.RemoveUnit(unit)
-            }
-        }
-    }
-}
-
 /* run the tactical combat screen. returns the combat state as a result (attackers win, defenders win, flee, etc)
  * this also shows the raze city ui so that fame can be incorporated based on whether the city is razed or not
  */

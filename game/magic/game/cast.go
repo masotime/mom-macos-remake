@@ -22,13 +22,13 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/units"
     "github.com/kazzmir/master-of-magic/game/magic/maplib"
     "github.com/kazzmir/master-of-magic/game/magic/data"
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
     "github.com/kazzmir/master-of-magic/game/magic/scale"
     "github.com/kazzmir/master-of-magic/game/magic/skin"
     citylib "github.com/kazzmir/master-of-magic/game/magic/city"
     "github.com/kazzmir/master-of-magic/game/magic/cityview"
     uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
     buildinglib "github.com/kazzmir/master-of-magic/game/magic/building"
-    "github.com/kazzmir/master-of-magic/game/magic/combat"
     "github.com/kazzmir/master-of-magic/game/magic/mirror"
     "github.com/kazzmir/master-of-magic/game/magic/spellbook"
     "github.com/kazzmir/master-of-magic/game/magic/inputmanager"
@@ -115,8 +115,15 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
         return
     }
 
-    if spell.IsOfRealm(data.ChaosMagic) || spell.IsOfRealm(data.DeathMagic) {
-        game.maybeDoNaturesWrath(player)
+    if enchantment := data.GetEnchantmentByName(spell.Name); enchantment != data.EnchantmentNone {
+        if enchantment == data.DeathWish || enchantment == data.GreatUnsummoning {
+            game.Events <- &GameEventCastGlobalEnchantment{Player: player, Enchantment: enchantment, After: func(){
+                game.globalAttack(player, spell, blocked, dice.IntN)
+            }}
+        } else {
+            game.castGlobalEnchantment(enchantment, player, spell)
+        }
+        return
     }
 
     if player.IsAI() && game.resolveRivalMagic(player, spell, power) { return }
@@ -135,7 +142,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
              "Great Drake", "Hell Hounds", "Hydra", "Death Knights",
              "Demon Lord", "Ghouls", "Night Stalker", "Shadow Demons",
              "Skeletons", "Wraiths":
-            game.doSummonUnit(player, units.GetUnitByName(spell.Name))
+            game.doSummonUnit(player, units.GetUnitByName(spell.Name), spell)
         case "Floating Island":
             if player.IsAI() {
                 if pos, ok := ai.TileTarget(player, game.Model, spell, rand.IntN); ok {
@@ -312,56 +319,6 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             }
             game.doCastCityEnchantmentFull(spell, player, LocationTypeEnemyCity, curse, before, noCityCallback)
 
-        // Global enchantments
-        case "Aura of Majesty":
-            game.castGlobalEnchantment(data.EnchantmentAuraOfMajesty, player)
-        case "Time Stop":
-            game.castGlobalEnchantment(data.EnchantmentTimeStop, player)
-        case "Zombie Mastery":
-            game.castGlobalEnchantment(data.EnchantmentZombieMastery, player)
-        case "Evil Omens":
-            game.castGlobalEnchantment(data.EnchantmentEvilOmens, player)
-        case "Meteor Storm":
-            game.castGlobalEnchantment(data.EnchantmentMeteorStorm, player)
-        case "Doom Mastery":
-            game.castGlobalEnchantment(data.EnchantmentDoomMastery, player)
-        case "Chaos Surge":
-            game.castGlobalEnchantment(data.EnchantmentChaosSurge, player)
-        case "Wind Mastery":
-            game.castGlobalEnchantment(data.EnchantmentWindMastery, player)
-        case "Suppress Magic":
-            game.castGlobalEnchantment(data.EnchantmentSuppressMagic, player)
-        case "Nature's Wrath":
-            game.castGlobalEnchantment(data.EnchantmentNaturesWrath, player)
-        case "Charm of Life":
-            game.castGlobalEnchantment(data.EnchantmentCharmOfLife, player)
-        case "Holy Arms":
-            game.castGlobalEnchantment(data.EnchantmentHolyArms, player)
-        case "Planar Seal":
-            game.castGlobalEnchantment(data.EnchantmentPlanarSeal, player)
-        case "Herb Mastery":
-            game.castGlobalEnchantment(data.EnchantmentHerbMastery, player)
-        case "Awareness":
-            game.castGlobalEnchantment(data.EnchantmentAwareness, player)
-        case "Nature Awareness":
-            game.castGlobalEnchantment(data.EnchantmentNatureAwareness, player)
-        case "Crusade":
-            game.castGlobalEnchantment(data.EnchantmentCrusade, player)
-        case "Just Cause":
-            game.castGlobalEnchantment(data.EnchantmentJustCause, player)
-        case "Life Force":
-            game.castGlobalEnchantment(data.EnchantmentLifeForce, player)
-        case "Tranquility":
-            game.castGlobalEnchantment(data.EnchantmentTranquility, player)
-        case "Armageddon":
-            game.castGlobalEnchantment(data.EnchantmentArmageddon, player)
-        case "Great Wasting":
-            game.castGlobalEnchantment(data.EnchantmentGreatWasting, player)
-        case "Detect Magic":
-            game.castGlobalEnchantment(data.EnchantmentDetectMagic, player)
-        case "Eternal Night":
-            game.castGlobalEnchantment(data.EnchantmentEternalNight, player)
-
         /*
             INSTANT SPELLS
         */
@@ -429,47 +386,6 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 game.Events <- &GameEventRunUI{Group: uiGroup, Quit: quit}
             }
 
-        case "Death Wish":
-            after := func() {
-                cityStackInfo := game.Model.ComputeCityStackInfo()
-
-                for _, owner := range game.Model.Players {
-                    if owner == player {
-                        continue
-                    }
-
-                    for _, stack := range slices.Clone(owner.Stacks) {
-
-                        city := cityStackInfo.FindCity(stack.X(), stack.Y(), stack.Plane())
-                        if blocked(city) {
-                            continue
-                        }
-
-                        for _, unit := range slices.Clone(stack.Units()) {
-                            ignore := unit.GetRace() == data.RaceFantastic
-
-                            if unit.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonWings) ||
-                               unit.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin) ||
-                               unit.HasEnchantment(data.UnitEnchantmentChaosChannelsFireBreath) {
-                                   ignore = false
-                            }
-
-                            if ignore {
-                                continue
-                            }
-
-                            resistance := combat.GetResistanceFor(unit, data.DeathMagic)
-                            if rand.N(10) + 1 > resistance {
-                                game.Model.spellCasualty(owner, unit)
-                            }
-                        }
-                        game.Model.checkPassengers(owner, stack)
-                    }
-                }
-            }
-
-            game.Events <- &GameEventCastGlobalEnchantment{Player: player, Enchantment: data.DeathWish, After: after}
-
         case "Black Wind", "Stasis", "Nature's Cures", "Ice Storm", "Fire Storm":
             game.castArmy(player, spell, blocked)
 
@@ -480,44 +396,6 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             } else {
                 game.Events <- &GameEventRunUI{Group: uiGroup, Quit: quit}
             }
-
-        case "Great Unsummoning":
-            after := func(){
-                cityStackInfo := game.Model.ComputeCityStackInfo()
-
-                for _, player := range game.Model.Players {
-                    for _, stack := range slices.Clone(player.Stacks) {
-
-                        city := cityStackInfo.FindCity(stack.X(), stack.Y(), stack.Plane())
-                        if blocked(city) {
-                            continue
-                        }
-
-                        for _, unit := range slices.Clone(stack.Units()) {
-                            if unit.GetRace() == data.RaceFantastic {
-
-                                if unit.HasEnchantment(data.UnitEnchantmentSpellLock) ||
-                                unit.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonWings) ||
-                                unit.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin) ||
-                                unit.HasEnchantment(data.UnitEnchantmentChaosChannelsFireBreath) ||
-                                unit.HasAbility(data.AbilityMagicImmunity) {
-                                    continue
-                                }
-
-                                resistance := combat.GetResistanceFor(unit, data.SorceryMagic)
-                                if rand.N(10) + 1 > resistance - 3 {
-                                    game.Model.spellCasualty(player, unit)
-                                }
-                            }
-                        }
-                        game.Model.checkPassengers(player, stack)
-                    }
-                }
-
-                game.RefreshUI()
-            }
-
-            game.Events <- &GameEventCastGlobalEnchantment{Player: player, Enchantment: data.GreatUnsummoning, After: after}
 
         case "Resurrection":
             heroes := player.GetDeadHeroes()
@@ -556,6 +434,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                     game.Model.DoEarthquake(town, owner)
                 } else {
                     game.Model.doCallTheVoid(town, owner)
+                    game.completedMagic(player, spell)
                 }
                 if owner.IsHuman() {
                     game.Events <- &GameEventNotice{Message: fmt.Sprintf("%s cast %s on %s.", player.Wizard.Name, spell.DisplayName(), town.Name)}
@@ -574,6 +453,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                         game.townReaction(player, city, spell)
                         game.doCastOnMap(yield, tileX, tileY, 12, 72, spell.Name, func (x int, y int, animationFrame int) {})
                         game.Model.doCallTheVoid(city, owner)
+                    game.completedMagic(player, spell)
                         game.RefreshUI()
                         return
                     }
@@ -682,10 +562,11 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
     }
 }
 
-func (game *Game) castGlobalEnchantment(enchantment data.Enchantment, player *playerlib.Player) {
+func (game *Game) castGlobalEnchantment(enchantment data.Enchantment, player *playerlib.Player, spell spellbook.Spell) {
     if !player.GlobalEnchantments.Contains(enchantment) {
         game.Events <- &GameEventCastGlobalEnchantment{Player: player, Enchantment: enchantment, After: func(){
             game.ApplyGlobalEnchantment(enchantment, player)
+            game.completedMagic(player, spell)
         }}
         player.AddEnchantment(enchantment)
         game.RefreshUI()
@@ -1200,7 +1081,7 @@ func (game *Game) makeGlobalEnchantmentSelectionUI(caster *playerlib.Player, spe
 
 func (game *Game) MakeSubversionUI(caster *playerlib.Player, spell spellbook.Spell) (*uilib.UIElementGroup, context.Context, error) {
     onTargetSelectCallback := func(targetPlayer *playerlib.Player) (bool, string) {
-        return attackWizard(caster, targetPlayer, "Subversion", rand.IntN)
+        return game.strikeWizard(caster, targetPlayer, spell)
     }
     playersInGame := len(game.Model.Players)
     quit, cancel := context.WithCancel(context.Background())
@@ -1290,7 +1171,7 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
             target = ai.UnitTarget(player, spell)
         }
         if target != nil && before(target) {
-            after(target)
+            if after(target) { game.completedMagic(player, spell) }
             player.UpdateUnrest()
         }
         return
@@ -1299,17 +1180,13 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
     var selected func (yield coroutine.YieldFunc, tileX int, tileY int)
     selected = func (yield coroutine.YieldFunc, tileX int, tileY int){
         game.doMoveCamera(yield, tileX, tileY)
-        stack := player.FindStack(tileX, tileY, game.Model.Plane)
-
+        roster := player.GetUnits(tileX, tileY, game.Model.Plane)
         var unit units.StackUnit
-
-        if len(stack.Units()) == 1 {
-            unit = stack.Units()[0]
-        } else {
-            unit = game.doSelectUnit(yield, player, stack)
+        if len(roster) == 1 {
+            unit = roster[0]
+        } else if len(roster) > 1 {
+            unit = game.doSelectUnit(yield, player, roster)
         }
-
-        // player didn't select a unit, let them pick a different stack
         if unit == nil {
             game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeFriendlyUnit, SelectedFunc: selected}
             return
@@ -1328,7 +1205,7 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
 
         game.doCastOnMap(yield, tileX, tileY, animationIndex, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
 
-        after(unit)
+        if after(unit) { game.completedMagic(player, spell) }
         player.UpdateUnrest()
         game.RefreshUI()
     }
@@ -1350,7 +1227,7 @@ func (game *Game) doCastUnitEnchantment(player *playerlib.Player, spell spellboo
    game.doCastUnitEnchantmentFull(player, spell, enchantment, noUnitEnchantmentCallback, noUnitEnchantmentCallback)
 }
 
-func (game *Game) doSelectUnit(yield coroutine.YieldFunc, player *playerlib.Player, stack *playerlib.UnitStack) units.StackUnit {
+func (game *Game) doSelectUnit(yield coroutine.YieldFunc, player *playerlib.Player, roster []units.StackUnit) units.StackUnit {
     quit := false
 
     ui := uilib.UI{
@@ -1365,7 +1242,7 @@ func (game *Game) doSelectUnit(yield coroutine.YieldFunc, player *playerlib.Play
     var chosen units.StackUnit
 
     var viewUnits []unitview.UnitView
-    for _, unit := range stack.Units() {
+    for _, unit := range roster {
         viewUnits = append(viewUnits, unit)
     }
 
@@ -1448,7 +1325,7 @@ func (game *Game) doIncarnation(player *playerlib.Player) {
     }
 }
 
-func (game *Game) doSummonUnit(player *playerlib.Player, unit units.Unit) {
+func (game *Game) doSummonUnit(player *playerlib.Player, unit units.Unit, spell spellbook.Spell) {
     select {
         case game.Events <- &GameEventSummonUnit{Player: player, Unit: unit}:
         default:
@@ -1460,6 +1337,7 @@ func (game *Game) doSummonUnit(player *playerlib.Player, unit units.Unit) {
         player.DidSummonUnit(overworldUnit)
         newUnit := player.AddUnit(overworldUnit)
         game.ResolveStackAt(summonCity.X, summonCity.Y, summonCity.Plane)
+        game.completedMagic(player, spell)
 
         if player.SelectedStack == nil {
             player.SelectedStack = player.FindStack(newUnit.GetX(), newUnit.GetY(), newUnit.GetPlane())
@@ -1921,7 +1799,7 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
         if town == nil || enchantment == data.CityEnchantmentNone || !before(town) { return }
         game.townReaction(player, town, spell)
         town.AddEnchantment(enchantment, player.GetBanner())
-        after(town)
+        if after(town) { game.completedMagic(player, spell) }
         town.UpdateUnrest()
         if town.GetBanner() == game.Model.GetHumanPlayer().GetBanner() {
             game.Events <- &GameEventNotice{Message: fmt.Sprintf("%s cast %s on %s.", player.Wizard.Name, spell.DisplayName(), town.Name)}
@@ -1950,7 +1828,7 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
 
         game.townReaction(player, chosenCity, spell)
         game.doAddCityEnchantment(yield, chosenCity, player, spell, enchantment)
-        after(chosenCity)
+        if after(chosenCity) { game.completedMagic(player, spell) }
         chosenCity.UpdateUnrest()
     }
 
@@ -2074,7 +1952,7 @@ func (game *Game) doCastSpellBlast(player *playerlib.Player) {
 
 func (game *Game) doCastCruelUnminding(player *playerlib.Player, spell spellbook.Spell) {
     onTargetSelectCallback := func(targetPlayer *playerlib.Player) (bool, string) {
-        return attackWizard(player, targetPlayer, "Cruel Unminding", rand.IntN)
+        return game.strikeWizard(player, targetPlayer, spell)
     }
 
     playersInGame := len(game.Model.Players)
@@ -2088,7 +1966,7 @@ func (game *Game) doCastCruelUnminding(player *playerlib.Player, spell spellbook
 
 func (game *Game) doCastDrainPower(player *playerlib.Player, spell spellbook.Spell) {
     onTargetSelectCallback := func(targetPlayer *playerlib.Player) (bool, string) {
-        return attackWizard(player, targetPlayer, "Drain Power", rand.IntN)
+        return game.strikeWizard(player, targetPlayer, spell)
     }
 
     playersInGame := len(game.Model.Players)

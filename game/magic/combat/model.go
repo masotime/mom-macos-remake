@@ -928,6 +928,12 @@ func GetResistanceFor(unit UnitResistance, magic data.MagicType) int {
     return value
 }
 
+// FailsResistance uses the raw 1.31 save for spells which make no
+// independent immunity check (including Death Wish).
+func FailsResistance(unit UnitResistance, realm data.MagicType, modifier int, roll func(int) int) bool {
+    return roll(10)+1 > effectiveResistance(unit, realm)+modifier
+}
+
 // Individual spells check Death Immunity before the effective resistance
 // roll where appropriate. Terror uses the raw save, including Charmed.
 func effectiveResistance(unit UnitResistance, magic data.MagicType) int {

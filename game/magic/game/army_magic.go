@@ -113,7 +113,11 @@ func (g *Game) castArmy(p *player.Player, s spellbook.Spell, blocked func(*city.
 			index := map[string]int{"Nature's Cures": 0, "Fire Storm": 6, "Ice Storm": 10, "Black Wind": 14, "Stasis": 53}[s.Name]
 			g.doCastOnMap(yield, x, y, index, s.Sound, s.Name, func(int, int, int) {})
 		}
-		lost := g.Model.strikeArmy(owner, stack, s.Name, dice.IntN)
+		lost := 0
+		for _, formation := range owner.FindAllStacks(x, y, plane) {
+			lost += g.Model.strikeArmy(owner, formation, s.Name, dice.IntN)
+		}
+		g.completedMagic(p, s)
 		if s.Name == "Fire Storm" || s.Name == "Ice Storm" {
 			owner.AdjustDiplomaticRelation(p, -3)
 		}

@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
@@ -44,13 +45,21 @@ func attackWizard(caster, target *player.Player, name string, roll func(int) int
 	return false, ""
 }
 
+func (g *Game) strikeWizard(p, target *player.Player, s spellbook.Spell) (bool, string) {
+	ok, msg := attackWizard(p, target, s.Name, dice.IntN)
+	if ok {
+		g.completedMagic(p, s)
+	}
+	return ok, msg
+}
+
 // These targets are chosen when the order completes. An AI cast never
 // opens a targeting screen on behalf of the human.
 func (g *Game) resolveRivalMagic(p *player.Player, s spellbook.Spell, power int) bool {
 	switch s.Name {
 	case "Spell Blast", "Cruel Unminding", "Drain Power", "Subversion":
 		target := ai.WizardTarget(p, g.Model.Players, rand.IntN)
-		if ok, msg := attackWizard(p, target, s.Name, rand.IntN); ok && target.IsHuman() {
+		if ok, msg := g.strikeWizard(p, target, s); ok && target.IsHuman() {
 			g.Events <- &GameEventNotice{Message: fmt.Sprintf("%s cast %s. %s", p.Wizard.Name, s.DisplayName(), msg)}
 			g.RefreshUI()
 		}

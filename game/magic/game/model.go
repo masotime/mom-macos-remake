@@ -8,6 +8,7 @@ import (
     _ "log"
 
     "github.com/kazzmir/master-of-magic/game/magic/data"
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
     "github.com/kazzmir/master-of-magic/game/magic/units"
     "github.com/kazzmir/master-of-magic/game/magic/maplib"
     "github.com/kazzmir/master-of-magic/game/magic/terrain"
@@ -1046,38 +1047,16 @@ func (model *GameModel) DoEarthquake(city *citylib.City, player *playerlib.Playe
     // (only the top of a line, e.g. Parthenon when Shrine+Temple+Parthenon exist, can collapse).
 
     // earthquake never kills any citizens
-    people := 0
-
-    var killedUnits []units.StackUnit
-
-    stack := player.FindStack(city.X, city.Y, city.Plane)
-    if stack != nil {
-        for _, unit := range stack.Units() {
-            if unit.IsFlying() || unit.HasAbility(data.AbilityNonCorporeal) {
-                continue
-            }
-
-            roll := rand.N(100)
-            if roll < 25 {
-                killedUnits = append(killedUnits, unit)
-            }
-        }
-    }
-
-    for _, unit := range killedUnits {
-        model.spellCasualty(player, unit)
-    }
-
-    destroyedBuildings := city.DamageBuildings(15, rand.IntN)
+    lost := model.shakeGarrison(player, city, 25, dice.IntN)
+    destroyed := city.DamageBuildings(15, dice.IntN)
     model.afterTownAttack(player, city)
-    return people, len(killedUnits), destroyedBuildings
+    return 0, len(lost), destroyed
 }
 
-// returns number of citizens killed, units killed, and buildings destroyed
 func (model *GameModel) doCallTheVoid(city *citylib.City, player *playerlib.Player) (int, int, int) {
     // https://masterofmagic.fandom.com/wiki/Call_the_Void
 
-    destroyedBuildings := city.DamageBuildings(50, rand.IntN)
+    destroyedBuildings := city.DamageBuildings(50, dice.IntN)
 
     killedCitizens := 0
     for range city.Citizens() - 1 {
@@ -1088,8 +1067,10 @@ func (model *GameModel) doCallTheVoid(city *citylib.City, player *playerlib.Play
 
     city.Population -= killedCitizens * 1000
 
-    stack := player.FindStack(city.X, city.Y, city.Plane)
-    killedUnits := model.strikeArmy(player, stack, "Call the Void", rand.IntN)
+    killedUnits := 0
+    for _, stack := range player.FindAllStacks(city.X, city.Y, city.Plane) {
+        killedUnits += model.strikeArmy(player, stack, "Call the Void", dice.IntN)
+    }
     model.afterTownAttack(player, city)
     mapUse := model.GetMap(city.Plane)
 

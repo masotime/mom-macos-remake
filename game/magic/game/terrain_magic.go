@@ -60,6 +60,7 @@ func (g *Game) castTerrain(p *player.Player, s spellbook.Spell, blocked func(*ci
 		if !applied {
 			g.applyTerrainMagic(p, s, pos)
 		}
+		g.completedMagic(p, s)
 		g.RefreshUI()
 	}
 	if p.IsAI() {
