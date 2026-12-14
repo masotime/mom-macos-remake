@@ -3,13 +3,13 @@ package ai
 import (
 	"cmp"
 	"image"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
@@ -29,14 +29,14 @@ func (r *RaiderAI) PreTurn(*player.Player) {}
 // The neutral player has an economy of its own. A town trains its
 // garrison with local production. Incursions are a separate monthly roll.
 func (r *RaiderAI) NewTurn(self *player.Player) {
-	for _, town := range self.Cities {
+	for _, town := range self.GetCities() {
 		if town.Outpost {
 			continue
 		}
 		guards := len(town.GetGarrison())
 		if town.ProducingUnit.IsNone() && (town.ProducingBuilding == building.BuildingNone ||
-			((town.ProducingBuilding == building.BuildingHousing || town.ProducingBuilding == building.BuildingTradeGoods) && rand.IntN(6) == 0)) {
-			neutralProject(town, guards, rand.IntN)
+			((town.ProducingBuilding == building.BuildingHousing || town.ProducingBuilding == building.BuildingTradeGoods) && dice.IntN(6) == 0)) {
+			neutralProject(town, guards, dice.IntN)
 		}
 		each := 2
 		if town.Race == data.RaceHalfling || town.Buildings.Contains(building.BuildingAnimistsGuild) {
@@ -61,35 +61,27 @@ func neutralProject(town *city.City, guards int, roll func(int) int) {
 		town.ProducingBuilding = building.BuildingBarracks
 		return
 	}
+	roster, structures := productionMenu(town.ComputePossibleUnits(), town.ComputePossibleBuildings(false).Values())
+	var choices []productionChoice
 	if guards < 6+roll(15) {
-		var total int
-		for _, u := range town.ComputePossibleUnits() {
+		for _, u := range roster {
 			if u.IsSettlers() || u.HasAbility(data.AbilityTransport) || u.HasAbility(data.AbilityConstruction) {
 				continue
 			}
-			// Reservoir selection by squared base cost, independent of roster order.
 			w := u.ProductionCost / 10
-			w *= w
-			total += w
-			if w > 0 && roll(total) < w {
-				town.ProducingUnit = u
-				town.ProducingBuilding = building.BuildingNone
+			choices = append(choices, productionChoice{unit: u, structure: building.BuildingNone, weight: w * w})
+		}
+	} else {
+		for _, b := range structures {
+			if b == building.BuildingShipwrightsGuild || b == building.BuildingMaritimeGuild {
+				continue
 			}
-		}
-		return
-	}
-	options := town.ComputePossibleBuildings(false)
-	total := 0
-	for _, b := range building.Buildings() {
-		if !options.Contains(b) || b == building.BuildingShipwrightsGuild || b == building.BuildingMaritimeGuild {
-			continue
-		}
-		w := baseProjectWeight(town.BuildingInfo.BuildingInfo(b).Category)
-		total += w
-		if roll(total) < w {
-			town.ProducingBuilding = b
+			w := baseProjectWeight(town.BuildingInfo.BuildingInfo(b).Category)
+			choices = append(choices, productionChoice{unit: units.UnitNone, structure: b, weight: w})
 		}
 	}
+	choice := pickProject(choices, roll)
+	town.ProducingUnit, town.ProducingBuilding = choice.unit, choice.structure
 }
 
 func baseProjectWeight(category int) int {
@@ -203,8 +195,8 @@ func (r *RaiderAI) Update(self *player.Player, services player.AIServices) []pla
 }
 
 func (r *RaiderAI) PostUpdate(self *player.Player, services player.AIServices) {
-	r.Schedule.advance(self, services, rand.IntN)
-	for _, town := range self.Cities {
+	r.Schedule.advance(self, services, dice.IntN)
+	for _, town := range self.GetCities() {
 		garrison := town.GetGarrison()
 		limit := town.Citizens()
 		for _, b := range []building.Building{building.BuildingGranary, building.BuildingFarmersMarket} {

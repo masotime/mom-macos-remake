@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
@@ -94,5 +95,40 @@ func TestVizierFleetBudget(t *testing.T) {
 	n.transports++
 	if n.unitWeight(boat) != 0 {
 		t.Fatal("fleet ceiling")
+	}
+}
+
+func TestProductionMenuCaps(t *testing.T) {
+	// Use non-contiguous indices on both sides of the roster boundary.
+	list := []units.Unit{units.OrcSpearmen, units.OrcSwordsmen}
+	for i := range 14 {
+		list = append(list, units.Unit{LbxFile: "units2.lbx", Index: 14 - i, Name: "Craft"})
+	}
+	var info building.BuildingInfos
+	for _, test := range []struct {
+		n, troops, buildings int
+		basic                bool
+	}{
+		{6, 6, 12, true}, {11, 11, 9, true}, {12, 10, 10, false}, {13, 11, 9, false}, {14, 12, 8, false}, {16, 12, 8, false},
+	} {
+		candidates := slices.Clone(list[:test.n])
+		for i := range candidates[:2] {
+			candidates[i].LbxFile = "units1.lbx"
+		}
+		roster, structures := productionMenu(candidates, building.Buildings())
+		if len(roster) != test.troops || len(structures) != test.buildings {
+			t.Fatalf("%+v: %d,%d", test, len(roster), len(structures))
+		}
+		if (roster[0].Name == "Spearmen") != test.basic || structures[0] != building.BuildingTradeGoods || structures[1] != building.BuildingHousing {
+			t.Fatal(test, "wrong order")
+		}
+		for i, b := range structures {
+			if info.GetBuildingIndex(b) != i+1 {
+				t.Fatal(i, b)
+			}
+		}
+		if !test.basic && roster[0].Index != 17-test.n {
+			t.Fatal("roster truncation before sort")
+		}
 	}
 }

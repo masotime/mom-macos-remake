@@ -85,29 +85,33 @@ type productionChoice struct {
 }
 
 func pickProject(choices []productionChoice, roll func(int) int) productionChoice {
-	// The short weighted draw repeatedly halves individual entries at
-	// 512, so very small weights can disappear from an expensive roster.
-	for {
-		total := 0
-		for _, item := range choices {
-			total += item.weight
-		}
-		if total == 0 {
-			return productionChoice{unit: units.UnitNone, structure: building.BuildingHousing}
-		}
-		if total < 512 {
-			draw := roll(total)
-			for _, item := range choices {
-				draw -= item.weight
-				if draw < 0 {
-					return item
-				}
-			}
-		}
-		for i := range choices {
-			choices[i].weight /= 2
-		}
+	weights := make([]int, len(choices))
+	for i, item := range choices {
+		weights[i] = item.weight
 	}
+	if choice := classicDraw(weights, roll); choice >= 0 {
+		return choices[choice]
+	}
+	return productionChoice{unit: units.UnitNone, structure: building.BuildingHousing}
+}
+
+// Calculate_Product_Array sorts in DOS record order before applying the
+// menu caps. If twelve troops fit, start over without the two basic lines.
+// Weighting and suppression happen after the limits, even for neutrals.
+// Call with temporary slices. The HD production UI keeps every legal option.
+func productionMenu(roster []units.Unit, structures []building.Building) ([]units.Unit, []building.Building) {
+	slices.SortFunc(roster, func(a, b units.Unit) int {
+		return cmp.Or(cmp.Compare(a.LbxFile, b.LbxFile), cmp.Compare(a.Index, b.Index))
+	})
+	if len(roster) >= 12 {
+		roster = slices.DeleteFunc(roster, func(u units.Unit) bool { return u.Name == "Spearmen" || u.Name == "Swordsmen" })
+	}
+	roster = roster[:min(len(roster), 12)]
+	var info building.BuildingInfos
+	slices.SortFunc(structures, func(a, b building.Building) int {
+		return cmp.Compare(info.GetBuildingIndex(a), info.GetBuildingIndex(b))
+	})
+	return roster, structures[:min(len(structures), 12, 20-len(roster))]
 }
 
 type townNeeds struct {
@@ -250,19 +254,14 @@ func chooseProject(p *player.Player, c *city.City, world player.AIServices, roll
 		return
 	}
 	var choices []productionChoice
-	for i, u := range c.ComputePossibleUnits() {
-		if i >= 12 {
-			break
-		}
+	roster, structures := productionMenu(c.ComputePossibleUnits(), options.Values())
+	for _, u := range roster {
 		if w := needs.unitWeight(u); w > 0 {
 			choices = append(choices, productionChoice{unit: u, structure: building.BuildingNone, weight: w})
 		}
 	}
 	if !needs.troops {
-		for _, b := range building.Buildings() {
-			if !options.Contains(b) {
-				continue
-			}
+		for _, b := range structures {
 			cat := c.BuildingInfo.BuildingInfo(b).Category
 			w := baseProjectWeight(cat) + objectiveBias(needs.objective, cat)
 			if b == building.BuildingHousing && c.Citizens() < 5 {
