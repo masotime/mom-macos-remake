@@ -28,7 +28,7 @@ func TestHDEscapeBattleReport(t *testing.T) {
 	old := scale.HD
 	scale.HD = true
 	defer func() { scale.HD = old }()
-	for _, result := range []CombatEndScreenResult{CombatEndScreenResultWin, CombatEndScreenResultLose, CombatEndScreenResultRetreat, CombatEndScreenResultStalemate, CombatEndScreenResultMutualLoss} {
+	for _, result := range []CombatEndScreenResult{CombatEndScreenResultWin, CombatEndScreenResultEnemyRetreat, CombatEndScreenResultLose, CombatEndScreenResultRetreat, CombatEndScreenResultStalemate, CombatEndScreenResultMutualLoss} {
 		end := MakeCombatEndScreen(nil, result, 1, 2, 0, 0)
 		report := end.UI.GetHighestLayer()[0]
 		if report.Escape == nil {

@@ -466,7 +466,7 @@ func (engine *Engine) MakeBattleFunc() coroutine.AcceptYieldFunc {
 
         result := state.ResultFor(combat.TeamDefender)
         endScreen := combat.MakeCombatEndScreen(engine.Cache, result, 0, 0, 0, 0)
-        if result == combat.CombatEndScreenResultWin {
+        if state.IsWinner(combat.TeamDefender) {
             engine.Music.PushSong(musiclib.SongYouWin)
             defer engine.Music.PopSong()
         } else if result != combat.CombatEndScreenResultStalemate {

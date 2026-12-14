@@ -29,15 +29,17 @@ const (
     CombatEndScreenResultRetreat
     CombatEndScreenResultMutualLoss
     CombatEndScreenResultStalemate
+    CombatEndScreenResultEnemyRetreat
 )
 
 func (state CombatState) ResultFor(team Team) CombatEndScreenResult {
     switch {
         case state == CombatStateStalemate: return CombatEndScreenResultStalemate
         case state == CombatStateMutualLoss: return CombatEndScreenResultMutualLoss
-        case state.IsWinner(team): return CombatEndScreenResultWin
         case state == CombatStateAttackerFlee || state == CombatStateDefenderFlee:
+            if state.IsWinner(team) { return CombatEndScreenResultEnemyRetreat }
             return CombatEndScreenResultRetreat
+        case state.IsWinner(team): return CombatEndScreenResultWin
     }
     return CombatEndScreenResultLose
 }
@@ -181,7 +183,7 @@ func (end *CombatEndScreen) MakeUI() *uilib.UI {
 
     var pic *ebiten.Image
     switch end.Result {
-        case CombatEndScreenResultWin:
+        case CombatEndScreenResultWin, CombatEndScreenResultEnemyRetreat:
             pic, _ = end.ImageCache.GetImage("scroll.lbx", 10, 0)
         case CombatEndScreenResultLose, CombatEndScreenResultRetreat, CombatEndScreenResultMutualLoss, CombatEndScreenResultStalemate:
             pic, _ = end.ImageCache.GetImage("scroll.lbx", 11, 0)
@@ -214,6 +216,8 @@ func (end *CombatEndScreen) MakeUI() *uilib.UI {
         switch end.Result {
             case CombatEndScreenResultWin:
                 titleFont.PrintOptions(screen, titleX, titleY, fontOptions, "You are triumphant")
+            case CombatEndScreenResultEnemyRetreat:
+                titleFont.PrintOptions(screen, titleX, titleY, fontOptions, "The enemy retreated")
             case CombatEndScreenResultStalemate:
                 titleFont.PrintOptions(screen, titleX, titleY, fontOptions, "Stalemate")
             case CombatEndScreenResultMutualLoss:

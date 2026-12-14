@@ -199,8 +199,11 @@ func (end *CombatEndScreen) drawHDBattleEnd(dst *ebiten.Image, detail, lost stri
 		detail = explanation
 	case CombatEndScreenResultMutualLoss:
 		title = "Both armies were lost"
-	case CombatEndScreenResultWin:
+	case CombatEndScreenResultWin, CombatEndScreenResultEnemyRetreat:
 		title = "Victory"
+		if result == CombatEndScreenResultEnemyRetreat {
+			detail = strings.TrimSuffix("Enemy retreated · "+detail, " · ")
+		}
 		emblem = skin.Emblem(0)
 	case CombatEndScreenResultRetreat:
 		title = "Your army retreated"

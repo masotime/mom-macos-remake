@@ -134,3 +134,26 @@ func TestRetreatPrompt(t *testing.T) {
 		t.Fatal(msg)
 	}
 }
+
+func TestWithdrawalReportsBothPerspectives(t *testing.T) {
+	for _, tc := range []struct {
+		outcome    CombatState
+		winner     Team
+		loser      Team
+		withdrawal bool
+	}{
+		{CombatStateAttackerFlee, TeamDefender, TeamAttacker, true},
+		{CombatStateDefenderFlee, TeamAttacker, TeamDefender, true},
+		{CombatStateAttackerWin, TeamAttacker, TeamDefender, false},
+		{CombatStateDefenderWin, TeamDefender, TeamAttacker, false},
+	} {
+		won, lost := CombatEndScreenResultWin, CombatEndScreenResultLose
+		if tc.withdrawal {
+			won, lost = CombatEndScreenResultEnemyRetreat, CombatEndScreenResultRetreat
+		}
+		if tc.outcome.ResultFor(tc.winner) != won || tc.outcome.ResultFor(tc.loser) != lost ||
+			!tc.outcome.IsWinner(tc.winner) || tc.outcome.HoldsField(tc.loser) {
+			t.Fatalf("%v, winner sees %v, loser sees %v", tc.outcome, tc.outcome.ResultFor(tc.winner), tc.outcome.ResultFor(tc.loser))
+		}
+	}
+}
