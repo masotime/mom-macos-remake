@@ -1,7 +1,9 @@
 package skin
 
 import (
+	"fmt"
 	"image"
+	"strings"
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -83,6 +85,38 @@ func LibraryShelf(dst *ebiten.Image, r image.Rectangle, end int, alpha float32) 
 	shelfPiece(dst, s[0], image.Rect(r.Min.X, r.Min.Y, r.Min.X+end, r.Max.Y), alpha)
 	shelfPiece(dst, s[1], image.Rect(r.Min.X+end, r.Min.Y, r.Max.X-end, r.Max.Y), alpha)
 	shelfPiece(dst, s[2], image.Rect(r.Max.X-end, r.Min.Y, r.Max.X, r.Max.Y), alpha)
+}
+
+func BookCounts(books []data.WizardBook) string {
+	var counts []string
+	for _, b := range books {
+		if b.Count > 0 {
+			counts = append(counts, fmt.Sprintf("%s %d", b.Magic, b.Count))
+		}
+	}
+	return strings.Join(counts, "  ·  ")
+}
+
+// WizardShelf keeps a book per pick, including extra books found in the
+// campaign. Compress the spines together when the collection outgrows the shelf.
+func WizardShelf(dst *ebiten.Image, r image.Rectangle, books []data.WizardBook, alpha float32) {
+	count := 0
+	for _, b := range books {
+		count += max(0, b.Count)
+	}
+	height := r.Dy()*3/5 + 1
+	width := min(r.Dx()-8, count*height*2/5)
+	left := (r.Min.X + r.Max.X - width) / 2
+	top := r.Min.Y + height
+	n := 0
+	for _, b := range books {
+		for i := range b.Count {
+			slot := image.Rect(left+n*width/count, r.Min.Y, left+(n+1)*width/count, top)
+			SpellbookSpine(dst, slot, b.Magic, i, alpha)
+			n++
+		}
+	}
+	LibraryShelf(dst, image.Rect(r.Min.X, top, r.Max.X, r.Max.Y), min(20, r.Dx()/4), alpha)
 }
 
 func ShelfBase(dst *ebiten.Image, r image.Rectangle) { shelfPiece(dst, shelves()[3], r, 1) }

@@ -98,6 +98,7 @@ func wizardCard(dst *ebiten.Image, w *WizardCustom) {
 }
 
 func (s *NewWizardScreen) hdWizard(ui *uilib.UI, title string, extra func(*ebiten.Image)) {
+	portraitRetorts(ui, func() *WizardCustom { return &s.CustomWizard })
 	ui.Draw = func(u *uilib.UI, dst *ebiten.Image) {
 		frame(dst, title)
 		wizardCard(dst, &s.CustomWizard)
@@ -132,8 +133,11 @@ func (s *NewWizardScreen) choosePortrait(index int) {
 
 func (s *NewWizardScreen) hdPicker(ui *uilib.UI, buttons []*uilib.UIElement, custom bool) {
 	title := "Select Wizard"
+	var preview *WizardCustom
 	if custom {
 		title = "Select Portrait"
+	} else {
+		portraitRetorts(ui, func() *WizardCustom { return preview })
 	}
 	ui.Draw = func(u *uilib.UI, dst *ebiten.Image) {
 		frame(dst, title)
@@ -146,8 +150,10 @@ func (s *NewWizardScreen) hdPicker(ui *uilib.UI, buttons []*uilib.UIElement, cus
 					w.Retorts = []data.Retort{opt.ExtraRetort}
 				}
 			}
-			wizardCard(dst, &w)
+			preview = &w
+			wizardCard(dst, preview)
 		} else {
+			preview = nil
 			wizardCard(dst, nil)
 		}
 		u.StandardDraw(dst)

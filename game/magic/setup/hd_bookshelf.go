@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"strconv"
-	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -132,49 +131,39 @@ func drawBookRow(dst *ebiten.Image, w *WizardCustom, school data.MagicType, row,
 // chosen volumes here even while previewing another arrangement on the right.
 func drawCollection(dst *ebiten.Image, w *WizardCustom) {
 	n := w.TotalBooks()
-	x := 58 - n*4
-	var counts []string
-	for _, b := range w.Books {
-		if b.Count <= 0 {
-			continue
-		}
-		counts = append(counts, fmt.Sprintf("%s %d", b.Magic, b.Count))
-		for i := range b.Count {
-			skin.SpellbookSpine(dst, image.Rect(x, 122, x+8, 142), b.Magic, i, 1)
-			x += 8
-		}
-	}
-	skin.LibraryShelf(dst, image.Rect(9, 142, 107, 155), 20, 1)
+	skin.WizardShelf(dst, image.Rect(9, 122, 107, 155), w.Books, 1)
 	label := fmt.Sprintf("%d books", n)
 	if n == 1 {
 		label = "1 book"
 	}
 	skin.Center(dst, label, image.Rect(30, 145, 86, 155), 7.8, skin.Gold, 1)
-	var lines []string
 	if n > 0 {
-		lines = append(lines, strings.Join(counts, "  ·  "))
-	}
-	if len(w.Retorts) > 0 {
-		line := ""
-		for _, ability := range w.Retorts {
-			name := ability.String()
-			if line != "" && skin.LabelWidth(line+"  ·  "+name, 6.8) > 96 {
-				lines = append(lines, line)
-				line = ""
-			}
-			if line != "" {
-				line += "  ·  "
-			}
-			line += name
+		end := 175
+		if len(w.Retorts) > 0 {
+			end = 164
 		}
-		lines = append(lines, line)
+		skin.Center(dst, skin.BookCounts(w.Books), image.Rect(9, 155, 107, end), 7.5, skin.Cream, 1)
+	} else if len(w.Retorts) == 0 {
+		skin.Center(dst, "Right-click a book for help", image.Rect(9, 155, 107, 165), 7.5, skin.Cream, 1)
 	}
-	if len(lines) == 0 {
-		lines = append(lines, "Right-click a book for help")
+}
+
+// Keep the preview's hover targets in sync with the currently displayed
+// wizard, including selection changes and scrolling through saved presets.
+func portraitRetorts(u *uilib.UI, current func() *WizardCustom) {
+	field := &uilib.UIElement{Rect: image.Rect(9, 155, 107, 177)}
+	labels := u.BindRetorts(field)
+	field.Draw = func(e *uilib.UIElement, dst *ebiten.Image) {
+		w := current()
+		if w == nil || len(w.Retorts) == 0 {
+			labels.Clear()
+			return
+		}
+		r := e.Rect
+		if w.TotalBooks() > 0 {
+			r.Min.Y = 164
+		}
+		labels.Draw(dst, w.Retorts, r, true, 1)
 	}
-	h := min(10, 21/len(lines))
-	for i, line := range lines {
-		y := 155 + h*i
-		skin.Center(dst, line, image.Rect(9, y, 107, y+h), min(7.5, float64(h)*.86), skin.Cream, 1)
-	}
+	u.AddElement(field)
 }

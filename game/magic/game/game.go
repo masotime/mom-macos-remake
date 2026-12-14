@@ -4863,6 +4863,11 @@ func (game *Game) doTreasurePopup(yield coroutine.YieldFunc, player *playerlib.P
     }
 
     game.HudUI.AddElement(element)
+    if scale.HD {
+        hints := treasureRetortHints(treasure, element.Layer)
+        game.HudUI.AddElements(hints)
+        defer game.HudUI.RemoveElements(hints)
+    }
 
     for !uiDone {
         game.Counter += 1

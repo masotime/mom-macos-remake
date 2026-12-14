@@ -1293,6 +1293,10 @@ func (screen *NewWizardScreen) MakeCustomWizardBooksUI(previousUI UIFunc) *uilib
         position++
         elements = append(elements, &uilib.UIElement{
             Rect: area,
+            Tooltip: func(*uilib.UIElement) (string, *font.Font) {
+                if !scale.HD { return "", nil }
+                return uilib.RetortHint(ability.Ability), nil
+            },
             LeftClick: func(this *uilib.UIElement){
                 if screen.CustomWizard.RetortEnabled(ability.Ability) {
                     screen.CustomWizard.ToggleRetort(ability.Ability, picksLeft())

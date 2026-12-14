@@ -234,6 +234,13 @@ func (p *presetPicker) page() (NewWizardScreenState, *uilib.UI) {
 	}
 	ui.AddElements(p.grid.elements(image.Rect(119, 24, 315, 175)))
 	ui.AddElements(p.detail.elements(image.Rect(5, 22, 113, 175)))
+	// Register after the full-width scroll target so hints get the pointer.
+	portraitRetorts(ui, func() *WizardCustom {
+		if p.tab == 0 && p.selected >= 0 && p.selected < len(p.entries) {
+			return &p.entries[p.selected].wizard
+		}
+		return nil
+	})
 	for i, tab := range presetTabs {
 		el := presetButton(tab.rect, "", func() { p.showTab(i) })
 		el.Draw = func(e *uilib.UIElement, dst *ebiten.Image) {
