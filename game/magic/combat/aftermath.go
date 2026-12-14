@@ -1,0 +1,141 @@
+package combat
+
+import (
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"slices"
+)
+
+// Removal alone also represents a successful recall. Send the lethal hit
+// before the removal so both peers and the campaign see a destroyed unit.
+func (m *CombatModel) erase(u *ArmyUnit) {
+	u.TakeDamage(200, DamageIrreversable)
+	m.RemoteDamage(u, DamageIrreversable, 200)
+	m.RemoveUnit(u)
+}
+
+func (u *ArmyUnit) RaiseFromDead() { u.revive(false) }
+
+func (u *ArmyUnit) revive(animate bool) {
+	u.Enchantments, u.Curses = nil, nil
+	u.WebHealth, u.extraHits, u.UndeadDamage, u.IrreversableDamage = 0, 0, 0, 0
+	for _, e := range u.Unit.GetUpkeepEnchantments() {
+		u.Unit.RemoveEnchantment(e)
+	}
+	damage := 0
+	if !animate {
+		if u.GetCount() == 1 {
+			damage = u.GetMaxHealth() / 2
+		} else {
+			damage = (u.GetCount() - u.GetCount()/2) * u.Unit.GetFullHitPoints()
+		}
+	}
+	u.Unit.AdjustHealth(u.GetDamage() - damage)
+	u.NormalDamage = damage
+	if u.Model != nil {
+		u.ResetTurnData(u.Model)
+		u.LastTurn = u.Model.CurrentTurn - 1
+	}
+}
+
+func (u *ArmyUnit) regenerate() {
+	u.Unit.AdjustHealth(u.GetDamage())
+	u.NormalDamage, u.UndeadDamage, u.IrreversableDamage = 0, 0, 0
+}
+
+// Tally the original slots once. A lethal hit followed by a revival or a
+// successful recall is not a casualty. Temporary control ends here.
+func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
+	won := m.FinishState.IsWinner(side)
+	alive = army.Reserved
+	for _, u := range army.deployed {
+		if u.Summoned {
+			u.Unit.AdjustHealth(-u.GetHealth())
+			lost++
+			continue
+		}
+		if u.HasCurse(data.UnitCurseCreatureBinding) || u.HasCurse(data.UnitCursePossession) {
+			if !won && u.Team != side {
+				u.TakeDamage(200, DamageIrreversable)
+			}
+			u.Team = side
+		}
+		if slices.Contains(army.RecalledUnits, u) {
+			continue
+		}
+		dead := u.GetHealth() <= 0
+		if dead && u.DeathReason() == DamageIrreversable {
+			m.Erased[u.Unit] = true
+		} else if won && (!dead || u.DeathReason() == DamageNormal) && u.HasAbility(data.AbilityRegeneration) {
+			u.regenerate()
+			if dead {
+				army.RegeneratedUnits = append(army.RegeneratedUnits, u)
+			}
+		}
+		if u.GetHealth() <= 0 || u.Team != side {
+			lost++
+		} else {
+			alive++
+		}
+	}
+	army.KilledUnits = slices.DeleteFunc(army.KilledUnits, func(u *ArmyUnit) bool { return u.GetHealth() > 0 || m.Erased[u.Unit] })
+	return
+}
+
+// Keep the original slot order even when kills occur in a different order.
+// A surviving Animate Dead target already fights for its new owner.
+func (m *CombatModel) raiseAfterBattle(winner, loser *Army, free int) {
+	for _, u := range loser.deployed {
+		if u.Summoned || u.GetHealth() <= 0 || !u.IsUndead() || m.GetArmy(u) != winner {
+			continue
+		}
+		if free > 0 {
+			m.Captured = append(m.Captured, u)
+			free--
+		} else {
+			u.Unit.AdjustHealth(-u.GetHealth())
+		}
+	}
+	mastery := winner.Player != nil && winner.Player.HasEnchantment(data.EnchantmentZombieMastery)
+	for _, army := range []*Army{m.AttackingArmy, m.DefendingArmy} {
+		for _, u := range army.deployed {
+			if free <= 0 {
+				return
+			}
+			if u.Summoned || u.GetHealth() > 0 || u.Unit.IsHero() || m.Erased[u.Unit] {
+				continue
+			}
+			switch {
+			case army == loser && u.DeathReason() == DamageUndead && u.GetRealm() != data.DeathMagic:
+				u.Unit.SetUndead()
+				u.regenerate()
+				m.UndeadUnits = append(m.UndeadUnits, u)
+				army.KilledUnits = slices.DeleteFunc(army.KilledUnits, func(k *ArmyUnit) bool { return u == k })
+			case mastery && u.DeathReason() == DamageNormal && u.GetRace() != data.RaceFantastic:
+				m.Zombies++
+			default:
+				continue
+			}
+			free--
+		}
+	}
+}
+
+func (m *CombatModel) FinishCombat(state CombatState) {
+	m.FinishState = state
+	m.Erased = make(map[units.StackUnit]bool)
+	a, la := m.survivors(m.AttackingArmy, TeamAttacker)
+	d, ld := m.survivors(m.DefendingArmy, TeamDefender)
+	m.DefeatedAttackers, m.DefeatedDefenders = la, ld
+	switch {
+	case state.IsWinner(TeamAttacker):
+		m.raiseAfterBattle(m.AttackingArmy, m.DefendingArmy, data.MaxUnitsInStack-a)
+	case state.IsWinner(TeamDefender):
+		m.raiseAfterBattle(m.DefendingArmy, m.AttackingArmy, data.MaxUnitsInStack-d)
+	}
+	m.DefendingArmy.Cleanup()
+	m.AttackingArmy.Cleanup()
+	for _, cleanup := range m.Cleanups {
+		cleanup()
+	}
+}

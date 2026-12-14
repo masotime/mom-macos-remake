@@ -1744,16 +1744,21 @@ func (player *Player) CreateUnit(unit units.StackUnit) units.StackUnit {
 }
 
 func (player *Player) AddUnit(unit units.StackUnit) units.StackUnit {
-    player.recordRecruitment(unit)
     stack := player.FindStack(unit.GetX(), unit.GetY(), unit.GetPlane())
     if stack == nil {
         stack = MakeUnitStack()
         player.Stacks = append(player.Stacks, stack)
     }
 
+    return player.AddUnitToStack(stack, unit)
+}
+
+// Several allied companies can occupy one tile during movement and combat.
+// Attach recruits to the company which earned them.
+func (player *Player) AddUnitToStack(stack *UnitStack, unit units.StackUnit) units.StackUnit {
+    player.recordRecruitment(unit)
     stack.AddUnit(unit)
     player.RefreshGarrison(unit.GetX(), unit.GetY(), unit.GetPlane())
-
     return unit
 }
 

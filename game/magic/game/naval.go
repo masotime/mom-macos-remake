@@ -32,6 +32,7 @@ func battleArmy(owner *player.Player, stack *player.UnitStack, landscape combat.
 		bound := island && u.IsLandWalker()
 		army.AddUnit(u).OnFloatingIsland = bound
 	}
+	army.Reserved = len(stack.Units()) - len(army.GetUnits())
 	return army
 }
 

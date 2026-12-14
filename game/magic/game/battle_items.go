@@ -7,6 +7,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 type battleItems struct {
@@ -15,8 +16,9 @@ type battleItems struct {
 	lost      int
 }
 
-func gatherItems(state combat.CombatState, strategic bool, attacker, defender *player.Player, attack, defense *player.UnitStack) battleItems {
+func gatherItems(m *combat.CombatModel, strategic bool, attacker, defender *player.Player, attack, defense *player.UnitStack) battleItems {
 	var b battleItems
+	state := m.FinishState
 	if !strategic {
 		if state.IsWinner(combat.TeamAttacker) {
 			b.recipient = attacker
@@ -41,6 +43,12 @@ func gatherItems(state combat.CombatState, strategic bool, attacker, defender *p
 				}
 				continue
 			}
+			if m.Erased[u] || h.IsUndead() {
+				h.SetStatus(hero.StatusUnavailable)
+			}
+			if h.HeroType == hero.HeroTorin {
+				h.SetStatus(hero.StatusAvailable)
+			}
 			for i, item := range h.Equipment {
 				if item == nil {
 					continue
@@ -49,7 +57,7 @@ func gatherItems(state combat.CombatState, strategic bool, attacker, defender *p
 				if p.IsHuman() && p != b.recipient {
 					b.lost++
 				}
-				if b.recipient != nil && len(b.pool) < 18 {
+				if !m.Erased[u] && b.recipient != nil && len(b.pool) < 18 {
 					b.pool = append(b.pool, item)
 				}
 			}
@@ -72,4 +80,36 @@ func (b battleItems) report() string {
 		return "1 artifact " + verb
 	}
 	return fmt.Sprintf("%d artifacts %s", count, verb)
+}
+
+// Recruits join this particular company before casualties are detached.
+// This keeps the stack registered even if its last survivor is a newly
+// animated enemy. The combat model has already reserved the living slots.
+func joinRaised(m *combat.CombatModel, winner, loser *player.Player, stack *player.UnitStack) []*combat.ArmyUnit {
+	if m.Zombies+len(m.UndeadUnits)+len(m.Captured) == 0 {
+		return nil
+	}
+	var raised []*combat.ArmyUnit
+	x, y, plane := stack.X(), stack.Y(), stack.Plane()
+	enlist := func(u units.StackUnit) {
+		u.SetX(x)
+		u.SetY(y)
+		u.SetPlane(plane)
+		u.SetBusy(units.BusyStatusNone)
+		winner.AddUnitToStack(stack, winner.UpdateUnit(u))
+		raised = append(raised, &combat.ArmyUnit{Unit: u})
+	}
+	for _, a := range m.Captured {
+		loser.RemoveUnit(a.Unit)
+		enlist(a.Unit)
+	}
+	for _, a := range m.UndeadUnits {
+		loser.RemoveUnit(a.Unit)
+		enlist(a.Unit)
+		a.Unit.AdjustHealth(a.Unit.GetDamage())
+	}
+	for range m.Zombies {
+		enlist(units.MakeOverworldUnitFromUnit(units.Zombie, x, y, plane, winner.GetBanner(), winner.MakeExperienceInfo(), winner.MakeUnitEnchantmentProvider()))
+	}
+	return raised
 }

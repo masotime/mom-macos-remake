@@ -4817,6 +4817,15 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     }
 
     // returns the fame that should be added to the winner and loser. the loser fame is negative
+    var raised []*combat.ArmyUnit
+    humanCompany := defenderStack.Units()
+    if attacker.IsHuman() { humanCompany = attackerStack.Units() }
+    if state.IsWinner(combat.TeamAttacker) {
+        raised = joinRaised(combatModel, attacker, defender, attackerStack)
+    } else if state.IsWinner(combat.TeamDefender) {
+        raised = joinRaised(combatModel, defender, attacker, defenderStack)
+    }
+
     if landscape == combat.CombatLandscapeWater {
         resolveFleet(attackerStack, state.IsWinner(combat.TeamDefender))
         resolveFleet(defenderStack, state.IsWinner(combat.TeamAttacker))
@@ -4835,7 +4844,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     attackerFame, defenderFame := 0, 0
     if !state.IsWinner(combat.TeamAttacker) { attackerFame = fallenHeroFame(attackerStack) }
     if !state.IsWinner(combat.TeamDefender) { defenderFame = fallenHeroFame(defenderStack) }
-    items := gatherItems(state, useStrategicCombat, attacker, defender, attackerStack, defenderStack)
+    items := gatherItems(combatModel, useStrategicCombat, attacker, defender, attackerStack, defenderStack)
     result := cityHeld
 
     if state == combat.CombatStateAttackerWin || state == combat.CombatStateDefenderFlee {
@@ -4847,33 +4856,10 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         }
         attackerFame += winner
         defenderFame += loser
-
-        for _, unit := range attackingArmy.GetUnits() {
-            if unit.Unit.GetHealth() > 0 {
-                attackerStack.AddUnit(unit.Unit)
-                // FIXME: its annoying to have to set all 3 of these fields. maybe consolidate them into just
-                // SetOwner(player)
-                unit.Unit.SetBanner(attacker.GetBanner())
-                unit.Unit.SetGlobalEnchantmentProvider(attacker.MakeUnitEnchantmentProvider())
-                unit.Unit.SetExperienceInfo(attacker.MakeExperienceInfo())
-                defender.RemoveUnit(unit.Unit)
-            }
-        }
-
     } else if state == combat.CombatStateDefenderWin || state == combat.CombatStateAttackerFlee {
         winner, loser := battleFame(defender, attacker, attackerStack, defeatedAttackers)
         defenderFame += winner
         attackerFame += loser
-
-        for _, unit := range defendingArmy.GetUnits() {
-            if unit.Unit.GetHealth() > 0 {
-                defenderStack.AddUnit(unit.Unit)
-                unit.Unit.SetBanner(defender.GetBanner())
-                unit.Unit.SetGlobalEnchantmentProvider(defender.MakeUnitEnchantmentProvider())
-                unit.Unit.SetExperienceInfo(defender.MakeExperienceInfo())
-                attacker.RemoveUnit(unit.Unit)
-            }
-        }
     }
 
     attacker.Fame = max(0, attacker.Fame + attackerFame)
@@ -4908,11 +4894,11 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         if scale.HD {
             // Count the player's starting company before the post-battle
             // removals. Temporary summons never enter the overworld stack.
-            stack, delta := defenderStack, defender.Fame - previousDefenderFame
+            delta := defender.Fame - previousDefenderFame
             if humanAttacker {
-                stack, delta = attackerStack, attacker.Fame - previousAttackerFame
+                delta = attacker.Fame - previousAttackerFame
             }
-            endScreen.ReportCompany(stack.Units(), delta, combatModel.UndeadUnits)
+            endScreen.ReportCompany(humanCompany, delta, raised)
             endScreen.Items = items.report()
         }
 
@@ -4964,49 +4950,9 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     killUnits(attacker, attackerStack)
     killUnits(defender, defenderStack)
 
-    var undeadUnits int
-
-    switch state {
-        case combat.CombatStateAttackerWin, combat.CombatStateDefenderFlee:
-            undeadUnits = len(combatModel.UndeadUnits)
-
-            for _, unit := range combatModel.UndeadUnits {
-                defender.RemoveUnit(unit.Unit)
-                if len(attackerStack.Units()) < data.MaxUnitsInStack {
-                    attacker.AddUnit(attacker.UpdateUnit(unit.Unit))
-                }
-            }
-
-            if attacker.HasEnchantment(data.EnchantmentZombieMastery) {
-                for _, unit := range append(slices.Clone(defendingArmy.KilledUnits), attackingArmy.KilledUnits...) {
-                    if unit.GetRace() != data.RaceFantastic && unit.GetRace() != data.RaceHero && len(attackerStack.Units()) < data.MaxUnitsInStack {
-                        attacker.AddUnit(units.MakeOverworldUnitFromUnit(units.Zombie, attackerStack.X(), attackerStack.Y(), attackerStack.Plane(), attacker.GetBanner(), attacker.MakeExperienceInfo(), attacker.MakeUnitEnchantmentProvider()))
-                    }
-                }
-            }
-
-        case combat.CombatStateDefenderWin, combat.CombatStateAttackerFlee:
-            undeadUnits = len(combatModel.UndeadUnits)
-
-            for _, unit := range combatModel.UndeadUnits {
-                attacker.RemoveUnit(unit.Unit)
-                if len(defenderStack.Units()) < data.MaxUnitsInStack {
-                    defender.AddUnit(defender.UpdateUnit(unit.Unit))
-                }
-            }
-
-            if defender.HasEnchantment(data.EnchantmentZombieMastery) {
-                for _, unit := range append(slices.Clone(defendingArmy.KilledUnits), attackingArmy.KilledUnits...) {
-                    if unit.GetRace() != data.RaceFantastic && unit.GetRace() != data.RaceHero && len(defenderStack.Units()) < data.MaxUnitsInStack {
-                        defender.AddUnit(units.MakeOverworldUnitFromUnit(units.Zombie, defenderStack.X(), defenderStack.Y(), defenderStack.Plane(), defender.GetBanner(), defender.MakeExperienceInfo(), defender.MakeUnitEnchantmentProvider()))
-                    }
-                }
-            }
-    }
-
-    // show the undead animation if there were undead units raised
+    undeadUnits := len(raised)
     if undeadUnits > 0 && useHuman && scale.HD {
-        game.raisedCompany(yield, combatModel.UndeadUnits)
+        game.raisedCompany(yield, raised)
     } else if undeadUnits > 0 && useHuman {
         undeadUI, undeadQuit := MakeUndeadUI(game.Cache, &game.ImageCache, true, undeadUnits)
         game.doRunUI(yield, undeadUI, undeadQuit)

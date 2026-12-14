@@ -666,16 +666,6 @@ func (unit *ArmyUnit) SetHeight(height int) {
     unit.Height = height
 }
 
-func (unit *ArmyUnit) RaiseFromDead() {
-    // make sure health is 0 first
-    unit.Unit.AdjustHealth(-unit.GetMaxHealth())
-    // then raise to 1/2
-    unit.Heal(unit.GetMaxHealth()/2)
-    unit.Enchantments = nil
-    unit.Curses = nil
-    unit.WebHealth = 0
-}
-
 func (unit *ArmyUnit) IsAsleep() bool {
     return unit.HasCurse(data.UnitCurseBlackSleep)
 }
@@ -1244,9 +1234,7 @@ func (unit *ArmyUnit) DeathReason() DamageType {
         return DamageIrreversable
     }
     if unit.UndeadDamage > 0 && unit.UndeadDamage >= unit.NormalDamage {
-        if !unit.Unit.IsHero() && unit.GetRealm() != data.DeathMagic && !unit.Summoned && !unit.HasAbility(data.AbilityMagicImmunity) {
-            return DamageUndead
-        }
+        return DamageUndead
     }
     return DamageNormal
 }
@@ -1478,6 +1466,8 @@ type Army struct {
     // when counter magic is cast, this field tracks how much 'counter magic' strength is available to dispel
     CounterMagic int
     units []*ArmyUnit
+    deployed []*ArmyUnit // Original slot order, unchanged by death, revival or control spells
+    Reserved int // Overland berths occupied by noncombatants
     KilledUnits []*ArmyUnit
     RegeneratedUnits []*ArmyUnit
     Auto bool
@@ -1556,6 +1546,7 @@ func (army *Army) AddUnit(unit units.StackUnit) *ArmyUnit {
     army.Cleanups = append(army.Cleanups, func(){
         unit.SetEnchantmentProvider(nil)
     })
+    army.deployed = append(army.deployed, armyUnit)
     army.AddArmyUnit(armyUnit)
     return armyUnit
 }
@@ -1692,7 +1683,7 @@ func (army *Army) RaiseDeadUnit(unit *ArmyUnit, x int, y int){
 
 func (army *Army) KillUnit(kill *ArmyUnit){
     // units that died due to irreversable damage are gone forever
-    if kill.DeathReason() != DamageIrreversable {
+    if !kill.Summoned && kill.DeathReason() != DamageIrreversable {
         army.KilledUnits = append(army.KilledUnits, kill)
     }
     army.RemoveUnit(kill)
@@ -1761,6 +1752,9 @@ type CombatModel struct {
 
     // units that became undead once combat ends
     UndeadUnits []*ArmyUnit
+    Captured []*ArmyUnit
+    Erased map[units.StackUnit]bool
+    Zombies int
 
     Events chan CombatEvent
 
@@ -2353,6 +2347,8 @@ func (model *CombatModel) addNewUnit(player ArmyPlayer, x int, y int, unit units
         model.AttackingArmy.units = append(model.AttackingArmy.units, &newUnit)
     }
 
+    army := model.GetArmy(&newUnit)
+    army.deployed = append(army.deployed, &newUnit)
     return &newUnit
 }
 
@@ -3127,72 +3123,6 @@ func (model *CombatModel) GetOtherArmy(unit *ArmyUnit) *Army {
     return model.DefendingArmy
 }
 
-func (model *CombatModel) FinishCombat(state CombatState) {
-    model.FinishState = state
-    // kill all units that are bound or possessed, or summoned units
-    // also regenerate units with the regeneration ability
-    killUnits := func(army *Army, team Team) {
-        wonBattle := state.IsWinner(team)
-
-        for _, unit := range army.units {
-            if wonBattle && unit.HasAbility(data.AbilityRegeneration) {
-                unit.Heal(unit.GetMaxHealth())
-            }
-
-            if unit.GetHealth() > 0 {
-                if unit.HasCurse(data.UnitCurseCreatureBinding) || unit.HasCurse(data.UnitCursePossession) || unit.Summoned {
-                    unit.TakeDamage(unit.GetHealth(), DamageNormal)
-                }
-            }
-        }
-
-        var regeneratedUnits []*ArmyUnit
-        var undeadUnits []*ArmyUnit
-
-        var stillKilledUnits []*ArmyUnit
-
-        for _, unit := range army.KilledUnits {
-            killed := true
-            if wonBattle && unit.HasAbility(data.AbilityRegeneration) {
-                unit.Heal(unit.GetMaxHealth())
-                regeneratedUnits = append(regeneratedUnits, unit)
-                killed = false
-            }
-
-            if !wonBattle {
-                // raise unit as an undead unit for the opposing team
-                if unit.DeathReason() == DamageUndead && unit.GetRace() != data.RaceHero {
-                    model.UndeadUnits = append(model.UndeadUnits, unit)
-                    killed = false
-                    undeadUnits = append(undeadUnits, unit)
-                }
-            }
-
-            if killed {
-                stillKilledUnits = append(stillKilledUnits, unit)
-            }
-        }
-
-        army.KilledUnits = stillKilledUnits
-        army.RegeneratedUnits = regeneratedUnits
-    }
-
-    killUnits(model.DefendingArmy, TeamDefender)
-    killUnits(model.AttackingArmy, TeamAttacker)
-
-    for _, unit := range model.UndeadUnits {
-        unit.Unit.SetUndead()
-        unit.Unit.AdjustHealth(unit.GetMaxHealth())
-    }
-
-    model.DefendingArmy.Cleanup()
-    model.AttackingArmy.Cleanup()
-
-    for _, cleanups := range model.Cleanups {
-        cleanups()
-    }
-}
-
 func (model *CombatModel) InsideMagicNode() bool {
     return model.Zone.GetMagic() != data.MagicNone
 }
@@ -3609,14 +3539,11 @@ func (model *CombatModel) doAnimateDeadUnit(army *Army, killedUnit *ArmyUnit, x 
     })
     army.AddArmyUnit(killedUnit)
     killedUnit.Unit.SetUndead()
-    killedUnit.Heal(killedUnit.GetMaxHealth())
     killedUnit.X = x
     killedUnit.Y = y
     killedUnit.Team = model.GetTeamForArmy(army)
     killedUnit.Model = model
-    killedUnit.Enchantments = nil
-    killedUnit.Curses = nil
-    killedUnit.WebHealth = 0
+    killedUnit.revive(true)
     model.setTileUnit(x, y, killedUnit)
 }
 
@@ -4177,7 +4104,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             }
         case "Animate Dead":
             // first filter possible candidates to revive
-            allKilledUnits := slices.DeleteFunc(slices.Clone(append(model.AttackingArmy.KilledUnits, model.DefendingArmy.KilledUnits...)), func (unit *ArmyUnit) bool {
+            allKilledUnits := slices.DeleteFunc(slices.Concat(model.AttackingArmy.KilledUnits, model.DefendingArmy.KilledUnits), func (unit *ArmyUnit) bool {
                 if unit.Unit.IsHero() {
                     return true
                 }
@@ -4186,11 +4113,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
                     return true
                 }
 
-                if unit.Summoned {
-                    return true
-                }
-
-                return false
+                return unit.Summoned || (model.GetArmy(unit) != army && unit.HasAbility(data.AbilityMagicImmunity))
             })
 
             // remove unit from the army's killed units list
@@ -5415,8 +5338,11 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
         case RemoteRemoveUnitType:
             event := event.(*RemoteRemoveUnitEvent)
             unit := model.GetUnitById(event.Id)
-
             if unit != nil {
+                if event.Recalled {
+                    army := model.GetArmy(unit)
+                    army.RecalledUnits = append(army.RecalledUnits, unit)
+                }
                 model.doRemoveUnit(unit)
             }
 
@@ -5498,6 +5424,7 @@ func (model *CombatModel) RemoteRemoveUnit(unit *ArmyUnit) error {
     if model.Remote != nil {
         event := RemoteRemoveUnitEvent{
             Type: RemoteRemoveUnitType,
+            Recalled: slices.Contains(model.GetArmy(unit).RecalledUnits, unit),
             Id: unit.Id,
         }
 
@@ -6786,7 +6713,7 @@ func (model *CombatModel) CreateWarpWoodProjectileEffect() func(*ArmyUnit) {
 func (model *CombatModel) CreateDisintegrateProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
         if GetResistanceFor(unit, data.ChaosMagic) - reduceResistance <= 9 {
-            model.RemoveUnit(unit)
+            model.erase(unit)
         }
     })
 }
@@ -6832,7 +6759,7 @@ func (model *CombatModel) CreateCracksCallProjectileEffect() func(*ArmyUnit) {
         }
 
         if chance(percent) {
-            model.RemoveUnit(unit)
+            model.erase(unit)
         }
     })
 }

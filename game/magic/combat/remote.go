@@ -364,6 +364,7 @@ func (remote *RemoteKillUnitEvent) GetType() RemoteType {
 }
 
 type RemoteRemoveUnitEvent struct {
+    Recalled bool `json:"recalled,omitempty"`
     Type RemoteType `json:"type"`
     Id uint64 `json:"id"`
 }
