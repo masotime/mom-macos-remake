@@ -94,7 +94,7 @@ func TestPaidSpellAwaitsAction(t *testing.T) {
 		t.Fatal("paid rival order fired before the human could respond", q.CastingSpell)
 	}
 	mana := p.Mana
-	ok, _ := attackWizard(p, q, "Spell Blast", nil)
+	ok, _ := g.attackWizard(p, q, "Spell Blast", nil)
 	g.DoNextTurn()
 	if !ok || p.Mana != mana-20 || q.CastingSpell.Valid() || q.HasEnchantment(data.EnchantmentAwareness) {
 		t.Fatal("paid spell couldn't be interrupted", p.Mana, mana)

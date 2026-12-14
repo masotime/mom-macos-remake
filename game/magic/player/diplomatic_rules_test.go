@@ -95,7 +95,7 @@ func TestDiplomaticReactions(t *testing.T) {
 	if r.VisibleRelation != -25 || back.VisibleRelation != -25 {
 		t.Error("war cap")
 	}
-	a.Subvert()
+	a.Subvert([]*Player{a, b})
 	if r.VisibleRelation != -50 || back.VisibleRelation != -50 {
 		t.Error("subversion must bypass modifiers")
 	}
@@ -144,5 +144,31 @@ func TestRealmSpecificReaction(t *testing.T) {
 	b.ReactToGlobal(a, data.EnchantmentTranquility, true, 40, 2)
 	if b.reaction(a).VisibleRelation != -4 {
 		t.Errorf("maintenance penalty %+v", b.reaction(a))
+	}
+}
+
+func TestSubversionUsesComputerContact(t *testing.T) {
+	target, rival := testDiplomats()
+	rival.AwarePlayer(target)
+	r := rival.PlayerRelations[target]
+	r.VisibleRelation, r.PeaceCounter = -86, 7
+	players := []*Player{target, rival}
+	if changes := target.Subvert(players); len(changes) != 0 || r.VisibleRelation != -100 || r.PeaceCounter != 0 || target.IsAwareOf(rival) {
+		t.Fatal("a rival's private contact was ignored or revealed", changes, r)
+	}
+	target.AwarePlayer(rival)
+	if target.PlayerRelations[rival].VisibleRelation != -100 {
+		t.Fatal("hidden relation was not mirrored")
+	}
+	target.PlayerRelations[rival].VisibleRelation = 60
+	r.VisibleRelation = 10
+	target.PlayerRelations[rival].PeaceCounter = 4
+	changes := target.Subvert(players)
+	if len(changes) != 1 || changes[0] != (SubvertedRelation{rival, 10, -15, true}) || r.VisibleRelation != -15 || target.PlayerRelations[rival].VisibleRelation != -15 || target.PlayerRelations[rival].PeaceCounter != 0 {
+		t.Fatal(changes)
+	}
+	delete(rival.PlayerRelations, target)
+	if len(target.Subvert(players)) != 0 || target.PlayerRelations[rival].VisibleRelation != -15 || rival.IsAwareOf(target) {
+		t.Fatal("used target's direction for contact")
 	}
 }

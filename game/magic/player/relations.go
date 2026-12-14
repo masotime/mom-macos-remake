@@ -212,18 +212,34 @@ func (p *Player) react(actor *Player, amount int, turn uint64, difficulty int, a
 	p.postponeHostility()
 }
 
-// Subversion targets the victim's relations with contacted computer wizards.
-// Unlike an ordinary offense this is a flat loss and ends their truces.
-func (p *Player) Subvert() {
-	for other, r := range p.PlayerRelations {
+type SubvertedRelation struct {
+	Wizard        *Player
+	Before, After int
+	TruceEnded    bool
+}
+
+// Apply_Subversion reads the AI wizard's contact flag and visible
+// score, then mirrors the result. Old campaigns can have one-way
+// contact. Updating the other side must not introduce the wizards.
+func (p *Player) Subvert(wizards []*Player) []SubvertedRelation {
+	var results []SubvertedRelation
+	for _, other := range wizards {
 		if other == p || other.IsHuman() || other.IsNeutral() || other.Defeated {
 			continue
 		}
-		back := other.reaction(p)
-		r.VisibleRelation = max(-100, r.VisibleRelation-25)
-		back.VisibleRelation = r.VisibleRelation
+		r, known := other.GetDiplomaticRelation(p)
+		if !known {
+			continue
+		}
+		back := p.reaction(other)
+		before, after := r.VisibleRelation, max(-100, r.VisibleRelation-25)
+		if p.IsAwareOf(other) {
+			results = append(results, SubvertedRelation{Wizard: other, Before: before, After: after, TruceEnded: r.PeaceCounter > 0 || back.PeaceCounter > 0})
+		}
+		r.VisibleRelation, back.VisibleRelation = after, after
 		r.PeaceCounter, back.PeaceCounter = 0, 0
 	}
+	return results
 }
 
 // Reactions to the spell being cast and to maintaining it are separate.

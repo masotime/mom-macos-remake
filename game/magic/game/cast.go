@@ -1859,7 +1859,7 @@ func (game *Game) doCastOnMap(yield coroutine.YieldFunc, tileX int, tileY int, a
 func (game *Game) doCastSpellBlast(player *playerlib.Player) {
     var wizSelectionUiGroup *uilib.UIElementGroup
     onTargetSelectCallback := func(targetPlayer *playerlib.Player) bool {
-        ok, _ := attackWizard(player, targetPlayer, "Spell Blast", dice.IntN)
+        ok, _ := game.attackWizard(player, targetPlayer, "Spell Blast", dice.IntN)
         return ok
     }
 

@@ -116,6 +116,10 @@ func hdWizardSelection(finish context.CancelFunc, cache *lbx.LbxCache, header st
 			}
 			if effect == 40 {
 				msg += fmt.Sprintf("   ·   %d MP available", caster.Mana)
+			} else if available && effect == 43 {
+				skin.Text(dst, "Lowers rivals’ opinions of the target", image.Rect(33, 163, 230, 174), 7.8, skin.Cream, a)
+				skin.Text(dst, "by up to 25 and ends their truces.", image.Rect(33, 174, 230, 185), 7.8, skin.Cream, a)
+				return
 			}
 			skin.Text(dst, msg, image.Rect(33, 164, 230, 184), 8, skin.Cream, a)
 		}

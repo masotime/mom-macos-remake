@@ -32,7 +32,7 @@ func TestRivalWizardAttacks(t *testing.T) {
 	human.PlayerRelations[other].PeaceCounter = 0
 	for _, tc := range []struct{ die, amount int }{{0, 10}, {19, 200}, {8, 90}, {13, 0}} {
 		before := human.Mana
-		ok, _ := attackWizard(other, human, "Drain Power", func(n int) int {
+		ok, _ := g.attackWizard(other, human, "Drain Power", func(n int) int {
 			if n != 20 {
 				t.Fatal(n)
 			}
@@ -52,7 +52,7 @@ func TestRivalWizardAttacks(t *testing.T) {
 }
 
 func TestBlastPricesAndReturn(t *testing.T) {
-	_, p, q, _ := conquestFixture()
+	g, p, q, _ := conquestFixture()
 	q.Wizard.Retorts = []data.Retort{data.RetortRunemaster}
 	q.OrderSpell(spellbook.Spell{Name: "Disjunction", CastCost: 100, OverrideCost: 140, SpellType: 20, Magic: data.ArcaneMagic, Eligibility: spellbook.EligibilityOverlandOnly})
 	q.CastingSpellProgress = 5
@@ -60,18 +60,18 @@ func TestBlastPricesAndReturn(t *testing.T) {
 		t.Fatal("original vs raw amount", q.CastingCost, q.SpellBlastPrice(false), q.SpellBlastPrice(true))
 	}
 	p.Mana = 39
-	if ok, _ := attackWizard(p, q, "Spell Blast", nil); ok || p.Mana != 39 || q.CastingSpell.Invalid() {
+	if ok, _ := g.attackWizard(p, q, "Spell Blast", nil); ok || p.Mana != 39 || q.CastingSpell.Invalid() {
 		t.Error("insufficient funds")
 	}
 	p.Mana = 40
-	if ok, _ := attackWizard(p, q, "Spell Blast", nil); !ok || p.Mana != 0 || q.CastingSpell.Valid() {
+	if ok, _ := g.attackWizard(p, q, "Spell Blast", nil); !ok || p.Mana != 0 || q.CastingSpell.Valid() {
 		t.Error("human blast")
 	}
 	p.OrderSpell(spellbook.Spell{Name: "Spell of Return", CastCost: 1000, Magic: data.ArcaneMagic, Eligibility: spellbook.EligibilityOverlandWhileBanished})
 	p.Banished = true
 	p.CastingSpellProgress = 125
 	q.Mana = 200
-	if ok, _ := attackWizard(q, p, "Spell Blast", nil); !ok || p.CastingSpell.Name != "Spell of Return" || p.CastingSpellProgress != 0 || q.Mana != 75 {
+	if ok, _ := g.attackWizard(q, p, "Spell Blast", nil); !ok || p.CastingSpell.Name != "Spell of Return" || p.CastingSpellProgress != 0 || q.Mana != 75 {
 		t.Fatal("Return should reset, not vanish")
 	}
 }
@@ -100,5 +100,25 @@ func TestEnchantmentRoundTrip(t *testing.T) {
 		if s.Name != "Chaos Channels" && s.GetUnitEnchantment() != e {
 			t.Errorf("%v maps to %v", s.Name, s.GetUnitEnchantment())
 		}
+	}
+}
+
+func TestSubversionReport(t *testing.T) {
+	g, p, q, _ := conquestFixture()
+	p.Wizard.Name = "Keeper"
+	q.Wizard.Name = "Nettle"
+	spell := spellbook.Spell{Name: "Subversion", Magic: data.DeathMagic}
+	q.AwarePlayer(p)
+	if ok, msg := g.strikeWizard(q, p, spell); !ok || msg != "Your known relations were unaffected." {
+		t.Fatal(ok, msg)
+	}
+	p.AwarePlayer(q)
+	r := q.PlayerRelations[p]
+	r.VisibleRelation, r.PeaceCounter = -92, 4
+	if ok, msg := g.strikeWizard(q, p, spell); !ok || msg != "Your diplomatic standing\nNettle   -92 to -100  ·  Truce ended" {
+		t.Fatal(ok, msg)
+	}
+	if ok, msg := g.strikeWizard(p, q, spell); !ok || msg != "Subversion cast on Nettle." || p.PlayerRelations[q].VisibleRelation != -100 {
+		t.Fatal(ok, msg)
 	}
 }
