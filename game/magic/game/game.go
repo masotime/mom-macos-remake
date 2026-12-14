@@ -7697,7 +7697,7 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
         // every unit gains 1 experience at each turn
         unitExperience := game.GetExperienceBonus(stack)
         for _, unit := range stack.Units() {
-            switch unit.GetRace() {
+            switch unit.GetRawUnit().Race {
                 case data.RaceHero: game.AddExperience(player, unit, 1)
                 case data.RaceFantastic: // nothing
                 default:

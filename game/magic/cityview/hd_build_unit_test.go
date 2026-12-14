@@ -25,6 +25,7 @@ type recruitTown struct {
 }
 
 func (recruitTown) GetCatchmentArea(int, int) map[image.Point]maplib.FullTile { return nil }
+func (recruitTown) HasAlchemy() bool                                          { return false }
 func (recruitTown) GetBanner() data.BannerType                                { return data.BannerBlue }
 
 func TestRecruitDetailTargets(t *testing.T) {
@@ -141,7 +142,7 @@ func TestRecruitAbilityHelp(t *testing.T) {
 
 func TestPreviewRecruitBonuses(t *testing.T) {
 	c := &city.City{ReignProvider: recruitTown{}, CatchmentProvider: recruitTown{}, Buildings: set.NewSet[building.Building](), Enchantments: set.NewSet[city.Enchantment]()}
-	for i, want := range []int{0, 20, 61, 120} {
+	for i, want := range []int{0, 20, 60, 120} {
 		switch i {
 		case 1:
 			c.Buildings.Insert(building.BuildingFightersGuild)

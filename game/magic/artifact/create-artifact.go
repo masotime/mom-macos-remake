@@ -307,17 +307,21 @@ func calculateCost(artifact *Artifact, costs map[Power]int) int {
         if power.Type == PowerTypeSpellCharges {
             spellCost += power.Amount * power.Spell.Cost(false) * 20
         } else {
-            powerCost += costs[power]
+            value := costs[power]
+            // Jewelry doubles numeric attributes, not special abilities.
+            if artifact.Type == ArtifactTypeMisc && power.Type >= PowerTypeAttack && power.Type <= PowerTypeResistance {
+                value *= 2
+            }
+            powerCost += value
         }
     }
 
-    // jewelry costs are 2x
-    if artifact.Type == ArtifactTypeMisc {
-        powerCost *= 2
-    }
+    return base + powerCost + spellCost
+}
 
-    cost := base + powerCost + spellCost
-    return cost
+// SalvageMana uses the item's face value even when casting was discounted.
+func (item *Artifact) SalvageMana() int {
+    return item.Cost / 2
 }
 
 func makePowersFull(ui *uilib.UI, cache *lbx.LbxCache, imageCache *util.ImageCache, fonts ArtifactFonts, picLow int, picHigh int, powerGroups [][]Power, costs map[Power]int, artifact *Artifact, customName *string, selectCount *int) []*uilib.UIElement {

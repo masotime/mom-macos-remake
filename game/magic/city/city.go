@@ -91,6 +91,7 @@ type CityServicesProvider interface {
 }
 
 type ReignProvider interface {
+    HasAlchemy() bool
     HasDivinePower() bool
     HasInfernalPower() bool
     HasLifeBooks() bool
@@ -1532,7 +1533,7 @@ func (city *City) GrowOutpost() CityEvent {
 func (city *City) StartingExperience() int {
     switch {
         case city.HasEnchantment(data.CityEnchantmentAltarOfBattle): return 120
-        case city.Buildings.Contains(buildinglib.BuildingWarCollege): return 61
+        case city.Buildings.Contains(buildinglib.BuildingWarCollege): return 60
         case city.Buildings.Contains(buildinglib.BuildingFightersGuild): return 20
     }
     return 0
@@ -1568,6 +1569,9 @@ func (city *City) GetWeaponBonus() data.WeaponBonus {
         }
     }
 
+    if city.ReignProvider.HasAlchemy() {
+        return data.WeaponMagic
+    }
     return data.WeaponNone
 }
 

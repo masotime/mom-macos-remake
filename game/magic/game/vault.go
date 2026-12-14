@@ -212,10 +212,7 @@ func (game *Game) showVaultScreen(createdArtifact *artifact.Artifact, player *pl
 
                     group := uilib.MakeGroup()
 
-                    gainedMana := selectedItem.Item.Cost
-                    if !player.Wizard.RetortEnabled(data.RetortArtificer) {
-                        gainedMana /= 2
-                    }
+                    gainedMana := selectedItem.Item.SalvageMana()
 
                     yes := func(){
                         player.Mana += gainedMana

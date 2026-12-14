@@ -389,17 +389,16 @@ func (unit *OverworldUnit) IsSwimmer() bool {
 }
 
 func (unit *OverworldUnit) AddExperience(amount int) {
-    if unit.GetRace() == data.RaceFantastic {
+    if unit.Unit.Race == data.RaceFantastic || unit.IsUndead() {
         return
     }
 
     unit.Experience += amount
 
-    // normal units max out at 120 experience
-    if unit.GetRace() != data.RaceHero {
-        if unit.Experience > 120 {
-            unit.Experience = 120
-        }
+    if unit.Unit.Race == data.RaceHero {
+        unit.Experience = min(1000, unit.Experience)
+    } else {
+        unit.Experience = min(120, unit.Experience)
     }
 
     if unit.Experience >= 120 && unit.HasEnchantment(data.UnitEnchantmentHeroism) {
@@ -736,14 +735,14 @@ func (unit *OverworldUnit) GetExperienceLevel() NormalExperienceLevel {
         return ExperienceRecruit
     }
 
-    // FIXME: verify if undead units can be affected by heroism, warlord and crusade
+    // Reanimated regulars retain training and Warlord, but are outside Crusade.
     experience := unit.Experience
     if unit.HasEnchantment(data.UnitEnchantmentHeroism) {
         experience = 120
     }
 
     if unit.ExperienceInfo != nil {
-        return GetNormalExperienceLevel(experience, unit.ExperienceInfo.HasWarlord(), unit.ExperienceInfo.Crusade())
+        return GetNormalExperienceLevel(experience, unit.ExperienceInfo.HasWarlord(), !unit.IsUndead() && unit.ExperienceInfo.Crusade())
     }
 
     return ExperienceRecruit

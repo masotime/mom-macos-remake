@@ -770,14 +770,15 @@ func (player *Player) AddHero(hero *herolib.Hero, x int, y int, plane data.Plane
         if player.Heroes[i] == nil {
             player.Heroes[i] = hero
 
-            // keep the current level of the hero when creating a new overworld unit (which stores the experience)
-            level := hero.GetHeroExperienceLevel()
+            // Preserve earned experience. Warlord and Crusade shift the rank,
+            // so converting the old rank to the new owner's thresholds loses XP.
+            experience := hero.GetExperience()
             experienceInfo := player.MakeExperienceInfo()
 
             hero.OverworldUnit = units.MakeOverworldUnitFromUnit(hero.GetRawUnit(), x, y, plane, player.Wizard.Banner, experienceInfo, player.MakeUnitEnchantmentProvider())
             hero.SetParent(hero)
+            hero.OverworldUnit.AddExperience(experience)
             hero.AdjustHealth(hero.GetMaxHealth())
-            hero.AddExperience(level.ExperienceRequired(experienceInfo.HasWarlord(), experienceInfo.Crusade()))
 
             player.AddUnit(hero)
 
@@ -1702,6 +1703,10 @@ func (player *Player) AddUnit(unit units.StackUnit) units.StackUnit {
     player.RefreshGarrison(unit.GetX(), unit.GetY(), unit.GetPlane())
 
     return unit
+}
+
+func (player *Player) HasAlchemy() bool {
+    return player.Wizard.RetortEnabled(data.RetortAlchemy)
 }
 
 func (player *Player) HasDivinePower() bool {

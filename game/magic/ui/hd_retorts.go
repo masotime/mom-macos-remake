@@ -15,7 +15,7 @@ func RetortHint(r data.Retort) string {
 	var effect string
 	switch r {
 	case data.RetortAlchemy:
-		effect = "Exchange gold and mana at a rate of 1 for 1."
+		effect = "Exchange gold and mana at a rate of 1 for 1. Starting troops and new city recruits get at least magic weapons."
 	case data.RetortWarlord:
 		effect = "Normal units and heroes fight one experience level higher. New recruits start as Regulars."
 	case data.RetortChanneler:
@@ -23,7 +23,7 @@ func RetortHint(r data.Retort) string {
 	case data.RetortArchmage:
 		effect = "Gain 10 casting skill and 50% more from power invested in skill. Your spells are harder to dispel."
 	case data.RetortArtificer:
-		effect = "Enchant Item and Create Artifact cost 50% less to cast. Salvaged items return their full cost in mana."
+		effect = "Start with Enchant Item and Create Artifact. Cast both at half cost. Salvage still returns half the item’s full value."
 	case data.RetortConjurer:
 		effect = "Summoning spells cost 25% less and gain 25% more research. Save 1 mana per 4 upkeep on each creature."
 	case data.RetortSageMaster:

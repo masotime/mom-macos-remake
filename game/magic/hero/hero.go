@@ -909,7 +909,7 @@ func (hero *Hero) GetHeroExperienceLevel() units.HeroExperienceLevel {
     }
 
     if hero.OverworldUnit.ExperienceInfo != nil {
-        return units.GetHeroExperienceLevel(experience, hero.OverworldUnit.ExperienceInfo.HasWarlord(), hero.OverworldUnit.ExperienceInfo.Crusade())
+        return units.GetHeroExperienceLevel(experience, hero.OverworldUnit.ExperienceInfo.HasWarlord(), !hero.IsUndead() && hero.OverworldUnit.ExperienceInfo.Crusade())
     }
 
     return units.ExperienceHero

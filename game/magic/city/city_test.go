@@ -92,6 +92,10 @@ type NoReign struct {
     GlobalEnchantments *set.Set[data.Enchantment]
 }
 
+func (reign *NoReign) HasAlchemy() bool {
+    return false
+}
+
 func (reign *NoReign) HasDivinePower() bool {
     return false
 }
