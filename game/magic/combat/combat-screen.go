@@ -1914,7 +1914,7 @@ func (combat *CombatScreen) createUnitToUnitProjectile(attacker *ArmyUnit, targe
     return projectile
 }
 
-func (combat *CombatScreen) CreateRangeAttack(attacker *ArmyUnit, defender RangeTarget){
+func (combat *CombatScreen) CreateRangeAttack(attacker *ArmyUnit, defender RangeTarget, firstVolley bool){
     index := attacker.Unit.GetCombatRangeIndex(attacker.Facing)
     images, err := combat.ImageCache.GetImages("cmbmagic.lbx", index)
     if err != nil {
@@ -1935,7 +1935,7 @@ func (combat *CombatScreen) CreateRangeAttack(attacker *ArmyUnit, defender Range
 
     switch target := defender.(type) {
         case *ArmyUnit:
-            effect := combat.Model.CreateRangeAttackEffect(attacker, combat)
+            effect := combat.Model.CreateRangeAttackEffect(attacker, combat, firstVolley)
 
             for _, offset := range unitview.CombatPoints(attacker.Figures()) {
                 combat.Model.Projectiles = append(combat.Model.Projectiles, combat.createUnitToUnitProjectile(attacker, target, offset, animation, explode, effect))
@@ -3106,20 +3106,22 @@ func (combat *CombatScreen) Update(yield coroutine.YieldFunc) CombatState {
 
         who := combat.Model.GetUnit(combat.MouseTileX, combat.MouseTileY)
         if who == nil {
-            if combat.Model.CanMoveTo(attacker, combat.MouseTileX, combat.MouseTileY, combat.ExtraControl) && !combat.Model.ContainsMagicVortex(combat.MouseTileX, combat.MouseTileY) {
-                combat.MouseState = CombatMoveOk
-            } else if attacker.GetRangedAttacks() > 0 && attacker.CanDestroyWallsRangedAttack() && combat.Model.ContainsWall(combat.MouseTileX, combat.MouseTileY) {
-                combat.MouseState = CombatRangeAttackOk
-            } else if attacker.GetMeleeAttackPower() > 0 && combat.Model.ContainsWall(combat.MouseTileX, combat.MouseTileY) && computeTileDistance(attacker.X, attacker.Y, combat.MouseTileX, combat.MouseTileY) == 1 && attacker.HasAbility(data.AbilityWallCrusher) {
+            switch combat.Model.wallAttack(attacker, combat.MouseTileX, combat.MouseTileY) {
+            case adjacentBreach:
                 combat.MouseState = CombatMeleeAttackOk
-            } else {
+            case distantBreach:
+                combat.MouseState = CombatRangeAttackOk
+            default:
                 combat.MouseState = CombatNotOk
+                if combat.Model.CanMoveTo(attacker, combat.MouseTileX, combat.MouseTileY, combat.ExtraControl) && !combat.Model.ContainsMagicVortex(combat.MouseTileX, combat.MouseTileY) {
+                    combat.MouseState = CombatMoveOk
+                }
             }
         } else {
             newState := CombatNotOk
 
             // prioritize range attack over melee
-            if combat.Model.canRangeAttack(attacker, who) && combat.Model.withinArrowRange(attacker, who) {
+            if combat.Model.canRangeAttack(attacker, who) {
                 newState = CombatRangeAttackOk
             } else if combat.Model.canMeleeAttack(attacker, who, true) && combat.Model.withinMeleeRange(attacker, who) {
                 newState = CombatMeleeAttackOk

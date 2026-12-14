@@ -241,7 +241,7 @@ game/magic/combat/hd_siege.go	CombatScreen.drawParapet	3	HD art 1 / composition 
 game/magic/combat/hd_siege.go	drawBastion	1	composition 1	d3812a1af3c9b1c11a076271
 game/magic/combat/hd_siege.go	drawMasonry	1	native 1	2f82ef5aabdbb791bdb3dcc4
 game/magic/combat/hd_siege.go	init	3	HD art 1 / native 2	8893ab6d56f78bb5be2b84f3
-game/magic/combat/hd_site.go	CombatScreen.groundHint	3	HD art 3	9e453a9f3d924adc4f583e86
+game/magic/combat/hd_site.go	CombatScreen.groundHint	6	HD art 6	c344f6927293c85271ac65f1
 game/magic/combat/hd_site.go	drawSite	4	native 1 / vector 3	94588eccde4cc97f750b91db
 game/magic/combat/hd_site.go	groundKey.texture	1	native 1	2c30a553d3fe1c4bf02ccfae
 game/magic/combat/hd_spellfx.go	CombatScreen.curseFrames	1	timing 1	59234b799835cb53cab3dae3

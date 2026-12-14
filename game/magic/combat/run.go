@@ -485,10 +485,10 @@ type ProxyActions struct {
     Model *CombatModel
 }
 
-func (actions *ProxyActions) CreateRangeAttack(attacker *ArmyUnit, defender RangeTarget) {
+func (actions *ProxyActions) CreateRangeAttack(attacker *ArmyUnit, defender RangeTarget, firstVolley bool) {
     switch target := defender.(type) {
         case *ArmyUnit:
-            effect := actions.Model.CreateRangeAttackEffect(attacker, &FakeDamageIndicators{})
+            effect := actions.Model.CreateRangeAttackEffect(attacker, &FakeDamageIndicators{}, firstVolley)
             for range unitview.CombatPoints(attacker.Figures()) {
                 effect(target)
             }

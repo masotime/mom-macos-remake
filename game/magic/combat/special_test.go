@@ -99,7 +99,7 @@ func TestVolleyOneTouchPerFigure(t *testing.T) {
 	victim.HitPoints = 80
 	m := strategicFixture(true, troop, victim)
 	a, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
-	effect := m.CreateRangeAttackEffect(a, &FakeDamageIndicators{})
+	effect := m.CreateRangeAttackEffect(a, &FakeDamageIndicators{}, true)
 	effect(d)
 	n := d.GetDamage()
 	for i := 1; i < a.Figures(); i++ {
@@ -112,7 +112,7 @@ func TestVolleyOneTouchPerFigure(t *testing.T) {
 
 type volleyCounter int
 
-func (v *volleyCounter) CreateRangeAttack(a *ArmyUnit, d RangeTarget) { *v++ }
+func (v *volleyCounter) CreateRangeAttack(a *ArmyUnit, d RangeTarget, firstVolley bool) { *v++ }
 
 func TestHasteAmmunition(t *testing.T) {
 	m := strategicFixture(true, units.Warlocks, units.HighMenSpearmen)

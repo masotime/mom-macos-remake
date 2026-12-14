@@ -5,7 +5,6 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
-	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
@@ -20,8 +19,39 @@ func (m *CombatModel) spendMelee(u *ArmyUnit) {
 	m.RemoteUnitMovesLeft(u, u.MovesLeft)
 }
 
-func (m *CombatModel) crush(a *ArmyUnit, x, y, odds int) {
-	if a.Team == TeamAttacker && a.HasAbility(data.AbilityWallCrusher) && m.ContainsWall(x, y) && dice.IntN(odds) == 0 && m.DestroyWall(x, y) {
+// A crusher makes one percentile check for the square, even if an
+// occupant absorbs every hit or Haste grants a second volley. Distance
+// sets the threshold regardless of how the occupant was attacked.
+const (
+	distantBreach  = 25
+	adjacentBreach = 50
+)
+
+func (m *CombatModel) breachThreshold(a *ArmyUnit, x, y int) int {
+	if a.Team != TeamAttacker || !m.ContainsWall(x, y) || !a.HasAbility(data.AbilityWallCrusher) {
+		return 0
+	}
+	if max(abs(a.X-x), abs(a.Y-y)) > 1 {
+		return distantBreach
+	}
+	return adjacentBreach
+}
+
+// Empty wall squares are their own targets. A nearby strike is always
+// melee and preserves ammunition. Occupants take priority over the wall.
+func (m *CombatModel) wallAttack(a *ArmyUnit, x, y int) int {
+	threshold := m.breachThreshold(a, x, y)
+	if threshold == 0 || m.GetUnit(x, y) != nil || a.IsAsleep() || a.MovesLeft.LessThanEqual(fraction.Zero()) {
+		return 0
+	}
+	if threshold == distantBreach && (!a.CanRangeAttack() || a.GetRangedAttackPower() <= 0) {
+		return 0
+	}
+	return threshold
+}
+
+func (m *CombatModel) crush(a *ArmyUnit, x, y int) {
+	if threshold := m.breachThreshold(a, x, y); threshold > 0 && chance(threshold) && m.DestroyWall(x, y) {
 		m.RemoteDestroyWall(x, y)
 		a.Paths = make(map[image.Point]pathfinding.Path)
 	}
@@ -29,7 +59,7 @@ func (m *CombatModel) crush(a *ArmyUnit, x, y, odds int) {
 
 func (m *CombatModel) meleeAttackWall(a *ArmyUnit, x, y int) {
 	m.spendMelee(a)
-	m.crush(a, x, y, 2)
+	m.crush(a, x, y)
 }
 
 func strikes(u *ArmyUnit) int {
@@ -117,7 +147,7 @@ func (m *CombatModel) meleeAttack(a, d *ArmyUnit) (int, int) {
 		toDefender.melee(a, d, n, remaining, false)
 	}
 	d.Attacked++
-	m.crush(a, d.X, d.Y, 2)
+	m.crush(a, d.X, d.Y)
 	inflicted := toDefender.commit(m, d)
 	returned := toAttacker.commit(m, a)
 	m.defeated(d)

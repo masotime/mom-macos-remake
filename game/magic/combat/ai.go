@@ -170,7 +170,7 @@ func (m *CombatModel) chooseOpponent(u *ArmyUnit, other *Army, shoot, cautious b
 			continue
 		}
 		if shoot {
-			if d.IsInvisible() || !m.withinArrowRange(u, d) || !m.canRangeAttack(u, d) {
+			if d.IsInvisible() || !m.canRangeAttack(u, d) {
 				continue
 			}
 		} else {
@@ -272,25 +272,47 @@ func doAIMovementPathfinding(m *CombatModel, actions AIUnitActionsInterface, u *
 	if d == nil && u.Unit.IsHero() && m.aiImmobile >= 0 {
 		d = m.chooseOpponent(u, other, false, false)
 	}
+	engage := func(target *ArmyUnit) bool {
+		if m.withinMeleeRange(u, target) && m.canMeleeAttack(u, target, true) {
+			m.acted(u)
+			m.RemoteMeleeAttack(u, target)
+			actions.MeleeAttack(u, target)
+			return true
+		}
+		if u.IsIslandBound() {
+			return false
+		}
+		if u.CanTeleport() {
+			return m.blinkToward(actions, u, target)
+		}
+		return m.approach(u, actions, func(p image.Point) bool {
+			return distanceTo(p.X, p.Y, target) == 1 && m.canStrikeFrom(u, p.X, p.Y, target)
+		})
+	}
 	if d != nil {
 		u.previousTarget = d
-		if m.withinMeleeRange(u, d) && m.canMeleeAttack(u, d, true) {
-			m.acted(u)
-			m.RemoteMeleeAttack(u, d)
-			actions.MeleeAttack(u, d)
+		if engage(d) {
 			return true
 		}
 	}
-	if u.IsIslandBound() {
+	if u.IsIslandBound() || u.CanTeleport() {
 		return false
 	}
-	if u.CanTeleport() {
-		return d != nil && m.blinkToward(actions, u, d)
-	}
-	if d != nil && m.approach(u, actions, func(p image.Point) bool {
-		return distanceTo(p.X, p.Y, d) == 1 && m.canStrikeFrom(u, p.X, p.Y, d)
-	}) {
-		return true
+	// A preferred target behind a closed gate can have no legal
+	// approach. Finish the classic controller's unreachable gatekeeper
+	// branch without identifying hidden defenders or bypassing the wall.
+	if d != nil && u.Team == TeamAttacker && other == m.DefendingArmy &&
+		!u.CanTraverseWall() && !m.InsideCityWall(u.X, u.Y) && m.InsideCityWall(d.X, d.Y) {
+		x, y := m.GetCityGateCoordinates()
+		if m.IsCityWallGate(x, y) {
+			guard := m.GetUnit(x, y)
+			if guard != nil && guard != d && guard.Team == TeamDefender &&
+				m.AttackingArmy.sees(guard) && m.canMeleeAttack(u, guard, false) &&
+				(!u.Unit.IsHero() || m.aiImmobile >= 0 || !heroAtRisk(u, guard)) && engage(guard) {
+				u.previousTarget = guard
+				return true
+			}
+		}
 	}
 	if u.Team == TeamDefender && m.InsideCityWall(u.X, u.Y) {
 		x, y := m.GetCityGateCoordinates()

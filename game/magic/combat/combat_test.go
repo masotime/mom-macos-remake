@@ -1422,7 +1422,7 @@ func TestRemoteRangeDamage(test *testing.T) {
     attackingUnit := attackingArmy.AddUnit(&OverrideToHitMelee{attacker})
 
     model := MakeCombatModel(allSpells, defendingArmy, attackingArmy, CombatLandscapeGrass, data.PlaneArcanus, ZoneType{}, data.MagicNone, 0, 0, make(chan CombatEvent, 10), remote)
-    effect := model.CreateRangeAttackEffect(attackingUnit, &FakeDamageIndicator{})
+    effect := model.CreateRangeAttackEffect(attackingUnit, &FakeDamageIndicator{}, true)
     // The full volley can remove the target before the peer reads the damage.
     targetID := defendingArmy.units[0].Id
 

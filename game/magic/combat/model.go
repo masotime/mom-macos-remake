@@ -621,13 +621,6 @@ func (unit *ArmyUnit) GetY() int {
     return unit.Y
 }
 
-// true if this unit can destroy walls with a ranged attack
-func (unit *ArmyUnit) CanDestroyWallsRangedAttack() bool {
-    attackType := unit.GetRangedAttackDamageType()
-
-    return (attackType == units.DamageRangedPhysical || attackType == units.DamageRangedBoulder) && unit.HasAbility(data.AbilityWallCrusher)
-}
-
 func (unit *ArmyUnit) CanTeleport() bool {
     return unit.HasAbility(data.AbilityTeleporting) || unit.HasAbility(data.AbilityMerging)
 }
@@ -1968,18 +1961,6 @@ func (model *CombatModel) withinMeleeRange(attacker *ArmyUnit, defender *ArmyUni
     return xDiff <= 1 && yDiff <= 1
 }
 
-func (model *CombatModel) withinArrowRange(attacker *ArmyUnit, defender *ArmyUnit) bool {
-    /*
-    xDiff := math.Abs(float64(attacker.X - defender.X))
-    yDiff := math.Abs(float64(attacker.Y - defender.Y))
-
-    return xDiff <= 1 && yDiff <= 1
-    */
-    // FIXME: what is the actual range distance?
-    return true
-}
-
-
 func computeMoves(x1 int, y1 int, x2 int, y2 int) fraction.Fraction {
     movesNeeded := fraction.Fraction{}
 
@@ -2706,6 +2687,17 @@ func (model *CombatModel) canRangeAttack(attacker *ArmyUnit, defender *ArmyUnit)
 
     if attacker.Team == defender.Team && attacker.ConfusionAction != ConfusionActionEnemyControl {
         return false
+    }
+
+    // At close quarters use melee against the matching immunity or
+    // when a shot is worth at most half the melee strength.
+    if model.withinMeleeRange(attacker, defender) && model.canMeleeAttack(attacker, defender, true) {
+        kind := attacker.GetRangedAttackDamageType()
+        if attacker.GetRangedAttackPower() <= attacker.GetMeleeAttackPower()/2 ||
+            (kind == units.DamageRangedPhysical && defender.HasAbility(data.AbilityMissileImmunity)) ||
+            (kind == units.DamageRangedMagical && defender.HasAbility(data.AbilityMagicImmunity)) {
+            return false
+        }
     }
 
     if defender.IsInvisible() && !attacker.HasAbility(data.AbilityIllusionsImmunity) {
@@ -4375,40 +4367,35 @@ func (model *CombatModel) Update(spellSystem SpellSystem, actions CombatActionsI
     // dont allow clicks into the hud area
     // also don't allow clicks into the game if the ui is showing some overlay
     if actionSelect {
-        if model.TileIsEmpty(actionTileX, actionTileY) && model.CanMoveTo(model.SelectedUnit, actionTileX, actionTileY, actions.ExtraControl()) {
-            if model.SelectedUnit.CanTeleport() {
-                model.RemoteTeleport(model.SelectedUnit, actionTileX, actionTileY)
-                actions.Teleport(model.SelectedUnit, actionTileX, actionTileY, model.SelectedUnit.HasAbility(data.AbilityMerging))
-            } else {
-                path, _ := model.FindPath(model.SelectedUnit, actionTileX, actionTileY, actions.ExtraControl())
-                path = path[1:]
-                model.RemoteMove(model.SelectedUnit, path)
-                actions.MoveUnit(model.SelectedUnit, path)
+        attacker := model.SelectedUnit
+        switch model.wallAttack(attacker, actionTileX, actionTileY) {
+        case adjacentBreach:
+            model.RemoteMeleeAttackWall(attacker, actionTileX, actionTileY)
+            actions.MeleeAttackWall(attacker, actionTileX, actionTileY)
+        case distantBreach:
+            model.RemoteRangeAttackWall(attacker, actionTileX, actionTileY)
+            actions.RangeAttack(attacker, &WallTarget{X: actionTileX, Y: actionTileY})
+        case 0:
+            if model.TileIsEmpty(actionTileX, actionTileY) && model.CanMoveTo(attacker, actionTileX, actionTileY, actions.ExtraControl()) {
+                if attacker.CanTeleport() {
+                    model.RemoteTeleport(attacker, actionTileX, actionTileY)
+                    actions.Teleport(attacker, actionTileX, actionTileY, attacker.HasAbility(data.AbilityMerging))
+                } else {
+                    path, _ := model.FindPath(attacker, actionTileX, actionTileY, actions.ExtraControl())
+                    model.RemoteMove(attacker, path[1:])
+                    actions.MoveUnit(attacker, path[1:])
+                }
+            } else if defender := model.GetUnit(actionTileX, actionTileY); defender != nil {
+                if model.canRangeAttack(attacker, defender) {
+                    model.RemoteRangeAttack(attacker, defender)
+                    actions.RangeAttack(attacker, defender)
+                } else if model.withinMeleeRange(attacker, defender) && model.canMeleeAttack(attacker, defender, true) {
+                    model.RemoteMeleeAttack(attacker, defender)
+                    actions.MeleeAttack(attacker, defender)
+                    attacker.Paths = make(map[image.Point]pathfinding.Path)
+                }
             }
-        } else {
-
-           defender := model.GetUnit(actionTileX, actionTileY)
-           attacker := model.SelectedUnit
-
-           if defender != nil {
-               // try a ranged attack first
-               if model.withinArrowRange(attacker, defender) && model.canRangeAttack(attacker, defender) {
-                   model.RemoteRangeAttack(attacker, defender)
-                   actions.RangeAttack(attacker, defender)
-               // then fall back to melee
-               } else if model.withinMeleeRange(attacker, defender) && model.canMeleeAttack(attacker, defender, true){
-                   model.RemoteMeleeAttack(attacker, defender)
-                   actions.MeleeAttack(attacker, defender)
-                   attacker.Paths = make(map[image.Point]pathfinding.Path)
-               }
-           } else if attacker.GetRangedAttacks() > 0 && attacker.CanDestroyWallsRangedAttack() && model.ContainsWall(actionTileX, actionTileY) {
-               model.RemoteRangeAttackWall(attacker, actionTileX, actionTileY)
-               actions.RangeAttack(attacker, &WallTarget{X: actionTileX, Y: actionTileY})
-           } else if attacker.GetMeleeAttackPower() > 0 && attacker.HasAbility(data.AbilityWallCrusher) && model.ContainsWall(actionTileX, actionTileY) && computeTileDistance(attacker.X, attacker.Y, actionTileX, actionTileY) == 1 {
-               model.RemoteMeleeAttackWall(attacker, actionTileX, actionTileY)
-               actions.MeleeAttackWall(attacker, actionTileX, actionTileY)
-           }
-       }
+        }
     }
 
     // the unit died or is out of moves
@@ -6135,7 +6122,7 @@ func (model *CombatModel) createRemoteProjectileEffect(effect func(*ArmyUnit)) f
 
 // Every arrow shares one volley result. Run its effects once while still
 // acknowledging every projectile on the network.
-func (model *CombatModel) CreateRangeAttackEffect(a *ArmyUnit, indicators AddDamageIndicators) func(*ArmyUnit) {
+func (model *CombatModel) CreateRangeAttackEffect(a *ArmyUnit, indicators AddDamageIndicators, firstVolley bool) func(*ArmyUnit) {
     resolved := false
     figures := a.Figures()
     return model.createRemoteProjectileEffect(func(d *ArmyUnit) {
@@ -6148,7 +6135,7 @@ func (model *CombatModel) CreateRangeAttackEffect(a *ArmyUnit, indicators AddDam
         total := hits.commit(model, d)
         indicators.AddDamageIndicator(d, total)
         model.RemoteDamageIndicator(d, total)
-        model.crush(a, d.X, d.Y, 4)
+        if firstVolley { model.crush(a, d.X, d.Y) }
         model.defeated(d)
     })
 }
@@ -6158,7 +6145,7 @@ func (model *CombatModel) CreateRangeAttackWallEffect(a *ArmyUnit, x int, y int)
     return model.createRemoteProjectileEffect(func(_ *ArmyUnit) {
         if resolved { return }
         resolved = true
-        model.crush(a, x, y, 4)
+        model.crush(a, x, y)
     })
 }
 
@@ -6173,7 +6160,7 @@ func (model *CombatModel) Teleport(mover *ArmyUnit, x int, y int) {
 }
 
 type RangeAttackActions interface {
-    CreateRangeAttack(attacker *ArmyUnit, defender RangeTarget)
+    CreateRangeAttack(attacker *ArmyUnit, defender RangeTarget, firstVolley bool)
 }
 
 type RangeTarget interface {
@@ -6205,7 +6192,7 @@ func (model *CombatModel) rangeAttack(attacker *ArmyUnit, defender RangeTarget, 
 
     attacker.UseRangeAttack()
     if d, ok := defender.(*ArmyUnit); ok { d.Attacked++ }
-    for range attacks {
-        actions.CreateRangeAttack(attacker, defender)
+    for i := range attacks {
+        actions.CreateRangeAttack(attacker, defender, i == 0)
     }
 }

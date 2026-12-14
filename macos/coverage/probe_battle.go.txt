@@ -143,7 +143,7 @@ func (q *audit) battle() {
 		}
 		for j, u := range c.Model.DefendingArmy.GetUnits() {
 			c.Model.Projectiles = nil
-			c.CreateRangeAttack(u, target)
+			c.CreateRangeAttack(u, target, true)
 			if len(c.Model.Projectiles) == 0 {
 				panic(u.Unit.GetName())
 			}

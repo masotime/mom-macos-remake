@@ -9,6 +9,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 )
 
@@ -145,7 +146,26 @@ func (c *CombatScreen) groundHint(dst *ebiten.Image) {
 	m, u := c.Model, c.Model.SelectedUnit
 	x, y := c.MouseTileX, c.MouseTileY
 	t := m.GetTile(x, y)
-	if m.Zone.Site == nil || u == nil || t == nil || !m.canOccupy(x, y) {
+	if m.Zone.Site == nil || u == nil || t == nil {
+		return
+	}
+	if c.MouseState == CombatMeleeAttackOk || c.MouseState == CombatRangeAttackOk {
+		if target := m.GetUnit(x, y); target != nil && !c.IsUnitVisible(target) {
+			return
+		}
+		if threshold := m.breachThreshold(u, x, y); threshold != 0 {
+			action := "Strike"
+			if c.MouseState == CombatRangeAttackOk {
+				action = "Shoot"
+			}
+			r := image.Rect(4, 4, 80, 15)
+			skin.Fill(dst, r, color.NRGBA{1, 23, 24, 216}, 1)
+			skin.Outline(dst, r, skin.Brass, 1)
+			skin.Center(dst, fmt.Sprintf("%s  ·  Breach %.0f%%", action, dice.PercentChance(threshold)), r, 6, skin.Gold, 1)
+		}
+		return
+	}
+	if !m.canOccupy(x, y) {
 		return
 	}
 	label := ""

@@ -8,6 +8,8 @@ func TestClassicRemainder(t *testing.T) {
 		{10, 7, 359},    // 153 of 512 successful attacks with a 30% stat
 		{100, 3, 18},    // base hero offer threshold
 		{100, 6, 36},    // Famous
+		{100, 25, 137},  // Wall Crusher from a distance
+		{100, 50, 262},  // Adjacent wall
 		{198, 116, 348}, // first 116 mercenary slots
 		{250, 125, 262}, // equal dispel powers
 		{512, 511, 511},
@@ -21,6 +23,9 @@ func TestClassicRemainder(t *testing.T) {
 			if v < c.cutoff {
 				count++
 			}
+		}
+		if c.n == 100 && PercentChance(c.cutoff) != 100*float64(count)/512 {
+			t.Errorf("wrong probability for %d", c.cutoff)
 		}
 		if count != c.below {
 			t.Errorf("d%d below %d got %d, want %d", c.n, c.cutoff, count, c.below)
