@@ -1,15 +1,11 @@
 package load
 
 import (
-    // "fmt"
-    "maps"
-    "slices"
-
+    herolib "github.com/kazzmir/master-of-magic/game/magic/hero"
     gamelib "github.com/kazzmir/master-of-magic/game/magic/game"
     playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/spellbook"
-    "github.com/kazzmir/master-of-magic/lib/set"
     "github.com/kazzmir/master-of-magic/lib/fraction"
 )
 
@@ -261,16 +257,6 @@ func makeAbilityMap() map[data.AbilityType]HeroAbility {
     }
 }
 
-func convertAbility(ability data.Ability) HeroAbility {
-    all := makeAbilityMap()
-    value, ok := all[ability.Ability]
-    if ok {
-        return value
-    }
-
-    return HeroAbility_NONE
-}
-
 func makeAbilityBits(abilities map[data.AbilityType]data.Ability) uint32 {
     all := makeAbilityMap()
 
@@ -295,18 +281,20 @@ func mapSlice[T any, U any](fn func(T) U, slice ...T) []U {
 }
 
 func makeHeroData(player *playerlib.Player, allSpells *spellbook.Spells) []HeroData {
-    var out []HeroData
-
-    for _, hero := range player.Heroes {
-        if hero == nil {
-            continue
+    out := make([]HeroData, NumHeroes)
+    for _, hero := range player.HeroPool {
+        if hero == nil { continue }
+        index := hero.GetRawUnit().Index
+        if index < 0 || index >= NumHeroes { continue }
+        rate := hero.Abilities[data.AbilityCaster].Value
+        castingSkill := max(int8(0), int8(rate / 2.5) - 1)
+        level := int16(hero.GetHeroExperienceLevel())
+        switch hero.Status {
+        case herolib.StatusEmployed, herolib.StatusUnavailable: level = -20
+        case herolib.StatusDead: level = -level - 1
         }
-
-        level := hero.GetHeroExperienceLevel()
-        casterValue := float32(hero.GetAbilityValue(data.AbilityCaster)) / float32(level.ToInt())
-        var castingSkill int8
-        // FIXME: the caster value will end up being something like 5, 7.5, which should be converted into 1, 2, 3, etc
-        castingSkill = int8(casterValue)
+        bits := makeAbilityBits(hero.Abilities)
+        if hero.IsFemale() { bits |= uint32(HeroAbility_FEMALE) }
 
         var spells [4]uint8
         for i, spellName := range hero.GetKnownSpells() {
@@ -316,15 +304,13 @@ func makeHeroData(player *playerlib.Player, allSpells *spellbook.Spells) []HeroD
             }
         }
 
-        data := HeroData{
-            Level: int16(hero.GetHeroExperienceLevel()),
-            Abilities: makeAbilityBits(hero.Abilities),
-            AbilitySet: set.NewSet(mapSlice(convertAbility, slices.Collect(maps.Values(hero.Abilities))...)...),
+        out[index] = HeroData{
+            Level: level,
+            Abilities: bits,
+            AbilitySet: makeHeroAbilities(bits),
             CastingSkill: castingSkill,
             Spells: spells,
         }
-
-        out = append(out, data)
     }
 
     return out

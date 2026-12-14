@@ -735,6 +735,9 @@ func (player *Player) AddHero(hero *herolib.Hero, x int, y int, plane data.Plane
     for i := 0; i < len(player.Heroes); i++ {
         if player.Heroes[i] == nil {
             player.Heroes[i] = hero
+            if player.HeroPool == nil { player.HeroPool = make(map[herolib.HeroType]*herolib.Hero) }
+            player.HeroPool[hero.HeroType] = hero
+            hero.SetStatus(herolib.StatusEmployed)
 
             // Preserve earned experience. Warlord and Crusade shift the rank,
             // so converting the old rank to the new owner's thresholds loses XP.

@@ -489,6 +489,12 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
     player.HeroPool = reconstructHeroPool(serialized.HeroPool, allSpells, player.MakeUnitEnchantmentProvider(), player.MakeExperienceInfo())
     player.Heroes = reconstructHeroes(serialized.HeroUnits, allSpells, player.MakeUnitEnchantmentProvider(), player.MakeExperienceInfo())
 
+    // Offers, death, dismissal and Resurrection consult the same record as
+    // the active roster. Never let the second copy of a saved hero go stale.
+    for _, h := range player.Heroes {
+        if h != nil { player.HeroPool[h.HeroType] = h }
+    }
+
     player.Stacks = reconstructStacks(serialized.Stacks, player.Heroes, player.MakeUnitEnchantmentProvider(), player.MakeExperienceInfo())
     // Legacy saves only have roster order. Retain it until the next save.
     for unit := range player.Units() {

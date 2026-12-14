@@ -19,6 +19,7 @@ const (
     StatusAvailable HeroStatus = iota
     StatusEmployed
     StatusDead
+    StatusUnavailable // permanently lost, including Disintegrate
 )
 
 type HeroType int
@@ -406,29 +407,34 @@ func (hero *Hero) AddAbility(ability data.AbilityType) bool {
     return true
 }
 
-// add N random abilities
-func (hero *Hero) SetExtraAbilities() {
-    // totalLoops := 0
-    for range hero.HeroType.RandomAbilityCount() {
-
-        // this loop could run for a while, so possibly have some way to force ability selection
-        // to be determinstic rather than purely random (such as removing abilities that cannot be chosen)
-        for {
-            // totalLoops += 1
-            randomAbility := selectAbility(hero.HeroType.RandomAbilityType())
-            if hero.AddAbility(randomAbility) {
-                break
-            }
+// A successful lottery draw consumes one pick. This includes the original
+// Arcane Power redraw on a hero outside the upgradeable shot types.
+func (hero *Hero) applyPick(a data.AbilityType) bool {
+    switch a {
+    case data.AbilityNoble:
+        if hero.HeroType == HeroTorin { return false }
+    case data.AbilityCharmed:
+        if hero.HasAbility(data.AbilityMagicImmunity) { return false }
+    case data.AbilityArcanePower:
+        if hero.HeroType == HeroSirHarold { return false }
+        if hero.HasAbility(a) && (hero.GetRangedAttackDamageType() != units.DamageRangedMagical ||
+            hero.HeroType == HeroYramrag || hero.HeroType == HeroWarrax) {
+            return true
         }
     }
+    return hero.AddAbility(a)
+}
 
-    // fmt.Printf("Hero %v took %v loops: %v\n", hero.ShortName(), totalLoops, hero.GetAbilities())
+func (hero *Hero) SetExtraAbilities() {
+    for range hero.HeroType.RandomAbilityCount() {
+        for !hero.applyPick(selectAbility(hero.HeroType.RandomAbilityType())) {}
+    }
 }
 
 func (hero *Hero) IsFemale() bool {
     switch hero.HeroType {
         case HeroValana, HeroSerena, HeroShuri, HeroTheria, HeroMorgana,
-             HeroShalla, HeroElana, HeroAlorra: return true
+             HeroShalla, HeroElana, HeroAlorra, HeroAerie: return true
     }
 
     return false
@@ -649,26 +655,7 @@ func (hero *Hero) GetSpellChargeSpells() map[spellbook.Spell]int {
 }
 
 func (hero *Hero) GetKnownSpells() []string {
-    switch hero.HeroType {
-        case HeroAerie: return []string{"Psionic Blast", "Vertigo", "Mind Storm"}
-        case HeroAlorra: return []string{"Resist Magic", "Flight"}
-        case HeroElana: return []string{"Dispel Evil", "Healing", "Prayer", "Holy Word"}
-        case HeroGreyfairer: return []string{"Ice Bolt", "Petrify", "Web"}
-        case HeroJaer: return []string{"Guardian Wind", "Word of Recall"}
-        case HeroMalleus: return []string{"Fire Bolt", "Fireball", "Flame Strike", "Fire Elemental"}
-        case HeroMarcus: return []string{"Resist Elements", "Stone Skin"}
-        case HeroMorgana: return []string{"Darkness", "Possession", "Black Prayer", "Mana Leak"}
-        case HeroRakir: return []string{"Resist Elements"}
-        case HeroRavashack: return []string{"Weakness", "Black Sleep", "Animate Dead", "Wrack"}
-        case HeroReywind: return []string{"Flame Blade", "Shatter", "Eldritch Weapon"}
-        case HeroSerena: return []string{"Healing"}
-        case HeroTorin: return []string{"Healing", "Holy Armor", "Lionheart"}
-        case HeroValana: return []string{"Confusion", "Vertigo"}
-        case HeroYramrag: return []string{"Lightning Bolt", "Doom Bolt", "Warp Lightning"}
-        case HeroZaldron: return []string{"Counter Magic", "Dispel Magic True"}
-    }
-
-    return nil
+    return slices.Clone(hero.Unit.Spells)
 }
 
 func (hero *Hero) GetToHitMelee() int {
@@ -841,6 +828,10 @@ func (hero *Hero) HasAbility(ability data.AbilityType) bool {
         }
     }
 
+    // A rolled upgrade replaces the base skill on this individual. Looking
+    // through to the shared unit template would silently grant the basic
+    // version again and mask the upgraded multiplier in stat calculations.
+    if data.MakeAbility(ability).IsHeroAbility() || ability == data.AbilityCaster { return false }
     return hero.OverworldUnit.HasAbility(ability)
 }
 

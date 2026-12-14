@@ -2,6 +2,7 @@ package load
 
 import (
     "image"
+    "bytes"
     "fmt"
     "maps"
     "math/rand/v2"
@@ -615,19 +616,48 @@ func convertCastingSkill(castingSkill int8) float32 {
 func setHeroData(hero *herolib.Hero, heroData *HeroData) {
     // the hero object might have some abilities already initialized on it
     maps.DeleteFunc(hero.Abilities, func (ability data.AbilityType, value data.Ability) bool {
-        return value.IsHeroAbility()
+        return value.IsHeroAbility() || ability == data.AbilityCaster
     })
 
     // log.Printf("  set hero data for %v to %v", hero.Name, heroData.AbilitySet)
 
-    for _, ability := range heroData.AbilitySet.Values() {
+    for _, ability := range makeHeroAbilities(heroData.Abilities).Values() {
         newAbility := convertHeroAbility(ability)
+        if newAbility.Ability == data.AbilityNone { continue }
         hero.Abilities[newAbility.Ability] = newAbility
     }
 
     if heroData.CastingSkill != 0 {
         hero.Abilities[data.AbilityCaster] = data.MakeAbilityValue(data.AbilityCaster, convertCastingSkill(heroData.CastingSkill))
     }
+}
+
+// The DOS hero table is indexed by unit type, including heroes who have
+// never joined an army. A negative level encodes a death as -(rank+1).
+func (saveGame *SaveGame) heroPool(index int) map[herolib.HeroType]*herolib.Hero {
+    pool := make(map[herolib.HeroType]*herolib.Hero)
+    if index >= len(saveGame.HeroData) { return pool }
+    for i, record := range saveGame.HeroData[index] {
+        if i >= NumHeroes { break }
+        h := herolib.MakeHeroSimple(getHeroType(uint8(i)))
+        setHeroData(h, &record)
+        level := int(record.Level)
+        if level < 0 { level = -level - 1 }
+        xp := units.HeroExperienceLevel(min(level, int(units.ExperienceDemiGod))).ExperienceRequired(false, false)
+        if index == 0 && i < len(saveGame.HeroNames) {
+            name := saveGame.HeroNames[i]
+            if n,_,_ := bytes.Cut(name.Name, []byte{0}); len(n) > 0 { h.SetName(string(n)) }
+            xp = int(name.Experience)
+        }
+        h.AddExperience(max(0, xp))
+        if record.Level == -20 {
+            h.SetStatus(herolib.StatusUnavailable)
+        } else if record.Level < 0 {
+            h.SetStatus(herolib.StatusDead)
+        }
+        pool[h.HeroType] = h
+    }
+    return pool
 }
 
 func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardCustom, artifacts []*artifact.Artifact, game *gamelib.Game) (*playerlib.Player, map[*playerlib.UnitStack]image.Point, func()) {
@@ -796,8 +826,7 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         GlobalEnchantments: globalEnchantments,
         GlobalEnchantmentsProvider: game.Model,
         PlayerRelations: playerRelations,
-        // FIXME: HeroPool createHeroes(herolib.ReadNamesPerWizard(game.Cache))
-        // FIXME: Heroes
+        HeroPool: saveGame.heroPool(playerIndex),
         VaultEquipment: vaultEquipment,
         // FIXME: CreateArtifact
         ArcanusFog: arcanusFog,
@@ -919,10 +948,11 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
     stackMoves := make(map[*playerlib.UnitStack]image.Point)
 
     heroIndex := 0
-    for _, playerHeroData := range playerData.HeroData {
-        if playerHeroData.Unit > 0 {
+    for slotIndex, playerHeroData := range playerData.HeroData {
+        if slotIndex < len(player.Heroes) && playerHeroData.Unit >= 0 {
             if playerHeroData.Unit < saveGame.NumUnits {
                 heroUnitData := saveGame.Units[playerHeroData.Unit]
+                if int(heroUnitData.Owner) != playerIndex || int(heroUnitData.HeroSlot) != slotIndex || getHeroType(heroUnitData.TypeIndex) == herolib.HeroNone { continue }
 
                 // log.Printf("Player %v has hero %v %v: %+v", playerIndex, playerHeroData.Unit, playerHeroData.Name, heroUnitData)
 
@@ -948,6 +978,7 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
                         }
                     }
 
+                    player.HeroPool[hero.HeroType] = hero
                     player.Heroes[heroIndex] = hero
                     player.AddUnit(hero)
                     heroIndex += 1

@@ -437,7 +437,7 @@ func (ability Ability) Name() string {
 
 func (ability Ability) IsHeroAbility() bool {
     switch ability.Ability {
-        case AbilitySuperAgility, AbilityArcanePower,
+        case AbilityAgility, AbilitySuperAgility, AbilityArcanePower,
              AbilitySuperArcanePower, AbilityArmsmaster,
              AbilitySuperArmsmaster, AbilityBlademaster,
              AbilitySuperBlademaster,

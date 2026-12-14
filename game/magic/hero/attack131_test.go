@@ -64,3 +64,32 @@ func TestThrownStrength(t *testing.T) {
 		t.Fatal("throw", v)
 	}
 }
+
+func TestHeroPickRules(t *testing.T) {
+	h := MakeHeroSimple(HeroTorin)
+	if h.applyPick(data.AbilityNoble) || h.applyPick(data.AbilityCharmed) {
+		t.Fatal("Charmed or Noble Chosen")
+	}
+	if !h.applyPick(data.AbilityPrayermaster) || h.HasAbility(data.AbilityPrayermaster) || !h.HasAbility(data.AbilitySuperPrayermaster) {
+		t.Fatal("replace base skill")
+	}
+	h.AddExperience(20)
+	if h.GetAbilityResistance() != 3 {
+		t.Fatal("super multiplier", h.GetAbilityResistance())
+	}
+	a := MakeHeroSimple(HeroYramrag)
+	if !a.applyPick(data.AbilityArcanePower) || !a.applyPick(data.AbilityArcanePower) || a.HasAbility(data.AbilitySuperArcanePower) {
+		t.Fatal("lightning redraw")
+	}
+	for _, ty := range AllHeroTypes() {
+		for range 25 {
+			r := MakeHeroSimple(ty)
+			r.SetExtraAbilities()
+			for ab := range r.Abilities {
+				if sup := superVersion(ab); sup != data.AbilityNone && r.HasAbility(sup) {
+					t.Fatal("duplicated skill", r.Name, ab)
+				}
+			}
+		}
+	}
+}

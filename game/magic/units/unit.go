@@ -2565,6 +2565,7 @@ var HeroSerena Unit = Unit{
     HitPoints: 5,
     Abilities: []data.Ability{data.MakeAbility(data.AbilityHealer), data.MakeAbilityValue(data.AbilityCaster, 7.5)},
     Race: data.RaceHero,
+    Spells: []string{"Healing"},
 }
 
 var HeroShuri Unit = Unit{
@@ -3169,6 +3170,7 @@ var HeroRavashack Unit = Unit{
         data.MakeAbility(data.AbilityArcanePower),
     },
     Race: data.RaceHero,
+    Spells: []string{"Weakness", "Black Sleep", "Animate Dead", "Wrack"},
 }
 
 var HeroWarrax Unit = Unit{
