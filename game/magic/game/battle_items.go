@@ -91,7 +91,13 @@ func joinRaised(m *combat.CombatModel, winner, loser *player.Player, stack *play
 	}
 	var raised []*combat.ArmyUnit
 	x, y, plane := stack.X(), stack.Y(), stack.Plane()
+	// Temporary guardian stacks retain two types. Both slots stay
+	// reserved until settlement, even if a type fell in this battle.
+	lair := m.Zone.Encounter != combat.ZoneNone && winner.IsNeutral() && !winner.OwnsStack(stack)
 	enlist := func(u units.StackUnit) {
+		if lair && !guardSlotAvailable(stack, u.GetRawUnit()) {
+			return
+		}
 		u.SetX(x)
 		u.SetY(y)
 		u.SetPlane(plane)

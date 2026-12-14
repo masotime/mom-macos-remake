@@ -3510,6 +3510,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
 
             encounter := mapUse.GetEncounter(mapUse.WrapX(step.X), step.Y)
             if encounter != nil {
+                encounter.Scout(player, false)
                 if game.confirmLairEncounter(yield, encounter, mapUse.Plane) {
                     stack.Move(step.X - stack.X(), step.Y - stack.Y(), terrainCost, game.Model.GetNormalizeCoordinateFunc())
                     game.showMovement(yield, oldX, oldY, stack, true)
@@ -3521,8 +3522,6 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
                     withdrawAttackers(player, stack, oldX, oldY, state)
 
                     game.RefreshUI()
-                } else {
-                    encounter.ExploredBy.Insert(player)
                 }
 
                 stopMoving = true
@@ -4356,11 +4355,7 @@ func (game *Game) doEncounter(yield coroutine.YieldFunc, player *playerlib.Playe
     defender := playerlib.MakePlayer(wizard, false, 1, 1, make(map[herolib.HeroType]string), game.Model)
     defender.StrategicCombat = true
 
-    var enemies []units.StackUnit
-
-    for _, unit := range encounter.Units {
-        enemies = append(enemies, units.MakeOverworldUnit(unit, x, y, mapUse.Plane))
-    }
+    guards := encounterGuards(encounter, x, y, mapUse.Plane)
 
     zone := combat.ZoneType{
     }
@@ -4379,17 +4374,12 @@ func (game *Game) doEncounter(yield coroutine.YieldFunc, player *playerlib.Playe
         case maplib.EncounterTypeChaosNode: zone.Encounter = combat.ZoneChaosNode
     }
 
-    result := game.doCombat(yield, player, stack, defender, playerlib.MakeUnitStackFromUnits(enemies), zone)
-    if result == combat.CombatStateAttackerWin {
+    result := game.doCombat(yield, player, stack, defender, guards, zone)
+    if result.IsWinner(combat.TeamAttacker) {
         game.clearEncounter(player, stack, encounter, mapUse, x, y)
     } else {
-        var remaining []units.Unit
-        for index := range enemies {
-            if enemies[index].GetHealth() > 0 {
-                remaining = append(remaining, encounter.Units[index])
-            }
-        }
-        encounter.Units = remaining
+        encounter.Scout(player, true)
+        encounter.Units = remainingGuards(guards)
     }
 
     // absorb extra clicks

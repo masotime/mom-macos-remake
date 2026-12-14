@@ -160,11 +160,10 @@ func (saveGame *SaveGame) ConvertMap(terrainData *terrain.TerrainData, plane dat
     }
 
     for _, lair := range saveGame.Lairs {
-        if lair.Intact == 0 {
-            continue
-        }
-
-        if (lair.Plane == 0 && plane != data.PlaneArcanus) || (lair.Plane != 0 && plane != data.PlaneMyrror) {
+        // Square_Has_Lair checks equality with ST_TRUE. Unused records can
+        // contain nonzero padding, including invalid coordinates and planes.
+        if lair.Intact != 1 || data.Plane(lair.Plane) != plane ||
+            lair.X < 0 || lair.X >= WorldWidth || lair.Y < 0 || lair.Y >= WorldHeight {
             continue
         }
 
@@ -213,13 +212,18 @@ func (saveGame *SaveGame) ConvertMap(terrainData *terrain.TerrainData, plane dat
             reward.SpellRank = int(lair.SpellSpecial)
         }
 
-        map_.ExtraMap[point][maplib.ExtraKindEncounter] = &maplib.ExtraEncounter{
+        encounter := &maplib.ExtraEncounter{
             Treasure: reward,
             Type: encounterType,
             Budget: budget,
             Units: guardians,
-            ExploredBy: set.MakeSet[maplib.Wizard](), // FIXME
+            ExploredBy: set.MakeSet[maplib.Wizard](),
         }
+        // DOS stores the human's two Surveyor flags next to the prisoner bit.
+        if len(players) > 0 && players[0] != nil && lair.Flags&6 != 0 {
+            encounter.Scout(players[0], lair.Flags&4 != 0)
+        }
+        map_.ExtraMap[point][maplib.ExtraKindEncounter] = encounter
     }
 
     for _, node := range saveGame.Nodes {

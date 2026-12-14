@@ -322,6 +322,7 @@ type ExtraEncounter struct {
     Budget int // loot budget, also used by legacy saves without a rolled plan
     Treasure *TreasurePlan
     ExploredBy *set.Set[Wizard]
+    FoughtBy *set.Set[Wizard] // a battle reveals the second guard type in the Surveyor
 }
 
 // choices is a map from a name to the chance of choosing that name, where all the int values should add up to 100

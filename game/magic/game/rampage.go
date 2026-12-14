@@ -41,19 +41,12 @@ func removeRampage(p *player.Player, stack *player.UnitStack) {
 }
 
 func (m *GameModel) roomForRuins() bool {
-	// The two entrances of a tower share one lair record.
+	// DOS allocates a separate record per entrance, even when two
+	// planes begin with identical guards and treasure.
 	count := 0
 	for _, world := range []*maplib.Map{m.ArcanusMap, m.MyrrorMap} {
-		if world == nil {
-			continue
-		}
-		for _, pt := range world.GetEncounterLocations() {
-			if world.Plane == data.PlaneMyrror && world.GetEncounter(pt.X, pt.Y).Type == maplib.EncounterTypePlaneTower && m.ArcanusMap != nil {
-				if other := m.ArcanusMap.GetEncounter(pt.X, pt.Y); other != nil && other.Type == maplib.EncounterTypePlaneTower {
-					continue
-				}
-			}
-			count++
+		if world != nil {
+			count += len(world.GetEncounterLocations())
 		}
 	}
 	return count < 102

@@ -99,3 +99,41 @@ func TestEncounterRoundTrip(t *testing.T) {
 		t.Fatal("rerolled old hoard")
 	}
 }
+
+func TestScoutedAndFoughtGuards(t *testing.T) {
+	a, b := nodeOwner(data.BannerBlue), nodeOwner(data.BannerGreen)
+	e := &ExtraEncounter{Type: EncounterTypePlaneTower, Units: []units.Unit{units.Wraith, units.Wraith, units.Ghoul}}
+	report := func(w Wizard, want ...string) {
+		t.Helper()
+		if got := e.GuardReport(w); !reflect.DeepEqual(got, want) {
+			t.Fatal(w, got, want)
+		}
+	}
+	report(a, "Unexplored")
+	e.Scout(a, false)
+	report(a, units.Wraith.Name)
+	e.Scout(a, true)
+	e.Scout(a, false)
+	e.Scout(b, false)
+	report(a, units.Wraith.Name, units.Ghoul.Name)
+	report(b, units.Wraith.Name)
+	buf, err := json.Marshal(e.Serialize())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]any
+	if err = json.Unmarshal(buf, &raw); err != nil {
+		t.Fatal(err)
+	}
+	wizards := []Wizard{b, a}
+	e = e.Reconstruct(raw, wizards)
+	report(a, units.Wraith.Name, units.Ghoul.Name)
+	report(b, units.Wraith.Name)
+	e.Units = e.Units[2:]
+	report(a, units.Ghoul.Name)
+	e.Units = nil
+	report(a, "Empty")
+	delete(raw, "fought_by")
+	e = e.Reconstruct(raw, wizards)
+	report(a, units.Wraith.Name)
+}

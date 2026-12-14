@@ -228,13 +228,8 @@ func (game *Game) describeTile(world *Overworld, pos image.Point) tileDescriptio
 		default:
 			feature(encounter.Type.Name())
 		}
-		switch {
-		case encounter.ExploredBy == nil || !encounter.ExploredBy.Contains(game.Model.GetHumanPlayer()):
-			note("Unexplored")
-		case len(encounter.Units) == 0:
-			note("Empty")
-		default:
-			note(encounter.Units[0].Name)
+		for _, line := range encounter.GuardReport(game.Model.GetHumanPlayer()) {
+			note(line)
 		}
 	}
 	for _, city := range world.Cities {

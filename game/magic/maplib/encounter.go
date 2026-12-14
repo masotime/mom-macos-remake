@@ -194,3 +194,38 @@ func MatchTowers(arcanus, myrror *Map) {
 		}
 	}
 }
+
+// Scout records the scouting prompt separately from fighting the guards.
+// Declining to enter cannot erase the result of an earlier battle.
+func (e *ExtraEncounter) Scout(w Wizard, fought bool) {
+	if e.ExploredBy == nil {
+		e.ExploredBy = set.MakeSet[Wizard]()
+	}
+	e.ExploredBy.Insert(w)
+	if fought {
+		if e.FoughtBy == nil {
+			e.FoughtBy = set.MakeSet[Wizard]()
+		}
+		e.FoughtBy.Insert(w)
+	}
+}
+
+// GuardReport follows the Surveyor's two knowledge flags, listing only
+// surviving types. The entry dialog always names just the first guard.
+func (e *ExtraEncounter) GuardReport(w Wizard) []string {
+	if e.ExploredBy == nil || !e.ExploredBy.Contains(w) {
+		return []string{"Unexplored"}
+	}
+	if len(e.Units) == 0 {
+		return []string{"Empty"}
+	}
+	first := e.Units[0]
+	if e.FoughtBy != nil && e.FoughtBy.Contains(w) {
+		for _, u := range e.Units[1:] {
+			if !first.Equals(u) {
+				return []string{first.Name, u.Name}
+			}
+		}
+	}
+	return []string{first.Name}
+}

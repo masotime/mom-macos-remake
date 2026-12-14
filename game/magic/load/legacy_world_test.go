@@ -109,6 +109,23 @@ func TestRetailSaveConversion(t *testing.T) {
 }
 
 func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
+	human := m.GetHumanPlayer()
+	total := 0
+	for i, lair := range save.Lairs {
+		if lair.Intact != 1 {
+			continue
+		}
+		total++
+		e := m.GetMap(data.Plane(lair.Plane)).GetEncounter(int(lair.X), int(lair.Y))
+		if e == nil || e.ExploredBy.Contains(human) != (lair.Flags&6 != 0) ||
+			(e.FoughtBy != nil && e.FoughtBy.Contains(human)) != (lair.Flags&4 != 0) ||
+			len(e.Units) != int(lair.Guard1_unit_count&15)+int(lair.Guard2_unit_count&15) {
+			t.Fatal("encounter scouting or remaining guards changed", i)
+		}
+	}
+	if n := len(m.ArcanusMap.GetEncounterLocations()) + len(m.MyrrorMap.GetEncounterLocations()); n != total {
+		t.Fatalf("imported %d intact sites, expected %d", n, total)
+	}
 	for _, tower := range save.Towers {
 		for _, world := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
 			tile := m.GetMap(world).OpenTower(int(tower.X), int(tower.Y))
@@ -265,4 +282,31 @@ func verifyRivalOrders(t *testing.T, m *game.GameModel) {
 		}
 	}
 	t.Logf("%d field orders, %d troops in %v", total, ordered, time.Since(start))
+}
+
+func TestLairKnowledgeFlags(t *testing.T) {
+	s := SaveGame{}
+	for range WorldWidth {
+		s.ArcanusMap.Data = append(s.ArcanusMap.Data, make([]uint16, WorldHeight))
+		s.ArcanusTerrainSpecials = append(s.ArcanusTerrainSpecials, make([]uint8, WorldHeight))
+		s.ArcanusMapSquareFlags = append(s.ArcanusMapSquareFlags, make([]uint8, WorldHeight))
+	}
+	s.Lairs = []LairData{
+		{X: 3, Y: 4, Intact: 1, Kind: 8, Flags: 7, Guard1_unit_count: 0x41, Guard2_unit_count: 0x32, Guard1_unit_type: uint8(120 + units.Wraith.Index), Guard2_unit_type: uint8(120 + units.Ghoul.Index)},
+		{X: 8, Y: 4, Intact: 2, Kind: 8},
+		{X: 7, Y: 4, Intact: 1, Kind: 8, Plane: 1},
+		{X: -1, Y: 4, Intact: 1, Kind: 8},
+	}
+	h, r := &player.Player{}, &player.Player{}
+	world := s.ConvertMap(nil, data.PlaneArcanus, nil, []*player.Player{h, r})
+	e := world.GetEncounter(3, 4)
+	if len(world.GetEncounterLocations()) != 1 || e == nil || !e.Treasure.Prisoner || len(e.Units) != 3 {
+		t.Fatal("bad slot, guardian count or prisoner")
+	}
+	if report := e.GuardReport(h); len(report) != 2 || report[0] != units.Wraith.Name || report[1] != units.Ghoul.Name {
+		t.Fatal(report)
+	}
+	if e.GuardReport(r)[0] != "Unexplored" {
+		t.Fatal("human scouting leaked")
+	}
 }

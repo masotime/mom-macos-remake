@@ -4,6 +4,7 @@ import (
     "image"
     "fmt"
     "encoding/json"
+    "slices"
 
     "github.com/kazzmir/master-of-magic/lib/set"
     "github.com/kazzmir/master-of-magic/game/magic/terrain"
@@ -74,32 +75,39 @@ func (encounter *ExtraEncounter) Serialize() map[string]any {
         serializedUnits = append(serializedUnits, units.SerializeUnit(unit))
     }
 
-    exploredBy := []string{}
-
-    for _, player := range encounter.ExploredBy.Values() {
-        exploredBy = append(exploredBy, player.GetBanner().String())
+    banners := func(members *set.Set[Wizard]) []string {
+        names := []string{}
+        for _, w := range members.Values() {
+            names = append(names, w.GetBanner().String())
+        }
+        slices.Sort(names)
+        return names
     }
-
-    return map[string]any{
+    out := map[string]any{
         "type": encounter.Type.Name(),
         "budget": encounter.Budget,
         "treasure": encounter.Treasure,
         "units": serializedUnits,
-        "explored_by": exploredBy,
+        "explored_by": banners(encounter.ExploredBy),
     }
+    if fought := banners(encounter.FoughtBy); len(fought) > 0 {
+        out["fought_by"] = fought
+    }
+    return out
 }
 
 func (encounter ExtraEncounter) Reconstruct(raw map[string]any, wizards []Wizard) *ExtraEncounter {
-
     exploredBy := set.MakeSet[Wizard]()
-
-    for _, values := range raw["explored_by"].([]any) {
-        bannerRaw := values.(string)
-        for _, wizard := range wizards {
-            if wizard.GetBanner().String() == bannerRaw {
-                exploredBy.Insert(wizard)
-                break
-            }
+    foughtBy := set.MakeSet[Wizard]()
+    explored, _ := raw["explored_by"].([]any)
+    fought, _ := raw["fought_by"].([]any)
+    for _, wizard := range wizards {
+        name := wizard.GetBanner().String()
+        if slices.Contains(fought, any(name)) {
+            foughtBy.Insert(wizard)
+            exploredBy.Insert(wizard)
+        } else if slices.Contains(explored, any(name)) {
+            exploredBy.Insert(wizard)
         }
     }
 
@@ -135,6 +143,7 @@ func (encounter ExtraEncounter) Reconstruct(raw map[string]any, wizards []Wizard
         Type: encounterByName(raw["type"].(string)),
         Budget: int(raw["budget"].(float64)),
         ExploredBy: exploredBy,
+        FoughtBy: foughtBy,
         Units: encounterUnits,
     }
 }

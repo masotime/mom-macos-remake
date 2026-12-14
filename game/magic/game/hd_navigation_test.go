@@ -160,6 +160,12 @@ func TestHoverSurvey(t *testing.T) {
 		}
 		enc.ExploredBy.Insert(g.Model.Players[0])
 	}
+	enc.Units = append(enc.Units, units.Ghoul)
+	enc.Scout(g.Model.Players[0], true)
+	d := g.describeTile(w, p).details
+	if d[len(d)-2].text != enc.Units[0].Name || d[len(d)-1].text != enc.Units[1].Name {
+		t.Fatal("second surviving guard missing from surveyed tile", d)
+	}
 	for _, tile := range []image.Rectangle{image.Rect(0, 1335, 150, 1440), image.Rect(1960, 1320, 2100, 1440)} {
 		box := tileSummaryRect(tile, 3)
 		if box.Overlaps(tile) || !box.In(g.hd.mapRect()) {

@@ -208,15 +208,10 @@ func (game *Game) doSurveyor(yield coroutine.YieldFunc) {
 
                     // Enemies
                     if encounter != nil {
-                        text := "Unexplored"
-                        if encounter.ExploredBy.Contains(player) {
-                            text = "Empty"
-                            if len(encounter.Units) > 0 {
-                                text = encounter.Units[0].Name
-                            }
+                        for _, text := range encounter.GuardReport(player) {
+                            fonts.WhiteFont.PrintCenter(screen, float64(280), y, scale.ScaleAmount, ebiten.ColorScale{}, text)
+                            y += float64(fonts.WhiteFont.Height())
                         }
-                        fonts.WhiteFont.PrintCenter(screen, float64(280), y, scale.ScaleAmount, ebiten.ColorScale{}, text)
-                        y += float64(fonts.WhiteFont.Height())
                     }
 
                     // FIXME: how should this behave for different fog types?
