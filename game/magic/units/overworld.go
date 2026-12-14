@@ -114,7 +114,8 @@ type OverworldUnit struct {
     Undead bool
 
     Busy BusyStatus
-    // Remaining road turns or completed purification turns for this worker.
+    // Turns remaining on a road or the initial Stasis lock, or months
+    // contributed to purification. Reset on every activity change.
     workTurns int
 
     // for engineers to follow

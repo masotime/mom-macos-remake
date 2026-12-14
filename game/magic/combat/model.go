@@ -1139,46 +1139,39 @@ type UnitResistance interface {
 
 // get the resistance of the unit, taking into account enchantments and curses that apply to the specific magic type
 func GetResistanceFor(unit UnitResistance, magic data.MagicType) int {
-    base := unit.GetResistance()
-    modifier := 0
-
-    if unit.HasEnchantment(data.UnitEnchantmentBless) {
-        switch magic {
-            case data.DeathMagic, data.ChaosMagic: modifier += 3
+    resistance := unit.GetResistance()
+    // ArmyUnit includes Charmed in its combat stat. Overland rolls receive
+    // the same protection without doubling it on the battlefield.
+    if _, fighting := unit.(*ArmyUnit); !fighting && unit.HasAbility(data.AbilityCharmed) {
+        resistance += 30
+    }
+    if magic != data.MagicNone {
+        if unit.HasAbility(data.AbilityMagicImmunity) {
+            resistance += 30
+        }
+        if unit.HasEnchantment(data.UnitEnchantmentResistMagic) {
+            resistance += 5
         }
     }
-
-    if unit.HasEnchantment(data.UnitEnchantmentRighteousness) {
-        switch magic {
-            case data.DeathMagic, data.ChaosMagic: modifier += 30
+    if magic == data.DeathMagic && unit.HasAbility(data.AbilityDeathImmunity) {
+        resistance += 50
+    }
+    if magic == data.DeathMagic || magic == data.ChaosMagic {
+        if unit.HasEnchantment(data.UnitEnchantmentBless) {
+            resistance += 3
+        }
+        if unit.HasEnchantment(data.UnitEnchantmentRighteousness) {
+            resistance += 30
         }
     }
-
-    if unit.HasEnchantment(data.UnitEnchantmentResistMagic) {
-        modifier += 5
-    }
-
-    if unit.HasEnchantment(data.UnitEnchantmentElementalArmor) {
-        switch magic {
-            case data.NatureMagic, data.ChaosMagic: modifier += 10
+    if magic == data.NatureMagic || magic == data.ChaosMagic {
+        if unit.HasEnchantment(data.UnitEnchantmentElementalArmor) {
+            resistance += 10
+        } else if unit.HasEnchantment(data.UnitEnchantmentResistElements) {
+            resistance += 3
         }
     }
-
-    if unit.HasEnchantment(data.UnitEnchantmentResistElements) {
-        switch magic {
-            case data.NatureMagic, data.ChaosMagic: modifier += 3
-        }
-    }
-
-    if unit.HasAbility(data.AbilityDeathImmunity) && magic == data.DeathMagic {
-        modifier = 50
-    }
-
-    if unit.HasAbility(data.AbilityMagicImmunity) {
-        modifier = 50
-    }
-
-    return base + modifier
+    return resistance
 }
 
 func (unit *ArmyUnit) GetResistance() int {

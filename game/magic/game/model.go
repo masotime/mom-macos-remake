@@ -1248,15 +1248,13 @@ type MovementHandler interface {
 // FIXME: can this just use doMoveSelectedUnit?
 // returns the rest of the path the stack should walk (nil if the path ends)
 func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib.Player, stack *playerlib.UnitStack) pathfinding.Path {
-    if len(stack.Units()) > 0 {
-        // stack = player.SplitStack(stack, stack.ActiveUnits())
-        for _, unit := range stack.Units() {
-            unit.SetBusy(units.BusyStatusNone)
-        }
+    if !separateFrozenUnits(model, player, stack) {
+        return nil
+    }
+    for _, unit := range stack.Units() {
+        unit.SetBusy(units.BusyStatusNone)
     }
 
-    // FIXME: split the stack into just the active units in case some are busy or out of moves
-    // path := move.Path
     path := stack.CurrentPath
 
     if len(path) == 0 {

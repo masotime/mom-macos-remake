@@ -4100,6 +4100,7 @@ func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player
                     game.tryMeldNode(meld.Stack, player)
                 case *playerlib.AIPlaneShiftDecision:
                     shift := decision.(*playerlib.AIPlaneShiftDecision)
+                    if !separateFrozenUnits(game.Model, player, shift.Stack) { continue }
                     if err := game.PlaneShift(shift.Stack, player); err == nil {
                         shift.Stack.CurrentPath = nil
                     }
@@ -6711,25 +6712,6 @@ func (game *Game) DoNextUnit(player *playerlib.Player){
     }
 }
 
-func (game *Game) GetExperienceBonus(stack *playerlib.UnitStack) int {
-    base := 1
-    bonus := 0
-
-    // only the highest armsmaster bonus applies
-    for _, unit := range stack.Units() {
-        if unit.GetRace() == data.RaceHero {
-            hero := unit.(*herolib.Hero)
-            more := hero.GetAbilityExperienceBonus()
-            if more > bonus {
-                bonus = more
-            }
-        }
-    }
-
-    return base + bonus
-}
-
-
 func (game *Game) applyChaosChannels(unit *units.OverworldUnit) {
     choices := set.NewSet(
         data.UnitEnchantmentChaosChannelsDemonSkin,
@@ -6748,17 +6730,6 @@ func (game *Game) applyChaosChannels(unit *units.OverworldUnit) {
     slice := choices.Values()
     choice := slice[rand.N(len(slice))]
     unit.AddEnchantment(choice)
-}
-
-func handleStasis(stack *playerlib.UnitStack) {
-    // this seems like a reasonable place to handle stasis, but it could be moved elsewhere
-    for _, unit := range stack.Units() {
-        if unit.GetBusy() == units.BusyStatusStasis {
-            if rand.N(10) + 1 < combat.GetResistanceFor(unit, data.SorceryMagic) - 5 {
-                unit.SetBusy(units.BusyStatusNone)
-            }
-        }
-    }
 }
 
 func (game *Game) advanceCities(player *playerlib.Player) {
@@ -6965,54 +6936,7 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
         game.Model.DoPurify(player)
     }
 
-    for _, stack := range player.Stacks {
-
-        // every unit gains 1 experience at each turn
-        unitExperience := game.GetExperienceBonus(stack)
-        for _, unit := range stack.Units() {
-            switch unit.GetRawUnit().Race {
-                case data.RaceHero: game.AddExperience(player, unit, 1)
-                case data.RaceFantastic: // nothing
-                default:
-                    game.AddExperience(player, unit, unitExperience)
-            }
-        }
-
-        // base healing rate is 5%. in a town is 10%, with animists guild is 16.67%
-        rate := 0.05
-
-        city := player.FindCity(stack.X(), stack.Y(), stack.Plane())
-
-        if city != nil {
-            rate = 0.1
-            if city.Buildings.Contains(buildinglib.BuildingAnimistsGuild) {
-                rate = 0.1667
-            }
-
-            if city.HasEnchantment(data.CityEnchantmentStreamOfLife) {
-                rate = 1
-            }
-        }
-
-        // any healer in the same stack provides an additional 20% healing rate
-        for _, unit := range stack.Units() {
-            if unit.HasAbility(data.AbilityHealer) {
-                rate += 0.2
-                break
-            }
-        }
-
-        // heal all the way up
-        if player.HasEnchantment(data.EnchantmentHerbMastery) {
-            rate = 1
-        }
-
-        handleStasis(stack)
-
-        stack.NaturalHeal(rate)
-        stack.ResetMoves()
-        stack.EnableMovers()
-    }
+    game.advanceTroops(player, rand.IntN)
 
     if !timeStop && !player.Defeated && !player.Banished && player.FindFortressCity() != nil {
         game.maybeBuyFromMerchant(player)
@@ -7399,10 +7323,8 @@ func (game *Game) DoNextTurn(){
                 game.advanceCities(player)
             }
             // neutral enemies should reset their moves each turn
-            for _, stack := range player.Stacks {
-                handleStasis(stack)
-                stack.ResetMoves()
-                stack.EnableMovers()
+            if game.Model.TurnNumber > 0 {
+                game.advanceTroops(player, rand.IntN)
             }
         }
 

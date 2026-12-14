@@ -834,7 +834,7 @@ func (hero *Hero) HasAbility(ability data.AbilityType) bool {
         }
     }
 
-    return hero.Unit.HasAbility(ability)
+    return hero.OverworldUnit.HasAbility(ability)
 }
 
 func (hero *Hero) HasItemAbility(ability data.ItemAbility) bool {
