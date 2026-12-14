@@ -1240,22 +1240,14 @@ type UnitDamage interface {
 }
 
 func (unit *ArmyUnit) DeathReason() DamageType {
-    if unit.NormalDamage >= unit.IrreversableDamage && unit.NormalDamage >= unit.UndeadDamage {
-        return DamageNormal
+    if unit.IrreversableDamage > 0 && unit.IrreversableDamage >= max(unit.UndeadDamage, unit.NormalDamage) {
+        return DamageIrreversable
     }
-
-    if unit.UndeadDamage >= unit.IrreversableDamage && unit.UndeadDamage >= unit.NormalDamage {
-
-        invalid := unit.Unit.IsHero() || unit.GetRealm() == data.DeathMagic || unit.Summoned || unit.HasAbility(data.AbilityMagicImmunity)
-        if !invalid {
+    if unit.UndeadDamage > 0 && unit.UndeadDamage >= unit.NormalDamage {
+        if !unit.Unit.IsHero() && unit.GetRealm() != data.DeathMagic && !unit.Summoned && !unit.HasAbility(data.AbilityMagicImmunity) {
             return DamageUndead
         }
     }
-
-    if unit.IrreversableDamage >= unit.NormalDamage && unit.IrreversableDamage >= unit.UndeadDamage {
-        return DamageIrreversable
-    }
-
     return DamageNormal
 }
 
@@ -1271,9 +1263,9 @@ func (unit *ArmyUnit) TakeDamage(damage int, damageType DamageType) int {
     log.Debug("Unit %v took %v damage of type %v. Health now %v/%v", unit.Unit.GetName(), damage, damageType, unit.GetHealth(), unit.GetMaxHealth())
 
     switch damageType {
-        case DamageNormal: unit.NormalDamage += damage
-        case DamageIrreversable: unit.IrreversableDamage += damage
-        case DamageUndead: unit.UndeadDamage += damage
+        case DamageNormal: unit.NormalDamage = min(200, unit.NormalDamage + damage)
+        case DamageIrreversable: unit.IrreversableDamage = min(200, unit.IrreversableDamage + damage)
+        case DamageUndead: unit.UndeadDamage = min(200, unit.UndeadDamage + damage)
     }
 
     lost := visibleFigures - unit.VisibleFigures()
@@ -1293,6 +1285,11 @@ func (unit *ArmyUnit) TakeDamage(damage int, damageType DamageType) int {
 // this could potentially allow a damage of 5 to destroy a unit with 4 figures of 1HP each
 // returns damage taken and number of visible units lost
 func ApplyAreaDamage(unit UnitDamage, attackStrength int, damageType units.Damage, wallDefense int) (int, int) {
+    total := areaDamage(unit, attackStrength, damageType, wallDefense)
+    return total, unit.TakeDamage(total, DamageNormal)
+}
+
+func areaDamage(unit UnitDamage, attackStrength int, damageType units.Damage, wallDefense int) int {
     totalDamage := 0
     health_per_figure := unit.GetMaxHealth() / unit.GetCount()
 
@@ -1312,9 +1309,7 @@ func ApplyAreaDamage(unit UnitDamage, attackStrength int, damageType units.Damag
         }
     }
 
-    totalDamage = min(totalDamage, unit.GetHealth())
-    lost := unit.TakeDamage(totalDamage, DamageNormal)
-    return totalDamage, lost
+    return min(totalDamage, unit.GetHealth())
 }
 
 // apply damage to lead figure, and if it dies then keep applying remaining damage to the next figure
@@ -1814,6 +1809,7 @@ type CombatModel struct {
     Synchronization int
 
     LastUnitId uint64
+    fourthSlot *ArmyUnit
     LastMagicVortexId uint64
 
     // if this is 0 then it is treated as 25, otherwise
@@ -1975,6 +1971,13 @@ func (model *CombatModel) Initialize(allSpells spellbook.Spells, overworldX int,
     model.DefendingArmy.ManaPool = initialSkill(model.DefendingArmy.Player)
 
     model.AttackingArmy.Id = 0
+    // Retail battle slots hold the attacking force first.
+    model.fourthSlot = nil
+    if len(model.AttackingArmy.units) >= 4 {
+        model.fourthSlot = model.AttackingArmy.units[3]
+    } else if index := 3 - len(model.AttackingArmy.units); index < len(model.DefendingArmy.units) {
+        model.fourthSlot = model.DefendingArmy.units[index]
+    }
     model.DefendingArmy.Id = 1
 
     model.DefendingArmy.Range = computeRangeToFortress(model.Plane, overworldX, overworldY, model.DefendingArmy.Player)
@@ -2666,50 +2669,6 @@ func (model *CombatModel) UpdateProjectiles(counter uint64, damageIndicators Add
     return alive
 }
 
-func (model *CombatModel) doBreathAttack(attacker *ArmyUnit, defender *ArmyUnit) ([]func() int , bool) {
-    damage := []func() int {}
-    hit := false
-
-    if attacker.HasAbility(data.AbilityFireBreath) {
-        strength := int(attacker.GetAbilityValue(data.AbilityFireBreath))
-        hit = true
-
-        // FIXME: the tohit value here should not include the Holy Weapon bonus
-
-        damage = append(damage, func() int {
-            rolls := attacker.strikeRolls(defender, artifact.Breath, 0, attacker.Figures(), strength, false)
-            mods := attacker.strikeModifiers(defender, artifact.Breath)
-            mods.Magic = data.ChaosMagic
-            fireDamage, _ := ApplyDamage(defender, rolls, units.DamageFire, attacker.GetDamageSource(), mods)
-            model.RemoteDamage(defender, mods.DamageType, fireDamage)
-            model.AddLogEvent(fmt.Sprintf("%v uses fire breath on %v for %v damage", attacker.Unit.GetName(), defender.Unit.GetName(), fireDamage))
-            // damage += fireDamage
-            model.Observer.FireBreathAttack(attacker, defender, fireDamage)
-            return fireDamage
-        })
-    }
-
-    if attacker.HasAbility(data.AbilityLightningBreath) {
-        strength := int(attacker.GetAbilityValue(data.AbilityLightningBreath))
-        hit = true
-
-        damage = append(damage, func() int {
-            rolls := attacker.strikeRolls(defender, artifact.Breath, 0, attacker.Figures(), strength, false)
-            mods := attacker.strikeModifiers(defender, artifact.Breath)
-            mods.Magic, mods.ArmorPiercing = data.ChaosMagic, true
-            lightningDamage, _ := ApplyDamage(defender, rolls, units.DamageRangedMagical, attacker.GetDamageSource(), mods)
-            model.RemoteDamage(defender, mods.DamageType, lightningDamage)
-            model.AddLogEvent(fmt.Sprintf("%v uses lightning breath on %v for %v damage", attacker.Unit.GetName(), defender.Unit.GetName(), lightningDamage))
-            // damage += lightningDamage
-            model.Observer.LightningBreathAttack(attacker, defender, lightningDamage)
-            return lightningDamage
-        })
-    }
-
-    return damage, hit
-}
-
-// returns normal damage, irreversable damage, and whether or not the attack hit
 func (model *CombatModel) doGazeAttack(attacker *ArmyUnit, defender *ArmyUnit) (int, int, bool) {
     // FIXME: take into account the attack strength of the unit, and modifiers from spells/magic nodes
 
@@ -2769,189 +2728,6 @@ func (model *CombatModel) doGazeAttack(attacker *ArmyUnit, defender *ArmyUnit) (
     return damage, irreversableDamage, hit
 }
 
-func (model *CombatModel) immolationDamage(attacker *ArmyUnit, defender *ArmyUnit) int {
-    if attacker.HasAbility(data.AbilityImmolation) {
-        damage := 4
-        model.Observer.ImmolationAttack(attacker, defender, damage)
-        return damage
-    }
-
-    return 0
-}
-
-func (model *CombatModel) doTouchAttack(attacker *ArmyUnit, defender *ArmyUnit, fearFigure int) []func() int {
-    damageFuncs := []func() int {}
-
-    if attacker.HasAbility(data.AbilityPoisonTouch) && !defender.HasAbility(data.AbilityPoisonImmunity) {
-        damage := 0
-        for range int(attacker.GetAbilityValue(data.AbilityPoisonTouch)) {
-            if rand.N(10) + 1 > GetResistanceFor(defender, data.MagicNone) {
-                damage += 1
-            }
-        }
-
-        damageType := DamageNormal
-        if attacker.HasAbility(data.AbilityCreateUndead) {
-            damageType = DamageUndead
-        }
-
-        damageFuncs = append(damageFuncs, func() int {
-            defender.TakeDamage(damage, damageType)
-            model.RemoteDamage(defender, damageType, damage)
-            model.Observer.PoisonTouchAttack(attacker, defender, damage)
-            model.AddLogEvent(fmt.Sprintf("%v is poisoned for %v damage. HP now %v", defender.Unit.GetName(), damage, defender.GetHealth()))
-
-            return damage
-        })
-    }
-
-    if attacker.HasAbility(data.AbilityLifeSteal) {
-        if !defender.HasAbility(data.AbilityDeathImmunity) && !defender.HasAbility(data.AbilityMagicImmunity) {
-            modifier := int(attacker.GetAbilityValue(data.AbilityLifeSteal))
-            // if vampiric, modifier will just be 0
-            damage := 0
-            defenderResistance := GetResistanceFor(defender, data.DeathMagic)
-
-            for range attacker.Figures() - fearFigure {
-                more := rand.N(10) + 1 - (defenderResistance + modifier)
-                if more > 0 {
-                    damage += more
-                }
-            }
-
-            if damage > 0 {
-                // cannot steal more life than the target has
-                damage = min(damage, defender.GetHealth())
-
-                damageFuncs = append(damageFuncs, func() int {
-                    defender.TakeDamage(damage, DamageUndead)
-                    model.RemoteDamage(defender, DamageUndead, damage)
-                    model.drainHealing(attacker, damage)
-                    model.AddLogEvent(fmt.Sprintf("%v steals %v life from %v. HP now %v", attacker.Unit.GetName(), damage, defender.Unit.GetName(), defender.GetHealth()))
-
-                    model.Observer.LifeStealTouchAttack(attacker, defender, damage)
-                    return damage
-                })
-            }
-        }
-    }
-
-    if attacker.HasAbility(data.AbilityStoningTouch) {
-        if !defender.HasAbility(data.AbilityStoningImmunity) && !defender.HasAbility(data.AbilityMagicImmunity) {
-            damage := 0
-
-            defenderResistance := GetResistanceFor(defender, data.NatureMagic)
-
-            modifier := int(attacker.GetAbilityValue(data.AbilityStoningTouch))
-
-            // for each failed resistance roll, the defender takes damage equal to one figure's hit points
-            for range attacker.Figures() - fearFigure {
-                if rand.N(10) + 1 > defenderResistance - modifier {
-                    damage += defender.GetHitPoints()
-                }
-            }
-
-            damageFuncs = append(damageFuncs, func() int {
-                defender.TakeDamage(damage, DamageIrreversable)
-                model.RemoteDamage(defender, DamageIrreversable, damage)
-
-                model.AddLogEvent(fmt.Sprintf("%v turns %v to stone for %v damage. HP now %v", attacker.Unit.GetName(), defender.Unit.GetName(), damage, defender.GetHealth()))
-
-                model.Observer.StoningTouchAttack(attacker, defender, damage)
-                return damage
-            })
-        }
-    }
-
-    if attacker.HasAbility(data.AbilityDispelEvil) {
-        immune := true
-
-        if defender.Unit.GetRace() == data.RaceFantastic {
-            if defender.GetRealm() == data.ChaosMagic || defender.GetRealm() == data.DeathMagic {
-                immune = false
-            }
-        }
-
-        if defender.HasAbility(data.AbilityMagicImmunity) {
-            immune = true
-        }
-
-        if !immune {
-            damage := 0
-
-            defenderResistance := GetResistanceFor(defender, data.LifeMagic)
-            if defender.Unit.IsUndead() {
-                defenderResistance -= 9
-            } else {
-                defenderResistance -= 4
-            }
-
-            for range attacker.Figures() - fearFigure {
-                if rand.N(10) + 1 > defenderResistance {
-                    damage += defender.GetHitPoints()
-                }
-            }
-
-            damageFuncs = append(damageFuncs, func() int {
-                defender.TakeDamage(damage, DamageIrreversable)
-                model.RemoteDamage(defender, DamageIrreversable, damage)
-                model.AddLogEvent(fmt.Sprintf("%v dispels evil from %v for %v damage. HP now %v", attacker.Unit.GetName(), defender.Unit.GetName(), damage, defender.GetHealth()))
-
-                model.Observer.DispelEvilTouchAttack(attacker, defender, damage)
-                return damage
-            })
-        }
-    }
-
-    if attacker.HasAbility(data.AbilityDeathTouch) {
-        if !defender.HasAbility(data.AbilityDeathImmunity) && !defender.HasAbility(data.AbilityMagicImmunity) {
-            damage := 0
-            defenderResistance := GetResistanceFor(defender, data.DeathMagic)
-            modifier := 3
-
-            for range attacker.Figures() - fearFigure {
-                if rand.N(10) + 1 > defenderResistance - modifier {
-                    damage += defender.GetHitPoints()
-                }
-            }
-
-            damageFuncs = append(damageFuncs, func() int {
-                defender.TakeDamage(damage, DamageNormal)
-                model.RemoteDamage(defender, DamageNormal, damage)
-
-                model.AddLogEvent(fmt.Sprintf("%v uses death touch on %v for %v damage. HP now %v", attacker.Unit.GetName(), defender.Unit.GetName(), damage, defender.GetHealth()))
-
-                model.Observer.DeathTouchAttack(attacker, defender, damage)
-                return damage
-            })
-        }
-    }
-
-    if attacker.Unit.HasItemAbility(data.ItemAbilityDestruction) {
-        if !defender.HasAbility(data.AbilityMagicImmunity) {
-            defenderResistance := GetResistanceFor(defender, data.ChaosMagic)
-
-            damage := 0
-            for range attacker.Figures() - fearFigure {
-                if rand.N(10) + 1 > defenderResistance {
-                    damage += defender.GetHitPoints()
-                }
-            }
-
-            damageFuncs = append(damageFuncs, func() int {
-                defender.TakeDamage(damage, DamageIrreversable)
-                model.RemoteDamage(defender, DamageIrreversable, damage)
-                model.AddLogEvent(fmt.Sprintf("%v uses destruction on %v for %v damage. HP now %v", attacker.Unit.GetName(), defender.Unit.GetName(), damage, defender.GetHealth()))
-
-                model.Observer.DestructionAttack(attacker, defender, damage)
-                return damage
-            })
-        }
-    }
-
-    return damageFuncs
-}
-
 // if defender is in city wall but attacker is outside, then defense is
 //  1 if defender is not adjacent a wall
 //  3 if defender is adjacent to a wall
@@ -2984,14 +2760,6 @@ func (model *CombatModel) ApplyImmolationDamage(defender *ArmyUnit, immolationDa
     return 0
 }
 
-func (model *CombatModel) ApplyMeleeDamage(attacker *ArmyUnit, defender *ArmyUnit, damageRolls []int) int {
-    modifiers := attacker.strikeModifiers(defender, artifact.Melee)
-    hurt, _ := ApplyDamage(defender, damageRolls, units.DamageMeleePhysical, attacker.GetDamageSource(), modifiers)
-    model.RemoteDamage(defender, modifiers.DamageType, hurt)
-    model.AddLogEvent(fmt.Sprintf("%v damage rolls %v, %v took %v damage. HP now %v", attacker.Unit.GetName(), damageRolls, defender.Unit.GetName(), hurt, defender.GetHealth()))
-    return hurt
-}
-
 func (model *CombatModel) ApplyWallOfFireDamage(defender *ArmyUnit) int {
     hurt := model.ApplyImmolationDamage(defender, 5)
     model.Observer.WallOfFire(defender, 5)
@@ -3007,16 +2775,7 @@ func (model *CombatModel) canRangeAttack(attacker *ArmyUnit, defender *ArmyUnit)
         return false
     }
 
-    hasRangedAttacks := attacker.RangedAttacks > 0
-    hasCastingAttacks := attacker.GetRangedAttackDamageType() == units.DamageRangedMagical && attacker.CastingSkill >= 3
-
-    if attacker.GetRangedAttackDamageType() == units.DamageRangedMagical && defender.HasAbility(data.AbilityMagicImmunity) {
-        return false
-    }
-
-    if !hasRangedAttacks && !hasCastingAttacks {
-        return false
-    }
+    if !attacker.CanRangeAttack() { return false }
 
     if attacker.GetRangedAttackPower() <= 0 {
         return false
@@ -3037,7 +2796,7 @@ func (model *CombatModel) canRangeAttack(attacker *ArmyUnit, defender *ArmyUnit)
     if model.InsideWallOfDarkness(defender.X, defender.Y) && !model.InsideWallOfDarkness(attacker.X, attacker.Y) {
         // attacker can't target a defender inside a wall of darkness, unless the attacker has True Sight or Illusions Immunity
 
-        if attacker.HasAbility(data.AbilityIllusionsImmunity) {
+        if attacker.HasEnchantment(data.UnitEnchantmentTrueSight) {
             return true
         }
 
@@ -3048,6 +2807,20 @@ func (model *CombatModel) canRangeAttack(attacker *ArmyUnit, defender *ArmyUnit)
 }
 
 func (model *CombatModel) canMeleeAttack(attacker *ArmyUnit, defender *ArmyUnit, considerWall bool) bool {
+    if defender.IsFlying() && !attacker.IsFlying() {
+        // a unit with Thrown can attack a flying unit
+        if attacker.HasAbility(data.AbilityThrown) ||
+           attacker.HasAbility(data.AbilityFireBreath) ||
+           attacker.HasAbility(data.AbilityLightningBreath) || attacker.gaze() {
+        } else {
+            return false
+        }
+    }
+
+    if attacker.Team == defender.Team && attacker.ConfusionAction != ConfusionActionEnemyControl {
+        return false
+    }
+
     if attacker == defender {
         return false
     }
@@ -3156,343 +2929,7 @@ func (model *CombatModel) canMeleeAttack(attacker *ArmyUnit, defender *ArmyUnit,
         }
     }
 
-    if defender.IsFlying() && !attacker.IsFlying() {
-        // a unit with Thrown can attack a flying unit
-        if attacker.HasAbility(data.AbilityThrown) ||
-           attacker.HasAbility(data.AbilityFireBreath) ||
-           attacker.HasAbility(data.AbilityLightningBreath) {
-        } else {
-            return false
-        }
-    }
-
-    if attacker.Team == defender.Team && attacker.ConfusionAction != ConfusionActionEnemyControl {
-        return false
-    }
-
     return true
-}
-
-func (model *CombatModel) meleeAttackWall(attacker *ArmyUnit, x int, y int) {
-    pointsUsed := attacker.GetMovementSpeed().Divide(fraction.FromInt(2))
-    if pointsUsed.LessThan(fraction.FromInt(1)) {
-        pointsUsed = fraction.FromInt(1)
-    }
-
-    attacker.MovesLeft = attacker.MovesLeft.Subtract(pointsUsed)
-    if attacker.MovesLeft.LessThan(fraction.FromInt(0)) {
-        attacker.MovesLeft = fraction.FromInt(0)
-    }
-
-    if model.IsServer() && attacker.HasAbility(data.AbilityWallCrusher) && rand.N(2) == 0 {
-        if model.DestroyWall(x, y) {
-            model.RemoteDestroyWall(x, y)
-            // since a wall went away, new paths need to be computed if the attacker still has moves left
-            attacker.Paths = make(map[image.Point]pathfinding.Path)
-        }
-    }
-}
-
-/* attacker is performing a physical melee attack against defender
- * returns total damage done by attacker and total damage done by defender
- */
-func (model *CombatModel) meleeAttack(attacker *ArmyUnit, defender *ArmyUnit) (int, int){
-    // attacking takes 50% of movement points
-    // FIXME: in some cases an extra 0.5 movements points is lost, possibly due to counter attacks?
-    pointsUsed := attacker.GetMovementSpeed().Divide(fraction.FromInt(2))
-    if pointsUsed.LessThan(fraction.FromInt(1)) {
-        pointsUsed = fraction.FromInt(1)
-    }
-
-    attacker.MovesLeft = attacker.MovesLeft.Subtract(pointsUsed)
-    if attacker.MovesLeft.LessThan(fraction.FromInt(0)) {
-        attacker.MovesLeft = fraction.FromInt(0)
-    }
-
-    // for each figure in attacker, choose a random number from 1-100, if lower than the ToHit percent then
-    // add 1 damage point. do this random roll for however much the melee attack power is
-
-    // number of attacking units in fear
-    attackerFear := 0
-    // number of defending units in fear
-    defenderFear := 0
-
-    totalAttackerDamage := 0
-    totalDefenderDamage := 0
-
-    doRound := func (round int) {
-        switch round {
-            case 0:
-                attacks := 1
-                if attacker.HasEnchantment(data.UnitEnchantmentHaste) {
-                    attacks = 2
-                }
-
-                immolationDamage := 0
-                var throwRolls []int
-                damageFuncs := []func() int{}
-
-                for range attacks {
-                    var throwHit bool
-                    throwRolls, throwHit = model.doThrowAttack(attacker, defender)
-                    if throwHit {
-                        immolationDamage += model.immolationDamage(attacker, defender)
-                        if attacker.Unit.CanTouchAttack(units.DamageMeleePhysical) {
-                            damageFuncs = append(damageFuncs, model.doTouchAttack(attacker, defender, 0)...)
-                        }
-                    }
-
-                    breathFuncs, breathHit := model.doBreathAttack(attacker, defender)
-                    damageFuncs = append(damageFuncs, breathFuncs...)
-
-                    if breathHit {
-                        immolationDamage += model.immolationDamage(attacker, defender)
-                        if attacker.Unit.CanTouchAttack(units.DamageMeleePhysical) {
-                            damageFuncs = append(damageFuncs, model.doTouchAttack(attacker, defender, 0)...)
-                        }
-                    }
-                }
-
-                gazeDamage, gazeIrreversableDamage, hit := model.doGazeAttack(attacker, defender)
-                if hit {
-                    immolationDamage += model.immolationDamage(attacker, defender)
-                    if attacker.Unit.CanTouchAttack(units.DamageMeleePhysical) {
-                        damageFuncs = append(damageFuncs, model.doTouchAttack(attacker, defender, 0)...)
-                    }
-                }
-
-                if len(throwRolls) > 0 {
-                    modifiers := attacker.strikeModifiers(defender, artifact.Thrown)
-                    damage, _ := ApplyDamage(defender, throwRolls, units.DamageThrown, attacker.GetDamageSource(), modifiers)
-                    model.RemoteDamage(defender, modifiers.DamageType, damage)
-
-                    totalAttackerDamage += damage
-
-                    model.Observer.ThrowAttack(attacker, defender, damage)
-                    model.AddLogEvent(fmt.Sprintf("%v throws %v at %v. HP now %v", attacker.Unit.GetName(), damage, defender.Unit.GetName(), defender.GetHealth()))
-                }
-
-                totalAttackerDamage += model.ApplyImmolationDamage(defender, immolationDamage)
-
-                for _, f := range damageFuncs {
-                    totalAttackerDamage += f()
-                }
-                totalAttackerDamage += gazeDamage
-                totalAttackerDamage += gazeIrreversableDamage
-
-                defender.TakeDamage(gazeDamage, DamageNormal)
-                defender.TakeDamage(gazeIrreversableDamage, DamageIrreversable)
-
-                model.RemoteDamage(defender, DamageNormal, gazeDamage)
-                model.RemoteDamage(defender, DamageIrreversable, gazeIrreversableDamage)
-
-            case 1:
-                immolationDamage := 0
-                damageFuncs := []func() int {}
-
-                gazeDamage, gazeIrreversableDamage, hit := model.doGazeAttack(defender, attacker)
-                if hit {
-                    immolationDamage += model.immolationDamage(defender, attacker)
-                    if defender.Unit.CanTouchAttack(units.DamageMeleePhysical) {
-                        damageFuncs = append(damageFuncs, model.doTouchAttack(defender, attacker, 0)...)
-                    }
-                }
-
-                totalDefenderDamage += model.ApplyImmolationDamage(attacker, immolationDamage)
-                for _, f := range damageFuncs {
-                    totalDefenderDamage += f()
-                }
-                totalDefenderDamage += gazeDamage
-                totalDefenderDamage += gazeIrreversableDamage
-
-                attacker.TakeDamage(gazeDamage, DamageNormal)
-                attacker.TakeDamage(gazeIrreversableDamage, DamageIrreversable)
-
-                model.RemoteDamage(attacker, DamageNormal, gazeDamage)
-                model.RemoteDamage(attacker, DamageIrreversable, gazeIrreversableDamage)
-
-            case 2:
-
-                // if attacker is outside the wall of fire and the defender is inside (or vice-versa), then both side take immolation damage.
-                // if either side is flying then they do not take damage.
-                // for this to be false, either both are inside the wall of fire, or both are outside.
-                if model.InsideWallOfFire(defender.X, defender.Y) != model.InsideWallOfFire(attacker.X, attacker.Y) {
-                    if !attacker.IsFlying() {
-                        totalDefenderDamage += model.ApplyWallOfFireDamage(attacker)
-                    }
-
-                    if !defender.IsFlying() {
-                        totalAttackerDamage += model.ApplyWallOfFireDamage(defender)
-                    }
-                }
-
-            case 3:
-                if !defender.IsAsleep() && defender.HasAbility(data.AbilityCauseFear) {
-                    attackerFear = attacker.CauseFear()
-                    model.AddLogEvent(fmt.Sprintf("%v causes fear in %v for %v figures", defender.Unit.GetName(), attacker.Unit.GetName(), attackerFear))
-                    model.Observer.CauseFear(defender, attacker, attackerFear)
-                }
-            case 4:
-                if attacker.HasAbility(data.AbilityFirstStrike) && !defender.HasAbility(data.AbilityNegateFirstStrike) {
-                    attackerDamageRolls, hit := attacker.ComputeMeleeDamage(defender, attackerFear, false)
-
-                    // asleep units take full attack power as damage
-                    if defender.IsAsleep() {
-                        hit = true
-                        var newRolls []int
-                        for range attackerDamageRolls {
-                            newRolls = append(newRolls, attacker.GetMeleeAttackPower())
-                        }
-                        attackerDamageRolls = newRolls
-                    }
-
-                    immolationDamage := 0
-
-                    damageFuncs := []func() int {}
-
-                    if hit {
-                        model.Observer.MeleeAttack(attacker, defender, attackerDamageRolls)
-                        immolationDamage += model.immolationDamage(attacker, defender)
-                        if attacker.Unit.CanTouchAttack(units.DamageMeleePhysical) {
-                            damageFuncs = append(damageFuncs, model.doTouchAttack(attacker, defender, attackerFear)...)
-                        }
-
-                        meleeDamage := model.ApplyMeleeDamage(attacker, defender, attackerDamageRolls)
-                        immolationDamage := model.ApplyImmolationDamage(defender, immolationDamage)
-
-                        totalAttackerDamage += meleeDamage
-                        totalAttackerDamage += immolationDamage
-                        for _, f := range damageFuncs {
-                            totalAttackerDamage += f()
-                        }
-                    }
-                }
-            case 5:
-                // attacker fear attack
-                if attacker.HasAbility(data.AbilityCauseFear) {
-                    defenderFear = defender.CauseFear()
-                    model.AddLogEvent(fmt.Sprintf("%v causes fear in %v for %v figures", attacker.Unit.GetName(), defender.Unit.GetName(), defenderFear))
-                    model.Observer.CauseFear(attacker, defender, defenderFear)
-                }
-            case 6:
-                didFirstStrike := attacker.HasAbility(data.AbilityFirstStrike) && !defender.HasAbility(data.AbilityNegateFirstStrike)
-
-                attacks := 1
-
-                if didFirstStrike {
-                    if attacker.HasEnchantment(data.UnitEnchantmentHaste) {
-                        attacks = 1
-                    } else {
-                        // already melee attacked and doesn't have haste, so no more melee attacks
-                        attacks = 0
-                    }
-                } else {
-                    // didn't do first strike for whatever reason (either the attacker doesn't have the ability or the defender negated it)
-                    if attacker.HasEnchantment(data.UnitEnchantmentHaste) {
-                        attacks = 2
-                    }
-                }
-
-                defenderImmolationDamage := 0
-                var defenderDamageRolls []int
-                var attackerDamageRolls []int
-
-                var attackerDamageFuncs []func() int
-                var defenderDamageFuncs []func() int
-
-                // attacker has not melee attacked yet, so let them do it now, or they have haste so they can attack again
-                for range attacks {
-                    attackerDamage, hit := attacker.ComputeMeleeDamage(defender, attackerFear, false)
-
-                    if defender.IsAsleep() {
-                        hit = true
-                        var newRolls []int
-                        for range attackerDamage {
-                            newRolls = append(newRolls, attacker.GetMeleeAttackPower())
-                        }
-                        attackerDamage = newRolls
-                    }
-
-                    attackerDamageRolls = append(attackerDamageRolls, attackerDamage...)
-
-                    if hit {
-                        model.Observer.MeleeAttack(attacker, defender, attackerDamage)
-                        defenderImmolationDamage += model.immolationDamage(attacker, defender)
-                        if attacker.Unit.CanTouchAttack(units.DamageMeleePhysical) {
-                            attackerDamageFuncs = append(attackerDamageFuncs, model.doTouchAttack(attacker, defender, attackerFear)...)
-                        }
-                    }
-                }
-
-                counters := 1
-                if defender.HasEnchantment(data.UnitEnchantmentHaste) {
-                    counters = 2
-                }
-
-                attackerImmolationDamage := 0
-
-                if !defender.IsAsleep() {
-                    // defender does counter-attack
-                    for range counters {
-                        defenderDamage, hit := defender.ComputeMeleeDamage(attacker, defenderFear, true)
-
-                        // attacker can't possibly be asleep, so no need to check here
-
-                        defenderDamageRolls = append(defenderDamageRolls, defenderDamage...)
-
-                        if hit {
-                            model.Observer.MeleeAttack(defender, attacker, defenderDamage)
-                            attackerImmolationDamage += model.immolationDamage(defender, attacker)
-                            if defender.Unit.CanTouchAttack(units.DamageMeleePhysical) {
-                                defenderDamageFuncs = append(defenderDamageFuncs, model.doTouchAttack(defender, attacker, defenderFear)...)
-                            }
-                        }
-                    }
-                }
-
-                totalAttackerDamage += model.ApplyImmolationDamage(defender, defenderImmolationDamage)
-                totalAttackerDamage += model.ApplyMeleeDamage(attacker, defender, attackerDamageRolls)
-
-                totalDefenderDamage += model.ApplyImmolationDamage(attacker, attackerImmolationDamage)
-                totalDefenderDamage += model.ApplyMeleeDamage(defender, attacker, defenderDamageRolls)
-
-                for _, f := range attackerDamageFuncs {
-                    totalAttackerDamage += f()
-                }
-
-                for _, f := range defenderDamageFuncs {
-                    totalDefenderDamage += f()
-                }
-            }
-    }
-
-    for round := range 7 {
-        doRound(round)
-        end := false
-        if defender.GetHealth() <= 0 {
-            model.AddLogEvent(fmt.Sprintf("%v %v is killed", defender.Unit.GetRace(), defender.Unit.GetName()))
-            model.KillUnit(defender)
-            end = true
-            model.Observer.UnitKilled(defender)
-        }
-
-        if attacker.GetHealth() <= 0 {
-            model.AddLogEvent(fmt.Sprintf("%v %v is killed", attacker.Unit.GetRace(), attacker.Unit.GetName()))
-            model.KillUnit(attacker)
-            end = true
-            model.Observer.UnitKilled(attacker)
-        }
-
-        if end {
-            break
-        }
-    }
-
-    defender.Attacked += 1
-
-    model.meleeAttackWall(attacker, defender.X, defender.Y)
-
-    return totalAttackerDamage, totalDefenderDamage
 }
 
 func (model *CombatModel) doKillUnit(unit *ArmyUnit) {
@@ -5647,6 +5084,7 @@ func (model *CombatModel) Update(spellSystem SpellSystem, actions CombatActionsI
                         attacker := model.GetUnitById(attackerId)
                         defender := model.GetUnitById(defenderId)
                         if attacker != nil && defender != nil {
+                            defender.Attacked++
                             actions.MeleeAttack(attacker, defender)
                         }
                     case RemoteTeleportType:
@@ -7550,7 +6988,7 @@ func (model *CombatModel) MoveUnit(mover *ArmyUnit, targetX int, targetY int) bo
     }
 
     // unit moves from outside the wall of fire to inside
-    if !mover.IsFlying() && model.InsideWallOfFire(targetX, targetY) && !model.InsideWallOfFire(mover.X, mover.Y) {
+    if !mover.IsFlying() && !mover.CanTeleport() && model.InsideWallOfFire(targetX, targetY) && !model.InsideWallOfFire(mover.X, mover.Y) {
 
         // it could be that the server applies wall of fire damage and maybe kills the unit
         // while the client waits for confirmation from the server
@@ -7645,80 +7083,32 @@ func (model *CombatModel) createRemoteProjectileEffect(effect func(*ArmyUnit)) f
     }
 }
 
-func (model *CombatModel) CreateRangeAttackEffect(attacker *ArmyUnit, damageIndicators AddDamageIndicators) func(*ArmyUnit) {
-    return model.createRemoteProjectileEffect(func (defender *ArmyUnit){
-        /*
-        if model.Remote != nil {
-            // the remote side will compute damage and apply it
-            if model.IsRemoteUnit(attacker) {
-                model.RemoteProjectiles += 1
-                return
-            }
-        }
-
-        defer func() {
-            if model.Remote != nil {
-                model.Remote.SendEvent(&RemoteProjectileFinishedEvent{
-                    Type: RemoteProjectileFinishedType,
-                })
-            }
-        }()
-        */
-
-        if defender.GetHealth() <= 0 {
-            return
-        }
-
-        tileDistance := computeTileDistance(attacker.X, attacker.Y, defender.X, defender.Y)
-
-        damage := attacker.ComputeRangeDamage(defender, tileDistance)
-        modifiers := attacker.strikeModifiers(defender, attacker.shotType())
-        appliedDamage, _ := ApplyDamage(defender, []int{damage}, attacker.GetRangedAttackDamageType(), attacker.GetDamageSource(), modifiers)
-
-        if appliedDamage > 0 {
-            model.RemoteDamage(defender, modifiers.DamageType, appliedDamage)
-        }
-
-        totalDamage := appliedDamage
-
-        log.Info("attacker %v %v rolled %v ranged damage to defender %v %v, applied %v", attacker.Unit.GetRace(), attacker.Unit.GetName(), damage, defender.Unit.GetRace(), defender.Unit.GetName(), appliedDamage)
-
-        if attacker.Unit.CanTouchAttack(attacker.Unit.GetRangedAttackDamageType()) {
-            funcs := model.doTouchAttack(attacker, defender, 0)
-            for _, f := range funcs {
-                totalDamage += f()
-            }
-        }
-
-        immolationDamage := model.ApplyImmolationDamage(defender, model.immolationDamage(attacker, defender))
-        totalDamage += immolationDamage
-
-        damageIndicators.AddDamageIndicator(defender, totalDamage)
-
-        model.RemoteDamageIndicator(defender, totalDamage)
-
-        // log.Printf("Ranged attack from %v: damage=%v defense=%v distance=%v", attacker.Unit.Name, damage, defense, tileDistance)
-
-        if attacker.CanDestroyWallsRangedAttack() && rand.N(4) == 0 {
-            model.DestroyWall(defender.X, defender.Y)
-            model.RemoteDestroyWall(defender.X, defender.Y)
-            // since a wall went away, new paths need to be computed if the attacker still has moves left
-            attacker.Paths = make(map[image.Point]pathfinding.Path)
-        }
-
-        if defender.GetHealth() <= 0 {
-            model.AddLogEvent(fmt.Sprintf("%v %v is killed", defender.Unit.GetRace(), defender.Unit.GetName()))
-            model.KillUnit(defender)
-        }
+// Every arrow shares one volley result. Run its effects once while still
+// acknowledging every projectile on the network.
+func (model *CombatModel) CreateRangeAttackEffect(a *ArmyUnit, indicators AddDamageIndicators) func(*ArmyUnit) {
+    resolved := false
+    figures := a.Figures()
+    return model.createRemoteProjectileEffect(func(d *ArmyUnit) {
+        if resolved || d.GetHealth() <= 0 { return }
+        resolved = true
+        distance := computeTileDistance(a.X, a.Y, d.X, d.Y)
+        rolls := a.strikeRolls(d, a.shotType(), distance, figures, a.GetRangedAttackPower(), false)
+        var hits wounds
+        hits.strike(a, d, a.shotType(), a.GetRangedAttackDamageType(), rolls)
+        total := hits.commit(model, d)
+        indicators.AddDamageIndicator(d, total)
+        model.RemoteDamageIndicator(d, total)
+        model.crush(a, d.X, d.Y, 4)
+        model.defeated(d)
     })
 }
 
-func (model *CombatModel) CreateRangeAttackWallEffect(attacker *ArmyUnit, x int, y int) func(*ArmyUnit) {
+func (model *CombatModel) CreateRangeAttackWallEffect(a *ArmyUnit, x int, y int) func(*ArmyUnit) {
+    resolved := false
     return model.createRemoteProjectileEffect(func(_ *ArmyUnit) {
-        if attacker.CanDestroyWallsRangedAttack() && rand.N(4) == 0 {
-            model.DestroyWall(x, y)
-            model.RemoteDestroyWall(x, y)
-        }
+        if resolved { return }
+        resolved = true
+        model.crush(a, x, y, 4)
     })
 }
 
@@ -7749,17 +7139,24 @@ func (model *CombatModel) rangeAttack(attacker *ArmyUnit, defender RangeTarget, 
     }
 
     attacks := 1
-    // haste does two ranged attacks
-    if attacker.HasEnchantment(data.UnitEnchantmentHaste) {
-        // caster's don't get to attack twice
-        if attacker.GetRangedAttackDamageType() == units.DamageRangedMagical {
-        } else {
-            attacks = min(2, attacker.RangedAttacks)
+    if _, wall := defender.(*WallTarget); !wall && attacker.HasEnchantment(data.UnitEnchantmentHaste) {
+        // The DOS loop uses the fourth deployment slot for the magic
+        // shot check on the second volley, plus the shooter's caster flag.
+        magic := model.fourthSlot != nil && model.fourthSlot.GetRangedAttackDamageType() == units.DamageRangedMagical
+        if magic || (!attacker.Unit.IsHero() && attacker.HasAbility(data.AbilityCaster)) {
+            if attacker.CastingSkill > 6 {
+                attacker.CastingSkill -= 3
+                attacks++
+            }
+        } else if attacker.RangedAttacks > 1 {
+            attacker.RangedAttacks--
+            attacks++
         }
     }
 
+    attacker.UseRangeAttack()
+    if d, ok := defender.(*ArmyUnit); ok { d.Attacked++ }
     for range attacks {
-        attacker.UseRangeAttack()
         actions.CreateRangeAttack(attacker, defender)
     }
 }

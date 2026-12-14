@@ -1423,6 +1423,8 @@ func TestRemoteRangeDamage(test *testing.T) {
 
     model := MakeCombatModel(allSpells, defendingArmy, attackingArmy, CombatLandscapeGrass, data.PlaneArcanus, ZoneType{}, data.MagicNone, 0, 0, make(chan CombatEvent, 10), remote)
     effect := model.CreateRangeAttackEffect(attackingUnit, &FakeDamageIndicator{})
+    // The full volley can remove the target before the peer reads the damage.
+    targetID := defendingArmy.units[0].Id
 
     quit, cancel := context.WithCancel(context.Background())
     defer cancel()
@@ -1445,7 +1447,7 @@ func TestRemoteRangeDamage(test *testing.T) {
                     switch event.GetType() {
                         case RemoteDamageType:
                             event := event.(*RemoteDamageEvent)
-                            if event.Id == defendingArmy.units[0].Id && event.Damage > 0 {
+                            if event.Id == targetID && event.Damage > 0 {
                                 remoteDidDamage = true
                                 close(finish)
                             }
