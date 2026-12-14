@@ -139,10 +139,11 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 	if v.world == nil {
 		v.world = ebiten.NewImage(rect.Dx(), rect.Dy())
 	}
-	world.DrawOverworld(v.world, ebiten.GeoM{})
+	world.drawRoute = nil
 	if task == nil && !game.WatchMode && world.SelectedStack != nil && world.SelectedStack.Plane() == game.Model.Plane {
-		v.drawRoute(world)
+		world.drawRoute = v.drawRoute
 	}
+	world.DrawOverworld(v.world, ebiten.GeoM{})
 	paint(screen, v.world, rect)
 	frame(screen, rect, brass, 3)
 	if game.WatchMode && task == nil {

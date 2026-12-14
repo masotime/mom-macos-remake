@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
@@ -137,7 +138,9 @@ func mapCenter(geom ebiten.GeoM, x, y float64) (int, int) {
 	px, py := geom.Apply(x+10, y+9)
 	return int(math.Round(scale.Scale(px))), int(math.Round(scale.Scale(py)))
 }
-func mapBadge(dst *ebiten.Image, geom ebiten.GeoM, x, y float64, img *ebiten.Image, edge color.Color, zoom float64, active, garrison bool, status units.BusyStatus) {
+
+func mapBadge(dst *ebiten.Image, geom ebiten.GeoM, x, y float64, leader units.StackUnit, selected, garrison bool, counter uint64) {
+	zoom := mapMarkerScale(geom)
 	px, py := mapCenter(geom, x, y)
 	w := int(109 * zoom)
 	if garrison {
@@ -150,19 +153,49 @@ func mapBadge(dst *ebiten.Image, geom ebiten.GeoM, x, y float64, img *ebiten.Ima
 	if !r.Overlaps(dst.Bounds()) {
 		return
 	}
-	if active {
-		frame(dst, r.Inset(-3), cream, 2)
+	img := unitPortrait(leader)
+	if img == nil {
+		img = art.ui[2] // An army standard for an unregistered mod unit.
 	}
-	badge(dst, r, img, edge, true)
+	badge(dst, r, img, leader.GetBanner().Color(), true)
+	if selected {
+		drawSelectionBorder(dst, r, counter)
+	}
 	// The classic grayscale portrait signaled that the leader had orders.
 	// Keep the banner visible and distinguish the individual orders.
-	if name := orderLabel(status); name != "" {
+	if name := orderLabel(leader.GetBusy()); name != "" {
 		h := max(12, min(25, w*3/10))
 		box := bounds(r.Min.X+1, r.Max.Y-h-1, r.Dx()-2, h)
 		fill(dst, box, color.RGBA{4, 16, 18, 229})
 		frame(dst, box, brass, 1)
 		label(dst, name, px, box.Min.Y+h/2-2, h-2, box.Dx()-4, false, cream)
 	}
+}
+
+//go:embed hd_selection.kage
+var selectionSource []byte
+
+var selectionShader = sync.OnceValue(func() *ebiten.Shader {
+	shader, err := ebiten.NewShader(selectionSource)
+	if err != nil {
+		panic(err)
+	}
+	return shader
+})
+
+// Only the map marker gets the moving rim. Use its final pixel bounds so
+// the border follows the army through zoom, movement and garrison offsets.
+func drawSelectionBorder(dst *ebiten.Image, badge image.Rectangle, counter uint64) {
+	const period = 150 // Two opposite glints trade places every 2.5 seconds.
+	rect := badge.Inset(-14)
+	var op ebiten.DrawRectShaderOptions
+	op.GeoM.Translate(float64(rect.Min.X), float64(rect.Min.Y))
+	op.Uniforms = map[string]any{
+		"Center": float32(rect.Dx()) / 2,
+		"Half":   float32(badge.Dx()) / 2,
+		"Phase":  float32(counter%period) / period,
+	}
+	dst.DrawRectShader(rect.Dx(), rect.Dy(), selectionShader(), &op)
 }
 
 func orderLabel(status units.BusyStatus) string {

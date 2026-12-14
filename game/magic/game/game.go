@@ -8376,6 +8376,7 @@ type Overworld struct {
     FogBlack *ebiten.Image
     mist *hdFog
     fitViewport bool // The town inset already has its own placement and scale.
+    drawRoute func(*Overworld)
 }
 
 func (overworld *Overworld) ToCameraCoordinates(x int, y int) (int, int) {
@@ -8489,7 +8490,7 @@ func (overworld *Overworld) DrawOverworld(screen *ebiten.Image, geom ebiten.GeoM
         location := image.Point{stack.X(), stack.Y()}
         _, hasCity := cityPositions[location]
 
-        if stack == overworld.SelectedStack && (overworld.mist != nil || overworld.ShowAnimation || overworld.Counter / 15 % 2 == 0) {
+        if stack == overworld.SelectedStack && (scale.HD || overworld.ShowAnimation || overworld.Counter / 15 % 2 == 0) {
             doDraw = true
         } else if stack == overworld.MovingStack {
             doDraw = true
@@ -8520,12 +8521,13 @@ func (overworld *Overworld) DrawOverworld(screen *ebiten.Image, geom ebiten.GeoM
 
                 leader := stack.Leader()
                 if scale.HD {
-                    portrait := unitPortrait(leader)
-                    if portrait == nil {
-                        portrait = art.ui[2] // An army standard for an unregistered mod unit.
-                    }
                     px, py := options.GeoM.Apply(0,0)
-                    mapBadge(screen, geom, px, py, portrait, leader.GetBanner().Color(), mapMarkerScale(geom), stack == overworld.SelectedStack, hasCity, leader.GetBusy())
+                    if stack == overworld.SelectedStack {
+                        // Draw the visible selection last, over its route and other armies sharing the tile.
+                        defer mapBadge(screen, geom, px, py, leader, true, hasCity, overworld.Counter)
+                    } else {
+                        mapBadge(screen, geom, px, py, leader, false, hasCity, overworld.Counter)
+                    }
                     continue
                 }
 
@@ -8576,7 +8578,9 @@ func (overworld *Overworld) DrawOverworld(screen *ebiten.Image, geom ebiten.GeoM
     }
 
     // draw current path on top of fog
-    if !overworld.fitViewport && overworld.SelectedStack != nil && len(overworld.SelectedStack.CurrentPath) > 0 {
+    if overworld.drawRoute != nil {
+        overworld.drawRoute(overworld)
+    } else if !overworld.fitViewport && overworld.SelectedStack != nil && len(overworld.SelectedStack.CurrentPath) > 0 {
         var options ebiten.DrawImageOptions
         var boot *ebiten.Image
         var bootGeom ebiten.GeoM

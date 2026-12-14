@@ -1,0 +1,49 @@
+//kage:unit pixels
+package main
+
+var Center float
+var Half float
+var Phase float
+
+func Fragment(dst vec4, src vec2, tint vec4) vec4 {
+    p := src - imageSrc0Origin() - vec2(Center)
+    q := abs(p)
+    outer := max(q.x, q.y)
+    if outer < Half {
+        return vec4(0) // Leave the portrait, banner and orders untouched.
+    }
+
+    // Opposite sides share a coordinate. The values meet modulo four at
+    // each corner so the highlights travel smoothly around the whole rim.
+    var t float
+    if q.x > q.y {
+        t = p.y/p.x + 2
+    } else {
+        t = -p.x/p.y
+    }
+    w := fract(t*0.25 - Phase + 0.5) - 0.5
+    glint := 0.5*exp(-33*w*w) + 0.5*exp(-430*w*w)
+    light := vec3(1, 1, 0.94)
+    gold := mix(vec3(0.98, 0.67, 0.18), light, 0.39 + 0.61*glint)
+    ink := vec3(0.09, 0.033, 0.006)
+
+    // A steady dark keyline makes the gold visible on snow and sand.
+    scale := clamp(Half/28, 0.8, 1.15)
+    d := (outer-Half)/scale
+    band := abs(d-3.2)
+    alpha := 1 - smoothstep(5.2, 6.5, d)
+    width := 1.35 + 0.75*glint
+    color := mix(ink, gold, 1-smoothstep(width, width+0.95, band))
+
+    // Set a small diamond in each corner.
+    tip := band + abs((min(q.x, q.y)-Half)/scale - 3.2)
+    diamond := 1 - smoothstep(4.95, 6.1, tip)
+    alpha = max(alpha, diamond)
+    color = mix(color, ink, diamond)
+    color = mix(color, gold, 1-smoothstep(3.7, 4.8, tip))
+    color = mix(color, vec3(0.39, 0.16, 0.02), 1-smoothstep(2, 2.7, tip))
+    color = mix(color, light, 1-smoothstep(1.25, 2.1, tip))
+
+    halo := (1-alpha) * (1-smoothstep(6, 12, d)) * exp(-0.024*band*band) * (0.44 + 0.56*glint)
+    return vec4(color*alpha + gold*halo, alpha+halo)
+}

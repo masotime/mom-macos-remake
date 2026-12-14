@@ -319,7 +319,7 @@ game/magic/game/game.go	GetCityImage	1	upstream 1	de657a713893313628957d1f
 game/magic/game/game.go	MakeGameWithModel	2	composition 1 / guarded 1	5c95f9867555181b8d501619
 game/magic/game/game.go	Overworld.DrawFog	31	composition 5 / upstream 26	ce632c190024b1ab5e45df66
 game/magic/game/game.go	Overworld.DrawMinimap	1	upstream 1	5fb540c3cd3f008099ba0ba5
-game/magic/game/game.go	Overworld.DrawOverworld	18	HD art 3 / composition 2 / guarded 11 / native 2	8377606b07f0395043c3177a
+game/magic/game/game.go	Overworld.DrawOverworld	19	HD art 3 / composition 3 / guarded 11 / native 2	df2d02f196558a6fed7be3f1
 game/magic/game/hd_advisors.go	Game.decorateAdvisors	1	HD art 1	8a894addc19201f1e2e302fc
 game/magic/game/hd_advisors.go	Game.hdAdvisor	7	HD art 5 / canvas 1 / native 1	ca50d636608edc42e3acdb3b
 game/magic/game/hd_advisors.go	Game.hdAtlas	18	HD art 15 / canvas 1 / composition 1 / vector 1	f0019550aca5a20da91ece62
@@ -328,12 +328,14 @@ game/magic/game/hd_advisors.go	historyPlot	9	HD art 7 / vector 2	6c52c6af4b51c7f
 game/magic/game/hd_advisors.go	powerBars	7	HD art 7	602574c69fdd30b53955b733
 game/magic/game/hd_art.go	FramePanel	2	HD art 2	634f18d83e0f0ba7a51a9db3
 game/magic/game/hd_art.go	badge	2	HD art 2	d1b5a6d3397353783aacfb8d
+game/magic/game/hd_art.go	drawSelectionBorder	1	native 1	e19b7243c4e39228f8ab8de7
 game/magic/game/hd_art.go	drawSharedYield	3	vector 3	6fda81091020d0a82d845c1c
 game/magic/game/hd_art.go	ensureArt	3	HD art 3	1a35bbfbd73e800758b0e44b
 game/magic/game/hd_art.go	fill	1	vector 1	d35e249eb742b45815df6e86
 game/magic/game/hd_art.go	frame	1	vector 1	a6b9e7ae849d38b5a559a2af
+game/magic/game/hd_art.go	init	1	shader 1	184ae02d8a547952f944057f
 game/magic/game/hd_art.go	label	2	metrics/vector 2	8ef87fa7636e7bed095a59d7
-game/magic/game/hd_art.go	mapBadge	1	HD art 1	0be31ba85b8d357207190514
+game/magic/game/hd_art.go	mapBadge	3	HD art 2 / composition 1	e7ebed83217185cc399a4283
 game/magic/game/hd_art.go	paint	1	native 1	16f1d472481be0ce1d819288
 game/magic/game/hd_discovery.go	Game.discovery	9	HD art 9	bcb21bf0b156775453e5d562
 game/magic/game/hd_discovery.go	drawAugury	7	HD art 7	03dd7a245433ef8103a5d0b5
@@ -348,7 +350,7 @@ game/magic/game/hd_heroes.go	drawNamePanel	5	HD art 5	614257ec7538f0402d80702d
 game/magic/game/hd_heroes.go	drawVault	20	HD art 20	6c7e96754ad0abffd428d46f
 game/magic/game/hd_heroes.go	drawVaultHero	5	HD art 5	b4961ee40a3b3d9c827606ef
 game/magic/game/hd_heroes.go	drawVaultSlot	4	HD art 4	0cda3ced742f37971303cea4
-game/magic/game/hd_hud.go	Game.drawHD	19	HD art 10 / canvas 1 / composition 6 / native 2	72db456ee0594394d55fef4a
+game/magic/game/hd_hud.go	Game.drawHD	18	HD art 10 / canvas 1 / composition 5 / native 2	544142001a95b36f57799c5d
 game/magic/game/hd_hud.go	hdView.drawThinking	4	HD art 2 / canvas 1 / native 1	51a65a1deca18207051c1b6b
 game/magic/game/hd_hud.go	hdView.highlight	1	composition 1	4f8bc387451678061d0ce2bd
 game/magic/game/hd_mastery.go	Game.masteryEnd	4	canvas 2 / composition 1 / native 1	c9cc2f351210cf8fb597df60

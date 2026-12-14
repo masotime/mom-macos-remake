@@ -22,6 +22,10 @@ func useHDMap(t *testing.T) {
 	scale.UpdateScale(7)
 }
 
+func TestHDSelectionShader(t *testing.T) {
+	_ = selectionShader()
+}
+
 func TestHDMapPicking(t *testing.T) {
 	useHDMap(t)
 	world := &maplib.Map{Map: terrain.MakeMap(100, 100)}
