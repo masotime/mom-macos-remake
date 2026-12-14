@@ -150,3 +150,25 @@ func TestRivalCount(t *testing.T) {
 		t.Fatal(n)
 	}
 }
+
+func TestAlchemyDisplay(t *testing.T) {
+	for _, tc := range []struct {
+		toGold              bool
+		g, m                int
+		part, rate          float64
+		price, amount, warn string
+	}{
+		{false, 1048, 28, .5, .5, "2 gold for 1 mana", "503 / 999", "Rounding costs 1 extra gold."},
+		{true, 1310, 470, .5, .5, "2 mana for 1 gold", "235 / 470", "Rounding costs 1 extra mana."},
+		{false, 12, 29998, 1, .5, "2 gold for 1 mana", "12 / 12", "Reserve limit would discard 4 mana."},
+		{true, 30000, 14, 1, 1, "1 mana for 1 gold", "14 / 14", "Reserve limit would discard 14 gold."},
+		{true, 12, 1, 1, 1, "1 mana for 1 gold", "—", "You need at least 2 mana to convert."},
+		{false, 1000, 35, 1, 1, "1 gold for 1 mana", "999 / 999", ""},
+	} {
+		dg, dm := exchange(tc.toGold, tc.g, tc.m, tc.part, tc.rate)
+		price, amount, warning := alchemyLabels(tc.toGold, tc.g, tc.m, dg, dm, tc.rate)
+		if price != tc.price || amount != tc.amount || warning != tc.warn {
+			t.Errorf("%+v: got %q/%q/%q", tc, price, amount, warning)
+		}
+	}
+}

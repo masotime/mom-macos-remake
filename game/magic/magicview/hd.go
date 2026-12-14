@@ -272,6 +272,8 @@ func drawPact(dst *ebiten.Image, r image.Rectangle, p pact, active bool) {
 	}
 }
 
+const alchemyLimit = 999
+
 // Preview and application consume the same integer pair, including the
 // Alchemy retort's 1:1 rate. The source is always negative.
 // Classic uses a 50-step slider, a maximum input of 999 per
@@ -285,8 +287,8 @@ func exchange(toGold bool, gold, mana int, part, rate float64) (int, int) {
 		return 0, 0
 	}
 	tick := max(0, min(50, int(math.Round(part*50))))
-	divisor := max(50, 50*source/999)
-	spent := min(999, source*tick/divisor)
+	divisor := max(50, 50*source/alchemyLimit)
+	spent := min(alchemyLimit, source*tick/divisor)
 	received := min(max(0, playerlib.ReserveLimit-destination), int(float64(spent)*rate))
 	if toGold {
 		return received, -spent
@@ -294,14 +296,40 @@ func exchange(toGold bool, gold, mana int, part, rate float64) (int, int) {
 	return -spent, received
 }
 
+// The middle tick can spend 503 of 1,048 gold. Label the input
+// and per-trade limit rather than promising a fraction of the treasury.
+func alchemyLabels(toGold bool, gold, mana, dg, dm int, rate float64) (price, amount, warning string) {
+	source, spent, received := gold, -dg, dm
+	from, to := "gold", "mana"
+	if toGold {
+		source, spent, received = mana, -dm, dg
+		from, to = to, from
+	}
+	cost := 2
+	if rate == 1 {
+		cost = 1
+	}
+	price = fmt.Sprintf("%d %s for 1 %s", cost, from, to)
+	amount = fmt.Sprintf("%d / %d", spent, min(alchemyLimit, max(0, source)))
+	if source < 2 {
+		return price, "—", "You need at least 2 " + from + " to convert."
+	}
+	if loss := spent/cost - received; loss > 0 {
+		warning = fmt.Sprintf("Reserve limit would discard %d %s.", loss, to)
+	} else if spent%cost != 0 {
+		warning = "Rounding costs 1 extra " + from + "."
+	}
+	return
+}
+
 func drawAlchemy(dst *ebiten.Image, toGold bool, gold, mana int, part, rate float64, ok, cancel, swap image.Rectangle, okDown, cancelDown bool, alpha float32) {
 	skin.Fill(dst, image.Rect(0, 0, 320, 200), color.NRGBA{0, 8, 12, 136}, alpha)
-	uilib.DrawHDPanel(dst, image.Rect(68, 51, 251, 129), alpha)
+	uilib.DrawHDPanel(dst, image.Rect(68, 39, 251, 139), alpha)
 	title := "Convert gold to mana"
 	if toGold {
 		title = "Convert mana to gold"
 	}
-	skin.Center(dst, title, image.Rect(73, 55, 246, 72), 9.2, skin.Gold, alpha)
+	skin.Center(dst, title, image.Rect(73, 43, 246, 59), 9.2, skin.Gold, alpha)
 	dg, dm := exchange(toGold, gold, mana, part, rate)
 	for i, v := range []int{dg, dm} {
 		x := 105 + i*108
@@ -313,10 +341,13 @@ func drawAlchemy(dst *ebiten.Image, toGold bool, gold, mana int, part, rate floa
 		skin.Center(dst, fmt.Sprintf("%+d %s", v, []string{"gold", "mana"}[i]), image.Rect(x-22, 84, x+22, 93), 6.6, c, alpha)
 		skin.Center(dst, fmt.Sprintf("Balance  %d", []int{gold + dg, mana + dm}[i]), image.Rect(x-25, 115, x+25, 124), 5.5, skin.Quiet, alpha)
 	}
-	skin.Center(dst, fmt.Sprintf("%.0f%%", 2*math.Round(part*50)), image.Rect(131, 72, 187, 84), 7, skin.Cream, alpha)
+	price, amount, warning := alchemyLabels(toGold, gold, mana, dg, dm, rate)
+	skin.Center(dst, price, image.Rect(73, 59, 246, 69), 7, skin.Cream, alpha)
+	skin.Center(dst, amount, image.Rect(131, 72, 187, 84), 7, skin.Cream, alpha)
+	skin.Center(dst, warning, image.Rect(73, 124, 246, 135), 6.6, skin.Gold, alpha)
 	bar := image.Rect(131, 85, 187, 92)
 	skin.Fill(dst, bar, skin.Field, alpha)
-	x := 131 + int(math.Round(55*part))
+	x := 131 + int(math.Round(55*math.Round(50*part)/50))
 	skin.Fill(dst, image.Rect(131, 85, x, 92), skin.Selected, alpha)
 	skin.Outline(dst, bar, skin.Brass, alpha)
 	skin.Fill(dst, image.Rect(x-1, 84, x+1, 93), skin.Gold, alpha)
