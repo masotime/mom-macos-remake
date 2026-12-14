@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -21,24 +22,59 @@ func manaBill(p *player.Player, world *GameModel) int {
 	return p.ManaUpkeep(p.TotalUnitUpkeepMana() + p.TotalEnchantmentUpkeep(world))
 }
 
-// CheckDisband uses the same priorities as settlement. A projected mana
-// shortfall can destroy spells even when the player has no summons.
-func (g *Game) CheckDisband(p *player.Player) (gold, food, mana bool) {
+// Predict the shortfall before disbanding anyone. An invasion, new orders
+// from other rulers or a random event can still change what is owed.
+func (g *Game) upkeepShortfall(p *player.Player) (gold, food, mana int) {
 	if !p.IsHuman() || p.HasEnchantment(data.EnchantmentTimeStop) {
 		return
 	}
-	cash := max(0, p.Gold+p.GoldIncome())
+	cash, reserve := afterCollection(p, g.Model.ComputePower(p))
 	wages := p.TotalUnitUpkeepGold()
+	netFood := p.FoodPerTurn()
 	for u := range p.Units() {
 		if !canDismiss(u) {
 			continue
 		}
-		gold = gold || wages > cash && u.GetUpkeepGold() > 0
-		food = food || u.GetUpkeepFood() > 0
+		if u.GetUpkeepGold() > 0 {
+			gold = max(0, wages-cash)
+		}
+		if u.GetUpkeepFood() > 0 {
+			food = max(0, -netFood)
+		}
 	}
-	food = food && p.FoodPerTurn() < 0
-	mana = p.Mana+p.ManaFromPower(g.Model.ComputePower(p)) < manaBill(p, g.Model)
+	mana = max(0, manaBill(p, g.Model)-reserve)
 	return
+}
+
+// CheckDisband includes the risk of losing enchantments without summons.
+func (g *Game) CheckDisband(p *player.Player) (gold, food, mana bool) {
+	gp, rations, mp := g.upkeepShortfall(p)
+	return gp > 0, rations > 0, mp > 0
+}
+
+func (g *Game) upkeepWarning(p *player.Player) string {
+	gp, food, mp := g.upkeepShortfall(p)
+	var needs []string
+	if food > 0 {
+		needs = append(needs, fmt.Sprintf("%d food", food))
+	}
+	if gp > 0 {
+		needs = append(needs, fmt.Sprintf("%d gold", gp))
+	}
+	if mp > 0 {
+		needs = append(needs, fmt.Sprintf("%d mana", mp))
+	}
+	if len(needs) == 0 {
+		return ""
+	}
+	msg := "Upkeep may fall short by " + strings.Join(needs, ", ") + "."
+	if gp+food > 0 {
+		msg += " The newest eligible troops disband first."
+	}
+	if mp > 0 {
+		msg += " Spells or summons may be lost."
+	}
+	return msg + " End the turn anyway?"
 }
 
 func recruitmentList(p *player.Player) []units.StackUnit {
@@ -47,11 +83,24 @@ func recruitmentList(p *player.Player) []units.StackUnit {
 	return roster
 }
 
+// The roster can have several identical units. Report which garrison or
+// field army needs replacing, even after a loss midway through the month.
+func upkeepUnit(p *player.Player, u units.StackUnit) string {
+	x, y, plane := u.GetX(), u.GetY(), u.GetPlane()
+	if c := p.FindCity(x, y, plane); c != nil {
+		return u.GetName() + " in " + c.Name
+	}
+	return fmt.Sprintf("%s on %s (%d, %d)", u.GetName(), plane, x, y)
+}
+
 // Freeze production and food sales before removing anything. The two
 // reserve counters temporarily allow 32,000 until after this month's debits.
 func collectIncome(p *player.Player, power int) {
-	p.Gold = max(0, min(32000, p.Gold+p.GoldIncome()))
-	p.Mana = min(32000, p.Mana+p.ManaFromPower(power))
+	p.Gold, p.Mana = afterCollection(p, power)
+}
+
+func afterCollection(p *player.Player, power int) (int, int) {
+	return max(0, min(32000, p.Gold+p.GoldIncome())), min(32000, p.Mana+p.ManaFromPower(power))
 }
 
 // Random events intervene between collection and maintenance.
@@ -69,7 +118,7 @@ func (g *Game) payUpkeep(p *player.Player, roll func(int) int) []string {
 					continue
 				}
 				shortage -= u.GetUpkeepFood()
-				notices = append(notices, u.GetName()+" disbanded for lack of food.")
+				notices = append(notices, upkeepUnit(p, u)+" disbanded for lack of food.")
 				p.RemoveUnit(u)
 			}
 			for _, u := range slices.Backward(roster) {
@@ -79,7 +128,7 @@ func (g *Game) payUpkeep(p *player.Player, roll func(int) int) []string {
 				if !canDismiss(u) || u.GetUpkeepGold() <= 0 || p.FindStackByUnit(u) == nil {
 					continue
 				}
-				notices = append(notices, u.GetName()+" disbanded for lack of gold.")
+				notices = append(notices, upkeepUnit(p, u)+" disbanded for lack of gold.")
 				p.RemoveUnit(u)
 			}
 		}
@@ -127,7 +176,7 @@ func (g *Game) loseMagic(p *player.Player, roll func(int) int) []string {
 					}
 				}
 				if lost {
-					notices = append(notices, "Enchantments on "+u.GetName()+" expired.")
+					notices = append(notices, "Enchantments on "+upkeepUnit(p, u)+" expired.")
 				}
 			}
 		case 1:
@@ -172,8 +221,8 @@ func (g *Game) loseMagic(p *player.Player, roll func(int) int) []string {
 				if u.GetRawUnit().Race != data.RaceFantastic || p.UnitManaUpkeep(u) <= 0 {
 					continue
 				}
+				notices = append(notices, upkeepUnit(p, u)+" vanished for lack of mana.")
 				p.RemoveUnit(u)
-				notices = append(notices, fmt.Sprintf("%s vanished for lack of mana.", u.GetName()))
 			}
 		}
 	}
@@ -189,7 +238,7 @@ func (g *Game) lostTransport(p *player.Player) []string {
 			continue
 		}
 		for _, u := range g.Model.drown(p, s.X(), s.Y(), s.Plane()) {
-			notices = append(notices, u.GetName()+" was stranded at sea.")
+			notices = append(notices, upkeepUnit(p, u)+" stranded at sea.")
 		}
 	}
 	return notices

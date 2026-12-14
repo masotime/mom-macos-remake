@@ -77,9 +77,41 @@ func TestFoodSalesAndShortage(t *testing.T) {
 	if !food || !gold || mana {
 		t.Fatal(gold, food, mana)
 	}
+	if msg := g.upkeepWarning(p); !strings.Contains(msg, "1 food") || !strings.Contains(msg, "2 gold") {
+		t.Fatal(msg)
+	}
 	msgs := g.settleUpkeep(p, 0, nil)
 	if len(msgs) != 2 || !strings.Contains(msgs[0], "food") || !strings.Contains(msgs[1], "gold") || p.FindStackByUnit(first) == nil || p.FindStackByUnit(last) != nil || p.FindStackByUnit(second) != nil || p.Gold != 0 {
 		t.Fatal(msgs, p.Gold)
+	}
+}
+
+func TestUpkeepLocations(t *testing.T) {
+	g, p, _ := supplyFixture()
+	c := suppliedTown(g, p, 3, 3, 1)
+	recruit(p, units.HighMenSpearmen, 1)
+	p.AddUnit(units.MakeOverworldUnitFromUnit(units.HighMenSpearmen, c.X, c.Y, c.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+	// Simulate the loss of the empire's food supply after allocating jobs.
+	c.Farmers, c.Workers = 1, 2
+	want := []string{
+		"Spearmen in Supply disbanded for lack of food.",
+		"Spearmen on Arcanus (1, 1) disbanded for lack of food.",
+	}
+	if msg := g.upkeepWarning(p); !strings.Contains(msg, "2 food") || strings.Contains(msg, "gold") || strings.Contains(msg, "mana") {
+		t.Fatal(msg)
+	}
+	if summary := upkeepReport([]string{want[0], want[1], want[0]}); summary != "2 × "+want[0]+"\n"+want[1] {
+		t.Fatal(summary)
+	}
+	if got := g.settleUpkeep(p, 0, nil); !slices.Equal(got, want) {
+		t.Fatal(got)
+	}
+	if msg := g.upkeepWarning(p); msg != "" {
+		t.Fatal(msg)
+	}
+	spirit := units.MakeOverworldUnit(units.MagicSpirit, c.X, c.Y, data.PlaneMyrror)
+	if got := upkeepUnit(p, spirit); !strings.Contains(got, "Myrror (3, 6)") {
+		t.Fatal(got)
 	}
 }
 

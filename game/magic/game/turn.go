@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
@@ -41,10 +42,28 @@ func (g *Game) fundMagic(p *player.Player) {
 	}
 }
 
+// One line per distinct loss, in the order first reported.
+func upkeepReport(lost []string) string {
+	count := make(map[string]int)
+	var lines []string
+	for _, msg := range lost {
+		if count[msg] == 0 {
+			lines = append(lines, msg)
+		}
+		count[msg]++
+	}
+	for i, msg := range lines {
+		if count[msg] > 1 {
+			lines[i] = fmt.Sprintf("%d × %s", count[msg], msg)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (g *Game) payBills(p *player.Player) {
 	lost := g.payUpkeep(p, dice.IntN)
 	if p.IsHuman() && len(lost) > 0 {
-		g.Events <- &GameEventScroll{Text: strings.Join(lost, "\n")}
+		g.Events <- &GameEventScroll{Text: upkeepReport(lost)}
 	}
 }
 

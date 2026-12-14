@@ -2027,21 +2027,9 @@ func (game *Game) doNotice(yield coroutine.YieldFunc, ui *uilib.UI, message stri
  */
 func (game *Game) doNextTurn(yield coroutine.YieldFunc) {
     player := game.Model.GetHumanPlayer()
-    goldIssue, foodIssue, manaIssue := game.CheckDisband(player)
-
-    if goldIssue || foodIssue || manaIssue {
-
+    if message := game.upkeepWarning(player); message != "" {
         quit := false
         doit := false
-
-        message := ""
-
-        var risks []string
-        if foodIssue { risks = append(risks, "Not enough food for your troops.") }
-        if goldIssue { risks = append(risks, "Not enough gold for wages.") }
-        if manaIssue { risks = append(risks, "Spells or summons may be lost for lack of mana.") }
-        if goldIssue || foodIssue { risks = append(risks, "The newest eligible troops disband first.") }
-        message = strings.Join(risks, " ") + " End the turn anyway?"
 
         group := uilib.MakeGroup()
 
