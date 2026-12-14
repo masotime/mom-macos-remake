@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
@@ -26,7 +27,7 @@ func TestSpecialPicks(t *testing.T) {
 	w.AddMagicLevel(data.DeathMagic, 1)
 	w.Retorts = []data.Retort{data.RetortAlchemy, data.RetortRunemaster, data.RetortCharismatic, data.RetortNodeMastery, data.RetortArchmage}
 	for _, r := range []data.Retort{data.RetortFamous, data.RetortWarlord, data.RetortChanneler, data.RetortDivinePower, data.RetortInfernalPower} {
-		force := func(int) int { return int(r) }
+		force := func(int) int { return slices.Index(classicRetorts[:], r) }
 		if v := specialTreasure(w, maplib.EncounterTypeRuins, 1, force); len(v) != 0 {
 			t.Fatal("bought double with one", r)
 		}
@@ -34,7 +35,7 @@ func TestSpecialPicks(t *testing.T) {
 			t.Fatal("double without creation gates", v)
 		}
 	}
-	if v := specialTreasure(w, maplib.EncounterTypeRuins, 2, func(int) int { return int(data.RetortMyrran) }); len(v) != 0 {
+	if v := specialTreasure(w, maplib.EncounterTypeRuins, 2, func(int) int { return 9 }); len(v) != 0 {
 		t.Fatal("found Myrran")
 	}
 	w.EnableRetort(data.RetortFamous)
@@ -149,6 +150,35 @@ func TestHeroOfferSource(t *testing.T) {
 	} {
 		if title, button := tc.source.labels(hero.MakeHeroSimple(tc.kind), tc.price); title != tc.title || button != tc.button {
 			t.Errorf("source %d: %s, %s", tc.source, title, button)
+		}
+	}
+}
+
+func TestTreasureRetortOdds(t *testing.T) {
+	// All thirteen books force the retort branch. Hold the roll fixed
+	// through retries and check just the first reward from the two picks.
+	var w setup.WizardCustom
+	w.AddMagicLevel(data.NatureMagic, 10)
+	w.AddMagicLevel(data.LifeMagic, 3)
+	hits := map[data.Retort]int{}
+	for raw := range 512 {
+		rewards := specialTreasure(w, maplib.EncounterTypeRuins, 2, func(n int) int { return raw % n })
+		if len(rewards) > 0 {
+			hits[rewards[0].(*TreasureRetort).Retort]++
+		}
+	}
+	favored := []data.Retort{data.RetortAlchemy, data.RetortWarlord, data.RetortChaosMastery, data.RetortNatureMastery,
+		data.RetortSorceryMastery, data.RetortInfernalPower, data.RetortDivinePower, data.RetortSageMaster}
+	for r := data.RetortAlchemy; r < data.RetortNone; r++ {
+		want := 28
+		if slices.Contains(favored, r) {
+			want++
+		}
+		if r == data.RetortMyrran {
+			want = 0
+		}
+		if hits[r] != want {
+			t.Errorf("%v has %d faces, want %d", r, hits[r], want)
 		}
 	}
 }

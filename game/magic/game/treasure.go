@@ -157,7 +157,7 @@ func specialTreasure(w setup.WizardCustom, site maplib.EncounterType, picks int,
         }
 
         for range 100 {
-            retort := data.Retort(roll(int(data.RetortNone)))
+            retort := classicRetorts[roll(len(classicRetorts))]
             if retort == data.RetortMyrran || w.RetortEnabled(retort) || retort.PickCost() > remaining {
                 continue
             }

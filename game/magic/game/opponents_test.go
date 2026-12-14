@@ -125,3 +125,38 @@ func TestRivalSummons(t *testing.T) {
 		}
 	}
 }
+
+func TestClassicRivalDraws(t *testing.T) {
+	slots := setup.DefaultWizardSlots()
+	rolls := []int{0, 4, 4, 13, 0, 1}
+	rivals := rivalPortraits(slots[:14], data.WizardMerlin, 3, func(n int) int {
+		if n != 14 || len(rolls) == 0 {
+			t.Fatalf("portrait die %d, rolls %v", n, rolls)
+		}
+		v := rolls[0]
+		rolls = rolls[1:]
+		return v
+	})
+	if len(rolls) != 0 || rivals[0].Base != data.WizardJafar || rivals[1].Base != data.WizardKali || rivals[2].Base != data.WizardRaven {
+		t.Fatalf("repeats accepted or incorrect order %v", rivals)
+	}
+
+	// One Nature and two Sorcery books. The random mastery field selects
+	// an eligible realm using book counts, even below human prerequisites.
+	for index, want := range []data.Retort{data.RetortNatureMastery, data.RetortSorceryMastery, data.RetortSorceryMastery} {
+		var w setup.WizardCustom
+		w.SetMagicLevel(data.NatureMagic, 1)
+		w.SetMagicLevel(data.SorceryMagic, 2)
+		var sizes []int
+		rollProfileRetort(&w, 1, func(n int) int {
+			sizes = append(sizes, n)
+			if n == 18 {
+				return 2
+			}
+			return index
+		})
+		if !slices.Equal(sizes, []int{18, 3}) || !slices.Equal(w.Retorts, []data.Retort{want}) {
+			t.Fatalf("index %d, rolls %v gave %v", index, sizes, w.Retorts)
+		}
+	}
+}

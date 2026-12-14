@@ -1,7 +1,6 @@
 package game
 
 import (
-	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -13,7 +12,7 @@ import (
 )
 
 // The original indexes a flag array in a different order from data.Retort.
-var profileRetorts = [...]data.Retort{
+var classicRetorts = [...]data.Retort{
 	data.RetortAlchemy, data.RetortWarlord, data.RetortChaosMastery, data.RetortNatureMastery, data.RetortSorceryMastery,
 	data.RetortInfernalPower, data.RetortDivinePower, data.RetortSageMaster, data.RetortChanneler, data.RetortMyrran,
 	data.RetortArchmage, data.RetortManaFocusing, data.RetortNodeMastery, data.RetortFamous, data.RetortRunemaster,
@@ -56,14 +55,14 @@ func replaceTrait(w *setup.WizardCustom, attempt, roll int) {
 		return
 	}
 	// On a six, DOS clears only the flag indexed by the erasure attempt.
-	w.Retorts = slices.DeleteFunc(w.Retorts, func(r data.Retort) bool { return r == profileRetorts[attempt] })
+	w.Retorts = slices.DeleteFunc(w.Retorts, func(r data.Retort) bool { return r == classicRetorts[attempt] })
 }
 
 // The computer does not have to satisfy the human prerequisite grid. A
 // realm-specific roll is reassigned with odds proportional to relevant books.
-func rollProfileRetort(w *setup.WizardCustom, left int) {
-	index := rand.N(len(profileRetorts))
-	r := profileRetorts[index]
+func rollProfileRetort(w *setup.WizardCustom, left int, roll func(int) int) {
+	index := roll(len(classicRetorts))
+	r := classicRetorts[index]
 	if index >= 2 && index <= 6 {
 		var eligible []data.Retort
 		for _, option := range []struct {
@@ -84,7 +83,7 @@ func rollProfileRetort(w *setup.WizardCustom, left int) {
 		if len(eligible) == 0 {
 			return
 		}
-		r = eligible[rand.N(len(eligible))]
+		r = eligible[roll(len(eligible))]
 	}
 	if r.PickCost() <= left {
 		w.EnableRetort(r)
@@ -120,7 +119,7 @@ func opponentProfile(slot setup.WizardSlot, difficulty data.DifficultySetting) s
 		roll := dice.IntN(8)
 		n := min(2+dice.IntN(4), left, 12-w.TotalBooks())
 		if roll >= len(realms) || n == 0 {
-			rollProfileRetort(&w, left)
+			rollProfileRetort(&w, left, dice.IntN)
 			continue
 		}
 		m := realms[roll]
@@ -144,7 +143,14 @@ func opponentBanner(w *setup.WizardCustom, free []data.BannerType) data.BannerTy
 			return pref.flag
 		}
 	}
-	return free[rand.N(len(free))]
+	// Unclaimed colors keep their index in the five-color DOS table.
+	colors := [...]data.BannerType{data.BannerBlue, data.BannerGreen, data.BannerPurple, data.BannerRed, data.BannerYellow}
+	for {
+		flag := colors[dice.IntN(len(colors))]
+		if slices.Contains(free, flag) {
+			return flag
+		}
+	}
 }
 
 func opponentRace(myrran bool, difficulty data.DifficultySetting) data.Race {
@@ -154,18 +160,33 @@ func opponentRace(myrran bool, difficulty data.DifficultySetting) data.Race {
 	} else if difficulty > data.DifficultyAverage {
 		races = []data.Race{data.RaceKlackon, data.RaceHighElf, data.RaceHalfling, data.RaceHighMen, data.RaceNomad}
 	}
-	return races[rand.N(len(races))]
+	return races[dice.IntN(len(races))]
+}
+
+// Roll all fourteen portraits again on a collision. A shuffle among
+// the unused faces would lose the slight bias of the 1.31 die.
+func rivalPortraits(slots []setup.WizardSlot, human data.WizardBase, count int, roll func(int) int) []setup.WizardSlot {
+	taken := map[data.WizardBase]bool{human: true}
+	var chosen []setup.WizardSlot
+	for len(chosen) < count {
+		slot := slots[roll(len(slots))]
+		if !taken[slot.Base] {
+			taken[slot.Base] = true
+			chosen = append(chosen, slot)
+		}
+	}
+	return chosen
 }
 
 func opponentRoster(human setup.WizardCustom, count int, difficulty data.DifficultySetting) []setup.WizardCustom {
-	slots := slices.DeleteFunc(setup.DefaultWizardSlots(), func(s setup.WizardSlot) bool { return s.Name == "Custom" || s.Base == human.Base })
+	slots := slices.DeleteFunc(setup.DefaultWizardSlots(), func(s setup.WizardSlot) bool { return s.Name == "Custom" })
 	available := slices.DeleteFunc(data.AllBanners(), func(flag data.BannerType) bool { return flag == data.BannerBrown || flag == human.Banner })
 	rivals := make([]setup.WizardCustom, max(0, min(count, len(available))))
 	for {
-		rand.Shuffle(len(slots), func(i, j int) { slots[i], slots[j] = slots[j], slots[i] })
+		chosen := rivalPortraits(slots, human.Base, len(rivals), dice.IntN)
 		myrror := 0
 		for i := range rivals {
-			rivals[i] = opponentProfile(slots[i], difficulty)
+			rivals[i] = opponentProfile(chosen[i], difficulty)
 			if rivals[i].RetortEnabled(data.RetortMyrran) {
 				myrror++
 			}
