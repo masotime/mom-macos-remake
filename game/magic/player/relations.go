@@ -79,7 +79,6 @@ func (r *Relationship) recoverInterest() {
 	r.TreatyInterest = max(-200, min(120, advance(r.TreatyInterest)))
 	r.TradeInterest = advance(r.TradeInterest)
 	r.PeaceInterest = max(-200, min(200, advance(r.PeaceInterest)))
-	r.PeaceCounter = max(0, r.PeaceCounter-1)
 }
 
 func (r *Relationship) drift(turn uint64, roll, amount int) int {
@@ -106,6 +105,8 @@ func (p *Player) UpdateRelationsWith(other *Player, turn uint64, difficulty int)
 		return
 	}
 	a, b := p.reaction(other), other.reaction(p)
+	a.PeaceCounter = max(0, a.PeaceCounter-1)
+	b.PeaceCounter = max(0, b.PeaceCounter-1)
 	if rand.N(2) == 0 {
 		switch a.Treaty {
 		case data.TreatyPact:
@@ -119,7 +120,7 @@ func (p *Player) UpdateRelationsWith(other *Player, turn uint64, difficulty int)
 	a.PendingAction, b.PendingAction = false, false
 }
 
-// Old interest and the final protected turn still count during negotiations.
+// Negotiation interest recovers after proposals. Truces tick earlier, after movement.
 func (p *Player) RecoverInterestWith(other *Player) {
 	if p.diplomaticPair(other) {
 		p.reaction(other).recoverInterest()

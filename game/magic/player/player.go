@@ -668,12 +668,17 @@ func (player *Player) RemoveEnchantment(enchantment data.Enchantment) {
 
 // how much gold is stored in this city relative to the player's overall wealth
 func (player *Player) ComputePlunderedGold(city *citylib.City) int {
+    if player.IsNeutral() {
+        gold := 0
+        for range city.Citizens() { gold += 1 + rand.N(10) }
+        return gold
+    }
     totalPopulation := 0
     for _, city := range player.Cities {
         totalPopulation += city.Citizens()
     }
 
-    return int(float64(player.Gold) * float64(city.Citizens()) / float64(max(1, totalPopulation)))
+    return player.Gold * city.Citizens() / max(1, totalPopulation)
 }
 
 func (player *Player) IsTileExplored(x int, y int, plane data.Plane) bool {

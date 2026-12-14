@@ -36,3 +36,7 @@ See [wizard creation and spellbooks](wizards.md) for the pick matrix, spell acce
 ## Diplomacy
 
 See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismatic, global spells, personality, reactions and negotiations.
+
+## Conquest
+
+[City transfers, fame, plunder, banishment, return and game endings](conquest.md).

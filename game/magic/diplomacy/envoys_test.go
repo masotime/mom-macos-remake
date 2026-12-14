@@ -74,10 +74,10 @@ func TestAIProposalThresholds(t *testing.T) {
 	if n.opinion.Treaty != data.TreatyNone {
 		t.Fatal("premature war check")
 	}
-	n.opinion.PeaceCounter = 1
+	n.opinion.PeaceCounter = 2
 	n.you.UpdateRelationsWith(n.rival, 112, 2)
 	if n.opinion.PeaceCounter != 1 {
-		t.Fatal("last turn of peace expired before negotiation")
+		t.Fatal("incorrect truce countdown")
 	}
 	for range 100 {
 		needForWar(sampleWorld{turn: 112}, n.you, n.you, n.rival)
@@ -86,6 +86,10 @@ func TestAIProposalThresholds(t *testing.T) {
 		t.Fatal("war during peace")
 	}
 	n.you.RecoverInterestWith(n.rival)
+	if n.opinion.PeaceCounter != 1 {
+		t.Fatal("interest recovery shortened the truce")
+	}
+	n.you.UpdateRelationsWith(n.rival, 113, 2)
 	if n.opinion.PeaceCounter != 0 {
 		t.Fatal("truce did not expire")
 	}

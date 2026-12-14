@@ -12,10 +12,26 @@ import (
 // Only the ending has a view of both complete planes. Build its textures
 // once, outside the normal fog and minimap caches. The game is over.
 func (game *Game) masteryEnd(p *playerlib.Player) (coroutine.AcceptYieldFunc, func(*ebiten.Image)) {
+	return game.finalScreen(p, p.IsHuman(), "Master of Magic")
+}
+
+func (game *Game) conquestEnd(winner *playerlib.Player) (coroutine.AcceptYieldFunc, func(*ebiten.Image)) {
+	won := winner.IsHuman()
+	title := "Conquest of both planes"
+	if !won {
+		title = "Your realm has fallen"
+	}
+	if winner.IsNeutral() {
+		winner = game.Model.GetHumanPlayer()
+	}
+	return game.finalScreen(winner, won, title)
+}
+
+func (game *Game) finalScreen(p *playerlib.Player, won bool, title string) (coroutine.AcceptYieldFunc, func(*ebiten.Image)) {
 	if !scale.HD {
 		return mastery.SpellOfMasteryEndScreen(game.Cache, p.Wizard.Base)
 	}
-	ending := &mastery.Reign{Name: p.Wizard.Name, Human: p.IsHuman()}
+	ending := &mastery.Reign{Name: p.Wizard.Name, Human: won, Title: title}
 	// Supersample the relief, coast and cloud cover once per plane. A
 	// single scratch texture is shared and released before the film runs.
 	const width, height = 2048, 1024

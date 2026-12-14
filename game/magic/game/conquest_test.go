@@ -1,0 +1,158 @@
+package game
+
+import (
+	"image"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+func conquestFixture() (*Game, *player.Player, *player.Player, *player.Player) {
+	wizard := func(banner data.BannerType, human bool) *player.Player {
+		return player.MakePlayer(setup.WizardCustom{Race: data.RaceHighMen, Banner: banner}, human, 6, 6, nil, &player.NoGlobalEnchantments{})
+	}
+	human, rival, neutral := wizard(data.BannerRed, true), wizard(data.BannerBlue, false), wizard(data.BannerBrown, false)
+	events := make(chan GameEvent, 40)
+	m := &GameModel{Players: []*player.Player{human, rival, neutral}, Events: events}
+	m.allSpells.AddSpell(spellbook.Spell{Name: "Spell of Return", Magic: data.ArcaneMagic, OverrideCost: 1000})
+	return &Game{Model: m, Events: events}, human, rival, neutral
+}
+
+func conquestTown(w *player.Player, x int, fort bool) *city.City {
+	c := city.MakeCity("Tower", x, 1, w.Wizard.Race, nil, &NoCatchment{}, &NoServices{}, w)
+	c.Population = 9000
+	if fort {
+		c.AddBuilding(building.BuildingFortress)
+		c.AddBuilding(building.BuildingSummoningCircle)
+	}
+	w.AddCity(c)
+	c.ResetCitizens()
+	return c
+}
+
+func TestFortressLoss(t *testing.T) {
+	for _, tc := range []struct {
+		human       bool
+		skill, mana int
+		returning   bool
+	}{
+		{true, 7, 0, true}, {false, 39, 100, false}, {false, 40, 0, false}, {false, 40, 1, true}, {false, 41, 101, true},
+	} {
+		g, a, b, n := conquestFixture()
+		if tc.human {
+			a, b = b, a
+		}
+		target := conquestTown(b, 0, true)
+		survivor := conquestTown(b, 1, false)
+		survivor.Race = data.RaceBarbarian
+		b.Mana, b.Gold, b.CastingSkillPower = tc.mana, 200, tc.skill*(tc.skill-1)+1
+		b.Fame = 5
+		b.OrderSpell(spellbook.Spell{Name: "Old", OverrideCost: 700})
+		b.CastingSpellProgress = 600
+		g.takeCity(a, b, target, false)
+		if b.Banished != tc.returning || b.Defeated == tc.returning || a.Mana != tc.mana/2 || a.Fame != 6 || b.Fame != 2 || !a.OwnsCity(target) || target.HasFortress() || n.Defeated {
+			t.Fatalf("%+v banished %t, defeated %t, gold %d, fame %d, mana %d", tc, b.Banished, b.Defeated, a.Gold, a.Fame, a.Mana)
+		}
+		if g.Model.conquestOver() == tc.returning {
+			t.Fatalf("%+v incorrect campaign result", tc)
+		}
+		if tc.returning {
+			if b.RemainingSpellCost() != 1000 || b.Mana != tc.mana/2 || a.Gold != 100 || b.FindSummoningCity() != nil {
+				t.Fatal("incorrect return")
+			}
+			if !tc.human {
+				g.doCastSpell(b, b.CastingSpell)
+				if b.Banished || b.FindFortressCity() != survivor || b.FindSummoningCity() != survivor || b.Wizard.Race != survivor.Race {
+					t.Fatal("AI did not return to its own town")
+				}
+				for len(g.Events) > 0 {
+					if _, ok := (<-g.Events).(*GameEventSelectLocationForSpell); ok {
+						t.Fatal("human asked to choose AI fortress")
+					}
+				}
+			}
+		} else if a.Gold != 150 || !n.OwnsCity(survivor) || b.CastingSpell.Valid() {
+			t.Fatal("remaining empire did not dissolve")
+		}
+	}
+}
+func TestConquestCleanupAndLoot(t *testing.T) {
+	g, a, b, n := conquestFixture()
+	target := conquestTown(b, 0, true)
+	survivor := conquestTown(b, 1, false)
+	target.BuildingInfo = make(building.BuildingInfos, 50)
+	target.AddBuilding(building.BuildingBarracks)
+	target.BuildingInfo[3].ConstructionCost = 85
+	target.AddBuilding(building.BuildingSmithy)
+	target.BuildingInfo[8].ConstructionCost = 75
+	b.AddEnchantment(data.EnchantmentHolyArms)
+	survivor.AddEnchantment(data.CityEnchantmentAltarOfBattle, b.GetBanner())
+	node := &maplib.ExtraMagicNode{MeldingWizard: b, GuardianSpiritMeld: true, Warped: true}
+	g.Model.MyrrorMap = &maplib.Map{ExtraMap: map[image.Point]map[maplib.ExtraKind]maplib.ExtraTile{{}: {maplib.ExtraKindMagicNode: node}}}
+	for i, u := range []units.Unit{units.HighMenSwordsmen, units.MagicSpirit, units.HighMenSpearmen} {
+		b.AddUnit(b.UpdateUnit(units.MakeOverworldUnit(u, 1+i/2, 1, data.PlaneArcanus)))
+	}
+	for _, name := range []string{"One", "Two", "Three"} {
+		b.KnownSpells.AddSpell(spellbook.Spell{Name: name, Magic: data.ArcaneMagic, ResearchCost: 20})
+	}
+	b.KnownSpells.AddSpell(spellbook.Spell{Name: "Off realm", Magic: data.ChaosMagic})
+	g.takeCity(a, b, target, true)
+	if len(a.KnownSpells.Spells) != 2 || a.KnownSpells.FindByName("Off realm").Valid() || a.Gold != 15 || a.OwnsCity(target) {
+		t.Fatal("raze loot")
+	}
+	if n.UnitCount() != 1 || !n.OwnsCity(survivor) || survivor.HasEnchantment(data.CityEnchantmentAltarOfBattle) || b.UnitCount() != 0 || len(b.Cities) > 0 || node.MeldingWizard != nil || node.GuardianSpiritMeld || node.Warped || b.HasEnchantment(data.EnchantmentHolyArms) {
+		t.Fatal("elimination left active assets")
+	}
+	c := conquestTown(n, 3, false)
+	for range 100 {
+		if got := n.ComputePlunderedGold(c); got < 9 || got > 90 {
+			t.Fatal(got)
+		}
+	}
+	g.takeCity(a, n, c, false)
+	if n.Defeated || n.Gold != 0 {
+		t.Fatal("neutral player treated as wizard")
+	}
+}
+func TestCircleAndLastTown(t *testing.T) {
+	g, a, b, _ := conquestFixture()
+	home := conquestTown(a, 1, true)
+	home.RemoveBuilding(building.BuildingSummoningCircle)
+	c := conquestTown(a, 2, false)
+	c.AddBuilding(building.BuildingSummoningCircle)
+	c.ProducingUnit = units.HighMenSpearmen
+	c.Production = 30
+	g.takeCity(b, a, c, false)
+	if a.FindSummoningCity() != home || c.Production != 0 || !c.ProducingUnit.Equals(units.UnitNone) || c.ProducingBuilding != building.BuildingTradeGoods {
+		t.Fatal("relocation or capture production")
+	}
+	if g.Model.conquestOver() {
+		t.Fatal("premature defeat")
+	}
+	g.takeCity(b, a, home, true)
+	if !g.Model.conquestOver() || !a.Defeated || a.Banished {
+		t.Fatal("no final defeat")
+	}
+}
+
+func TestBattleFame(t *testing.T) {
+	_, a, b, _ := conquestFixture()
+	u := units.MakeOverworldUnit(units.GreatDrake, 0, 1, data.PlaneArcanus)
+	b.AddUnit(u)
+	b.Fame = 20
+	if gain, loss := battleFame(a, b, b.Stacks[0], 4); gain != 1 || loss != 0 {
+		t.Fatalf("survivors %d %d", gain, loss)
+	}
+	b.Fame++
+	u.Damage = u.GetMaxHealth()
+	if gain, loss := battleFame(a, b, b.Stacks[0], 4); gain != 2 || loss != -1 {
+		t.Fatalf("death %d %d", gain, loss)
+	}
+}

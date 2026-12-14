@@ -137,12 +137,13 @@ func orbit(index int, progress float64) (image.Point, int) {
 	return center, radius
 }
 
-// Reign is populated only for the terminal spell. The textures hold this
+// Reign is populated only for a campaign ending. The textures hold this
 // game's terrain on both planes, with no fog, city labels or army markers.
 type Reign struct {
 	Worlds [2]*ebiten.Image
 	Name   string
 	Human  bool
+	Title  string
 }
 
 // The public film preview has no campaign or plane textures. Use the
@@ -200,7 +201,11 @@ func (s *Reign) draw(dst *ebiten.Image, wizard data.WizardBase, tick uint64, opa
 	nightfall(dst, int(h*.694), int(h), .94)
 	a := float32(smooth((time - 42) / 55))
 	caption(dst, image.Rect(97, 7, 269, 32), result, 15, skin.Cream, a)
-	caption(dst, image.Rect(16, 155, 350, 190), "Master of Magic", 21, skin.Gold, a)
+	title := s.Title
+	if title == "" {
+		title = "Master of Magic"
+	}
+	caption(dst, image.Rect(16, 155, 350, 190), title, 21, skin.Gold, a)
 	if opacity < 1 {
 		dstFill := color.NRGBA{0, 0, 0, uint8((1 - max(0, opacity)) * 255)}
 		vector.FillRect(dst, 0, 0, float32(w), float32(h), dstFill, false)

@@ -2566,6 +2566,9 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         game.ShowApprenticeUI(yield, game.Model.GetHumanPlayer())
                     case *GameEventArmyView:
                         game.doArmyView(yield)
+                    case *conquestEvent:
+                        game.finishConquest(yield, event.(*conquestEvent))
+                        if game.State == GameStateQuit { return }
                     case *GameEventShowBanish:
                         banishEvent := event.(*GameEventShowBanish)
                         game.doBanish(yield, banishEvent.Attacker, banishEvent.Defender)
@@ -2624,6 +2627,10 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         selectLocation := event.(*GameEventSelectLocationForSpell)
                         if selectLocation.Player.IsHuman() {
                             tileX, tileY, cancel := game.selectLocationForSpell(yield, selectLocation.Spell, selectLocation.Player, selectLocation.LocationType)
+                            for cancel && selectLocation.Spell.Name == "Spell of Return" && len(selectLocation.Player.Cities) > 0 {
+                                if yield() != nil { return }
+                                tileX, tileY, cancel = game.selectLocationForSpell(yield, selectLocation.Spell, selectLocation.Player, selectLocation.LocationType)
+                            }
                             if !cancel {
                                 // Consume the targeting click before resuming the map.
                                 // A spell with no animation can otherwise move the army.
@@ -3496,72 +3503,16 @@ func (game *Game) ResolveStackAt(x int, y int, plane data.Plane) {
 }
 
 // returns true if the city was razed, and the amount of gold plundered from the city
-func (game *Game) defeatCity(yield coroutine.YieldFunc, attacker *playerlib.Player, attackerStack *playerlib.UnitStack, defender *playerlib.Player, city *citylib.City) (bool, int) {
-    raze := false
-    gold := defender.ComputePlunderedGold(city)
-
-    if attacker.IsHuman() {
-        raze = game.confirmRazeTown(yield, city)
-    } else {
-        raze = attacker.AIBehavior.ConfirmRazeTown(city)
-    }
-
-    containedFortress := city.Buildings.Contains(buildinglib.BuildingFortress)
-    if !city.Outpost && !attacker.IsNeutral() && !defender.IsNeutral() {
-        defender.AdjustDiplomaticRelation(attacker, -40)
-        attacker.DeclareWar(defender)
-    }
-
-    if raze {
-        defender.RemoveCity(city)
-    } else {
-        ChangeCityOwner(city, defender, attacker, ChangeCityRemoveOwnerEnchantments)
-    }
-
-    attacker.DidConquerCity(city, raze)
-    defender.DidLoseCity(city)
-
-    // An undefended city can fall during an AI move without a combat report.
-    // Keep the loss in the Chancellor's log as well as displaying it now.
-    if scale.HD && defender.IsHuman() && !attacker.IsHuman() && !game.WatchMode {
-        verb := "captured"
-        if raze {
-            verb = "razed"
+func (game *Game) defeatCity(yield coroutine.YieldFunc, attacker *playerlib.Player, stack *playerlib.UnitStack, defender *playerlib.Player, city *citylib.City) {
+    raze := city.Outpost
+    if !raze {
+        switch {
+            case attacker.IsHuman(): raze = game.confirmRazeTown(yield, city)
+            case attacker.IsNeutral(): raze = len(stack.Units()) > 0 && stack.Units()[0].GetRace() == data.RaceFantastic
+            default: raze = game.Model.computerRazes(attacker, defender, stack, city)
         }
-        report := fmt.Sprintf("%s %s %s on %s (%d, %d).", attacker.Wizard.Name, verb, city.Name, city.Plane, city.X, city.Y)
-        if gold > 0 {
-            report += fmt.Sprintf(" Your treasury lost %d gold.", gold)
-        }
-        game.Events <- &GameEventScroll{Title: "City " + verb, Text: report}
     }
-
-    // player is defeated if they have no cities left
-    defeated := len(defender.Cities) == 0
-
-    if defeated {
-        defender.Defeated = true
-        attacker.DidDefeat(defender)
-    }
-
-    if containedFortress {
-        defender.Banished = true
-
-        attacker.DidBanish(defender)
-
-        if attacker.IsHuman() || defender.IsHuman() {
-            game.Events <- &GameEventShowBanish{Attacker: attacker, Defender: defender}
-        }
-
-        if !defeated {
-            defender.CastSpellOfReturn()
-        }
-    } else if scale.HD && defeated && !defender.IsNeutral() && (attacker.IsHuman() || defender.IsHuman()) {
-        // The last city can fall while the wizard is still banished.
-        // Report that elimination once, even without a second fortress.
-        game.Events <- &GameEventShowBanish{Attacker: attacker, Defender: defender}
-    }
-
-    return raze, gold
+    game.takeCity(attacker, defender, city, raze)
 }
 
 func (game *Game) doBanish(yield coroutine.YieldFunc, attacker *playerlib.Player, defender *playerlib.Player) {
@@ -3725,13 +3676,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
                 otherCity := entityInfo.FindCity(stack.X(), stack.Y(), stack.Plane())
                 if otherCity != nil {
                     defenderPlayer := game.GetCityOwner(otherCity)
-                    raze, gold := game.defeatCity(yield, player, stack, defenderPlayer, otherCity)
-
-                    // FIXME: show a notice about any fame won
-                    player.Fame = max(0, player.Fame + otherCity.FameForCaptureOrRaze(!raze))
-                    defenderPlayer.Fame = max(0, defenderPlayer.Fame + otherCity.FameForCaptureOrRaze(false))
-                    player.Gold += gold
-                    defenderPlayer.Gold -= gold
+                    game.defeatCity(yield, player, stack, defenderPlayer, otherCity)
 
                     stack.ExhaustMoves()
                     game.RefreshUI()
@@ -4000,7 +3945,9 @@ func (game *Game) Update(yield coroutine.YieldFunc) GameState {
             if len(game.Model.Players) > 0 && game.Model.CurrentPlayer >= 0 {
                 player := game.Model.Players[game.Model.CurrentPlayer]
 
-                if scale.HD && game.WatchMode && player.IsHuman() && player.Skip {
+                if player.Defeated {
+                    game.DoNextTurn()
+                } else if scale.HD && game.WatchMode && player.IsHuman() && player.Skip {
                     game.DoViewInput(yield)
                     game.DoNextTurn()
                 } else if player.IsHuman() {
@@ -4042,8 +3989,8 @@ func (handlers *GameMoveHandlers) DoCombat(player *playerlib.Player, stack *play
     return handlers.Game.doCombat(handlers.Yield, player, stack, enemy, enemyStack, zone)
 }
 
-func (handlers *GameMoveHandlers) DefeatCity(player *playerlib.Player, stack *playerlib.UnitStack, enemy *playerlib.Player, city *citylib.City) (bool, int) {
-    return handlers.Game.defeatCity(handlers.Yield, player, stack, enemy, city)
+func (handlers *GameMoveHandlers) DefeatCity(player *playerlib.Player, stack *playerlib.UnitStack, enemy *playerlib.Player, city *citylib.City) {
+    handlers.Game.defeatCity(handlers.Yield, player, stack, enemy, city)
 }
 
 func (handlers *GameMoveHandlers) DiscoverWizards() {
@@ -4971,49 +4918,20 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     }
 
     // returns the fame that should be added to the winner and loser. the loser fame is negative
-    distributeFame := func(winner *playerlib.Player, loser *playerlib.Player, loserStack *playerlib.UnitStack, defeatedUnits int) (int, int) {
-        winnerFame := 0
-        loserFame := 0
-
-        if defeatedUnits >= 4 {
-            winnerFame += 1
-            loserFame -= 1
-        }
-
-        for _, unit := range loserStack.Units() {
-            if unit.GetRawUnit().CastingCost >= 600 {
-                winnerFame += 1
-                loserFame -= 1
-                break
-            }
-            if unit.IsHero() {
-                hero := unit.(*herolib.Hero)
-                loserFame -= (int(hero.GetExperienceLevel()) + 1) / 2
-            }
-        }
-
-        return winnerFame, loserFame
-    }
-
-    // fame
-    var attackerFame, defenderFame int
+    previousAttackerFame, previousDefenderFame := attacker.Fame, defender.Fame
+    attackerFame := fallenHeroFame(attackerStack)
+    defenderFame := fallenHeroFame(defenderStack)
+    wonCity := false
 
     if state == combat.CombatStateAttackerWin || state == combat.CombatStateDefenderFlee {
+        winner, loser := battleFame(attacker, defender, defenderStack, defeatedDefenders)
         if zone.City != nil {
-            razeCity, gold := game.defeatCity(yield, attacker, attackerStack, defender, zone.City)
-            // if razeCity is true then we pass in false to get the fame for capturing the city
-            attackerFame += zone.City.FameForCaptureOrRaze(!razeCity)
-            defenderFame += zone.City.FameForCaptureOrRaze(false)
-
-            attacker.Gold += gold
-            defender.Gold -= gold
+            game.defeatCity(yield, attacker, attackerStack, defender, zone.City)
+            wonCity = attacker.OwnsCity(zone.City)
         }
-
-        winner, loser := distributeFame(attacker, defender, defenderStack, defeatedDefenders)
         attackerFame += winner
         defenderFame += loser
 
-        // some units might have been raised from the dead but been owned by the opposite side
         for _, unit := range attackingArmy.GetUnits() {
             if unit.Unit.GetHealth() > 0 {
                 attackerStack.AddUnit(unit.Unit)
@@ -5027,7 +4945,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         }
 
     } else if state == combat.CombatStateDefenderWin || state == combat.CombatStateAttackerFlee {
-        winner, loser := distributeFame(defender, attacker, attackerStack, defeatedAttackers)
+        winner, loser := battleFame(defender, attacker, attackerStack, defeatedAttackers)
         defenderFame += winner
         attackerFame += loser
 
@@ -5042,24 +4960,24 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         }
     }
 
-    previousAttackerFame, previousDefenderFame := attacker.Fame, defender.Fame
     attacker.Fame = max(0, attacker.Fame + attackerFame)
     defender.Fame = max(0, defender.Fame + defenderFame)
 
     cityPopulationLoss := 0
     var cityBuildingLoss []buildinglib.Building
 
-    if zone.City != nil && state == combat.CombatStateAttackerWin {
-        // maximum chance is 50%, minimum is 10%
-        chance := min(50, 10 + combatModel.CollateralDamage * 2)
+    if zone.City != nil && (wonCity || defender.OwnsCity(zone.City)) && !zone.City.Outpost {
+        bonus := 0
+        if wonCity && !attacker.IsNeutral() { bonus = 10 }
+        chance := min(50, bonus + combatModel.CollateralDamage * 2)
         for range zone.City.Citizens() - 1 {
             if rand.N(100) < chance {
                 cityPopulationLoss += 1
             }
         }
 
-        minBuildingChance := 10
-        if attacker.GetBanner() == data.BannerBrown {
+        minBuildingChance := bonus
+        if wonCity && attacker.IsNeutral() {
             minBuildingChance = 50
         }
 
@@ -5085,11 +5003,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     if useHuman {
         result := combat.CombatEndScreenResultLose
         humanAttacker := attacker.IsHuman()
-        fame := defenderFame
-
-        if state == combat.CombatStateAttackerWin || state == combat.CombatStateDefenderFlee {
-            fame = attackerFame
-        }
+        fame := defender.Fame - previousDefenderFame
+        if humanAttacker { fame = attacker.Fame - previousAttackerFame }
 
         switch {
             case state == combat.CombatStateAttackerWin && humanAttacker,
@@ -5100,7 +5015,6 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
                 result = combat.CombatEndScreenResultRetreat
         }
 
-        // FIXME: show how much gold was plundered (or lost)
         endScreen := combat.MakeCombatEndScreen(game.Cache, result, combatModel.DiedWhileFleeing, fame, cityPopulationLoss, len(cityBuildingLoss))
         if scale.HD {
             // Count the player's starting company before the post-battle
@@ -7482,8 +7396,14 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
     }
 
     if player.AdvanceCasting() {
-        game.doCastSpell(player, player.CastingSpell)
+        spell := player.CastingSpell
+        game.doCastSpell(player, spell)
         player.InterruptCastingSpell()
+        // Keep a return order until the mandatory capital selection
+        // succeeds. A dispel costs the investment but allows another try.
+        if player.Banished && spell.Name == "Spell of Return" {
+            player.OrderSpell(spell)
+        }
     }
     player.Mana = min(player.Mana, playerlib.ReserveLimit)
 
@@ -7676,6 +7596,10 @@ func ChangeCityOwner(city *citylib.City, owner *playerlib.Player, newOwner *play
 
     city.Buildings.Remove(buildinglib.BuildingFortress)
     city.Buildings.Remove(buildinglib.BuildingSummoningCircle)
+    city.Production = 0
+    city.ProducingBuilding = buildinglib.BuildingTradeGoods
+    city.ProducingUnit = units.UnitNone
+    city.SoldBuilding = false
 
     switch enchantmentChange {
         case ChangeCityKeepEnchantments:
@@ -7934,7 +7858,7 @@ func (game *Game) DoNextTurn(){
 
     if len(game.Model.Players) > 0 {
         player := game.Model.Players[game.Model.CurrentPlayer]
-
+        if player.Defeated { return }
         aiPlayer := game.Model.Players[game.Model.CurrentPlayer]
 
         if aiPlayer.AIBehavior != nil {

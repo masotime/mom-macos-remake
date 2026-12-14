@@ -440,21 +440,23 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 default:
             }
         case "Spell of Return":
+            if player.IsAI() {
+                if home := returnDestination(player); home != nil {
+                    returnCapital(player, home)
+                    human := game.Model.GetHumanPlayer()
+                    if human.IsHuman() && human.IsAwareOf(player) {
+                        game.Events <- &GameEventNotice{Message: player.Wizard.Name + " has returned from banishment."}
+                    }
+                }
+                return
+            }
             selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
                 city := player.FindCity(tileX, tileY, game.Model.Plane)
                 if city != nil {
                     // FIXME: verify animation
                     game.doCastOnMap(yield, tileX, tileY, 44, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
-                    player.Banished = false
-
-                    for _, check := range player.Cities {
-                        check.RemoveBuilding(building.BuildingSummoningCircle)
-                        check.RemoveBuilding(building.BuildingFortress)
-                    }
-
-                    city.Buildings.Insert(buildinglib.BuildingFortress)
-                    city.Buildings.Insert(buildinglib.BuildingSummoningCircle)
-                    player.Wizard.Race = city.Race
+                    returnCapital(player, city)
+                    game.RefreshUI()
                 }
             }
 

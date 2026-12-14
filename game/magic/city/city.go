@@ -319,44 +319,10 @@ func (city *City) ComputePossibleUnits() []units.Unit {
 
 // pass in true to compute fame for capturing, and false to compute fame for razing/losing
 func (city *City) FameForCaptureOrRaze(captured bool) int {
-    if city.Outpost {
-        return 0
-    }
-
-    switch city.GetSize() {
-        case CitySizeHamlet:
-            if captured {
-                return 0
-            } else {
-                return -1
-            }
-        case CitySizeVillage:
-            if captured {
-                return 0
-            } else {
-                return -2
-            }
-        case CitySizeTown:
-            if captured {
-                return 1
-            } else {
-                return -2
-            }
-        case CitySizeCity:
-            if captured {
-                return 2
-            } else {
-                return -4
-            }
-        case CitySizeCapital:
-            if captured {
-                return 3
-            } else {
-                return -5
-            }
-    }
-
-    return 0
+    if city.Outpost { return 0 }
+    size := int(city.GetSize()) + 1
+    if captured { return max(0, size - 2) }
+    return -size
 }
 
 // true if the city is adjacent to a water tile

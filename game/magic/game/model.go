@@ -1796,7 +1796,7 @@ type MovementHandler interface {
     ShowMovement(x int, y int, stack *playerlib.UnitStack, center bool)
     DoEncounter(player *playerlib.Player, stack *playerlib.UnitStack, encounter *maplib.ExtraEncounter, map_ *maplib.Map, x int, y int) combat.CombatState
     DoCombat(player *playerlib.Player, stack *playerlib.UnitStack, enemy *playerlib.Player, enemyStack *playerlib.UnitStack, zone combat.ZoneType) combat.CombatState
-    DefeatCity(player *playerlib.Player, stack *playerlib.UnitStack, enemy *playerlib.Player, city *citylib.City) (bool, int)
+    DefeatCity(player *playerlib.Player, stack *playerlib.UnitStack, enemy *playerlib.Player, city *citylib.City)
     DiscoverWizards()
 }
 
@@ -1908,16 +1908,7 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
             city := enemy.FindCity(stack.X(), stack.Y(), stack.Plane())
             if city != nil {
                 // raze, gold := game.defeatCity(yield, player, stack, enemy, city)
-                raze, gold := handlers.DefeatCity(player, stack, enemy, city)
-
-                player.Fame = max(0, player.Fame + city.FameForCaptureOrRaze(!raze))
-                enemy.Fame = max(0, enemy.Fame + city.FameForCaptureOrRaze(false))
-                player.Gold += gold
-                enemy.Gold -= gold
-
-                // FIXME: if the wizard is neutral and decides to raze the town, then the town could become
-                // an encounter zone
-
+                handlers.DefeatCity(player, stack, enemy, city)
                 return nil
             }
         }
