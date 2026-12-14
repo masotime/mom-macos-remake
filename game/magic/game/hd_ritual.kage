@@ -1,0 +1,245 @@
+//kage:unit pixels
+
+package main
+
+var Clock float
+var Life float
+var Fade float
+var Hue vec3
+var Mode float
+
+func hash(p vec2) float {
+    v:=fract(p.xyx*vec3(.1031,.103,.0973))
+    v+=dot(v,v.yzx+33.33)
+    return fract((v.x+v.y)*v.z)
+}
+
+func noise(p vec2) float {
+    f:=fract(p)
+    q:=floor(p)
+    f*=f*(3-2*f)
+    return mix(mix(hash(q),hash(q+vec2(1,0)),f.x),
+               mix(hash(q+vec2(0,1)),hash(q+1),f.x),f.y)
+}
+
+func flow(p vec2) float {
+    q:=vec2(.8*p.x-.6*p.y,.6*p.x+.8*p.y)*2.11
+    return noise(p)*.52+noise(q)*.27+noise(p*4.32)*.14+noise(q*4.58)*.07
+}
+
+func beam(d float) float {
+    a:=abs(d)
+    return .67*exp(-a*91)+.52*exp(-a*20)
+}
+
+// Lit material over the live map. Transparent sources must be premultiplied.
+func light(low vec3, shade float, energy float) vec4 {
+    a:=clamp(shade+energy,0,1)
+    rgb:=low*shade+Hue*energy+vec3(.95,.84,.61)*energy*energy*.56
+    return vec4(min(rgb,vec3(a)),a)*Fade
+}
+
+func glitter(p vec2, drift vec2) float {
+    v:=p+drift
+    q:=floor(v)
+    f:=fract(v)
+    h:=hash(q)
+    d:=abs(f-vec2(.14+.72*h,.14+.72*hash(q+7)))
+    twinkle:=.52+.48*sin(Clock*5+h*41)
+    return twinkle*step(.59,h)*(exp(-length(d)*16)+.58*exp(-min(d.x,d.y)*43-max(d.x,d.y)*5))
+}
+
+// Time-staggered particles fall under acceleration, then send a wave
+// along the plane of the ground. Each trail follows its own velocity.
+func storm(p vec2) vec4 {
+    ice:=Mode==10
+    t:=Clock
+    sea:=vec2(p.x,p.y*1.33)
+    spread:=length(sea)
+    vapor:=flow(vec2(p.x*3+t,p.y*4+t*2))
+    shade:=(1-smoothstep(.25,1.65,spread+vapor*.37))*(.55+.37*vapor)
+    hot:=max(0.,vapor*.94-.36)*(1-smoothstep(.48,1.41,spread))
+    body:=vec3(.155,.049,.044)
+    if ice {body=vec3(.035,.16,.32)}
+    for n:=0;n<15;n++ {
+        seed:=float(n)*.618034
+        speed:=.92+fract(seed*7)*.49
+        a:=t*speed+seed
+        k:=fract(a)
+        id:=vec2(float(n)+1,floor(a))
+        wind:=.77+hash(id+2)*.74
+        off:=p-vec2(hash(id)*2-1,hash(id+19)-.47)
+        w:=.069+.082*hash(id+32)
+        if ice { w*=.72 }
+        if k<.62 {
+            f:=k/.62
+            up:=(1-f*f)*3.04
+            d:=off-vec2((1-f)*wind, -up)
+            axis:=normalize(vec2(wind,-max(.4,6.08*f)))
+            along:=dot(d,axis)
+            across:=d.x*axis.y-d.y*axis.x
+            tail:=max(0.,along)
+            r:=length(vec2(across,min(0.,along)))/w
+            if ice {
+                r=abs(across)*1.43/w+abs(along)*.37/w
+                hot+=1.27*(1-smoothstep(.6,1.13,r))*(.76+.24*sign(across))
+                hot+=.78*exp(-abs(across)*24-tail*2.95)*smoothstep(-.09,.0,along)
+            } else {
+                if r<2.65 && along<1.8 {
+                    smoke:=noise(vec2(across*38+seed,along*9-t*21))
+                    hot+=1.96*exp(-r*r*1.84-tail*3.26)*(.89+.39*smoke+tail*(2*smoke-1))
+                    hot+=smoothstep(.28,.72,smoke)*exp(-r*1.7-tail*1.97)
+                }
+            }
+            hot+=.44*exp(-length(d)*7.5)
+        } else {
+            f:=(k-.62)/.38
+            r:=length(off*vec2(1,1.63))
+            hot+=(1-f)*(beam(r-2.55*w*sqrt(f))*.82+1.76*exp(-r/(w*.84)))
+        }
+    }
+    sparks:=glitter(p*8,vec2(-t,t*3))
+    hot+=sparks*(1-smoothstep(.9,1.75,spread))
+    // Soft shoulder retains colour on overlapping impacts.
+    hot=1.81*(1-exp(-max(0.,hot)*.68))
+    return light(body,shade,hot*(1-smoothstep(2.33,2.97,max(abs(p.x),-p.y))))
+}
+
+func ground(p vec2) vec4 {
+    t:=Clock
+    g:=p*vec2(1,1.47)
+    r:=length(g)
+    a:=atan2(g.y,g.x)
+    tx:=flow(p*4+vec2(t*.12,t*.26))
+    rough:=flow(p*11+tx*2.4)
+    front:=smoothstep(.0,.48,Life)
+    edge:=r+.37*(tx-.5)+.12*(rough-.5)
+    if Mode==11 {
+        // Radial lava fissures and a plume rising out of their common vent.
+        rock:=(1-smoothstep(.65,1.19,edge))*front
+        crack:=sin(a*6+rough*3+tx*2)
+        energy:=beam(crack*.38)*rock+.45*pow(rough,3)*rock
+        height:=max(.01,-p.y)
+        z:=vec2(p.x*4,p.y*2.4+t*3)
+        heat:=flow(z+flow(z*.69)*2)
+        plume:=abs(p.x)+height*.31+max(p.y,0.)*1.38-heat*.69
+        energy+=(1-smoothstep(-.14,.14,plume))*(.44+1.24*heat)
+        energy+=glitter(p*8,vec2(.52*t,t*6))*(1-smoothstep(-.2,.39,plume))
+        soot:=1-smoothstep(-.08,.36,plume)
+        return light(vec3(.1,.057,.062),max(soot*.84,rock),energy*.85)
+    }
+    // Blackened soil advances along many irregular roots.
+    strand:=abs(sin(a*7+sin(6*r+t)*.9+tx*3))
+    thorn:=1-smoothstep(.035,.14,strand*r)
+    gate:=1-smoothstep(front*.68,front*1.32,edge)
+    pool:=1-smoothstep(front*.24,front*.82,edge+strand*.26)
+    venom:=gate*(thorn+pool*(.3+.39*rough))
+    venom+=glitter(p*11,vec2(.0,1.81*t))*pool
+    return light(vec3(.038,.014,.08),max(gate*thorn,pool),venom*.89)
+}
+
+func vortex(p vec2) vec4 {
+    t:=Clock
+    q:=vec2(p.x,p.y*1.26)
+    r:=length(q)
+    a:=atan2(q.y,q.x)
+    if Mode==14 {
+        // A low twisting gust. The streamers run across the target.
+        q.y+=.19*sin(p.x*2.9+t*4.7)
+        v:=flow(q*vec2(1.9,7)+vec2(-t*3,0))
+        u:=flow(q*vec2(3.3,14)+vec2(-t*5,v*3))
+        band:=sin(q.y*26+t*5+v*5+u*3)*.5+.5
+        d:=length(q*vec2(.47,1.08))+v*.38+u*.14
+        g:=1-smoothstep(.65,1.22,d)
+        return light(vec3(.015,.012,.04),g*.96,g*(.15*u+.84*pow(band,7)*v+.43*glitter(q*6,vec2(-t*6,0))))
+    }
+    twist:=7*r-t*5.4
+    c:=cos(twist)
+    s:=sin(twist)
+    v:=flow(vec2(c*q.x-s*q.y,c*q.y+s*q.x)*2.9)
+    if Mode==13 {
+        // Warped node. An unstable lattice at the center of the flux.
+        m:=sin(3*a+twist*.32+v*2)
+        arch:=beam(r-.76-.18*m-.3*(v-.5))
+        ray:=beam(m*.19)*exp(-r*1.26)
+        return light(vec3(.14,.014,.113),1-smoothstep(.22,1.14,r+v*.19),
+            ray+arch+.54*pow(v,3)*(1-smoothstep(.7,1.38,r))+exp(-r*5.7)*1.7)
+    }
+    // A violent rotating accretion disk silhouetting a dark core.
+    hole:=.18+.34*sin(3.141593*Life)
+    glow:=beam(r-hole+.067*(v-.5))
+    edge:=smoothstep(hole-.02,hole+.04,r)
+    arm:=pow(.5+.5*sin(a*3+twist*1.38+v*3),3)
+    halo:=(.24+v*(.8+arm))*exp(-max(0.,r-hole)*2.65)
+    return light(vec3(.012,.008,.03),1-smoothstep(.8,1.62,r+v*.29),glow+halo*edge)
+}
+
+func seal(p vec2) vec4 {
+    t:=Clock
+    g:=p*vec2(1,1.62)
+    a:=atan2(g.y,g.x)
+    r:=length(g)
+    anchor:=p+vec2(0,.42+.24*Life)
+    pedestal:=length(anchor)
+    mist:=flow(p*vec2(3,2)+vec2(0,t*1.7))
+    v:=sin(a*5-t*4)*.5+.5
+    ring:=.78+.08*Life
+    inner:=beam(r-ring)
+    glyph:=beam(r-ring+.133)
+    dark:=.64*(1-smoothstep(.32,1.04,pedestal+.09*mist))
+    dark+=.53*(1-smoothstep(.73,1.05,r))
+    mood:=0.
+    if Mode==0 {
+        // Interleaving leaf lobes.
+        mood+=beam(r-.51-.24*sin(5*a-t*2))*.9
+    } else if Mode==1 {
+        mood+=beam(length(vec2(g.x+.3*sin(g.y*2),g.y))-.74)
+    } else if Mode==2 {
+        flames:=max(0.,1-abs(r-.8)*4.3)
+        mood+=flames*(.94*mist+.42*v)
+    } else if Mode==4 {
+        mood+=beam(.31*sin(3*a+7*r-4*t))*exp(-r*1.17)
+    } else if Mode==8 || Mode==45 || Mode==9 {
+        // An expanding wave of terrain, revelation or dispelling energy.
+        sweep:=Life*2.38
+        if Mode==8 {sweep-=.16*mist}
+        wave:=length(p)-sweep
+        mood+=beam(wave*.62)+step(wave,0.)*exp(-abs(wave)*6)*.33
+        if Mode==9 {mood+=glitter(p*6,-p*2*Life)*exp(-abs(wave)*2)*2}
+    } else if Mode==46 {
+        track:=p.y+.18*sin(3*p.x)
+        head:=abs(p.x)
+        reach:=1-smoothstep(1.85,2.42,head)
+        mood+=reach*(beam(abs(track)-.2)+.7*beam(track)*pow(.5+.5*cos(14*head-t*8),3))
+    } else if Mode==53 {
+        // A clock face that gradually stops turning.
+        dial:=atan2(p.y,p.x)+2.7*pow(1-Life,4)
+        d:=length(p)
+        inner=beam(d-.91)
+        glyph=beam(d-1.04)
+        mood+=(1-smoothstep(.04,.21,abs(sin(6*dial))))*step(.73,d)*step(d,1.04)
+        mood+=.41*(1-smoothstep(.0,.29,abs(sin(30*dial))))*step(.96,d)*step(d,1.04)
+    }
+    if Mode==3||Mode==44 {
+        ray:=.35+.65*pow(.5+.5*sin(19*p.x+sin(t+p.x*12)),4)
+        shaft:=(1-smoothstep(.0,.69,abs(p.x)))*(1-smoothstep(-.2,.3,p.y))
+        mood+=shaft*ray*(1-smoothstep(1.55,2.75,-p.y))
+        if Mode==44 {mood+=beam(r-1.8*Life)+beam(r-.93)*v}
+    }
+    glittering:=glitter(p*5,vec2(.17*t,2.75*t))
+    star:=.35+.65*pow(.5+.5*sin(a*13-2*t),4)
+    heat:=.84*inner+star*glyph+mood
+    heat+=.43*(1-smoothstep(.15,.85,pedestal))+.71*glittering*(1-smoothstep(.66,1.55,pedestal))
+    return light(vec3(.012,.052,.078),min(1.,dark),heat)
+}
+
+func Fragment(dst vec4,src vec2,tint vec4) vec4 {
+    p:=(src-imageSrc0Origin())*(6.0/256)-3
+    if Mode==6 || Mode==10 { return storm(p) }
+    if Mode==7 || Mode==11 { return ground(p) }
+    if Mode==12 || Mode==13 || Mode==14 {
+        return vortex(p)*(1-smoothstep(2.47,2.96,length(p)))
+    }
+    return seal(p)
+}
+

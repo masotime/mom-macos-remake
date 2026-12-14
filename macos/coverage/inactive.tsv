@@ -1,0 +1,58 @@
+File	Owner	Finding	Inspection
+artifact/hd.go	ItemArt|SlotArt	invalid input	Unknown type or slot. Illustrated spare for a modded or corrupt item. Valid slots have their own symbols and all 116 appearances have painted entries.
+artifact/view.go	RenderArtifactImage	alternate caller	Compatibility entry for item slots. If used in HD, both the icon and the outline sample Artwork. The old border transform measures the sprite.
+artifact/view.go	renderItemRows	classic caller	RenderArtifactBox returns through drawItemDetail before these attribute labels.
+cartographer/cartographer.go	MakeCartographer	classic caller	These indexed map buffers belong to the Classic atlas. HD uses hdAtlas, including the second plane and pointer recentering.
+cityview/city-screen.go	CityScreen\.drawIcons	classic caller	Resource counters have their own HD rows and reports. This repeats large and small Classic resource tokens.
+combat/combat-screen.go	CombatScreen\.DrawHighlightedTile	classic caller	The original diamond path is behind the Classic selection branch. World targets and vortex choices use the antialiased tactical marker.
+combat/combat-screen.go	CombatScreen\.DrawHealthBar	classic caller	Classic inspection, unit and HUD bars. HD uses its own health strips and figures.
+combat/combat-screen.go	CombatScreen\.DrawWall	classic caller	Only the Classic wall drawable calls this. HD sorts parapet faces and corner towers with units and scenery.
+combat/combat-screen.go	CombatScreen\.NormalDraw	conditional route	The road crop belongs to the Classic branch. Other inactive calls are guards for unknown formations or projectiles. The QA build traps either guard and submits every stock formation and combat effect.
+combat/hd_figure.go	CombatScreen\.drawReservePortrait	invalid input	A future formation without a baked model gets a painted portrait. The probe aborts here and verifies model identity in each of 784 formation placements.
+combat/hd_spellfx.go	CombatScreen\.drawHDProjectile	invalid input	Unknown effect guard. The probe aborts here and checks animation phases for all 63 spell constructors and three volleys.
+fonts/fonts.go	MakeBannerFonts	classic caller	ShowHistorian returns through hdAdvisor. The original font lookup provides metrics and banner colors for the old graph.
+game/cast.go	Game\.showCityEarthquake	classic caller	HD uses the city event illustration and responsive report.
+game/cast.go	Game\.selectLocationForSpell	replaced layer	The original full-layer callback is bypassed. drawMapLayer composes the HD target panel and subsequent modal layers.
+game/game.go	Game\.doCombat	alternate caller	Campaign transition wrappers dispatch to tactical and results drawers. The fixtures call the renderers directly to vary battle state without changing combat rules.
+game/game.go	Game\.ShowSpellBookCastUI	alternate caller	For the casting probes the caller is a staged world or fight. The live spell drawer is also exercised directly with learned, charged and empty lists.
+game/game.go	Game\.MakeHudUI	replaced layer	HD retains map command input. The Classic UI callback is below the first overlay layer. drawHD paints the map bar and sidebar.
+game/game.go	Overworld\.DrawFog	classic caller	HD overworld and list maps use hdFog. This is the loop over Classic fog tiles.
+game/hd_sample.go	Game\.trainingBattle	alternate caller	Optional shortcut to the same CombatScreen.Draw used by staged battles. No separate battle assets.
+game/hd_watch.go	Game\.hdWatchUI	alternate caller	The default StandardDraw wrapper is replaced by the HD spectator layout. The watch fixture covers list, speed and map controls.
+game/learn-spell.go	Game\.doLearnSpell	alternate caller	The market probe invokes wizlabAnimation directly with a late research result.
+game/road.go	Game\.ShowRoadBuilder	replaced layer	Road jobs retain their own logic. Their panel and the overland HUD are drawn by the HD world task drawer.
+game/surveyor.go	Game\.doSurveyor	replaced layer	Survey data and controls flow through the HD world drawer. The legacy parent UI and HUD are below its overlay cutoff.
+game/undead.go	MakeUndeadUI	classic caller	Game.doCombat calls raisedCompany in HD. Checked one raised company and multiple rows.
+magicview/view.go	MagicScreen\.MakeUI	classic caller	The HD pact list continues to the next ruler before reaching getTreatyIcon. Pact, alliance and war have painted symbols.
+main.go	loadData|runGame	alternate caller	Missing data and shutdown are handled by the main shell. The boundary probe calls its exported HD draw functions on the same centered canvas.
+intro/frames.go	decode	classic caller	Only the Classic decoder copies indexed pixels directly. The HD branch returns a restored frame or a filtered resample first.
+main.go	runMainMenu|runGameInstance|MagicGame\.Draw	alternate caller	Outer application wrappers. The QA harness draws the same screen functions into a Metal target from the update loop. A fresh launch and a restored turn are checked separately.
+mainview/view.go	MainScreen\.RunGameScreen	alternate caller	Wrapper around the live game menu. The menu group is rendered directly for save, load, failed writes and retry.
+maplib/map.go	Map\.DrawMinimap	classic caller	Crosshair on the old indexed map. HD draws painted terrain and fog at inset resolution, including for the army and city screens.
+maplib/map.go	Map\.DrawLayer1_y	unused helper	No production caller. HD uses DrawLayer1 with the landscape shader.
+mouse/mouse.go	GlobalMouse\.Draw	classic caller	The HD app uses the system pointer and the tactical pointer overlay. The legacy pointer callback is outside the HD return.
+setup/new-wizard.go	NewWizardScreen\..+	replaced layer	The original page callback and font calls are replaced by the HD wizard drawers and individual choice buttons. The rebound records describe each step.
+shaders/shaders.go	LoadWarpShader|LoadDropShadowShader|LoadOutlineShader	unused helper	Convenience shader constructors. Runtime shader selection is tracked separately via GetShader. These constructors create no sprites.
+skin/controls.go	Symbol	optional alias	The literal experience alias returns the medal badge. Unit cards and rosters request badges through the rank path.
+skin/deeds.go	School	invalid input	A missing school uses a magic emblem. The probe indexes every spell in the supplied archives.
+skin/portal.go	Vision	invalid input	A spare emblem for values outside the supported world effects. The spell sweep covers the ordinary realm range and the two exceptional portents.
+skin/unit.go	RosterPortrait	invalid input	The fallback emblem is for unknown file and index pairs. The roster tests require matching portraits for the 196 shipped identities.
+spellbook/hd.go	drawStudy	optional layout	Text shrinks again if a description still overflows. The rendered study spreads cover all 214 stock entries.
+spellbook/spell.go	ShowSpellBook|MakeSpellBookCastUI|makeAdditionalPowerElements	classic caller	Classic page rasterization, text and the extra-power dialog. HD uses live text, page lighting, spell sigils and the separate power controls.
+summon/hd.go	Summon\.drawHD	invalid input	Spare charter badge if both the subject and its matching portrait are unavailable. Stock summons use their matching artwork.
+summon/summon.go	makeSummon	classic caller	Classic font setup. The HD summon constructors return through arrival.
+ui/dialogs.go	makeConfirmDialog	classic caller	Confirmations use MakeHDDecision. The special town decision uses razeOptions with its own labels and tested outcomes.
+units/graphics.go	GetUnitBackgroundImage	classic caller	The legacy unit tile background lookup. HD badges compose a banner edge and the painted portrait.
+unitview/hd_choices.go	hdUnitChoices	invalid input	Unknown subject emblem. The real picker was exercised with a mixed stack, confirmed selection and cancellation.
+cityview/hd_build.go	recruitArt	invalid input	Unknown recruit emblem. The recruitment sweep validates every stock choice across all city races.
+unitview/ui.go	MakeSmallListFonts|GetUnitOverworldImage	classic caller	HD list, garrison and overland callers request HD rows and portraits, bypassing the old font and color-transformed token.
+unitview/unit.go	.+	classic caller	Legacy upkeep, building preview, counters and ability rows. HD cards, production and inspection dispatch to the painted equivalents.
+util/animation.go	MakeReverseAnimation	classic caller	Reversed Classic scroll and banishment frames. HD uses its own sequence.
+util/graphics.go	MakePaletteRotateAnimation	classic caller	Classic wand and lair palette cycling. The QA renderer tags these standalone uploads in addition to the normal image cache.
+util/graphics.go	DrawRect|DrawTextCursor	vector helper	Stroked rectangles or triangles sampled from a color patch. HD editors use their own measured controls.
+util/image-cache.go	AutoCropGeneric	data helper	Subimage of an indexed source for layout and cache transformations. ImageCache outputs retain provenance in QA.
+lib/font/font.go	.+	font compatibility	Original sprite map, width and print wrappers. HD uses lib/font/hd.go or direct typesetting. The QA build tags bitmap font sheets to detect accidental reuse.
+lib/font/hd.go	Font\.drawHDOutline	optional layout	HD outline via offset strokes in the scalable typeface. No bitmap glyph dependency.
+lib/lbx/lbx.go	LbxFile\.ReadImages|EncodeImages	data helper	Archive conversion and encoding helpers. Neither is a framebuffer submission.
+fonts/fonts.go	init	optional style	These named palette loader closures were never requested. The HD text path uses their metrics and color when selected. The Classic atlas is tagged separately.
+game/hd_treasure.go	describeTreasure	invalid input	A spare painted charter for a new treasure type. The treasure test composes all seven stock categories into one haul.

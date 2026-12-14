@@ -1,0 +1,301 @@
+// Optional rechecks for one-time offers and events, in a separate process.
+// Only present a panel. Never post an event that changes the campaign.
+package game
+
+import (
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/mastery"
+	"github.com/kazzmir/master-of-magic/game/magic/summon"
+	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+var reviewPanels = os.Getenv("MOM_PLAYTEST_REVIEW")
+
+func (game *Game) review(yield coroutine.YieldFunc) {
+	if reviewPanels == "" || game.Counter < 9 || game.HudUI == nil {
+		return
+	}
+	p := game.Model.GetHumanPlayer()
+	if p == nil {
+		return
+	}
+	list := strings.Split(reviewPanels, ",")
+	reviewPanels = ""
+	for _, panel := range list {
+		if name, ok := strings.CutPrefix(panel, "shop-"); ok {
+			item := game.Model.ArtifactPool.FindByName(strings.ReplaceAll(name, "_", " "))
+			if item == nil {
+				panic("Missing shop item " + name)
+			}
+			game.doMerchant(yield, item.Cost, item, p)
+			continue
+		}
+		if spec, ok := strings.CutPrefix(panel, "offer-"); ok {
+			var qty, xp, price int
+			raw, args, found := strings.Cut(spec, "/")
+			name := strings.ReplaceAll(raw, "_", " ")
+			if _, err := fmt.Sscanf(args, "%d/%d/%d", &qty, &xp, &price); !found || err != nil || qty < 1 || xp < 0 || price < 0 {
+				panic("Expected offer-Race_Unit/count/experience/price")
+			}
+			var group *uilib.UIElementGroup
+			done := false
+			for _, candidate := range units.AllUnits {
+				if candidate.Race.String()+" "+candidate.Name == name {
+					u := units.MakeOverworldUnit(candidate, 0, 0, game.Model.Plane)
+					u.AddExperience(xp)
+					group = MakeHireMercenariesScreenUI(game.Cache, game.HudUI, u, qty, price, func(bool) { done = true })
+					break
+				}
+			}
+			if group == nil {
+				panic("Missing roster entry " + name)
+			}
+			game.HudUI.AddGroup(group)
+			for !done {
+				game.Counter++
+				game.HudUI.StandardUpdate()
+				if yield() != nil {
+					return
+				}
+			}
+			game.HudUI.RemoveGroup(group)
+			yield()
+			continue
+		}
+		if kind, spec, ok := strings.Cut(panel, "-"); ok && (kind == "quake" || kind == "meteor") {
+			raw, args, found := strings.Cut(spec, "/")
+			var people, companies, buildings int
+			if _, err := fmt.Sscanf(args, "%d/%d/%d", &people, &companies, &buildings); !found || err != nil {
+				panic("Expected quake-City/population/units/buildings")
+			}
+			makeEvent := MakeEarthquakeEvent
+			if kind == "meteor" {
+				makeEvent = MakeGreatMeteorEvent
+			}
+			game.doRandomEvent(yield, makeEvent(game.Model.TurnNumber, strings.ReplaceAll(raw, "_", " "), people, companies, buildings), true, p.Wizard)
+			continue
+		}
+		if spec, ok := strings.CutPrefix(panel, "piracy-"); ok {
+			var amount int
+			if _, err := fmt.Sscanf(spec, "%d", &amount); err != nil || amount < 0 {
+				panic("Expected piracy-amount")
+			}
+			game.doRandomEvent(yield, MakePiracyEvent(game.Model.TurnNumber, amount, p), true, p.Wizard)
+			continue
+		}
+		if name, ok := strings.CutPrefix(panel, "revolt-"); ok {
+			found := false
+			for _, owner := range game.Model.Players {
+				for _, city := range owner.Cities {
+					if city.Name == strings.ReplaceAll(name, "_", " ") {
+						game.doRandomEvent(yield, MakeRebellionEvent(game.Model.TurnNumber, city), true, p.Wizard)
+						found = true
+					}
+				}
+			}
+			if !found {
+				panic("Missing city for rebellion replay")
+			}
+			continue
+		}
+		switch panel {
+		case "iron-out":
+			game.doRandomEvent(yield, MakeDepletionEvent(game.Model.TurnNumber, data.BonusIronOre, "Posen"), true, p.Wizard)
+		case "mithril-out":
+			game.doRandomEvent(yield, MakeDepletionEvent(game.Model.TurnNumber, data.BonusMithrilOre, "Liverpool"), true, p.Wizard)
+		case "wand", "medusa", "blood", "pendulum", "silvermail", "tides":
+			// Exercise the real callback in a separate process and wallet.
+			name := map[string]string{"wand": "Wand of Arcanus", "medusa": "Sword of Medusa", "blood": "Bloodmail", "pendulum": "Sword of Pendulum", "silvermail": "Silvermail", "tides": "Helm of the Tides"}[panel]
+			item := game.Model.ArtifactPool.FindByName(name)
+			if item == nil {
+				panic("Missing shop item " + name)
+			}
+			game.doMerchant(yield, item.Cost, item, p)
+		case "mail", "confusion":
+			name, cost := "Mail of Arcanus", 300
+			if panel == "confusion" {
+				name, cost = "Staff Of Confusion", 3500
+			}
+			var done bool
+			item := game.Model.ArtifactPool.FindByName(name)
+			if item == nil {
+				panic("Missing merchant item " + name)
+			}
+			game.HudUI.AddElements(MakeMerchantScreenUI(game.Cache, game.HudUI, item, cost, func(bool) { done = true }, p.Gold))
+			for !done {
+				game.Counter++
+				game.HudUI.StandardUpdate()
+				if yield() != nil {
+					return
+				}
+			}
+		case "quake":
+			game.doRandomEvent(yield, MakeEarthquakeEvent(game.Model.TurnNumber, "Glendale", 0, 0, 0), true, p.Wizard)
+		case "warning":
+			run, draw := mastery.ShowSpellOfMasteryScreen(game.Cache, p.Wizard.Name)
+			game.pushFilm(draw)
+			run(yield)
+			game.PopDrawer()
+		case "vortex":
+			var rivals []data.WizardBase
+			for _, other := range game.Model.Players {
+				if p != other && !other.Defeated && !other.IsNeutral() {
+					rivals = append(rivals, other.Wizard.Base)
+				}
+			}
+			run, draw := mastery.LabVortexScreen(game.Cache, p.Wizard.Base, rivals)
+			game.pushFilm(draw)
+			run(yield)
+			game.PopDrawer()
+		case "victory":
+			run, draw := game.masteryEnd(p)
+			game.pushFilm(draw)
+			run(yield)
+			game.PopDrawer()
+		case "wedding":
+			for _, city := range p.Cities {
+				if city.Name == "Denislin" {
+					game.doRandomEvent(yield, MakeDiplomaticMarriageEvent(game.Model.TurnNumber, city), true, p.Wizard)
+				}
+			}
+		case "ranks":
+			for _, h := range p.AliveHeroes() {
+				game.showHeroLevelUpPopup(yield, h)
+			}
+		case "goldmine", "liverpool-gold":
+			for _, city := range p.Cities {
+				if (city.Name == "Nottingham" && panel == "goldmine") || (city.Name == "Liverpool" && panel == "liverpool-gold") {
+					game.doRandomEvent(yield, MakeNewMineralsEvent(game.Model.TurnNumber, data.BonusGoldOre, city), true, p.Wizard)
+				}
+			}
+		case "mine":
+			for _, city := range p.Cities {
+				if city.Name == "Liverpool" {
+					game.doRandomEvent(yield, MakeNewMineralsEvent(game.Model.TurnNumber, data.BonusMithrilOre, city), true, p.Wizard)
+				}
+			}
+		case "spoils":
+			game.doTreasurePopup(yield, p, Treasure{Treasures: []TreasureItem{&TreasureMana{143}, &TreasureGold{6}}})
+		case "empty":
+			game.doTreasurePopup(yield, p, Treasure{})
+		case "donation":
+			game.doRandomEvent(yield, MakeDonationEvent(game.Model.TurnNumber, 970, p), true, p.Wizard)
+		case "pirates", "raiders":
+			amount := 329
+			if panel == "raiders" {
+				amount = 3461
+			}
+			game.doRandomEvent(yield, MakePiracyEvent(game.Model.TurnNumber, amount, p), true, p.Wizard)
+		case "wane":
+			game.doRandomEvent(yield, MakeBadMoonEvent(game.Model.TurnNumber), false, p.Wizard)
+		case "badmoon":
+			game.doRandomEvent(yield, MakeBadMoonEvent(game.Model.TurnNumber), true, p.Wizard)
+		case "chaos", "chaos-end":
+			game.doRandomEvent(yield, MakeConjunctionChaosEvent(game.Model.TurnNumber), panel == "chaos", p.Wizard)
+		case "nature", "nature-end":
+			game.doRandomEvent(yield, MakeConjunctionNatureEvent(game.Model.TurnNumber), panel == "nature", p.Wizard)
+		case "sorcery", "sorcery-end":
+			game.doRandomEvent(yield, MakeConjunctionSorceryEvent(game.Model.TurnNumber), panel == "sorcery", p.Wizard)
+		case "goodmoon", "goodmoon-end":
+			game.doRandomEvent(yield, MakeGoodMoonEvent(game.Model.TurnNumber), panel == "goodmoon", p.Wizard)
+		case "short", "short-end":
+			game.doRandomEvent(yield, MakeManaShortEvent(game.Model.TurnNumber), panel == "short", p.Wizard)
+		case "disjunction":
+			game.doRandomEvent(yield, MakeDisjunctionEvent(game.Model.TurnNumber), true, p.Wizard)
+		case "boom", "boom-end":
+			for _, e := range game.Model.RandomEvents {
+				if e.Type == RandomEventPopulationBoom {
+					game.doRandomEvent(yield, e, panel == "boom", p.Wizard)
+				}
+			}
+		case "hire", "bshan", "deth", "gunther", "tumu", "shuri", "swords", "gnolls", "bowmen", "shalla", "lizards", "cohort", "wyverns", "shamans", "nomads":
+			h := p.AliveHeroes()[0]
+			if name, ok := map[string]string{"bshan": "B'Shan", "shuri": "Shuri", "shalla": "Shalla", "deth": "Deth Stryke", "gunther": "Gunther", "tumu": "Tumu"}[panel]; ok {
+				for _, candidate := range p.AliveHeroes() {
+					if candidate.GetName() == name {
+						h = candidate
+						break
+					}
+				}
+				if h.GetName() != name {
+					panic("Saved hero missing: " + name)
+				}
+			}
+			done := false
+			preview := func(accept bool) {
+				if accept {
+					game.doInput(yield, "Hero Name", h.GetName(), 70, 50)
+				}
+			}
+			var group *uilib.UIElementGroup
+			if panel == "shamans" {
+				u := units.MakeOverworldUnit(units.HalflingShamans, 0, 0, game.Model.Plane)
+				u.AddExperience(20)
+				group = MakeHireMercenariesScreenUI(game.Cache, game.HudUI, u, 1, 150, func(bool) { done = true })
+			} else if panel == "wyverns" {
+				u := units.MakeOverworldUnit(units.WyvernRiders, 0, 0, game.Model.Plane)
+				u.AddExperience(60)
+				group = MakeHireMercenariesScreenUI(game.Cache, game.HudUI, u, 1, 500, func(bool) { done = true })
+			} else if panel == "nomads" {
+				u := units.MakeOverworldUnit(units.NomadRangers, 0, 0, game.Model.Plane)
+				u.AddExperience(60)
+				group = MakeHireMercenariesScreenUI(game.Cache, game.HudUI, u, 1, 300, func(bool) { done = true })
+			} else if panel == "lizards" || panel == "cohort" {
+				u := units.MakeOverworldUnit(units.LizardHalberdiers, 0, 0, game.Model.Plane)
+				u.AddExperience(20)
+				count := 2
+				if panel == "cohort" {
+					count = 1
+				}
+				group = MakeHireMercenariesScreenUI(game.Cache, game.HudUI, u, count, 80*count, func(bool) { done = true })
+			} else if panel == "bowmen" {
+				u := units.MakeOverworldUnit(units.HighMenBowmen, 0, 0, game.Model.Plane)
+				u.AddExperience(60)
+				group = MakeHireMercenariesScreenUI(game.Cache, game.HudUI, u, 2, 150, func(bool) { done = true })
+			} else if panel == "gnolls" {
+				u := units.MakeOverworldUnit(units.GnollSwordsmen, 0, 0, game.Model.Plane)
+				u.AddExperience(60)
+				group = MakeHireMercenariesScreenUI(game.Cache, game.HudUI, u, 1, 50, func(bool) { done = true })
+			} else if panel == "swords" {
+				for u := range p.Units() {
+					if v, ok := u.(*units.OverworldUnit); ok && v.GetX() == 30 && v.GetRawUnit().Name == "Swordsmen" {
+						group = MakeHireMercenariesScreenUI(game.Cache, game.HudUI, v, 1, 50, func(bool) { done = true })
+					}
+				}
+				if group == nil {
+					panic("Saved veteran swordsmen not found")
+				}
+			} else {
+				price := 100
+				if panel == "tumu" {
+					price = 150
+				}
+				if panel == "shalla" || panel == "deth" {
+					price = 0
+					scene := summon.MakeSummonHero(game.Cache, p.Wizard.Base, h.IsChampion(), false, h.IsFemale())
+					scene.ShowHero(h)
+					game.doSummon(yield, scene)
+				}
+				group = MakeHireHeroScreenUI(game.Cache, game.HudUI, h, price, preview, func() { done = true })
+			}
+			game.HudUI.AddGroup(group)
+			for !done {
+				game.Counter++
+				game.HudUI.StandardUpdate()
+				if yield() != nil {
+					return
+				}
+			}
+			game.HudUI.RemoveGroup(group)
+		default:
+			panic("Unknown presentation recheck: " + panel)
+		}
+		yield()
+	}
+}

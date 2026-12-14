@@ -1,0 +1,785 @@
+Frame	Slot	File	Index	Race	Unit	Model	Recipe	Cycle	Facing	Pose	X	Y	Production
+XF01G	4	units2.lbx	2	Lizardmen	Halberdiers	crest	formation	march	3	11	1461	253	PV2002
+XF01G	1	units2.lbx	5	Lizardmen	Settlers	lizardmen-settlers	caravans	march	3	11	345	308	PV2005
+XF01G	2	units2.lbx	0	Lizardmen	Spearmen	lizard	formation	march	3	11	751	308	PV2000
+XF01G	3	units2.lbx	1	Lizardmen	Swordsmen	lizardmen-swordsmen	companies	march	3	11	1157	308	PV2001
+XF01G	5	units2.lbx	3	Lizardmen	Javelineers	lizardmen-javelineers	companies	march	3	11	1766	308	PV2003
+XF01G	6	units2.lbx	4	Lizardmen	Shamans	lizardmen-shamans	companies	march	3	11	2171	308	PV2004
+XF01G	7	units2.lbx	6	Lizardmen	Dragon Turtle	lizardmen-dragonturtle	menagerie	march	3	11	345	634	PV2006
+XF01G	8	units2.lbx	12	Nomad	Settlers	nomad-settlers	caravans	march	3	11	751	634	PV2012
+XF01G	9	units2.lbx	7	Nomad	Spearmen	nomad-spearmen	companies	march	3	11	1157	634	PV2007
+XF01G	10	units2.lbx	8	Nomad	Swordsmen	nomad-swordsmen	companies	march	5	11	1360	634	PV2008
+XF01G	11	units2.lbx	9	Nomad	Bowmen	nomad-bowmen	companies	march	5	11	1766	634	PV2009
+XF01G	12	units2.lbx	10	Nomad	Priests	nomad-priests	companies	march	5	11	2171	634	PV2010
+XF01G	13	units2.lbx	13	Nomad	Horsebowmen	nomad-horsebowmen	companies	march	5	11	345	961	PV2013
+XF01G	14	units2.lbx	14	Nomad	Pikemen	nomad-pikemen	companies	march	5	11	751	961	PV2014
+XF01G	17	units2.lbx	25	Orc	Settlers	orc-settlers	caravans	march	5	11	1766	961	PV2025
+XF01G	18	units2.lbx	17	Orc	Spearmen	orc-spearmen	companies	march	5	11	2171	961	PV2017
+XF01G	15	units2.lbx	15	Nomad	Rangers	nomad-rangers	companies	march	5	11	1055	1016	PV2015
+XF01G	16	units2.lbx	16	Nomad	Griffins	nomad-griffins	menagerie	air	5	11	1461	1016	PV2016
+XF01I	4	units2.lbx	2	Lizardmen	Halberdiers	crest	formation	march	3	0	1461	253	PV2002
+XF01I	1	units2.lbx	5	Lizardmen	Settlers	lizardmen-settlers	caravans	march	3	0	345	308	PV2005
+XF01I	2	units2.lbx	0	Lizardmen	Spearmen	lizard	formation	march	3	0	751	308	PV2000
+XF01I	3	units2.lbx	1	Lizardmen	Swordsmen	lizardmen-swordsmen	companies	march	3	0	1157	308	PV2001
+XF01I	5	units2.lbx	3	Lizardmen	Javelineers	lizardmen-javelineers	companies	march	3	0	1766	308	PV2003
+XF01I	6	units2.lbx	4	Lizardmen	Shamans	lizardmen-shamans	companies	march	3	0	2171	308	PV2004
+XF01I	7	units2.lbx	6	Lizardmen	Dragon Turtle	lizardmen-dragonturtle	menagerie	march	3	0	345	634	PV2006
+XF01I	8	units2.lbx	12	Nomad	Settlers	nomad-settlers	caravans	march	3	0	751	634	PV2012
+XF01I	9	units2.lbx	7	Nomad	Spearmen	nomad-spearmen	companies	march	3	0	1157	634	PV2007
+XF01I	10	units2.lbx	8	Nomad	Swordsmen	nomad-swordsmen	companies	march	5	0	1360	634	PV2008
+XF01I	11	units2.lbx	9	Nomad	Bowmen	nomad-bowmen	companies	march	5	0	1766	634	PV2009
+XF01I	12	units2.lbx	10	Nomad	Priests	nomad-priests	companies	march	5	0	2171	634	PV2010
+XF01I	13	units2.lbx	13	Nomad	Horsebowmen	nomad-horsebowmen	companies	march	5	0	345	961	PV2013
+XF01I	14	units2.lbx	14	Nomad	Pikemen	nomad-pikemen	companies	march	5	0	751	961	PV2014
+XF01I	17	units2.lbx	25	Orc	Settlers	orc-settlers	caravans	march	5	0	1766	961	PV2025
+XF01I	18	units2.lbx	17	Orc	Spearmen	orc-spearmen	companies	march	5	0	2171	961	PV2017
+XF01I	15	units2.lbx	15	Nomad	Rangers	nomad-rangers	companies	march	5	0	1055	1016	PV2015
+XF01I	16	units2.lbx	16	Nomad	Griffins	nomad-griffins	menagerie	air	5	1	1461	1016	PV2016
+XF01M	4	units2.lbx	2	Lizardmen	Halberdiers	crest	formation	march	3	3	1461	253	PV2002
+XF01M	1	units2.lbx	5	Lizardmen	Settlers	lizardmen-settlers	caravans	march	3	3	345	308	PV2005
+XF01M	2	units2.lbx	0	Lizardmen	Spearmen	lizard	formation	march	3	3	751	308	PV2000
+XF01M	3	units2.lbx	1	Lizardmen	Swordsmen	lizardmen-swordsmen	companies	march	3	3	1157	308	PV2001
+XF01M	5	units2.lbx	3	Lizardmen	Javelineers	lizardmen-javelineers	companies	march	3	3	1766	308	PV2003
+XF01M	6	units2.lbx	4	Lizardmen	Shamans	lizardmen-shamans	companies	march	3	3	2171	308	PV2004
+XF01M	7	units2.lbx	6	Lizardmen	Dragon Turtle	lizardmen-dragonturtle	menagerie	march	3	3	345	634	PV2006
+XF01M	8	units2.lbx	12	Nomad	Settlers	nomad-settlers	caravans	march	3	3	751	634	PV2012
+XF01M	9	units2.lbx	7	Nomad	Spearmen	nomad-spearmen	companies	march	3	3	1157	634	PV2007
+XF01M	10	units2.lbx	8	Nomad	Swordsmen	nomad-swordsmen	companies	march	5	3	1360	634	PV2008
+XF01M	11	units2.lbx	9	Nomad	Bowmen	nomad-bowmen	companies	march	5	3	1766	634	PV2009
+XF01M	12	units2.lbx	10	Nomad	Priests	nomad-priests	companies	march	5	3	2171	634	PV2010
+XF01M	13	units2.lbx	13	Nomad	Horsebowmen	nomad-horsebowmen	companies	march	5	3	345	961	PV2013
+XF01M	14	units2.lbx	14	Nomad	Pikemen	nomad-pikemen	companies	march	5	3	751	961	PV2014
+XF01M	17	units2.lbx	25	Orc	Settlers	orc-settlers	caravans	march	5	3	1766	961	PV2025
+XF01M	18	units2.lbx	17	Orc	Spearmen	orc-spearmen	companies	march	5	3	2171	961	PV2017
+XF01M	15	units2.lbx	15	Nomad	Rangers	nomad-rangers	companies	march	5	3	1055	1016	PV2015
+XF01M	16	units2.lbx	16	Nomad	Griffins	nomad-griffins	menagerie	air	5	3	1461	1016	PV2016
+XF01S	4	units2.lbx	2	Lizardmen	Halberdiers	crest	formation	march	3	9	1461	253	PV2002
+XF01S	1	units2.lbx	5	Lizardmen	Settlers	lizardmen-settlers	caravans	march	3	9	345	308	PV2005
+XF01S	2	units2.lbx	0	Lizardmen	Spearmen	lizard	formation	march	3	9	751	308	PV2000
+XF01S	3	units2.lbx	1	Lizardmen	Swordsmen	lizardmen-swordsmen	companies	march	3	9	1157	308	PV2001
+XF01S	5	units2.lbx	3	Lizardmen	Javelineers	lizardmen-javelineers	companies	march	3	9	1766	308	PV2003
+XF01S	6	units2.lbx	4	Lizardmen	Shamans	lizardmen-shamans	companies	march	3	9	2171	308	PV2004
+XF01S	7	units2.lbx	6	Lizardmen	Dragon Turtle	lizardmen-dragonturtle	menagerie	march	3	9	345	634	PV2006
+XF01S	8	units2.lbx	12	Nomad	Settlers	nomad-settlers	caravans	march	3	9	751	634	PV2012
+XF01S	9	units2.lbx	7	Nomad	Spearmen	nomad-spearmen	companies	march	3	9	1157	634	PV2007
+XF01S	10	units2.lbx	8	Nomad	Swordsmen	nomad-swordsmen	companies	march	5	9	1360	634	PV2008
+XF01S	11	units2.lbx	9	Nomad	Bowmen	nomad-bowmen	companies	march	5	9	1766	634	PV2009
+XF01S	12	units2.lbx	10	Nomad	Priests	nomad-priests	companies	march	5	9	2171	634	PV2010
+XF01S	13	units2.lbx	13	Nomad	Horsebowmen	nomad-horsebowmen	companies	march	5	9	345	961	PV2013
+XF01S	14	units2.lbx	14	Nomad	Pikemen	nomad-pikemen	companies	march	5	9	751	961	PV2014
+XF01S	17	units2.lbx	25	Orc	Settlers	orc-settlers	caravans	march	5	9	1766	961	PV2025
+XF01S	18	units2.lbx	17	Orc	Spearmen	orc-spearmen	companies	march	5	9	2171	961	PV2017
+XF01S	15	units2.lbx	15	Nomad	Rangers	nomad-rangers	companies	march	5	9	1055	1016	PV2015
+XF01S	16	units2.lbx	16	Nomad	Griffins	nomad-griffins	menagerie	air	5	9	1461	1016	PV2016
+XF02G	4	units2.lbx	21	Orc	Cavalry	orc-cavalry	companies	march	3	11	1461	253	PV2021
+XF02G	1	units2.lbx	18	Orc	Swordsmen	raider	formation	march	3	11	345	308	PV2018
+XF02G	2	units2.lbx	19	Orc	Halberdiers	orc-halberdiers	companies	march	3	11	751	308	PV2019
+XF02G	3	units2.lbx	20	Orc	Bowmen	orc-bowmen	companies	march	3	11	1157	308	PV2020
+XF02G	5	units2.lbx	22	Orc	Shamans	orc-shamans	companies	march	3	11	1766	308	PV2022
+XF02G	6	units2.lbx	23	Orc	Magicians	orc-magicians	companies	march	3	11	2171	308	PV2023
+XF02G	7	units2.lbx	24	Orc	Engineers	orc-engineers	companies	march	3	11	345	634	PV2024
+XF02G	8	units2.lbx	26	Orc	Wyvern Riders	wyvern	wyvern	air	3	11	751	634	PV2026
+XF02G	9	units2.lbx	31	Troll	Settlers	troll-settlers	caravans	march	3	11	1157	634	PV2031
+XF02G	10	units2.lbx	27	Troll	Spearmen	troll-spearmen	companies	march	5	11	1360	634	PV2027
+XF02G	11	units2.lbx	28	Troll	Swordsmen	troll-swordsmen	companies	march	5	11	1766	634	PV2028
+XF02G	12	units2.lbx	29	Troll	Halberdiers	troll-halberdiers	companies	march	5	11	2171	634	PV2029
+XF02G	13	units2.lbx	30	Troll	Shamans	troll-shamans	companies	march	5	11	345	961	PV2030
+XF02G	14	units2.lbx	32	Troll	War Trolls	troll-wartrolls	companies	march	5	11	751	961	PV2032
+XF02G	17	units2.lbx	35	Fantastic	Hell Hounds	hellhounds	menagerie	march	5	11	1766	961	
+XF02G	18	units2.lbx	36	Fantastic	Gargoyles	gargoyles	summons	air	5	11	2171	961	
+XF02G	15	units2.lbx	33	Troll	War Mammoths	troll-warmammoths	menagerie	march	5	11	1055	1016	PV2033
+XF02G	16	units2.lbx	34	Fantastic	Magic Spirit	magicspirit	summons	hover	5	11	1461	1016	
+XF02I	4	units2.lbx	21	Orc	Cavalry	orc-cavalry	companies	march	3	0	1461	253	PV2021
+XF02I	1	units2.lbx	18	Orc	Swordsmen	raider	formation	march	3	0	345	308	PV2018
+XF02I	2	units2.lbx	19	Orc	Halberdiers	orc-halberdiers	companies	march	3	0	751	308	PV2019
+XF02I	3	units2.lbx	20	Orc	Bowmen	orc-bowmen	companies	march	3	0	1157	308	PV2020
+XF02I	5	units2.lbx	22	Orc	Shamans	orc-shamans	companies	march	3	0	1766	308	PV2022
+XF02I	6	units2.lbx	23	Orc	Magicians	orc-magicians	companies	march	3	0	2171	308	PV2023
+XF02I	7	units2.lbx	24	Orc	Engineers	orc-engineers	companies	march	3	0	345	634	PV2024
+XF02I	8	units2.lbx	26	Orc	Wyvern Riders	wyvern	wyvern	air	3	1	751	634	PV2026
+XF02I	9	units2.lbx	31	Troll	Settlers	troll-settlers	caravans	march	3	0	1157	634	PV2031
+XF02I	10	units2.lbx	27	Troll	Spearmen	troll-spearmen	companies	march	5	0	1360	634	PV2027
+XF02I	11	units2.lbx	28	Troll	Swordsmen	troll-swordsmen	companies	march	5	0	1766	634	PV2028
+XF02I	12	units2.lbx	29	Troll	Halberdiers	troll-halberdiers	companies	march	5	0	2171	634	PV2029
+XF02I	13	units2.lbx	30	Troll	Shamans	troll-shamans	companies	march	5	0	345	961	PV2030
+XF02I	14	units2.lbx	32	Troll	War Trolls	troll-wartrolls	companies	march	5	0	751	961	PV2032
+XF02I	17	units2.lbx	35	Fantastic	Hell Hounds	hellhounds	menagerie	march	5	0	1766	961	
+XF02I	18	units2.lbx	36	Fantastic	Gargoyles	gargoyles	summons	air	5	1	2171	961	
+XF02I	15	units2.lbx	33	Troll	War Mammoths	troll-warmammoths	menagerie	march	5	0	1055	1016	PV2033
+XF02I	16	units2.lbx	34	Fantastic	Magic Spirit	magicspirit	summons	hover	5	1	1461	1016	
+XF02M	4	units2.lbx	21	Orc	Cavalry	orc-cavalry	companies	march	3	3	1461	253	PV2021
+XF02M	1	units2.lbx	18	Orc	Swordsmen	raider	formation	march	3	3	345	308	PV2018
+XF02M	2	units2.lbx	19	Orc	Halberdiers	orc-halberdiers	companies	march	3	3	751	308	PV2019
+XF02M	3	units2.lbx	20	Orc	Bowmen	orc-bowmen	companies	march	3	3	1157	308	PV2020
+XF02M	5	units2.lbx	22	Orc	Shamans	orc-shamans	companies	march	3	3	1766	308	PV2022
+XF02M	6	units2.lbx	23	Orc	Magicians	orc-magicians	companies	march	3	3	2171	308	PV2023
+XF02M	7	units2.lbx	24	Orc	Engineers	orc-engineers	companies	march	3	3	345	634	PV2024
+XF02M	8	units2.lbx	26	Orc	Wyvern Riders	wyvern	wyvern	air	3	3	751	634	PV2026
+XF02M	9	units2.lbx	31	Troll	Settlers	troll-settlers	caravans	march	3	3	1157	634	PV2031
+XF02M	10	units2.lbx	27	Troll	Spearmen	troll-spearmen	companies	march	5	3	1360	634	PV2027
+XF02M	11	units2.lbx	28	Troll	Swordsmen	troll-swordsmen	companies	march	5	3	1766	634	PV2028
+XF02M	12	units2.lbx	29	Troll	Halberdiers	troll-halberdiers	companies	march	5	3	2171	634	PV2029
+XF02M	13	units2.lbx	30	Troll	Shamans	troll-shamans	companies	march	5	3	345	961	PV2030
+XF02M	14	units2.lbx	32	Troll	War Trolls	troll-wartrolls	companies	march	5	3	751	961	PV2032
+XF02M	17	units2.lbx	35	Fantastic	Hell Hounds	hellhounds	menagerie	march	5	3	1766	961	
+XF02M	18	units2.lbx	36	Fantastic	Gargoyles	gargoyles	summons	air	5	3	2171	961	
+XF02M	15	units2.lbx	33	Troll	War Mammoths	troll-warmammoths	menagerie	march	5	3	1055	1016	PV2033
+XF02M	16	units2.lbx	34	Fantastic	Magic Spirit	magicspirit	summons	hover	5	3	1461	1016	
+XF02S	4	units2.lbx	21	Orc	Cavalry	orc-cavalry	companies	march	3	9	1461	253	PV2021
+XF02S	1	units2.lbx	18	Orc	Swordsmen	raider	formation	march	3	9	345	308	PV2018
+XF02S	2	units2.lbx	19	Orc	Halberdiers	orc-halberdiers	companies	march	3	9	751	308	PV2019
+XF02S	3	units2.lbx	20	Orc	Bowmen	orc-bowmen	companies	march	3	9	1157	308	PV2020
+XF02S	5	units2.lbx	22	Orc	Shamans	orc-shamans	companies	march	3	9	1766	308	PV2022
+XF02S	6	units2.lbx	23	Orc	Magicians	orc-magicians	companies	march	3	9	2171	308	PV2023
+XF02S	7	units2.lbx	24	Orc	Engineers	orc-engineers	companies	march	3	9	345	634	PV2024
+XF02S	8	units2.lbx	26	Orc	Wyvern Riders	wyvern	wyvern	air	3	9	751	634	PV2026
+XF02S	9	units2.lbx	31	Troll	Settlers	troll-settlers	caravans	march	3	9	1157	634	PV2031
+XF02S	10	units2.lbx	27	Troll	Spearmen	troll-spearmen	companies	march	5	9	1360	634	PV2027
+XF02S	11	units2.lbx	28	Troll	Swordsmen	troll-swordsmen	companies	march	5	9	1766	634	PV2028
+XF02S	12	units2.lbx	29	Troll	Halberdiers	troll-halberdiers	companies	march	5	9	2171	634	PV2029
+XF02S	13	units2.lbx	30	Troll	Shamans	troll-shamans	companies	march	5	9	345	961	PV2030
+XF02S	14	units2.lbx	32	Troll	War Trolls	troll-wartrolls	companies	march	5	9	751	961	PV2032
+XF02S	17	units2.lbx	35	Fantastic	Hell Hounds	hellhounds	menagerie	march	5	9	1766	961	
+XF02S	18	units2.lbx	36	Fantastic	Gargoyles	gargoyles	summons	air	5	9	2171	961	
+XF02S	15	units2.lbx	33	Troll	War Mammoths	troll-warmammoths	menagerie	march	5	9	1055	1016	PV2033
+XF02S	16	units2.lbx	34	Fantastic	Magic Spirit	magicspirit	summons	hover	5	9	1461	1016	
+XF03G	4	units2.lbx	39	Fantastic	Chaos Spawn	chaosspawn	summons	air	3	11	1461	253	
+XF03G	1	units2.lbx	47	Fantastic	Night Stalker	nightstalker	summons	hover	3	11	345	308	
+XF03G	2	units2.lbx	37	Fantastic	Fire Giant	firegiant	summons	march	3	11	751	308	
+XF03G	3	units2.lbx	38	Fantastic	Fire Elemental	fireelemental	summons	hover	3	11	1157	308	
+XF03G	5	units2.lbx	40	Fantastic	Chimeras	chimeras	menagerie	air	3	11	1766	308	
+XF03G	6	units2.lbx	41	Fantastic	Doom Bat	doombat	menagerie	air	3	11	2171	308	
+XF03G	7	units2.lbx	42	Fantastic	Efreet	efreet	summons	air	3	11	345	634	
+XF03G	8	units2.lbx	43	Fantastic	Hydra	hydra	menagerie	march	3	11	751	634	
+XF03G	9	units2.lbx	44	Fantastic	Great Drake	greatdrake	menagerie	air	3	11	1157	634	
+XF03G	10	units2.lbx	45	Fantastic	Skeletons	skeleton	wraiths	march	5	11	1360	634	
+XF03G	11	units2.lbx	46	Fantastic	Ghouls	ghoul	formation	march	5	11	1766	634	
+XF03G	12	units2.lbx	48	Fantastic	WereWolves	werewolves	summons	march	5	11	2171	634	
+XF03G	13	units2.lbx	49	Fantastic	Demon	demon	summons	air	5	11	345	961	
+XF03G	14	units2.lbx	50	Fantastic	Wraiths	wraiths	summons	air	5	11	751	961	
+XF03G	17	units2.lbx	53	Fantastic	Demon Lord	demonlord	summons	air	5	11	1766	961	
+XF03G	18	units2.lbx	54	Fantastic	Zombies	zombies	summons	march	5	11	2171	961	
+XF03G	15	units2.lbx	51	Fantastic	Shadow Demons	shadow	wraiths	air	5	11	1055	1016	
+XF03G	16	units2.lbx	52	Fantastic	Death Knights	knight	formation	air	5	11	1461	1016	
+XF03I	4	units2.lbx	39	Fantastic	Chaos Spawn	chaosspawn	summons	air	3	1	1461	253	
+XF03I	1	units2.lbx	47	Fantastic	Night Stalker	nightstalker	summons	hover	3	1	345	308	
+XF03I	2	units2.lbx	37	Fantastic	Fire Giant	firegiant	summons	march	3	0	751	308	
+XF03I	3	units2.lbx	38	Fantastic	Fire Elemental	fireelemental	summons	hover	3	1	1157	308	
+XF03I	5	units2.lbx	40	Fantastic	Chimeras	chimeras	menagerie	air	3	1	1766	308	
+XF03I	6	units2.lbx	41	Fantastic	Doom Bat	doombat	menagerie	air	3	1	2171	308	
+XF03I	7	units2.lbx	42	Fantastic	Efreet	efreet	summons	air	3	1	345	634	
+XF03I	8	units2.lbx	43	Fantastic	Hydra	hydra	menagerie	march	3	0	751	634	
+XF03I	9	units2.lbx	44	Fantastic	Great Drake	greatdrake	menagerie	air	3	1	1157	634	
+XF03I	10	units2.lbx	45	Fantastic	Skeletons	skeleton	wraiths	march	5	0	1360	634	
+XF03I	11	units2.lbx	46	Fantastic	Ghouls	ghoul	formation	march	5	0	1766	634	
+XF03I	12	units2.lbx	48	Fantastic	WereWolves	werewolves	summons	march	5	0	2171	634	
+XF03I	13	units2.lbx	49	Fantastic	Demon	demon	summons	air	5	1	345	961	
+XF03I	14	units2.lbx	50	Fantastic	Wraiths	wraiths	summons	air	5	1	751	961	
+XF03I	17	units2.lbx	53	Fantastic	Demon Lord	demonlord	summons	air	5	1	1766	961	
+XF03I	18	units2.lbx	54	Fantastic	Zombies	zombies	summons	march	5	0	2171	961	
+XF03I	15	units2.lbx	51	Fantastic	Shadow Demons	shadow	wraiths	air	5	1	1055	1016	
+XF03I	16	units2.lbx	52	Fantastic	Death Knights	knight	formation	air	5	1	1461	1016	
+XF03M	4	units2.lbx	39	Fantastic	Chaos Spawn	chaosspawn	summons	air	3	3	1461	253	
+XF03M	1	units2.lbx	47	Fantastic	Night Stalker	nightstalker	summons	hover	3	3	345	308	
+XF03M	2	units2.lbx	37	Fantastic	Fire Giant	firegiant	summons	march	3	3	751	308	
+XF03M	3	units2.lbx	38	Fantastic	Fire Elemental	fireelemental	summons	hover	3	3	1157	308	
+XF03M	5	units2.lbx	40	Fantastic	Chimeras	chimeras	menagerie	air	3	3	1766	308	
+XF03M	6	units2.lbx	41	Fantastic	Doom Bat	doombat	menagerie	air	3	3	2171	308	
+XF03M	7	units2.lbx	42	Fantastic	Efreet	efreet	summons	air	3	3	345	634	
+XF03M	8	units2.lbx	43	Fantastic	Hydra	hydra	menagerie	march	3	3	751	634	
+XF03M	9	units2.lbx	44	Fantastic	Great Drake	greatdrake	menagerie	air	3	3	1157	634	
+XF03M	10	units2.lbx	45	Fantastic	Skeletons	skeleton	wraiths	march	5	3	1360	634	
+XF03M	11	units2.lbx	46	Fantastic	Ghouls	ghoul	formation	march	5	3	1766	634	
+XF03M	12	units2.lbx	48	Fantastic	WereWolves	werewolves	summons	march	5	3	2171	634	
+XF03M	13	units2.lbx	49	Fantastic	Demon	demon	summons	air	5	3	345	961	
+XF03M	14	units2.lbx	50	Fantastic	Wraiths	wraiths	summons	air	5	3	751	961	
+XF03M	17	units2.lbx	53	Fantastic	Demon Lord	demonlord	summons	air	5	3	1766	961	
+XF03M	18	units2.lbx	54	Fantastic	Zombies	zombies	summons	march	5	3	2171	961	
+XF03M	15	units2.lbx	51	Fantastic	Shadow Demons	shadow	wraiths	air	5	3	1055	1016	
+XF03M	16	units2.lbx	52	Fantastic	Death Knights	knight	formation	air	5	3	1461	1016	
+XF03S	4	units2.lbx	39	Fantastic	Chaos Spawn	chaosspawn	summons	air	3	9	1461	253	
+XF03S	1	units2.lbx	47	Fantastic	Night Stalker	nightstalker	summons	hover	3	9	345	308	
+XF03S	2	units2.lbx	37	Fantastic	Fire Giant	firegiant	summons	march	3	9	751	308	
+XF03S	3	units2.lbx	38	Fantastic	Fire Elemental	fireelemental	summons	hover	3	9	1157	308	
+XF03S	5	units2.lbx	40	Fantastic	Chimeras	chimeras	menagerie	air	3	9	1766	308	
+XF03S	6	units2.lbx	41	Fantastic	Doom Bat	doombat	menagerie	air	3	9	2171	308	
+XF03S	7	units2.lbx	42	Fantastic	Efreet	efreet	summons	air	3	9	345	634	
+XF03S	8	units2.lbx	43	Fantastic	Hydra	hydra	menagerie	march	3	9	751	634	
+XF03S	9	units2.lbx	44	Fantastic	Great Drake	greatdrake	menagerie	air	3	9	1157	634	
+XF03S	10	units2.lbx	45	Fantastic	Skeletons	skeleton	wraiths	march	5	9	1360	634	
+XF03S	11	units2.lbx	46	Fantastic	Ghouls	ghoul	formation	march	5	9	1766	634	
+XF03S	12	units2.lbx	48	Fantastic	WereWolves	werewolves	summons	march	5	9	2171	634	
+XF03S	13	units2.lbx	49	Fantastic	Demon	demon	summons	air	5	9	345	961	
+XF03S	14	units2.lbx	50	Fantastic	Wraiths	wraiths	summons	air	5	9	751	961	
+XF03S	17	units2.lbx	53	Fantastic	Demon Lord	demonlord	summons	air	5	9	1766	961	
+XF03S	18	units2.lbx	54	Fantastic	Zombies	zombies	summons	march	5	9	2171	961	
+XF03S	15	units2.lbx	51	Fantastic	Shadow Demons	shadow	wraiths	air	5	9	1055	1016	
+XF03S	16	units2.lbx	52	Fantastic	Death Knights	knight	formation	air	5	9	1461	1016	
+XF04G	4	units2.lbx	58	Fantastic	Arch Angel	archangel	summons	air	3	11	1461	253	
+XF04G	1	units2.lbx	55	Fantastic	Unicorns	unicorns	menagerie	march	3	11	345	308	
+XF04G	2	units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	march	3	11	751	308	
+XF04G	3	units2.lbx	57	Fantastic	Angel	angel	summons	air	3	11	1157	308	
+XF04G	5	units2.lbx	59	Fantastic	War Bears	bear	formation	march	3	11	1766	308	
+XF04G	6	units2.lbx	60	Fantastic	Sprites	sprite	spirits	air	3	11	2171	308	
+XF04G	7	units2.lbx	61	Fantastic	Cockatrices	cockatrices	menagerie	air	3	11	345	634	
+XF04G	8	units2.lbx	62	Fantastic	Basilisk	basilisk	menagerie	march	3	11	751	634	
+XF04G	9	units2.lbx	63	Fantastic	Giant Spiders	giantspiders	menagerie	march	3	11	1157	634	
+XF04G	10	units2.lbx	64	Fantastic	Stone Giant	stonegiant	summons	march	5	11	1360	634	
+XF04G	11	units2.lbx	65	Fantastic	Colossus	colossus	summons	march	5	11	1766	634	
+XF04G	12	units2.lbx	66	Fantastic	Gorgons	gorgons	summons	air	5	11	2171	634	
+XF04G	13	units2.lbx	67	Fantastic	Earth Elemental	earthelemental	summons	march	5	11	345	961	
+XF04G	14	units2.lbx	68	Fantastic	Behemoth	behemoth	menagerie	march	5	11	751	961	
+XF04G	17	units2.lbx	71	Fantastic	Phantom Beast	phantombeast	menagerie	march	5	11	1766	961	
+XF04G	18	units2.lbx	72	Fantastic	Phantom Warriors	phantomwarriors	summons	march	5	11	2171	961	
+XF04G	15	units2.lbx	69	Fantastic	Great Wyrm	greatwyrm	menagerie	march	5	11	1055	1016	
+XF04G	16	units2.lbx	70	Fantastic	Floating Island	floatingisland	summons	hover	5	11	1461	1016	
+XF04I	4	units2.lbx	58	Fantastic	Arch Angel	archangel	summons	air	3	1	1461	253	
+XF04I	1	units2.lbx	55	Fantastic	Unicorns	unicorns	menagerie	march	3	0	345	308	
+XF04I	2	units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	march	3	0	751	308	
+XF04I	3	units2.lbx	57	Fantastic	Angel	angel	summons	air	3	1	1157	308	
+XF04I	5	units2.lbx	59	Fantastic	War Bears	bear	formation	march	3	0	1766	308	
+XF04I	6	units2.lbx	60	Fantastic	Sprites	sprite	spirits	air	3	1	2171	308	
+XF04I	7	units2.lbx	61	Fantastic	Cockatrices	cockatrices	menagerie	air	3	1	345	634	
+XF04I	8	units2.lbx	62	Fantastic	Basilisk	basilisk	menagerie	march	3	0	751	634	
+XF04I	9	units2.lbx	63	Fantastic	Giant Spiders	giantspiders	menagerie	march	3	0	1157	634	
+XF04I	10	units2.lbx	64	Fantastic	Stone Giant	stonegiant	summons	march	5	0	1360	634	
+XF04I	11	units2.lbx	65	Fantastic	Colossus	colossus	summons	march	5	0	1766	634	
+XF04I	12	units2.lbx	66	Fantastic	Gorgons	gorgons	summons	air	5	1	2171	634	
+XF04I	13	units2.lbx	67	Fantastic	Earth Elemental	earthelemental	summons	march	5	0	345	961	
+XF04I	14	units2.lbx	68	Fantastic	Behemoth	behemoth	menagerie	march	5	0	751	961	
+XF04I	17	units2.lbx	71	Fantastic	Phantom Beast	phantombeast	menagerie	march	5	0	1766	961	
+XF04I	18	units2.lbx	72	Fantastic	Phantom Warriors	phantomwarriors	summons	march	5	0	2171	961	
+XF04I	15	units2.lbx	69	Fantastic	Great Wyrm	greatwyrm	menagerie	march	5	0	1055	1016	
+XF04I	16	units2.lbx	70	Fantastic	Floating Island	floatingisland	summons	hover	5	1	1461	1016	
+XF04M	4	units2.lbx	58	Fantastic	Arch Angel	archangel	summons	air	3	3	1461	253	
+XF04M	1	units2.lbx	55	Fantastic	Unicorns	unicorns	menagerie	march	3	3	345	308	
+XF04M	2	units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	march	3	3	751	308	
+XF04M	3	units2.lbx	57	Fantastic	Angel	angel	summons	air	3	3	1157	308	
+XF04M	5	units2.lbx	59	Fantastic	War Bears	bear	formation	march	3	3	1766	308	
+XF04M	6	units2.lbx	60	Fantastic	Sprites	sprite	spirits	air	3	3	2171	308	
+XF04M	7	units2.lbx	61	Fantastic	Cockatrices	cockatrices	menagerie	air	3	3	345	634	
+XF04M	8	units2.lbx	62	Fantastic	Basilisk	basilisk	menagerie	march	3	3	751	634	
+XF04M	9	units2.lbx	63	Fantastic	Giant Spiders	giantspiders	menagerie	march	3	3	1157	634	
+XF04M	10	units2.lbx	64	Fantastic	Stone Giant	stonegiant	summons	march	5	3	1360	634	
+XF04M	11	units2.lbx	65	Fantastic	Colossus	colossus	summons	march	5	3	1766	634	
+XF04M	12	units2.lbx	66	Fantastic	Gorgons	gorgons	summons	air	5	3	2171	634	
+XF04M	13	units2.lbx	67	Fantastic	Earth Elemental	earthelemental	summons	march	5	3	345	961	
+XF04M	14	units2.lbx	68	Fantastic	Behemoth	behemoth	menagerie	march	5	3	751	961	
+XF04M	17	units2.lbx	71	Fantastic	Phantom Beast	phantombeast	menagerie	march	5	3	1766	961	
+XF04M	18	units2.lbx	72	Fantastic	Phantom Warriors	phantomwarriors	summons	march	5	3	2171	961	
+XF04M	15	units2.lbx	69	Fantastic	Great Wyrm	greatwyrm	menagerie	march	5	3	1055	1016	
+XF04M	16	units2.lbx	70	Fantastic	Floating Island	floatingisland	summons	hover	5	3	1461	1016	
+XF04S	4	units2.lbx	58	Fantastic	Arch Angel	archangel	summons	air	3	9	1461	253	
+XF04S	1	units2.lbx	55	Fantastic	Unicorns	unicorns	menagerie	march	3	9	345	308	
+XF04S	2	units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	march	3	9	751	308	
+XF04S	3	units2.lbx	57	Fantastic	Angel	angel	summons	air	3	9	1157	308	
+XF04S	5	units2.lbx	59	Fantastic	War Bears	bear	formation	march	3	9	1766	308	
+XF04S	6	units2.lbx	60	Fantastic	Sprites	sprite	spirits	air	3	9	2171	308	
+XF04S	7	units2.lbx	61	Fantastic	Cockatrices	cockatrices	menagerie	air	3	9	345	634	
+XF04S	8	units2.lbx	62	Fantastic	Basilisk	basilisk	menagerie	march	3	9	751	634	
+XF04S	9	units2.lbx	63	Fantastic	Giant Spiders	giantspiders	menagerie	march	3	9	1157	634	
+XF04S	10	units2.lbx	64	Fantastic	Stone Giant	stonegiant	summons	march	5	9	1360	634	
+XF04S	11	units2.lbx	65	Fantastic	Colossus	colossus	summons	march	5	9	1766	634	
+XF04S	12	units2.lbx	66	Fantastic	Gorgons	gorgons	summons	air	5	9	2171	634	
+XF04S	13	units2.lbx	67	Fantastic	Earth Elemental	earthelemental	summons	march	5	9	345	961	
+XF04S	14	units2.lbx	68	Fantastic	Behemoth	behemoth	menagerie	march	5	9	751	961	
+XF04S	17	units2.lbx	71	Fantastic	Phantom Beast	phantombeast	menagerie	march	5	9	1766	961	
+XF04S	18	units2.lbx	72	Fantastic	Phantom Warriors	phantomwarriors	summons	march	5	9	2171	961	
+XF04S	15	units2.lbx	69	Fantastic	Great Wyrm	greatwyrm	menagerie	march	5	9	1055	1016	
+XF04S	16	units2.lbx	70	Fantastic	Floating Island	floatingisland	summons	hover	5	9	1461	1016	
+XF05G	4	units2.lbx	76	Fantastic	Sky Drake	skydrake	menagerie	air	3	11	1461	253	
+XF05G	1	units2.lbx	74	Fantastic	Air Elemental	airelemental	summons	air	3	11	345	308	
+XF05G	2	units2.lbx	73	Fantastic	Storm Giant	stormgiant	summons	march	3	11	751	308	
+XF05G	3	units2.lbx	75	Fantastic	Djinn	djinn	summons	air	3	11	1157	308	
+XF05G	5	units2.lbx	77	Fantastic	Nagas	nagas	summons	march	3	11	1766	308	
+XF05G	6	units1.lbx	0	Hero	Brax	brax	formation	march	3	11	2171	308	
+XF05G	7	units1.lbx	1	Hero	Gunther	gunther	champions	march	3	11	345	634	
+XF05G	8	units1.lbx	2	Hero	Zaldron	zaldron	champions	march	3	11	751	634	
+XF05G	9	units1.lbx	3	Hero	B'Shan	bshan	champions	march	3	11	1157	634	
+XF05G	10	units1.lbx	4	Hero	Rakir	rakir	champions	march	5	11	1360	634	
+XF05G	11	units1.lbx	5	Hero	Valana	valana	champions	march	5	11	1766	634	
+XF05G	12	units1.lbx	6	Hero	Bahgtru	bahgtru	champions	march	5	11	2171	634	
+XF05G	13	units1.lbx	7	Hero	Serena	serena	champions	march	5	11	345	961	
+XF05G	14	units1.lbx	8	Hero	Shuri	shuri	formation	march	5	11	751	961	
+XF05G	17	units1.lbx	11	Hero	Taki	taki	champions	march	5	11	1766	961	
+XF05G	18	units1.lbx	12	Hero	Reywind	reywind	champions	march	5	11	2171	961	
+XF05G	15	units1.lbx	9	Hero	Theria	theria	champions	march	5	11	1055	1016	
+XF05G	16	units1.lbx	10	Hero	Greyfairer	greyfairer	champions	march	5	11	1461	1016	
+XF05I	4	units2.lbx	76	Fantastic	Sky Drake	skydrake	menagerie	air	3	1	1461	253	
+XF05I	1	units2.lbx	74	Fantastic	Air Elemental	airelemental	summons	air	3	1	345	308	
+XF05I	2	units2.lbx	73	Fantastic	Storm Giant	stormgiant	summons	march	3	0	751	308	
+XF05I	3	units2.lbx	75	Fantastic	Djinn	djinn	summons	air	3	1	1157	308	
+XF05I	5	units2.lbx	77	Fantastic	Nagas	nagas	summons	march	3	0	1766	308	
+XF05I	6	units1.lbx	0	Hero	Brax	brax	formation	march	3	0	2171	308	
+XF05I	7	units1.lbx	1	Hero	Gunther	gunther	champions	march	3	0	345	634	
+XF05I	8	units1.lbx	2	Hero	Zaldron	zaldron	champions	march	3	0	751	634	
+XF05I	9	units1.lbx	3	Hero	B'Shan	bshan	champions	march	3	0	1157	634	
+XF05I	10	units1.lbx	4	Hero	Rakir	rakir	champions	march	5	0	1360	634	
+XF05I	11	units1.lbx	5	Hero	Valana	valana	champions	march	5	0	1766	634	
+XF05I	12	units1.lbx	6	Hero	Bahgtru	bahgtru	champions	march	5	0	2171	634	
+XF05I	13	units1.lbx	7	Hero	Serena	serena	champions	march	5	0	345	961	
+XF05I	14	units1.lbx	8	Hero	Shuri	shuri	formation	march	5	0	751	961	
+XF05I	17	units1.lbx	11	Hero	Taki	taki	champions	march	5	0	1766	961	
+XF05I	18	units1.lbx	12	Hero	Reywind	reywind	champions	march	5	0	2171	961	
+XF05I	15	units1.lbx	9	Hero	Theria	theria	champions	march	5	0	1055	1016	
+XF05I	16	units1.lbx	10	Hero	Greyfairer	greyfairer	champions	march	5	0	1461	1016	
+XF05M	4	units2.lbx	76	Fantastic	Sky Drake	skydrake	menagerie	air	3	3	1461	253	
+XF05M	1	units2.lbx	74	Fantastic	Air Elemental	airelemental	summons	air	3	3	345	308	
+XF05M	2	units2.lbx	73	Fantastic	Storm Giant	stormgiant	summons	march	3	3	751	308	
+XF05M	3	units2.lbx	75	Fantastic	Djinn	djinn	summons	air	3	3	1157	308	
+XF05M	5	units2.lbx	77	Fantastic	Nagas	nagas	summons	march	3	3	1766	308	
+XF05M	6	units1.lbx	0	Hero	Brax	brax	formation	march	3	3	2171	308	
+XF05M	7	units1.lbx	1	Hero	Gunther	gunther	champions	march	3	3	345	634	
+XF05M	8	units1.lbx	2	Hero	Zaldron	zaldron	champions	march	3	3	751	634	
+XF05M	9	units1.lbx	3	Hero	B'Shan	bshan	champions	march	3	3	1157	634	
+XF05M	10	units1.lbx	4	Hero	Rakir	rakir	champions	march	5	3	1360	634	
+XF05M	11	units1.lbx	5	Hero	Valana	valana	champions	march	5	3	1766	634	
+XF05M	12	units1.lbx	6	Hero	Bahgtru	bahgtru	champions	march	5	3	2171	634	
+XF05M	13	units1.lbx	7	Hero	Serena	serena	champions	march	5	3	345	961	
+XF05M	14	units1.lbx	8	Hero	Shuri	shuri	formation	march	5	3	751	961	
+XF05M	17	units1.lbx	11	Hero	Taki	taki	champions	march	5	3	1766	961	
+XF05M	18	units1.lbx	12	Hero	Reywind	reywind	champions	march	5	3	2171	961	
+XF05M	15	units1.lbx	9	Hero	Theria	theria	champions	march	5	3	1055	1016	
+XF05M	16	units1.lbx	10	Hero	Greyfairer	greyfairer	champions	march	5	3	1461	1016	
+XF05S	4	units2.lbx	76	Fantastic	Sky Drake	skydrake	menagerie	air	3	9	1461	253	
+XF05S	1	units2.lbx	74	Fantastic	Air Elemental	airelemental	summons	air	3	9	345	308	
+XF05S	2	units2.lbx	73	Fantastic	Storm Giant	stormgiant	summons	march	3	9	751	308	
+XF05S	3	units2.lbx	75	Fantastic	Djinn	djinn	summons	air	3	9	1157	308	
+XF05S	5	units2.lbx	77	Fantastic	Nagas	nagas	summons	march	3	9	1766	308	
+XF05S	6	units1.lbx	0	Hero	Brax	brax	formation	march	3	9	2171	308	
+XF05S	7	units1.lbx	1	Hero	Gunther	gunther	champions	march	3	9	345	634	
+XF05S	8	units1.lbx	2	Hero	Zaldron	zaldron	champions	march	3	9	751	634	
+XF05S	9	units1.lbx	3	Hero	B'Shan	bshan	champions	march	3	9	1157	634	
+XF05S	10	units1.lbx	4	Hero	Rakir	rakir	champions	march	5	9	1360	634	
+XF05S	11	units1.lbx	5	Hero	Valana	valana	champions	march	5	9	1766	634	
+XF05S	12	units1.lbx	6	Hero	Bahgtru	bahgtru	champions	march	5	9	2171	634	
+XF05S	13	units1.lbx	7	Hero	Serena	serena	champions	march	5	9	345	961	
+XF05S	14	units1.lbx	8	Hero	Shuri	shuri	formation	march	5	9	751	961	
+XF05S	17	units1.lbx	11	Hero	Taki	taki	champions	march	5	9	1766	961	
+XF05S	18	units1.lbx	12	Hero	Reywind	reywind	champions	march	5	9	2171	961	
+XF05S	15	units1.lbx	9	Hero	Theria	theria	champions	march	5	9	1055	1016	
+XF05S	16	units1.lbx	10	Hero	Greyfairer	greyfairer	champions	march	5	9	1461	1016	
+XF06G	4	units1.lbx	15	Hero	Jaer	jaer	champions	march	3	11	1461	253	
+XF06G	1	units1.lbx	20	Hero	Shin Bo	shinbo	champions	march	3	11	345	308	
+XF06G	2	units1.lbx	13	Hero	Malleus	malleus	champions	march	3	11	751	308	
+XF06G	3	units1.lbx	14	Hero	Tumu	tumu	champions	march	3	11	1157	308	
+XF06G	5	units1.lbx	16	Hero	Marcus	marcus	champions	march	3	11	1766	308	
+XF06G	6	units1.lbx	17	Hero	Fang	fang	champions	air	3	11	2171	308	
+XF06G	7	units1.lbx	18	Hero	Morgana	morgana	champions	march	3	11	345	634	
+XF06G	8	units1.lbx	19	Hero	Aureus	aureus	champions	march	3	11	751	634	
+XF06G	9	units1.lbx	21	Hero	Spyder	spyder	champions	march	3	11	1157	634	
+XF06G	10	units1.lbx	22	Hero	Shalla	amazon	formation	march	5	11	1360	634	
+XF06G	11	units1.lbx	23	Hero	Yramrag	yramrag	champions	march	5	11	1766	634	
+XF06G	12	units1.lbx	24	Hero	Mystic X	mysticx	champions	march	5	11	2171	634	
+XF06G	13	units1.lbx	25	Hero	Aerie	aerie	champions	march	5	11	345	961	
+XF06G	14	units1.lbx	26	Hero	Deth Stryke	dethstryke	champions	march	5	11	751	961	
+XF06G	17	units1.lbx	29	Hero	Mortu	mortu	champions	march	5	11	1766	961	
+XF06G	18	units1.lbx	30	Hero	Alorra	alorra	champions	march	5	11	2171	961	
+XF06G	15	units1.lbx	27	Hero	Elana	elana	champions	march	5	11	1055	1016	
+XF06G	16	units1.lbx	28	Hero	Roland	roland	champions	march	5	11	1461	1016	
+XF06I	4	units1.lbx	15	Hero	Jaer	jaer	champions	march	3	0	1461	253	
+XF06I	1	units1.lbx	20	Hero	Shin Bo	shinbo	champions	march	3	0	345	308	
+XF06I	2	units1.lbx	13	Hero	Malleus	malleus	champions	march	3	0	751	308	
+XF06I	3	units1.lbx	14	Hero	Tumu	tumu	champions	march	3	0	1157	308	
+XF06I	5	units1.lbx	16	Hero	Marcus	marcus	champions	march	3	0	1766	308	
+XF06I	6	units1.lbx	17	Hero	Fang	fang	champions	air	3	1	2171	308	
+XF06I	7	units1.lbx	18	Hero	Morgana	morgana	champions	march	3	0	345	634	
+XF06I	8	units1.lbx	19	Hero	Aureus	aureus	champions	march	3	0	751	634	
+XF06I	9	units1.lbx	21	Hero	Spyder	spyder	champions	march	3	0	1157	634	
+XF06I	10	units1.lbx	22	Hero	Shalla	amazon	formation	march	5	0	1360	634	
+XF06I	11	units1.lbx	23	Hero	Yramrag	yramrag	champions	march	5	0	1766	634	
+XF06I	12	units1.lbx	24	Hero	Mystic X	mysticx	champions	march	5	0	2171	634	
+XF06I	13	units1.lbx	25	Hero	Aerie	aerie	champions	march	5	0	345	961	
+XF06I	14	units1.lbx	26	Hero	Deth Stryke	dethstryke	champions	march	5	0	751	961	
+XF06I	17	units1.lbx	29	Hero	Mortu	mortu	champions	march	5	0	1766	961	
+XF06I	18	units1.lbx	30	Hero	Alorra	alorra	champions	march	5	0	2171	961	
+XF06I	15	units1.lbx	27	Hero	Elana	elana	champions	march	5	0	1055	1016	
+XF06I	16	units1.lbx	28	Hero	Roland	roland	champions	march	5	0	1461	1016	
+XF06M	4	units1.lbx	15	Hero	Jaer	jaer	champions	march	3	3	1461	253	
+XF06M	1	units1.lbx	20	Hero	Shin Bo	shinbo	champions	march	3	3	345	308	
+XF06M	2	units1.lbx	13	Hero	Malleus	malleus	champions	march	3	3	751	308	
+XF06M	3	units1.lbx	14	Hero	Tumu	tumu	champions	march	3	3	1157	308	
+XF06M	5	units1.lbx	16	Hero	Marcus	marcus	champions	march	3	3	1766	308	
+XF06M	6	units1.lbx	17	Hero	Fang	fang	champions	air	3	3	2171	308	
+XF06M	7	units1.lbx	18	Hero	Morgana	morgana	champions	march	3	3	345	634	
+XF06M	8	units1.lbx	19	Hero	Aureus	aureus	champions	march	3	3	751	634	
+XF06M	9	units1.lbx	21	Hero	Spyder	spyder	champions	march	3	3	1157	634	
+XF06M	10	units1.lbx	22	Hero	Shalla	amazon	formation	march	5	3	1360	634	
+XF06M	11	units1.lbx	23	Hero	Yramrag	yramrag	champions	march	5	3	1766	634	
+XF06M	12	units1.lbx	24	Hero	Mystic X	mysticx	champions	march	5	3	2171	634	
+XF06M	13	units1.lbx	25	Hero	Aerie	aerie	champions	march	5	3	345	961	
+XF06M	14	units1.lbx	26	Hero	Deth Stryke	dethstryke	champions	march	5	3	751	961	
+XF06M	17	units1.lbx	29	Hero	Mortu	mortu	champions	march	5	3	1766	961	
+XF06M	18	units1.lbx	30	Hero	Alorra	alorra	champions	march	5	3	2171	961	
+XF06M	15	units1.lbx	27	Hero	Elana	elana	champions	march	5	3	1055	1016	
+XF06M	16	units1.lbx	28	Hero	Roland	roland	champions	march	5	3	1461	1016	
+XF06S	4	units1.lbx	15	Hero	Jaer	jaer	champions	march	3	9	1461	253	
+XF06S	1	units1.lbx	20	Hero	Shin Bo	shinbo	champions	march	3	9	345	308	
+XF06S	2	units1.lbx	13	Hero	Malleus	malleus	champions	march	3	9	751	308	
+XF06S	3	units1.lbx	14	Hero	Tumu	tumu	champions	march	3	9	1157	308	
+XF06S	5	units1.lbx	16	Hero	Marcus	marcus	champions	march	3	9	1766	308	
+XF06S	6	units1.lbx	17	Hero	Fang	fang	champions	air	3	9	2171	308	
+XF06S	7	units1.lbx	18	Hero	Morgana	morgana	champions	march	3	9	345	634	
+XF06S	8	units1.lbx	19	Hero	Aureus	aureus	champions	march	3	9	751	634	
+XF06S	9	units1.lbx	21	Hero	Spyder	spyder	champions	march	3	9	1157	634	
+XF06S	10	units1.lbx	22	Hero	Shalla	amazon	formation	march	5	9	1360	634	
+XF06S	11	units1.lbx	23	Hero	Yramrag	yramrag	champions	march	5	9	1766	634	
+XF06S	12	units1.lbx	24	Hero	Mystic X	mysticx	champions	march	5	9	2171	634	
+XF06S	13	units1.lbx	25	Hero	Aerie	aerie	champions	march	5	9	345	961	
+XF06S	14	units1.lbx	26	Hero	Deth Stryke	dethstryke	champions	march	5	9	751	961	
+XF06S	17	units1.lbx	29	Hero	Mortu	mortu	champions	march	5	9	1766	961	
+XF06S	18	units1.lbx	30	Hero	Alorra	alorra	champions	march	5	9	2171	961	
+XF06S	15	units1.lbx	27	Hero	Elana	elana	champions	march	5	9	1055	1016	
+XF06S	16	units1.lbx	28	Hero	Roland	roland	champions	march	5	9	1461	1016	
+XF07G	4	units1.lbx	34	Hero	Torin	torin	champions	march	3	11	1461	253	
+XF07G	1	units1.lbx	31	Hero	Sir Harold	sirharold	champions	march	3	11	345	308	
+XF07G	2	units1.lbx	32	Hero	Ravashack	ravashack	champions	march	3	11	751	308	
+XF07G	3	units1.lbx	33	Hero	Warrax	warrax	champions	march	3	11	1157	308	
+XF07G	5	units1.lbx	35	All	Trireme	trireme	vessels	sea	3	11	1766	308	PV1035
+XF07G	6	units1.lbx	36	All	Galley	galley	vessels	sea	3	11	2171	308	PV1036
+XF07G	7	units1.lbx	37	All	Catapult	catapult	vessels	march	3	11	345	634	PV1037
+XF07G	8	units1.lbx	38	All	Warship	warship	vessels	sea	3	11	751	634	PV1038
+XF07G	9	units1.lbx	44	Barbarian	Settlers	barbarian-settlers	caravans	march	3	11	1157	634	PV1044
+XF07G	10	units1.lbx	39	Barbarian	Spearmen	barbarian-spearmen	companies	march	5	11	1360	634	PV1039
+XF07G	11	units1.lbx	40	Barbarian	Swordsmen	barbarian-swordsmen	companies	march	5	11	1766	634	PV1040
+XF07G	12	units1.lbx	41	Barbarian	Bowmen	barbarian-bowmen	companies	march	5	11	2171	634	PV1041
+XF07G	13	units1.lbx	42	Barbarian	Cavalry	barbarian-cavalry	companies	march	5	11	345	961	PV1042
+XF07G	14	units1.lbx	43	Barbarian	Shaman	barbarian-shaman	companies	march	5	11	751	961	PV1043
+XF07G	17	units1.lbx	46	Beastmen	Spearmen	beastmen-spearmen	companies	march	5	11	1766	961	PV1046
+XF07G	18	units1.lbx	47	Beastmen	Swordsmen	beastmen-swordsmen	companies	march	5	11	2171	961	PV1047
+XF07G	15	units1.lbx	45	Barbarian	Berserkers	barbarian-berserkers	companies	march	5	11	1055	1016	PV1045
+XF07G	16	units1.lbx	53	Beastmen	Settlers	beastmen-settlers	caravans	march	5	11	1461	1016	PV1053
+XF07I	4	units1.lbx	34	Hero	Torin	torin	champions	march	3	0	1461	253	
+XF07I	1	units1.lbx	31	Hero	Sir Harold	sirharold	champions	march	3	0	345	308	
+XF07I	2	units1.lbx	32	Hero	Ravashack	ravashack	champions	march	3	0	751	308	
+XF07I	3	units1.lbx	33	Hero	Warrax	warrax	champions	march	3	0	1157	308	
+XF07I	5	units1.lbx	35	All	Trireme	trireme	vessels	sea	3	1	1766	308	PV1035
+XF07I	6	units1.lbx	36	All	Galley	galley	vessels	sea	3	1	2171	308	PV1036
+XF07I	7	units1.lbx	37	All	Catapult	catapult	vessels	march	3	0	345	634	PV1037
+XF07I	8	units1.lbx	38	All	Warship	warship	vessels	sea	3	1	751	634	PV1038
+XF07I	9	units1.lbx	44	Barbarian	Settlers	barbarian-settlers	caravans	march	3	0	1157	634	PV1044
+XF07I	10	units1.lbx	39	Barbarian	Spearmen	barbarian-spearmen	companies	march	5	0	1360	634	PV1039
+XF07I	11	units1.lbx	40	Barbarian	Swordsmen	barbarian-swordsmen	companies	march	5	0	1766	634	PV1040
+XF07I	12	units1.lbx	41	Barbarian	Bowmen	barbarian-bowmen	companies	march	5	0	2171	634	PV1041
+XF07I	13	units1.lbx	42	Barbarian	Cavalry	barbarian-cavalry	companies	march	5	0	345	961	PV1042
+XF07I	14	units1.lbx	43	Barbarian	Shaman	barbarian-shaman	companies	march	5	0	751	961	PV1043
+XF07I	17	units1.lbx	46	Beastmen	Spearmen	beastmen-spearmen	companies	march	5	0	1766	961	PV1046
+XF07I	18	units1.lbx	47	Beastmen	Swordsmen	beastmen-swordsmen	companies	march	5	0	2171	961	PV1047
+XF07I	15	units1.lbx	45	Barbarian	Berserkers	barbarian-berserkers	companies	march	5	0	1055	1016	PV1045
+XF07I	16	units1.lbx	53	Beastmen	Settlers	beastmen-settlers	caravans	march	5	0	1461	1016	PV1053
+XF07M	4	units1.lbx	34	Hero	Torin	torin	champions	march	3	3	1461	253	
+XF07M	1	units1.lbx	31	Hero	Sir Harold	sirharold	champions	march	3	3	345	308	
+XF07M	2	units1.lbx	32	Hero	Ravashack	ravashack	champions	march	3	3	751	308	
+XF07M	3	units1.lbx	33	Hero	Warrax	warrax	champions	march	3	3	1157	308	
+XF07M	5	units1.lbx	35	All	Trireme	trireme	vessels	sea	3	3	1766	308	PV1035
+XF07M	6	units1.lbx	36	All	Galley	galley	vessels	sea	3	3	2171	308	PV1036
+XF07M	7	units1.lbx	37	All	Catapult	catapult	vessels	march	3	3	345	634	PV1037
+XF07M	8	units1.lbx	38	All	Warship	warship	vessels	sea	3	3	751	634	PV1038
+XF07M	9	units1.lbx	44	Barbarian	Settlers	barbarian-settlers	caravans	march	3	3	1157	634	PV1044
+XF07M	10	units1.lbx	39	Barbarian	Spearmen	barbarian-spearmen	companies	march	5	3	1360	634	PV1039
+XF07M	11	units1.lbx	40	Barbarian	Swordsmen	barbarian-swordsmen	companies	march	5	3	1766	634	PV1040
+XF07M	12	units1.lbx	41	Barbarian	Bowmen	barbarian-bowmen	companies	march	5	3	2171	634	PV1041
+XF07M	13	units1.lbx	42	Barbarian	Cavalry	barbarian-cavalry	companies	march	5	3	345	961	PV1042
+XF07M	14	units1.lbx	43	Barbarian	Shaman	barbarian-shaman	companies	march	5	3	751	961	PV1043
+XF07M	17	units1.lbx	46	Beastmen	Spearmen	beastmen-spearmen	companies	march	5	3	1766	961	PV1046
+XF07M	18	units1.lbx	47	Beastmen	Swordsmen	beastmen-swordsmen	companies	march	5	3	2171	961	PV1047
+XF07M	15	units1.lbx	45	Barbarian	Berserkers	barbarian-berserkers	companies	march	5	3	1055	1016	PV1045
+XF07M	16	units1.lbx	53	Beastmen	Settlers	beastmen-settlers	caravans	march	5	3	1461	1016	PV1053
+XF07S	4	units1.lbx	34	Hero	Torin	torin	champions	march	3	9	1461	253	
+XF07S	1	units1.lbx	31	Hero	Sir Harold	sirharold	champions	march	3	9	345	308	
+XF07S	2	units1.lbx	32	Hero	Ravashack	ravashack	champions	march	3	9	751	308	
+XF07S	3	units1.lbx	33	Hero	Warrax	warrax	champions	march	3	9	1157	308	
+XF07S	5	units1.lbx	35	All	Trireme	trireme	vessels	sea	3	9	1766	308	PV1035
+XF07S	6	units1.lbx	36	All	Galley	galley	vessels	sea	3	9	2171	308	PV1036
+XF07S	7	units1.lbx	37	All	Catapult	catapult	vessels	march	3	9	345	634	PV1037
+XF07S	8	units1.lbx	38	All	Warship	warship	vessels	sea	3	9	751	634	PV1038
+XF07S	9	units1.lbx	44	Barbarian	Settlers	barbarian-settlers	caravans	march	3	9	1157	634	PV1044
+XF07S	10	units1.lbx	39	Barbarian	Spearmen	barbarian-spearmen	companies	march	5	9	1360	634	PV1039
+XF07S	11	units1.lbx	40	Barbarian	Swordsmen	barbarian-swordsmen	companies	march	5	9	1766	634	PV1040
+XF07S	12	units1.lbx	41	Barbarian	Bowmen	barbarian-bowmen	companies	march	5	9	2171	634	PV1041
+XF07S	13	units1.lbx	42	Barbarian	Cavalry	barbarian-cavalry	companies	march	5	9	345	961	PV1042
+XF07S	14	units1.lbx	43	Barbarian	Shaman	barbarian-shaman	companies	march	5	9	751	961	PV1043
+XF07S	17	units1.lbx	46	Beastmen	Spearmen	beastmen-spearmen	companies	march	5	9	1766	961	PV1046
+XF07S	18	units1.lbx	47	Beastmen	Swordsmen	beastmen-swordsmen	companies	march	5	9	2171	961	PV1047
+XF07S	15	units1.lbx	45	Barbarian	Berserkers	barbarian-berserkers	companies	march	5	9	1055	1016	PV1045
+XF07S	16	units1.lbx	53	Beastmen	Settlers	beastmen-settlers	caravans	march	5	9	1461	1016	PV1053
+XF08G	4	units1.lbx	50	Beastmen	Priests	beastmen-priests	companies	march	3	11	1461	253	PV1050
+XF08G	1	units1.lbx	63	Dark Elf	Nightblades	darkelf-nightblades	companies	march	3	11	345	308	PV1063
+XF08G	2	units1.lbx	48	Beastmen	Halberdiers	beastmen-halberdiers	companies	march	3	11	751	308	PV1048
+XF08G	3	units1.lbx	49	Beastmen	Bowmen	beastmen-bowmen	companies	march	3	11	1157	308	PV1049
+XF08G	5	units1.lbx	51	Beastmen	Magicians	beastmen-magicians	companies	march	3	11	1766	308	PV1051
+XF08G	6	units1.lbx	52	Beastmen	Engineers	beastmen-engineers	companies	march	3	11	2171	308	PV1052
+XF08G	7	units1.lbx	54	Beastmen	Centaurs	beastmen-centaurs	companies	march	3	11	345	634	PV1054
+XF08G	8	units1.lbx	55	Beastmen	Manticores	beastmen-manticores	menagerie	air	3	11	751	634	PV1055
+XF08G	9	units1.lbx	56	Beastmen	Minotaurs	beastmen-minotaurs	companies	march	3	11	1157	634	PV1056
+XF08G	10	units1.lbx	62	Dark Elf	Settlers	darkelf-settlers	caravans	march	5	11	1360	634	PV1062
+XF08G	11	units1.lbx	57	Dark Elf	Spearmen	darkelf-spearmen	companies	march	5	11	1766	634	PV1057
+XF08G	12	units1.lbx	58	Dark Elf	Swordsmen	darkelf-swordsmen	companies	march	5	11	2171	634	PV1058
+XF08G	13	units1.lbx	59	Dark Elf	Halberdiers	darkelf-halberdiers	companies	march	5	11	345	961	PV1059
+XF08G	14	units1.lbx	60	Dark Elf	Cavalry	darkelf-cavalry	companies	march	5	11	751	961	PV1060
+XF08G	17	units1.lbx	65	Dark Elf	Nightmares	darkelf-nightmares	companies	air	5	11	1766	961	PV1065
+XF08G	18	units1.lbx	73	Draconian	Settlers	draconian-settlers	caravans	air	5	11	2171	961	PV1073
+XF08G	15	units1.lbx	61	Dark Elf	Priests	darkelf-priests	companies	march	5	11	1055	1016	PV1061
+XF08G	16	units1.lbx	64	Dark Elf	Warlocks	darkelf-warlocks	companies	march	5	11	1461	1016	PV1064
+XF08I	4	units1.lbx	50	Beastmen	Priests	beastmen-priests	companies	march	3	0	1461	253	PV1050
+XF08I	1	units1.lbx	63	Dark Elf	Nightblades	darkelf-nightblades	companies	march	3	0	345	308	PV1063
+XF08I	2	units1.lbx	48	Beastmen	Halberdiers	beastmen-halberdiers	companies	march	3	0	751	308	PV1048
+XF08I	3	units1.lbx	49	Beastmen	Bowmen	beastmen-bowmen	companies	march	3	0	1157	308	PV1049
+XF08I	5	units1.lbx	51	Beastmen	Magicians	beastmen-magicians	companies	march	3	0	1766	308	PV1051
+XF08I	6	units1.lbx	52	Beastmen	Engineers	beastmen-engineers	companies	march	3	0	2171	308	PV1052
+XF08I	7	units1.lbx	54	Beastmen	Centaurs	beastmen-centaurs	companies	march	3	0	345	634	PV1054
+XF08I	8	units1.lbx	55	Beastmen	Manticores	beastmen-manticores	menagerie	air	3	1	751	634	PV1055
+XF08I	9	units1.lbx	56	Beastmen	Minotaurs	beastmen-minotaurs	companies	march	3	0	1157	634	PV1056
+XF08I	10	units1.lbx	62	Dark Elf	Settlers	darkelf-settlers	caravans	march	5	0	1360	634	PV1062
+XF08I	11	units1.lbx	57	Dark Elf	Spearmen	darkelf-spearmen	companies	march	5	0	1766	634	PV1057
+XF08I	12	units1.lbx	58	Dark Elf	Swordsmen	darkelf-swordsmen	companies	march	5	0	2171	634	PV1058
+XF08I	13	units1.lbx	59	Dark Elf	Halberdiers	darkelf-halberdiers	companies	march	5	0	345	961	PV1059
+XF08I	14	units1.lbx	60	Dark Elf	Cavalry	darkelf-cavalry	companies	march	5	0	751	961	PV1060
+XF08I	17	units1.lbx	65	Dark Elf	Nightmares	darkelf-nightmares	companies	air	5	1	1766	961	PV1065
+XF08I	18	units1.lbx	73	Draconian	Settlers	draconian-settlers	caravans	air	5	1	2171	961	PV1073
+XF08I	15	units1.lbx	61	Dark Elf	Priests	darkelf-priests	companies	march	5	0	1055	1016	PV1061
+XF08I	16	units1.lbx	64	Dark Elf	Warlocks	darkelf-warlocks	companies	march	5	0	1461	1016	PV1064
+XF08M	4	units1.lbx	50	Beastmen	Priests	beastmen-priests	companies	march	3	3	1461	253	PV1050
+XF08M	1	units1.lbx	63	Dark Elf	Nightblades	darkelf-nightblades	companies	march	3	3	345	308	PV1063
+XF08M	2	units1.lbx	48	Beastmen	Halberdiers	beastmen-halberdiers	companies	march	3	3	751	308	PV1048
+XF08M	3	units1.lbx	49	Beastmen	Bowmen	beastmen-bowmen	companies	march	3	3	1157	308	PV1049
+XF08M	5	units1.lbx	51	Beastmen	Magicians	beastmen-magicians	companies	march	3	3	1766	308	PV1051
+XF08M	6	units1.lbx	52	Beastmen	Engineers	beastmen-engineers	companies	march	3	3	2171	308	PV1052
+XF08M	7	units1.lbx	54	Beastmen	Centaurs	beastmen-centaurs	companies	march	3	3	345	634	PV1054
+XF08M	8	units1.lbx	55	Beastmen	Manticores	beastmen-manticores	menagerie	air	3	3	751	634	PV1055
+XF08M	9	units1.lbx	56	Beastmen	Minotaurs	beastmen-minotaurs	companies	march	3	3	1157	634	PV1056
+XF08M	10	units1.lbx	62	Dark Elf	Settlers	darkelf-settlers	caravans	march	5	3	1360	634	PV1062
+XF08M	11	units1.lbx	57	Dark Elf	Spearmen	darkelf-spearmen	companies	march	5	3	1766	634	PV1057
+XF08M	12	units1.lbx	58	Dark Elf	Swordsmen	darkelf-swordsmen	companies	march	5	3	2171	634	PV1058
+XF08M	13	units1.lbx	59	Dark Elf	Halberdiers	darkelf-halberdiers	companies	march	5	3	345	961	PV1059
+XF08M	14	units1.lbx	60	Dark Elf	Cavalry	darkelf-cavalry	companies	march	5	3	751	961	PV1060
+XF08M	17	units1.lbx	65	Dark Elf	Nightmares	darkelf-nightmares	companies	air	5	3	1766	961	PV1065
+XF08M	18	units1.lbx	73	Draconian	Settlers	draconian-settlers	caravans	air	5	3	2171	961	PV1073
+XF08M	15	units1.lbx	61	Dark Elf	Priests	darkelf-priests	companies	march	5	3	1055	1016	PV1061
+XF08M	16	units1.lbx	64	Dark Elf	Warlocks	darkelf-warlocks	companies	march	5	3	1461	1016	PV1064
+XF08S	4	units1.lbx	50	Beastmen	Priests	beastmen-priests	companies	march	3	9	1461	253	PV1050
+XF08S	1	units1.lbx	63	Dark Elf	Nightblades	darkelf-nightblades	companies	march	3	9	345	308	PV1063
+XF08S	2	units1.lbx	48	Beastmen	Halberdiers	beastmen-halberdiers	companies	march	3	9	751	308	PV1048
+XF08S	3	units1.lbx	49	Beastmen	Bowmen	beastmen-bowmen	companies	march	3	9	1157	308	PV1049
+XF08S	5	units1.lbx	51	Beastmen	Magicians	beastmen-magicians	companies	march	3	9	1766	308	PV1051
+XF08S	6	units1.lbx	52	Beastmen	Engineers	beastmen-engineers	companies	march	3	9	2171	308	PV1052
+XF08S	7	units1.lbx	54	Beastmen	Centaurs	beastmen-centaurs	companies	march	3	9	345	634	PV1054
+XF08S	8	units1.lbx	55	Beastmen	Manticores	beastmen-manticores	menagerie	air	3	9	751	634	PV1055
+XF08S	9	units1.lbx	56	Beastmen	Minotaurs	beastmen-minotaurs	companies	march	3	9	1157	634	PV1056
+XF08S	10	units1.lbx	62	Dark Elf	Settlers	darkelf-settlers	caravans	march	5	9	1360	634	PV1062
+XF08S	11	units1.lbx	57	Dark Elf	Spearmen	darkelf-spearmen	companies	march	5	9	1766	634	PV1057
+XF08S	12	units1.lbx	58	Dark Elf	Swordsmen	darkelf-swordsmen	companies	march	5	9	2171	634	PV1058
+XF08S	13	units1.lbx	59	Dark Elf	Halberdiers	darkelf-halberdiers	companies	march	5	9	345	961	PV1059
+XF08S	14	units1.lbx	60	Dark Elf	Cavalry	darkelf-cavalry	companies	march	5	9	751	961	PV1060
+XF08S	17	units1.lbx	65	Dark Elf	Nightmares	darkelf-nightmares	companies	air	5	9	1766	961	PV1065
+XF08S	18	units1.lbx	73	Draconian	Settlers	draconian-settlers	caravans	air	5	9	2171	961	PV1073
+XF08S	15	units1.lbx	61	Dark Elf	Priests	darkelf-priests	companies	march	5	9	1055	1016	PV1061
+XF08S	16	units1.lbx	64	Dark Elf	Warlocks	darkelf-warlocks	companies	march	5	9	1461	1016	PV1064
+XF09G	4	units1.lbx	69	Draconian	Bowmen	draconian-bowmen	companies	air	3	11	1461	253	PV1069
+XF09G	1	units1.lbx	66	Draconian	Spearmen	draconian-spearmen	companies	air	3	11	345	308	PV1066
+XF09G	2	units1.lbx	67	Draconian	Swordsmen	draconian-swordsmen	companies	air	3	11	751	308	PV1067
+XF09G	3	units1.lbx	68	Draconian	Halberdiers	draconian-halberdiers	companies	air	3	11	1157	308	PV1068
+XF09G	5	units1.lbx	70	Draconian	Shaman	draconian-shaman	companies	air	3	11	1766	308	PV1070
+XF09G	6	units1.lbx	71	Draconian	Magicians	draconian-magicians	companies	air	3	11	2171	308	PV1071
+XF09G	7	units1.lbx	74	Draconian	Doom Drake	draconian-doomdrake	menagerie	air	3	11	345	634	PV1074
+XF09G	8	units1.lbx	75	Draconian	Air Ship	draconian-airship	vessels	air	3	11	751	634	PV1075
+XF09G	9	units1.lbx	82	Dwarf	Settlers	dwarf-settlers	caravans	march	3	11	1157	634	PV1082
+XF09G	10	units1.lbx	76	Dwarf	Swordsmen	dwarf-swordsmen	companies	march	5	11	1360	634	PV1076
+XF09G	11	units1.lbx	77	Dwarf	Halberdiers	dwarf-halberdiers	companies	march	5	11	1766	634	PV1077
+XF09G	12	units1.lbx	78	Dwarf	Engineers	dwarf-engineers	companies	march	5	11	2171	634	PV1078
+XF09G	13	units1.lbx	79	Dwarf	Hammerhands	hammer	formation	march	5	11	345	961	PV1079
+XF09G	14	units1.lbx	80	Dwarf	Steam Cannon	dwarf-steamcannon	vessels	march	5	11	751	961	PV1080
+XF09G	17	units1.lbx	83	Gnoll	Spearmen	gnoll-spearmen	companies	march	5	11	1766	961	PV1083
+XF09G	18	units1.lbx	84	Gnoll	Swordsmen	gnoll-swordsmen	companies	march	5	11	2171	961	PV1084
+XF09G	15	units1.lbx	81	Dwarf	Golem	dwarf-golem	summons	march	5	11	1055	1016	PV1081
+XF09G	16	units1.lbx	87	Gnoll	Settlers	gnoll-settlers	caravans	march	5	11	1461	1016	PV1087
+XF09I	4	units1.lbx	69	Draconian	Bowmen	draconian-bowmen	companies	air	3	1	1461	253	PV1069
+XF09I	1	units1.lbx	66	Draconian	Spearmen	draconian-spearmen	companies	air	3	1	345	308	PV1066
+XF09I	2	units1.lbx	67	Draconian	Swordsmen	draconian-swordsmen	companies	air	3	1	751	308	PV1067
+XF09I	3	units1.lbx	68	Draconian	Halberdiers	draconian-halberdiers	companies	air	3	1	1157	308	PV1068
+XF09I	5	units1.lbx	70	Draconian	Shaman	draconian-shaman	companies	air	3	1	1766	308	PV1070
+XF09I	6	units1.lbx	71	Draconian	Magicians	draconian-magicians	companies	air	3	1	2171	308	PV1071
+XF09I	7	units1.lbx	74	Draconian	Doom Drake	draconian-doomdrake	menagerie	air	3	1	345	634	PV1074
+XF09I	8	units1.lbx	75	Draconian	Air Ship	draconian-airship	vessels	air	3	1	751	634	PV1075
+XF09I	9	units1.lbx	82	Dwarf	Settlers	dwarf-settlers	caravans	march	3	0	1157	634	PV1082
+XF09I	10	units1.lbx	76	Dwarf	Swordsmen	dwarf-swordsmen	companies	march	5	0	1360	634	PV1076
+XF09I	11	units1.lbx	77	Dwarf	Halberdiers	dwarf-halberdiers	companies	march	5	0	1766	634	PV1077
+XF09I	12	units1.lbx	78	Dwarf	Engineers	dwarf-engineers	companies	march	5	0	2171	634	PV1078
+XF09I	13	units1.lbx	79	Dwarf	Hammerhands	hammer	formation	march	5	0	345	961	PV1079
+XF09I	14	units1.lbx	80	Dwarf	Steam Cannon	dwarf-steamcannon	vessels	march	5	0	751	961	PV1080
+XF09I	17	units1.lbx	83	Gnoll	Spearmen	gnoll-spearmen	companies	march	5	0	1766	961	PV1083
+XF09I	18	units1.lbx	84	Gnoll	Swordsmen	gnoll-swordsmen	companies	march	5	0	2171	961	PV1084
+XF09I	15	units1.lbx	81	Dwarf	Golem	dwarf-golem	summons	march	5	0	1055	1016	PV1081
+XF09I	16	units1.lbx	87	Gnoll	Settlers	gnoll-settlers	caravans	march	5	0	1461	1016	PV1087
+XF09M	4	units1.lbx	69	Draconian	Bowmen	draconian-bowmen	companies	air	3	3	1461	253	PV1069
+XF09M	1	units1.lbx	66	Draconian	Spearmen	draconian-spearmen	companies	air	3	3	345	308	PV1066
+XF09M	2	units1.lbx	67	Draconian	Swordsmen	draconian-swordsmen	companies	air	3	3	751	308	PV1067
+XF09M	3	units1.lbx	68	Draconian	Halberdiers	draconian-halberdiers	companies	air	3	3	1157	308	PV1068
+XF09M	5	units1.lbx	70	Draconian	Shaman	draconian-shaman	companies	air	3	3	1766	308	PV1070
+XF09M	6	units1.lbx	71	Draconian	Magicians	draconian-magicians	companies	air	3	3	2171	308	PV1071
+XF09M	7	units1.lbx	74	Draconian	Doom Drake	draconian-doomdrake	menagerie	air	3	3	345	634	PV1074
+XF09M	8	units1.lbx	75	Draconian	Air Ship	draconian-airship	vessels	air	3	3	751	634	PV1075
+XF09M	9	units1.lbx	82	Dwarf	Settlers	dwarf-settlers	caravans	march	3	3	1157	634	PV1082
+XF09M	10	units1.lbx	76	Dwarf	Swordsmen	dwarf-swordsmen	companies	march	5	3	1360	634	PV1076
+XF09M	11	units1.lbx	77	Dwarf	Halberdiers	dwarf-halberdiers	companies	march	5	3	1766	634	PV1077
+XF09M	12	units1.lbx	78	Dwarf	Engineers	dwarf-engineers	companies	march	5	3	2171	634	PV1078
+XF09M	13	units1.lbx	79	Dwarf	Hammerhands	hammer	formation	march	5	3	345	961	PV1079
+XF09M	14	units1.lbx	80	Dwarf	Steam Cannon	dwarf-steamcannon	vessels	march	5	3	751	961	PV1080
+XF09M	17	units1.lbx	83	Gnoll	Spearmen	gnoll-spearmen	companies	march	5	3	1766	961	PV1083
+XF09M	18	units1.lbx	84	Gnoll	Swordsmen	gnoll-swordsmen	companies	march	5	3	2171	961	PV1084
+XF09M	15	units1.lbx	81	Dwarf	Golem	dwarf-golem	summons	march	5	3	1055	1016	PV1081
+XF09M	16	units1.lbx	87	Gnoll	Settlers	gnoll-settlers	caravans	march	5	3	1461	1016	PV1087
+XF09S	4	units1.lbx	69	Draconian	Bowmen	draconian-bowmen	companies	air	3	9	1461	253	PV1069
+XF09S	1	units1.lbx	66	Draconian	Spearmen	draconian-spearmen	companies	air	3	9	345	308	PV1066
+XF09S	2	units1.lbx	67	Draconian	Swordsmen	draconian-swordsmen	companies	air	3	9	751	308	PV1067
+XF09S	3	units1.lbx	68	Draconian	Halberdiers	draconian-halberdiers	companies	air	3	9	1157	308	PV1068
+XF09S	5	units1.lbx	70	Draconian	Shaman	draconian-shaman	companies	air	3	9	1766	308	PV1070
+XF09S	6	units1.lbx	71	Draconian	Magicians	draconian-magicians	companies	air	3	9	2171	308	PV1071
+XF09S	7	units1.lbx	74	Draconian	Doom Drake	draconian-doomdrake	menagerie	air	3	9	345	634	PV1074
+XF09S	8	units1.lbx	75	Draconian	Air Ship	draconian-airship	vessels	air	3	9	751	634	PV1075
+XF09S	9	units1.lbx	82	Dwarf	Settlers	dwarf-settlers	caravans	march	3	9	1157	634	PV1082
+XF09S	10	units1.lbx	76	Dwarf	Swordsmen	dwarf-swordsmen	companies	march	5	9	1360	634	PV1076
+XF09S	11	units1.lbx	77	Dwarf	Halberdiers	dwarf-halberdiers	companies	march	5	9	1766	634	PV1077
+XF09S	12	units1.lbx	78	Dwarf	Engineers	dwarf-engineers	companies	march	5	9	2171	634	PV1078
+XF09S	13	units1.lbx	79	Dwarf	Hammerhands	hammer	formation	march	5	9	345	961	PV1079
+XF09S	14	units1.lbx	80	Dwarf	Steam Cannon	dwarf-steamcannon	vessels	march	5	9	751	961	PV1080
+XF09S	17	units1.lbx	83	Gnoll	Spearmen	gnoll-spearmen	companies	march	5	9	1766	961	PV1083
+XF09S	18	units1.lbx	84	Gnoll	Swordsmen	gnoll-swordsmen	companies	march	5	9	2171	961	PV1084
+XF09S	15	units1.lbx	81	Dwarf	Golem	dwarf-golem	summons	march	5	9	1055	1016	PV1081
+XF09S	16	units1.lbx	87	Gnoll	Settlers	gnoll-settlers	caravans	march	5	9	1461	1016	PV1087
+XF10G	4	units1.lbx	93	Halfling	Settlers	halfling-settlers	caravans	march	3	11	1461	253	PV1093
+XF10G	1	units1.lbx	85	Gnoll	Halberdiers	gnoll-halberdiers	companies	march	3	11	345	308	PV1085
+XF10G	2	units1.lbx	86	Gnoll	Bowmen	gnoll-bowmen	companies	march	3	11	751	308	PV1086
+XF10G	3	units1.lbx	88	Gnoll	Wolf Riders	gnoll-wolfriders	menagerie	march	3	11	1157	308	PV1088
+XF10G	5	units1.lbx	89	Halfling	Spearmen	halfling-spearmen	companies	march	3	11	1766	308	PV1089
+XF10G	6	units1.lbx	90	Halfling	Swordsmen	halfling-swordsmen	companies	march	3	11	2171	308	PV1090
+XF10G	7	units1.lbx	91	Halfling	Bowmen	halfling-bowmen	companies	march	3	11	345	634	PV1091
+XF10G	8	units1.lbx	92	Halfling	Shamans	halfling-shamans	companies	march	3	11	751	634	PV1092
+XF10G	9	units1.lbx	94	Halfling	Slingers	halfling-slingers	companies	march	3	11	1157	634	PV1094
+XF10G	10	units1.lbx	100	High Elf	Settlers	highelf-settlers	caravans	march	5	11	1360	634	PV1100
+XF10G	11	units1.lbx	95	High Elf	Spearmen	highelf-spearmen	companies	march	5	11	1766	634	PV1095
+XF10G	12	units1.lbx	96	High Elf	Swordsmen	elven	formation	march	5	11	2171	634	PV1096
+XF10G	13	units1.lbx	97	High Elf	Halberdiers	halberd	formation	march	5	11	345	961	PV1097
+XF10G	14	units1.lbx	98	High Elf	Cavalry	courser	formation	march	5	11	751	961	PV1098
+XF10G	17	units1.lbx	102	High Elf	ElvenLord	highelf-elvenlord	companies	march	5	11	1766	961	PV1102
+XF10G	18	units1.lbx	103	High Elf	Pegasai	highelf-pegasai	companies	air	5	11	2171	961	PV1103
+XF10G	15	units1.lbx	99	High Elf	Magicians	highelf-magicians	companies	march	5	11	1055	1016	PV1099
+XF10G	16	units1.lbx	101	High Elf	Longbowmen	ranger	formation	march	5	11	1461	1016	PV1101
+XF10I	4	units1.lbx	93	Halfling	Settlers	halfling-settlers	caravans	march	3	0	1461	253	PV1093
+XF10I	1	units1.lbx	85	Gnoll	Halberdiers	gnoll-halberdiers	companies	march	3	0	345	308	PV1085
+XF10I	2	units1.lbx	86	Gnoll	Bowmen	gnoll-bowmen	companies	march	3	0	751	308	PV1086
+XF10I	3	units1.lbx	88	Gnoll	Wolf Riders	gnoll-wolfriders	menagerie	march	3	0	1157	308	PV1088
+XF10I	5	units1.lbx	89	Halfling	Spearmen	halfling-spearmen	companies	march	3	0	1766	308	PV1089
+XF10I	6	units1.lbx	90	Halfling	Swordsmen	halfling-swordsmen	companies	march	3	0	2171	308	PV1090
+XF10I	7	units1.lbx	91	Halfling	Bowmen	halfling-bowmen	companies	march	3	0	345	634	PV1091
+XF10I	8	units1.lbx	92	Halfling	Shamans	halfling-shamans	companies	march	3	0	751	634	PV1092
+XF10I	9	units1.lbx	94	Halfling	Slingers	halfling-slingers	companies	march	3	0	1157	634	PV1094
+XF10I	10	units1.lbx	100	High Elf	Settlers	highelf-settlers	caravans	march	5	0	1360	634	PV1100
+XF10I	11	units1.lbx	95	High Elf	Spearmen	highelf-spearmen	companies	march	5	0	1766	634	PV1095
+XF10I	12	units1.lbx	96	High Elf	Swordsmen	elven	formation	march	5	0	2171	634	PV1096
+XF10I	13	units1.lbx	97	High Elf	Halberdiers	halberd	formation	march	5	0	345	961	PV1097
+XF10I	14	units1.lbx	98	High Elf	Cavalry	courser	formation	march	5	0	751	961	PV1098
+XF10I	17	units1.lbx	102	High Elf	ElvenLord	highelf-elvenlord	companies	march	5	0	1766	961	PV1102
+XF10I	18	units1.lbx	103	High Elf	Pegasai	highelf-pegasai	companies	air	5	1	2171	961	PV1103
+XF10I	15	units1.lbx	99	High Elf	Magicians	highelf-magicians	companies	march	5	0	1055	1016	PV1099
+XF10I	16	units1.lbx	101	High Elf	Longbowmen	ranger	formation	march	5	0	1461	1016	PV1101
+XF10M	4	units1.lbx	93	Halfling	Settlers	halfling-settlers	caravans	march	3	3	1461	253	PV1093
+XF10M	1	units1.lbx	85	Gnoll	Halberdiers	gnoll-halberdiers	companies	march	3	3	345	308	PV1085
+XF10M	2	units1.lbx	86	Gnoll	Bowmen	gnoll-bowmen	companies	march	3	3	751	308	PV1086
+XF10M	3	units1.lbx	88	Gnoll	Wolf Riders	gnoll-wolfriders	menagerie	march	3	3	1157	308	PV1088
+XF10M	5	units1.lbx	89	Halfling	Spearmen	halfling-spearmen	companies	march	3	3	1766	308	PV1089
+XF10M	6	units1.lbx	90	Halfling	Swordsmen	halfling-swordsmen	companies	march	3	3	2171	308	PV1090
+XF10M	7	units1.lbx	91	Halfling	Bowmen	halfling-bowmen	companies	march	3	3	345	634	PV1091
+XF10M	8	units1.lbx	92	Halfling	Shamans	halfling-shamans	companies	march	3	3	751	634	PV1092
+XF10M	9	units1.lbx	94	Halfling	Slingers	halfling-slingers	companies	march	3	3	1157	634	PV1094
+XF10M	10	units1.lbx	100	High Elf	Settlers	highelf-settlers	caravans	march	5	3	1360	634	PV1100
+XF10M	11	units1.lbx	95	High Elf	Spearmen	highelf-spearmen	companies	march	5	3	1766	634	PV1095
+XF10M	12	units1.lbx	96	High Elf	Swordsmen	elven	formation	march	5	3	2171	634	PV1096
+XF10M	13	units1.lbx	97	High Elf	Halberdiers	halberd	formation	march	5	3	345	961	PV1097
+XF10M	14	units1.lbx	98	High Elf	Cavalry	courser	formation	march	5	3	751	961	PV1098
+XF10M	17	units1.lbx	102	High Elf	ElvenLord	highelf-elvenlord	companies	march	5	3	1766	961	PV1102
+XF10M	18	units1.lbx	103	High Elf	Pegasai	highelf-pegasai	companies	air	5	3	2171	961	PV1103
+XF10M	15	units1.lbx	99	High Elf	Magicians	highelf-magicians	companies	march	5	3	1055	1016	PV1099
+XF10M	16	units1.lbx	101	High Elf	Longbowmen	ranger	formation	march	5	3	1461	1016	PV1101
+XF10S	4	units1.lbx	93	Halfling	Settlers	halfling-settlers	caravans	march	3	9	1461	253	PV1093
+XF10S	1	units1.lbx	85	Gnoll	Halberdiers	gnoll-halberdiers	companies	march	3	9	345	308	PV1085
+XF10S	2	units1.lbx	86	Gnoll	Bowmen	gnoll-bowmen	companies	march	3	9	751	308	PV1086
+XF10S	3	units1.lbx	88	Gnoll	Wolf Riders	gnoll-wolfriders	menagerie	march	3	9	1157	308	PV1088
+XF10S	5	units1.lbx	89	Halfling	Spearmen	halfling-spearmen	companies	march	3	9	1766	308	PV1089
+XF10S	6	units1.lbx	90	Halfling	Swordsmen	halfling-swordsmen	companies	march	3	9	2171	308	PV1090
+XF10S	7	units1.lbx	91	Halfling	Bowmen	halfling-bowmen	companies	march	3	9	345	634	PV1091
+XF10S	8	units1.lbx	92	Halfling	Shamans	halfling-shamans	companies	march	3	9	751	634	PV1092
+XF10S	9	units1.lbx	94	Halfling	Slingers	halfling-slingers	companies	march	3	9	1157	634	PV1094
+XF10S	10	units1.lbx	100	High Elf	Settlers	highelf-settlers	caravans	march	5	9	1360	634	PV1100
+XF10S	11	units1.lbx	95	High Elf	Spearmen	highelf-spearmen	companies	march	5	9	1766	634	PV1095
+XF10S	12	units1.lbx	96	High Elf	Swordsmen	elven	formation	march	5	9	2171	634	PV1096
+XF10S	13	units1.lbx	97	High Elf	Halberdiers	halberd	formation	march	5	9	345	961	PV1097
+XF10S	14	units1.lbx	98	High Elf	Cavalry	courser	formation	march	5	9	751	961	PV1098
+XF10S	17	units1.lbx	102	High Elf	ElvenLord	highelf-elvenlord	companies	march	5	9	1766	961	PV1102
+XF10S	18	units1.lbx	103	High Elf	Pegasai	highelf-pegasai	companies	air	5	9	2171	961	PV1103
+XF10S	15	units1.lbx	99	High Elf	Magicians	highelf-magicians	companies	march	5	9	1055	1016	PV1099
+XF10S	16	units1.lbx	101	High Elf	Longbowmen	ranger	formation	march	5	9	1461	1016	PV1101
+XF11G	4	units1.lbx	105	High Men	Swordsmen	blade	formation	march	3	11	1461	253	PV1105
+XF11G	1	units1.lbx	111	High Men	Settlers	highmen-settlers	caravans	march	3	11	345	308	PV1111
+XF11G	2	units1.lbx	110	High Men	Engineers	highmen-engineers	companies	march	3	11	751	308	PV1110
+XF11G	3	units1.lbx	104	High Men	Spearmen	guard	spearmen	march	3	11	1157	308	PV1104
+XF11G	5	units1.lbx	106	High Men	Bowmen	highmen-bowmen	companies	march	3	11	1766	308	PV1106
+XF11G	6	units1.lbx	107	High Men	Cavalry	rider	formation	march	3	11	2171	308	PV1107
+XF11G	7	units1.lbx	108	High Men	Priests	priest	formation	march	3	11	345	634	PV1108
+XF11G	8	units1.lbx	109	High Men	Magicians	mage	formation	march	3	11	751	634	PV1109
+XF11G	9	units1.lbx	112	High Men	Pikemen	highmen-pikemen	companies	march	5	11	1157	634	PV1112
+XF11G	10	units1.lbx	113	High Men	Paladins	paladin	formation	march	5	11	1360	634	PV1113
+XF11G	11	units1.lbx	118	Klackon	Settlers	klackon-settlers	caravans	march	5	11	1766	634	PV1118
+XF11G	12	units1.lbx	114	Klackon	Spearmen	klackon-spearmen	companies	march	5	11	2171	634	PV1114
+XF11G	13	units1.lbx	115	Klackon	Swordsmen	klackon-swordsmen	companies	march	5	11	345	961	PV1115
+XF11G	14	units1.lbx	116	Klackon	Halberdiers	klackon-halberdiers	companies	march	5	11	751	961	PV1116
+XF11G	15	units1.lbx	117	Klackon	Engineers	klackon-engineers	companies	march	5	11	1055	1016	PV1117
+XF11G	16	units1.lbx	119	Klackon	Stag Beetle	klackon-stagbeetle	menagerie	march	5	11	1461	1016	PV1119
+XF11I	4	units1.lbx	105	High Men	Swordsmen	blade	formation	march	3	0	1461	253	PV1105
+XF11I	1	units1.lbx	111	High Men	Settlers	highmen-settlers	caravans	march	3	0	345	308	PV1111
+XF11I	2	units1.lbx	110	High Men	Engineers	highmen-engineers	companies	march	3	0	751	308	PV1110
+XF11I	3	units1.lbx	104	High Men	Spearmen	guard	spearmen	march	3	0	1157	308	PV1104
+XF11I	5	units1.lbx	106	High Men	Bowmen	highmen-bowmen	companies	march	3	0	1766	308	PV1106
+XF11I	6	units1.lbx	107	High Men	Cavalry	rider	formation	march	3	0	2171	308	PV1107
+XF11I	7	units1.lbx	108	High Men	Priests	priest	formation	march	3	0	345	634	PV1108
+XF11I	8	units1.lbx	109	High Men	Magicians	mage	formation	march	3	0	751	634	PV1109
+XF11I	9	units1.lbx	112	High Men	Pikemen	highmen-pikemen	companies	march	5	0	1157	634	PV1112
+XF11I	10	units1.lbx	113	High Men	Paladins	paladin	formation	march	5	0	1360	634	PV1113
+XF11I	11	units1.lbx	118	Klackon	Settlers	klackon-settlers	caravans	march	5	0	1766	634	PV1118
+XF11I	12	units1.lbx	114	Klackon	Spearmen	klackon-spearmen	companies	march	5	0	2171	634	PV1114
+XF11I	13	units1.lbx	115	Klackon	Swordsmen	klackon-swordsmen	companies	march	5	0	345	961	PV1115
+XF11I	14	units1.lbx	116	Klackon	Halberdiers	klackon-halberdiers	companies	march	5	0	751	961	PV1116
+XF11I	15	units1.lbx	117	Klackon	Engineers	klackon-engineers	companies	march	5	0	1055	1016	PV1117
+XF11I	16	units1.lbx	119	Klackon	Stag Beetle	klackon-stagbeetle	menagerie	march	5	0	1461	1016	PV1119
+XF11M	4	units1.lbx	105	High Men	Swordsmen	blade	formation	march	3	3	1461	253	PV1105
+XF11M	1	units1.lbx	111	High Men	Settlers	highmen-settlers	caravans	march	3	3	345	308	PV1111
+XF11M	2	units1.lbx	110	High Men	Engineers	highmen-engineers	companies	march	3	3	751	308	PV1110
+XF11M	3	units1.lbx	104	High Men	Spearmen	guard	spearmen	march	3	3	1157	308	PV1104
+XF11M	5	units1.lbx	106	High Men	Bowmen	highmen-bowmen	companies	march	3	3	1766	308	PV1106
+XF11M	6	units1.lbx	107	High Men	Cavalry	rider	formation	march	3	3	2171	308	PV1107
+XF11M	7	units1.lbx	108	High Men	Priests	priest	formation	march	3	3	345	634	PV1108
+XF11M	8	units1.lbx	109	High Men	Magicians	mage	formation	march	3	3	751	634	PV1109
+XF11M	9	units1.lbx	112	High Men	Pikemen	highmen-pikemen	companies	march	5	3	1157	634	PV1112
+XF11M	10	units1.lbx	113	High Men	Paladins	paladin	formation	march	5	3	1360	634	PV1113
+XF11M	11	units1.lbx	118	Klackon	Settlers	klackon-settlers	caravans	march	5	3	1766	634	PV1118
+XF11M	12	units1.lbx	114	Klackon	Spearmen	klackon-spearmen	companies	march	5	3	2171	634	PV1114
+XF11M	13	units1.lbx	115	Klackon	Swordsmen	klackon-swordsmen	companies	march	5	3	345	961	PV1115
+XF11M	14	units1.lbx	116	Klackon	Halberdiers	klackon-halberdiers	companies	march	5	3	751	961	PV1116
+XF11M	15	units1.lbx	117	Klackon	Engineers	klackon-engineers	companies	march	5	3	1055	1016	PV1117
+XF11M	16	units1.lbx	119	Klackon	Stag Beetle	klackon-stagbeetle	menagerie	march	5	3	1461	1016	PV1119
+XF11S	4	units1.lbx	105	High Men	Swordsmen	blade	formation	march	3	9	1461	253	PV1105
+XF11S	1	units1.lbx	111	High Men	Settlers	highmen-settlers	caravans	march	3	9	345	308	PV1111
+XF11S	2	units1.lbx	110	High Men	Engineers	highmen-engineers	companies	march	3	9	751	308	PV1110
+XF11S	3	units1.lbx	104	High Men	Spearmen	guard	spearmen	march	3	9	1157	308	PV1104
+XF11S	5	units1.lbx	106	High Men	Bowmen	highmen-bowmen	companies	march	3	9	1766	308	PV1106
+XF11S	6	units1.lbx	107	High Men	Cavalry	rider	formation	march	3	9	2171	308	PV1107
+XF11S	7	units1.lbx	108	High Men	Priests	priest	formation	march	3	9	345	634	PV1108
+XF11S	8	units1.lbx	109	High Men	Magicians	mage	formation	march	3	9	751	634	PV1109
+XF11S	9	units1.lbx	112	High Men	Pikemen	highmen-pikemen	companies	march	5	9	1157	634	PV1112
+XF11S	10	units1.lbx	113	High Men	Paladins	paladin	formation	march	5	9	1360	634	PV1113
+XF11S	11	units1.lbx	118	Klackon	Settlers	klackon-settlers	caravans	march	5	9	1766	634	PV1118
+XF11S	12	units1.lbx	114	Klackon	Spearmen	klackon-spearmen	companies	march	5	9	2171	634	PV1114
+XF11S	13	units1.lbx	115	Klackon	Swordsmen	klackon-swordsmen	companies	march	5	9	345	961	PV1115
+XF11S	14	units1.lbx	116	Klackon	Halberdiers	klackon-halberdiers	companies	march	5	9	751	961	PV1116
+XF11S	15	units1.lbx	117	Klackon	Engineers	klackon-engineers	companies	march	5	9	1055	1016	PV1117
+XF11S	16	units1.lbx	119	Klackon	Stag Beetle	klackon-stagbeetle	menagerie	march	5	9	1461	1016	PV1119

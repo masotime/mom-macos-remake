@@ -1,0 +1,333 @@
+package game
+
+import (
+	"fmt"
+	"image"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	citylib "github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/cityview"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+	"github.com/kazzmir/master-of-magic/lib/set"
+)
+
+func init() {
+	probes["civic"] = (*audit).civic
+	probes["scout"] = (*audit).scout
+	probes["construction"] = (*audit).construction
+}
+
+func testTown(base *citylib.City, full bool) *citylib.City {
+	c := *base
+	c.Enchantments = base.Enchantments.Clone()
+	c.Enchantments.Clear()
+	c.Buildings = base.Buildings.Clone()
+	c.Production = 0
+	c.ProducingBuilding = building.BuildingHousing
+	c.ProducingUnit = units.UnitNone
+	if full {
+		c.Name = "Highwater Crossing"
+		c.Population, c.Farmers, c.Workers, c.Rebels = 25000, 9, 13, 3
+		for _, b := range building.Buildings()[2:] {
+			c.Buildings.Insert(b)
+		}
+	}
+	return &c
+}
+
+func (q *audit) civic() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	base := p.FindFortressCity()
+	c := testTown(base, false)
+	openCity := func(y coroutine.YieldFunc) { q.doCityScreen(y, c, p, building.BuildingNone) }
+	// Use Change and the actual production panel. Right clicks exercise the
+	// context help panel. Cancel must not replace the previous project.
+	advance(openCity, func(t int) bool {
+		switch t {
+		case 12:
+			panelPoint(259, 192, "left")
+		case 13:
+			panelPoint(259, 192, "up")
+		case 14:
+			panelPoint(32, 51, "")
+		case 21:
+			q.window("CC01")
+		case 23:
+			panelPoint(32, 66, "left")
+		case 24:
+			panelPoint(32, 66, "up")
+		case 25:
+			panelPoint(32, 66, "")
+		case 30:
+			q.window("CC02")
+		case 31:
+			panelPoint(32, 66, "right")
+		case 32:
+			panelPoint(32, 66, "")
+		case 44:
+			q.window("CC03")
+		case 45:
+			panelPoint(148, 118, "left")
+		case 46:
+			panelPoint(148, 118, "up")
+		case 47:
+			panelPoint(148, 118, "")
+		case 58:
+			panelPoint(272, 83, "left")
+		case 59:
+			panelPoint(272, 83, "up")
+		case 60:
+			panelPoint(272, 83, "")
+		case 66:
+			q.window("CC04")
+		case 67:
+			panelPoint(272, 83, "right")
+		case 68:
+			panelPoint(272, 83, "")
+		case 80:
+			q.window("CC05")
+		case 81:
+			panelPoint(148, 118, "left")
+		case 82:
+			panelPoint(148, 118, "up")
+		case 83:
+			panelPoint(148, 118, "")
+		case 95:
+			panelPoint(126, 180, "left")
+		case 96:
+			panelPoint(126, 180, "up")
+		case 97:
+			panelPoint(126, 180, "")
+		case 109:
+			q.window("CC06")
+			return true
+		}
+		return t > 115
+	})
+	if c.ProducingBuilding != building.BuildingHousing {
+		panic("cancel committed a project")
+	}
+	panelPoint(-1, -1, "")
+	c.ProducingBuilding = building.BuildingNone
+	c.ProducingUnit = units.HighMenSwordsmen
+	c.Production = 8
+	q.inspect("CC07", 16, openCity)
+	advance(openCity, func(t int) bool {
+		switch t {
+		case 9:
+			panelPoint(226, 193, "left")
+		case 10:
+			panelPoint(226, 193, "up")
+		case 11:
+			panelPoint(226, 193, "")
+		case 24:
+			q.window("CC08")
+			return true
+		}
+		return false
+	})
+	c = testTown(base, true)
+	c.Race = data.RaceHighMen
+	c.AddEnchantment(data.CityEnchantmentInspirations, p.GetBanner())
+	c.AddEnchantment(data.CityEnchantmentProsperity, p.GetBanner())
+	c.ProducingBuilding = building.BuildingNone
+	c.ProducingUnit = units.HighMenMagician
+	panelPoint(-1, -1, "")
+	q.inspect("CC09", 22, openCity)
+	advance(openCity, func(t int) bool {
+		switch t {
+		case 9:
+			panelPoint(257, 193, "left")
+		case 10:
+			panelPoint(257, 193, "up")
+		case 11:
+			panelPoint(257, 193, "")
+		case 24:
+			q.window("CC10")
+			return true
+		}
+		return false
+	})
+	for i, pt := range []image.Point{{40, 55}, {40, 63}, {40, 71}, {99, 71}, {40, 79}, {40, 87}} {
+		panelPoint(-1, -1, "")
+		advance(openCity, func(t int) bool {
+			switch t {
+			case 13:
+				panelPoint(pt.X, pt.Y, "left")
+			case 14:
+				panelPoint(pt.X, pt.Y, "up")
+			case 15:
+				panelPoint(pt.X, pt.Y, "")
+			case 25:
+				q.window(fmt.Sprintf("CE%02d", i+1))
+				return true
+			}
+			return false
+		})
+	}
+	panelPoint(-1, -1, "")
+	q.inspect("CC11", 17, func(y coroutine.YieldFunc) { q.doInput(y, "Set Name", "Étoile", 80, 100) })
+}
+
+func (q *audit) scout() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	other := q.Model.Players[1]
+	c := testTown(other.FindFortressCity(), true)
+	fog := p.GetFog(c.Plane)
+	old := fog[c.X][c.Y]
+	defer func() { fog[c.X][c.Y] = old }()
+	enter := func(y coroutine.YieldFunc) { q.doEnemyCityView(y, c, p, other) }
+	fog[c.X][c.Y] = data.FogTypeExplored
+	q.inspect("CS01", 25, enter)
+	fog[c.X][c.Y] = data.FogTypeVisible
+	c.AddEnchantment(data.CityEnchantmentProsperity, p.GetBanner())
+	c.AddEnchantment(data.CityEnchantmentInspirations, other.GetBanner())
+	c.AddEnchantment(data.CityEnchantmentAstralGate, other.GetBanner())
+	panelPoint(63, 60, "")
+	q.inspect("CS02", 25, enter)
+	for e := data.CityEnchantmentNone + 1; e <= data.CityEnchantmentWallOfFire; e++ {
+		c.AddEnchantment(e, other.GetBanner())
+	}
+	panelPoint(202, 58, "")
+	q.inspect("CS03", 25, enter)
+}
+
+func (q *audit) construction() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	c := testTown(p.FindFortressCity(), false)
+	c.Buildings.InsertMany(building.BuildingShrine, building.BuildingStables, building.BuildingMarketplace, building.BuildingLibrary)
+	for i, e := range []data.CityEnchantment{data.CityEnchantmentAltarOfBattle, data.CityEnchantmentEarthGate, data.CityEnchantmentAstralGate, data.CityEnchantmentDarkRituals, data.CityEnchantmentStreamOfLife, data.CityEnchantmentFlyingFortress, data.CityEnchantmentGaiasBlessing, data.CityEnchantmentWallOfFire, data.CityEnchantmentWallOfDarkness, data.CityEnchantmentChaosRift} {
+		town := testTown(c, false)
+		town.AddEnchantment(e, p.GetBanner())
+		b, ok := building.EnchantmentBuildings()[e]
+		if !ok {
+			b = building.BuildingNone
+		}
+		q.inspect(fmt.Sprintf("CK%02d", i+1), 48, func(y coroutine.YieldFunc) {
+			q.showCastNewBuilding(y, town, p, b, e.Name())
+		})
+	}
+	ui, _, stop, err := cityview.MakeEarthquakeView(q.Cache, c, p)
+	if err != nil {
+		panic(err)
+	}
+	ui.Counter = 26
+	draw := func(dst *ebiten.Image) { ui.Draw(ui, dst) }
+	q.centered("CK11", draw)
+	stop(set.NewSet(building.BuildingStables, building.BuildingLibrary, building.BuildingMarketplace))
+	ui.Counter = 92
+	q.centered("CK12", draw)
+}
+
+func init() { probes["citylists"] = (*audit).citylists }
+
+// The city and scout have different positions. Make the same sequence
+// through both panels, including a right-click on row six.
+func (q *audit) citylists() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	for i, owner := range q.Model.Players[:2] {
+		c := testTown(owner.FindFortressCity(), false)
+		for e := data.CityEnchantmentNone + 1; e <= data.CityEnchantmentWallOfFire; e++ {
+			c.AddEnchantment(e, p.GetBanner())
+		}
+		spellX, downX := 162, 204
+		if i > 0 {
+			spellX, downX = 214, 256
+		}
+		open := func(y coroutine.YieldFunc) {
+			if i == 0 {
+				q.doCityScreen(y, c, p, building.BuildingNone)
+			} else {
+				q.doEnemyCityView(y, c, p, owner)
+			}
+		}
+		panelPoint(-1, -1, "")
+		advance(open, func(t int) bool {
+			switch t {
+			case 15:
+				panelPoint(downX, 85, "left")
+			case 16:
+				panelPoint(downX, 85, "up")
+			case 17:
+				panelPoint(spellX, 55, "")
+			case 20:
+				q.window(fmt.Sprintf("CS%02d", 4+i*3))
+			case 21:
+				panelPoint(spellX, 55, "right")
+			case 22:
+				panelPoint(spellX, 55, "")
+			case 32:
+				q.window(fmt.Sprintf("CS%02d", 5+i*3))
+			case 34:
+				panelPoint(140, 94, "left")
+			case 35:
+				panelPoint(140, 94, "up")
+			case 36:
+				panelPoint(140, 94, "")
+			case 48:
+				panelPoint(spellX, 55, "left")
+			case 49:
+				panelPoint(spellX, 55, "up")
+			case 50:
+				panelPoint(spellX, 55, "")
+			case 62:
+				q.window(fmt.Sprintf("CS%02d", 6+i*3))
+				return true
+			}
+			return false
+		})
+	}
+	c := testTown(p.FindFortressCity(), true)
+	panelPoint(-1, -1, "")
+	advance(func(y coroutine.YieldFunc) { q.doCityScreen(y, c, p, building.BuildingNone) }, func(t int) bool {
+		switch t {
+		case 15:
+			panelPoint(20, 71, "left")
+		case 16:
+			panelPoint(20, 71, "up")
+		case 17:
+			panelPoint(20, 71, "")
+		case 28, 38:
+			panelPoint(200, 170, "left")
+		case 29, 39:
+			panelPoint(200, 170, "up")
+		case 30, 40:
+			panelPoint(200, 170, "")
+		case 31:
+			q.window("CE07")
+		case 41:
+			q.window("CE08")
+		case 43:
+			panelPoint(157, 170, "left")
+		case 44:
+			panelPoint(157, 170, "up")
+		case 45:
+			panelPoint(157, 170, "")
+		case 47:
+			q.window("CE09")
+		case 48:
+			panelPoint(240, 170, "left")
+		case 49:
+			panelPoint(240, 170, "up")
+		case 51:
+			panelPoint(240, 170, "")
+		case 65:
+			panelPoint(98, 55, "left")
+		case 66:
+			panelPoint(98, 55, "up")
+		case 67:
+			panelPoint(98, 55, "")
+		case 77:
+			q.window("CE10")
+			return true
+		}
+		return false
+	})
+}

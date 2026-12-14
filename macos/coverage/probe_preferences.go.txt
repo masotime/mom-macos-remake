@@ -1,0 +1,111 @@
+package game
+
+import (
+	"fmt"
+	"image"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/keybinds"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/settings"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+)
+
+func init() { probes["preferences"] = (*audit).preferences }
+
+// Rebind only a local set. Exercise the nested key listener and conflict
+// confirmation even if the player never opens Settings during a campaign.
+func (q *audit) preferences() {
+	keep := scale.Wide
+	scale.Wide = false
+	defer func() { scale.Wide = keep; inputmanager.CoveragePointer(-1, -1, "") }()
+	inputmanager.CoveragePointer(-1, -1, "")
+	menu := &ui.UI{Cache: q.Cache}
+	menu.SetElementsFromArray(nil)
+	copy := settings.MakeSettings(q.Cache)
+	options, _ := settings.MakeSettingsUI(func() error { return nil }, menu, q.Cache, &q.ImageCache, copy, q.Music)
+	options.Counter = 12
+	menu.AddGroup(options)
+	q.centered("MP01", menu.StandardDraw)
+	tick, attempt := 0, 0
+	input := func() error {
+		inputmanager.CoveragePointer(-1, -1, "")
+		tick++
+		if tick > 54 {
+			panic("keyboard modal stuck")
+		}
+		if tick == 1 {
+			if attempt == 0 {
+				q.centered("MP03", menu.StandardDraw)
+			}
+			for _, e := range menu.GetHighestLayer() {
+				if e.HandleKeys != nil {
+					switch attempt {
+					case 0:
+						e.HandleKeys([]ebiten.Key{ebiten.KeyEscape})
+					case 1:
+						e.HandleKeys([]ebiten.Key{ebiten.KeyF11})
+					case 2, 3:
+						e.HandleKeys([]ebiten.Key{ebiten.KeyS})
+					}
+					return nil
+				}
+			}
+			panic("key listener missing")
+		}
+		if tick == 16 || tick == 17 {
+			if attempt == 2 && tick == 16 {
+				q.centered("MP05", menu.StandardDraw)
+			}
+			for _, e := range menu.GetHighestLayer() {
+				if e.Rect.Dx() > 70 || e.Rect.Dx() == 0 || (e.Rect.Min.X < 160) != (attempt == 2) {
+					continue
+				}
+				pt := e.Rect.Min.Add(e.Rect.Size().Div(2))
+				scale.Wide = false
+				inputmanager.CoveragePointer(scale.PanelX+scale.Scale(pt.X), scale.PanelY+scale.Scale(pt.Y), []string{"left", "up"}[tick-16])
+				return nil
+			}
+		}
+		return nil
+	}
+	key := copy.Keybindings
+	keys, _ := settings.MakeKeysUI(input, menu, q.Cache, &q.ImageCache, key)
+	menu.AddGroup(keys)
+	q.centered("MP02", menu.StandardDraw)
+	panelPoint(24, 44, "")
+	q.centered("MP07", menu.StandardDraw)
+	panelPoint(-1, -1, "")
+	for attempt = 0; attempt < 4; attempt++ {
+		tick = 0
+		for _, e := range menu.GetHighestLayer() {
+			if image.Pt(24, 44).In(e.Rect) && e.LeftClick != nil {
+				e.LeftClick(e)
+				break
+			}
+		}
+		want := []ebiten.Key{ebiten.KeyG, ebiten.KeyF11, ebiten.KeyF11, ebiten.KeyS}[attempt]
+		if got := key.Get(keybinds.ActionGameScreen); got != want {
+			panic(fmt.Sprintf("binding = %v expected %v", got, want))
+		}
+		if attempt == 1 {
+			q.centered("MP04", menu.StandardDraw)
+		}
+	}
+	if key.Get(keybinds.ActionOpenSpellbook) != keybinds.Unbound {
+		panic("conflicting key not cleared")
+	}
+	q.centered("MP06", menu.StandardDraw)
+	for _, e := range menu.GetHighestLayer() {
+		if image.Pt(57, 156).In(e.Rect) && e.LeftClick != nil {
+			e.LeftClick(e)
+		}
+	}
+	for _, a := range keybinds.AllActions {
+		if key.Get(a) != a.Default() {
+			panic(a.ID() + " did not reset")
+		}
+	}
+	fmt.Println("KEYS", len(keybinds.AllActions), "restored")
+}

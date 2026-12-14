@@ -1,0 +1,9 @@
+Use case: stylized-concept
+One game sprite sheet on transparent background. EXACTLY 15 distinct isolated antique vertical book SPINES arranged in a perfectly regular rectangular atlas of 5 columns and 3 rows. The image is square. Each cell has one fully visible standing narrow rectangular book spine, height 2.35 times width. They are all straight on front elevation with perfectly vertical parallel sides. Only the beautiful convex rounded narrow back of the closed book faces the viewer, no covers visible at all, no sides, no pages visible. All 15 have identical size, angle and alignment. Leave totally transparent clear gutters around every single sprite on all four sides. No shelf, shadows, backdrop, floor, labels, text or grid lines. 
+Fine high-end hand-painted medieval fantasy game icons, deep dimensional embossed leather and bright gilt binding ribs, warm specular glints on edges and metal, with an extremely readable, large luminous raised heraldic emblem placed at the center of each spine. Strong silhouettes and color identity at a small size. Use these FIVE columns in this exact order, REPEAT these same five colors and central emblems on ALL three rows:
+1. Ivory cream leather with bright gold radiating sun emblem.
+2. Dark royal violet purple leather with a white skull emblem.
+3. Crimson scarlet leather with orange flame emblem.
+4. Rich leaf green leather with fresh light green oak leaf emblem.
+5. Brilliant sapphire blue leather with bright cyan eight-point star emblem.
+In each row vary ONLY the decorative gold bands and tooled motifs near the head and foot, different beautiful craftsmanship, consistent colors and central icon for each column. Row one twin gilt ribs at top and bottom, row two elaborate gilt corner filigrees, row three brass clasps. Match a rich realistic painted fantasy strategy game with crisp beautiful details. No letters, no writing, no numbers, no borders around cells, no cast shadows behind objects.

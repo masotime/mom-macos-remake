@@ -1,0 +1,28 @@
+//kage:unit pixels
+
+package main
+
+// Separable Catmull-Rom on the source texels. Clamp to this portrait's
+// bounds so the adjacent paintings never bleed across the frame.
+func weights(t float) vec4 {
+    u := t*t
+    v := u*t
+    return vec4(-.5*t+u-.5*v, 1-2.5*u+1.5*v, .5*t+2*u-1.5*v, -.5*u+.5*v)
+}
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+    lo := imageSrc0Origin()+vec2(.5)
+    hi := lo+imageSrc0Size()-vec2(1)
+    rel := src-lo
+    p := lo+floor(rel)-vec2(1)
+    wx := weights(fract(rel.x))
+    wy := weights(fract(rel.y))
+    result := vec4(0)
+    for j:=0; j<4; j++ {
+        for i:=0; i<4; i++ {
+            pos := clamp(p+vec2(float(i),float(j)),lo,hi)
+            result += wx[i]*wy[j]*imageSrc0UnsafeAt(pos)
+        }
+    }
+    return clamp(result,vec4(0),vec4(1))
+}

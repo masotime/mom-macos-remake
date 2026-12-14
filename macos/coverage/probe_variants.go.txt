@@ -1,0 +1,323 @@
+package game
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/cityview"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/mirror"
+	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() {
+	probes["planet"] = (*audit).planet
+	probes["variants"] = (*audit).variants
+	probes["emergence"] = (*audit).emergence
+	probes["charges"] = (*audit).charges
+	probes["recruits"] = (*audit).recruits
+}
+
+// Diagnostic texture views. The actual projected globes appear in E04
+// and E08. Keep the 2:1 projection when fitting the review framebuffer.
+func (q *audit) planet() {
+	for i, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m := q.GetMap(plane)
+		m.CoveragePlanet()
+		q.capture(fmt.Sprintf("GP%02d", i+1), true, func(dst *ebiten.Image) {
+			w := dst.Bounds().Dx()
+			target := ebiten.NewImage(w, w/2)
+			defer target.Deallocate()
+			m.DrawPlanet(target)
+			var op ebiten.DrawImageOptions
+			op.GeoM.Translate(0, float64((dst.Bounds().Dy()-w/2)/2))
+			dst.DrawImage(target, &op)
+		})
+	}
+}
+
+// Walk through the actual target, summon and projectile events. Interrupt
+// neither the height transition nor model cleanup between the pictures.
+func (q *audit) emergence() {
+	defer panelSession()()
+	for i, name := range []string{"Phantom Warriors", "Earth Elemental", "Air Elemental", "Fire Elemental", "Phantom Beast", "Summon Demons"} {
+		q.battlefield(combat.CombatLandscapeGrass, data.PlaneArcanus, func(c *combat.CombatScreen) {
+			m := c.Model
+			spells := q.AllSpells()
+			sp := spells.FindByName(name)
+			if name == "Summon Demons" {
+				a := q.army(true, units.DemonLord)
+				defer a.Cleanup()
+				lord := a.GetUnits()[0]
+				lord.InitializeSpells(spells, a.Player, false)
+				for key, n := range lord.SpellCharges {
+					if key.Name == name && n == 3 {
+						sp = key
+					}
+				}
+			}
+			if !sp.Valid() {
+				panic(name)
+			}
+			ok := false
+			x, y := 14, 12
+			m.InvokeSpell(c, m.DefendingArmy, nil, sp, func(hit bool) { ok = hit })
+			select {
+			case ev := <-c.Events:
+				target, valid := ev.(*combat.CombatEventSelectTile)
+				if valid {
+					for x < 18 && !target.CanTarget(x, y) {
+						x++
+					}
+				}
+				if !valid || x >= 18 {
+					panic(fmt.Sprintf("%s target %T", name, ev))
+				}
+				target.SelectTile(x, y)
+			default:
+				panic("missing target " + name)
+			}
+			if !ok {
+				panic("spell not cast")
+			}
+			u := m.GetUnit(x, y)
+			if u == nil || u.Height != -18 {
+				panic("missing summon")
+			}
+			prev := -19
+			c.ProcessEvents(func() error {
+				if u.Height != prev {
+					prev = u.Height
+					if prev == -17 || prev == -11 || prev == -6 || prev == -3 || prev == 0 {
+						id := fmt.Sprintf("XS%02d-%02d", i+1, 18+prev)
+						fmt.Println("SUMMON", id, name, u.Height)
+						q.centered(id, c.Draw)
+					}
+				}
+				return nil
+			})
+			if prev != 0 {
+				panic("summon ended early")
+			}
+		})
+	}
+	run, draw := q.masteryEnd(q.Model.GetHumanPlayer())
+	frame := 0
+	err := run(func() error {
+		frame++
+		if frame == 118 {
+			panelPoint(150, 90, "left")
+		}
+		if frame == 119 {
+			panelPoint(150, 90, "up")
+		}
+		if frame == 123 {
+			q.wide("EF01", draw)
+		}
+		if frame > 160 {
+			panic("did not exit reign")
+		}
+		return nil
+	})
+	if err != nil || frame < 123 {
+		panic("missing fade")
+	}
+}
+
+// The longer examples exercise layout limits using real entries, assembled
+// into lists or articles longer than the English campaign normally supplies.
+func (q *audit) variants() {
+	defer panelSession()()
+	player := q.Model.GetHumanPlayer()
+	fresh := func() *ui.UI {
+		p := &ui.UI{Cache: q.Cache}
+		p.SetElementsFromArray([]*ui.UIElement{{Layer: 0}})
+		return p
+	}
+	p := fresh()
+	self := *player
+	self.Wizard.Books = nil
+	self.Wizard.Retorts = nil
+	p.AddElement(mirror.MakeMirrorUI(q.Cache, &self, p, true))
+	p.Counter += 15
+	q.centered("VA01", p.StandardDraw)
+	c := testTown(player.FindFortressCity(), true)
+	c.Race = data.RaceHighMen
+	c.ProducingBuilding, c.ProducingUnit = building.BuildingNone, units.HighMenSwordsmen
+	build := cityview.MakeBuildScreen(q.Cache, c)
+	for range 9 {
+		build.Update()
+	}
+	q.centered("VA02", build.Draw)
+	panelPoint(159, 141, "right")
+	build.Update()
+	panelPoint(-1, -1, "")
+	for range 9 {
+		build.Update()
+	}
+	q.centered("VA03", build.Draw)
+	known := spellbook.Spells{}
+	pool := spellbook.Spells{}
+	all := q.AllSpells()
+	pool.AddSpell(all.FindByName("Web"))
+	caster := CastPlayer{player: player, mana: 18, manaPerTurn: 3, castingSkill: 25, remainingCastingSkill: 19}
+	var draw func(*ebiten.Image)
+	advance(func(y coroutine.YieldFunc) {
+		spellbook.ShowSpellBook(y, q.Cache, pool, known, known, spellbook.Spell{}, 0, 0, 25, spellbook.Spell{}, false, nil, &caster, &draw)
+	}, func(t int) bool {
+		if t == 16 {
+			q.centered("VA04", draw)
+			return true
+		}
+		return false
+	})
+	p = fresh()
+	picks := 0
+	var choices []ui.Selection
+	for i, sp := range q.AllSpells().CombatSpells(false).Spells[:23] {
+		choices = append(choices, ui.Selection{Name: sp.Name, Icon: skin.Symbol(sp.Name), Action: func() { picks = i + 1 }})
+	}
+	p.AddElements(ui.MakeSelectionUI(p, q.Cache, &q.ImageCache, 140, 120, "Spells", choices, true))
+	for range 12 {
+		p.StandardUpdate()
+	}
+	q.centered("VA05", p.StandardDraw)
+	click := func(x, y int) {
+		panelPoint(x, y, "left")
+		p.StandardUpdate()
+		panelPoint(x, y, "up")
+		p.StandardUpdate()
+		panelPoint(-1, -1, "")
+		for range 12 {
+			p.StandardUpdate()
+		}
+	}
+	click(287, 24)
+	q.centered("VA06", p.StandardDraw)
+	click(32, 24)
+	q.centered("VA07", p.StandardDraw)
+	click(285, 24)
+	click(72, 43)
+	if picks != 19 {
+		panic(fmt.Sprintf("incorrect selection %d", picks))
+	}
+	p = fresh()
+	entry := q.Help.Entries[206]
+	entry.Text = strings.Repeat(entry.Text+"\n", 22)
+	page := ui.MakeHelpElementWithLayer(p, q.Cache, &q.ImageCache, 2, entry)
+	p.AddElement(page)
+	p.Counter += 10
+	q.centered("VA08", p.StandardDraw)
+	page.Scroll(page, 0, -999)
+	q.centered("VA09", p.StandardDraw)
+	q.centered("VA10", func(dst *ebiten.Image) {
+		ui.DrawHDMessage(dst, entry.Headline, strings.Repeat(q.Help.Entries[206].Text+" ", 3), 1)
+	})
+	q.centered("VA11", func(dst *ebiten.Image) {
+		drawEventNews(dst, RandomEventEarthquake, "The walls and towers of Highwater Crossing have fallen. The city lost 11,000 inhabitants, the Fighters Guild, the Cathedral, the Mechanics Guild and the University.", true, 1)
+	})
+}
+
+func (q *audit) charges() {
+	defer panelSession()()
+	spells := q.AllSpells()
+	sp := spells.FindByName("Ice Bolt")
+	for i := range 2 {
+		a := q.army(true, units.OrcMagicians)
+		defer a.Cleanup()
+		u := a.GetUnits()[0]
+		u.SpellCharges = map[spellbook.Spell]int{sp: 3}
+		u.CastingSkill = 34
+		p := &ui.UI{Cache: q.Cache}
+		p.SetElementsFromArray([]*ui.UIElement{{Layer: 0}})
+		page := 0
+		var chosen spellbook.Spell
+		p.AddElements(spellbook.MakeSpellBookCastUI(p, q.Cache, spellbook.Spells{}, u.SpellCharges, 34, spellbook.Spell{}, 0, false, &combat.UnitCaster{}, &page, func(s spellbook.Spell, ok bool) {
+			if !ok {
+				panic("canceled")
+			}
+			chosen = s
+		}))
+		click := func(x, y int) {
+			panelPoint(x, y, "left")
+			p.StandardUpdate()
+			panelPoint(x, y, "up")
+			p.StandardUpdate()
+			panelPoint(-1, -1, "")
+			for range 22 {
+				p.StandardUpdate()
+			}
+		}
+		for range 15 {
+			p.StandardUpdate()
+		}
+		if i == 0 {
+			q.centered("VA12", p.StandardDraw)
+		}
+		click(48, 38)
+		if i == 1 {
+			click(231, 101)
+		}
+		q.centered(fmt.Sprintf("VA%02d", 13+i), p.StandardDraw)
+		click(190, 142)
+		if chosen.Name != sp.Name {
+			panic("incorrect charge spell")
+		}
+		m := combat.CombatModel{}
+		m.CoverageDebit(u, chosen)
+		if i == 0 && (u.SpellCharges[sp] != 2 || u.CastingSkill != 34) || i == 1 && (u.SpellCharges[sp] != 3 || u.CastingSkill != float32(33-sp.Cost(false))) {
+			panic("charge preview and debit differ")
+		}
+		fmt.Printf("DEBIT %s extra %d override %d charges 3→%d skill 34→%.0f\n", chosen.Name, i, chosen.OverrideCost, u.SpellCharges[sp], u.CastingSkill)
+	}
+}
+
+// Show the list, stats, rank and abilities at game size. Shared equipment
+// such as transports needs just one card per archive key.
+func (q *audit) recruits() {
+	defer panelSession()()
+	seen := map[string]bool{}
+	p := q.Model.GetHumanPlayer()
+	for _, race := range append(data.ArcanianRaces(), data.MyrranRaces()...) {
+		c := testTown(p.FindFortressCity(), true)
+		c.Race = race
+		for _, u := range c.ComputePossibleUnits() {
+			key := fmt.Sprintf("%s.%d", u.LbxFile, u.Index)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			c.ProducingBuilding, c.ProducingUnit = building.BuildingNone, u
+			build := cityview.MakeBuildScreen(q.Cache, c)
+			if !build.ProducingUnit.Equals(u) {
+				panic(u.Name)
+			}
+			for range 9 {
+				build.Update()
+			}
+			file := 1
+			if u.LbxFile == "units2.lbx" {
+				file = 2
+			}
+			id := fmt.Sprintf("PV%d%03d", file, u.Index)
+			fmt.Printf("RECRUIT\t%s\t%s\t%d\t%s\t%s\t%d\n", id, u.LbxFile, u.Index, race, u.Name, len(u.GetAbilities()))
+			q.centered(id, build.Draw)
+		}
+	}
+	for _, u := range units.AllUnits {
+		if u.Race == data.RaceHero || u.Race == data.RaceFantastic {
+			continue
+		}
+		if !seen[fmt.Sprintf("%s.%d", u.LbxFile, u.Index)] {
+			panic("missing recruit " + u.Name)
+		}
+	}
+	fmt.Println("RECRUITS", len(seen))
+}

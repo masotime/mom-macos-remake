@@ -1,0 +1,63 @@
+//kage:unit pixels
+
+package main
+
+// The tower beacon and the summoning hall share a spiralling current.
+// Radius, inclination and temperature change between the two scenes.
+var Time float
+var Focus vec2
+var Radius vec2
+var Glow vec3
+var Intensity float
+var Beacon float
+
+func hash(point vec2) float {
+    p := fract(point.xyx * vec3(.1031,.1030,.0973))
+    p += dot(p,p.yzx+33.33)
+    return fract((p.x+p.y)*p.z)
+}
+
+func clouds(point vec2) float {
+    p:=floor(point)
+    f:=fract(point)
+    f*=f*(3.0-2.0*f)
+    return mix(mix(hash(p),hash(p+vec2(1,0)),f.x),mix(hash(p+vec2(0,1)),hash(p+1),f.x),f.y)
+}
+
+func Fragment(dst vec4,src vec2,tint vec4) vec4 {
+    p := (dst.xy-imageDstOrigin()-Focus)/Radius
+    r := length(p)
+    // Finite, rising thread of light between the summit and the cloud deck.
+    ray := 0.0
+    if Beacon > 0.0 {
+        y:=p.y/Beacon
+        w:=abs(p.x+.003*sin(y*5.8-Time*4.4)*sin(y*3.14159))
+        radius:=.0018+.016*pow(1-clamp(y,0,1),3)
+        ray = (1-smoothstep(-.05,.02,-y)) * (1-smoothstep(.99,1.01,y)) * (.71+.09*sin(Time*6+y*9))
+        ray *= (.95*exp(-w/radius)+.34*exp(-w*38))
+        ray += .54*exp(-24*length(vec2(p.x,(y-1)*.34)))
+    }
+    if r>1.53 && ray<.002 {return vec4(0)}
+    u := atan2(p.y,p.x)
+    angle := u+r*4.65+Time*.72
+    q := r*vec2(cos(angle),sin(angle))
+    a := clouds(q*4.8+Time*.18)
+    b := clouds(q*17.0+vec2(a*1.9,Time*.64))
+    c := clouds(q*48.0+vec2(a+b*1.4,-Time*.47))
+    warp := angle*3 + 5*a + 2*b + c
+    arm := .5+.5*cos(warp)
+    seam := pow(.5+.5*cos(warp*2.0+5.0*c),9)
+    swirl := (.10+arm*arm*.66+seam*.23)*(.6*b+.35*c+.37)
+    curl := 1.0-smoothstep(.13,1.35,r+.4*(a-.46)+.17*b)
+    light := swirl*curl*(1.21-.47*r)
+    light += .076*exp(-1.58*r*r) + .86*exp(-12*r)
+    light += ray
+    // Freezing a sparse set of sparks in rotating coordinates makes each
+    // spark travel along a spiral independently of the slower cloud bands.
+    cell := (q*(1.0+.064*sin(Time*1.7+r*4.0)))*28.0
+    seed := hash(floor(cell)+19.0)
+    spark := step(.91,seed)*exp(-45*length(fract(cell)-.5))*curl
+    light = max(0.0,light*Intensity)
+    rgb := Glow * light + vec3(.96,.99,1.0)*(light*light*.56+spark*Intensity)
+    return vec4(min(vec3(1),rgb),min(1,light+spark*Intensity))
+}

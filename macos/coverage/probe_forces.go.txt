@@ -1,0 +1,116 @@
+package game
+
+import (
+	"fmt"
+	"github.com/kazzmir/master-of-magic/game/magic/banish"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/mastery"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/summon"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/optional"
+)
+
+func init() {
+	probes["siege"] = (*audit).siege
+	probes["ending"] = (*audit).ending
+	probes["crown"] = (*audit).crown
+	probes["arrivals"] = (*audit).arrivals
+}
+
+func (q *audit) army(human bool, members ...units.Unit) *combat.Army {
+	wizard := setup.WizardCustom{Name: "Alderkeep", Base: data.WizardMerlin, Race: data.RaceHighMen, Banner: data.BannerBlue}
+	if !human {
+		wizard.Name = "Rjak"
+		wizard.Base = data.WizardRjak
+		wizard.Banner = data.BannerRed
+	}
+	p := player.MakePlayer(wizard, human, 1, 1, nil, q.Model)
+	a := &combat.Army{Player: p}
+	for _, u := range members {
+		a.AddUnit(units.MakeOverworldUnitFromUnit(u, 0, 0, data.PlaneArcanus, wizard.Banner, p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+	}
+	return a
+}
+
+func (q *audit) siege() {
+	home := q.army(true, units.HighMenPikemen, units.Catapult, units.HighMenEngineer, units.WarMammoths, units.Longbowmen, units.HighMenSwordsmen, units.Pegasai, units.Hammerhands, units.Berserkers)
+	away := q.army(false, units.Hydra, units.GreatDrake, units.Colossus, units.OrcSwordsmen, units.OrcBowmen, units.Cockatrices, units.Gorgon, units.AirShip, units.OrcShamans)
+	defer home.Cleanup()
+	defer away.Cleanup()
+	city := *q.Model.GetHumanPlayer().FindFortressCity()
+	city.Buildings = city.Buildings.Clone()
+	city.Enchantments = city.Enchantments.Clone()
+	city.Buildings.Insert(building.BuildingCityWalls)
+	cfg := combat.ZoneType{City: &city}
+	for i, env := range []data.CityEnchantment{0, data.CityEnchantmentFlyingFortress, data.CityEnchantmentWallOfDarkness, data.CityEnchantmentWallOfFire} {
+		if i > 0 {
+			city.AddEnchantment(env, data.BannerBlue)
+		}
+		if i == 2 {
+			city.CancelEnchantment(data.CityEnchantmentFlyingFortress, data.BannerBlue)
+		}
+		model := combat.MakeCombatModel(q.AllSpells(), home, away, combat.CombatLandscapeGrass, data.PlaneArcanus, cfg, data.MagicNone, 0, 0, make(chan combat.CombatEvent, 1000), nil)
+		fight := combat.MakeCombatScreen(q.Cache, home, away, optional.Of[combat.ArmyPlayer](home.Player), combat.CombatLandscapeGrass, data.PlaneArcanus, cfg, model)
+		model.Tiles[11][11].WallDestroyed = true
+		model.Tiles[10][7].Mud = true
+		model.MagicVortexes = []*combat.MagicVortex{fight.CreateMagicVortex(combat.TeamAttacker, 9, 14)}
+		q.centered(fmt.Sprintf("B%02d", i+1), fight.Draw)
+		if i == 3 {
+			fight.Counter += 55
+			q.centered("B05", fight.Draw)
+			fight.ShowInfoLevel = 100
+			q.centered("B06", fight.Draw)
+		}
+		fight.Cancel()
+	}
+}
+
+func (q *audit) ending() {
+	human := q.Model.GetHumanPlayer()
+	rival := q.Model.GetEnemies(human)[0]
+	was := human.Defeated
+	defer func() { human.Defeated = was }()
+	for i, p := range []*player.Player{rival, human, human} {
+		human.Defeated = i == 2
+		victor := rival
+		if i == 0 {
+			victor = human
+		}
+		run, draw := banish.ShowBanishAnimation(q.Cache, victor, p)
+		q.movie(fmt.Sprintf("E0%d", i+1), true, run, draw, 49, 116, 188)
+	}
+	human.Defeated = was
+	run, draw := q.masteryEnd(rival)
+	q.movie("E04", true, run, draw, 140)
+}
+
+func (q *audit) arrivals() {
+	for _, u := range units.AllUnits {
+		if u.LbxFile != "units2.lbx" || u.Index < 34 || u.Index > 77 {
+			continue
+		}
+		s := summon.MakeSummonUnit(q.Cache, u, data.WizardMerlin, true)
+		q.centered(fmt.Sprintf("S%02d", u.Index), s.Draw)
+	}
+	for i := range 3 {
+		s := summon.MakeSummonHero(q.Cache, data.WizardMerlin, i == 2, true, i == 1)
+		q.centered(fmt.Sprintf("S%02d", 78+i), s.Draw)
+	}
+	q.centered("S81", summon.MakeSummonArtifact(q.Cache, data.WizardMerlin, true).Draw)
+}
+
+func (q *audit) crown() {
+	p := q.Model.GetHumanPlayer()
+	run, draw := mastery.ShowSpellOfMasteryScreen(q.Cache, p.Wizard.Name)
+	q.movie("E05", true, run, draw, 60, 240, 541)
+	run, draw = mastery.LabVortexScreen(q.Cache, p.Wizard.Base, []data.WizardBase{data.WizardTauron, data.WizardAriel, data.WizardJafar})
+	q.movie("E06", true, run, draw, 60, 175, 239, 317, 442, 568, 672)
+	run, draw = mastery.SpellOfMasteryEndScreen(q.Cache, p.Wizard.Base)
+	q.movie("E07", true, run, draw, 140)
+	run, draw = q.masteryEnd(p)
+	q.movie("E08", true, run, draw, 54, 140)
+}

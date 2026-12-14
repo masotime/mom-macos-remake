@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcanus · Playtest atlas</title>
+<style>
+*{box-sizing:border-box} html{color-scheme:dark} body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b171b;color:#f1ebde;--edge:#2b4143;--dim:#a9babb;--gold:#edc27e;--muted:#7dd1bf}
+a{color:#8cd9cc;text-underline-offset:.21em} a:hover{color:white} :focus-visible{outline:2px solid #f1c079;outline-offset:2px}
+button,select,input{font:inherit;color:inherit;background:#102429;border:1px solid #345359;border-radius:5px;padding:.48em .74em}
+button,select{cursor:pointer} button:hover,button[aria-pressed=true]{background:#1c3b3f;color:#f3ce8a;border-color:#bea067}button:disabled{opacity:.43;cursor:default}
+header{background:#0f2024;display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px;padding:18px 27px;border-bottom:1px solid var(--edge)}
+mark{background:none;color:#edc27e} h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:normal;line-height:1.14;margin:0} h1{font-size:27px}h2{font-size:clamp(24px,2.2vw,43px);text-wrap:balance}
+small,#stats,#counter,.label{font-size:13px;color:var(--dim)}#stats{font-variant-numeric:tabular-nums}
+nav{display:flex;gap:15px;margin-left:auto;font-size:14px;flex-wrap:wrap}
+.app{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+main{display:grid;grid-template-columns:clamp(300px,26vw,426px) minmax(0,1fr)}
+aside{display:flex;min-height:0;flex-direction:column;background:#0e1d21;border-right:1px solid var(--edge)}
+form{display:grid;gap:10px;padding:21px 18px 14px;border-bottom:1px solid var(--edge)}
+label{display:grid;gap:5px}#term{width:100%;padding:10px 12px;font-size:16px}
+.split{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#area{flex:auto;min-width:0;max-width:100%}
+#results{overflow:auto;scrollbar-color:#395054 transparent;scroll-padding-block:15px} #results a{display:flex;gap:11px;align-items:baseline;color:#d8e3e2;font-size:14px;text-decoration:none;padding:13px 18px;border-left:3px solid transparent;border-bottom:1px solid #203135}
+#results a:hover{background:#162c32}#results [aria-current=true]{background:#1b383c;color:#ffefcc;border-left-color:#f3c57c}
+#results code{color:#e6bc7a;min-width:38px;font:12px ui-monospace,monospace}#results small{display:block;margin-top:3px;font-size:12px}#results span{overflow-wrap:anywhere}
+article{min-width:0;overflow:auto;padding:27px clamp(20px,3vw,58px) 50px;scrollbar-color:#395054 transparent}
+article>*{max-width:1780px;margin-inline:auto}.label{letter-spacing:.13em;font-weight:600;text-transform:uppercase;color:var(--muted)}
+#heading{margin-bottom:11px;display:flex;justify-content:space-between;gap:10px;align-items:center} #description{font-size:16px;color:#c3d0cd;margin-block:13px 20px;overflow-wrap:anywhere}
+#tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 9px;font-size:14px}
+#tools a{margin-left:auto} .stage{position:relative;display:grid;align-items:center;background:#050d10;border:1px solid #3e5351;border-radius:5px;overflow:hidden}
+.stage img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;min-width:0;grid-column:1;grid-row:1}
+.stage.both{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}.stage.both img:last-of-type{grid-column:2}
+#strip{width:100%;padding:0;margin:10px 0;accent-color:#edc27e}#evidence{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:8px;margin-top:14px}
+.frame{background:#112327;border-radius:5px;padding:12px 15px;display:grid;gap:4px;overflow-wrap:anywhere}.frame a{font:13px ui-monospace,monospace}.frame strong{color:#f2d59c;font-size:14px}
+.sources{display:flex;gap:9px 16px;align-items:baseline;flex-wrap:wrap;margin-top:17px}.sources a{font:13px ui-monospace,monospace;overflow-wrap:anywhere}
+footer{font-size:13px;color:var(--dim);margin-top:25px;border-top:1px solid var(--edge);padding:13px 0}
+[hidden]{display:none!important}
+@media(max-width:880px){.app{height:auto}main{display:block}#results{max-height:180px}article{padding:20px 15px 36px}header{padding:15px}nav{margin:0}form{padding:15px}.stage.both{grid-template-columns:1fr;grid-template-rows:1fr 1fr}.stage.both img:last-of-type{grid-column:1;grid-row:2}}
+</style></head>
+<body><div class="app">
+<header>
+<h1><mark>Arcanus</mark> · Playtest atlas</h1><span id="stats"></span>
+<nav><a href="journal.md">Journal</a><a href="changes.md">Changes</a><a href="changed-files.tsv">Files</a><a href="surfaces.tsv">Register</a><a href="captures.tsv">Frames</a><a href="checkpoints.tsv">Saves</a><a href="README.md">Guide</a></nav>
+</header>
+<main>
+<aside>
+<form id="find" role="search">
+<label for="term" class="label">Find a screen, turn or file</label>
+<input type="search" autocomplete="off" id="term" placeholder="U01, T791, Web, hd_hud.go…">
+<div class="split"><select id="area" aria-label="Area"><option value="">All areas</option></select>
+<select id="view" aria-label="Evidence"><option value="items">Register</option><option value="paired">Pairs</option><option value="main">Campaign frames</option><option value="raw">Every frame</option></select></div>
+<div class="split"><span id="counter" aria-live="polite"></span><button type="reset" style="margin-left:auto">Clear</button></div>
+</form><div id="results" aria-label="Results"></div>
+</aside>
+<article id="reader"><div id="empty" hidden>Try a shorter search, another area or every frame.</div>
+<div id="content">
+<div id="heading"><div id="kicker" class="label"></div><div class="split"><button id="previous" aria-label="Previous result">←</button><button id="next" aria-label="Next result">→</button></div></div>
+<h2 id="title"></h2><p id="description"></p>
+<div id="tools">
+<button id="before" data-mode="before">Before</button><button id="after" data-mode="after">After</button>
+<button id="both" data-mode="both">Side by side</button><button id="divide" data-mode="divide">Split</button>
+<a id="full" target="_blank" rel="noopener">Open full size ↗</a>
+</div>
+<div class="stage" id="stage"></div>
+<input type="range" min="0" max="100" value="50" id="strip" hidden aria-label="Before and after divider">
+<div id="evidence"></div>
+<div class="sources" id="sources"></div>
+<footer id="hint">Captured at 2560 × 1440. <b>Campaign</b> is the continuous run. <b>Separate check</b> uses another process. <b>Presentation replay</b> displays a one-time panel in isolation. Outcomes and camera positions can differ.<br>Use ← and → to browse. Press B or A to change images. Open the full-size PNG to judge individual pixels.</footer>
+</div></article>
+</main></div>
+<script>
+'use strict';
+const db=/*__DATA__*/;
+const get=q=>document.getElementById(q);
+const {items, frames, runs}=db, nf=n=>Number(n).toLocaleString('en-US');
+const steps=Object.values(frames);
+get('stats').textContent=[nf(db.maxTurn)+' turns',nf(items.length)+' entries',nf(steps.length)+' frames'].join('  ·  ');
+function element(tag, value, cls){const x=document.createElement(tag); if(value)x.textContent=value; if(cls)x.className=cls;return x}
+function link(label,href){const a=element('a',label);a.href=href;return a}
+const refs=row=>[row.before||row.observed,row.after].filter(Boolean);
+const details=ref=>frames[ref];
+const sourcePath=ref=>'frames/'+ref+'.png';
+const prepare=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,"");
+const turn=f=>f.turn===null?'Menu':f.turn?'T'+f.turn:'End';
+const primary=row=>refs(row).map(details).find(f=>f.kind==='Campaign')||details(refs(row)[0]);
+const idForFrame=f=>'frame/'+f.ref;
+const frameTags=f=>[f.ref,f.kind,turn(f),f.phase,f.save,f.ids.join(' '),runs[f.ref.split('/')[0]].checkpoint||''].join(' ');
+const data=new Map();
+for(const row of items){
+ row.search=prepare([row.id,row.title,row.area,row.source.join(' '),row.note,...refs(row).map(f=>frameTags(details(f)))].join(' '));
+ data.set(row.id,row);
+}
+const raw=steps.map(f=>{
+ const row={id:idForFrame(f),title:f.ref,area:f.kind,observed:f.ref,source:[],note:f.phase||'Overworld',frame:f,
+ search:prepare(frameTags(f)+' '+f.ids.map(c=>data.get(c).title).join(' '))};
+ data.set(row.id,row);return row;
+});
+for(const [key,area] of Object.entries(db.categories)) if(items.some(v=>v.id.startsWith(key)))get('area').add(new Option(area,key));
+let chosen='', mode='after', list=[], visible=0, buttons=new Map();
+const results=get('results');
+function addResults(count){
+ const frag=document.createDocumentFragment();
+ const end=Math.min(visible+count,list.length);
+ for(;visible<end;visible++){
+  const row=list[visible], frame=primary(row), a=link('', '#'+row.id);
+  a.append(element('code',row.frame?turn(frame):row.id));
+  const t=element('span',row.title);
+  t.append(element('small',row.frame?frame.kind+'  ·  Step '+frame.step:turn(frame)+'  ·  '+row.area+'  ·  '+(refs(row).length>1?'Compare':frame.kind)));
+  a.append(t);a.setAttribute('aria-current',String(row.id===chosen));buttons.set(row.id,a);frag.append(a)
+ }
+ results.append(frag);
+}
+results.addEventListener('scroll',()=>{if(results.scrollTop+results.clientHeight>results.scrollHeight-380)addResults(70)});
+function matches(row,term){
+ if(/^t\d+$/.test(term))return refs(row).some(ref=>details(ref).turn===Number(term.slice(1)));
+ const id=term.toUpperCase();
+ if(data.has(id))return row.frame?row.frame.ids.includes(id):row.id===id;
+ return row.search.includes(term)
+}
+function filter(request){
+ let v=get('view').value,area=get('area').value;
+ const terms=prepare(get('term').value.trim()).split(/\s+/);
+ list=(v==='raw'||v==='main'?raw:items).filter(row=>
+   (v!=='paired'||refs(row).length===2) && (v!=='main'||row.frame.kind==='Campaign') &&
+   (!area||(row.frame?row.frame.ids.some(id=>id.startsWith(area)):row.id.startsWith(area))) &&
+   terms.every(t=>matches(row,t)));
+ const ix=list.findIndex(row=>row.id===request);
+ get('counter').textContent=nf(list.length)+(list.length===1?' result':' results');
+ get('content').hidden=!list.length;get('empty').hidden=!!list.length;
+ results.replaceChildren();results.scrollTop=0;buttons.clear();visible=0;addResults(Math.max(80,ix+40));
+ if(list.length)select(list[Math.max(ix,0)].id);
+}
+function select(id){
+ const key=list.findIndex(r=>r.id===id);
+ if(key<0)return;
+ const row=data.get(id),f=primary(row),pair=refs(row).length===2;
+ buttons.get(chosen)?.setAttribute('aria-current','false');
+ chosen=id;
+ if(key>=visible)addResults(key-visible+60);
+ const a=buttons.get(id);a.setAttribute('aria-current','true');
+ const bounds=a.getBoundingClientRect(),outer=results.getBoundingClientRect();
+ if(bounds.top<outer.top||bounds.bottom>outer.bottom)results.scrollTop+=bounds.top-outer.top-outer.height*.4;
+ if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);
+ get('previous').disabled=!key;get('next').disabled=key===list.length-1;
+ get('kicker').textContent=[row.frame?'Step '+f.step:row.id,row.area,f.turn?'Turn '+f.turn:turn(f)].join('   ·   ');
+ get('title').textContent=row.title;get('description').textContent=row.note;
+ get('reader').scrollTop=0;
+ get('before').textContent=row.before?'Before':'Observed';
+ for(const b of document.querySelectorAll('[data-mode]'))b.hidden=!pair;
+ const evidence=get('evidence'),sources=get('sources');
+ evidence.replaceChildren();sources.replaceChildren();
+ for(const ref of refs(row)){
+  const frame=details(ref), box=element('div','','frame');
+  const name=frame.ref.split('/')[0], origin=runs[name].checkpoint;
+  const role=ref===row.before?'Before':ref===row.after?'After':'Observed';
+  box.append(element('strong',role+' · '+frame.kind));
+  box.append(element('small',[turn(frame),'Step '+frame.step,frame.save?'Last save '+frame.save:'',origin?'Loaded '+origin:''].filter(Boolean).join('  ·  ')));
+  const shot=link(frame.ref+' ↗',sourcePath(ref));shot.target='_blank';shot.rel='noopener';box.append(shot);
+  if(frame.phase)box.append(element('small',frame.phase));
+  evidence.append(box)
+ }
+ if(row.frame){
+   for(const code of f.ids)sources.append(link(code+' · '+data.get(code).title,'#'+code));
+ }else{
+   sources.append(element('strong','Source'));
+   for(const file of row.source)sources.append(link(file.replace(/^game\/magic\//,''),'../../'+file))
+ }
+ render(mode)
+}
+function render(wanted){
+ mode=wanted;
+ const row=data.get(chosen), both=refs(row).length===2;
+ const left=row.before||row.observed,right=row.after;
+ const active=both?mode:right?'after':'before';
+ const stage=get('stage'),strip=get('strip');
+ stage.classList.toggle('both',active==='both');
+ strip.hidden=active!=='divide';
+ for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===active));
+ get('full').href=sourcePath(active==='before'?left:right);
+ const shots=active==='before'?[left]:active==='after'?[right]:active==='divide'?[right,left]:[left,right];
+ stage.replaceChildren(...shots.map(ref=>{const img=new Image();img.alt=row.title+' · '+ref;img.src=sourcePath(ref);return img}));
+ divider();
+}
+function divider(){
+ const x=get('strip').value,stage=get('stage');
+ if(!get('strip').hidden){const img=stage.querySelectorAll("img")[1];img.style.clipPath='inset(0 '+(100-x)+'% 0 0)';
+   const line=element('i');line.style.cssText='position:absolute;top:0;bottom:0;width:2px;background:#f6dfaa;left:'+x+'%;pointer-events:none';
+   stage.querySelector('i')?.remove();stage.append(line)}
+}
+get('strip').oninput=divider;
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>render(b.dataset.mode);
+function move(n){const i=list.findIndex(v=>v.id===chosen);if(list[i+n])select(list[i+n].id)}
+get('next').onclick=()=>move(1);get('previous').onclick=()=>move(-1);
+for(const field of ['term','view','area'])get(field).oninput=()=>filter(chosen);
+get('find').onsubmit=e=>e.preventDefault();
+get('find').onreset=()=>setTimeout(()=>filter(chosen),0);
+function jump(){
+ const code=decodeURIComponent(location.hash.slice(1));
+ if(buttons.has(code)){select(code);return}
+ get('term').value='';get('area').value='';get('view').value=code.startsWith('frame/')?'raw':'items';
+ filter(code)
+}
+window.addEventListener('hashchange',jump);
+window.addEventListener('keydown',e=>{
+ if(/INPUT|SELECT/.test(e.target.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key==='ArrowRight')move(1);
+ if(e.key==='ArrowLeft')move(-1);
+ if(list.length&&e.key.toLowerCase()==='b')render('before');
+ if(list.length&&e.key.toLowerCase()==='a')render('after');
+ if(e.key==='/'){e.preventDefault();get('term').focus()}
+});
+jump();
+</script></body></html>

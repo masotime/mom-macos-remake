@@ -1,0 +1,215 @@
+// Compiled only in the separate playtest executable by an overlay. Every
+// action enters the same mouse handlers as a player. Observe while the main
+// coroutine is paused at yield, and only inspect economics on a human turn.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/png"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	gamelib "github.com/kazzmir/master-of-magic/game/magic/game"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+)
+
+type move struct {
+	X, Y, Ticks        int
+	Button, Shot, Save string
+}
+
+var testTitle = os.Getenv("MOM_PLAYTEST_TITLE") == "1"
+
+var test struct {
+	stage             string
+	current           *move
+	frame             *ebiten.Image
+	serial, remaining int
+	elapsed           int64
+	done, reachedGame bool
+	lastTurn          uint64
+}
+
+func sourceLocation() []string {
+	all := make([]byte, 1024*512)
+	n := runtime.Stack(all, true)
+	for _, block := range strings.Split(string(all[:n]), "\n\n") {
+		if !strings.Contains(block, "main.runGameInstance(") {
+			continue
+		}
+		var frames []string
+		for _, line := range strings.Split(block, "\n") {
+			if strings.HasPrefix(line, "main.runGameInstance(") {
+				break
+			}
+			ix := strings.Index(line, "/game/magic/")
+			if ix >= 0 && !strings.HasPrefix(line, "\t") {
+				name := strings.ReplaceAll(line[ix+len("/game/magic/"):], ".(*Game).", ".")
+				name = strings.Split(name, "(")[0]
+				frames = append(frames, name)
+			}
+		}
+		return frames
+	}
+	return nil
+}
+
+func check(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+func (game *MagicGame) report() {
+	a := test.current
+	info := map[string]any{"step": test.serial, "action": *a, "ticks": test.elapsed, "ended": test.done, "wide": scale.Wide, "trace": sourceLocation()}
+	if g := game.campaign; g != nil {
+		model := g.Model
+		p := model.GetHumanPlayer()
+		test.lastTurn = model.TurnNumber
+		info["player"] = model.CurrentPlayer
+		info["state"] = g.State
+		info["depth"] = len(g.Drawers)
+		info["layer"] = g.HudUI.GetHighestLayerValue()
+		info["pending"] = len(g.Events)
+		info["camera"] = []int{g.Camera.X, g.Camera.Y}
+		info["plane"] = fmt.Sprint(model.Plane)
+		if p != nil && model.CurrentPlayer == 0 {
+			power := model.ComputePower(p)
+			info["name"] = p.Wizard.Name
+			info["gold"] = []int{p.Gold, p.GoldPerTurn()}
+			info["mana"] = []int{p.Mana, p.ManaPerTurn(power, model)}
+			info["food"] = p.FoodPerTurn()
+			info["defeated"] = p.Defeated
+			info["banished"] = p.Banished
+			info["power"] = power
+			info["skill"] = p.ComputeOverworldCastingSkill()
+			info["distribution"] = p.PowerDistribution
+			info["research"] = []any{p.ResearchingSpell.Name, p.ResearchProgress, p.ResearchingSpell.ResearchCost, p.SpellResearchPerTurn(power)}
+			info["casting"] = []any{p.CastingSpell.Name, p.CastingSpellProgress, p.ComputeEffectiveSpellCost(p.CastingSpell, true)}
+			info["mastery"] = p.SpellOfMasteryCost
+			var spells, known []string
+			for _, sp := range p.ResearchCandidateSpells.Spells {
+				spells = append(spells, fmt.Sprintf("%s/%d", sp.Name, sp.ResearchCost))
+			}
+			for _, sp := range p.KnownSpells.Spells {
+				known = append(known, sp.Name)
+			}
+			info["candidates"] = spells
+			info["known"] = known
+			var cities, stacks []any
+			for _, c := range p.Cities {
+				cities = append(cities, []any{c.Name, c.X, c.Y, c.Population, c.ProducingString(), c.ProducingTurnsLeft(), c.Workers, c.Farmers})
+			}
+			for i, s := range p.Stacks {
+				var names []string
+				for _, u := range s.Units() {
+					names = append(names, u.GetName())
+				}
+				stacks = append(stacks, []any{s.X(), s.Y(), names, len(s.CurrentPath), len(s.ActiveUnits())})
+				if p.SelectedStack == s {
+					info["selected"] = i
+				}
+			}
+			info["cities"], info["stacks"] = cities, stacks
+			if a.Save != "" && filepath.Base(a.Save) == a.Save && scale.Wide && len(g.Drawers) == 1 && len(g.Events) == 0 {
+				saver := gamelib.GameSaver{Game: g, FS: g.GameLoader.GetFS()}
+				check(saver.SaveToPath(a.Save+".magic-save", a.Save))
+				info["saved"] = a.Save
+			}
+		}
+	}
+	if game.campaign == nil && (test.reachedGame || testTitle) && !test.done {
+		info["menu"] = true
+		info["trace"] = []string{test.stage}
+	}
+	info["turn"] = test.lastTurn
+	if a.Shot != "" && filepath.Base(a.Shot) == a.Shot && !test.done {
+		f, err := os.Create("captures/" + a.Shot + ".png")
+		check(err)
+		buf := image.NewRGBA(test.frame.Bounds())
+		test.frame.ReadPixels(buf.Pix)
+		check((&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(f, buf))
+		check(f.Close())
+	}
+	b, err := json.Marshal(info)
+	check(err)
+	check(os.WriteFile("reply.tmp", b, 0600))
+	check(os.Rename("reply.tmp", fmt.Sprintf("out/%06d.json", test.serial)))
+	test.current = nil
+	test.serial++
+}
+
+func (game *MagicGame) Update() error {
+	if ebiten.IsWindowBeingClosed() || test.done {
+		return ebiten.Termination
+	}
+	if test.current == nil {
+		b, err := os.ReadFile(fmt.Sprintf("in/%06d.json", test.serial))
+		if os.IsNotExist(err) {
+			return nil
+		}
+		check(err)
+		var a move
+		check(json.Unmarshal(b, &a))
+		test.current = &a
+		test.remaining = max(1, a.Ticks)
+	}
+	if test.remaining <= 0 {
+		return nil
+	}
+	until := time.Now().Add(30 * time.Millisecond)
+	a := test.current
+	for test.remaining > 0 {
+		button := ""
+		if test.remaining == a.Ticks {
+			button = a.Button
+		}
+		if test.remaining == a.Ticks-1 && a.Button == "left" {
+			button = "up"
+		}
+		inputmanager.TestPointer(a.X, a.Y, button)
+		err := game.tick()
+		test.elapsed++
+		test.remaining--
+		if err == ebiten.Termination {
+			test.done = true
+			game.report()
+			return err
+		}
+		if err != nil {
+			return err
+		}
+		scale.Wide = game.campaign != nil && game.campaign.FullWidth()
+		if time.Now().After(until) {
+			break
+		}
+	}
+	return nil
+}
+func (game *MagicGame) Draw(screen *ebiten.Image) {
+	if test.current == nil || test.remaining > 0 {
+		return
+	}
+	if test.frame == nil {
+		test.frame = ebiten.NewImage(scale.HDWidth, scale.HDHeight)
+	}
+	if game.campaign != nil {
+		test.reachedGame = true
+	}
+	test.frame.Clear()
+	game.render(test.frame)
+	screen.DrawImage(test.frame, nil)
+	if game.campaign == nil && !test.reachedGame && !testTitle {
+		test.remaining = 1
+		return
+	}
+	game.report()
+}

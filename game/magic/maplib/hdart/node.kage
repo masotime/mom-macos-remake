@@ -1,0 +1,52 @@
+//kage:unit pixels
+
+package main
+
+var Banner vec3
+var Clock float
+var Phase float
+var Heart float
+var Warped float
+var Guardian float
+
+func Fragment(dst vec4,src vec2,tint vec4) vec4 {
+    p:=(src-imageSrc0Origin())/128-.5
+    t:=Clock+Phase
+    // Sparse moving points keep sites, garrisons and orders legible.
+    stars:=0.
+    for i:=0;i<3;i++ {
+        j:=float(i)
+        a:=j*2.094395+t*.78
+        rad:=.24+.072*Heart+.04*sin(1.6*t+j*8)
+        delta:=abs(p-rad*vec2(cos(a),sin(a)))
+        pulse:=.5+.5*sin(t*3.2-j*12.9+j*3.5)
+        d:=length(delta)
+        core:=exp(-d*32)
+        ray:=exp(-min(delta.x,delta.y)*122-d*12)
+        bloom:=exp(-d*d*102)
+        stars+=(.56+.44*pulse)*(core*1.7+.99*ray+.36*bloom)
+    }
+    starAlpha:=min(stars,1.)
+    shine:=mix(Banner,vec3(1),smoothstep(.83,2.1,stars))
+    color:=shine*starAlpha
+    if Heart>0. {
+        d:=length(p)
+        a:=atan2(p.y,p.x)
+        arc:=.47+.53*pow(.5+.5*sin(a*2.-t*1.6),3.)
+        ring:=exp(-abs(d-.407)*94)*(.52+.44*Guardian)
+        gold:=mix(Banner,vec3(1.,.9,.57),Guardian*.95)
+        halo:=(ring+.2*exp(-abs(d-.422)*35))*arc
+        color+=gold*halo
+        starAlpha+=halo
+        if Warped>0. {
+            x:=a*3+d*11-t*2.
+            r:=.265+.067*cos(x)
+            curls:=exp(-abs(d-r)*61.)
+            shade:=(1-smoothstep(.17,.38,d))*(.42+.37*sin(x))
+            color=mix(color,vec3(.078,.008,.13),shade)+curls*vec3(.79,.27,1.)
+            starAlpha=mix(starAlpha,1.,shade)+curls
+        }
+    }
+    return vec4(min(color,vec3(1)),min(starAlpha,1))*(1-smoothstep(.465,.499,max(abs(p.x),abs(p.y))))
+}
+

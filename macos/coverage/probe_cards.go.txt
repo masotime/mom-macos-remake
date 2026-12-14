@@ -1,0 +1,73 @@
+package game
+
+import (
+	"fmt"
+	"image"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/game/magic/unitview"
+)
+
+func init() { probes["cards"] = (*audit).cards }
+
+func (q *audit) cards() {
+	before := q.HudUI.Counter
+	defer func() { q.HudUI.Counter = before }()
+	for i, raw := range []units.Unit{units.HighMenSwordsmen, units.HighMenMagician, units.Catapult, units.OrcSwordsmen, units.Hydra, units.HeroBrax, units.Sprites, units.HeroTorin} {
+		u := units.MakeOverworldUnit(raw, 0, 0, data.PlaneArcanus)
+		var value unitview.UnitView = u
+		switch i {
+		case 1, 2, 3:
+			u.AddExperience([]int{0, 24, 60, 130}[i])
+			u.SetWeaponBonus([]data.WeaponBonus{0, data.WeaponMagic, data.WeaponMythril, data.WeaponAdamantium}[i])
+		case 5, 7:
+			t := hero.HeroBrax
+			if i == 7 {
+				t = hero.HeroTorin
+			}
+			h := hero.MakeHero(u, t, raw.Name)
+			h.AddExperience(480)
+			value = h
+		case 6:
+			for _, effect := range []data.UnitEnchantment{data.UnitEnchantmentChaosChannelsDemonWings, data.UnitEnchantmentEndurance, data.UnitEnchantmentPlanarTravel, data.UnitEnchantmentMagicImmunity, data.UnitEnchantmentIronSkin, data.UnitEnchantmentFlameBlade} {
+				u.AddEnchantment(effect)
+			}
+		}
+		group := unitview.MakeUnitContextMenu(q.Cache, q.HudUI, value, func() { panic("unexpected disband") })
+		group.Counter = 15
+		q.HudUI.Counter += 14
+		id := fmt.Sprintf("D%02d", i+1)
+		q.modal(id, group)
+		find := func(x, y int) *ui.UIElement {
+			for _, e := range group.Elements[1] {
+				if image.Pt(x, y).In(e.Rect) && e.Rect.Dy() <= 17 {
+					return e
+				}
+			}
+			return nil
+		}
+		if i >= 4 {
+			if el := find(235, 170); el != nil && el.LeftClickRelease != nil {
+				if el.LeftClick != nil {
+					el.LeftClick(el)
+				}
+				el.LeftClickRelease(el)
+				q.modal(id+"b", group)
+			}
+		}
+		y := 120
+		if i == 0 {
+			y += 17
+		}
+		if row := find(48, y); row != nil && row.RightClick != nil {
+			row.RightClick(row)
+			if len(group.Elements[2]) > 0 {
+				group.Counter += 13
+				q.modal(id+"c", group)
+			}
+		}
+	}
+}

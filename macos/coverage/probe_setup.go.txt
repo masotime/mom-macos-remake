@@ -1,0 +1,268 @@
+package game
+
+import (
+	"fmt"
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/mirror"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"os"
+)
+
+func init() { probes["setup"] = (*audit).setup; probes["loot"] = (*audit).loot }
+
+func (q *audit) setup() {
+	game := setup.MakeNewGameScreen(q.Cache)
+	defer panelSession()()
+	q.centered("F01", game.Draw)
+	press := func(u *ui.UI, x, y int, button string) {
+		panelPoint(x, y, button)
+		u.StandardUpdate()
+	}
+	click := func(u *ui.UI, x, y int) {
+		press(u, x, y, "left")
+		press(u, x, y, "up")
+	}
+	if afterAudit() {
+		for i, y := range []int{46, 75, 104, 133} {
+			old := game.Settings
+			click(game.UI, 290, y)
+			if game.Settings != old {
+				panic("Opening a dropdown changed the options")
+			}
+			choiceY := []int{106, 93, 121, 115}[i]
+			press(game.UI, 252, choiceY, "")
+			q.centered(fmt.Sprintf("F%02d", 19+i), game.Draw)
+			click(game.UI, 252, choiceY)
+		}
+		if g := game.Settings; g.Difficulty != data.DifficultyHard || g.Opponents != 1 || g.LandSize != 0 || g.Magic != data.MagicSettingPowerful {
+			panic(fmt.Sprintf("Wrong choices %+v", g))
+		}
+		// Dismiss over OK and press Escape inside a fresh menu.
+		click(game.UI, 268, 47)
+		click(game.UI, 268, 178)
+		if game.State != setup.NewGameStateRunning {
+			panic("Click through to OK")
+		}
+		click(game.UI, 268, 47)
+		game.UI.HandleKeys([]ebiten.Key{ebiten.KeyEscape})
+		if game.State != setup.NewGameStateRunning {
+			panic("Escape cancelled the whole page")
+		}
+		panelPoint(-1, -1, "")
+		// Escape returns focus to Difficulty. Tab through the other fields
+		// and Cancel to check the keyboard focus ring on OK.
+		for range 5 {
+			game.UI.HandleKeys([]ebiten.Key{ebiten.KeyTab})
+		}
+		q.centered("F29", game.Draw)
+		game.UI.HandleKeys([]ebiten.Key{ebiten.KeyEnter})
+		if game.State != setup.NewGameStateOk {
+			panic("Tab order did not reach OK")
+		}
+	}
+	w := setup.MakeNewWizardScreen(q.Cache)
+	q.centered("F02", w.Draw)
+	panelPoint(204, 186, "")
+	w.UI.StandardUpdate()
+	if afterAudit() && w.CurrentWizard != -1 {
+		panic("missing custom wizard target")
+	}
+	q.centered("F16", w.Draw)
+	panelPoint(-1, -1, "")
+	p := q.army(true).Player.(*player.Player)
+	p.Wizard.Name = "Merlin"
+	p.Wizard.Books = []data.WizardBook{{Magic: data.SorceryMagic, Count: 4}, {Magic: data.NatureMagic, Count: 4}}
+	p.Wizard.Retorts = []data.Retort{data.RetortArchmage, data.RetortWarlord}
+	w.CustomWizard = p.Wizard
+	w.UI = w.MakeCustomPictureUI(nil)
+	q.centered("F03", w.Draw)
+	w.UI = w.MakeCustomNameUI(nil, false)
+	q.centered("F04", w.Draw)
+	if afterAudit() {
+		// Keep the default selection and the append caret as separate
+		// states. The earlier build has no HD name selection API.
+		field := any(w.UI).(interface{ NameSelected() bool })
+		if !field.NameSelected() {
+			panic("wizard suggestion is not selected")
+		}
+		panelPoint(205, 88, "left")
+		w.UI.StandardUpdate()
+		panelPoint(205, 88, "up")
+		w.UI.StandardUpdate()
+		if field.NameSelected() || w.CustomWizard.Name != "Merlin" {
+			panic("click should keep the name and collapse the selection")
+		}
+		q.centered("F18", w.Draw)
+		w.UI.UnfocusElement()
+		panelPoint(-1, -1, "")
+	}
+	w.CustomWizard = p.Wizard
+	w.UI = w.MakeCustomWizardBooksUI(nil)
+	q.centered("F05", w.Draw)
+	panelPoint(140, 42, "")
+	w.UI.StandardUpdate()
+	q.centered("F17", w.Draw)
+	if afterAudit() {
+		before := w.CustomWizard
+		press(w.UI, 205, 150, "")
+		q.centered("F28", w.Draw)
+		w.CustomWizard = setup.WizardCustom{Name: "Merlin", Base: data.WizardMerlin}
+		press(w.UI, -1, -1, "")
+		q.centered("F23", w.Draw)
+		press(w.UI, 198, 103, "left")
+		press(w.UI, 233, 103, "")
+		q.centered("F24", w.Draw)
+		if w.CustomWizard.TotalBooks() != 0 {
+			panic("Dragging committed too early")
+		}
+		press(w.UI, 233, 103, "up")
+		if w.CustomWizard.MagicLevel(data.LifeMagic) != 6 {
+			panic("Wrong drag target")
+		}
+		press(w.UI, 269, 151, "")
+		q.centered("F25", w.Draw)
+		click(w.UI, 191, 103)
+		click(w.UI, 269, 151)
+		press(w.UI, -1, -1, "")
+		if w.CustomWizard.MagicLevel(data.NatureMagic) != 11 {
+			panic("Failed clear and refill")
+		}
+		q.centered("F26", w.Draw)
+		click(w.UI, 191, 151)
+		for i, y := range []int{119, 135, 151, 167} {
+			click(w.UI, 198+i*7, y)
+		}
+		press(w.UI, 191, 151, "")
+		if w.CustomWizard.TotalBooks() != 10 {
+			panic("Four-realm selection failed")
+		}
+		q.centered("F27", w.Draw)
+		w.CustomWizard = before
+	}
+	panelPoint(-1, -1, "")
+	w.UI = w.MakeSelectSpellsUI(nil)
+	q.centered("F06", w.Draw)
+	w.UI = w.MakeSelectRaceUI(nil)
+	q.centered("F07", w.Draw)
+	w.UI = w.MakeSelectBannerUI(nil)
+	q.centered("F08", w.Draw)
+	w.CustomWizard = setup.WizardCustom{Name: "Freya", Base: data.WizardFreya, Books: []data.WizardBook{{Magic: data.NatureMagic, Count: 11}}}
+	w.UI = w.MakeSelectSpellsUI(nil)
+	q.centered("F09", w.Draw)
+	pane := &ui.UI{Cache: q.Cache}
+	pane.SetElementsFromArray([]*ui.UIElement{{Layer: 0}})
+	pane.AddElement(mirror.MakeMirrorUI(q.Cache, p, pane, true))
+	pane.Counter += 15
+	q.centered("F10", pane.StandardDraw)
+	if afterAudit() {
+		w := setup.MakeNewWizardScreen(q.Cache)
+		dir, err := os.MkdirTemp("", "wizard-probe")
+		if err != nil {
+			panic(err)
+		}
+		defer os.RemoveAll(dir)
+		any(w).(interface{ UseWizardPresets(string) }).UseWizardPresets(dir)
+		open := func() {
+			w.UI = w.MakeSelectWizardUI()
+			click(w.UI, 264, 185)
+			if w.State.String() != "select preset" {
+				panic("Preset selection missing")
+			}
+			panelPoint(-1, -1, "")
+		}
+		create := func(name string, base data.WizardBase, books []data.WizardBook, retorts ...data.Retort) {
+			w.CustomWizard = setup.WizardCustom{Name: name, Base: base, Books: books, Retorts: retorts}
+			if name == "Merlin" {
+				for _, sp := range []string{"Just Cause", "Heroism"} {
+					w.CustomWizard.StartingSpells.AddSpell(w.Spells.FindByName(sp))
+				}
+			}
+			w.State = setup.NewWizardScreenStateSelectSpells
+			w.UI = w.MakeSelectSpellsUI(nil)
+			for range 5 {
+				if w.State == setup.NewWizardScreenStateSelectRace {
+					break
+				}
+				click(w.UI, 272, 185)
+			}
+			if w.State != setup.NewWizardScreenStateSelectRace || w.UI.GetHighestLayerValue() != 0 {
+				panic("Preset creation failed for " + name)
+			}
+		}
+		open()
+		q.centered("F30", w.Draw)
+		create("Merlin", data.WizardMerlin, []data.WizardBook{
+			{Magic: data.ChaosMagic, Count: 1}, {Magic: data.NatureMagic, Count: 1}, {Magic: data.SorceryMagic, Count: 1}, {Magic: data.LifeMagic, Count: 3},
+		}, data.RetortChanneler, data.RetortWarlord, data.RetortNodeMastery)
+		q.centered("F41", w.Draw)
+		open()
+		q.centered("F31", w.Draw)
+		click(w.UI, 56, 15)
+		q.centered("F32", w.Draw)
+		click(w.UI, 92, 15)
+		q.centered("F33", w.Draw)
+		click(w.UI, 107, 170)
+		q.centered("F34", w.Draw)
+		click(w.UI, 85, 185)
+		for range 10 {
+			press(w.UI, -1, -1, "")
+		}
+		q.centered("F35", w.Draw)
+		click(w.UI, 118, 120)
+		for range 10 {
+			press(w.UI, -1, -1, "")
+		}
+		create("Verdant", data.WizardFreya, []data.WizardBook{{Magic: data.NatureMagic, Count: 11}})
+		create("Elowen", data.WizardAriel, []data.WizardBook{{Magic: data.NatureMagic, Count: 4}, {Magic: data.SorceryMagic, Count: 4}}, data.RetortArchmage, data.RetortWarlord)
+		open()
+		q.centered("F36", w.Draw)
+		click(w.UI, 262, 35)
+		click(w.UI, 56, 15)
+		q.centered("F37", w.Draw)
+		click(w.UI, 92, 15)
+		q.centered("F38", w.Draw)
+		for i, name := range []string{"Aldric", "Ember", "Marigold", "Ilyana", "Quill", "Aster", "Aurelius", "Hesper", "Hawthorn", "Lysandra", "Oriana", "Solstice", "Maître des Brumes", "Nightfall"} {
+			school := []data.MagicType{data.LifeMagic, data.ChaosMagic, data.NatureMagic, data.SorceryMagic, data.DeathMagic}[i%5]
+			create(name, data.WizardBase(i), []data.WizardBook{{Magic: school, Count: 10}}, data.RetortArtificer)
+		}
+		open()
+		q.centered("F39", w.Draw)
+		press(w.UI, 309, 45, "left")
+		press(w.UI, 309, 160, "")
+		press(w.UI, 309, 160, "up")
+		click(w.UI, 156, 163)
+		if w.UI.GetHighestLayerValue() != 0 {
+			panic("Unexpected overlay")
+		}
+		q.centered("F40", w.Draw)
+		click(w.UI, 265, 185)
+		if w.State != setup.NewWizardScreenStateSelectRace || w.CustomWizard.Name != "Merlin" {
+			panic("Wrong wizard after dragging the scrollbar")
+		}
+		create("Elowen", data.WizardAriel, nil, data.RetortAlchemy, data.RetortWarlord, data.RetortChanneler, data.RetortArtificer, data.RetortMyrran, data.RetortFamous)
+		open()
+		q.centered("F42", w.Draw)
+		click(w.UI, 54, 15)
+		q.centered("F43", w.Draw)
+		click(w.UI, 264, 36)
+		click(w.UI, 92, 15)
+		q.centered("F44", w.Draw)
+	}
+}
+func (q *audit) loot() {
+	for i := range 5 {
+		var t Treasure
+		for j := 0; j < 6 && i < 3; j++ {
+			t.Treasures = append(t.Treasures, &TreasureRetort{Retort: data.Retort(i*6 + j)})
+		}
+		if i == 3 {
+			for _, realm := range []data.MagicType{data.NatureMagic, data.LifeMagic, data.ChaosMagic, data.SorceryMagic, data.DeathMagic} {
+				t.Treasures = append(t.Treasures, &TreasureSpellbook{Magic: realm, Count: 1})
+			}
+		}
+		q.centered(fmt.Sprintf("F%02d", 11+i), func(dst *ebiten.Image) { drawTreasure(dst, t, 1) })
+	}
+}

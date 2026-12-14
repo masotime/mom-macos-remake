@@ -1,0 +1,744 @@
+ID	Surface	Before	After	Observed	Source	Change or finding
+U01	City • garrison • Orc Swordsmen	quest/orc	supply/orc		unitview/hd_stats.go, unitview/unit.go, skin/controls.go	Replaced movement, upkeep, rank, trait and combat pips with illustrated symbols and live numeric totals. The same header handles tactical inspection.
+U02	Unit • Large Shield help	quest/shield-help	supply/shield		ui/dialogs.go, skin/controls.go	Shared ability icon and parchment with readable type.
+U03	Unit • Recruit help	quest/rank-help	supply/rank		ui/dialogs.go, skin/controls.go	Reused the rank badge in help. Click returns to the same card.
+W01	Opening • company and city			quest/opening	game/hd_view.go, game/hd_hud.go	Inspected terrain, world badges, toolbar and sidebar at 28 × 20.
+W02	Overworld • mixed army and route			quest/march	game/hd_hud.go	Checked split stack and planned orders.
+C01	City • workers and food			quest/workers	cityview/city-screen.go	Reassigned farmers and confirmed the changing production time.
+C02	City • production and Buy			quest/buy	cityview/hd_build.go, cityview/city-screen.go	Confirmed Granary purchase. Gold fell from 280 to 120.
+C03	City • construction notice	quest/completion	grimoire/notice		cityview/hd_build.go, game/game.go	Replaced enlarged completion scroll with a city-art inset and typed message. Click proceeds to the producing city.
+M01	Magic • distribution	quest/magic	mag/magic		magicview/hd.go, magicview/view.go	Rebuilt the screen, allocation bars and lock targets. Quick taps and drag share the same scaling.
+M02	Magic • lock and adjust	quest/lock	mag/locked		magicview/hd.go, magicview/view.go	Locked share remains fixed when the other shares move.
+M03	Magic • alchemy	quest/alchemy	mag/paid		magicview/hd.go, magicview/view.go	Preview and commit use the same signed integers. Verified reverse trade 120 GP and 125 MP to 70 GP and 150 MP.
+S01	Research • opening choice	quest/research	grimoire/book		spellbook/hd.go, spellbook/spell.go	New codex, measured lines and costs. Chose Bless from row one.
+S02	Casting • Endurance map target			quest/enchant	game/hd_tasks.go	Full-width target mode and Cancel remained present.
+S03	Casting • choose friendly unit	quest/target	council/choose		unitview/hd_choices.go, unitview/ui.go	Replaced turquoise list, unit thumbnails, five stat cells and low-contrast heading. Replayed the target choice.
+B01	Encounter • Fallen Temple	quest/ruins	relic/ruins		ui/dialogs.go, maplib/hd_terrain.go	Shared site artwork with the world and native choices.
+B02	Tactical • opening formations	quest/battle	relic/battle		combat/hd_figure.go, combat/combat-screen.go, macos/art/figure/formation.py	New Blender variants by unit identity, ruin landmark and portraits. All eight directions have idle, movement, attack and defense.
+B03	Tactical • inspect Death Knights	quest/rider-card	relic/foe		combat/unit-view.go, unitview/hd_stats.go	Battle stats retain current damage and movement. Formation view uses the same mounted unit as battle.
+B04	Tactical • ability page two	quest/traits	relic/foe2		unitview/unit.go	Readable pager and badges. Checked return to page one.
+B05	Tactical • Info before cast	quest/combat-info	relic/empty		combat/hd_effects.go, combat/combat-screen.go	Replaced a blank panel with an explicit empty state.
+B06	Tactical • spell book	quest/combat-cast	relic/spell		spellbook/hd.go, spellbook/spell.go	New casting spread, cost and availability. Cast True Light.
+B07	Tactical • Info after cast	quest/active-info	relic/light		combat/hd_effects.go, combat/hd_hud.go	Shows Merlin and the active True Light effect, with the effect also in the combat footer.
+B08	Tactical • clash	quest/clash	relic/clash		combat/hd_figure.go	Checked charges and battle formations during Auto.
+B09	Tactical • defeat	quest/fight	relic/lost		combat/end-screen.go	Replaced low resolution result art and labels. This is a combat result only.
+A00	Info • advisor menu			quest/advisor	game/game.go, ui/dialogs.go	Checked all nine choices.
+A01	Surveyor			quest/surveyor	game/hd_surveyor.go	Inspected mountain yields and city estimates, then returned via Cancel.
+A02	Cartographer • Arcanus	quest/carto	council/place		game/hd_advisors.go	Full-resolution world terrain, fog, city dots, visible stacks, exploration share and hover readout using real map coordinates.
+A03	Cartographer • Myrror	quest/carto-dark	council/myrror		game/hd_advisors.go	Added a labeled plane switch and empty state. Preserved unexplored areas.
+A04	Apprentice	quest/apprentice	council/book		spellbook/hd.go	The same readable codex handles browsing and research selection.
+A05	Historian	quest/history	council/history		game/hd_advisors.go	Plot directly at output resolution. Mark the first data point, label dates and power and size the time axis to actual history.
+A06	Astrologer	quest/astro	council/astro		game/hd_advisors.go	Created numeric comparisons for known wizards on independent army, magic and research scales.
+A07	Chancellor	quest/clerk	council/clerk		game/game.go, ui/hd_dialog.go	Replaced pixel scroll with a leather and parchment message.
+A08	Tax Collector			quest/tax	game/game.go	Tested changes in tax, unrest and net income.
+A09	Grand Vizier			quest/vizier	game/game.go	Declined in order to choose production manually.
+A10	Mirror	quest/mirror	council/pool		mirror/hd.go, skin/skin.go, magicview/hd.go	Replaced portrait, books, old backdrop and labels. Uses actual books, retorts, hero roster and resources. Enemy views omit the private resources.
+P01	Game • slots			quest/saveslot	gamemenu/menu.go	Opened an empty slot in the isolated save directory.
+P02	Game • settings	quest/settings	council/settings		settings/settings.go, settings/hd.go	New background and title, clickable text and boxes, volume bar and buttons. Clicked 31 percent and toggled End of Turn Wait off and on.
+P03	Game • keyboard shortcuts	quest/keys	council/keys		settings/keys.go, settings/hd.go	Rebuilt rows, keycaps, heading, reset and navigation buttons. Back returned to settings.
+S04	Summoning • War Bears	quest/summer	arrival/decision-0007-4		summon/hd.go, skin/scenes.go	New hall, portrait for the summoned unit, runes and animated light.
+S05	Summoning • manifestation	quest/roar	arrival/manifest		summon/hd.go	Checked another phase of the same animated summon.
+W03	Company • War Bears	quest/defense	arrival/home		skin/skin.go, game/hd_hud.go	Dedicated portrait on the map and sidebar.
+U04	Company • War Bears inspection	quest/warbear	arrival/bear		unitview/hd_stats.go, skin/controls.go	Checked the Forester trait, multiple hits and movement.
+S06	Research • laboratory	quest/decision-0010-169	arrival/library		game/hd_discovery.go, game/learn-spell.go	Replaced pixel laboratory and figure with an illuminated library, animated light and a legible spell name.
+S07	Research • learned page	quest/resist	arrival/learned		spellbook/hd.go	Replaced the blue bitmap marker with a typeset result in the book.
+S08	Research • next choice	quest/choice3	arrival/select		spellbook/hd.go	Checked subsequent research choices and prices.
+C04	City • Marketplace complete	quest/decision-0011-177	arrival/decision-0011-29		cityview/hd_build.go, game/game.go	Checked matching building art on a second construction.
+C05	City • growth notice	quest/decision-0012-188	arrival/decision-0012-41		ui/hd_dialog.go, game/game.go	Replaced large pixel scroll and undersized notice.
+H01	Offer • hire Brax	quest/decision-0030-278	namefix/hire		game/hero.go, game/hd_heroes.go	Hero portrait and actual terms. Presentation replay of the offer using the saved hero.
+H02	Offer • name Brax	quest/brax	namefix/prompt		game/hero.go, skin/skin.go	Text entry with a native blinking caret. An early replay showed a missing glyph where the caret belonged. Presentation replay.
+H03	Overworld • Brax joins	quest/brax-joined	braxcheck/joined		game/hd_hud.go, skin/skin.go	Dedicated hero portrait throughout roster and inspection.
+H04	Armies • hero company	quest/armies	braxcheck/armies		armyview/view.go	Checked Brax and the army list.
+H05	Items • vault	quest/vault	braxcheck/vault		game/vault.go, artifact/hd.go	New vault, gear positions, slots, hero details and active controls.
+H06	Items • Brax profile	quest/hero-profile	braxcheck/profile		game/vault.go, unitview/unit.go	Matched portrait and statistics across views.
+H07	Items • Brax abilities	quest/hero-skills	braxcheck/abilities		unitview/unit.go, unitview/ui.go	Trait icons and labels.
+H08	Items • alchemy	quest/vault-alchemy	braxcheck/convert		game/vault.go, magicview/hd.go	Same conversion dialog as Magic.
+H09	Company • Brax information	quest/brax-info	braxcheck/info		unitview/unit.go	Checked current rank, upkeep and hit points.
+H10	Company • Brax traits	quest/brax-abilities	braxcheck/traits		unitview/ui.go	Checked ability details.
+H11	Promotion • Myrmidon	quest/decision-0050-463	rank/level		game/hd_heroes.go, game/game.go	Replaced bright red bitmap panel with portrait and actual bonuses.
+H12	Promotion • Captain	quest/hamlet	hamlet/decision-0090-5		game/hd_heroes.go	Checked later promotion with three stat gains and Constitution.
+C06	Scout • Glendale	quest/outpost	elf/town		cityview/hd_scout.go, cityview/hd_panel.go	Rival settlement and garrison. Recheck is after the fight, with fewer defenders.
+C07	Scout • hover defender	quest/garrison-check	elf/hover		cityview/hd_scout.go, skin/skin.go	Named High Elf portraits, including halberdiers.
+B10	Encounter • Wraiths	quest/glendale	scoutpost/temple		ui/hd_dialog.go, game/hd_treasure.go	Inspected the Wraiths at the Ancient Temple on turn 32. Declined entry.
+B11	Encounter • Basilisk	quest/decision-0040-353	grotto/decision		ui/hd_dialog.go, game/hd_treasure.go	The cave on turn 40 had a Basilisk. Checked the new encounter question before deciding.
+B12	Tactical • Glendale	quest/garrison-defenders	road/defenders		combat/hd_figure.go, combat/hd_meadow.go, macos/art/figure/formation.py	Added the desert battlefield, settlement props and distinct rendered formations.
+B13	Tactical • High Elf Cavalry	quest/elf1	road/mounted		combat/unit-view.go, combat/hd_figure.go	Mounted model and matching inspection.
+B14	Tactical • High Elf Spearmen	quest/elf2	road/spears		combat/unit-view.go, combat/hd_figure.go	Checked formation silhouette.
+B15	Tactical • High Elf Halberdiers	quest/elf3	road/halberd		combat/unit-view.go, combat/hd_figure.go	Checked distinct silhouette in the same company.
+B16	Tactical • Brax	quest/brax-battle	road/brax		combat/unit-view.go, combat/hd_figure.go	Hero portrait and figure.
+B17	Tactical • second spell page	quest/spell2	road/cast		spellbook/hd.go	Checked more than one page. Book order can differ on reload.
+B18	Tactical • select Holy Armor	quest/ba2	road/target		spellbook/hd.go, combat/combat-screen.go	Confirmed spell selection and targeting.
+B19	Tactical • target unit	quest/castarmor	road/armorTarget		combat/combat-screen.go	Checked battlefield targeting.
+B20	Tactical • armor effect	quest/armorglow	road/castGlow		combat/hd_effects.go	Replaced bitmap effect with transient light.
+B21	Tactical • enchanted unit	quest/armorok	road/boosted		combat/hd_effects.go, combat/hd_hud.go	Checked visible status after casting.
+B22	Tactical • approach	quest/bearStep	road/approach		combat/hd_figure.go	Checked movement and spacing.
+B23	Tactical • bears in melee	quest/swipe	road/swipe		combat/hd_figure.go	Checked rendered combat poses.
+B24	Tactical • Glendale result	quest/glade-end	road/aftermath		combat/end-screen.go	Repeated battle. Random rolls can change the result.
+B25	Armies • remaining hits	quest/hp	remnants/hp		unitview/hd_stats.go, unitview/unit.go	Brax had 10 damage and 1 of 11 hits remaining after the retreat. Checked injured state from the roster.
+W04	Armies • survivor	quest/survivor	remnants/survivor		armyview/view.go, armyview/hd.go	Brax survived the retreat on turn 40 and joined the scouting party. Checked his framed portrait in the army roster.
+S09	Earth Lore • map targeting	quest/decision-0049-454	mapcast/earth		game/hd_tasks.go, game/cast.go	Checked the target map before selecting a region.
+S10	Earth Lore • revelation	quest/earth-glow	mapcast/reveal		game/hd_discovery.go, game/cast.go	Replaced enlarged targeting animation with light at the chosen tile.
+S11	Earth Lore • explored terrain			quest/earth-full	game/hd_fog.go, game/hd_minimap.go	Checked the map after revealing fog. Camera differs on reload.
+E01	Event • Donation	quest/decision-0058-502	offer/donation		game/hd_events.go, skin/skin.go	Illustrated event with actual gold amount. Presentation replay.
+E02	Event • Pirates	quest/decision-0077-620	offer/pirates		game/hd_events.go, skin/skin.go	Illustrated loss notice. Presentation replay.
+C08	City • rush price			quest/price	cityview/city-screen.go	Checked cost before purchase.
+C09	City • purchased building			quest/acquired	cityview/city-screen.go	Checked completed production meter.
+C10	City • Alchemists Guild	quest/guildnew	school/alchemist		cityview/hd_build.go	Checked guild artwork and label.
+C11	City • Settlers			quest/colonists	cityview/city-screen.go	Checked recruitment.
+C12	City • change production			quest/change73	cityview/hd_build.go	Revisited the previously pixelated chooser.
+A11	Surveyor • river site			quest/land73	game/hd_surveyor.go	Checked prospective site capacity and bonuses.
+W05	Overworld • settlers en route			quest/journey	game/hd_hud.go	Inspected group and path to the river.
+C13	Outpost • found	quest/found	village/found		game/hd_discovery.go, game/game.go	New settlement presentation. The recheck rolled another town name.
+C14	Outpost • naming	quest/naming	village/name		game/game.go, skin/skin.go	Legible name and text cursor.
+C15	Outpost • inspect	quest/postinspect	village/inspect		cityview/hd.go, cityview/hd_scout.go	Rebuilt status and growth presentation.
+C16	Outpost • becomes a hamlet			quest/decision-0090-719	ui/hd_dialog.go	Checked transition to Liverpool's first production turn.
+C17	Cities • second settlement			quest/twins	citylistview/view.go	Checked second entry.
+C18	Cities • production shortcut			quest/liverpool-change	cityview/hd_build.go	Right click brought up the production choices.
+C19	Cities • Builders Hall			quest/builders	cityview/hd_build.go	Checked building preview.
+C20	Cities • changed queue			quest/twins2	citylistview/view.go	Checked changed selection.
+C21	Cities • open Liverpool			quest/visiting	cityview/city-screen.go	Opened the second settlement.
+C22	City • rush Builders Hall			quest/hall-cost	cityview/city-screen.go	Confirmed 240 gold purchase.
+C23	Cities • return from purchase			quest/returnlist	citylistview/view.go	Checked return path and resources.
+E03	Event • Bad Moon begins	quest/decision-0104-805	parley/moon		game/hd_events.go, skin/skin.go	Rechecked the effect description and artwork by presentation replay.
+E04	Event • Bad Moon ends	quest/decision-0114-917	ledger/expired		game/hd_events.go	End notice uses the same illustration with a separate caption. Presentation replay.
+S12	Awareness • caster	quest/decision-0111-844	oracle/decision-0111-16		game/cast.go, game/hd_discovery.go, skin/portal.go	Replaced bitmap mask and frame with the actual caster in an animated medallion.
+S13	Awareness • transition	quest/sight2	oracle/phase		skin/portal.go	Preserved the timed fade and click advance.
+S14	Awareness • revelation	quest/sight3	oracle/vision		skin/portal.go	Distinct painting for each global enchantment. Checked Awareness directly.
+D01	Diplomacy • Tlaloc greets	quest/openEyes	oracle/first		diplomacy/hd.go, diplomacy/diplomacy.go	Illustrated hall and speaker, animated light and actual visible relation in text.
+D02	Diplomacy • choices	quest/ambassador	oracle/invite		diplomacy/hd.go	Full-row targets in two columns, with hover and inactive states.
+D03	Diplomacy • treaties	quest/treaty	oracle/proposal		diplomacy/diplomacy.go	Disabled two empty third-party treaty handlers in HD and corrected the prompt. Rechecked inactive press in oracle/disabled.
+D04	Diplomacy • offer tribute	quest/giftAsk	oracle/gift		diplomacy/hd.go	Checked gold and spell options.
+D05	Diplomacy • give spell	quest/spellsGift	oracle/giftspells		diplomacy/hd.go	Checked six choices, including back.
+D06	Diplomacy • exchange list	quest/offerSpells	oracle/exchange		diplomacy/hd.go	Choices are randomized by the game.
+D07	Diplomacy • counteroffer	quest/bargain	oracle/bargain		diplomacy/hd.go	Tlaloc offered Dark Rituals during quest and Weakness in this replay.
+D08	Diplomacy • after exchange	quest/darkDeal	oracle/accepted		diplomacy/diplomacy.go	Checked the return path and availability after the exchange.
+D09	Diplomacy • Tauron greets	quest/nextAmbassador	oracle/tauron		diplomacy/hd.go	Checked a second wizard and relation.
+D10	Diplomacy • gratitude	quest/thanks	oracle/thanks		diplomacy/hd.go	Added a progress line before the choices reopen.
+D11	Diplomacy • pact signed	quest/pact	oracle/pact		diplomacy/hd.go	Agreement, year and new treaty in view.
+D12	Diplomacy • contact again	quest/call	parley/return		diplomacy/hd.go	Reopened from Magic after the Wizard Pact. Status persisted.
+M04	Magic • rivals and Awareness	quest/wizards	ledger/magic		magicview/hd.go, magicview/view.go	Replaced dark blue on teal with the spell artwork, light name, caster and cost. Long lists use six rows per page.
+M05	Magic • Tlaloc mirror	quest/enemy-mirror	parley/profile1		mirror/hd.go	Checked known books and no heroes.
+M06	Magic • Tauron mirror	quest/second-mirror	parley/profile2		mirror/hd.go	Checked ten books, Chaos Mastery and Wyn.
+M07	Magic • enchantment help			ledger/help	ui/hd_dialog.go	Right click reads the spell description. Also see quest/awareness-info.
+M08	Magic • stop enchantment			ledger/stop	magicview/view.go	Declined cancellation and kept Awareness in both runs. Also see quest/dispel-ask.
+A12	Cartographer • known cities	quest/knownmap	parley/known		game/hd_advisors.go	Checked remote settlements after Awareness, legend and remaining fog.
+A13	Historian • three wizards	quest/recent	parley/history		game/hd_advisors.go	Verified multiple lines over 110 turns.
+A14	Astrologer • three wizards	quest/rival-astro	parley/power		game/hd_advisors.go	Checked comparative bars and values for the rivals.
+C24	City • Wizards Guild	quest/decision-0120-948	ledger/decision-0120-13		cityview/hd_build.go	Verified the new notice with a tall building.
+C25	City • Magicians			quest/mages	cityview/hd_build.go	Read the unit cost and abilities before selecting Parthenon.
+C26	City • Parthenon	quest/postmace	talisman/parthenon		cityview/hd_build.go	Checked event order after closing the vault.
+I01	Artifact • materialization	quest/decision-0132-1061	talisman/decision-0132-5		game/game.go, game/cast.go, summon/hd.go	Pass the actual item through the summon event. The old scene showed a sword for a mace.
+I02	Artifact • completed item	quest/shiny	talisman/manifest		skin/relics.go, summon/hd.go	Third mace design with the actual item name. Replaced a generic staff seen in forgecheck/decision-0132-5.
+I03	Artifact • first appraisal	quest/carry	talisman/offer		artifact/hd.go, artifact/view.go	Checked the mace and +1 Attack.
+I04	Vault • teleport price			talisman/transfer	game/vault.go	20 mana for a distant hero. Original prompt in quest/teleport.
+I05	Vault • equipped	quest/equipped	talisman/equipped		game/hd_heroes.go, artifact/hd.go	The equipped item keeps its individual appearance. 7 mana remained after the transfer.
+I06	Vault • right click equipped item	quest/inspect-mace	talisman/inspect		artifact/hd.go, unitview/unit.go	Checked the same +1 Mace on Brax.
+I07	Artifact • variable cost	quest/b123	jeweler/cost		spellbook/hd.go	Mark item enchantments with a variable price instead of an instant zero-cost cast.
+I08	Artifact • forge	quest/forge	jeweler/editor		artifact/create-artifact.go, artifact/hd_create.go	Rebuilt type buttons, power choices, cost, preview, name and cast action. Preserved limits and requirements.
+I09	Artifact • design swap	quest/variant	jeweler/variant		skin/relics.go, artifact/hd_create.go	Individual designs share the same image key in all views. Six painted sheets cover 116 choices.
+I10	Artifact • first attack point	quest/one	jeweler/attack		artifact/hd_create.go	Verified selection and price change.
+I11	Artifact • replace existing attack	quest/atk2	jeweler/plus2		artifact/hd_create.go	Verified highlight follows the selected strength.
+I12	Artifact • cumulative defense	quest/both	jeweler/defense		artifact/hd_create.go	Compatible powers stay selected together.
+I13	Artifact • resistance	quest/resistEnchant	jeweler/resist		artifact/hd_create.go	Attack +2, Defense +1 and resistance total 350 mana.
+I14	Artifact • jewelry	quest/curio	jeweler/amulet		artifact/hd_create.go	Checked the longer list of compatible enchantments and icon.
+I15	Artifact • staff	quest/staff	jeweler/staff		artifact/hd_create.go	Checked spell charges action and alternate abilities.
+I16	Artifact • Planar Travel	quest/embed	jeweler/planar		artifact/hd_create.go	Preview follows the chosen magic power.
+I17	Artifact • inscription	quest/inscribe	jeweler/magic		artifact/hd_create.go	Native list for available charge spells.
+I18	Artifact • charge count	quest/charges-popup	jeweler/charges		artifact/hd_create.go	Replaced enlarged dialog and numeric step buttons.
+I19	Artifact • back from charges			jeweler/back	artifact/hd_create.go	Checked return to the correct list.
+I20	Artifact • imbued staff	quest/charged	jeweler/charged		artifact/hd_create.go	Planar Travel and one Holy Armor charge cost 1160 mana.
+I21	Artifact • mace	quest/mace	jeweler/mace		artifact/hd_create.go	Checked the different set of powers.
+I22	Artifact • abort	quest/abortEnchant	jeweler/abort		artifact/create-artifact.go, ui/dialogs.go	Declined the no-powers exit.
+I23	Artifact • final selection	quest/maul	jeweler/selected		artifact/hd_create.go	Third mace model with Attack +1 for 150 mana.
+I24	Artifact • progress	quest/castingMace	jeweler/queued		game/hd_hud.go, player/serialize.go, game/game.go	Checked pending item. Saved games now retain the effective cost. See item reload regression in journal.
+H13	Offer • Shuri	quest/decision-0136-1097	retinue/huntress		game/hero.go, game/hd_heroes.go	Presentation replay. Confirmed the huntress and price.
+H14	Offer • name Shuri	quest/shuri	retinue/prompt		game/hero.go, skin/skin.go	Presentation replay. Kept the offered name.
+H15	Hire • veteran swordsmen	quest/decision-0142-1140	retinue/mercenary		game/mercenaries.go, game/hd_heroes.go	Presentation replay. Native controls, unit card, portraits, rank and 50-gold price.
+H16	Company • Shuri	quest/huntress	retinue/huntress-card		unitview/hd_stats.go	Checked inventory, ranged strength and traits after hiring. Later experience in the recheck.
+H17	Promotion • Commander	quest/blood	bonfire/commander		game/hd_heroes.go	Checked Brax after the casting scene.
+H18	Promotion • Shuri Myrmidon	quest/decision-0156-1249	watch/level		game/hd_heroes.go	Checked live name and female portrait.
+E05	Event • Disjunction	quest/decision-0137-1109	retinue/disjunction		game/hd_events.go, skin/skin.go	Presentation replay. Awareness was lost during the campaign.
+C27	City • Farmers Market	quest/market156	watch/city		cityview/hd_build.go	Verified the completed market and rebalanced workers.
+C28	City • garrison with Shuri	quest/city156	watch/hunter		cityview/hd_panel.go	Checked hero and veteran in Alderkeep.
+S15	Dark Rituals • arrival	quest/ritualScene	bonfire/rites		cityview/enchantment.go, cityview/hd.go	The backdrop, robes and bonfire are separate from the lettering. Replaced all three with HD art.
+S16	Dark Rituals • final frame	quest/ritualEnd	bonfire/late		cityview/enchantment.go, skin/wonders.go	Checked the full brightness and caption after the transition.
+S17	Dark Rituals • persistent effect	quest/witches	bonfire/town		cityview/hd.go, cityview/city-screen.go, cityview/hd_panel.go	Burning coals, figures and rising sparks share a native hit mask. Lightened the blue enchantment name.
+S18	Dark Rituals • help	quest/rithelp	bonfire/help		ui/dialogs.go, skin/wonders.go	Checked the help for the new enchantment row.
+S19	Dark Rituals • cancellation	quest/unmake	bonfire/cancel		cityview/city-screen.go, ui/dialogs.go	Verified cancel prompt and kept the enchantment.
+I25	Vault • carrying the mace	quest/drag	transfer/held		game/vault.go, game/hd_heroes.go	The held item's name and eligible destination are visible before choosing the teleport prompt.
+I26	Forge • wide attribute control			assay/editor	artifact/hd_create.go	Retested the final hit area for single-column groups after widening it.
+I27	Forge • Sword			assay/design0	artifact/hd_create.go, skin/relics.go	Selected the sword tab and advanced the design. Compare assay/tab0.
+I28	Forge • Mace			assay/design1	artifact/hd_create.go, skin/relics.go	Selected the mace tab and advanced the design. Compare assay/tab1.
+I29	Forge • Axe			assay/design2	artifact/hd_create.go, skin/relics.go	Selected the axe tab and advanced the design. Compare assay/tab2.
+I30	Forge • Bow			assay/design3	artifact/hd_create.go, skin/relics.go	Selected the bow tab and advanced the design. Compare assay/tab3.
+I31	Forge • Staff			assay/design4	artifact/hd_create.go, skin/relics.go	Selected the staff tab and advanced the design. Compare assay/tab4.
+I32	Forge • Wand			assay/design5	artifact/hd_create.go, skin/relics.go	Selected the wand tab and advanced the design. Compare assay/tab5.
+I33	Forge • Miscellaneous			assay/design6	artifact/hd_create.go, skin/relics.go	Selected the miscellaneous tab and advanced the design. Compare assay/tab6.
+I34	Forge • Shield			assay/design7	artifact/hd_create.go, skin/relics.go	Selected the shield tab and advanced the design. Compare assay/tab7.
+I35	Forge • Chain			assay/design8	artifact/hd_create.go, skin/relics.go	Selected the chain tab and advanced the design. Compare assay/tab8.
+I36	Forge • Plate			assay/design9	artifact/hd_create.go, skin/relics.go	Selected the plate tab and advanced the design. Compare assay/tab9.
+C29	City • walls built by magic	quest/raising159	castle/raising		cityview/hd.go, cityview/enchantment.go	The front wall uses its own panoramic painting with extended stone bays.
+C30	City • finished wall	quest/wall159	castle/battlements		cityview/hd.go, cityview/enchantment.go	Checked the fully revealed gatehouse with Dark Rituals still active.
+C31	City • permanent curtain wall	quest/stonecity	castle/panorama		cityview/hd.go	Replaced the low-resolution strip from cityscape slot 76. Production uses the independent miniature in slot 114.
+C32	City • wall hover	castle/gate	hearth/walls		cityview/city-screen.go	Kept descenders of the bottom-row caption inside the city clip. Hit testing follows the painted silhouette.
+C33	City • wall help	castle/wall-help	hearth/help		cityview/city-screen.go, ui/dialogs.go	Right clicking the gate now shows the production miniature instead of a generic staff.
+S20	Sprites • summon	quest/decision-0166-1316	flight/arrival		skin/scenes.go, summon/hd.go	Materialization uses a full figure in the summoning chamber.
+S21	Sprites • particles	quest/glitter	flight/full		skin/scenes.go, summon/hd.go	Verified the visible wings through the late phase.
+W06	Map • flyers	quest/flyers	flight/company		skin/unit.go, game/hd_hud.go	The selected flyer and sidebar use the same art.
+U05	Unit • Sprites	quest/fae-detail	flight/card		skin/unit.go, unitview/hd_stats.go	Checked flight, mana upkeep, magical ranged strength and forest movement.
+B26	Encounter • Guardian Spirits	quest/decision-0174-1400	nimbus/temple		game/game.go, ui/hd_dialog.go	Fallen Temple on the other side of the sea. Checked the longer prompt.
+B27	Tactical • flying formation	quest/sky-temple	nimbus/opening		combat/hd_figure.go, combat/hd_effects.go	Individual wings, suspended feet and ground shadows for all four Sprites. Two animated winged lions guard the temple.
+B28	Tactical • Guardian Spirit	quest/spirit174	nimbus/guardian		combat/unit-view.go, skin/controls.go, unitview/hd_stats.go	Checked ten hits plus resistance to all, meld and noncorporeal traits with distinct symbols.
+B29	Tactical • aim	quest/aim174	nimbus/aim		combat/hd_hud.go	Checked the opponent statistics, movement and flight icons with the unit under the pointer.
+B30	Tactical • release	quest/volley	nimbus/flight		combat/hd_volley.go, combat/hd_figure.go	Attack poses follow the start of ranged animation.
+B31	Tactical • magic in flight	quest/volley2	nimbus/volley		combat/hd_volley.go, combat/combat-screen.go	Replaced four enlarged crosses with trails using the actual projectile paths and realm.
+B32	Tactical • approach to target	quest/volley3	nimbus/hit		combat/hd_volley.go	Verified flight close to the target. Contact uses the existing explosion state.
+B33	Tactical • spell categories	quest/spells174	nimbus/spells		spellbook/hd.go	Reviewed Cracks Call and True Light.
+B34	Tactical • Cracks Call help	quest/rifts174	nimbus/rifts		ui/dialogs.go	Read the rule about noncorporeal creatures.
+B35	Tactical • unit spells	quest/vol2-174	nimbus/vol2		spellbook/hd.go	Checked the page turn and both columns.
+B36	Tactical • rejected Holy Weapon	quest/chose174	nimbus/chose		combat/hd_hud.go, combat/combat-screen.go	Show a specific rejection when a visible unit is ineligible. The model excludes fantastic creatures here.
+B37	Tactical • cancel and reopen	quest/book174	nimbus/book174		spellbook/hd.go	The book returned to Unit Spells.
+B38	Tactical • valid Stone Skin	quest/buff174	nimbus/buff174		combat/hd_hud.go	Checked positive prompt and selected the Sprites.
+B39	Tactical • Stone Skin animation	quest/buff-center	nimbus/buff-center		combat/hd_effects.go	Native particles and moving rings track the casting animation.
+B40	Tactical • enchanted unit	quest/check174	nimbus/round		combat/hd_figure.go	A smooth colored foot ring and sparks replace noisy highlights around wing edges.
+B41	Tactical • enchanted inspection	quest/fae-tactics	nimbus/tactics		combat/unit-view.go, unitview/hd_stats.go	Checked active bonus and Stone Skin in the unit panel. Shot count can differ.
+B42	Tactical • second temple defeat	quest/skyfinal	pinions/result		combat/hd_effects.go	Both fights ended in defeat. Automatic movement and damage can vary on recheck.
+C34	Bremen • founding	quest/outpost175	weser/found		game/hd_discovery.go, game/game.go	Verified the outpost display on the western river. Initial population varies on load.
+C35	Bremen • name	quest/naming175	weser/naming		game/game.go, game/hd_heroes.go	The replay suggested Newland. Bremen is the name in the campaign.
+C36	Bremen • hamlet			quest/red179	ui/hd_dialog.go	Reached one thousand inhabitants after the red stars notice.
+C37	Bremen • buying Builders Hall	quest/buyBremen	brick/buyBremen		cityview/city-screen.go, game/hd_art.go	Checked the 240 gold confirmation. The early purchase saved fifty turns. Checked the shared-tile marker in the inset (C94–C96).
+C38	Bremen • buying Granary	quest/buyg180	brick/buyg180		cityview/city-screen.go, game/hd_art.go	Checked shorter prompt at 160 gold. Checked the shared-tile marker in the inset (C94–C96).
+C39	Nottingham • survey			quest/desert2	game/hd_hud.go	Compared four prospective sites and took the western site with 17 maximum population, 39% production and 20% gold bonuses.
+C40	Nottingham • four towns			quest/towns200	citylistview/view.go	Checked sorted rows, selection, minimap and new hamlet.
+C41	Nottingham • shortcut			quest/eastern	cityview/hd_build.go	Set Sawmill by right clicking the fourth town.
+E06	Event • Conjunction of Chaos	quest/decision-0179-1490	red/start		game/hd_events.go, skin/skin.go	Presentation replay with the red triad illustration.
+E07	HUD • conjunction type	quest/western	red/active		game/hd_events.go, game/hd_hud.go	Replaced a red label with a readable realm name and small scene. Good and Bad Moon names also have adequate contrast.
+E08	Event • Chaos wanes	quest/decision-0189-1588	red/setting		game/hd_events.go	Presentation replay. Ending label checked separately.
+E09	Event • Population Boom	quest/decision-0198-1658	boon/boom		game/hd_events.go	Presentation replay from an active event. Kept Robenaar and removed the doubled heading.
+E10	Event • Population Boom ends	quest/decision-0209-1767	winterboom/end		game/hd_events.go	Presentation replay using the same event.
+C42	Production • Pikemen	quest/pikes	order/pikemen		skin/unit.go, skin/roster.go	Replaced the recruitment emblem with an individual helmeted guard. A later recheck also includes Paladins.
+C43	Production • Paladins	quest/knights208	order/knights		skin/roster.go, cityview/hd_build.go	Checked distinct portraits for both high-tier units in the long list and central preview.
+C44	City • garrison with Paladins	quest/palace208	brass/palace		skin/roster.go, cityview/hd_panel.go, game/hd_art.go	Checked face in the garrison and production card. Checked the shared-tile marker in the inset (C94–C96).
+W07	Army • new Paladins	quest/decision-0208-1747	order/world		skin/roster.go, game/hd_hud.go	Checked split selection in the capital.
+U06	Unit • veteran Paladins	quest/paladin	order/paladin		skin/roster.go, unitview/hd_stats.go	Checked maintenance, rank, immunity and armor.
+U07	Unit • Paladins second page	quest/page208	order/page		unitview/unit.go	Checked the final First Strike row and the two page arrows.
+H19	Mercenary • Gnoll Swordsmen	quest/decision-0203-1707	boon/gnoll		game/mercenaries.go, skin/roster.go	Presentation replay using a detached copy of the offered unit and 60 experience points.
+H20	Hero summon • chamber	quest/decision-0211-1785	summoner/hero		game/cast.go, game/game.go, summon/hd.go	Use the randomly chosen hero on arrival. Campaign drew Shalla, reload drew Greyfairer. Both names and portraits follow the draw.
+H21	Hero summon • completed	quest/hero211	summoner/arrival		summon/hd.go	Framed portrait with a moving rim after materialization.
+H22	Hire • Shalla first page	quest/visitor211	traits/offer		ui/ui.go, unitview/unit.go, skin/controls.go	All four first-page traits stay on top with equal-priority controls drawn in insertion order. Presentation replay of the recruited hero.
+H23	Hire • Shalla last page	quest/traits211	traits/last		unitview/unit.go	Might bonus, down and up buttons. Presentation replay.
+H24	Hire • return to first page			traits/back	ui/ui.go, ui/order_test.go	Presentation replay. Verified all four traits again after returning from the last page.
+H25	Hire • hero name	quest/hero-name	traits/name		game/hero.go	Checked name entry and acceptance on a detached replay.
+H26	Company • hero inventory	quest/shalla-card	traits/card		unitview/unit.go	Experience plus three empty slots. Separate check after accepting the replayed offer.
+H27	Company • hero abilities	quest/shalla-traits	traits/traits		unitview/unit.go, skin/controls.go	Distinct symbols for Thrown, Armsmaster, Blademaster and Charmed after accepting the replayed offer.
+H28	Company • last bonus			traits/last-traits	unitview/unit.go	Separate check of third page with Might +1.
+E11	Event • Conjunction of Sorcery	quest/decision-0236-1979	blueMoon/sky		game/hd_events.go, skin/skin.go	Checked the beginning of the event via a presentation replay on the Triad save.
+B43	Encounter • Abandoned Keep	quest/decision-0237-1997	wyrm/decision-0237-4		game/game.go, ui/hd_dialog.go, maplib/hd_terrain.go	Great Wyrm and keep illustration. Chose No.
+B44	Encounter • Shadow Demons	quest/decision-0238-2005	shade/decision-0238-4		game/game.go, ui/hd_dialog.go	Fallen Temple north of Liverpool. Chose Yes.
+B45	Temple • enemy magic volley	quest/trial238	shade/entry		combat/hd_volley.go, combat/hd_figure.go, macos/art/figure/wraiths.py	Four airborne Shadow Demons. Violet bodies with articulated tendrils, moving glows and colored projectiles.
+B46	Temple • starting lines	quest/line238	shade/line		combat/hd_figure.go, macos/art/figure/formation.py, macos/art/figure/wraiths.py	Three mounted allies, four groups of six Skeletons and the Shadow Demons. Replaced all five unit types with 8-facing 12-pose renders.
+B47	Temple • inspect Skeletons	quest/rank238	shade/skeleton		combat/unit-view.go, unitview/hd_stats.go	Checked formation, six figures, resistances, rank, immunities and hover information.
+B48	Temple • inspect Shadow Demons	quest/demon238	shade/demon		combat/unit-view.go, skin/controls.go	Magical attack and flight, Plane Shift, NonCorporeal, Regeneration. New portal symbol.
+B49	Temple • inspect Shuri	quest/archer238	shade/archer		combat/unit-view.go, unitview/hd_stats.go	Ranged damage, arrows, level and inventory. Equipment slots had missing names in the old draw order.
+B50	Temple • inspect Paladins	quest/plate238	shade/plate		combat/unit-view.go, macos/art/figure/formation.py	White mounts and crested armor. Checked experience, Holy Bonus, armor and resistance.
+B51	Temple • inspect Shalla	quest/queen238	shade/queen		combat/unit-view.go, unitview/hd_stats.go	Checked additive stats. Resistance 38 and +31 modifier remain legible when there are too many icons to count.
+B52	Temple • spells before casting	quest/spell238	shade/spell		spellbook/hd.go	Read costs and selected True Light.
+B53	Temple • True Light	quest/aim238	shade/casting		combat/combat-screen.go, combat/hd_hud.go	Checked banner and screen flash during the cast.
+B54	Temple • True Light active	quest/shade238	shade/aim		combat/hd_hud.go	Inspected the active spell symbol and reduced enemy defenses.
+B55	Temple • mounted archery	quest/bow238	shade/bow		macos/art/figure/formation.py, macos/art/figure/spearmen.py, combat/hd_volley.go	The draw hand and string move together before release. Same change on foot archers.
+B56	Temple • after a volley	quest/shot238	shade/shot		combat/hd_hud.go, skin/roster.go	Active portrait switched to Paladins.
+B57	Temple • Paladins advancing	quest/advancePal	shade/riding		combat/hd_figure.go	Cavalry movement, simultaneous path and high resolution tile highlight.
+B58	Temple • combat magic page	quest/third238	stars/third		spellbook/hd.go	Star Fires on the last page. Low skill after first cast.
+B59	Temple • Star Fires targeting	quest/starAim238	stars/starAim		combat/hd_hud.go	Checked target selection against a flying death creature.
+B60	Temple • Star Fires impact	quest/starHit238	stars/starHit		combat/combat-screen.go, combat/hd_spellfx.go	The old low-resolution disc also appeared under the flying target. Draw the new burst at body height and retain the engine's original damage callback.
+B61	Temple • Star Fires on the ground			ground/groundStar	combat/hd_spellfx.go	Separate check from PathEast. Chose a Skeleton group instead of targeting a flying creature.
+B62	Temple • first strike	quest/clash238	stars/clash		combat/hd_figure.go, macos/art/figure/formation.py	Paladins charge. Verified first-strike casualties against the log.
+B63	Temple • Shalla in melee	quest/thrown238	stars/thrown		combat/hd_figure.go, macos/art/figure/formation.py	Raised and levelled spear, lower stance and a moving mount.
+B64	Temple • casualties	quest/pressed238	stars/pressed		combat/hd_figure.go	Fallen figures fade individually. Random damage varies in rechecks.
+B65	Temple • victory	quest/autoFive238	returning/result		combat/end-screen.go, combat/hd_effects.go, game/game.go	The original victory message and an early HD pass omitted Shuri and Shalla. Now lists the fallen and shows the actual player fame change. Same outcome and losses on replay.
+B66	Temple • treasure	quest/relic238	reward/spoils		game/game.go, game/hd_treasure.go, skin/roster.go	Presentation replay with both exact amounts. The main game gained 143 mana and 6 gold.
+B67	Temple • randomized treasure			returning/spoils	game/hd_treasure.go	A real second battle awarded 149 mana and 185 gold. Checked the balances after closure.
+B68	Temple • return to map	quest/prize238	returning/world		game/game.go, game/hd_hud.go	Both checks returned to the map with one surviving Paladin company. Verified cleared site and income.
+H29	Mercenaries • veteran Bowmen	quest/decision-0243-2109	reward/bowmen		game/mercenaries.go, unitview/hd_stats.go	Presentation replay matching troop type, quantity, 60 XP and asking price. Declined because food was low.
+E12	Event • Conjunction of Sorcery ends	quest/decision-0246-2130	blueMoon/over		game/hd_events.go, skin/skin.go	Presentation replay at the end of the blue triad.
+B69	Treasure • empty result			pit/empty	game/hd_treasure.go	Presentation edge case. Empty ruins illustration and a short message. No gold is shown.
+E13	Event • New Mine	quest/decision-0265-2275	pit/found		game/hd_events.go, skin/skin.go	Presentation replay of the Mithril Ore deposit near Liverpool. Checked both resource and location.
+E14	Event • Mana Short	quest/decision-0304-2527	ebbing/short		game/hd_events.go, skin/skin.go	Presentation replay of the power outage. The original green tile became an illustration of the extinguished crystal.
+E15	HUD • Mana Short active	quest/drain	shortage/power		game/hd_events.go	Confirmed the zero-power turn still reports negative mana from upkeep. In the unchanged save the event has a new emblem.
+M09	Magic • power shortage			shortage/magic	magicview/view.go	Checked the three power allocations while power is zero. Cities still contribute base research.
+W08	Raid • unguarded city falls		alarm/decision-0309-4	quest/decision-0310-2598	game/game.go	On turn 309 the original campaign silently lost Bremen at (26, 50). Replaying Pass showed the new report naming the Raiders, site and 167 gold taken. The original image is the next recorded world view.
+A15	Chancellor • city loss		alarm/memorial		game/game.go	Reopened the loss report through Info → Chancellor after dismissing the initial notice.
+U08	Enemy stack • Magicians	quest/threat310	patrol/magicians		unitview/hd_choices.go, unitview/hd_stats.go	Right-clicked the raiders. Shared the spell-target list skin and added current and maximum health for the whole company.
+U09	Enemy stack • wounded Halberdiers	quest/bank310	patrol/halberds		unitview/hd_choices.go, unitview/hd_stats.go	Averaging damage over six figures rounded down to zero. Confirmed the same company now reads 3/6. The compact list still closes when a row is clicked.
+C45	Purchase • Paladins	quest/war311	orders/purchase		cityview/city-screen.go	The confirmation now names the currency, order and town. Same 439 gold in the replay from Guard.
+C46	Production • Paladins	quest/guardians310	orders/city		cityview/hd_panel.go, skin/roster.go	Checked the winged helmet at native size before the purchase. The two captures differ by one turn of production.
+E16	Event • magic returns	quest/decision-0312-2633	ebbing/restore		game/hd_events.go	Presentation replay. Restored power after the Mana Short. Verified the income change in play on turn 312.
+U10	Company • elite Swordsmen		reserves/inspected		unitview/unit.go, unitview/hd_stats.go, unitview/ui.go, combat/unit-view.go	Checked an undamaged six-figure unit. The header shows 12/12 HP and damage 0. Hits per figure is 2. The tactical card shares this header.
+C47	Outpost • northern hills	quest/settle314	ridge/west		game/hd_discovery.go	Founded Hastings on the northern pass. Checked the new outpost view with three residents.
+C48	Outpost • south	quest/river315	dale/low		game/hd_discovery.go	Founded a second settlement at (32, 52). The game reused the name Bremen. A save reload may roll a different name.
+C49	Outpost • accept name	quest/rivername	dale/name		game/game.go	Accepted the suggested name with a click. The updated form explains the available controls.
+S22	City casting • Heavenly Light	quest/radiance321	ray/light		cityview/city-screen.go, cityview/hd_sky.go, cityview/enchantment.go	A pixel strip replaced the entire horizon. Soft shafts of light now fall across the HD valley. Recast the spell in Alderkeep from turn 319.
+S23	Enchantment • Heavenly Light persists	quest/holyTown	seal/town		cityview/hd_sky.go, cityview/hd_panel.go, game/hd_art.go	Confirmed the light in a reopened city, together with the Dark Rituals bonfire and visible labels for both spells. Checked the shared-tile marker in the inset (C94–C96).
+W09	Raid • Hastings lost		golden/decision-0324-18	quest/towns324	game/game.go	Hastings vanished from Cities at turn 324. Replayed from Radiance. Raiders razed the hamlet and took 12 gold in the replay.
+I37	Create Artifact • open	quest/artifact333	quartz/create		artifact/hd_create.go	Checked the stronger spell with expanded options. Fixed font, controls and icon paths are shared with Enchant Item.
+I38	Create Artifact • armor	quest/plate333	quartz/plate		artifact/hd_create.go	Design 1 of 7 with attributes and all spell powers. Confirmed the 300 mana starting price.
+I39	Create Artifact • Defense +2	quest/armored333	quartz/defense		artifact/hd_create.go	Inspected the selected defense line and price change to 400 mana.
+I40	Create Artifact • Invulnerability	quest/enchanted333	quartz/plate2		artifact/hd_create.go	Added the second power. Both versions computed 1,600 mana.
+I41	Create Artifact • order restored		plates/magic	quest/commit333	player/serialize.go, magicview/view.go	Reloaded Armor. The active cast retained the full 1,600 cost and zero spent. See JSON for the pending price.
+E17	Event • Good Moon	quest/decision-0359-3010	waxing/moon		game/hd_events.go, skin/skin.go	Presentation replay. The golden harvest illustration replaces the old gray moon. Power from good temples doubled for this event.
+E18	HUD • Good Moon	quest/bright359	hail/good		game/hd_events.go, game/hd_hud.go	After two building completions, the moon emblem and income are still present in the HUD.
+H30	Mercenaries • Lizardmen Halberdiers	quest/decision-0362-3041	lances/offer		game/mercenaries.go, skin/roster.go, unitview/hd_stats.go	Presentation replay with the same two companies, 20 XP and price of 160 gold. Replaced the small unit, movement and Negate First Strike icons.
+C50	Garrison • hired Lizardmen	quest/hireTown	reptiles/garrison		cityview/hd_panel.go, skin/roster.go, game/hd_art.go	The units arriving at Alderkeep have the same portraits as the offer. Checked the shared-tile marker in the inset (C94–C96).
+U11	Inspection • recruited Halberdiers	quest/reptile362	reptiles/detail		unitview/unit.go, unitview/hd_stats.go, skin/roster.go, game/hd_art.go	Checked the city right-click view. Six figures at two hits each show 12/12, with swimming, rank and trait symbols. Checked the shared-tile marker in the inset (C94–C96).
+B70	Bremen • defending the city	quest/decision-0367-3121	battlements/decision-0367-4		combat/hd_effects.go, combat/hd_meadow.go, cityview/hd.go	Checked settlement roads, cottages, both units, commanders and command bar. The house arrangement is randomized on replay.
+B71	Defense • High Elf Magicians	quest/foe367	battlements/foe		combat/unit-view.go, combat/hd_figure.go, unitview/hd_stats.go	Inspected the hostile casters. Four live models. Checked magic, ranged charge, missile immunity and ability rows.
+B72	Defense • Spearmen	quest/home367	battlements/home		combat/unit-view.go, combat/hd_figure.go	Inspected all eight figures of the new garrison before contact. The inspection reports an eight-hit company and one hit per figure.
+B73	Defense • cast list	quest/book367	battlements/book		spellbook/hd.go	Combat affordability is constrained by skill and range. Checked the new symbols and disabled spell labels.
+B74	Cracks Call • pick target	quest/crack367	battlements/crack		combat/hd_hud.go	Checked targeting instruction, cancel control, hover marker and the two roles.
+B75	Cracks Call • impact	quest/rend367	quake/rend		combat/hd_spellfx.go, combat/combat-screen.go	First pass drew the ground fracture over the figures. Ground impacts now draw before units. Compare battlements/rend to quake/rend.
+B76	Cracks Call • different outcome			quake/final	combat/hd_effects.go	The spell defeated the Magicians in this separate defense. In the continuous campaign it failed twice. The recheck did not replace that outcome.
+B77	Defense • magic volley	quest/reply367	volley/shot		combat/hd_volley.go	Checked the high-resolution enemy spell trails as they crossed the field.
+B78	Defense • wounded infantry	quest/injuries367	volley/injuries		unitview/hd_stats.go, combat/unit-view.go	Both battles show five damage to the unit of eight. Verified the three survivors, numeric 3/8 and per-figure stat.
+B79	Defense • defeat with damage	quest/lower367	volley/last		combat/hd_effects.go, combat/end-screen.go	Checked the casualties and building losses in the branch where the Spearmen fell. House losses can differ on replay.
+W10	Bremen • defended city razed		volley/aftermath	quest/ashes368	game/game.go	Checked a second kind of defeat. The combat result is followed by a single city-loss report and a separate original disband order.
+E19	Event • Good Moon ends	quest/recovery367	volley/moon		game/hd_events.go	The battle did not swallow the end of the moon. Checked the event between the razing report and the shortage.
+W11	Food shortage • Swordsmen	quest/regroup368	volley/hunger		ui/hd_dialog.go, game/game.go	Losing the food-producing city disbanded the Swordsmen. Compared an actual replay of the warning.
+C51	Farming • recover from shortage	quest/grain368	yielding/grain		cityview/hd.go, cityview/hd_panel.go, cityview/city-screen.go	Reassigned workers in Alderkeep and ordered Magicians. Food changed from zero to six surplus. Checked the Dark Rituals figures and small filtered resources.
+I42	Create Artifact • arrival	quest/armor374	plating/decision-0374-5		summon/hd.go, game/game.go, skin/relics.go	The previous generic sword is now the exact Plate of Invulnerability from the order. Confirmed at 963 mana remaining.
+I43	Vault • armor appraisal	quest/vault374	plating/vault		artifact/hd.go, game/hd_heroes.go	Plate with Defense +2 and Invulnerability. Inspected the separate item card over the vault.
+I44	Vault • held plate	quest/held374	plating/held		game/hd_heroes.go	Checked the armor-compatible destination and eligible storage slots.
+I45	Vault • transfer fee	quest/brax374	plating/brax		ui/dialogs.go, game/vault.go	Brax was away from the fortress. Confirmed the 20 mana transfer in both versions.
+I46	Vault • equipped armor	quest/worn374	plating/worn		game/hd_heroes.go	Mana went from 963 to 943, the item moved into Brax’s armor slot and highlighting cleared.
+I47	Vault • inspect equipped plate	quest/showPlate374	plating/showPlate		artifact/hd.go, game/vault.go	Right-click reopened the equipped plate with both powers intact.
+B80	Fallen Temple • returning after 376 turns	quest/decision-0378-3250	rosary/decision-0378-4		game/hd_treasure.go, game/game.go	Rechecked the encounter prompt on return to the first expedition site.
+B81	Temple • five companies	quest/fight378	rosary/fight		combat/hd_figure.go, combat/hd_effects.go	Switch to the new landmark, formation art and battlefield controls.
+B82	Formation • original spacing			crest/move	combat/hd_figure.go	Comparison at 100% on the actual battle. Large companies ran into nearby ranks.
+B83	Formation • intermediate spacing			file/move	combat/hd_figure.go	At 75% the rear ranks still overlapped a neighboring formation.
+B84	Formation • final spacing	quest/move378	rosary/move		combat/hd_figure.go	Companies of four or more use 63%, two or three use 80%. A single figure and unit inspection retain full size. Casualties do not enlarge survivors.
+B85	Lizardmen • Halberdiers	quest/guard378	rosary/guard		combat/hd_figure.go, macos/art/figure/formation.py	Baked a separate crested figure with 8 headings and 12 poses. Preserved Negate First Strike and Large Shield where applicable.
+B86	Combat spells • choosing the caster	quest/casters378	rosary/casters		combat/hd_hud.go, combat/combat-screen.go	Merlin or the selected Magicians can cast. Checked the choice and cancel targets.
+B87	Combat spells • Prayer	quest/strategy378	rosary/strategy		spellbook/hd.go, skin/controls.go, skin/charms.png	Added a set of 16 illustrations for spells including Prayer and Cracks Call.
+B88	Prayer • cast announcement	quest/pray378	rosary/pray		combat/combat-screen.go, combat/hd_effects.go, skin/controls.go	Replaced the small banner and checked the effect during the light flash.
+B89	Prayer • active effect	quest/buffed378	rosary/buffed		combat/hd_hud.go	Matched the HUD icon to the book.
+B90	Prayer • Info	quest/info378	rosary/info		combat/hd_effects.go	Info used to appear empty. Now shows the caster, spell and corresponding picture.
+B91	Temple • Magicians shoot	quest/gale378	rosary/gale		combat/hd_volley.go	Checked ranged fire and resulting damage in the crowded fight.
+B92	Temple • Paladins move	quest/charge378	rosary/charge		combat/hd_figure.go	Checked the mounted unit advancing in formation.
+B93	Temple • Lizardmen move	quest/advance378	rosary/advance		combat/hd_figure.go	Checked the new crests while marching behind the Paladins.
+B94	Temple • insufficient skill	quest/wizard378	rosary/wizard		spellbook/hd.go	Merlin had 12 skill left. The combat book marked the other spells as unavailable.
+B95	Magicians • Fireball targeting	quest/magic378	rosary/magic		combat/hd_hud.go	Used the unit’s charge after Merlin ran short of skill. The enemy prompt includes a cancel control.
+B96	Magicians • Fireball in flight	quest/flare378	rosary/flare		combat/hd_spellfx.go	Checked the orange tail and bright core at native resolution as they travelled toward the Ghouls.
+B97	Temple • casualty report	quest/casualties378	nightfall/report		combat/hd_effects.go, game/game.go	Used the actual change in fame. A first recheck showed four of five losses because one unit was restored as undead. Counted transfers among casualties.
+B98	Temple • missing casualty			rosary/battle	combat/hd_effects.go	Intermediate recheck. The play log recorded two Halberdiers killed but only one appeared on the report. See B97 and B99 for the fix.
+B99	Temple • the dead rise	rosary/remains	nightfall/raised		game/hd_undead.go, game/game.go	An invisible layer-zero notice blocked play. Gave it a modal layer, portraits of the actual companies, names, a rising animation, particles and an exit cue.
+B100	Temple • resurrection dismissed			nightfall/dispelled	game/hd_undead.go	The next click closed the notice and restored the HUD.
+B101	Nottingham • raid by Magicians	quest/decision-0379-3315	chapel/decision-0379-8		combat/hd_figure.go, combat/hd_effects.go	Checked the battlefield houses, defending Paladins and attacking Magicians.
+B102	Nottingham • inspecting raiders	quest/visitors379	chapel/visitors		combat/unit-view.go, unitview/hd_stats.go	Inspected the Magicians and their one Fireball charge.
+B103	Nottingham • raid repelled	quest/quaking379	chapel/impact		combat/hd_effects.go	The spell worked in the campaign. The recheck needed a charge to finish the fight.
+C52	Nottingham • Cathedral complete	quest/decision-0381-3329	chapel/decision-0381-23		game/game.go, cityview/hd_build.go	Matched the Cathedral illustration to the construction notification.
+C53	Nottingham • Miners Guild chosen			quest/options381	cityview/hd_build.go	Checked the seven buildings and five troop choices. Began the Miners Guild after the Cathedral.
+B104	Nottingham • two more attacks	quest/order382	squire/report		combat/hd_effects.go, combat/hd_hud.go	Won the defenses on turns 382 and 385. In the turn 382 replay Cracks Call left survivors. Used Auto to finish the engagement and verify the victory report.
+E20	Piracy • second loss	quest/decision-0405-3487	offer/pirates		game/hd_events.go	The campaign lost 889 gold. The illustrated example is a presentation replay with a different sum, also referenced by E02.
+H31	Summon Champion • Deth Stryke	quest/hero406	swordlord/deth		summon/hd.go, game/game.go	Presentation replay from the Stryke save. Fixed the generic Hero label and the figure rising from the original floor.
+H32	Champion • abilities in the offer	quest/offer406	swordlord/offer		game/hero.go, unitview/unit.go	The original display had an empty ability area. Deth’s saved offer now shows his four traits in the presentation replay.
+H33	Champion • default name	quest/name406	swordlord/name		game/hero.go	Presentation replay. Confirmed spelling, caret and click to accept.
+H34	Champion • equipment	quest/deth406	swordlord/card		unitview/unit.go	Named melee, armor and jewelry slots in the sidebar inspection after accepting the name.
+H35	Champion • traits	quest/traits406	swordlord/traits		skin/controls.go, unitview/unit.go	Rechecked Armsmaster, Blademaster, Constitution and Leadership on the next page.
+H36	Summon Champion • independent draw			highcourt/decision-0406-5	summon/hd.go	A reload produced Sir Harold. Compared his arrival to H37.
+H37	Champion • Sir Harold			highcourt/offer	game/hero.go	The knight portrait on this recruitment card agrees with H36. Identity differs from the continuous run.
+B105	Nottingham • wounded Elves	quest/decision-0406-3517	surge/decision-0406-4		combat/hd_figure.go	An Elven formation returned with fewer figures. Checked their spacing and team colors.
+B106	Nottingham • Elven Halberdiers	quest/foe406	surge/foe		combat/unit-view.go, combat/hd_figure.go	Checked the surviving figures, health and traits. Different model from the Lizardmen in B85.
+B107	Nottingham • fourth raid	quest/stand406	surge/stand		combat/hd_effects.go	Paladins defended the city using Auto in both runs.
+B108	Nottingham • second wave in the same turn	quest/foeTwo406	surge/foeTwo		combat/hd_figure.go, combat/unit-view.go	A fresh Halberdier group followed the wounded company. Same models, more figures. Both waves repelled.
+H38	Hero • Gunther’s offer	quest/decision-0411-3546	banks/hire		game/hero.go, skin/controls.go	Presentation replay from Reclaimed with his own face, Might and Thrown at 100 gold.
+S24	Altar of Battle • target	quest/decision-0413-3561	surge/decision-0413-42		game/hd_tasks.go	Selected Nottingham at the center of the map.
+S25	Altar of Battle • dedication	quest/temple413	surge/temple		cityview/hd.go, cityview/hd_panel.go, skin/wonders.go	Checked the altar, title and caption while the city scene filled the frame.
+S26	Dark Rituals • second enchantment	quest/night413	surge/night		cityview/hd.go, cityview/hd_panel.go	Verified the fire and altar together. Plot arrangement varies between visits.
+C54	Capital • two enchantments	quest/keep413	surge/keep		cityview/hd_panel.go, cityview/hd_sky.go	Checked 25,000 residents, two enchantments and the garrison after reopening Alderkeep.
+C55	Capital • river and paths	surge/keep	banks/keep		cityview/hd_paths.go	Removed the regular dotted reflections and gritty stepping on the roads. Interpolate fixed noise to keep the edge of each bank still.
+C56	River • second phase		banks/current		cityview/hd_paths.go	A second frame 24 ticks later shows the water moving without moving the bank or the buildings.
+H39	Mercenaries • Nomad Rangers	quest/decision-0463-3820	steppe/offer		game/mercenaries.go, skin/roster.go	Presentation replay of one company of veteran Rangers at 300 gold. Matched the 60 XP and Pathfinding trait.
+H40	Nomad Rangers • hired	quest/nomad463	steppe/nomad		unitview/hd_stats.go, skin/roster.go	The garrison used a tiny company sprite. Checked the illustrated portrait, movement and resource totals in the saved city.
+S27	Nature Awareness • cast	quest/decision-0474-3891	horizon/caster		game/hd_discovery.go, game/cast.go	HD portal carries the wizard portrait. Kept both timed phases.
+S28	Nature Awareness • revelation	quest/vision474	horizon/vision		game/hd_discovery.go, skin/portal.go	The second phase uses the enchantment’s own artwork.
+S29	Nature Awareness • dimming	omniscient/vision	horizon/vision		game/hd_view.go, game/hd_sample.go, game/cast.go	Removed bright rails on the left and right by drawing the complete cinematic on the native viewport.
+A16	Astrologer • three active rivals and allies	quest/stars474	omniscient/stars		game/hd_advisors.go	Three wizards now have labeled comparisons with numeric values in all three groups.
+A17	Historian • 39 years	quest/history474	omniscient/history		game/hd_advisors.go	Rechecked longer histories, end values, dates and the moving graph scale.
+A18	Cartographer • full Arcanus	quest/atlas474	omniscient/atlas		game/hd_advisors.go, game/hd_minimap.go	The whole plane became visible after Nature Awareness. Checked city dots, troop rings and exploration percentage.
+A19	Cartographer • restored Myrror	omniscient/myrAtlas	horizon/atlas		game/serialize.go, maplib/serialize.go, game/hd_advisors.go	Both rechecks load the same save. The purple seas now persist in the atlas as well.
+W12	Arcanus • whole world revealed			quest/reveal474	game/hd_fog.go, game/hd_minimap.go	Nature Awareness lifted all remaining mist and filled the minimap.
+W13	Myrror • continuous session			quest/myrror474	maplib/hd_terrain.go	Purple sea and gray terrain served as a reference when checking a subsequent reload.
+W14	Myrror • world and minimap after loading	omniscient/myrror	horizon/plane		maplib/serialize.go, game/serialize.go	The outer save already identifies each plane. Restoring it when reconstructing the map fixed the mistaken Arcanus palette, including the minimap.
+I48	Merchant • Staff Of Confusion	quest/decision-0478-3954	bazaar/offer		game/merchant.go, game/hd_merchant.go, artifact/hd.go, skin/caravaneer.png	Replaced the bitmap shop, portrait, red buttons and condensed text. Presentation replay with four powers and the 3,500 gold price. Treasury reflects its own save.
+I49	Merchant • Mail of Arcanus	horizon/mail	bazaar/mail		game/hd_merchant.go, artifact/hd.go	A reload prompted a different offer. Checked it against a presentation replay at the same price. The button previously labeled Reject now reads Decline.
+H41	Hero • Tumu	quest/decision-0485-4009	cloaks/tumu		game/hero.go, unitview/hd_stats.go	Presentation replay of the assassin at 150 gold. Checked Poison Touch and Super Blademaster.
+E21	Event • boom in a foreign capital	quest/decision-0486-4020	cloaks/boom		game/hd_events.go	Replayed the active event using its actual city and message.
+E22	Event • end of foreign boom	quest/decision-0494-4093	cloaks/end		game/hd_events.go	Presentation replay of the end banner at Braunschweig.
+E23	Event • Conjunction of Nature		horizon/decision-0474-5		game/hd_events.go	An extra event on the recheck before Nature Awareness. Inspected the green stars and message.
+I50	Merchant • Wand of Arcanus	quest/decision-0497-4124	merchandise/offer		game/hd_merchant.go, artifact/hd.go	Invoked the game’s merchant dialog from a separate save, clicked Buy and followed the real vault callback. Price 750 in both cases.
+I51	Merchant • received wand	quest/wand497	merchandise/received		game/vault.go, artifact/hd.go	The campaign treasury fell from 6,523 to 5,773. It fell from 5,764 to 5,014 on the isolated shop check.
+I52	Merchant • store in vault	quest/stored497	merchandise/storage		game/hd_heroes.go, game/vault.go	Placed the wand in the first storage slot. The item no longer follows the pointer.
+I53	Merchant • reopened wand	quest/reopen497	merchandise/checked		artifact/hd.go, game/vault.go	Attack, To Hit and Water Walking survived the transaction and storage.
+I54	Merchant • Sword of Medusa	quest/decision-0507-4219	armorer/medusa		game/hd_merchant.go, artifact/hd.go	Tested a 750 gold purchase through the full merchant callback in a separate presentation replay. The recheck began with the Wand save.
+I55	Vault • equip the sword	quest/gear507	armorer/equipped		game/hd_heroes.go, game/vault.go	Deth Stryke took the item in his first slot at the fortress.
+I56	Vault • verify the sword	quest/power507	armorer/detail		artifact/hd.go	Right-click confirmed Attack, Defense, Stoning and Flaming.
+I57	Merchant • Bloodmail	quest/decision-0508-4233	armorer/blood		game/hd_merchant.go	The next offer was 1,300 gold. The recheck proceeded from the previous transaction, including the prior treasury deduction.
+I58	Vault • armor with four powers	quest/blood508	armorer/inspect		artifact/hd.go, game/hd_heroes.go	Stored the armor on Deth, then checked Defense, Movement, Resistance and Elemental Armor.
+E24	Event • return of the red stars	quest/decision-0528-4423	red/start		game/hd_events.go	Same type as E06. Matched to the presentation replay of that conjunction.
+E25	Event • second Chaos ending	quest/decision-0535-4489	red/setting		game/hd_events.go	Same type as E08, checked against the end version of the presentation replay.
+H42	Promotion • Tumu becomes Captain	quest/rank-0545-4580	harvest/tumu		game/hero.go, game/hd_heroes.go	Repeated promotion popup. The presentation replay shows his subsequent Commander rank.
+S30	Research • Life Force completed	quest/learned-0556-4686	force/learned		spellbook/hd.go	Learned Life Force on turn 556. The preceding laboratory is S44. Chose Earth Gate.
+E26	Earthquake • Glendale	quest/decision-0575-4891	orbit/quake		game/events.go, game/hd_events.go	Fixed the no-casualty, no-building-loss sentence and checked the illustrated event via presentation replay.
+S31	Laboratory • Earth Gate	quest/lab-0591-5039	academy/decision-0591-10		game/hd_discovery.go	Matched the new laboratory to the last ordinary discovery before Mastery. Verified spell name and dismissal.
+S32	Book • Earth Gate learned	quest/learned-0591-5039	academy/learned		spellbook/hd.go	The book turns to the newly studied city spell with proper margins and a status line.
+S33	Book • final research choice	quest/decision-0591-5042	academy/study		spellbook/hd.go	Spell of Mastery is the only remaining choice. Tested picking it on an otherwise empty spread.
+E27	Good Moon • start	quest/decision-0597-5099	waxing/moon		game/hd_events.go	Reused the presentation replay to check the gold moon illustration and effect.
+E28	Good Moon • end	quest/decision-0604-5160	volley/moon		game/hd_events.go	End message retains the corresponding painted scene. Presentation replay.
+H43	Promotion • Tumu becomes Commander	quest/rank-0605-5172	harvest/tumu		game/hero.go, game/hd_heroes.go	Presentation replay from the next checkpoint after all four heroes advanced. Super Blademaster is shown.
+H44	Promotion • Deth Stryke becomes Champion	quest/rank-0606-5182	harvest/deth		game/hero.go, game/hd_heroes.go	Six abilities laid out in two columns in the presentation replay.
+H45	Promotion • Gunther becomes Champion	quest/rank-0611-5231	harvest/gunther		game/hero.go, game/hd_heroes.go	Compared the short ability list in a presentation replay.
+I59	Merchant • Sword of Pendulum	quest/offer-0613-5253	curios/pendulum		game/hd_merchant.go, artifact/hd.go, skin/controls.go	Replayed the actual 3,700 gold offer in isolation. Four powers got four separate icons. Declined in the campaign.
+I60	Merchant • power symbols	buccaneer/pendulum	curios/pendulum		skin/controls.go, skin/powers.png	Compared successive presentation replays. The generic staff became a bolt, fangs, a draining crystal and a specter.
+I61	Vault • bought in a replay			scabbard/item	game/vault.go, artifact/hd.go	In a separate presentation replay only, bought the sword. Verified the same four properties at delivery.
+I62	Vault • store and reopen the sword			scabbard/reopened	game/vault.go, artifact/hd.go	After storage next to the wand all properties survive. Separate shop replay.
+H46	Promotion • Brax advances	quest/rank-0630-5425	harvest/brax		game/hero.go, game/hd_heroes.go	Presentation replay matched his Super Hero rank and Constitution bonus.
+I63	Merchant • Silvermail	quest/offer-0653-5669	curios/silvermail		artifact/hd.go, skin/controls.go	Presentation replay. Signed bonuses now resolve Defense, Movement and Resistance, with a winged shield for Guardian Wind. Removed the redundant spell echo.
+E29	New minerals • Nottingham	quest/decision-0681-5967	harvest/mine		game/hd_events.go, skin/scenes.go	Gold near Nottingham. Presentation replay from the same empire.
+I64	Merchant • Helm of the Tides	quest/offer-0683-5989	curios/tides		artifact/hd.go, skin/controls.go, skin/passage.png	Presentation replay. Verified the crown and four abilities, including a silver foot for Water Walking.
+H47	Promotions • later ranks	quest/rank-0685-6009	harvest/tumu		game/hero.go, game/hd_heroes.go	Same notification as H43, shown at Champion in the campaign. Referred to the earlier Commander presentation replay.
+H48	Promotions • Deth Stryke	quest/rank-0706-6239	harvest/deth		game/hero.go, game/hd_heroes.go	Same six-ability panel at Lord. Matched the earlier Champion presentation replay.
+E30	Diplomatic marriage • Denislin	quest/decision-0708-6261	marriage/welcome		game/hd_events.go	Neutral coastal city joined. Verified its name in the illustrated event via presentation replay from the new holdings.
+C57	Denislin • acquired settlement			quest/list708	citylistview/hd.go	Confirmed the fourth city, income and initial Housing project after the marriage.
+C58	Denislin • inspect from the list			quest/choose708	citylistview/hd.go	Hover located the coastal town on the map before opening it.
+C59	Denislin • coastal village			quest/denis708	cityview/hd_panel.go, cityview/hd.go	Reviewed the village, homes, catchment map and population at the time of the event.
+C60	Shipwrights Guild • build			quest/ship708	cityview/hd_build.go	Selected the guild and checked the Trireme unlock.
+C61	Shipwrights Guild • buy	quest/pay708	marriage/pay		cityview/city-screen.go	Paid 400 gold and returned to the city list.
+C62	Shipwrights Guild • finished	quest/decision-0709-6283	marriage/decision-0709-21		cityview/hd_build.go, game/game.go	Replaced the herald scroll with the completed building and city name.
+C63	Denislin • dockside building			quest/harbor709	cityview/hd.go, cityview/city-screen.go	Checked the shoreline placement after reopening the town.
+C64	Production • Trireme	quest/trireme709	marriage/trireme		cityview/hd_build.go, skin/roster.go	The crossed flags were a placeholder. Replaced them with the actual ship miniature and portrait.
+C65	Trireme • Transport help	quest/transport709	ferries/carry715		cityview/hd_build_unit.go, unitview/hd_help.go, ui/dialogs.go	Shared the boarding instructions and cargo emblem. The second frame uses the Galley, which has the same ability.
+C66	Trireme • rush	quest/buy709	marriage/buy		cityview/city-screen.go	Paid 240 gold and verified the changed order.
+C67	Trireme • unit ready	quest/decision-0710-6306	marriage/decision-0710-44		skin/roster.go, game/hd_hud.go	Inspected the ship selected after completion.
+U12	Inspection • Trireme	quest/shipcard710	voyage/card		unitview/hd_stats.go, unitview/ui.go, unitview/unit.go, skin/controls.go	Replaced the map flags, movement and stat icons. Ship movement now says Sail and has a sailing ship symbol.
+U13	Ship • Transport icon	quest/cargo710	voyage/cargo		unitview/hd_help.go, unitview/unit.go, ui/dialogs.go	The original icon did nothing. Added a missing topic, a picture slot and the same help in production. U15 shows the final wording.
+U14	Ship • Transport text	quest/hold710	voyage/hold		unitview/unit.go, ui/dialogs.go	Right-click on the label also opens the same help. Confirmed returning to the same ship.
+U15	Ship • final help text	marriage/hold	ferries/hold		unitview/hd_help.go	Corrected the intermediate text to explain boarding with the last move and selecting the passengers on landing.
+U16	Ship • existing rank help			voyage/rank	ui/dialogs.go	Verified Recruit art still has the right placement after the change to topics without original pictures.
+W15	Ship • leaving Denislin	quest/order710	wake/order		game/hd_hud.go, unitview/hd_stats.go	The active ship shows Sail and remaining movement. The shared movement helper also covers swimming, flight and tactical inspection.
+W16	Ship • at sea	quest/sea710	wake/sea		skin/roster.go, game/hd_view.go	Verified the correct ship face next to the coast, at rest on its second tile.
+C68	Denislin • purchase a guard	quest/buy710	wake/buy		cityview/city-screen.go	Spearmen for 40 gold. Checked the city list again immediately after purchase.
+C69	Cities • prepaid production	quest/ready710	wake/ready		citylistview/hd.go	Removed the zero-turn estimate when a purchased item will be delivered next turn. Housing and Trade Goods keep a dash.
+H49	Promotion • Gunther reaches Lord	quest/rank-0711-6337	wake/decision-0711-32		game/hero.go, game/hd_heroes.go	Verified rank and Might bonus again in the natural save replay.
+W17	Ship • Wait and board	quest/cross711	ferries/cross		game/hd_hud.go	Used Wait, then walked a new garrison unit onto the ship. Sidebar shows how many are aboard.
+W18	Ship • passenger label			ferries/aboard	game/hd_hud.go	Hover identifies an inactive passenger on a selected ship.
+W19	Ship • boarding with last move	quest/carried711	ferries/carried		player/stack.go, player/transport_test.go	Before, the ship was stuck at 58,60 with one move and a pending route. Replayed from Ferry. Both units arrived at 57,59 that turn, spending the last ship move.
+W20	Ship • select passengers			quest/solo712	player/stack.go	Selected the Spearmen alone by toggling their tile again when both were selected.
+W21	Ship • go ashore			ferries/ashore	player/stack.go, game/game.go	Repeated the landing. Spearmen on 56,58 and ship at 57,59. Verified the same destination in quest/ashore712.
+C70	Denislin • Builders Hall	quest/decision-0713-6386	ferries/decision-0713-48		cityview/hd_build.go	Bought after a few units of work had accrued. Delivery verified at the coast.
+C71	Denislin • Sawmill	quest/decision-0714-6407	ferries/decision-0714-69		cityview/hd_build.go	Checked notice, building and new Ship Yard choice.
+C72	Denislin • Ship Yard			quest/yard714	cityview/hd_build.go	Reviewed its unlocks. Right-click initially returned instructions unrelated to the chosen building. See C76.
+C73	Denislin • Ship Yard completed	quest/decision-0715-6428	ferries/decision-0715-91		cityview/hd_build.go, cityview/hd.go	Checked the new waterfront building and Galley unlock.
+C74	Production • Galley	quest/galley715	ferries/galley715		cityview/hd_build.go, skin/roster.go	Second distinct ship portrait and sailing stats. Inspected this option without buying.
+C75	Production • right-click Galley	quest/topic715	ports/topic		cityview/hd_build.go, ui/dialogs.go	Row help now shows this ship, actual discounted production cost, city, prerequisites and boarding instructions. The Smithy remains selected.
+C76	Production • right-click building	quest/info714	ports/smith		cityview/hd_build.go	Replaced generic Building Options with the actual building, description, production cost and upkeep. Rechecked with Smithy selected.
+C77	Production • general instructions			ports/instructions	cityview/hd_build.go	General help moved to the column headings. Checked the Units heading.
+C78	Production • closing row help			ports/unchanged	cityview/hd_build.go	The same Smithy and build time remained after inspecting the Galley, Smithy and Units heading.
+C79	Denislin • Smithy	quest/decision-0716-6452	ferries/decision-0716-116		cityview/hd_build.go	Checked the coastal workshop.
+C80	Denislin • Marketplace	quest/decision-0717-6472	ferries/decision-0717-136		cityview/hd_build.go	Checked the second Marketplace notification.
+C81	Denislin • Library	quest/decision-0718-6493	ferries/decision-0718-157		cityview/hd_build.go	Checked the completed library and Sages Guild prerequisite.
+C82	Growth • number of inhabitants	quest/notice-0719-6514	populace/decision-0719-18		cityview/city-screen.go, game/game.go	The old message said 7 inhabitants. The growth notice now uses the city screen’s full 7,080.
+C83	Cities • population column	quest/list710	populace/list		citylistview/hd.go, cityview/city-screen.go	Widened the population column and displayed full resident counts. The later frame matches C82. The actual turn changed.
+C84	Denislin • Sages Guild	quest/decision-0719-6516	populace/school		cityview/hd_build.go	Closed a growth notice, then saw the completion notice without overlap.
+C85	Denislin • change plans	quest/cancel719	revisit/cancel719		cityview/city-screen.go, game/hd_art.go, game/game.go	Cancelled the Alchemists Guild purchase on turn 719. The project persisted. The local view shows the new ship portrait and Patrol order. Changed to University.
+C86	Denislin • University	quest/decision-0720-6543	ferries/decision-0720-211		cityview/hd_build.go	Bought for 1,200 gold. Returned to Trade Goods.
+M10	Alchemy • gold to mana	quest/convert720	ferries/balance720		magicview/hd.go, magicview/view.go	The two sliders have different ranges. Verified the preview independently on each. Campaign converted 14,784 gold to 7,392 mana. Patched check converted 14,752 to 7,376.
+M11	Magic • return from alchemy	quest/purse720	ferries/purse720		magicview/hd.go	Confirmed totals of 1,775 gold and 8,776 mana in the campaign, 1,807 and 8,760 in the check.
+H50	Offer • B’Shan the Dervish	quest/decision-0722-6595	noble/offer		game/hero.go, skin/controls.go	Presentation replay from BShan. Checked the correct portrait and Noble symbol.
+H51	Noble • contribution	quest/nobleicon722	noble/help		unitview/hd_help.go, skin/controls.go	Reused the illustrated crown. Help now states the gold upkeep exemption and 10 gold each turn. Income rose from 82 to 92. Presentation replay.
+H52	Naming • B’Shan	quest/hire722	noble/name		game/game.go	Presentation replay of naming, with the default apostrophe intact.
+U17	Inspection • Magicians	quest/dervish722	dervish/magician		unitview/hd_stats.go, skin/controls.go	Slot one held the Magicians. Gave Fireball Spell its own flame symbol and checked Elite and Missile Immunity.
+U18	Inspection • equipment and rank	quest/hero722	dervish/hero		unitview/unit.go, artifact/hd.go	B’Shan was in slot six. Added page count and larger page controls. Verified the three empty slot descriptions.
+U19	Inspection • second page	quest/noblepage722	dervish/page		unitview/unit.go	The second page shows Noble and its crown. Verified the return arrow and page 1 of 2.
+U20	Inspection • Noble help	quest/traithelp722	dervish/benefit		unitview/hd_help.go, ui/dialogs.go	The same help topic appears after hire, including the actual amount.
+E31	Event • third Conjunction of Chaos	quest/decision-0733-6759	red/start		game/hd_events.go	Matches E24. Same event type as the prior presentation replay.
+E32	Event • third Chaos ending	quest/decision-0740-6870	red/setting		game/hd_events.go	Matches E25. The same end art applies.
+H53	Promotion • B’Shan becomes Myrmidon	quest/rank-0742-6904	lancers/rank5		game/hd_heroes.go	Presentation replay from before turn 761 with this rank. New ability total and badge.
+H54	Mercenaries • Lizardmen Halberdiers	quest/decision-0761-7203	lancers/cohort		game/hd_heroes.go, skin/controls.go	Presentation replay for a single company at 80 gold. Declined in the campaign.
+U21	Ability • Negate First Strike	quest/halberd761	lancers/negate		unitview/hd_help.go, skin/controls.go	Used the new talent illustration in both offer and topic. Added missing and aliased help entries and tests. Presentation replay.
+H55	Promotion • B’Shan becomes Captain	quest/rank-0782-7562	victors/rank5		game/hd_heroes.go	Presentation replay from Stolen. Checked that later ranks keep the same two-column layout.
+H56	Promotion • Tumu becomes Lord	quest/rank-0785-7615	victors/rank4		game/hd_heroes.go	Presentation replay from Stolen. Super Blademaster fits the panel.
+E33	Event • piracy	quest/decision-0787-7652	lancers/piracy		game/hd_events.go	A separate presentation replay shows the same loss of 3,461 gold.
+M12	Alchemy • after piracy	quest/convert787	bullion/convert787		magicview/hd.go	Rechecked the slider after a loss of gold. Converted 4,029 gold for 2,014 mana.
+M13	Alchemy • updated reserve	quest/purse787	bullion/purse787		magicview/hd.go	Checked the post-conversion balances.
+H57	Mercenaries • Orc Wyvern Riders	quest/decision-0790-7724	lancers/wyvern		game/hd_heroes.go, skin/controls.go	One Veteran formation, 500 gold. Presentation replay of the offer. Hired on the campaign.
+U22	Ability • Poison Touch	quest/poison790	lancers/poison		unitview/hd_help.go, skin/controls.go	Presentation replay. Shows a special ability on a mounted, flying unit.
+W22	Wyvern Riders • seventh slot	quest/decision-0791-7749	soar/start		game/hd_hud.go	The active unit and its movement type can be read on the HUD.
+U23	Wyvern Riders • inspection	quest/mount791	soar/mount		unitview/hd_stats.go, skin/controls.go	Checked the mounted unit portrait, Veteran rank, movement, upkeep and Poison Touch.
+U24	Wyvern Riders • Poison Touch help	quest/poison791	soar/poison		unitview/hd_help.go	Inspected after recruitment, independently of the offer.
+W23	Wyvern Riders • on the move	quest/flight791	soar/flight		game/hd_hud.go	Inspected map movement after dispatching the new company.
+W24	Wyvern Riders • encounter	quest/ruin791	soar/ruin		game/hd_treasure.go	Entry prompt before the return to the encounter.
+B109	Wyvern Riders • First deployment	quest/flying791	flock/flying		combat/hd_figure.go, macos/art/figure/wyvern.py	The two riders use a new Blender-rendered model with offset wing beats. Adjusted framing after the first check clipped a wing.
+B110	Wyvern Riders • Gliding	quest/glide791	flock/glide		combat/hd_figure.go, macos/art/figure/wyvern.py	Checked the airborne pair against the ground shadow and selection marker.
+B111	Wyvern Riders • Flying formation	quest/swoop791	flock/swoop		combat/hd_figure.go, macos/art/figure/wyvern.py	Verified both separate mounts at the next wing pose.
+B112	Wyvern Riders • Tactical inspection	quest/wingcard791	flock/wingcard		combat/unit-view.go, combat/hd_figure.go	The company portrait now uses the actual two-figure group and its live traits.
+B113	Wyvern Riders • Poison Touch help	quest/wingpoison791	flock/wingpoison		unitview/hd_help.go, skin/controls.go	Matched the world inspection image on the battlefield.
+B114	Wyvern Riders • Combat book	quest/spell791	flock/spell		spellbook/hd.go	Checked the opening spread over the new deployment.
+B115	Wyvern Riders • Book • next page	quest/page2791	flock/page2		spellbook/hd.go	Turned the page while the flying company was selected.
+B116	Wyvern Riders • Book • Holy Word	quest/page3791	flock/page3		spellbook/hd.go	Checked spell cost and row selection.
+B117	Wyvern Riders • Holy Word • start	quest/word791	flock/word		combat/hd_effects.go	Cast the spell for 60 mana against the undead. Replaced the spell sprite with a timed field of light.
+B118	Wyvern Riders • Holy Word • flash	quest/light791	flock/light		combat/hd_effects.go	Checked that the effect covers the affected units without obscuring the HUD.
+B119	Wyvern Riders • Holy Word • fade	quest/fade791	flock/fade		combat/hd_effects.go	Tracked the fading light against the surviving figures.
+B120	Wyvern Riders • Holy Word • aftermath	quest/wordend791	flock/wordend		combat/hd_effects.go	The overlay clears and control returns to the player.
+B121	Wyvern Riders • Regroup	quest/rally791	flock/rally		combat/hd_figure.go, macos/art/figure/wyvern.py	Followed the riders and enemy positions after the cast.
+B122	Wyvern Riders • Approach	quest/landing791	flock/landing		combat/hd_figure.go, macos/art/figure/wyvern.py	Checked figure placement during the movement.
+B123	Wyvern Riders • Hover	quest/perch791	flock/perch		combat/hd_figure.go, macos/art/figure/wyvern.py	Verified the formation stays aligned with its tile.
+B124	Wyvern Riders • Transit	quest/travel791	flock/travel		combat/hd_figure.go, macos/art/figure/wyvern.py	Inspected the airborne pose in motion.
+B125	Wyvern Riders • Ready	quest/ready791	flock/ready		combat/hd_figure.go, macos/art/figure/wyvern.py	Checked idle wing beats after movement.
+B126	Wyvern Riders • Death Knights	quest/enemy791	flock/enemy		combat/hd_figure.go, combat/hd_hud.go	Verified enemy formation and the tactical display.
+B127	Wyvern Riders • Engagement	quest/skirmish791	flock/skirmish		combat/hd_figure.go, macos/art/figure/wyvern.py	Checked the enemy approach.
+B128	Wyvern Riders • Contact	quest/threat791	flock/threat		combat/hd_figure.go, macos/art/figure/wyvern.py	Checked silhouettes where units converge.
+B129	Wyvern Riders • First attack	quest/pounce791	flock/pounce		combat/hd_figure.go, macos/art/figure/wyvern.py	Inspected the strike pose with both mounted figures.
+B130	Wyvern Riders • Impact	quest/impact791	flock/impact		combat/hd_effects.go, combat/hd_figure.go	Checked the native impact effect in combat.
+B131	Wyvern Riders • Recovery	quest/recover791	flock/recover		combat/hd_figure.go, macos/art/figure/wyvern.py	Checked the surviving formation. Rolls and losses diverge on replay.
+B132	Wyvern Riders • Defeat	quest/defeat791	flock/retort		combat/hd_effects.go	Same loss in both runs. The campaign survived one more attack than the check. Fame unchanged.
+B133	Wyvern Riders • Return from combat	quest/after791	flock/after		game/hd_hud.go	Verified the report closes back onto the map.
+B134	Web • caught Death Knights	silk/stuck	gossamer/stuck		combat/hd_status.go, combat/combat-screen.go	Separate battle from Airborne. Replaced the lingering low-resolution web sprite with fine drawn strands tied to the formation.
+B135	Web • hover strength	silk/hover	gossamer/hover		combat/hd_hud.go, combat/hd_status.go	Separate battle. Shows the remaining binding strength in the live hover card.
+B136	Web • inspected unit	silk/bound	gossamer/bound		combat/unit-view.go, combat/hd_status.go	Separate battle. The same strength appears on the unit inspection.
+B137	Web • last trait page			gossamer/lastpage	unitview/unit.go, skin/controls.go	Separate battle. Found Web on page three of the Death Knights’ card.
+B138	Web • status help			gossamer/strands	unitview/unit.go, ui/dialogs.go	Separate battle, right-click topic. Help icon binding was tightened afterwards. The battle ended during the next enemy turn. Model test covers strength 12 to 3 to zero.
+I65	Merchant • Hacker	quest/offer-0809-8154	oaths/hacker		game/hd_merchant.go, artifact/hd.go	Presentation replay. Matched the axe, price of 900 gold and six attack.
+I66	Merchant • Ray of Light	quest/offer-0811-8190	aurora/staff		game/hd_merchant.go, artifact/hd.go	Presentation replay. Haste, Resist Magic, attack and defense all appear with a 2,400 gold price.
+H58	Mercenaries • Halfling Shamans	quest/decision-0831-8776	oaths/offer		game/hd_heroes.go, unitview/hd_stats.go	Presentation replay of one Regular company at 150 gold. Verified four ability rows.
+U25	Halfling Shamans • Lucky	quest/luck831	oaths/lucky		unitview/hd_help.go, skin/controls.go	Presentation replay. Used the same luck icon in the card and its topic.
+U26	Halfling Shamans • Purify	quest/purify831	oaths/purify		unitview/hd_help.go, skin/controls.go	Presentation replay. Right-clicked the second special trait.
+U27	Halfling Shamans • Healer	quest/healer831	oaths/healer		unitview/hd_help.go, skin/controls.go	Presentation replay. Checked the line wrap and the sun symbol on the parchment.
+M14	Alchemy • from Shaman	quest/convert831	bullion2/convert831		magicview/hd.go	Converted 4,179 gold to 2,089 mana. Slightly different slider sensitivity in the HD check.
+M15	Alchemy • balance after Shaman	quest/purse831	bullion2/purse831		magicview/hd.go	Compared the displayed amounts to the actual balance in each run. The original retained 801 gold, the check retained 725.
+E34	Disjunction • second occurrence	quest/decision-0841-9100	retinue/disjunction		game/hd_events.go	Repeated E05. Uses the earlier presentation replay. Net mana per turn changed from two to nine.
+H59	Promotion • B’Shan becomes Commander	quest/rank-0842-9122	dukes/rank5		game/hd_heroes.go	Presentation replay of the new rank.
+I67	Merchant • Tree Tamer	quest/offer-0844-9165	arbor/axe		game/hd_merchant.go, artifact/hd.go	Presentation replay. Giant Strength and Death with three attack for 1,000 gold.
+H60	Promotion • Deth Stryke reaches Grand Lord	quest/rank-0856-9409	sovereigns/rank2		game/hd_heroes.go	Presentation replay. All six trait changes fit at Grand Lord.
+H61	Promotion • Gunther reaches Grand Lord	quest/rank-0861-9528	sovereigns/rank3		game/hd_heroes.go	Presentation replay. Checked single trait change against the same layout.
+E35	Bad Moon • second occurrence	quest/decision-0874-9750	parley/moon		game/hd_events.go	Repeated E03. Uses the earlier presentation replay.
+E36	Bad Moon • second end	quest/decision-0881-9847	ledger/expired		game/hd_events.go	Repeated E04. Uses the earlier presentation replay. City growth followed immediately.
+H62	Mercenaries • Nomad Pikemen	quest/decision-0906-10695	vanguard/offer		game/hd_heroes.go, unitview/hd_stats.go	Presentation replay. Three Regular companies at 480 gold. Compared both special abilities.
+U28	Nomad Pikemen • Armor Piercing	quest/pierce906	vanguard/pierce		unitview/hd_help.go, skin/controls.go	Presentation replay. The help panel includes the red shield symbol.
+U29	Nomad Pikemen • Negate First Strike	quest/negate906	vanguard/negate		unitview/hd_help.go, skin/controls.go	Presentation replay. The same topic also opened on the Lizardmen at U21.
+M16	Alchemy • from Pikes	quest/convert906	bullion3/convert906		magicview/hd.go	Converted 8,930 gold to 4,465 mana. The replay used its own slider totals.
+M17	Alchemy • balance after Pikes	quest/purse906	bullion3/purse906		magicview/hd.go	Verified 18,069 mana in the campaign and 18,150 on replay.
+B139	Tlaloc • first late victory	quest/decision-0910-10909	legion/decision-0910-294		combat/hd_effects.go	Automatic defensive result with no formation losses. Replaced the pixel scroll with a crown and a report of unchanged fame.
+B140	Tlaloc • repeated attacks	quest/decision-0912-10956	legion/decision-0912-437		combat/hd_effects.go	Same empty result on 914, 916, 918, 920, 922, 924 and 926. Each later identical victory checked against the original title and art before dismissal.
+H63	Promotion • B’Shan becomes Champion	quest/rank-0922-11361	golcanar/rank5		game/hd_heroes.go	Presentation replay after the quake.
+E37	Earthquake • Golcanar	quest/decision-0923-11396	golcanar/event		game/hd_events.go	Presentation replay. Earthquake art with four buildings lost and no deaths.
+I68	Merchant • Plate Mail of Movement	quest/offer-0934-11651	quickstep/mail		game/hd_merchant.go, artifact/hd.go	Presentation replay. Defense, movement and resistance visible with a 950 gold price.
+E38	Great Meteor • Rotwood	quest/decision-0935-11659	crater/meteor		game/hd_events.go	Presentation replay. The full city name and three zero losses fit beside the illustration.
+I69	Merchant • Staff of Horus	quest/offer-0955-12114	crater/staff		game/hd_merchant.go, artifact/hd.go	Presentation replay. Verified attack, To Hit, Spell Skill and the negative Spell Save at 3,200 gold.
+I70	Merchant • Trinket of Strength	quest/offer-0985-12680	champion/ring		game/hd_merchant.go, artifact/hd.go	Presentation replay. Three numeric bonuses and Giant Strength at 1,600 gold.
+E39	Piracy • 4,954 gold	quest/decision-0997-12817	smugglers/loot		game/hd_events.go	Presentation replay with the actual four-digit amount. Click returned to the same treasury.
+M18	Alchemy • from Shores	quest/convert997	smugglers/convert997		magicview/hd.go	Converted 6,075 gold to 3,037 mana. Recheck used the updated slider.
+M19	Alchemy • balance after Shores	quest/purse997	smugglers/purse997		magicview/hd.go	Held 21,925 mana after the conversion in the campaign, 21,980 on replay.
+H64	Promotion • Deth Stryke becomes Super Hero	quest/rank-1006-12965	immortals/deth		game/hd_heroes.go	Presentation replay. All six trait changes visible, including Legendary +24.
+H65	Promotion • Gunther becomes Super Hero	quest/rank-1011-13020	immortals/gunther		game/hd_heroes.go	Presentation replay. Single change to Might +8.
+E40	Good Moon • second occurrence	quest/decision-1013-13055	waxing/moon		game/hd_events.go	Repeat of E27, same event as the earlier presentation replay.
+H66	Promotion • B’Shan becomes Lord	quest/rank-1022-13256	regent/rank5		game/hd_heroes.go	Presentation replay. The Lord title fits alongside the portrait and stat changes.
+E41	Good Moon • second end	quest/decision-1024-13275	volley/moon		game/hd_events.go	Repeat of E28, using the earlier presentation replay.
+H67	Promotion • Brax becomes Demigod	quest/rank-1030-13351	divine/brax		game/hd_heroes.go	Presentation replay. Verified Constitution +9 on the new rank panel.
+E42	Bad Moon • third occurrence	quest/decision-1044-13612	parley/moon		game/hd_events.go	Repeat of E03, using the earlier presentation replay.
+E43	Population Boom • Rife	quest/decision-1051-13705	springtime/birth		game/hd_events.go	Replayed the saved active event. Confirmed the capital name, effect and illustration.
+E44	Bad Moon • third end	quest/decision-1052-13727	ledger/expired		game/hd_events.go	Repeat of E04, using the earlier presentation replay.
+E45	Population Boom • end in Rife	quest/decision-1058-13825	summer/end		game/hd_events.go	Presentation replay with the active Rife event from HarvestMoon. The end message names the same city.
+M20	Alchemy • from Quiescent	quest/convert1058	balance/convert1058		magicview/hd.go	Converted 7,639 gold for 3,819 mana before the final research step.
+M21	Alchemy • balance before Mastery	quest/purse1058	balance/purse1058		magicview/hd.go	Verified 26,391 mana on the original and 26,460 on the check.
+S34	Spell of Mastery • final discovery	quest/lastlab	folio/lab		game/hd_discovery.go	The laboratory shows the actual wizard and spell name in a painted scene. Loaded FinalStudy one turn before the last research completed.
+S35	Spell of Mastery • learned spread	quest/lastpage	folio/lastpage		spellbook/hd.go	Printed the cost as 39,285 MP. Labeled the 361-turn skill estimate, independent of available mana.
+M22	Magic • no research left	quest/beforefocus	atrest/idle		magicview/hd.go	An earlier HD card incorrectly displayed potential research points after the last spell. Show No spell and prompt to reassign power. Compare apex/beforefocus.
+M23	Magic • empty research staff	quest/vacant	atrest/free		magicview/hd.go, magicview/view.go	Bottom edge reaches exactly zero in HD. Two percent remained near the classic edge. Research status remains visible.
+M24	Magic • shift to casting skill	quest/fortify1070	atrest/focused		magicview/hd.go	Both runs ended with no research assigned. The budget was about 29 percent mana and 71 percent skill.
+S36	Final book • city magic	quest/book1070	atrest/book		spellbook/hd.go	Preserved the last-open page, including city spells.
+S37	Final book • casting estimate	quest/pageback1070	atrest/priced		spellbook/hd.go, game/hd_forecast.go	Replaced repeated miniatures with remaining cost and a forecast at current mana income. Alchemy and skill growth can shorten the forecast.
+S38	Spell of Mastery • help	quest/read1070	apex/read1070		ui/dialogs.go	The topic explains score. Verified the same panel on the new book.
+F01	Cast begins • tower	quest/spellstart1070	apex/spellstart1070		mastery/hd.go, mastery/mastery.go	Actual start in both runs. Full-width tower view and live wizard name.
+F02	Cast begins • beacon	quest/spellnow1070	apex/spellnow1070		mastery/hd.go, mastery/spiral.kage	Light and the spiral build with the animation timer.
+F03	Cast begins • vortex	quest/arc1070	apex/arc1070		mastery/hd.go, mastery/spiral.kage	Checked the rotating sky partway through the ten-second sequence.
+F04	Cast begins • final warning	quest/spiral1070	apex/spiral1070		mastery/hd.go, mastery/spiral.kage	Allowed both versions to play out. The game returned to the map with zero mana spent.
+E46	Plague • Fell Gorge		apex/decision-1071-240		game/hd_events.go	Only on the FinalStudy recheck. A different random event after the casting announcement.
+E47	Good Moon • third occurrence	quest/decision-1084-14185	waxing/moon		game/hd_events.go	Matched E27, same earlier presentation replay.
+W25	Overworld • long spell and conjunction	quest/climb1084	foremost/rising		game/hd_hud.go	Added spell title, committed mana, total cost and a progress bar to the idle sidebar. Checked 1,545 of 39,285 MP with the Good Moon indicator.
+S39	Long cast • outstanding cost		foremost/book		game/hd_forecast.go, spellbook/hd.go	The spellbook lists 37,740 MP remaining and an estimate of 406 turns at the current income of 31 mana. The HUD shows the amount already paid.
+H68	Promotion • Tumu becomes Super Hero	quest/rank-1085-14197	warlords/rank4		game/hd_heroes.go	Presentation replay. Super Blademaster remains legible with its changed bonus.
+E48	Good Moon • third end	quest/decision-1092-14283	volley/moon		game/hd_events.go	Matched E28, same earlier presentation replay.
+H69	Mercenaries • High Men Pikemen	quest/decision-1096-14326	spearhead/offer		game/hd_heroes.go, unitview/hd_stats.go	Presentation replay. Elite company of two at 480 gold. Same abilities as the Nomads but different portrait and experience.
+U30	High Men Pikemen • Elite	quest/veteran1096	spearhead/elite		unitview/unit.go, skin/controls.go	Presentation replay. Rank badge matches Elite at 120 experience.
+H70	Mercenaries • Orc Shamans	quest/decision-1120-14678	ritualists/offer		game/hd_heroes.go, unitview/hd_stats.go	Presentation replay. Two Veteran companies for 300 gold.
+U31	Orc Shamans • Purify	quest/orcPurify1120	ritualists/purify		unitview/hd_help.go, skin/controls.go	Presentation replay. Same trait as U26, different roster.
+U32	Orc Shamans • Healer	quest/orcHealer1120	ritualists/healer		unitview/hd_help.go, skin/controls.go	Presentation replay. Checked the two-line explanation.
+S40	Long cast • reopen	quest/book1120	visitors/book		spellbook/hd.go	The active entry shows remaining cost and casting status.
+S41	Long cast • abort prompt	quest/ask1120	visitors/ask		ui/dialogs.go, spellbook/hd.go	Verified the text and both actions. Chose No in each run.
+S42	Long cast • stay in book	quest/stay1120	visitors/stay		spellbook/hd.go	No returns to the same page. Closed the book and confirmed that 5,764 MP remained committed.
+W26	Overworld • returning from the book	quest/back1120	visitors/close		game/hd_hud.go	With no moon active, spell progress sits above the Capital and Training buttons.
+M25	Alchemy • while casting	quest/convert1120	visitors/convert		magicview/hd.go	Exchanged 8,140 gold for 4,070 mana. The active spell remains named in the background.
+M26	Magic • active order after alchemy	quest/purse1120	visitors/purse		magicview/hd.go	Balance rose to 25,599 in the campaign, 25,673 in the check. Alchemy leaves committed mana unchanged.
+E49	Rebellion • Speger	quest/decision-1142-14999	secession/rebellion		game/hd_events.go	Presentation replay using the actual rebel city from Dissent. Verified the crowd illustration and the new neutral status.
+E50	Great Meteor • Oxenaak	quest/decision-1165-15373	mineshaft/losses		game/hd_events.go, game/events.go, game/model.go	Presentation replay. The engine counted 13 citizen groups as 13 residents. Verified a drop from 23,000 to 10,000 and 33 to 18 buildings. Fixed the message to report 13,000 residents. Compare emberfall/meteor.
+E51	Great Meteor • no losses	quest/decision-0935-11659	mineshaft/safe		game/events.go	Presentation replay. Simplified the zero-loss case after E38. Retested with Rotwood.
+H71	Promotion • B’Shan becomes Grand Lord	quest/rank-1172-15478	mineshaft/rank5		game/hd_heroes.go	Presentation replay. Portrait, stats, rank and XP displayed on the new panel.
+E52	Mine depleted • Liverpool	quest/decision-1175-15526	mineshaft/mine		game/model.go, maplib/map.go, game/hd_events.go	The original event lost the mineral type by querying the tile after deleting it. Preserve the type at removal. Compared Before-1171-15461 and Delved. Replayed Mithril Ore from (35,51).
+M27	Alchemy • after depletion	quest/convert1175	mineshaft/convert1175		magicview/hd.go	Converted 7,395 gold to 3,697 mana.
+M28	Magic • reserve after depletion	quest/purse1175	mineshaft/purse1175		magicview/hd.go	Verified 23,048 mana in the campaign, 23,115 on recheck.
+H72	Mercenaries • Orc Bowmen	quest/decision-1178-15576	hunters/offer		game/hd_heroes.go, unitview/hd_stats.go	Presentation replay. One Regular ranged company for 60 gold.
+E53	Bad Moon • fourth occurrence	quest/decision-1200-15883	parley/moon		game/hd_events.go	Matched E03, same earlier presentation replay.
+H73	Mercenaries • Nomad Spearmen	quest/decision-1206-15987	caravan/offer		game/hd_heroes.go, unitview/hd_stats.go	Presentation replay. Three Elite companies for 90 gold.
+E54	Bad Moon • fourth end	quest/decision-1211-16061	ledger/expired		game/hd_events.go	Matched E04, same earlier presentation replay.
+M29	Alchemy • after the fourth Bad Moon	quest/convert1211	gilt/convert1211		magicview/hd.go	Converted 5,186 gold to 2,593 mana.
+M30	Magic • reserve after the fourth Bad Moon	quest/purse1211	gilt/purse1211		magicview/hd.go	Verified 21,146 mana, 21,193 on recheck.
+B141	Tlaloc • two more victories	quest/battle-1228-16328	legion/decision-0912-437		combat/hd_effects.go	Repeat of B140 on 1228 and 1237. The comparison uses the earlier recheck of this same report.
+H74	Mercenaries • Orc Magicians	quest/decision-1230-16349	rituals/offer		game/hd_heroes.go, unitview/hd_stats.go	Presentation replay. Elite Orc Magicians for 360 gold. Checked both spell traits.
+U33	Orc Magicians • Fireball Spell x1	quest/fire1230	rituals/fire		unitview/hd_help.go, skin/controls.go	Presentation replay. Resolved the spell alias so that the right-click topic opens. Replaced its small glyph.
+U34	Orc Magicians • Missile Immunity	quest/missiles1230	rituals/missile		unitview/hd_help.go, skin/controls.go	Presentation replay. Also needed a matching name and symbol for this topic.
+H75	Mercenaries • High Men Priests	quest/decision-1231-16369	devout/offer		game/hd_heroes.go, unitview/hd_stats.go	Presentation replay. Two companies for 400 gold.
+U35	High Men Priests • Healing Spell	quest/pray1231	devout/heal		unitview/hd_help.go, skin/controls.go	Presentation replay. Checked the healing emblem and the wrapped description.
+I71	Merchant • Mail of Pobox	quest/offer-1235-16433	shielding/mail		game/hd_merchant.go, artifact/hd.go	Presentation replay. 1,400 gold. Checked all four effects including Elemental Armor.
+W27	Long spell • reserve covers the outstanding cost			quest/ample1282	game/hd_hud.go	11,857 mana in reserve and 11,482 left to spend. See W25–W26 for the new progress panel.
+E55	Great Meteor • Creymona 1	quest/decision-1291-17310	craters/event		game/hd_events.go, game/events.go	Presentation replay. 9,000 residents lost, no units and nine buildings. Same population scale correction as E50.
+H76	Mercenaries • Nomad Rangers	quest/decision-1295-17369	scouting/offer		game/hd_heroes.go, unitview/hd_stats.go	Presentation replay. Two companies for 480 gold.
+U36	Nomad Rangers • Pathfinding	quest/path1295	scouting/path		unitview/hd_help.go, skin/controls.go	Presentation replay. Verified the shared help topic.
+B142	Tlaloc • final four attacks	quest/battle-1300-17464	legion/decision-0912-437		combat/hd_effects.go	Repeated B140 at 1300, 1337, 1349 and 1351. The comparison uses the earlier recheck of that report.
+E56	Mine depleted • Posen	quest/decision-1304-17528	silverwood/iron		game/model.go, maplib/map.go, game/hd_events.go	Presentation replay. The resource disappeared before the text was assembled. Compared Before-1301-17471 with Posen. Iron Ore at (45,79) was removed.
+H77	Mercenaries • Orc Cavalry	quest/decision-1305-17554	silverwood/orcs		game/hd_heroes.go, units/unit.go	Presentation replay. Veteran company for 100 gold. Corrected Calvary to Cavalry. The save lookup uses the unchanged archive index.
+H78	Promotion • B’Shan becomes Super Hero	quest/rank-1322-17890	healers/rank5		game/hd_heroes.go	Presentation replay of the rank announcement.
+H79	Mercenaries • Nomad Priests	quest/decision-1324-17938	healers/offer		game/hd_heroes.go, unitview/hd_stats.go	Presentation replay. One Elite company for 300 gold.
+U37	Nomad Priests • Healing Spell	quest/blessing1324	healers/topic		unitview/hd_help.go, skin/controls.go	Presentation replay. Confirmed the topic on a different race from U35.
+H80	Mercenaries • High Elf Halberdiers	quest/decision-1335-18180	silverwood/elves		game/hd_heroes.go, unitview/hd_stats.go	Presentation replay. Company for 120 gold.
+U38	High Elf Halberdiers • +1 To Hit	quest/hit1335	silverwood/hit		unitview/hd_help.go, skin/controls.go	Presentation replay. Repaired the parameterized bonus help lookup.
+U39	High Elf Halberdiers • Forester	quest/forester1335	silverwood/forest		unitview/hd_help.go, skin/controls.go	Presentation replay. Checked help and a matching unit-trait mark.
+E57	New gold mine • Liverpool	quest/decision-1341-18280	pouch/gold		game/hd_events.go	Presentation replay. Discovery of Gold Ore, distinct from the lost Mithril Ore near the city at E52.
+H81	Mercenaries • Halfling Slingers	quest/decision-1343-18320	pouch/offer		game/hd_heroes.go, unitview/hd_stats.go	Presentation replay. Offered for 250 gold.
+U40	Halfling Slingers • Lucky	quest/lucky1343	pouch/luck		unitview/hd_help.go, skin/controls.go	Presentation replay. Verified the clover mark and the help text.
+W28	Long spell • penultimate save	quest/eve1354	lastlight/twoleft		game/hd_hud.go, game/hd_forecast.go	T1354. 39,001 of 39,285 mana already cast. Forecast two turns left. Loaded the Penultimate checkpoint.
+W29	Long spell • last turn	quest/finalhud	lastlight/finalhud		game/hd_hud.go, game/hd_forecast.go	Next Turn spent 161, leaving 123. Saved Vigil in the campaign and VigilHD on the recheck.
+S43	Last spellbook • one turn remaining	quest/finalbook	lastlight/finalbook		spellbook/hd.go, game/hd_forecast.go	The open order shows 123 mana, one turn, casting. Closing the book retained it.
+F05	Finale • last payment and laboratory	quest/opening-18542	endproof/opening-149		game/game.go, mastery/hd.go	Real victory on both runs. The final 123 mana were paid on the normal turn boundary. Replaced the scaled brick room with a painted hall.
+F06	Finale • portal opens	quest/portal1356	endproof/portal		mastery/mastery.go, mastery/spiral.kage	Animated the currents with a screen-space shader, matched to the film clock.
+F07	Finale • caster and first crystal	quest/crystal1356	endproof/crystal		mastery/hd.go, skin/portal.go	Merlin remains in the lower left. The opponent stays inside a moving crystal.
+F08	Finale • Tlaloc in flight	quest/first1356	endproof/first		mastery/hd.go, skin/portal.go	First rival approaches the vortex. The old animation had long stretches with no visible target.
+F09	Finale • Tlaloc caught	quest/caught1356	endproof/caught		mastery/hd.go, mastery/spiral.kage	The orbit contracts and glints follow the crystal.
+F10	Finale • first departure	quest/one1356	endproof/one		mastery/hd.go, mastery/mastery.go	Reduced the crystal into the eye of the vortex while keeping the wizard visible.
+F11	Finale • interlude	quest/fold1356	endproof/fold		mastery/hd.go, mastery/mastery.go	Verified the pause between opponents and the flowing spiral.
+F12	Finale • Tauron appears	quest/two1356	endproof/two		mastery/hd.go, skin/portal.go	The second rival enters from the opposite side.
+F13	Finale • Tauron in flight	quest/second1356	endproof/second		mastery/hd.go, mastery/hd_test.go	Verified separation from the caster. An orbit test also sweeps four possible rivals.
+F14	Finale • second pass	quest/turn1356	endproof/turn		mastery/hd.go, mastery/spiral.kage	Kept the crystal visible as it passes the eye.
+F15	Finale • final rival	quest/rivals1356	endproof/rivals		game/game.go, mastery/mastery.go	HD excludes neutral Raiders from the defeated wizard list. The original loop treated the neutral player as another wizard.
+F16	Finale • vortex subsides	quest/veil1356	endproof/veil		mastery/hd.go, mastery/spiral.kage	With two actual rivals, the portal can close sooner. The two films differ in duration from here.
+F17	Finale • hall at rest	quest/closing1356	endproof/closing		mastery/hd.go	Checked the transition to the final sky, including the change in background.
+F18	Finale • victor	quest/throne1356	endproof/throne		mastery/hd.go, skin/portal.go, game/hd_mastery.go	Restored the wizard’s name with the portrait and animated halo.
+F19	Finale • Arcanus rises	quest/sphere1356	endproof/sphere		mastery/hd.go, mastery/globe.kage	Rotating sphere sampled from the campaign map. Textures are created only on victory.
+F20	Finale • both worlds	quest/world1356	endproof/world		game/hd_mastery.go, mastery/globe.kage	Separate maps and atmospheric light for Arcanus and Myrror, with no army sprites or fog.
+F21	Finale • worlds in motion	quest/magic1356	endproof/magic		mastery/globe.kage	The projected terrain wraps in longitude and clamps near each pole.
+F22	Finale • conquest	quest/conquest1356	endproof/conquest		mastery/hd.go, mastery/spiral.kage, skin/scenes.go	Two planets, readable outcome, painted sky and moving sparks.
+F23	Finale • reign	quest/reign1356	endproof/reign		mastery/hd.go, mastery/globe.kage	Full-width HD victory composition. See F26–F28 for the same-tick filtering tests.
+F24	Finale • crown	quest/crown1356	endproof/crown		game/game.go, game/hd_mastery.go	Both campaigns reported 20,102 gold, 1,337 mana and an empty casting order on T1356. No score or high-score screen followed.
+F25	Finale • last view	quest/twilight1356	endproof/twilight		mastery/mastery.go, main.go	Original direct launch ended normally at command 18568. Loaded recheck continued to P04 on its own.
+F26	Globe comparison • source supersampling	waters/ocean	smooth/ocean		game/hd_mastery.go	Presentation replay from VigilHD. Double the resolution of both axes before reduction. The same coastline has less white stippling.
+F27	Globe comparison • uniform filter	smooth/ocean	tide/ocean		mastery/globe.kage	Presentation replay. Four taps calmed the rim but softened detail across the center. Intermediate test only.
+F28	Globe comparison • final adaptive filter	waters/ocean	currents/ocean		game/hd_mastery.go, mastery/globe.kage	Presentation replay. Smooth only the compressed region beyond the central bilinear footprint. The adjacent frames are waters/wave and currents/wave.
+P04	Title after loaded victory	aftermath/menu	endproof/menu		mainview/view.go, mainview/hd.go	Replaced the pixel castle and bitmap title with the spire, motes and live type. The loaded game returns here. The sample launches directly into play.
+P05	Title • scrolling credits	aftermath/credits	endproof/credits		mainview/hd.go, skin/controls.go	Preserved the credits and their order. Scrolled at output-pixel increments, with fading edges.
+P06	Title • hover and 1994 credits		endproof/hover		mainview/hd.go, mainview/view.go	Verified Load hover while the second section of credits scrolled past.
+P07	Title • New Game help	aftermath/help	endproof/help		mainview/view.go, ui/dialogs.go	Right-clicked the new rectangle, inspected help and dismissed it.
+P08	Title • Load			endproof/load	gamemenu/menu.go	No occupied slots in this isolated directory. Load reached the same HD game menu as P01.
+P09	Title • returning from Load	aftermath/back	endproof/back		mainview/view.go	OK returned to the HD menu and the original credits roll.
+W30	Load • field company	polish/opening	resumed/loaded		game/hd_save.go, game/serialize.go, game/game.go, game/hd_view.go, main.go	Old T001 save had no selection data and picked a different company. Compared a new opening in renewed/start and its Field reload. Restored the six-member company and its camera at (59,70).
+W31	Load • 21 × 15 view		magnify/closer	renewed/zoom	game/hd_save.go, game/hd_view.go	Zoom 8 survives a separate process. Legacy saves still inherit the previous session zoom during an in-game load.
+W32	Load • no unit selected		vacancy/loaded	standby/near	game/hd_save.go, game/hd_save_test.go	Panned from (36,49) to (28,44) in FundedMastery. The Keep save returned to the same place and zoom with no army selected.
+U41	Garrison after loading		resumed/orc		unitview/hd_stats.go, game/hd_save.go	Marched the restored army into the capital and inspected the Orc Swordsmen. Compared the 6/6 health, 0 damage, movement, upkeep and traits with U01.
+N01	New Game • options	endproof/setup	heraldry/options		setup/new-game.go, setup/hd.go	Replaced the tiled menu, captions and controls. The four original settings still cycle with the mouse.
+N02	New Game • conditions	endproof/customoptions	heraldry/chosen		setup/hd.go	Selected Average, four opponents, Large land size and Powerful magic. Verified the displayed values before continuing.
+N03	Wizard • preset list	endproof/wizards	heraldry/pick		setup/new-wizard.go, setup/hd.go	Replaced the wizard panel, list and arrows with a shared portrait and labeled controls.
+N04	Wizard • Merlin	endproof/preset	heraldry/merlin		setup/hd.go	Hovered Merlin to inspect the portrait, schools and Sage Master.
+N05	Wizard • Tauron	endproof/tauron	heraldry/tauron		setup/hd.go	Changing the hover target updates the wizard and live book counts.
+N06	Wizard • custom	endproof/custom	heraldry/custom		setup/hd.go	Checked the custom creation choice and transition into portrait selection.
+N07	Wizard • portrait gallery	endproof/portraits	heraldry/portraits		setup/hd.go, setup/new-wizard.go	The 14 choices use the shared HD wizard art for a large portrait preview.
+N08	Wizard • Sharee	endproof/face	heraldry/preview		setup/hd.go	Verified the portrait under the pointer and carried that identity into naming.
+N09	Wizard • name	endproof/naming	heraldry/name		setup/hd.go, setup/new-wizard.go	Replaced the name plaque and edit line. Explicit Back and Continue controls accompany keyboard confirmation.
+N10	Custom • books and retorts	endproof/books	heraldry/books		setup/hd_choices.go, setup/new-wizard.go	Redrew all five shelves, 18 retort cells, cost labels and the remaining pick count. The portrait column previews the build.
+N11	Custom • Alchemy	endproof/alchemy	heraldry/alchemy		setup/hd_choices.go	Selected a one-pick retort and checked that the counter decreased.
+N12	Custom • seven Life books	endproof/life	heraldry/life		setup/hd_choices.go	Colored books and the wizard summary track seven Life picks plus Alchemy.
+N13	Custom • incompatible schools	endproof/conflict	heraldry/conflict		setup/new-wizard.go, setup/hd_choices.go, ui/hd_dialog.go	Trying Death with Life selected still opens the incompatibility warning.
+N14	Custom • school help	endproof/lifehelp	heraldry/lifehelp		setup/hd_choices.go, ui/dialogs.go	Right-clicking the Life label opens help over the new shelves.
+N15	Custom • retort help	endproof/goldhelp	heraldry/goldhelp		setup/hd_choices.go, ui/dialogs.go	Right-clicking Alchemy opens the correct retort help.
+N16	Custom • complete build	endproof/all	heraldry/all		setup/hd_choices.go	Seven Life, three Nature and Alchemy use all 11 picks. Verified the active continuation button.
+N17	Spells • Life	endproof/spellpick	heraldry/spellpick		setup/hd_choices.go, setup/new-wizard.go	The two-column list shows chosen common spells and the pick limit.
+N18	Spells • Bless help	endproof/bless	heraldry/bless		setup/hd_choices.go, ui/dialogs.go	Verified help over the reshaped rows without changing the selected spells.
+N19	Spells • Nature	endproof/nature	heraldry/nature		setup/hd_choices.go	Moved to the second school. The count and selections use its book total.
+N20	Spells • remove Bless		catalogue/vacant		setup/hd_choices.go	Cleared a chosen spell. The remaining count and OK state reflect the vacancy.
+N21	Spells • choose Endurance		catalogue/swap		setup/hd_choices.go	Filled that vacancy with Endurance and continued to Nature.
+N22	Spells • back to Life		catalogue/returned		setup/hd_choices.go, setup/new-wizard.go	Preserved all six valid choices including Endurance after Back. Previously the school was reinitialized.
+N23	Race • planes	endproof/races	heraldry/races		setup/hd_realms.go, setup/new-wizard.go	Replaced the race selection list, illustrations and plane headers. Each row has independent input bounds.
+N24	Race • Myrran required	endproof/myrran	heraldry/myrran		setup/hd_realms.go, ui/hd_dialog.go	Clicking an unavailable Myrror race explains the required ability.
+N25	Race • High Men help	endproof/humans	heraldry/humans		setup/hd_realms.go, ui/dialogs.go	Right-click still opens racial help on the correct row.
+N26	Race • empty row		heraldry/blank		setup/hd_realms.go, setup/new-wizard.go	Verified blank space below the Myrror column no longer selects an Arcanus race.
+N27	Banner • five colors	endproof/flags	heraldry/flags		setup/hd_realms.go, setup/banner.kage	New waving fabric shader and color names. Each row selects the corresponding original banner.
+N28	Banner • help	endproof/flaghelp	heraldry/flaghelp		setup/hd_realms.go, ui/dialogs.go	Right-clicking the flag row opens the shared banner help.
+N29	Arcanus • founding	endproof/nextworld	heraldry/capital		setup/new-wizard.go, game/game.go	Completed a standard start from the menu. The two randomly generated capitals differ.
+N30	Arcanus • initial sight		heraldry/field		game/hd_fog.go, game/hd_hud.go	Accepted the capital name. Checked the initial small visible area and returned controls.
+N31	Wizard • back from naming		annals/undo		setup/hd.go, setup/new-wizard.go	Returned to the portrait list using Back.
+N32	Wizard • changed portrait		annals/named		setup/hd.go, setup/new-wizard.go	Verified that Horus replaced the earlier choice on naming.
+N33	Wizard • Sss’ra	chronicle/ssra	aether/ssra		setup/hd.go	Checked the alternate wizard portrait and name.
+N34	Custom • eleven Death books	chronicle/eleven	aether/eleven		setup/hd_choices.go	Spent all picks on one school. Verified the summary and selection limit.
+N35	Spells • uncommon and rare	chronicle/rare	aether/rare		setup/hd_choices.go, setup/new-wizard.go	Eleven books grant the commons. The remaining grid separates two uncommon choices and one rare.
+N36	Custom • clear the shelf		aether/cleared		setup/hd_choices.go	Returned and removed the old book allocation. The pick count reset.
+N37	Spells • ten Death books		aether/common		setup/hd_choices.go, setup/new-wizard.go	Changing to ten books plus Alchemy offered nine commons. Stale rare and uncommon picks were removed.
+N38	Wizard • return to preset		aether/presetname		setup/new-wizard.go	Switched from custom creation to Merlin and verified the proposed name.
+N39	Race • preset route		aether/normalrace		setup/new-wizard.go, setup/hd_realms.go	Merlin advanced to races without custom spell choices carrying over.
+N40	Myrran • retort		mirrorland/myrran		setup/hd_choices.go	Spent three picks to start on Myrror.
+N41	Myrran • Sorcery		mirrorland/sorcery		setup/hd_choices.go	Spent the other eight picks on Sorcery.
+N42	Myrran • starting spells		mirrorland/choose		setup/hd_choices.go	Verified a single-school starting list after choosing the Myrran ability.
+N43	Myrran • Draconians		mirrorland/race		setup/hd_realms.go	The Myrror column now accepts a Draconian start.
+N44	Myrran • purple		mirrorland/flags		setup/banner.kage, setup/hd_realms.go	Selected the purple flag to continue to Myrror.
+N45	Myrran • Doomcastle		mirrorland/city		game/game.go	The capital naming panel opened on the other plane.
+N46	Myrran • opening view		mirrorland/field		game/hd_hud.go, game/hd_fog.go	Accepted the name and saved Kingdom for city and local-visibility checks.
+W33	Local map • Trireme on patrol	schoolyard/denis	harborwatch/denis		game/hd_art.go, game/hd_hud.go, game/game.go	An early portrait replacement hid the order. Added readable Patrol, Purify, Stasis and Road labels. Verified Patrol at Denislin and after cancelling a purchase in C85.
+B143	Nottingham • Magicians inspected		squire/foe		unitview/hd_stats.go, unitview/hd_help.go	Turn 382 replay. Verified damage, movement, rank, Fireball, To Hit and Missile Immunity from the battlefield.
+B144	Nottingham • charge after spell		squire/charge		combat/hd_figure.go, combat/hd_effects.go	The replay required a charge after the spell. Checked movement, terrain, combat panel and the resulting battle report under B104.
+S44	Life Force • laboratory	quest/lab-0556-4686	force/research		spellbook/hd.go, game/game.go	Replayed turn 556 to check the discovery scene just before S30.
+C87	Myrror • Doomcastle	mirrorland/cityview	resource/city		cityview/city-screen.go, cityview/hd_moon.go, cityview/hd_paths.go, cityview/hdart/myrror.png	Replaced the blocky city backdrop with a painted violet landscape. Retained actual building locations, connected roads and the correct magical river.
+C88	Myrror • landscape comparison	indigo/city	evenstar/city		cityview/hd_moon.go, macos/art/prompts/myrror.txt	Compared a recolored surface-world valley to a dedicated Myrror landscape using the same capital. The second has its own skyline and terrain.
+C89	Myrror • river movement		evenstar/river		cityview/hd_moon.go, cityview/hd_paths.go	Checked another phase 26 ticks later. Water uses the Myrror palette through the twelve-frame loop.
+C90	Myrror • city map fog	mirrorland/cityview	resource/river		game/game.go, game/hd_fog.go, game/hd_hud.go	Removed checkerboard fog in the local inset. Shared the smoothed vision mask, wrapping and current city plane with the world view.
+C91	City • small resources	evenstar/city	resource/city		cityview/hd_panel.go, cityview/city-screen.go	Compared grain, hammer, gold and crystal edges at native display size. Cache the filtered artwork at its actual size before applying the resource color matrix.
+C92	City • shortfall detail		yielding/deficit		cityview/hd_panel.go, cityview/city-screen.go	Set taxes to zero in a turn-368 replay. Deficit coins remain gray alongside the gold maintenance amount.
+C93	Cities • negative gold		yielding/towns		citylistview/view.go	The same Alderkeep showed minus 59 gold after the tax change.
+C94	Shared yield • grass	golden/town	seal/town		game/game.go, game/hd_art.go, cityview/city-screen.go	The last red ½ bitmap showed up as a dense group of 7 × 7 squares. Replaced it with an outlined burgundy marker. Scaled the shading at all four corners outside the city catchment.
+C95	Shared yield • river comparison	fraction/palace	brass/palace		game/hd_art.go	Compared a bare red glyph and a cream fraction on a contrasting medallion at the same riverbank. The latter stays readable over water.
+C96	Shared yield • field comparison	plain/town	seal/town		game/hd_art.go	Checked the same variants on grass. The circular background keeps the label isolated from the terrain.
+N47	Game options • Back	choices/back	kept/back		game/magic/main.go, setup/hd.go	After choosing Average, four opponents, Large and Powerful, going back from the wizard picker previously lost every choice. The same setup now retains all four.
+N48	Game options • Cancel		kept/home		game/magic/main.go, setup/hd.go	Cancel from options returned to the title.
+N49	Game options • fresh session		kept/fresh		game/magic/main.go, setup/hd.go	Starting New Game after Cancel offered the original defaults. Clearing the setup is separate from navigating Back.
+C97	Resource totals • large city	accounts/deficit	tallies/deficit		cityview/hd_resources.go, cityview/city-screen.go	The ten-markers obscured the artwork in compressed rows. Used aligned labels and totals, with signed net amounts and a gray deficit coin. Kept separate controls for upkeep and income.
+C98	Resource totals • opening town	orcproof/garrison	supply/garrison		cityview/hd_resources.go	Checked smaller amounts, fractions of production, resource spacing, garrison positions and selection. The same city leads to U01.
+C99	Resource totals • Myrror	resource/city	violet/city		cityview/hd_resources.go, cityview/hd_panel.go	Verified that the same rows stay readable over the second plane's city screen.
+C100	Production report • fractions	accounts/labor	tallies/labor		cityview/hd_resources.go, cityview/city-screen.go	Preserved the terrain contribution of 3.84 and the two guild bonuses. Total production of 51.84 now matches the main city view.
+C101	Maintenance report • first page	accounts/upkeep	tallies/upkeep		cityview/hd_resources.go, cityview/city-screen.go	The list uses stable building order and includes a total across all pages. Fourteen items leave room for the More control.
+C102	Maintenance report • second page	accounts/more	tallies/more		cityview/hd_resources.go, cityview/city-screen.go	Used More and verified the second page and shared total of 59. Fixed an extra blank page at exact multiples of the page size.
+C103	Gold report • no income	accounts/income	tallies/income		cityview/hd_resources.go, cityview/city-screen.go	Replaced a blank report with an explicit zero. Verified after changing taxes in the separate turn-368 check.
+C104	Food report • production	accounts/food	tallies/food		cityview/hd_resources.go, cityview/city-screen.go	Verified 33 food and the list of contributors. Added local capacity, Animist’s Guild and Famine adjustments where applicable.
+C105	Power report • costs	accounts/power	tallies/power		cityview/hd_resources.go, cityview/city-screen.go	Verified that the negative Wizards Guild contribution and positive Dark Rituals bonus combine with other sources for 30 power.
+C106	Research report • buildings	accounts/study	tallies/study		cityview/hd_resources.go, cityview/city-screen.go	Reviewed Research in Alderkeep. The four contributions totaled 18.
+C107	Gold report • ordinary income		supply/income		cityview/hd_resources.go	Clicked Net gold on turn 1. Ten gross gold minus three upkeep left seven.
+C108	Gold report • trade bonus		tradebonuses/trade		cityview/city-screen.go, cityview/hd_resources.go	In Liverpool the report now includes 5 from the trade bonus. With 27 from taxes and 23 from Trade Goods the gross total was 55.
+C109	Maintenance • Myrran hamlet		violet/upkeep		cityview/hd_resources.go	Checked a short report with two buildings in Doomcastle.
+C110	Gold report • Trade Goods		tradebonuses/gold		cityview/hd_resources.go	Verified the four contributors to 94 gross gold before changing taxes on turn 368.
+C111	Draconians • farmers	violet/city	clansfolk/city		cityview/hd_panel.go, cityview/hdart/draconians.png, macos/art/prompts/draconians.txt	The initial Myrror city used the same civilians as the High Men. Added a Draconian set using the same role order and click targets.
+C112	Draconians • worker reassignment		clansfolk/workers		cityview/hd_panel.go, cityview/city-screen.go	Clicked the subsistence group to change four farmers into one farmer and three workers. Checked the figures, food and production.
+C113	Draconians • unrest		clansfolk/aftertax		cityview/hd_panel.go, cityview/city-screen.go	Chose the highest tax bracket in the replay. The red protest figures now clearly distinguish two rebels from one worker and one farmer.
+B145	Training • temporary companies			muster/training	game/hd_sample.go, combat/hd_hud.go, combat/hd_figure.go	Opened practice after merging the starting army. Two temporary companies of Spearmen on each side, with the Esc reminder above.
+B146	Training • Info			drills/info	combat/hd_hud.go, combat/combat-screen.go	The practice field has no active enchantments. Clicked the explanation to return.
+B147	Training • empty casting book	drills/spells	muster/spells		spellbook/hd.go, spellbook/spell.go, spellbook/hd_cast_test.go	Spell opened two blank pages and a misleading 1 / 1. Added an illustrated empty state, context and return instructions. The game still shows known spells that cost too much.
+B148	Training • close the empty book			muster/closed	spellbook/spell.go, game/hd_sample.go	Close returned to the same combat. The new regression test covers both combat and overland Close actions with no spells.
+B149	Training • flee prompt			drills/flee	ui/hd_dialog.go, combat/combat-screen.go	No returns to the exercise. Chose Auto after cancelling.
+B150	Training • automated movement			drills/auto	combat/hd_figure.go, combat/hd_meadow.go	Watched the armies close in. The temporary battle takes place on the meadow.
+B151	Training • contact			drills/return	combat/hd_figure.go, combat/hd_hud.go	Inspected the melee phase during Auto. The Raiders won the first drill and play returned to the intact garrison.
+W34	Map • after Training			muster/world	game/hd_sample.go, game/hd_hud.go	Compared muster/merged with this frame and W35. All logged values matched except command, step and elapsed ticks. The world remained on turn one.
+S45	Spellbook • populated after Training			muster/fieldbook	spellbook/hd.go, spellbook/spell.go	Opened Spells from the top bar after the empty Training book. Summoning and Special Spells still listed their costs and casting times.
+S46	Spellbook • second spread			muster/second	spellbook/hd.go, spellbook/spell.go	Advanced to Unit Spells on 2 / 2. Only the left page has entries. The right page is intentionally blank.
+W35	Map • after Training and the spellbook			muster/restored	game/hd_hud.go, spellbook/spell.go	Closed the book after changing pages. All eight garrison portraits, the two selected units, grid size and action buttons remained.

@@ -1,0 +1,84 @@
+diff --git a/MoM/src/UnitView.c b/MoM/src/UnitView.c
+index 6be91f7..7f137a6 100644
+--- a/MoM/src/UnitView.c
++++ b/MoM/src/UnitView.c
+@@ -115,6 +115,13 @@ struct USW_AttackFlag
+ // sizeof:  06h  6d
+ #pragma pack(push)
+ #pragma pack(2)
++/* BEGIN:   CLAUDE */
++#if defined(__APPLE__) && defined(__arm64__)
++/* Only this native UI lookup table needs pointer-aligned array stride.
++   No file or saved-game records use this type. */
++#pragma pack(8)
++#endif
++/* END:     CLAUDE */
+ struct s_UNIT_MUTATION
+ {
+     /* 00 */ char ** name;
+diff --git a/platform/sdl2/sdl2_Init.c b/platform/sdl2/sdl2_Init.c
+index 9ef2c9b..9cf3eb1 100644
+--- a/platform/sdl2/sdl2_Init.c
++++ b/platform/sdl2/sdl2_Init.c
+@@ -341,6 +341,9 @@ void Startup_Platform(void)
+     assert(h >= PLATFORM_SCREEN_HEIGHT && "window height must be >= PLATFORM_SCREEN_HEIGHT");
+ 
+     sdl2_window_flags = SDL_WINDOW_RESIZABLE;
++#ifdef __APPLE__
++    /* CLAUDE */ sdl2_window_flags |= SDL_WINDOW_ALLOW_HIGHDPI;
++#endif
+ 
+     /* [Video] monitor = N (ReMoM.ini, issue #31): create the window centred on display N, so fullscreen goes there too (SDL picks the
+        fullscreen display from the window's position, on Wayland as well). auto, or a display that isn't there: centred on display 0,
+diff --git a/src/ReMoM.c b/src/ReMoM.c
+index eec73ba..93aa5e3 100644
+--- a/src/ReMoM.c
++++ b/src/ReMoM.c
+@@ -30,6 +30,10 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#ifdef __APPLE__
++#include <mach-o/dyld.h>
++#include <limits.h>
++#endif
+ 
+ #include "../STU/src/AI_METRICS.h"
+ #include "../STU/src/STU_BRAK.h"
+@@ -234,6 +238,26 @@ static void Replay_Log_Field_Hit(void *log, int mouse_x, int mouse_y)
+ // int SDL_main(int argc, char* argv[])
+ int main(int argc, char * argv[])
+ {
++    /* BEGIN:   CLAUDE */
++#ifdef __APPLE__
++    char bundle_path[PATH_MAX];
++    uint32_t path_size = sizeof(bundle_path);
++    if(_NSGetExecutablePath(bundle_path, &path_size) == 0)
++    {
++        char * slash = strrchr(bundle_path, '/');
++        const char * resource = "/../Resources/GameData";
++        if(slash && (size_t)(slash - bundle_path) + strlen(resource) < sizeof(bundle_path))
++        {
++            strcpy(slash, resource);
++            if(strstr(bundle_path, ".app/Contents/MacOS/") != NULL)
++            {
++                setenv("REMOM_DATA_DIR", bundle_path, 0);
++                setenv("SDL_RENDER_DRIVER", "metal", 0);
++            }
++        }
++    }
++#endif
++    /* END:     CLAUDE */
+     const char * settings_ini_path = NULL;  /* CLAUDE: the ReMoM.ini in effect (PLAN-ReMoM-Ini.md) */
+ 
+ #ifdef STU_VALGRIND
+@@ -449,6 +473,9 @@ int main(int argc, char * argv[])
+         int video_ini_index;
+         int video_key_index;
+         int startup_window = VIEWPORT_WINDOW_STATE_FULLSCREEN;
++#ifdef __APPLE__
++        /* CLAUDE */ startup_window = VIEWPORT_WINDOW_STATE_WINDOWED;
++#endif
+         int scale_mode = VIEWPORT_SCALE_MODE_INTEGER;
+         int pixel_aspect = VIEWPORT_PIXEL_ASPECT_SQUARE;
+         int monitor = PLATFORM_VIDEO_MONITOR_AUTO;

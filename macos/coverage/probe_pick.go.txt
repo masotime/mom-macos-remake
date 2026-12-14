@@ -1,0 +1,100 @@
+package game
+
+import (
+	"fmt"
+	"image"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/camera"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+)
+
+func init() { probes["picking"] = (*audit).picking }
+
+// Show both pixels adjoining a shore. The first set uses a stationary zoom
+// between presets. The second crosses the longitude seam during a pan.
+// The synthetic board has the same dimensions as the loaded campaign so
+// the real click conversion can also run, without issuing a movement order.
+func (q *audit) picking() {
+	old, level, plane := q.Camera, q.hd.zoomLevel(), q.Model.Plane
+	defer func() {
+		q.Camera, q.Model.Plane = old, plane
+		q.hd.setZoom(level)
+		inputmanager.CoveragePointer(-1, -1, "")
+	}()
+	for n, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		q.Model.Plane = plane
+		real := q.Model.CurrentMap()
+		width, height := real.Width(), real.Height()
+		if width != 100 || height != 100 || q.State != GameStateRunning {
+			panic("shore check expects running campaign and 100x100 maps")
+		}
+		m := &maplib.Map{Map: terrain.MakeMap(height, width), ExtraMap: make(map[image.Point]map[maplib.ExtraKind]maplib.ExtraTile), Data: real.Data, Plane: plane, CityProvider: real.CityProvider}
+		fog := make(data.FogMap, width)
+		for x := range width {
+			fog[x] = make([]data.FogType, height)
+			for y := range height {
+				fog[x][y] = data.FogTypeVisible
+				d := y - 49
+				f := x - 50
+				if n == 1 {
+					d, f = (x+width/2)%width-width/2, y-50
+				}
+				if f < -3 || f > 3 {
+					d += ((f+width)/2)%5 - 2
+				}
+				tile := terrain.TileGrasslands1
+				switch {
+				case d < -1:
+					tile = terrain.TileOcean
+				case d == -1:
+					tile = terrain.TileShore1_00000001
+				case d >= 3 && (x+3*y)%7 == 0:
+					tile = terrain.TileHills1
+				case d >= 2 && (5*x+y)%9 <= 1:
+					tile = terrain.TileForest1
+				}
+				m.Map.Terrain[x][y] = tile.Index(plane)
+			}
+		}
+		world := Overworld{Map: m, Fog: fog, Counter: 48, ImageCache: &q.ImageCache}
+		q.Camera = camera.MakeCameraAt(50, 50)
+		q.hd.setZoom(7)
+		if n == 1 {
+			q.Camera = camera.MakeCameraAt(0, 50)
+			q.Camera.SetOffset(.25, 0)
+			q.hd.setZoom(6)
+		}
+		for i := range 3 {
+			id := fmt.Sprintf("PK%02d", 3*n+i+1)
+			point := image.Pt(1093, 685+i)
+			expect := image.Pt(50, 49)
+			if n == 1 {
+				point, expect = image.Pt(1030+i, 796), image.Pt(0, 50)
+			}
+			if i == 0 {
+				if n == 0 {
+					expect.Y--
+				} else {
+					expect.X = width - 1
+				}
+			}
+			inputmanager.CoveragePointer(point.X, point.Y, "")
+			q.wide(id, func(dst *ebiten.Image) {
+				q.drawHD(dst, &world, nil)
+				x, y := float64(point.X), float64(point.Y)
+				hover := q.hd.pick(world.Camera, x, y)
+				box := q.hd.tileRect(world.Camera, hover.X, hover.Y)
+				tx, ty := q.ScreenToTile(x, y)
+				ok := point.In(box) && image.Pt(m.WrapX(hover.X), hover.Y) == expect && image.Pt(tx, ty) == expect
+				fmt.Println("AIM", id, point, box, tx, ty, m.GetTile(tx, ty).Tile.Name(), ok)
+				if !ok && afterAudit() {
+					panic("pointer outside the tile it selects")
+				}
+			})
+		}
+	}
+}

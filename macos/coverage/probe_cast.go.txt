@@ -1,0 +1,119 @@
+package game
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+)
+
+func init() { probes["casting"] = (*audit).casting }
+
+// The modal is drawn onto the inset layer, with the full map underneath.
+func (q *audit) modal(id string, group *ui.UIElementGroup) {
+	q.HudUI.AddGroup(group)
+	defer q.HudUI.RemoveGroup(group)
+	q.wide(id, func(dst *ebiten.Image) {
+		scale.Wide = false
+		q.DrawPanel(dst, q.panel)
+	})
+}
+
+func (q *audit) casting() {
+	p := q.army(true).Player.(*player.Player)
+	spells := q.AllSpells()
+	p.Mana = 183
+	for i, pair := range []struct {
+		name string
+		base data.WizardBase
+	}{
+		{"Freya", data.WizardFreya}, {"Rjak", data.WizardRjak}, {"Sss'ra", data.WizardSssra},
+	} {
+		e := q.army(false).Player.(*player.Player)
+		e.Wizard.Name, e.Wizard.Base = pair.name, pair.base
+		e.CastingSpell = spells.FindByName([]string{"Earthquake", "Zombie Mastery", "Cracks Call"}[i])
+		e.CastingSpellProgress = []int{52, 291, 30}[i]
+		e.Defeated = i == 2
+		p.AwarePlayer(e)
+		e.AwarePlayer(p)
+		if i == 0 {
+			for n := data.EnchantmentAwareness; n <= data.EnchantmentNatureAwareness; n++ {
+				e.AddEnchantment(n)
+			}
+		} else if i == 1 {
+			e.AddEnchantment(data.EnchantmentZombieMastery)
+		}
+	}
+	var heroes []*hero.Hero
+	for i := hero.HeroTorin; i < hero.HeroNone; i++ {
+		heroes = append(heroes, hero.MakeHeroSimple(i))
+	}
+	for i, n := range []int{2, len(heroes)} {
+		g, _ := q.MakeResurrectionUI(p, heroes[:n], 0)
+		g.Counter = 14
+		q.modal(fmt.Sprintf("W%02d", i+1), g)
+	}
+	count := 0
+	for j := range 4 {
+		_, done := context.WithCancel(context.Background())
+		var g *ui.UIElementGroup
+		if j == 0 {
+			g = makeSelectSpellBlastTargetUI(done, q.Cache, &q.ImageCache, p, 5, func(other *player.Player) bool { count++; return true })
+		} else {
+			name := []string{"", "Cruel Unminding", "Drain Power", "Subversion"}[j]
+			g = makeSelectTargetWizardUI(done, q.Cache, &q.ImageCache, "Choose target for "+name, 40+j, 29, p, 5, func(other *player.Player) (bool, string) {
+				count++
+				return true, other.Wizard.Name + " loses 7 points of casting ability"
+			})
+		}
+		g.Counter = 9
+		q.modal(fmt.Sprintf("W%02d", 3+j), g)
+		for _, element := range g.Elements[3] {
+			if element.LeftClickRelease != nil && element.Inside != nil {
+				element.LeftClickRelease(element)
+				if count == j+1 {
+					break
+				}
+			}
+		}
+		if count != j+1 {
+			panic("missing target")
+		}
+		g.Counter += 21
+		q.modal(fmt.Sprintf("W%02d", 7+j), g)
+		done()
+	}
+	for j, name := range []string{"Disjunction True", "Spell Binding"} {
+		spell := spells.FindByName(name)
+		build := q.MakeDisjunctionUI
+		if j == 1 {
+			build = q.MakeSpellBindingUI
+		}
+		g, _, err := build(p, spell)
+		if err != nil {
+			panic(err)
+		}
+		g.Counter = 13
+		q.modal(fmt.Sprintf("W%02d", 11+j), g)
+		for _, element := range g.Elements[1] {
+			if element.Scroll != nil {
+				element.Scroll(element, 0, -1)
+				q.modal(fmt.Sprintf("W%02d", 13+j), g)
+				break
+			}
+		}
+		for _, element := range g.Elements[1] {
+			if element.RightClick != nil && element.LeftClick != nil && element.Rect.Dx() > 0 {
+				element.LeftClick(element)
+				g.Counter += 24
+				q.modal(fmt.Sprintf("W%02d", 15+j), g)
+				break
+			}
+		}
+	}
+}

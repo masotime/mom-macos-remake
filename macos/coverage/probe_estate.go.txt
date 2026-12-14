@@ -1,0 +1,105 @@
+package game
+
+import (
+	"fmt"
+
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/cityview"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() { probes["estate"] = (*audit).estate }
+
+func (q *audit) estate() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	gold := p.Gold
+	defer func() { p.Gold = gold }()
+	c := testTown(p.FindFortressCity(), true)
+	c.Race = data.RaceHighMen
+	c.SoldBuilding = false
+	// Derive a common opaque point from the plot before it is sold.
+	// The four ruins vary in height and have holes between beams.
+	hitX, hitY := 0, 0
+	if afterAudit() {
+		for _, slot := range cityview.MakeCityScreen(q.Cache, c, p, building.BuildingNone).Buildings {
+			if slot.Building == building.BuildingSmithy {
+				hitX, hitY = 4+slot.Point.X+9, 101+18+slot.Point.Y-5
+				break
+			}
+		}
+		if hitX == 0 {
+			panic("no smithy")
+		}
+	}
+	open := func(y coroutine.YieldFunc) { q.doCityScreen(y, c, p, building.BuildingNone) }
+	for i, pt := range [][2]int{{194, 175}, {27, 152}, {195, 155}, {91, 173}, {103, 189}, {64, 146}} {
+		panelPoint(pt[0], pt[1], "")
+		q.inspect(fmt.Sprintf("ES%02d", i+1), 32, open)
+	}
+	panelPoint(64, 146, "")
+	advance(open, func(t int) bool {
+		if t == 27 {
+			panelPoint(272, 76, "")
+		}
+		if t == 36 {
+			q.window("ES11")
+			return true
+		}
+		return false
+	})
+	panelPoint(64, 146, "")
+	advance(open, func(t int) bool {
+		switch t {
+		case 30:
+			panelPoint(64, 146, "right")
+		case 31:
+			panelPoint(64, 146, "")
+		case 45:
+			q.window("ES07")
+			return true
+		}
+		return false
+	})
+	advance(open, func(t int) bool {
+		switch t {
+		case 30:
+			panelPoint(64, 146, "left")
+		case 31:
+			panelPoint(64, 146, "up")
+		case 32:
+			panelPoint(64, 146, "")
+		case 46:
+			q.window("ES08")
+			return !afterAudit()
+		case 49:
+			panelPoint(203, 121, "left")
+		case 50:
+			panelPoint(203, 121, "up")
+		case 51:
+			panelPoint(-1, -1, "")
+		case 76:
+			q.window("ES09")
+			fmt.Println("SALE", c.SoldBuilding, p.Gold-gold)
+			if !c.SoldBuilding || p.Gold <= gold {
+				panic("sale did not register")
+			}
+		case 79:
+			panelPoint(hitX, hitY, "")
+		case 93:
+			q.window("ES12")
+			panelPoint(27, 152, "")
+		case 99:
+			panelPoint(27, 152, "left")
+		case 100:
+			panelPoint(27, 152, "up")
+		case 101:
+			panelPoint(27, 152, "")
+		case 115:
+			q.window("ES10")
+			return true
+		}
+		return false
+	})
+}

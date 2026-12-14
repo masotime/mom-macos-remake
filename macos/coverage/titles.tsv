@@ -1,0 +1,637 @@
+ID	Scene
+B01	Fortified city with a breach
+B02	Flying Fortress
+B03	Wall of Darkness
+B04	Walls of Darkness and Fire
+B05	Magic walls in motion
+B06	Show unit information
+BR01	No armies
+BR02	Long earthquake report
+BR03	Pointer over combat HUD
+BR04	Vortex • invalid direction
+BR05	Vortex • legal movement
+BR06	Vortex • release selection
+BR07	No armies on Myrror
+BR08	Both planes hidden
+BR09	Arcanus restored
+BR10	Both planes visible
+C01	Arcanus • Flying Fortress
+C02	Arcanus • Famine
+C03	Arcanus • Cursed Lands
+C04	Arcanus • Gaia’s Blessing
+C05	Arcanus • Heavenly Light
+C06	Arcanus • Chaos Rift and Wall of Fire
+C07	Arcanus • Cloud of Shadow, Evil Presence and Wall of Darkness
+C08	Arcanus • Nature’s Eye, Prosperity, Consecration, Inspirations and five wards
+C09	Arcanus • Altar of Battle, Stream of Life, gates, Dark Rituals and Pestilence
+C10	Arcanus • Cursed Lands, Chaos Rift, both walls and Chaos Ward
+C11	Myrror • Flying Fortress
+C12	Myrror • Famine
+C13	Myrror • Cursed Lands
+C14	Myrror • Gaia’s Blessing
+C15	Myrror • Heavenly Light
+C16	Myrror • Chaos Rift and Wall of Fire
+C17	Myrror • Cloud of Shadow, Evil Presence and Wall of Darkness
+C18	Myrror • Nature’s Eye, Prosperity, Consecration, Inspirations and five wards
+C19	Myrror • Altar of Battle, Stream of Life, gates, Dark Rituals and Pestilence
+C20	Myrror • Cursed Lands, Chaos Rift, both walls and Chaos Ward
+CC01	Change production • Housing
+CC02	Armory
+CC03	Armory help
+CC04	Swordsmen
+CC05	Swordsmen help
+CC06	Return without changing
+CC07	Swordsmen under construction
+CC08	Rush production
+CC09	Twenty-five citizens
+CC10	Magicians and a full roster
+CC11	Rename a city
+CE01	Food supply
+CE02	Production
+CE03	Building maintenance • first page
+CE04	Net gold
+CE05	Power income
+CE06	Spell research
+CE07	Maintenance • second page
+CE08	Maintenance • last page
+CE09	Maintenance • page back
+CE10	Net food after closing maintenance
+CK01	Altar of Battle
+CK02	Earth Gate
+CK03	Astral Gate
+CK04	Dark Rituals
+CK05	Stream of Life
+CK06	Flying Fortress
+CK07	Gaia’s Blessing
+CK08	Wall of Fire
+CK09	Wall of Darkness
+CK10	Chaos Rift
+CK11	Earthquake
+CK12	Damaged plots
+CM01	Alderkeep’s Promise
+CM02	Summon Elana
+CM03	Summon Brax
+CM04	Enemy creates an artifact
+CM05	Enemy summons Elana
+CM06	Enemy wizard banishes the player
+CM07	Neutral captain banishes the player
+CM08	Return to the map
+CS01	Explored enemy settlement
+CS02	Visible enemy settlement
+CS03	Many enemy enchantments
+CS04	City • enchantment scroll
+CS05	City • spell help
+CS06	City • turn off a spell
+CS07	Scout • enchantment scroll
+CS08	Scout • spell help
+CS09	Scout • spell owner
+D01	High Men Swordsmen
+D02	High Men Magicians • magic
+D03	Catapult • mithril
+D04	Orc Swordsmen • adamantium
+D05	Hydra
+D06	Brax
+D07	Enchanted Sprites
+D08	Torin
+DP01	Audience with Freya
+DP02	Exchange spells
+DP03	Invisibility for Word of Recall
+DP04	After exchange
+DP05	Alliance announcement
+DP06	Treaty accepted
+DP07	Return to the audience
+DP08	Leave the audience
+DP09	Return to the map
+DP10	Invisibility help
+DP11	Word of Recall help
+DP12	Review both spells again
+E01	Banish an opponent
+E02	The player is banished
+E03	Player elimination
+E04	A rival wins
+E05	Spell of Mastery warning
+E06	Laboratory vortex
+E07	Standalone victory scene
+E08	Player victory
+EF01	Fade out of victory
+F01	Game settings
+F02	Select a wizard
+F03	Choose a portrait
+F04	Enter a name
+F05	Books and retorts
+F06	Starting spells
+F07	Choose a race
+F08	Choose a banner
+F09	Eleven Nature books
+F10	Wizard mirror
+F11	Retorts 1–6
+F12	Retorts 7–12
+F13	Retorts 13–18
+F14	Five spellbooks
+F15	Empty treasure chest
+F16	Custom wizard hover
+F17	Warlord retort hover
+F18	Wizard name after clicking to append
+F19	Difficulty dropdown
+F20	Opponents dropdown
+F21	Land size dropdown
+F22	Magic dropdown
+F23	Empty spellbook shelves
+F24	Preview six Life books while dragging
+F25	Nature preview limited by remaining picks
+F26	Eleven Nature books on both shelves
+F27	Four schools and a preview of clearing Nature
+F28	Preview reducing Nature with no spare picks
+F29	Keyboard focus on OK after tabbing through the options
+F30	Empty preset list and direct route to Custom
+F31	Saved wizard with four realms and three retorts
+F32	Chosen Life spells and automatic Arcane spells
+F33	Research pool by realm
+F34	Research list after paging down
+F35	Cancel or delete a wizard without changing any campaign
+F36	Partially filled preset list
+F37	Eleven books and three advanced spell picks
+F38	Full Nature research access at eleven books
+F39	Scrollable grid with seventeen presets
+F40	Final partial row after dragging the scrollbar
+F41	Automatic save at race selection
+F42	Same-name variant with retorts and no books
+F43	Automatic spells with Artificer and no manual picks
+F44	Ten starting books unlock all forty realm spells
+G01	Awareness
+G02	Detect Magic
+G03	Charm of Life
+G04	Crusade
+G05	Holy Arms
+G06	Just Cause
+G07	Life Force
+G08	Planar Seal
+G09	Tranquility
+G10	Herb Mastery
+G11	Nature Awareness
+G12	Nature's Wrath
+G13	Aura of Majesty
+G14	Suppress Magic
+G15	Time Stop
+G16	Wind Mastery
+G17	Armageddon
+G18	Chaos Surge
+G19	Doom Mastery
+G20	Great Wasting
+G21	Meteor Storm
+G22	Eternal Night
+G23	Evil Omens
+G24	Zombie Mastery
+G25	Great Unsummoning
+G26	Death Wish
+J01	Bad Moon
+J02	Chaos Conjunction
+J03	Nature Conjunction
+J04	Sorcery Conjunction
+J05	Mine depleted
+J06	Diplomatic marriage
+J07	Disjunction
+J08	Donation
+J09	Earthquake
+J10	Gift
+J11	Good Moon
+J12	Great Meteor
+J13	Mana Short
+J14	New minerals
+J15	Piracy
+J16	Plague
+J17	Population boom
+J18	Rebellion
+L00	Giant Strength
+L00a	Transmute
+L00b	Nature’s Cures
+L01	Flight
+L01c	Floating Island
+L01h	Word of Recall
+L02	Flame Blade
+L02i	Chaos Channels
+L03	Heroism
+L03d	Resurrection
+L03e	Plane Shift
+L04	Cloak of Fear
+L04g	Lycanthropy
+L06	Fire Storm
+L07	Corruption
+L08	Change Terrain
+L09	Disenchant Area
+L09f	Disenchant True
+L10	Ice Storm
+L11	Raise Volcano
+L12	Call the Void
+L13	Warp Node
+L14	Black Wind
+L44	Spell of Return
+L45	Earth Lore
+L46	Enchant Road
+L53	Stasis
+LR01	Undiscovered spells
+LR02	Fire Bolt details
+LR03	Fire Bolt help
+LR04	No further research
+LR05	Paused research
+LR06	Lightning Bolt in progress
+LR07	Summons and special spells
+LR08	Sorcery list
+LR09	Two-realm list
+LR10	Nature list
+LR11	Unfiltered spells
+LR12	Chaos hover
+LR13	Next spread
+LR14	Only Chaos
+LR15	Clear Chaos filter
+LR16	Only Nature
+LR17	Nature and Sorcery
+LR18	All realms restored
+LR19	No current study
+LR20	Choose a spell
+LR21	Earthquake in progress
+LR22	Empty spellbook
+MA01	Advisors
+MA02	Tax Collector
+MA03	Mirror
+MA04	Grand Vizier
+MA05	Historian • opening turn
+MA06	Astrologer • opening turn
+MA07	Magic without contacts
+MA08	Historian • year eight
+MA09	Astrologer • year eight
+MA10	Cartographer • Arcanus
+MA11	Cartographer • Myrror
+MA12	Magic with rivals
+MA13	Alchemy
+MC01	Spell Ward
+MC02	Empty information view
+MC03	Active combat enchantments
+MC04	Longbowmen detail
+MC05	Pick Shamans
+MC06	Battle won
+MC07	Battle lost
+MC08	Retreat
+MC09	Eighteen targets
+MC10	Eleven targets
+MD01	Opening audience
+MD02	Greeting
+MD03	Treaties
+MD04	Tribute
+MD05	Spell tribute
+MD06	Trade spells
+MH01	Learned Spell of Mastery
+MH02	Red flash
+MH03	Merchant offer
+MH04	Release outside
+MH05	Offered item details
+MH06	Full treasure
+MH07	Empty treasure
+MH08	Choose a unit
+MH09	Cancel unit choice
+MM01	Death Swordsmen
+MM02	Undead help
+MM03	Brax with three relics
+MM04	Champion rank help
+MM05	Monster Masher
+MM06	Shield of Guardian Defense
+MM07	Ring of Power
+MM08	Hero equipment
+MM09	Shalla’s abilities
+MM10	Shalla’s improved abilities
+MN01	New outpost
+MN02	Full outpost
+MN03	One raised company
+MN04	Many raised companies
+MN05	Hire Brax
+MN06	Hire Torin
+MN07	Hire Swordsmen
+MN08	Hero level up
+MN09	Stables completed
+MN10	Read a scroll
+MN11	A quiet month
+MN12	City captured
+MN13	Multiple disbandments
+MP01	Options
+MP02	Keyboard bindings
+MP03	Capture a key
+MP04	New key assigned
+MP05	Conflicting binding
+MP06	Reassigned conflicting key
+MP07	Key hover
+MR01	Cities on the first turn
+MR02	Starting armies
+MR03	Thirteen cities
+MR04	Full roster and six heroes
+MR05	Myrror stacks
+MS01	Research list
+MS02	Fire Bolt learned
+MS03	Choose research
+MS04	Turning to a previous spread
+MS05	Learned spell marker
+MS06	Earthquake help
+MS07	Empty combat book
+MS08	Empty overland book
+MS09	One combat spell
+MS10	Overland costs
+MS11	Global magic
+MS12	Fire Bolt • base price
+MS13	Fire Bolt • extra power
+MS14	Replace Call the Void
+MS15	Help after a page turn
+MS16	Back to the book
+MS17	Increment power
+MS18	Ice Bolt charges
+MS19	Return to an earlier spread
+MS20	Fire Bolt help
+MT01	Empty title menu
+MT02	Saved games available
+MT03	Save and load slots
+MT04	Edit a slot name
+MT05	Load failed
+MT06	Save failed
+MT07	Retry a failed save
+MT08	Return after saving
+MV01	Silverleaf without enchantments
+MV02	Hold Silverleaf
+MV03	Place Silverleaf
+MV04	Black Asp details
+MV05	Return to vault
+MV06	Shield of Guardian Defense
+MV07	Close artifact details
+MV08	Leave with items stored
+MW01	Plan a road
+MW02	Preview cost and duration
+MW03	Invalid route
+O00	Apprentice
+P01	Citizens · Barbarian
+P02	Citizens · Gnoll
+P03	Citizens · Halfling
+P04	Citizens · High Elf
+P05	Citizens · High Men
+P06	Citizens · Klackon
+P07	Citizens · Lizardmen
+P08	Citizens · Nomad
+P09	Citizens · Orc
+P10	Citizens · Beastmen
+P11	Citizens · Dark Elf
+P12	Citizens · Draconian
+P13	Citizens · Dwarf
+P14	Citizens · Troll
+Q00	Default item editor
+Q11	Enchant Item
+Q12	Create Artifact
+Q13	Browse the catalogue
+Q14	Return from the final slot
+Q15	Charged staff
+Q16	Choose another charge
+Q17	Pick an embedded spell
+Q18	Next page of spells
+Q19	Set Counter Magic charges
+Q20	Three Counter Magic charges
+Q21	Return to the powers list
+Q22	No abilities available
+Q23	Spell chooser hover
+QV01	Vault with a carried item
+QV02	Blocked close
+QV03	Pick up
+QV04	Swap
+QV05	Place
+RA01	Normal income
+RA02	Bad Moon
+RA03	Good Moon
+RA04	Chaos Conjunction
+RA05	Nature Conjunction
+RA06	Sorcery Conjunction
+RA07	Mana Short
+RA08	Point to a city in the atlas
+RA09	City yields
+RA10	Hero party
+RC01	Atlas on Arcanus
+RC02	Centered on the city
+RC03	Another point on Arcanus
+RC04	View after moving
+RC05	Switch to Myrror
+RC06	Centered on Myrror
+RT01	Four rivals
+RT02	Enchantments • second page
+RT03	Enchantments • third page
+RT04	Enchantments • back
+RT05	Disjunction True • four casters
+RT06	Disjunction True • scroll
+RT07	Pact and war icons
+RT08	Treaty hover
+RT09	Treaties help
+RT10	Wizard and heroes
+RT11	Close wizard detail
+RT12	Detect Magic
+S78	Summon a hero
+S79	Summon a heroine
+S80	Summon a champion
+S81	Summon an artifact
+TP01	Melee attack
+TP02	Ranged magic
+TP03	Defense
+TP04	Resistance
+TP05	Hits per figure
+TP06	Food
+TP07	Adjust a share
+TP08	Tooltip at the upper right
+TP09	Mana is locked
+TP10	Two other shares are locked
+V01	Watch Arcanus
+V02	Watch Myrror paused
+V03	Tranquility stops Fire Storm
+V04	Life Force stops Black Wind
+V05	Suppress Magic stops Nature’s Cures
+V06	Surveyor
+V07	Target any location
+V08	Target land
+V09	Target open water
+V10	Target a friendly city
+V11	Target an enemy city
+V12	Target a friendly unit
+V13	Target an enemy unit
+V14	Change Terrain target
+V15	Transmute target
+V16	Raise Volcano target
+V17	Enemy melded node
+V18	Disenchant target
+VA01	Mirror without books or retorts
+VA02	Veteran production preview
+VA03	Large Shield help
+VA04	Nothing learned
+VA05	First eighteen choices
+VA06	Choices on page two
+VA07	Return to page one
+VA08	Long help • top
+VA09	Long help • end
+VA10	Long message
+VA11	Earthquake report
+VA12	Ice Bolt charge prompt
+VA13	Ice Bolt • base power
+VA14	Ice Bolt • one extra point
+W01	Resurrect a hero
+W02	Full resurrection roster
+W03	Spell Blast
+W04	Cruel Unminding
+W05	Drain Power
+W06	Subversion
+W07	Spell Blast • selected
+W08	Cruel Unminding • selected
+W09	Drain Power • selected
+W10	Subversion • selected
+W11	Disjunction True
+W12	Spell Binding
+W13	Disjunction True • scroll
+W14	Spell Binding • scroll
+W15	Disjunction True • marked
+W16	Spell Binding • marked
+XB01	Arcanus • Grassland
+XB02	Arcanus • Water
+XB03	Arcanus • Desert
+XB04	Arcanus • Mountains
+XB05	Arcanus • Tundra
+XB06	Myrror • Grassland
+XB07	Myrror • Water
+XB08	Myrror • Desert
+XB09	Myrror • Mountains
+XB10	Myrror • Tundra
+XC01	Movement beyond this turn
+XC02	Locate a unit with Tab
+XC03	Earth to Mud • choose tile
+XC04	Earth to Mud • valid target
+XC05	Fire Bolt • choose unit
+XC06	Fire Bolt • valid target
+XC07	Web • select
+XC08	Web • hover
+XC09	Web • cancel
+XC10	Prayer
+XC11	Black Prayer
+XC12	High Prayer
+XC13	Mass Invisibility
+XC14	Warp Reality
+XC15	Metal Fires
+XC16	Entangle
+XC17	Damage, Web and Black Sleep
+XC18	After damage numbers clear
+XC19	Cursed unit, fitted portrait and Close
+XC20	Battlefield status
+XC21	Many active curses
+XC22	Full curse list and click outside to close
+XH01	Ravashack’s unit card
+XH02	Select a caster
+XP01	Move
+XP02	Melee
+XP03	Range
+XP04	Cast
+XP05	Blocked near edge
+XP06	Upper left corner
+XP07	Pointer at the HUD
+XP08	Neutral pointer
+XS01	Phantom Warriors
+XS02	Earth Elemental
+XS03	Air Elemental
+XS04	Fire Elemental
+XS05	Phantom Beast
+XS06	Summon Demons
+Y01	Arcanus • Lair
+Y02	Arcanus • Cave
+Y03	Arcanus • Tower
+Y04	Arcanus • Ancient Temple
+Y05	Arcanus • Fallen Temple
+Y06	Arcanus • Ruins
+Y07	Arcanus • Abandoned Keep
+Y08	Arcanus • Dungeon
+Y09	Arcanus • Chaos Node
+Y10	Arcanus • Nature Node
+Y11	Arcanus • Sorcery Node
+Y12	Myrror • Lair
+Y13	Myrror • Cave
+Y14	Myrror • Tower
+Y15	Myrror • Ancient Temple
+Y16	Myrror • Fallen Temple
+Y17	Myrror • Ruins
+Y18	Myrror • Abandoned Keep
+Y19	Myrror • Dungeon
+Y20	Myrror • Chaos Node
+Y21	Myrror • Nature Node
+Y22	Myrror • Sorcery Node
+Y23	Unguarded tower
+Y24	Raze or occupy
+Y25	Disband Swordsmen
+Y26	Delegate construction
+Y27	Rebalance food
+Y28	Stack cannot enter
+Y29	Army path preview
+Z01	Arcanus • Terrain bands
+Z02	Arcanus • Terrain at medium zoom
+Z03	Arcanus • Sites, nodes and roads
+Z04	Arcanus • Node animation
+Z05	Arcanus • Settlement growth
+Z06	Arcanus • Long town labels
+Z07	Arcanus • Settlement overview
+Z08	Arcanus • Shores, rivers and lakes
+Z09	Arcanus • Horizontal wrap
+Z10	Arcanus • Map edge
+Z11	Myrror • Terrain bands
+Z12	Myrror • Terrain at medium zoom
+Z13	Myrror • Sites, nodes and roads
+Z14	Myrror • Node animation
+Z15	Myrror • Settlement growth
+Z16	Myrror • Long town labels
+Z17	Myrror • Settlement overview
+Z18	Myrror • Shores, rivers and lakes
+Z19	Myrror • Horizontal wrap
+Z20	Myrror • Map edge
+Z21	Arcanus • High Elf settlements
+Z22	Arcanus • Gnoll settlements
+Z23	Myrror • High Elf settlements
+Z24	Myrror • Gnoll settlements
+Z25	Arcanus • road network
+Z26	Arcanus • roads at medium zoom
+Z27	Myrror • road network
+Z28	Myrror • roads at medium zoom
+HQ01	Open production from Cities
+HQ02	Preview Engineers
+HQ03	Cancel and keep Housing
+HQ04	Confirm Engineers
+HQ05	Turn indicator • fading in
+HQ06	Turn indicator • two seconds
+ES01	Foresters Guild • right edge
+ES02	Maritime Guild • left edge
+ES03	Animists Guild
+ES04	Wizards Guild
+ES05	City Walls • lower edge
+ES06	Smithy • hover
+ES07	Smithy • help
+ES08	Confirm sale for 13 gold
+ES09	After sale
+ES10	One sale per turn
+ES11	Pointer leaves the Smithy
+ES12	Destroyed Smithy
+MT09	Waiting for the game archive
+MT10	Closing the game
+GP01	Arcanus • globe texture
+GP02	Myrror • globe texture
+PK01	Arcanus · last shore pixel at y = 685
+PK02	Arcanus · first land pixel at y = 686
+PK03	Arcanus · grassland at y = 687
+PK04	Myrror · column 99 at x = 1030
+PK05	Myrror · first pixel of column 0 at x = 1031
+PK06	Myrror · column 0 at x = 1032
+OP01	Simtex
+OP02	MicroProse
+OP03	Opening title
+OP04	Army on the march
+OP05	The challenger
+OP06	Along the battlements
+OP07	The wizard answers
+OP08	The threat
+OP09	Lightning at the tower
+OP10	Casting a spell
+OP11	Lightning strikes the shield
+OP12	The final cry
+OP13	The last flash
+OP14	New Game • create a wizard
+OP15	Quick Start • random game

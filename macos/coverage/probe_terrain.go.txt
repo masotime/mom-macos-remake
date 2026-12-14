@@ -1,0 +1,204 @@
+package game
+
+import (
+	"fmt"
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/camera"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+	"image"
+)
+
+func init() { probes["coast"] = (*audit).coast; probes["terrain"] = (*audit).terrain }
+
+type surveyBanner struct{ b data.BannerType }
+
+func (s surveyBanner) GetBanner() data.BannerType { return s.b }
+
+// Deliberately dense artificial boards run through the real game viewport.
+// Each is independent of climate and site rolls in the archived campaign.
+func (q *audit) terrain() {
+	const width, height = 60, 40
+	const l, t = 23, 15
+	c, level := q.Camera, q.hd.zoomLevel()
+	originalPlane := q.Model.Plane
+	defer func() { q.Model.Plane = originalPlane }()
+	defer func() { q.Camera = c; q.hd.setZoom(level) }()
+	real := q.Model.CurrentMap()
+	p := q.Model.GetHumanPlayer()
+	fog := make(data.FogMap, width)
+	for x := range fog {
+		fog[x] = make([]data.FogType, height)
+		for y := range height {
+			fog[x][y] = data.FogTypeVisible
+		}
+	}
+	for which, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		q.Model.Plane = plane
+		id := func(i int) string { return fmt.Sprintf("Z%02d", i+which*10) }
+		m := &maplib.Map{Map: terrain.MakeMap(height, width), Data: real.Data, Plane: plane, CityProvider: real.CityProvider}
+		w := Overworld{Map: m, Fog: fog, Counter: 48, ImageCache: &q.ImageCache}
+		put := func(x, y int, tile terrain.Tile) { m.Map.Terrain[m.WrapX(x)][y] = tile.Index(plane) }
+		extra := func(x, y int, k maplib.ExtraKind, v maplib.ExtraTile) {
+			r := image.Pt(m.WrapX(x+l), y+t)
+			if m.ExtraMap[r] == nil {
+				m.ExtraMap[r] = map[maplib.ExtraKind]maplib.ExtraTile{}
+			}
+			m.ExtraMap[r][k] = v
+		}
+		reset := func() {
+			q.Camera = camera.MakeCamera()
+			q.Camera.Center(30, 20)
+			q.hd.setZoom(camera.ZoomMax)
+			m.ExtraMap = make(map[image.Point]map[maplib.ExtraKind]maplib.ExtraTile)
+			w.Cities = nil
+			w.CitiesMiniMap = nil
+			for x := range width {
+				for y := range height {
+					m.ExtraMap[image.Pt(x, y)] = make(map[maplib.ExtraKind]maplib.ExtraTile)
+					put(x, y, terrain.TileGrasslands1)
+				}
+			}
+		}
+		shot := func(i int) { q.wide(id(i), func(dst *ebiten.Image) { q.drawHD(dst, &w, nil) }) }
+		reset()
+		for x := range width {
+			for y := range height {
+				tile := []terrain.Tile{terrain.TileForest1, terrain.TileForest1, terrain.TileMountain1, terrain.TileMountain1, terrain.TileHills1, terrain.TileSwamp1, terrain.TileVolcano, terrain.TileAllDesert1, terrain.TileTundra, terrain.TileGrasslands1}[(y+height-t)%10]
+				if x%14 != 0 {
+					put(x, y, tile)
+				}
+			}
+		}
+		shot(1)
+		q.hd.setZoom(6)
+		shot(2)
+		reset()
+		for e := maplib.EncounterTypeLair; e <= maplib.EncounterTypeSorceryNode; e++ {
+			extra(1+int(e), 1, maplib.ExtraKindEncounter, &maplib.ExtraEncounter{Type: e})
+		}
+		extra(12, 1, maplib.ExtraKindOpenTower, &maplib.ExtraOpenTower{})
+		for b := data.BonusWildGame; b <= data.BonusCrysxCrystal; b++ {
+			m.SetBonus(l+int(b), t+3, b)
+		}
+		m.SetCorruption(l+12, t+3)
+		for i := range 6 {
+			x := i*2 + 2
+			put(x+l, t+5, []terrain.Tile{terrain.TileNatureForest, terrain.TileSorceryLake, terrain.TileChaosVolcano}[i%3])
+			node := &maplib.ExtraMagicNode{Kind: maplib.MagicNode(i % 3), MeldingWizard: surveyBanner{[]data.BannerType{data.BannerBlue, data.BannerRed, data.BannerYellow, data.BannerGreen, data.BannerPurple, data.BannerBlue}[i]},
+				Warped: i >= 3, GuardianSpiritMeld: i == 1 || i == 4, Zone: []image.Point{{0, 0}, {0, 1}, {1, 0}, {-1, -1}}}
+			extra(x, 5, maplib.ExtraKindMagicNode, node)
+		}
+		for i := range 12 {
+			m.SetRoad(l+i+1, t+8, i >= 6)
+		}
+		for _, x := range []int{3, 9} {
+			for _, dy := range []int{-1, 1} {
+				for _, dx := range []int{-1, 0, 1} {
+					m.SetRoad(l+x+dx, t+8+dy, x == 9)
+				}
+			}
+		}
+		shot(3)
+		w.Counter += 54
+		shot(4)
+		reset()
+		for row := 0; row < 4; row++ {
+			for i, pop := range []int{400, 2800, 6500, 10200, 14500, 21000} {
+				a := *p.FindFortressCity()
+				a.X, a.Y, a.Plane = l+2*i+1, t+row*2+1, plane
+				a.Buildings = a.Buildings.Clone()
+				a.Buildings.Clear()
+				a.Enchantments = a.Enchantments.Clone()
+				a.Enchantments.Clear()
+				a.Population, a.Outpost = pop, i == 0
+				a.Name = []string{"Camp", "Dale", "Mere", "Wold", "Bridge", "Alderkeep"}[i]
+				if row%2 == 1 && i != 0 {
+					a.Buildings.Insert(building.BuildingCityWalls)
+				}
+				if row >= 2 && i != 0 {
+					a.Buildings.Insert(building.BuildingFortress)
+				}
+				if row == 3 && i != 0 {
+					a.AddEnchantment(data.CityEnchantmentFlyingFortress, p.GetBanner())
+				}
+				w.Cities = append(w.Cities, &a)
+				w.CitiesMiniMap = append(w.CitiesMiniMap, &a)
+			}
+		}
+		shot(5)
+		for n, race := range []data.Race{data.RaceHighElf, data.RaceGnoll} {
+			for _, a := range w.Cities {
+				a.Race = race
+			}
+			q.wide(fmt.Sprintf("Z%02d", 21+which*2+n), func(dst *ebiten.Image) { q.drawHD(dst, &w, nil) })
+		}
+		for i, a := range w.Cities {
+			a.Race = []data.Race{data.RaceHighMen, data.RaceHighElf, data.RaceGnoll}[(i/6)%3]
+		}
+		w.Cities[5].Name = "Northwind Crossing"
+		q.hd.setZoom(6)
+		shot(6)
+		q.hd.setZoom(hdMinZoom)
+		shot(7)
+		reset()
+		for x := range width {
+			for y := range height {
+				xx := (x + width - l) % 15
+				yy := (y + height - t) % 10
+				land := xx > 1 && xx < 12 && yy > 0 && yy < 9
+				if xx == 3 && yy == 2 || xx == 5 && yy == 6 || xx == 6 && yy == 7 || xx == 8 && yy == 3 || xx == 7 && yy == 2 || xx == 2 && yy == 7 {
+					land = false
+				}
+				if xx == 0 && yy == 5 || xx == 13 && yy == 3 || xx == 12 && yy == 4 {
+					land = true
+				}
+				if !land {
+					put(x, y, terrain.TileShore1_00000001)
+				}
+				if xx == 7 && yy == 7 {
+					put(x, y, terrain.TileLake)
+				}
+				if xx == 10 && yy >= 2 && yy <= 5 || yy == 5 && xx >= 3 && xx <= 10 || xx == 3 && yy > 4 && yy <= 8 {
+					put(x, y, terrain.TileRiver0001)
+				}
+				if xx == 9 && yy == 6 {
+					put(x, y, terrain.TileRiver0001)
+				}
+			}
+		}
+		shot(8)
+		for _, point := range []image.Point{{2, 3}, {3, 3}, {4, 3}, {5, 4}, {6, 4}, {7, 4}, {8, 5}, {9, 6}, {10, 6}, {9, 7}, {8, 8}, {3, 4}, {3, 5}, {4, 6}, {5, 7}, {4, 8}, {10, 2}} {
+			m.SetRoad(l+point.X, t+point.Y, point.X >= 7 || which == 1)
+		}
+		put(l+6, t+4, terrain.TileForest1)
+		put(l+7, t+4, terrain.TileHills1)
+		put(l+3, t+3, terrain.TileMountain1)
+		put(l+4, t+6, terrain.TileSwamp1)
+		q.wide(fmt.Sprintf("Z%02d", 25+which*2), func(dst *ebiten.Image) { q.drawHD(dst, &w, nil) })
+		q.hd.setZoom(6)
+		q.wide(fmt.Sprintf("Z%02d", 26+which*2), func(dst *ebiten.Image) { q.drawHD(dst, &w, nil) })
+		for x := range width {
+			for y := range height {
+				m.RemoveRoad(x, y)
+			}
+		}
+		put(l+6, t+4, terrain.TileGrasslands1)
+		put(l+7, t+4, terrain.TileGrasslands1)
+		put(l+3, t+3, terrain.TileGrasslands1)
+		put(l+4, t+6, terrain.TileGrasslands1)
+		q.hd.setZoom(6)
+		q.Camera.X = 0
+		shot(9)
+		q.Camera.Y = 0
+		q.hd.setZoom(hdMinZoom)
+		shot(10)
+	}
+}
+
+func (q *audit) coast() {
+	q.GetMap(data.PlaneArcanus).CoverageCoast()
+	q.GetMap(data.PlaneMyrror).CoverageCoast()
+}

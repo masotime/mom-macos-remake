@@ -1,0 +1,334 @@
+package game
+
+import (
+	"fmt"
+	"image"
+	"maps"
+
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() {
+	probes["roster"] = (*audit).roster
+	probes["council"] = (*audit).council
+	probes["audience"] = (*audit).audience
+}
+
+func panelPoint(x, y int, button string) {
+	scale.Wide = false
+	inputmanager.CoveragePointer(scale.PanelX+scale.Scale(x), scale.PanelY+scale.Scale(y), button)
+}
+
+func panelSession() func() {
+	old := scale.Wide
+	panelPoint(-10, -10, "")
+	return func() {
+		scale.Wide = old
+		inputmanager.CoveragePointer(-1, -1, "")
+	}
+}
+
+func (q *audit) roster() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	keepCities, keepStacks, keepHeroes := p.Cities, p.Stacks, p.Heroes
+	defer func() { p.Cities, p.Stacks, p.Heroes = keepCities, keepStacks, keepHeroes }()
+	panelPoint(65, 33, "")
+	q.inspect("MR01", 9, q.doCityListView)
+	panelPoint(87, 41, "")
+	q.inspect("MR02", 9, q.doArmyView)
+	p.Cities = maps.Clone(p.Cities)
+	p.Stacks = nil
+	p.Heroes = [6]*hero.Hero{}
+	c := p.FindFortressCity()
+	m := q.Model.CurrentMap()
+	names := []string{"Cherag", "Tel Madrath", "Blackwater Crossing", "Fairhaven", "Eagle's Rest", "Longshadow", "High March", "Dunwerth", "Cliffside", "Southbank", "Ironwood", "Willow Glen"}
+	for i, name := range names {
+		copy := *c
+		copy.Name, copy.Population = name, 3100+i*1200
+		copy.X = m.WrapX(c.X + i + 1)
+		copy.Buildings = c.Buildings.Clone()
+		copy.Buildings.Remove(building.BuildingFortress)
+		copy.ProducingBuilding = building.Buildings()[i+2]
+		copy.ProducingUnit = units.Unit{}
+		if i >= 8 {
+			copy.Plane = data.PlaneMyrror
+		}
+		p.AddCity(&copy)
+		if i < 6 {
+			p.AddHero(hero.MakeHeroSimple(hero.HeroType(i)), copy.X, copy.Y, copy.Plane)
+		}
+		for j, base := range []units.Unit{units.HighMenSwordsmen, units.HighMenMagician, units.HighMenEngineer, units.Hydra, units.Sprites, units.Catapult, units.OrcSwordsmen, units.Pegasai} {
+			if i > 0 && j > i%5 {
+				break
+			}
+			u := units.MakeOverworldUnitFromUnit(base, copy.X, copy.Y, copy.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
+			if j == 0 {
+				u.AddEnchantment(data.UnitEnchantmentEndurance)
+			}
+			p.AddUnit(u)
+		}
+	}
+	panelPoint(51, 59, "")
+	q.inspect("MR03", 12, q.doCityListView)
+	panelPoint(87, 40, "")
+	advance(q.doArmyView, func(t int) bool {
+		switch t {
+		case 11:
+			q.window("MR04")
+		case 12:
+			panelPoint(81, 20, "left")
+		case 13:
+			panelPoint(81, 20, "up")
+		case 15:
+			panelPoint(87, 39, "")
+		case 20:
+			q.window("MR05")
+			return true
+		}
+		return false
+	})
+}
+
+func (q *audit) council() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	keepUI := q.HudUI
+	defer func() { q.HudUI = keepUI }()
+	individual := func(id string, open func()) {
+		q.HudUI = q.MakeHudUI()
+		open()
+		for range 13 {
+			q.HudUI.StandardUpdate()
+		}
+		q.window(id)
+		q.HudUI = keepUI
+	}
+	individual("MA01", func() { q.HudUI.AddElements(q.MakeInfoUI(60, 25)) })
+	individual("MA02", func() { q.ShowTaxCollectorUI(50, 35) })
+	individual("MA03", q.ShowMirror)
+	individual("MA04", q.ShowGrandVizierUI)
+	q.inspect("MA05", 15, q.ShowHistorian)
+	q.inspect("MA06", 15, q.ShowAstrologer)
+	q.inspect("MA07", 12, q.doMagicView)
+	for n, other := range q.Model.Players {
+		if other.IsNeutral() {
+			continue
+		}
+		history := other.PowerHistory
+		defer func() { other.PowerHistory = history }()
+		other.PowerHistory = nil
+		for tick := range 97 {
+			other.AddPowerHistory(player.WizardPower{Army: 8 + n*4 + tick/2 + (tick*3+n*8)%17, Magic: n*5 + tick/4, SpellResearch: tick * (n + 1) / 3})
+		}
+		if other == p {
+			continue
+		}
+		p.AwarePlayer(other)
+		other.AwarePlayer(p)
+		p.PlayerRelations[other].Treaty = []data.TreatyType{data.TreatyPact, data.TreatyWar, data.TreatyAlliance}[n%3]
+		other.AddEnchantment(data.EnchantmentAwareness)
+	}
+	p.AddEnchantment(data.EnchantmentDetectMagic)
+	q.inspect("MA08", 12, q.ShowHistorian)
+	q.inspect("MA09", 12, q.ShowAstrologer)
+	advance(q.doCartographer, func(t int) bool {
+		switch t {
+		case 3:
+			q.window("MA10")
+		case 4:
+			center := atlasSwitch.Min.Add(atlasSwitch.Size().Div(2))
+			panelPoint(center.X, center.Y, "left")
+		case 5:
+			panelPoint(-1, -1, "up")
+		case 8:
+			q.window("MA11")
+			return true
+		}
+		return false
+	})
+	advance(q.doMagicView, func(t int) bool {
+		switch t {
+		case 12:
+			q.window("MA12")
+		case 14:
+			panelPoint(255, 186, "left")
+		case 15:
+			panelPoint(255, 186, "up")
+		case 16:
+			panelPoint(-1, -1, "")
+		case 27:
+			q.window("MA13")
+			return true
+		}
+		return false
+	})
+}
+
+func (q *audit) audience() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	var rival *player.Player
+	for _, other := range q.Model.GetEnemies(p) {
+		if !other.IsNeutral() {
+			rival = other
+			break
+		}
+	}
+	if rival == nil {
+		panic("no rival")
+	}
+	p.AwarePlayer(rival)
+	rival.AwarePlayer(p)
+	for n, choices := range [][]int{{0}, {2, 1}, {3}} {
+		offset := 0
+		panelPoint(-10, -10, "")
+		advance(func(y coroutine.YieldFunc) { q.doDiplomacy(y, p, rival) }, func(t int) bool {
+			if t == 24 && n == 0 {
+				q.window("MD01")
+			}
+			switch t {
+			case 25:
+				panelPoint(82, 177, "left")
+			case 26:
+				panelPoint(82, 177, "up")
+			case 36:
+				if n == 0 {
+					q.window("MD02")
+				}
+			}
+			if t >= 40 {
+				i := choices[offset]
+				p := image.Pt(75+147*(i%2), 143+19*(i/2))
+				switch (t - 40) % 26 {
+				case 0:
+					panelPoint(p.X, p.Y, "left")
+				case 1:
+					panelPoint(p.X, p.Y, "up")
+				case 2:
+					panelPoint(-1, -1, "")
+				case 18:
+					id := []int{3, 4, 6}[n] + offset
+					q.window(fmt.Sprintf("MD%02d", id))
+					offset++
+					return offset == len(choices)
+				}
+			}
+			return false
+		})
+	}
+}
+
+func init() { probes["embassy"] = (*audit).embassy }
+
+// A small, disjoint pair of spell lists makes the offer reproducible even
+// though the audience chooses its candidate spells in random order.
+func (q *audit) embassy() {
+	defer panelSession()()
+	p := q.army(true).Player.(*player.Player)
+	r := q.army(false).Player.(*player.Player)
+	p.Wizard.Name = "Merlin"
+	r.Wizard.Name = "Freya"
+	r.Wizard.Base = data.WizardFreya
+	p.AwarePlayer(r)
+	r.AwarePlayer(p)
+	rel := r.PlayerRelations[p]
+	rel.TradeInterest = 100
+	p.Gold = 390
+	spells := q.AllSpells()
+	offered, asked := spells.FindById(62), spells.FindByName("Word of Recall")
+	if !offered.Valid() || !asked.Valid() {
+		panic("missing test spells")
+	}
+	p.KnownSpells.AddSpell(offered)
+	r.KnownSpells.AddSpell(asked)
+	t := 0
+	q.doDiplomacy(func() error {
+		t++
+		click := func(i int) { panelPoint(75+147*(i%2), 143+19*(i/2), "left") }
+		clock := t
+		if afterAudit() && t > 43 {
+			clock -= 54
+			if t < 98 {
+				switch t {
+				case 44:
+					panelPoint(59, 136, "right")
+				case 54:
+					q.window("DP10")
+				case 56:
+					panelPoint(156, 95, "left")
+				case 57:
+					panelPoint(156, 95, "up")
+				case 68:
+					panelPoint(219, 136, "right")
+				case 80:
+					q.window("DP11")
+				case 83:
+					panelPoint(156, 95, "right")
+				case 94:
+					q.window("DP12")
+				default:
+					panelPoint(-1, -1, "")
+				}
+				if p.KnownSpells.Contains(asked) || r.KnownSpells.Contains(offered) {
+					panic("trade changed while reading help")
+				}
+				return nil
+			}
+		}
+		switch clock {
+		case 18:
+			panelPoint(82, 177, "left")
+		case 25:
+			q.window("DP01")
+		case 27:
+			click(3)
+		case 33:
+			q.window("DP02")
+		case 36:
+			click(0)
+		case 42:
+			q.window("DP03")
+		case 44:
+			if afterAudit() {
+				panelPoint(75, 166, "left")
+			} else {
+				click(0)
+			}
+		case 49:
+			q.window("DP04")
+		case 55:
+			click(0)
+		case 62:
+			click(1)
+		case 75:
+			q.window("DP05")
+		case 171:
+			q.window("DP06")
+		case 215:
+			q.window("DP07")
+		case 225:
+			click(4)
+		case 232:
+			q.window("DP08")
+		default:
+			panelPoint(-1, -1, "")
+		}
+		if clock > 261 {
+			panic("failed to leave audience")
+		}
+		return nil
+	}, p, r)
+	if !r.KnownSpells.Contains(offered) || !p.KnownSpells.Contains(asked) || rel.Treaty != data.TreatyAlliance {
+		panic("trade or alliance not completed")
+	}
+	panelPoint(-1, -1, "")
+	q.window("DP09")
+}

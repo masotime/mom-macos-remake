@@ -1,0 +1,60 @@
+# macOS system files
+.DS_Store
+/.build/
+*.app/
+*.magic-save
+*.[Ll][Bb][Xx]
+*.[Gg][Aa][Mm]
+*.[Gg][Aa][Mm].gz
+*.blend[0-9]*
+*.pth
+*.app.zip
+**/WizardPresets/
+**/IntroHD/
+**/GameData/
+**/master_of_magic_classic/
+**/gog_master_of_magic*.sh
+**/setup_master_of_magic*.exe
+**/setup_master_of_magic*.bin
+**/CONFIG.MOM
+**/MAGIC.SET
+.env
+.env.*
+macos/**/__pycache__/
+
+# Visual Studio Code editor settings
+.vscode/
+
+# Data files
+data/data/*.zip
+data/data/*.LBX
+/data/mom/
+
+# Executables
+/lbxdump
+/lbxviewer
+/magic
+/mapeditor
+*.wasm
+
+# Memory and CPU profiles
+profile.cpu.*
+profile.mem.*
+
+# Output from lbxdump
+**/*.lbx_output/
+
+# Android build products and locally supplied proprietary game resources
+/android/.gradle/
+/android/.tools/
+/android/**/build/
+/android/app/libs/*.aar
+/android/app/libs/*-sources.jar
+/android/**/*.jks
+/android/**/*.keystore
+/android/local.properties
+/game/arena/mobile/assets/
+/dist/
+/Master of Magic.zip
+
+**/key/key.txt

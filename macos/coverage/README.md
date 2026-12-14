@@ -1,0 +1,173 @@
+# Master of Magic HD · Graphics audit
+
+**13 December 2026 · Apple silicon · Metal · 2560 × 1440**
+
+[Play HD](../../dist/Master%20of%20Magic%20HD.app) · [Compare builds](../../dist/Coverage/index.html) · [Browse all checks](../../dist/Coverage/index.html#check/overview) · [Screen guide](guide.md) · [Campaign replays](replays.md) · [Change notes](changes.md) · [Files and hashes](changed-files.tsv)
+
+This pass follows the [turn 1,356 campaign](../playtest/README.md). It starts with the HD build that won that campaign. The two builds in the new gallery use the same local English GOG data. The new checks set up specific game states, render the real screens on Metal and exercise selected controls. They cover outcomes a single campaign cannot have together, including both victory and defeat. The original playthrough, stock archives and save collection remain separate.
+
+**Result.** No remaining stock HD path to enlarged original graphics is known from this review. The earlier build submitted traced legacy imagery 3,811 times across 281 capture intervals. The rebuilt version recorded zero such submissions in 39 batches across 74 checks. A second check ran inputs through the normal game loop from three saves and found zero tagged legacy submissions over 6,290 frames. These results apply to the stock English HD build and the paths and checks described here.
+
+The [startup and wizard setup checks](../opening/README.md) cover the opening movie, the main menu and starting a campaign on both planes. The [dropdowns and shelves](../opening/options.md) and [saved wizard library](../opening/presets.md) were tested through restarts and new campaigns. The [ten-book setup and treasure rules](../opening/spellbooks.md) include recovery of earlier presets. In 25 scripted launches the driver recorded 3,750 completed draws. The earlier [signed Mac app walkthrough](../../dist/Startup/mac-presets/index.html), the [277 screenshots](../../dist/Startup/index.html) and the [330 rendered movie frames](../opening/frames.tsv) are separate from the staged gallery totals.
+
+The [replay page](../../dist/Routes/index.html) follows the opening, the first battle and the final turn in order. It includes the [unit inspection from the reported screenshot](../../dist/Routes/index.html#opening-orc), [the production chooser](../../dist/Routes/index.html#opening-production), [the Death Knights](../../dist/Routes/index.html#temple-rider-card) and [the return to the menu](../../dist/Routes/index.html#victory-menu). The [replay notes](replays.md) cover the formation and interaction fixes discovered in this check.
+
+## Where the campaign gaps went
+
+| Earlier finding | What changed | Inspect |
+| --- | --- | --- |
+| The campaign started inside the Alderkeep sample, bypassing the movie, title and wizard editor | Restored normal startup, the movie, the choice of preset or custom wizard, and the path back to the title. Kept the sample behind `-sample` | [Movie](../../dist/Coverage/index.html#check/opening), [menu](../../dist/Startup/index.html#opening), [custom wizard](../../dist/Startup/index.html#custom), [Myrror](../../dist/Startup/index.html#myrror) |
+| Starting over lost the books, abilities and spells of a custom wizard | Added a persistent library with preview, reuse, copy and confirmed deletion. The HD confirmation controls now use the recorded mouse-up coordinates. | [Saved wizards](../opening/presets.md), [research](../../dist/Coverage/index.html#frame/F33), [overflow](../../dist/Coverage/index.html#frame/F40), [deletion and drag test](../../dist/Startup/index.html#delete-wizard) |
+| Banishment, elimination, defeat and enemy victory were unvisited | New exile sequence, rival and neutral portraits, typed outcomes, both campaign planets and an HD standalone ending | [Elimination](../../dist/Coverage/index.html#frame/E03-188), [rival wins](../../dist/Coverage/index.html#frame/E04-140), [raiders](../../dist/Coverage/index.html#frame/CM07-065), [victory](../../dist/Coverage/index.html#frame/E08-140) |
+| Rare spells could show old effects or generic icons | Individual spell illustrations, wizard and hero pickers, scrollable enchantment lists, rituals, cast failure, portal art, volleys and battle effects | [All spell art](../../dist/Coverage/index.html#frame/I01), [target selection](../../dist/Coverage/index.html#frame/W09), [rituals](../../dist/Coverage/index.html#check/rituals), [battle effects](../../dist/Coverage/index.html#check/battle) |
+| Some unit types shared art or had no HD tactical figure | Matched every archive ID to a distinct face and animated 3D model. Redrew small traits, equipment and rank indicators, and updated production previews | [Orc Swordsmen](../../dist/Coverage/index.html#frame/D04), [models](../../dist/Coverage/index.html#model/guard), [board marker](../../dist/Coverage/index.html#frame/XF11I/guard), [recruitment](../../dist/Coverage/index.html#check/recruits) |
+| Walls, city spells and rare buildings could revert to old art | Rebuilt siege walls, ruins and town enchantments. Added race-specific residents, plots, ward icons and weather. Fixed building hover and sale feedback | [Magical barriers](../../dist/Coverage/index.html#frame/B05), [town](../../dist/Coverage/index.html#frame/C07), [Smithy](../../dist/Coverage/index.html#frame/ES06), [rubble](../../dist/Coverage/index.html#frame/ES12) |
+| Intermittent notices, offers and event sequences | Illustrated every event type and eight conclusion states, all arrivals, treasure, hero offers, level gains, loss reports and one-off choices | [Events](../../dist/Coverage/index.html#check/events), [summons](../../dist/Coverage/index.html#check/arrivals), [news](../../dist/Coverage/index.html#check/notices), [merchant](../../dist/Coverage/index.html#check/market) |
+| Terrain repeated and shore art strayed from the movement grid | Added separate relief and landmarks for both planes, three settlement families, roads and nodes. Constrained the playable coastline and gave the ending globes a separate renderer | [World](../../dist/Coverage/index.html#check/terrain), [sites](../../dist/Coverage/index.html#check/sites), [coast measurements](../../dist/Coverage/coast.tsv), [globe textures](../../dist/Coverage/index.html#check/planet) |
+| Extra gaps found directly in code | Replaced tiny app messages, remapping prompts, partial HUDs, stale hints, several dialogs and missing or duplicated artwork. Corrected interaction problems uncovered during the checks | [App messages](../../dist/Coverage/index.html#check/boundary), [preferences](../../dist/Coverage/index.html#check/preferences), [help](../../dist/Coverage/index.html#check/help), [tooltips](../../dist/Coverage/index.html#check/hover), [turn handoff](../../dist/Coverage/index.html#check/handoff) |
+
+## Finding a specific image or change
+
+Open [index.html](../../dist/Coverage/index.html) locally. It works offline with no server. The five tabs share a search field. Search within a tab by name, path, number or a combination of words. Use the arrow keys to advance through matches. Copy the address of a view to keep a link to a specific case. Hold on to the complete `dist/Coverage` directory for images and logs. Source links expect it under this checkout's `dist` folder.
+
+- **Frames** contains 1,935 Metal screenshots, 1,670 of them paired with earlier HD captures. Use **Compare** and drag the divider. Open **Full size** to inspect the active image at 2560 × 1440. The 265 additional captures include new controls and diagnostics. Each pair uses the same scenario. Its frames can be a few ticks apart. Random effects, intermediate animation and the exact layout can vary.
+- **Artwork** contains 1,520 entries. The inspector shows where the original sheet was cut, the relevant scene and the other entries sharing the same pixels. It uses the GPU readback after cropping, alpha treatment and composites. Spell links lead to book pages. Topic links lead to the corresponding help windows. The original archive spelling remains searchable.
+- **Models** contains all 196 battlefield models. Pick a direction, pose or action. The green material in these raw renders takes the owning wizard's color in the game. Open a linked battle state to see the company circled at actual game scale. The marker can be changed in the frame view. See [the authoring guide](../art/figure/README.md).
+- **Source** contains 3,832 graphics-related calls in 705 enclosing functions or initializers across 161 files. Filter by the block's execution state or the review finding. The result includes arguments, source location, the reason for the disposition and links to relevant checks. The [complete table](../../dist/Coverage/calls.tsv) preserves column numbers and local HD guards.
+- **Checks** contains the [summary](../../dist/Coverage/index.html#check/overview), the review for each area, the implementation files, the test program and its log. The [Markdown guide](guide.md) provides the same paths without running the viewer. Diagnostic entries can have zero frames.
+
+### Inspect one detail
+
+Select **Inspect detail** in Frames. Each image pixel takes up one, two or four CSS pixels. The viewer keeps the original samples when magnifying. Drag a view or click the small preview to move. The arrow keys move one pixel and Shift moves ten. **Adjust earlier** leaves the current image in place while you line up an element whose position changed. **Move together** retains that offset. **Same point** resets both views to identical coordinates. Press Escape to return to the full composition. The address preserves both centers and the magnification. You can also open one of the positions under **Pixel checks and file identity**.
+
+| Example | What to look for |
+| --- | --- |
+| [Drain Power](../../dist/Coverage/index.html#frame/W09/@570,500,1,1010,497) | The wizard target moved between layouts. The link aligns the two portraits. |
+| [Siege](../../dist/Coverage/index.html#frame/B05/@623,480,1) | Units, the fortress and overlapping walls share one crop. |
+| [Fire Giant](../../dist/Coverage/index.html#frame/S37/@1280,466,1) | The prior arrival displayed a staff even though the caption announced a creature. |
+| [Selecting a shore](../../dist/Coverage/index.html#frame/PK02/@1093,686,2) | The pointer position is constant. Compare the gold rectangle and the reported terrain. |
+| [Rival victory](../../dist/Coverage/index.html#frame/E04-140/@695,494,1) | The new rendering of Arcanus has continuous relief at globe scale. |
+
+The campaign and audit have separate ID spaces. For example, **campaign U01** compares the original issue on the Orc Swordsmen card. **Audit D04** is the card under another experience and equipment configuration. **Audit U01** is a catalogue sheet of portraits. When referring to an ID, add the pass or copy the link.
+
+## How to interpret the evidence
+
+### Code and execution
+
+[scan/main.go](scan/main.go) parses non-test Go files in `game/magic`, `lib` and `data`. It tracks render dispatch, image input and output, atlas crops, shaders, animation helpers, bitmap and scalable type, debug text, vectors, surfaces and HD artwork access. [register.py](register.py) checks the local Go files selected by `go list -deps` and rejects newly selected local trees outside the scan. The [earlier call inventory](../../dist/Coverage/previous-calls.tsv) has 3,349 sites. This is a source audit of the local app and its artwork. It excludes third-party library internals, standalone tools, the separate ReMoM comparison and unselected prototypes.
+
+[review.tsv](review.tsv) records nonlocal routing decisions. [routes.tsv](routes.tsv) fingerprints the ordered calls, guards and review results in each function. A new relevant operation requires inspection. [blocks.py](blocks.py) joins the call position to the narrowest Go coverage span, correcting line and column offsets added by the temporary probes. [inactive.tsv](inactive.tsv) supplies the additional explanations for unentered calls. The report rejects missing, contradictory, stale or ambiguous classifications.
+
+- The 39 current test processes ran blocks containing **2,096** indexed sites. A process includes launch, the isolated save restore and every check in that batch. Entering a surrounding block does not prove a specific call ran or remained visible. Some source reads still supply timings, geometry, font metrics, masks or IDs. Some original widgets are built for input and have their drawing layer replaced.
+- **1,708** sites were in blocks that did not run. These include guarded Classic branches, alternate application callers, replaced layers, optional layouts and invalid-input fallbacks. Another **24** sites register sheets outside a measured block. **4** are in files outside the app build. Use the [findings](../../dist/Coverage/calls.tsv) to check any individual decision. These categories prevent an unvisited branch from silently passing as a recorded test.
+- The source counters use the 39 staged test batches only. The three replays exercise the outer application and combat wrappers separately. Their call stacks, state and render submissions are recorded in [steps.tsv](../../dist/Routes/steps.tsv). Their 58 saved frames are outside the gallery totals.
+- [render.py](render.py) uses a temporary Go overlay, an isolated engine copy and a private test executable. It tags archive-cache images, direct terrain, cursor, glyph and palette uploads, and the legacy indexed minimap. A shader or subimage retains the source identity. The logs reject a tagged submission anywhere in an HD capture interval. They also trap missing formation and spell-effect paths. The release executable uses no overlay, coverage flags or input script.
+- [origins.py](origins.py) separately tags the new paintings. All 135 embedded images other than pose sheets were observed as draw sources. This includes the small illustrations inside larger atlases. A paint count describes submissions leading up to a readback and can include hidden or clipped work. The 196 × 12 pose sheets are checked as assets. The live test places each company in four states. The asset checks cover the other poses and directions. Combinations of status, color and scene remain sampled.
+
+### Artwork and animations
+
+| Collection | References | Distinct GPU images in the collection | Additional checks |
+| --- | ---: | ---: | --- |
+| Unit portraits | 196 | 196 | Match the race, archive, unit index, 3D model and 117 ordinary recruitment previews |
+| Spells | 214 | 214 | All reference entries, 152 overland choices, 92 combat choices and spelling aliases |
+| Abilities and item traits | 111 | 104 | Each set is internally distinct. Seven equivalent effects intentionally share art across sets |
+| Enchantments | 76 | 76 | World, city and unit effects, including variant names |
+| Help topics | 807 | 511 | Repeated topics and related subjects share pictures. The earlier catalogue lacked 370 of these entries |
+| Artifact appearances | 116 | 116 | Mapped to the ten workshop categories and checked all 250 catalogue positions |
+
+The [artwork index](icons.tsv) gives exact texture rectangles and hashes of the readback pixels. The [source manifest](assets.tsv) ties every embedded picture to its prompt or generator. The [battle table](formations.tsv) records 784 placements. [The combat test](../../game/magic/combat/hd_atlas_test.go) checks each atlas and its cells. All 18,816 facing and pose cells are available in the gallery. The 63 spell projectile constructors and three volley variants passed through 719 and 44 effect phases respectively. The gallery has representative frames at the points named in the [battle check](../../dist/Coverage/index.html#check/battle). It does not contain 763 separate screenshots of the phases.
+
+An exact pixel match is useful for detecting unintended duplicates. Two different hashes can still depict similar art. The style decisions used direct comparisons of scenes and full-resolution crops, including the unit cards, troops on the ground, city effects, dense controls, coastlines and end scenes. Automated checks cover every recorded frame. Manual inspection sampled the results.
+
+### Block patterns and geographic accuracy
+
+The [pixel scanner](../playtest/pixelcheck/) counts clusters of flat square corners in local windows. The detector is sensitive to repeated enlarged pixels. It also picks up straight controls. It can miss single bad pixels, intermediate animation frames, uneven edges and blurred or filtered art. High counts prompt a visual inspection.
+
+| Square side | Largest earlier count | Largest current count | Earlier captures with count ≥ 7 | Current captures with count ≥ 7 |
+| ---: | ---: | ---: | ---: | ---: |
+| 3 px | 77 | 5 | 266 | 0 |
+| 5 px | 69 | 4 | 265 | 0 |
+| 7 px | 116 | 4 | 269 | 0 |
+| 10 px | 7 | 2 | 17 | 0 |
+
+The current peaks include the scroll thumb and button edges. Check [CS04](../../dist/Coverage/index.html#frame/CS04), [MC04](../../dist/Coverage/index.html#frame/MC04) and [B01](../../dist/Coverage/index.html#frame/B01). [Earlier](../../dist/Coverage/before-pixels.tsv) and [current](../../dist/Coverage/after-pixels.tsv) measurements include crop coordinates for all four scales.
+
+Playable shores follow the movement grid. In the [eight measured cases](../../dist/Coverage/coast.tsv), the maximum boundary discrepancy dropped from 0.241 tile to 0.087 tile. There were zero classification errors beyond one tenth of a tile in those test masks. This check uses the underlying shore decision, excludes river tiles and does not include decorative foam. [The globe check](../../dist/Coverage/index.html#check/planet) is independent. It verified every tile center on both 100 × 100 campaign planes and two 16 × 16 stress maps. Two adjacent longitude periods were compared for each plane to check the seam. The ending renderer smooths boundaries more aggressively because there is no movement input there.
+
+**Click accuracy is a separate measurement.** A painted shoreline can bend. The screen outline, label and action must still identify the same square. The [edge regression test](../../game/magic/game/hd_hud_test.go) checked 310,500 positions on the two axes at all nine zoom levels, both settled and partway through a transition. The number outside their own selection box fell from 1,052 to zero. The [six paired screenshots](../../dist/Coverage/index.html#check/picking) show a three-pixel sweep on each plane. [PK05](../../dist/Coverage/index.html#frame/PK05/@1031,796,2) crosses the map seam from column 99 to column 0. These tests check targeting geometry. They issue no army orders.
+
+## Recheck this build
+
+Run from the project root on a Mac with a graphical session. The tested setup used Apple silicon, Go 1.27.5, Python 3.15.3 for the audit scripts and Python 3.11.18 for the figure tool, the local English archives, and a working Metal display. The images and 3D renders are already embedded. No generation service or Blender installation is needed for QA. Chrome is needed only for the optional browser check.
+
+### Verify what was delivered
+
+```sh
+python3 macos/coverage/verify.py --project --app "dist/Master of Magic HD.app"
+python3 macos/coverage/journey.py --verify dist/Routes
+python3 macos/coverage/startup.py --verify dist/Startup
+python3 macos/coverage/shortcuts.py
+python3 macos/coverage/check_gallery.py --scene frame/W09 --compare
+python3 macos/coverage/check_gallery.py --scene frame/XF11I/guard
+python3.11 macos/art/figure/bake.py all --verify
+python3 macos/coverage/register.py
+```
+
+[verify.py](verify.py) works without the private staging files. It checks the viewer payload against its tables, the log and image sets, source references, model placements and the recorded PNG sizes, hashes and chunk checksums. Omit `--project` after editing the source to check the archived media independently. Omit `--app` if checking only the report. The app and archive digests are saved in [bundle.json](../../dist/Coverage/bundle.json) and [archives.tsv](../../dist/Coverage/archives.tsv).
+
+### Rebuild the app and run the tests
+
+```sh
+export MOM_DATA="$HOME/Downloads/master_of_magic_classic/DOS"
+go test -mod=readonly -count=1 ./game/magic/... ./lib/... ./macos/...
+go vet -mod=readonly ./game/magic/... ./lib/... ./macos/...
+go test -mod=readonly -race ./game/magic/inputmanager ./game/magic/setup ./game/magic/skin ./game/magic/ui ./game/magic/spellbook ./game/magic/player ./game/magic/game
+python3 macos/coverage/drag.py
+git diff --check
+python3 macos/build.py --hd --data "$MOM_DATA"
+python3 macos/coverage/check_bundle.py --data "$MOM_DATA" --background
+```
+
+The build replaces the HD app under `dist`. Quit your copy first. [check_bundle.py](check_bundle.py) validates the property list, local signature, ARM64 target, build flags and absence of QA hooks. It compares every LBX file with the supplied data and validates all 206 restored images. The strict test requires the [restored movie pack](../opening/README.md#rebuild-the-movie) at build time. It waits for all 13 scenes and the main menu on a normal launch, then checks two save restores independently. Each launch uses temporary home and save folders. The `--background` switch uses [launch.swift](launch.swift), the macOS command-line tools and Launch Services to start a separate hidden app instance. To open the test windows directly, use `--launch` in its place. The logs use internal zero-based turn numbers. The restored turns display as 1 and 1,355. These smoke checks do not replay the campaign.
+
+### Reproduce one observation
+
+```sh
+python3 macos/coverage/render.py --out .build/coverage/card-check cards
+python3 macos/coverage/render.py --out .build/coverage/ending-check ending crown planet
+```
+
+Use check names from [surfaces.tsv](surfaces.tsv). The scripts read `.build/campaign/quest/T001.magic-save` or its identical archived copy in `dist/Playtest Saves/quest/`. Pass `--load` to select another save deliberately. Many checks assume the starting roster, two rivals and two planes in the recorded save. The named cases can adjust state in memory. Separate the batches as in [suite.py](suite.py) for reproducible results. Each output contains `frames` and `logs`. Avoid sharing the same QA build directory between simultaneous runs. Use `--reuse` only with unchanged binaries and test code.
+
+### Capture the whole current tree again
+
+Use fresh directories to preserve the delivered comparisons. The following checks the current source without needing the old tree. It requires the app's data folder and the starting save. It writes a new offline viewer in `dist`.
+
+```sh
+set -e
+mkdir -p .build/coverage
+stage="$(mktemp -d "$PWD/.build/coverage/recheck.XXXXXX")"
+out="$PWD/dist/$(basename "$stage")"
+python3 macos/coverage/register.py --out "$stage/after/scan.tsv"
+python3 macos/coverage/suite.py --blocks --out "$stage/after"
+go run -mod=readonly ./macos/playtest/pixelcheck -multi -jobs 6 \
+    -dir "$stage/after/frames" > "$stage/after/pixels.tsv"
+python3 macos/coverage/export.py "$stage" --current
+python3 macos/coverage/report.py --current --stage "$stage" --out "$out"
+python3 macos/coverage/verify.py --out "$out"
+open "$out/index.html"
+```
+
+If the register flags a changed signature, inspect the new call and its HD and Classic paths. Update [review.tsv](review.tsv), [inactive.tsv](inactive.tsv) and the related probes as needed. Run `register.py --write --out "$stage/after/scan.tsv"` after reviewing the changes. This deliberately updates [routes.tsv](routes.tsv). The staged source positions must match the final run.
+
+For a **paired** comparison, keep the pre-audit sources at `.build/coverage/original`. Additionally run `suite.py --before --out "$stage/before"` and scan its PNGs into `"$stage/before/pixels.tsv"`. Drop `--current` from both export and report. The baseline adapters in [render.py](render.py) account for particular earlier APIs, including old site IDs, the old failure notice, the two outer app messages and the earlier help-art lookup. They target this December baseline. They may need adapting for a different historical revision.
+
+For this release, `.build/coverage/release` holds the staging data. `report.py --keep-index` also refreshes [groups.tsv](groups.tsv), [frames.tsv](frames.tsv), [formations.tsv](formations.tsv), [icons.tsv](icons.tsv), [assets.tsv](assets.tsv) and [totals.json](totals.json). `guide.py` generates [guide.md](guide.md) from the retained table and published gallery. `report.py --inventory` generates [changed-files.tsv](changed-files.tsv) from the pre-audit clone and current files, excluding itself and caches. The diff covers `game`, `lib`, `macos`, `data`, `ebitenui` and the two Go module files. Build products and personal saves are outside that inventory.
+
+## Delivered build and limits
+
+- The local HD executable is 1,126,970,496 bytes. Its SHA-256 is `a504d419207faa4dc0da8c7b1e65b0e1bba01b53815c2f0444074b9a47cc957f`. The ARM64 executable has an ad hoc signature for local use. The private backups under `.build/coverage/original` and `.build/opening/original` retain the pre-audit and pre-startup versions respectively. The snapshot at `.build/bookshelf/original` precedes the Game Options and spellbook changes. The snapshot at `.build/presets/original` precedes the saved wizard library. The snapshot at `.build/ten-books/original` precedes the Classic spell access correction. All 101 bundled LBX archives match the supplied GOG files. Keep the game data and captures private.
+- The [signed release check](../../dist/Coverage/bundle.json) ran the movie in 55.09 seconds on Metal, reached the title and separately restored turns 1 and 1,355. Sound was disabled. The [startup tests](../opening/README.md) separately checked the music and sound cues at zero volume. The standard commands passed in 59 Go packages with 41 further packages reporting no test files. Vet passed for the same scope. Race checks passed for setup, input, UI, skin, spellbook, player and game. The recorded-release regression covers both a rapid click and dragging away from a decision button. The standard suite skipped three optional soundfont tests. In an earlier separate run with `MELTYSYNTH_GM` set to the bundled font, two passed and `TestTimGM6mb_SoundFont` failed. The test expects bank `TimGM6mb1.sf2` and 2,882,168 samples. This file reports `TimGM6mb` and 2,877,488 samples with a different tail. The test also failed in the pre-change snapshot. No audio code or data changed in this pass. The linker warned about a duplicate Objective-C library flag. The figure verifier checked the roster and rendered sheets.
+- The gallery contains 6,757 PNGs totaling 20,995,766,120 bytes, about 19.6 GiB. This includes earlier frames, source previews and the pose sheets. A current-only report was also built and checked with 5,084 PNGs. Gallery testing used a separate browser profile. The game runs independently of the gallery.
+- This review used the stock English data, three campaign saves and targeted states. It included manual comparisons at actual resolution, automated checks on every capture and a source review. It cannot rule out a missed transient frame, a particular combination of spells or equipment, an unusual name or resolution, or a new mod's unmapped artwork. Window decoration, display scaling, pointer hardware, audible sound quality, network play, game balance and AI strategy are outside this graphics audit. Shared visual motifs can still repeat, especially across terrain and related help topics. The earlier AI observation is recorded in the [change notes](changes.md).
+

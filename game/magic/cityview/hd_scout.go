@@ -1,0 +1,88 @@
+package cityview
+
+import (
+	"fmt"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"image"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	citylib "github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
+)
+
+// Rival towns use a separate, read-only layout. Leave the garrison and
+// enchantment hit areas in their model positions, including during faders.
+func drawScoutTown(dst *ebiten.Image, city *citylib.City, box image.Rectangle, unit string, visible bool, a float32) {
+	uilib.DrawHDPanel(dst, box, a)
+	at := func(l, t, r, b int) image.Rectangle { return image.Rect(l, t, r, b).Add(box.Min) }
+	w := box.Dx() - 6
+	skin.Center(dst, fmt.Sprintf("%v of %s", city.GetSize(), city.Name), at(9, 2, w-4, 17), 11, skin.Gold, a)
+	skin.Text(dst, fmt.Sprintf("%v", city.Race), at(7, 16, 124, 26), 7.3, skin.Cream, a)
+	skin.Text(dst, fmt.Sprintf("Population  %d", city.Population/1000*1000), at(141, 16, w, 26), 6.4, skin.Quiet, a)
+	skin.Inset(dst, at(5, 26, w, 42), false, a)
+	// Keep the three roles in order. Reduce spacing for large late-game cities.
+	counts := [...]int{city.Farmers, city.Workers, city.Rebels}
+	gap := min(10., float64(w-12)/float64(max(1, counts[0]+counts[1]+counts[2])))
+	col := 0
+	for role, n := range counts {
+		for range n {
+			l := 8 + int(float64(col)*gap)
+			skin.Image(dst, citizenArt(city.Race, role), at(l, 27, l+min(9, int(gap)), 40), a)
+			col++
+		}
+	}
+	skin.Text(dst, "Garrison", at(6, 42, 47, 51), 6.8, skin.Gold, a)
+	skin.Text(dst, unit, at(48, 42, 137, 51), 6.3, skin.Quiet, a)
+	skin.Text(dst, "Enchantments", at(141, 42, w, 51), 6.3, skin.Gold, a)
+	skin.Inset(dst, at(5, 51, 137, 91), false, a)
+	if !visible {
+		skin.Center(dst, "Outside scouting range", at(6, 51, 136, 91), 6, skin.Quiet, a)
+	}
+	skin.Inset(dst, at(139, 51, w, 91), false, a)
+	skin.Text(dst, "Buildings", at(6, 91, w, 101), 7, skin.Gold, a)
+}
+
+// The ten ticks represent hundreds of inhabitants until town status.
+// The picture grows along with the outpost, including the inspection view.
+func DrawOutpost(dst *ebiten.Image, box image.Rectangle, city *citylib.City, rename, guarded bool) {
+	uilib.DrawHDPanel(dst, box, 1)
+	at := func(l, t, r, b int) image.Rectangle { return image.Rect(l, t, r, b).Add(box.Min) }
+	name := "Outpost of " + city.Name
+	if rename {
+		name = "New outpost founded"
+	}
+	skin.Text(dst, name, at(8, 4, 178, 20), 10, skin.Gold, 1)
+	skin.Text(dst, fmt.Sprintf("%s  ·  %d / 1,000 residents", city.Race, city.Population), at(8, 19, 178, 29), 6.5, skin.Cream, 1)
+	count := city.GetOutpostHouses()
+	for i := range 10 {
+		x := 7 + i*17
+		skin.Inset(dst, at(x, 30, x+16, 45), i < count, 1)
+		a := float32(.22)
+		if i < count {
+			a = 1
+		}
+		skin.Image(dst, BattleDwelling(city.Race, i%3), at(x+1, 31, x+15, 44), a)
+	}
+	skin.Text(dst, "Garrison", at(7, 45, 99, 54), 6.5, skin.Gold, 1)
+	skin.Text(dst, "Enchantments", at(111, 45, 179, 54), 6.5, skin.Gold, 1)
+	skin.Inset(dst, at(6, 54, 106, box.Dy()-6), false, 1)
+	skin.Inset(dst, at(109, 54, 177, box.Dy()-6), false, 1)
+	if !guarded {
+		skin.Center(dst, "No garrison", at(9, 60, 103, 86), 6.5, skin.Quiet, 1)
+	}
+	land := at(182, 8, box.Dx()-7, box.Dy()-6)
+	drawArt(dst, cityArt().meadow, ebiten.DrawImageOptions{}, float64(land.Min.X), float64(land.Min.Y), float64(land.Dx()), float64(land.Dy()))
+	for i, pos := range []image.Point{{17, 30}, {41, 33}, {5, 45}, {27, 48}, {48, 50}, {14, 60}, {34, 64}, {51, 66}, {1, 66}, {27, 67}} {
+		if i >= count {
+			break
+		}
+		r := image.Rectangle{Min: land.Min.Add(pos)}
+		r.Max = r.Min.Add(image.Pt(19, 19))
+		skin.Image(dst, BattleDwelling(city.Race, i%3), r, 1)
+	}
+	skin.Outline(dst, land, skin.Brass, 1)
+}
+func DrawOutpostGuard(dst *ebiten.Image, r image.Rectangle, u units.StackUnit) {
+	drawGarrison(dst, r, u)
+}

@@ -1,0 +1,19 @@
+[Unit]
+Description=Magic Report Server
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=1
+ExecStart=/opt/magic/server
+WorkingDirectory=/opt/magic
+User=nobody
+Group=nogroup
+
+TimeoutStopSec=5s
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target

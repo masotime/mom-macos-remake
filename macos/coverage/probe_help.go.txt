@@ -1,0 +1,68 @@
+package game
+
+import (
+	"fmt"
+	"image"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/util"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() {
+	probes["help"] = (*audit).topics
+	probes["books"] = (*audit).libraries
+}
+
+func (q *audit) topics() {
+	cache := util.MakeImageCache(q.Cache)
+	// English GOG HELP.LBX ends at "Raze City". Its padded second half
+	// repeats fragments and is outside the game-facing index.
+	const count = 807
+	if len(q.Help.Entries) < count || q.Help.Entries[count-1].Headline != "Raze City" && q.Help.Entries[count-1].Headline != "RAZE CITY" {
+		panic("unexpected English help archive")
+	}
+	for idx := range count {
+		pane := &ui.UI{Cache: q.Cache}
+		pane.SetElementsFromArray([]*ui.UIElement{{Layer: 0}})
+		entries := q.Help.GetEntries(idx)
+		panel := ui.MakeHelpElementWithLayer(pane, q.Cache, &cache, 2, entries[0], entries[1:]...)
+		if panel == nil {
+			panic(fmt.Sprintf("help %d", idx))
+		}
+		pane.AddElement(panel)
+		pane.Counter += 9
+		q.centered(fmt.Sprintf("H%03d", idx), func(dst *ebiten.Image) {
+			skin.Image(dst, skin.Leather(), image.Rect(0, 0, 320, 200), 1)
+			pane.StandardDraw(dst)
+		})
+	}
+}
+
+func (q *audit) libraries() {
+	p := q.army(true).Player.(*player.Player)
+	all := q.AllSpells()
+	caster := CastPlayer{player: p, mana: 354, manaPerTurn: 25, castingSkill: 39, remainingCastingSkill: 36}
+	for _, world := range []bool{true, false} {
+		list, prefix := all.OverlandSpells(), "O"
+		if !world {
+			list, prefix = all.CombatSpells(true), "K"
+		}
+		for i := 0; i < 50; i += 2 {
+			pane := &ui.UI{Cache: q.Cache}
+			pane.SetElementsFromArray([]*ui.UIElement{{Layer: 0}})
+			page := i
+			pane.AddElements(spellbook.MakeSpellBookCastUI(pane, q.Cache, list, nil, 39, spellbook.Spell{}, 0, world, &caster, &page, func(spellbook.Spell, bool) {}))
+			if page != i {
+				break
+			}
+			pane.Counter += 12
+			q.centered(fmt.Sprintf("%s%02d", prefix, i/2+1), pane.StandardDraw)
+		}
+	}
+	q.inspect("O00", 15, func(y coroutine.YieldFunc) { q.ShowApprenticeUI(y, p) })
+}

@@ -1,0 +1,204 @@
+package game
+
+import (
+	"fmt"
+	"image"
+	"strings"
+
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() {
+	probes["notices"] = (*audit).notices
+	probes["reports"] = (*audit).reports
+	probes["works"] = (*audit).works
+}
+
+func (q *audit) notices() {
+	p := q.Model.GetHumanPlayer()
+	c := *p.FindFortressCity()
+	c.Enchantments = c.Enchantments.Clone()
+	c.Enchantments.Clear()
+	c.Outpost, c.Population = true, 850
+	old, w := q.HudUI.Counter, scale.Wide
+	defer func() { scale.Wide = w; q.HudUI.Counter = old }()
+	scale.Wide = false
+	inputmanager.CoveragePointer(-1, -1, "")
+	q.inspect("MN01", 4, func(y coroutine.YieldFunc) { q.showOutpost(y, &c, nil, p, true) })
+	var troops []units.StackUnit
+	var undead []*combat.ArmyUnit
+	for i, u := range []units.Unit{units.HighMenSwordsmen, units.HighMenPikemen, units.OrcShamans, units.Catapult, units.Longbowmen, units.Pegasai, units.Hammerhands, units.Berserkers, units.WarMammoths} {
+		member := units.MakeOverworldUnitFromUnit(u, c.X, c.Y, c.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
+		if i == 1 {
+			member.SetBusy(units.BusyStatusPatrol)
+		}
+		if i == 4 {
+			member.AddEnchantment(data.UnitEnchantmentEndurance)
+		}
+		troops = append(troops, member)
+		undead = append(undead, &combat.ArmyUnit{Unit: member})
+	}
+	c.Race = data.RaceDraconian
+	for _, e := range []data.CityEnchantment{data.CityEnchantmentFlyingFortress, data.CityEnchantmentGaiasBlessing, data.CityEnchantmentWallOfFire, data.CityEnchantmentWallOfDarkness, data.CityEnchantmentCursedLands} {
+		c.AddEnchantment(e, p.GetBanner())
+	}
+	q.inspect("MN02", 4, func(y coroutine.YieldFunc) { q.showOutpost(y, &c, player.MakeUnitStackFromUnits(troops), p, false) })
+	q.inspect("MN03", 53, func(y coroutine.YieldFunc) { q.raisedCompany(y, undead[:1]) })
+	q.inspect("MN04", 92, func(y coroutine.YieldFunc) { q.raisedCompany(y, undead) })
+	for i, h := range []hero.HeroType{hero.HeroBrax, hero.HeroTorin} {
+		recruit := hero.MakeHeroSimple(h)
+		recruit.AddExperience(480)
+		g := MakeHireHeroScreenUI(q.Cache, q.HudUI, recruit, 180, func(bool) {}, func() {})
+		g.Counter = 22
+		q.HudUI.Counter += 22
+		q.modal(fmt.Sprintf("MN%02d", 5+i), g)
+	}
+	merc := units.MakeOverworldUnitFromUnit(units.HighMenSwordsmen, c.X, c.Y, c.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
+	merc.AddExperience(60)
+	offer := MakeHireMercenariesScreenUI(q.Cache, q.HudUI, merc, 3, 120, func(bool) {})
+	offer.Counter = 22
+	q.HudUI.Counter += 22
+	q.modal("MN07", offer)
+	h := hero.MakeHeroSimple(hero.HeroShalla)
+	h.AddExperience(480)
+	q.inspect("MN08", 16, func(y coroutine.YieldFunc) { q.showHeroLevelUpPopup(y, h) })
+	q.inspect("MN09", 16, func(y coroutine.YieldFunc) { q.showNewBuilding(y, p.FindFortressCity(), building.BuildingStables, p) })
+	q.inspect("MN10", 16, func(y coroutine.YieldFunc) {
+		q.showScroll(y, "A new settlement", "The outpost has grown into a hamlet.")
+	})
+}
+
+func (q *audit) works() {
+	p := q.Model.GetHumanPlayer()
+	c := p.FindFortressCity()
+	keep, cam := scale.Wide, q.Camera
+	defer func() { scale.Wide = keep; q.Camera = cam; inputmanager.CoveragePointer(-1, -1, "") }()
+	scale.Wide = true
+	q.Camera.Center(c.X, c.Y)
+	m := q.Model.CurrentMap()
+	p.LiftFogSquare(c.X, c.Y, 5, c.Plane)
+	crew := units.MakeOverworldUnitFromUnit(units.HighMenEngineer, c.X, c.Y, c.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
+	stack := player.MakeUnitStackFromUnits([]units.StackUnit{crew})
+	end := image.Pt(0, 0)
+	for _, delta := range []image.Point{{4, 1}, {-4, 1}, {1, -4}, {1, 4}, {2, 1}} {
+		x, y := m.WrapX(c.X+delta.X), c.Y+delta.Y
+		path := q.FindRoadPath(c.X, c.Y, x, y, p, stack, p.GetFog(c.Plane))
+		if len(path) >= 2 {
+			r := q.hd.tileRect(q.hd.project(q.Camera, m.Height()), c.X+delta.X, c.Y+delta.Y)
+			end = r.Min.Add(r.Size().Div(2))
+			break
+		}
+	}
+	if end == (image.Point{}) {
+		panic("no land route")
+	}
+	water := image.Point{}
+	for dy := -4; dy <= 4; dy++ {
+		for dx := -6; dx <= 6; dx++ {
+			y := c.Y + dy
+			if y >= 0 && y < m.Height() && m.GetTile(m.WrapX(c.X+dx), y).Tile.IsWater() {
+				r := q.hd.tileRect(q.hd.project(q.Camera, m.Height()), c.X+dx, y)
+				water = r.Min.Add(r.Size().Div(2))
+				break
+			}
+		}
+	}
+	if water == (image.Point{}) {
+		panic("no water for invalid preview")
+	}
+	_, testDisabled := any(&hdMapTask{}).(interface{ ready() bool })
+	inputmanager.CoveragePointer(end.X, end.Y, "")
+	step := 0
+	path := q.ShowRoadBuilder(func() error {
+		scale.Wide = true
+		step++
+		point := end
+		if step >= 8 && step < 12 {
+			point = water
+		}
+		if (testDisabled && (step == 12 || step == 13)) || step >= 20 {
+			r := q.hd.action(2)
+			point = r.Min.Add(r.Size().Div(2))
+		}
+		button := ""
+		switch step {
+		case 1:
+			q.window("MW01")
+		case 2, 8, 12, 16, 20:
+			button = "left"
+		case 3, 9, 13, 17, 21:
+			button = "up"
+		case 6:
+			q.window("MW02")
+		case 11:
+			q.window("MW03")
+		}
+		if step > 30 {
+			panic("road confirmation stuck")
+		}
+		scale.Wide = true
+		inputmanager.CoveragePointer(point.X, point.Y, button)
+		return nil
+	}, stack, p)
+	if step < 20 || len(path) < 2 {
+		panic("missing preview route")
+	}
+	fmt.Println("ROAD", len(path), q.ComputeRoadTime(path, stack))
+}
+
+func (q *audit) reports() {
+	defer panelSession()()
+	old := q.Counter
+	defer func() { q.Counter = old }()
+	var lines []string
+	for i := range 37 {
+		u := units.AllUnits[i]
+		lines = append(lines, fmt.Sprintf("%v disbanded due to lack of %s", u.Name, []string{"food", "gold", "mana"}[i%3]))
+	}
+	for i, r := range []GameEventScroll{
+		{Title: "NO EVENTS THIS MONTH"},
+		{Title: "City captured", Text: "Raven captured Alderkeep on Arcanus (16, 14). Your treasury lost 136 gold."},
+		{Text: strings.Join(lines, "\n")},
+	} {
+		frame := fmt.Sprintf("MN%02d", 11+i)
+		tick := 0
+		panelPoint(172, 88, "")
+		q.Counter = 0
+		q.showScroll(func() error {
+			tick++
+			if tick > 480 {
+				panic("report dismissal")
+			}
+			switch tick {
+			case 15:
+				q.window(frame)
+			case 17:
+				panelPoint(172, 88, "left")
+			case 18:
+				panelPoint(172, 88, "up")
+			case 20:
+				q.window(frame + "b")
+			case 21:
+				panelPoint(172, 88, "")
+			default:
+				if tick > 23 && i == 2 {
+					if tick%7 == 1 {
+						panelPoint(172, 88, "left")
+					} else {
+						panelPoint(172, 88, "")
+					}
+				}
+			}
+			return nil
+		}, r.Title, r.Text)
+		fmt.Printf("DISMISS %s %d ticks after advance\n", frame, tick-17)
+	}
+}

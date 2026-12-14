@@ -1,0 +1,97 @@
+// GPU readback for the last scene, built only into the review app.
+package maplib
+
+import (
+	"bytes"
+	"fmt"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+)
+
+func (m *Map) CoveragePlanet() {
+	source, err := landscapeAssets.ReadFile("hdart/planet.kage")
+	if err != nil {
+		panic(err)
+	}
+	sample := func(board *Map, code []byte, x, y int) []byte {
+		shader, err := ebiten.NewShader(code)
+		if err != nil {
+			panic(err)
+		}
+		defer shader.Deallocate()
+		dst := ebiten.NewImage(x, y)
+		defer dst.Deallocate()
+		board.drawPlanet(dst, shader)
+		rgba := make([]byte, 4*x*y)
+		dst.ReadPixels(rgba)
+		return rgba
+	}
+	// One real position plus isolated islands, lakes and alternating tiles
+	// at both poles, on the meridian and in the middle of the sphere.
+	const w, h = 16, 16
+	patch := &Map{Map: terrain.MakeMap(h, w), Plane: m.Plane, Data: m.Data}
+	for y := range h {
+		for x := range w {
+			wet := (x+y)%2 == 0
+			if x%8 < 5 {
+				wet = (x < 8) != (x%8 == 2 && y%3 == 0)
+			}
+			square := terrain.TileGrasslands1
+			if wet {
+				square = []terrain.Tile{terrain.TileOcean, terrain.TileLake, terrain.TileShore1_00000001}[(x+y)%3]
+			}
+			patch.Map.Terrain[x][y] = square.Index(m.Plane)
+		}
+	}
+	key := bytes.LastIndex(source, []byte("return vec4("))
+	if key < 0 {
+		panic("missing globe shader output")
+	}
+	mask := append(bytes.Clone(source[:key]), []byte("_=earth\n return vec4(step(0,coast),0.,0.,1.)\n}\n")...)
+	for _, board := range []*Map{m, patch} {
+		width, height := board.Width(), board.Height()
+		const k = 9
+		pixels := sample(board, mask, k*width, k*height)
+		for y := range height {
+			for x := range width {
+				t := terrain.GetTile(board.Map.Terrain[x][y])
+				index := 4 * ((y*k+k/2)*k*width + x*k + k/2)
+				if pixels[index+3] != 255 || t.IsWater() == (pixels[index] != 0) {
+					panic(fmt.Sprintf("world center %v %d,%d", board.Plane, x, y))
+				}
+			}
+		}
+		fmt.Println("PLANET", board.Plane, width, height, width*height)
+	}
+	// Render two full periods at once. Check colors, relief and cloud field.
+	keyline := []byte("grid:=imageSrc0Size()")
+	if bytes.Count(source, keyline) != 1 {
+		panic("review planet coordinates")
+	}
+	double := bytes.Replace(source, keyline, []byte("grid:=imageSrc0Size()\n    p.x=p.x*2.-grid.x*.5"), 1)
+	const cols, rows = w * 32, h * 32
+	pixels := sample(patch, double, 2*cols, rows)
+	diff, changed := 0, 0
+	for y := range rows {
+		for x := range cols {
+			i := 4 * (2*cols*y + x)
+			if pixels[i+3] != 255 {
+				panic("missing globe terrain")
+			}
+			delta := 0
+			for component := range 3 {
+				d := int(pixels[i+component]) - int(pixels[i+component+cols*4])
+				delta = max(delta, d, -d)
+			}
+			diff += delta
+			if delta >= 10 {
+				changed++
+			}
+		}
+	}
+	fmt.Println("MERIDIAN", m.Plane, cols*rows, changed, diff)
+	if changed*500 > cols*rows || diff*10 > cols*rows*3 {
+		panic("nonperiodic longitude")
+	}
+}

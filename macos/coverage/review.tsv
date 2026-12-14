@@ -1,0 +1,120 @@
+File	Owner	Operation	Result	Cases	Basis
+armyview/hd.go	.*	*	native	roster	Portraits come from UnitPortrait, with color and outline on those same pixels.
+armyview/view.go	.*	helper	native	roster,transitions	The minimap callback in Game.doArmyView returns from the HD inset branch.
+armyview/view.go	.*	source	layout	roster	Button bounds only. Portraits use HDUnitCell or HDHeroCell and have no dependency on the sprite dimensions.
+artifact/view.go	.*	source	layout	workshop,vault,storage,mementos	The compatibility image routine keeps original slot metrics. Inspection uses its own HD bounds.
+artifact/view.go	RenderArtifactImage	draw	native	workshop,vault,storage,mementos	Artwork supplies the painted relic to both the scaled draw and its outline shader.
+artifact/view.go	renderItemRows	draw	upstream	workshop,vault,storage,mementos	RenderArtifactBox returns after drawItemDetail.
+cartographer/cartographer.go	.*	*	upstream	council	Game.doCartographer opens hdAtlas in HD and never constructs this drawer.
+citylistview/hd.go	.*	*	native	roster	Callback in Game.doCityListView draws an HD inset. Totals use painted gold and mana emblems.
+citylistview/view.go	.*	source	layout	roster	Original button dimensions with the HD header and HD arrows.
+cityview/city-screen.go	makeCityScapeElement	source	upstream	towns	CPU hit test in Classic. HD uses the painted plot mask at the same anchor.
+cityview/city-screen.go	CityScreen.CreateCitizenIcons	source	layout	citizens	Shared click widths and feet position. The population sheet covers all 14 races in each profession.
+cityview/city-screen.go	CityScreen.MakeUI	source	layout	towns,notices	Shared controls retain button and scroll bounds. The HD garrison has dedicated non-overlapping cells.
+cityview/city-screen.go	CityScreen.drawIcons	draw	upstream	towns	CreateResourceIcons returns hdResourceRows. MakeResourceDialog returns drawResourcePage before enumerating Classic stacks.
+cityview/city-screen.go	CityScreen.Draw	source	layout	towns	Shared production dimensions or an unused Classic background. The background draw is explicitly excluded from HD.
+cityview/enchantment.go	.*	source	layout	towns	Original notice bounds. City and earthquake notices draw the painted town.
+cityview/hd.*	.*	*	native	towns,citizens	Embedded town sheets, skyline, moon, neighborhood, citizen, road, water or resource surfaces at HD size.
+combat/combat-screen.go	CombatScreen.Create.*	source	timing	battle	Missile identity or frame duration. NormalDraw dispatches to the HD projectile, aura and volley renderers.
+combat/combat-screen.go	CombatScreen.DrawWall	*	upstream	siege	Only the Classic arm appends wallDrawable to the depth list. HD schedules bastions and parapets for every face.
+combat/combat-screen.go	CombatScreen.NormalDraw	draw	upstream	fields,siege	The old town center is only drawn when DrawRoad is true and HD is false. HD draws townPaths.
+combat/combat-screen.go	CombatScreen.NormalDraw	helper	upstream	fields,siege,battle,transitions	The wallDrawable callback is scheduled only in Classic. The three tile highlights have explicit HD arms.
+combat/combat-screen.go	(CombatScreen\.(DrawHighlightedTile|MakeInfoUI|MakeUI|NormalDraw|doSelectTile|doSelectUnit)|MakeCombatScreen)	source	layout	fields,battle,pointers	Tile size, cursor hotspot, button bounds and aim path offsets. Terrain, path steps, aim and controls have HD draws.
+combat/hd_effects.go	CombatScreen.createAura	source	timing	battle	Aura duration is synchronized to the original spell. The spell name selects HD particles.
+combat/hd_spellfx.go	.*	source	timing	battle	Frame pointers identify impacts and preserve simulation callbacks. Graphics checks fail on drawUnknownEffect.
+combat/hd_.*	.*	draw	native	fields,battle,siege	Painted environment, Blender figure atlases, status icons, vector particles or full resolution shader passes.
+combat/hd_(figure|meadow|siege)\.go	.*	source	native	fields,battle,siege	Painted environment, Blender figure atlases, status icons, vector particles or full resolution shader passes.
+combat/model.go	makeTiles	*	upstream	fields	The chaos node's old closure is bypassed by NormalDraw and drawHDLandmark.
+combat/unit-view.go	.*	source	layout	combatui	Unit panel dimensions for the scaled card.
+combat/unit-view.go	.*	helper	native	combatui	RenderUnitInfo has a dedicated HD header and uses the shared decorated stat and ability renderers.
+game/(survey(or)?|road|cast).go	Game.*	*	layer	atlas,works	pushTask retains control callbacks but drawMapLayer replaces layer zero. The world uses hdFog.
+game/road.go	RoadMap.*	*	native	works	Map dispatches visible tiles through its HD renderer. Construction previews use the live route.
+game/game.go	Game.MakeHudUI	*	layer	watch,works	Game.DrawGame uses drawMapLayer. Layer zero is painted by drawHD. DrawPanel only submits layer one and higher.
+game/game.go	Game.(showNewBuilding|showOutpost)	helper	native	notices	DrawBuildingNotice, DrawOutpost and DrawOutpostGuard use the town and unit sheets.
+game/game.go	Game.doBanish	helper	native	ending	ShowBanishAnimation returns showExile in HD.
+game/game.go	(Game.doCityScreen|Overworld.DrawOverworld)	helper	native	works,terrain	World and city inset reuse the HD map layers.
+game/game.go	(GetCityImage|Overworld.DrawFog|Overworld.DrawMinimap)	*	upstream	watch,terrain	Overworld.DrawOverworld draws settlements and the scaled fog mask. DrawGame uses drawInsetTerrain through the HD sidebar.
+game/game.go	Game.GetWizardAnimal	source	upstream	notices,fizzle	Shared Classic familiar helper. HD notices and counterspells use the new familiar art.
+game/hd_advisors.go	.*	draw	native	council	Fades a full resolution vector chart with live name labels.
+game/hd_art.go	.*	draw	native	watch	Filtered compositing of HD world art or a scaled full panel.
+game/hd_fog.go	.*	draw	native	terrain,works	Live visibility mask and edge treatment from explored tiles.
+game/hd_hud.go	Game\.drawHD	*	native	works,watch,terrain	The map uses the HD world renderer and a cropped section of the painted leather for its controls.
+game/hd_hud.go	hdView\.drawThinking	*	native	handoff	The wait notice draws a measured label and hourglass on a fresh 408 by 80 canvas, then fades that image in place.
+game/hd_minimap.go	.*	*	native	roster,works,watch	HD landscape is rendered at the resolution of the inset.
+game/hd_mastery.go	.*	*	native	planet,ending,crown	The end screen uses the individual planes and the orbital shader, resampled after supersampling.
+game/hd_ritual.go	.*	draw	native	rituals	Live ritual shader and the individual spell sign.
+game/(hero|mercenaries).go	.*	source	layout	notices	Hit regions and dialog geometry. The HD card and level panel use painted portraits.
+game/(hero|mercenaries).go	.*	helper	native	notices	RenderUnitInfoNormal routes through HD stats, movement, upkeep and ability art.
+game/undead.go	.*	*	upstream	notices	Post-combat HD uses raisedCompany instead of constructing MakeUndeadUI.
+game/vault.go	.*	source	layout	vault,storage,mementos	Shared button geometry. The hero and equipment cells are sized without reading the original sprites.
+game/vault.go	.*	helper	native	vault,storage,mementos	RenderArtifactBox returns after drawItemDetail.
+draw/draw.go	.*	*	upstream	setup,council	Original books belong to setup callbacks replaced by hdWizard or hdPicker, and the Classic mirror drawer.
+gamemenu/hd.go	.*	*	native	menu	menuPainter crops the HD background into a full canvas.
+gamemenu/menu.go	.*	source	layout	menu	Shared command geometry and load slots. HD paints through menuPainter.
+intro/frames.go	readHD	*	native	opening	Load a content-addressed HD frame. Check its dimensions and pixel format before use.
+intro/frames.go	stream	*	timing	opening	Source scenes supply timing, palette and frame IDs. The HD build substitutes matching PNGs before upload, with a live filtered fallback for mods.
+intro/intro.go	.*	*	native	opening	Play the full-screen opening from restored frames with aspect fit, linear filtering and fades. Verify every upload against INTRO.LBX and the HD index.
+magicview/view.go	.*	source	layout	council,treaties,realm	Magic and alchemy retain the staff, lock, gem, treaty and slider indices for geometry or Classic closures. HD draws live bars, wizard images and controls.
+mainview/hd.go	.*	*	native	menu	Title draws the spire painting.
+maplib/hd_planet\.go	.*	*	native	planet,crown,ending	Equirectangular elevation, land and moisture texture generated directly from the current map for the two end scenes.
+maplib/hd(?!_planet\.go).*	.*	*	native	terrain,works	Terrain sheets, landscape shader, relief, network links and magic node auras have a dedicated HD renderer.
+maplib/map.go	Extra.*.DrawLayer1	*	upstream	terrain	Map.DrawLayer1 returns through drawLandscape before the Classic tile and overlay loops. DrawLayer1_y has no product callers.
+maplib/map.go	Map.(GetTileImage|DrawLayer1_y)	*	upstream	terrain	Called only by the Classic tile loop and Classic cartographer. The separate y-axis test renderer is unused.
+maplib/map.go	Map.DrawMinimap	*	upstream	watch,works,roster	Army, city, world, survey and targeting drawers return through the HD terrain inset.
+maplib/map.go	Map\.(DrawLayer2|DrawLayer2Internal|DrawTileLayer2)	*	native	terrain,works	Second-layer dispatch includes node influence and construction previews. ExtraMagicNode has an HD branch and no other extra draws archive pixels here.
+mastery/hd.go	.*	*	native	crown,ending	Full-frame laboratory, warning, spiral and globes textured from the live planes.
+mastery/mastery.go	.*	source	timing	crown,ending	Original animation lengths and the cinematic timeline remain. The warning, vortex and finale have HD drawers including the standalone winner.
+mouse/mouse.go	.*	*	upstream	pointers	MagicGame.Draw returns before drawing the Classic cursor. HD uses the Mac pointer and the tactical cursor layer.
+scale/scale.go	.*	draw	bridge		Shared coordinate transform for both editions. Each caller's source pixels are reviewed at the call site.
+settings/settings.go	.*	source	layout	preferences	Original panel and button bounds for display options and commands. HD draws the settings panel, keys and decisions separately.
+setup/hd.go	drawPortrait	*	native	setup	The portrait shader filters the chosen HD painting at the output size within its own atlas bounds.
+setup/hd_realms.go	.*	*	native	setup	Live banner cloth and crest shader.
+setup/new-wizard.go	NewWizardScreen.MakeCustomNameUI	*	rebound	setup	hdNaming supplies the name box and replaces the original UI.Draw via hdWizard.
+setup/new-wizard.go	NewWizardScreen.Make(CustomPictureUI|SelectWizardUI|WizardUIElements)	*	rebound	setup	hdPicker replaces UI.Draw and every wizard entry's drawing callback. Portrait selection and events are shared.
+setup/new-wizard.go	NewWizardScreen.Make(CustomWizardBooksUI|SelectSpellsUI)	*	rebound	setup	hdWizard draws the wizard and collection. hdNext replaces the old OK images. The HD path builds one interactive strip per school and skips the original book sprites.
+setup/new-wizard.go	NewWizardScreen.MakeSelectRaceUI	*	rebound	setup	hdRaces replaces the parent drawer and draws HD choices.
+setup/new-wizard.go	NewWizardScreen.MakeSelectBannerUI	*	rebound	setup	hdWizard replaces the panel and drawBanner replaces each color button.
+skin/bookshelf.go	.*	*	native	setup	Three leather bindings per school and separate walnut, ledge and support pieces use filtered crops of the embedded paintings.
+skin/(?!bookshelf\.go).*	.*	*	native	catalogue,manual,globals,events	Shared HD paintings, masks, icon atlases, orbs, particles and weather. Catalogue checks enumerate their inputs.
+spellbook/hd.go	.*	*	native	books,grimoire,library	Parchment is sampled from the book painting.
+spellbook/spell.go	makeAdditionalPowerElements	*	upstream	study	The HD book opens powerPicker and returns before creating these controls.
+spellbook/spell.go	(MakeSpellBookCastUI|ShowSpellBook)	source	layout	books,study,grimoire,library	Page timing, filter bounds and learning counter. Only the Classic book calls makeAdditionalPowerElements. The HD book paints its pages, tabs, selection and additional power.
+spellbook/spell.go	(MakeSpellBookCastUI|ShowSpellBook)	draw	upstream	books,study,grimoire,library	Both HD book drawers return before renderPage, getHalfPageImage and getPageImage. These are Classic page effects only.
+summon/summon.go	.*	*	upstream	arrivals	Each HD constructor returns an arrival with the corresponding subject. makeSummon builds the Classic palette animation.
+terrain/terrain.go	.*	source	identity	terrain	ReadTerrainData decodes map definitions and logical tile sizes. The HD world uses the terrain ID to select landscape art.
+ui/dialogs.go	makeConfirmDialog	*	upstream	choices,preferences	MakeConfirmDialogWithLayer returns MakeHDDecision. Only Classic razing uses MakeConfirmDialogWithLayerFull, with reversed callbacks. HD has razeOptions.
+ui/hd_dialog.go	.*	*	native	help,choices	HD panel slices, filtered and tinted at display resolution.
+ui/ui.go	.*	helper	native	help,roster	RenderTooltip uses scalable text and a procedural backing.
+units/graphics.go	.*	source	layout	roster	Shared unit background helper used for Classic art or original dimensions. HD uses a portrait in a banner-colored frame.
+unitview/combat.go	.*	*	upstream	battle,cards,fields	Callers use painted cards and Blender formations. These helpers only submit the original Classic tiles, figures and outlines.
+unitview/hd.go	.*	*	native	cards,notices	Filtered full-color roster portrait.
+unitview/ui.go	.*	source	layout	cards	Card and slot geometry. GetUnitOverworldImage returns a Classic image only to callers which gate its draw.
+unitview/ui.go	.*	helper	native	cards	RenderUnitInfoNormal returns after the HD header, stats and upkeep.
+unitview/unit.go	makeItemPopup	helper	native	vault,cards,mementos	RenderArtifactBox redirects to drawItemDetail in HD.
+unitview/unit.go	createUnitAbilitiesElements	*	upstream	cards	MakeUnitAbilitiesElements returns hdAbilities before these callbacks are built.
+unitview/unit.go	(showNIcons|Render.*Stats)	*	upstream	cards,combatui	Stat elements draw drawHDStat and return before calling the original stat renderer.
+unitview/unit.go	(RenderUnitViewImage|RenderUnitInfoBuild|renderUpkeep)	*	upstream	cards,towns,notices	The relevant HD callers select the roster portrait, HD recruit page and DrawHDHeader before entering these Classic helpers.
+util/graphics.go	DrawOutline	draw	bridge	roster,vault	Shader consumes the actual supplied image. HD uses the painted item or portrait.
+util/graphics.go	DrawTextCursor	draw	native	menu	Entry caret consists of solid geometry. Original glyphs are never sampled.
+util/graphics.go	(drawDistortedImage|DrawDistortion)	*	upstream	books	The Classic book turn renderer is the only caller, bypassed in both HD books.
+util/graphics.go	MakePaletteRotateAnimation	source	bridge		Palette animation loader. The overlay marks its final frames independently of ImageCache to detect their use.
+util/image-cache.go	.*	source	bridge		Shared decoder. The tracing overlay tags cached frames, including subimages, then observes actual draw submissions.
+lib/font/font.go	.*	*	upstream	preferences,help	The HD entry point calls font.EnableHD. Both doPrint and PrintOutline return through vector text. The optimized font skips glyph sheet creation.
+lib/lbx/lbx.go	.*	source	bridge		Generic archive loader. Decode and layout do not themselves display an image.
+lib/mouse/mouse.go	.*	source	upstream	pointers	The Mac pointer is visible in HD. Game initialization, combat and vault only attach or display the archive cursors in Classic.
+armyview/view.go	ArmyScreen.MakeUI	region	native	roster	The army inset crops the destination to the live map.
+cityview/(city-screen|enchantment)\.go	.*	region	native	towns,notices,construction	City building and map insets, building and earthquake notices crop the screen to their HD viewport.
+combat/combat-screen.go	CombatScreen\.(Create|create).*	animation	timing	battle,orders	Frame timing for the simulation. The render queue uses the HD impact or volley keyed by the combat effect.
+combat/hd_.*	.*	region	native	fields,siege,orders,muster	The figure cells, ground, rail, wall faces and clip regions use the local HD sheets or the display target.
+game/game.go	Game.confirmLairEncounter	animation	native	sites	EncounterArtOn selects the plane and site artwork.
+game/hd_settlement.go	razeOptions	animation	native	choices	The single-frame animation carries the painted town.
+game/hd_(ritual|watch)\.go	.*	region	native	rituals,watch	Overland clip region or a section of the HD leather.
+mastery/mastery.go	.*	animation	timing	crown,ending	Timeline lengths for the spell and end sequences. The HD screens select the mastery renderer before entering the Classic draw.
+spellbook/spell.go	MakeSpellBookCastUI	region	upstream	books,study,grimoire,library	Noise bands belong to the Classic paper renderer. The HD book returns before composing them.
+spellbook/spell.go	ShowSpellBook	animation	timing	study,grimoire,library	Discovery frames for the Classic half-page renderer. HD shows its own discovery in the study book.
+summon/hd.go	.*	region	native	arrivals	Clip the summoning to the portal.
+ui/hd_help.go	.*	region	native	manual,help	Clip help art and text to the scrollable area.
+util/animation.go	.*	animation	bridge	battle,crown,ending	Frame sequence construction does not paint. Sampling those frames is audited separately.
+util/graphics.go	MakePaletteRotateAnimation	animation	bridge		Provides a sequence of tagged palette frames.
+util/graphics.go	DrawTextCursor	region	native	menu	Clip the text caret to the active entry.
+util/image-cache.go	AutoCropGeneric	region	bridge		Crops the indexed source before uploading it to an observed cache entry.

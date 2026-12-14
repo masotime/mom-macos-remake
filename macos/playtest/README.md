@@ -1,0 +1,73 @@
+# HD campaign playtest
+
+> This is the historical campaign record. The subsequent [source and artwork audit](../coverage/README.md) addresses its graphics gaps. Use the [current gallery](../../dist/Coverage/index.html) and [screen guide](../coverage/guide.md) for the rebuilt HD edition. The frame IDs and file hashes below belong to the campaign build.
+
+**Merlin won by Spell of Mastery on turn 1,356.** The [change log](changes.md) groups the fixes and notes the remaining gaps. [Changed files](changed-files.tsv) lists the source changes and artwork. The recorded evidence consists of 743 entries, 3,580 native captures and a command history for the whole campaign.
+
+Use [the surface register](surfaces.tsv) to find a screen by its in-game name, issue ID, capture or source path. [The campaign journal](journal.md) tracks turns and decisions. The local inspection gallery lives in `dist/Playtest/index.html`. Open the gallery in a browser, filter by name or ID and click a frame to inspect the original 2560 × 1440 image.
+
+## What the evidence means
+
+- **quest** is the continuous campaign in the existing HD sample. Its starting state is the one in `game/magic/main.go` and `game/magic/game/hd_sample.go`. The campaign recorder explicitly passes `-sample` for a new quest. Its first scene is the overworld at Alderkeep. The [normal launch](../opening/README.md) plays the opening and waits at the title screen.
+- A run and image stem such as `quest/orc` mean `.build/campaign/quest/captures/orc.png`. JSON files in `out` record the actual clicks, frames advanced, turn, panel, model counters and optional save name. Turn 0 in a log means turn 1 on the HUD.
+- A second run is a **recheck** on a separate process. It may load a natural save from quest or start a separate sample. Random AI choices, map generation and individual fights need not match. The campaign retained the original executable while updates were checked in other processes. These replays do not determine the campaign outcome.
+- A frame in **Before** identifies an earlier appearance or fault. **After** is a render observed after changing the code. A single frame in **Observed** records a surface checked without a visual change. A blank field is never evidence of coverage. The register distinguishes transient effects, individual menus and other layers of the same screen.
+- Native frames include the game renderer and its scale transforms. Window chrome, pointer hardware, macOS system scaling, audio mix and physical input latency are outside the scope of those renders. The overlay uses an isolated working directory, HOME and TMPDIR, no music, and a small unfocused window. The frame buffer retains its production pixel dimensions.
+
+- **Presentation replay** is a recheck with `game.review` in the recorded call path. It shows a one-time panel in a separate process using the same rendering code. It cannot establish whether the same offer will appear again on a given turn.
+- To find a particular issue in `dist/Playtest/index.html`, enter `U01`, `T791 web strength`, `hd_hud.go T1120` or a save name. IDs and turn numbers match exactly. Choose **Campaign frames** to see the continuous run or **Every frame** to include all checks. Use **B** and **A** to switch images. A direct link can end in `#B147` or `#frame/quest/orc`.
+- `dist/Playtest/captures.tsv` lists all recorded frames and the last checkpoint known to the recorder in that run. A capture can follow many moves after a save. `runs.json` records run origins when available. `commands.jsonl` contains one line per campaign action. `surfaces.json` lists sources and comparisons. Both the atlas and these files use one-based HUD turns.
+
+## Play the last turn or another recorded position
+
+Run from the project root on this Mac. The default is the final turn from `lastlight/VigilHD`. The app starts at turn 1,355 with 123 mana still due. Choose **Next Turn**. AI turns and the finale take time. The loaded game returns to the title.
+
+```sh
+python3 macos/playtest/resume.py
+```
+
+Alternatively, `python3 macos/playtest/resume.py quest/Airborne` loads the Wyvern encounter checkpoint. Add `--check` for verification without launching, or `--music` to enable music. The launcher verifies the digest and turn of the file under `dist/Playtest Saves/`, then assigns a separate home in `.build/manual-replays/`. New in-game saves made in that session and its log stay there. The signed executable receives a normal `-load` argument.
+
+The [journal](journal.md) records nine reused save labels. The archive includes the 514 surviving campaign positions plus 52 from independent checks. `dist/Playtest/checkpoints.tsv` marks superseded records and lists the SHA-256 of each retained file. A reused name needs `--turn` and the launcher refuses the earlier missing position. Recheck origins use the exact time in the save header and loader log when available. Two early loads no longer have a matching file. Treat their frames as evidence of what was seen.
+
+## Reproduce on the Mac
+
+From the repository root, use the HD bundle's local GameData. All diagnostic saves, frames, commands and reports are ignored by Git. Never ship the overlay or the source data with a public build.
+
+```sh
+python3 macos/playtest/build.py
+python3 macos/playtest/play.py check01 start
+```
+
+In another shell the following will inspect the opening, merge the starting company into the capital, open the city and inspect the Orc swordsman.
+
+```sh
+python3 macos/playtest/play.py check01 w,24,opening,Start l,1087,799,68 l,2240,1176,18,city r,1873,925,18,orc '?'
+```
+
+Each new run needs an unused directory name. For a branch, append `-load "$PWD/.build/campaign/quest/Alder02.magic-save"` to the start command. Save files use the engine's own serializer at rest on a human turn. Close the isolated playtest window to finish a recheck.
+
+Commands take the form `l,x,y,ticks,shot,save` with optional trailing fields. Use `r` for a right click, `m` for pointer movement, `i` and `o` for wheel directions. A capital letter uses the centered 320 × 200 logical canvas (7×, offset 160 and 20). Lowercase uses native 2560 × 1440 coordinates. `w,90,example` advances 90 ticks and captures one frame. `?` reads the last report. The same controller can stop when the next decision comes up with `python3 macos/playtest/advance.py check01 --turns 3`. Check the current screen before driving it. The optional sentry action issues the normal Patrol command.
+
+`build.py` uses Go's build overlay to substitute the input stream and gather captures. `driver.go.txt` batches normal simulation updates. It never assigns to a player, opponent, random seed, combat model, date, game rules or end condition. Results are observations at the end of commands. Frames that occur entirely between observations need their own short-step checks. Production builds omit all three hooks.
+
+For the title and wizard setup checks, use `MOM_PLAYTEST_TITLE=1 python3 macos/playtest/play.py menu01 start`. The QA build can present named panels in a separate run using `MOM_PLAYTEST_REVIEW` as defined by `review.go.txt`. Keep that variable unset during real play. `replay.py SOURCE TARGET FIRST LAST` expects the target process to be waiting at the right starting position. It stops on divergence. Do not blindly replay old coordinates through a changed menu. In particular, `advance.py --routine` and `--reserve` contain decisions and image checks specific to the earlier campaign UI.
+
+## Verify, regenerate and extend
+
+```sh
+export MOM_DATA="$PWD/dist/Master of Magic HD.app/Contents/Resources/GameData"
+go test -mod=readonly -count=1 ./game/magic/... ./lib/... ./macos/playtest/...
+go vet -mod=readonly ./game/magic/... ./lib/... ./macos/playtest/...
+go run ./macos/playtest/pixelcheck -before
+go run ./macos/playtest/pixelcheck
+python3 macos/playtest/gallery.py
+python3 macos/playtest/verify.py
+python3 macos/playtest/check_gallery.py
+```
+
+The scanner looks for the original 7× block pattern. Default input takes **After** when present and otherwise **Observed**. To review specific frames, append names such as `quest/orc supply/orc`. Visually inspect the resulting hot spots. The scanner does not measure general artistic quality.
+
+Keep the original `.build/campaign/` run folders to regenerate the evidence. The offline gallery and the sibling archive work without that cache. `gallery.py` checks step numbers, source links, image dimensions and capture references. It copies only recorded frames and QA checkpoints, attempting local APFS clones first. A full copy takes about 16 GiB on a file system without clone support. `verify.py` checks the offline copy of the recorded campaign, save digests and turn numbers, frame metadata, cited paths and documentation. It works without `.build/campaign/`. `check_gallery.py` checks links, search, navigation and the comparison controls with an isolated headless Chrome profile. It writes `.build/atlas-check.png`.
+
+For later additions, retain existing IDs, use a new run name and append one tab-separated row to `surfaces.tsv` per state. Source names resolve from `game/magic/` or the repository root. Include an actual capture, exact action or checkpoint, what changed and any limitation. Attach the new ID to the journal or change log. Regenerate the atlas only after the new run has finished. The historical file inventory covers this campaign pass.

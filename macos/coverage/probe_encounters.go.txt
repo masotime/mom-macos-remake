@@ -1,0 +1,128 @@
+package game
+
+import (
+	"fmt"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+	"github.com/kazzmir/master-of-magic/lib/optional"
+	"image"
+)
+
+func init() { probes["sites"] = (*audit).sites; probes["choices"] = (*audit).choices }
+
+func (q *audit) sites() {
+	backup := q.HudUI
+	saved := q.Model.Plane
+	defer func() { q.HudUI = backup; q.Model.Plane = saved }()
+	zones := []combat.ZoneEncounter{combat.ZoneLair, combat.ZoneCave, combat.ZoneTower, combat.ZoneAncientTemple, combat.ZoneFallenTemple, combat.ZoneRuins, combat.ZoneAbandonedKeep, combat.ZoneDungeon, combat.ZoneChaosNode, combat.ZoneNatureNode, combat.ZoneSorceryNode}
+	for j, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		q.Model.Plane = plane
+		for k, zone := range zones {
+			q.HudUI = q.MakeHudUI()
+			id := fmt.Sprintf("Y%02d", 1+j*len(zones)+k)
+			encounter := &maplib.ExtraEncounter{Type: maplib.EncounterType(k), Units: []units.Unit{units.GreatDrake}}
+			q.inspect(id, 14, func(yield coroutine.YieldFunc) { q.confirmLairEncounter(yield, encounter, plane) })
+			cfg := combat.ZoneType{Encounter: zone}
+			away := q.army(true, units.HighMenSwordsmen, units.HighMenPikemen, units.Longbowmen)
+			home := q.army(false, units.GreatDrake)
+			ground := combat.CombatLandscape(k % 5)
+			if ground == combat.CombatLandscapeWater {
+				ground = combat.CombatLandscapeGrass
+			}
+			model := combat.MakeCombatModel(q.AllSpells(), home, away, ground, plane, cfg, data.MagicNone, 0, 0, make(chan combat.CombatEvent, 1000), nil)
+			fight := combat.MakeCombatScreen(q.Cache, home, away, optional.Of[combat.ArmyPlayer](away.Player), ground, plane, cfg, model)
+			q.centered(id+"b", fight.Draw)
+			fight.Cancel()
+			home.Cleanup()
+			away.Cleanup()
+		}
+	}
+	q.Model.Plane = saved
+	q.HudUI = q.MakeHudUI()
+	encounter := &maplib.ExtraEncounter{Type: maplib.EncounterTypePlaneTower}
+	plane := saved
+	_ = plane
+	q.inspect("Y23", 14, func(yield coroutine.YieldFunc) { q.confirmLairEncounter(yield, encounter, plane) })
+}
+
+func (q *audit) choices() {
+	p := q.Model.GetHumanPlayer()
+	q.inspect("Y24", 14, func(yield coroutine.YieldFunc) { q.confirmRazeTown(yield, p.FindFortressCity()) })
+	for i, msg := range []string{"Do you wish to disband the unit of Swordsmen?", "Do you wish to allow the Grand Vizier to select what buildings your cities create?", "Do you wish to rebalance food production?"} {
+		group := ui.MakeGroup()
+		group.AddElements(ui.MakeConfirmDialogWithLayer(group, q.Cache, &q.ImageCache, 1, msg, i > 0, func() {}, func() {}))
+		group.Counter += 14
+		q.modal(fmt.Sprintf("Y%02d", i+25), group)
+	}
+	group := ui.MakeGroup()
+	group.AddElement(ui.MakeErrorElementWithLayer(group, q.Cache, &q.ImageCache, "Swordsmen cannot enter the city of Alderkeep.", 1, func() {}))
+	q.modal("Y28", group)
+	if stack := p.SelectedStack; stack != nil {
+		keep := stack.CurrentPath
+		defer func() { stack.CurrentPath = keep }()
+		x, y := stack.X(), stack.Y()
+		stack.CurrentPath = []image.Point{{x - 1, y}, {x - 2, y}, {x - 2, y + 1}, {x - 3, y + 2}}
+		q.window("Y29")
+	}
+}
+
+// The captured town and encounter both have a picture and a choice on
+// each side. Try dragging off a button first and require the same prompt
+// to survive. Test callbacks without changing ownership in the fixture.
+func init() { probes["buttons"] = (*audit).buttons }
+
+func (q *audit) buttons() {
+	old, wide := q.HudUI, scale.Wide
+	defer func() { q.HudUI = old; scale.Wide = wide; inputmanager.CoveragePointer(-1, -1, "") }()
+	const y = 132
+	choose := func(x int, button string) {
+		scale.Wide = false
+		inputmanager.CoveragePointer(scale.PanelX+scale.Scale(x), scale.PanelY+scale.Scale(y), button)
+	}
+	plane := q.Model.Plane
+	_ = plane
+	for i := range 4 {
+		q.HudUI = q.MakeHudUI()
+		x := 117
+		if i%2 == 1 {
+			x = 203
+		}
+		tick := 0
+		do := func() error {
+			tick++
+			switch tick {
+			case 12:
+				choose(320-x, "left")
+			case 13:
+				choose(15, "up")
+			case 29:
+				choose(x, "left")
+			case 30:
+				choose(x, "up")
+			default:
+				choose(x, "")
+			}
+			if tick > 65 {
+				panic(fmt.Sprintf("no response to choice %d", i))
+			}
+			return nil
+		}
+		result := false
+		if i < 2 {
+			result = q.confirmRazeTown(do, q.Model.GetHumanPlayer().FindFortressCity())
+		} else {
+			encounter := &maplib.ExtraEncounter{Type: maplib.EncounterTypeLair, Units: []units.Unit{units.GreatDrake}}
+			result = q.confirmLairEncounter(do, encounter, plane)
+		}
+		if tick < 36 || result != (i == 0 || i == 3) {
+			panic(fmt.Sprintf("choice %d gave %t at tick %d", i, result, tick))
+		}
+		fmt.Println("CHOICE", []string{"raze", "occupy", "leave", "enter"}[i], x, y, result, tick)
+	}
+}

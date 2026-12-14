@@ -1,0 +1,242 @@
+package game
+
+import (
+	"fmt"
+	"reflect"
+	"slices"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() { probes["workshop"] = (*audit).workshop }
+
+// Work on copies. Navigating the default item editor can write the
+// previous slot. No change to a saved campaign is needed for these cases.
+func (q *audit) workshop() {
+	original, wide := q.Model.ArtifactPool, scale.Wide
+	defer func() { q.Model.ArtifactPool = original; scale.Wide = wide; inputmanager.CoveragePointer(-1, -1, "") }()
+	if original.Len() == 0 {
+		panic("empty catalog")
+	}
+	scale.Wide = false
+	inputmanager.CoveragePointer(-1, -1, "")
+	items := make([]artifact.Artifact, original.Len())
+	for i, slot := range original.Slots {
+		if slot != nil {
+			items[i] = *artifact.CloneArtifact(slot)
+		}
+	}
+	q.Model.ArtifactPool = artifact.MakeCatalog(items)
+	q.inspect("Q00", 3, q.doDefaultItemEditor)
+	for t := artifact.ArtifactTypeSword; t <= artifact.ArtifactTypePlate; t++ {
+		id := fmt.Sprintf("Q%02d", t)
+		low, _ := artifact.ImageRange(t)
+		sample := artifact.Artifact{Type: t, Name: t.Name(), Image: low}
+		for _, a := range original.Slots {
+			if a != nil && a.Type == t && len(a.Powers) > len(sample.Powers) {
+				sample = *artifact.CloneArtifact(a)
+			}
+		}
+		fmt.Println("CATALOG", id, sample.Name, len(sample.Powers))
+		items[0] = sample
+		q.Model.ArtifactPool = artifact.MakeCatalog(items)
+		q.inspect(id, 3, q.doDefaultItemEditor)
+	}
+	human := q.Model.GetHumanPlayer()
+	for i, k := range []artifact.CreationScreen{artifact.CreationEnchantItem, artifact.CreationCreateArtifact} {
+		var draw func(*ebiten.Image)
+		advance(func(y coroutine.YieldFunc) {
+			artifact.ShowCreateArtifactScreen(y, q.Cache, k, &human.Wizard, q.AllSpells().CombatSpells(false), &draw)
+		}, func(t int) bool {
+			if t == 4 {
+				q.centered(fmt.Sprintf("Q%02d", i+11), draw)
+				return true
+			}
+			return false
+		})
+	}
+	if afterAudit() {
+		wizard := human.Wizard
+		wizard.Books = nil
+		panelPoint(59, 60, "")
+		var draw func(*ebiten.Image)
+		advance(func(y coroutine.YieldFunc) {
+			artifact.ShowCreateArtifactScreen(y, q.Cache, artifact.CreationCreateArtifact, &wizard, q.AllSpells().CombatSpells(false), &draw)
+		}, func(t int) bool {
+			if t == 8 {
+				q.centered("Q22", draw)
+				return true
+			}
+			return false
+		})
+	}
+}
+
+func init() { probes["paging"] = (*audit).paging }
+
+// Navigate and edit temporary copies only. Exercise both levels of the spell
+// chooser through standard pointer dispatch and the editor itself.
+func (q *audit) paging() {
+	original, wide := q.Model.ArtifactPool, scale.Wide
+	defer func() { q.Model.ArtifactPool = original; scale.Wide = wide; inputmanager.CoveragePointer(-1, -1, "") }()
+	items := make([]artifact.Artifact, original.Len())
+	var charged *artifact.Artifact
+	for i, slot := range original.Slots {
+		if slot == nil {
+			continue
+		}
+		items[i] = *artifact.CloneArtifact(slot)
+		if slot.Type == artifact.ArtifactTypeStaff && slot.HasSpellCharges() {
+			charged = slot
+		}
+	}
+	if charged == nil {
+		panic("need a staff with charges in the QA catalog")
+	}
+	type input struct {
+		x, y          int
+		button, frame string
+	}
+	var steps []input
+	click := func(x, y int) {
+		steps = append(steps, input{x, y, "left", ""}, input{x, y, "up", ""}, input{-1, -1, "", ""})
+	}
+	shot := func(frame string) { steps = append(steps, input{-1, -1, "", frame}) }
+	play := func(cat *artifact.Catalog) {
+		q.Model.ArtifactPool = cat
+		count := 0
+		q.doDefaultItemEditor(func() error {
+			if count >= len(steps) {
+				panic("editor did not close")
+			}
+			event := steps[count]
+			count++
+			if event.frame != "" {
+				q.window(event.frame)
+			}
+			scale.Wide = false
+			inputmanager.CoveragePointer(scale.PanelX+scale.Scale(event.x), scale.PanelY+scale.Scale(event.y), event.button)
+			return nil
+		})
+		if count < len(steps)-1 {
+			panic("early editor exit")
+		}
+		steps = nil
+	}
+	all := artifact.MakeCatalog(items)
+	all.Award(all.Slots[0])
+	before, mask := all.Serialize(), all.AvailableMask()
+	for i := range original.Len() {
+		click(253, 184)
+		if i == original.Len()-2 {
+			shot("Q13")
+		}
+	}
+	shot("Q14")
+	click(289, 184)
+	play(all)
+	if !reflect.DeepEqual(before, all.Serialize()) || !slices.Equal(mask, all.AvailableMask()) {
+		panic("paging altered preset catalog")
+	}
+	fmt.Println("UNTOUCHED", original.Len())
+	sample := artifact.MakeCatalog([]artifact.Artifact{*charged, items[0]})
+	ref := sample.Slots[0]
+	sample.Award(ref)
+	mask = sample.AvailableMask()
+	old, _ := ref.GetSpellCharge()
+	for range 4 {
+		click(295, 47)
+	}
+	shot("Q15")
+	click(216, 161)
+	shot("Q16")
+	click(216, 161)
+	shot("Q17")
+	click(240, 174)
+	shot("Q18")
+	steps = append(steps, input{75, 46, "", ""}, input{75, 46, "", "Q23"})
+	click(75, 46)
+	shot("Q19")
+	click(160, 129)
+	click(75, 46)
+	click(179, 106)
+	shot("Q20")
+	click(253, 184)
+	click(161, 184)
+	shot("Q21")
+	click(289, 184)
+	play(sample)
+	now, n := ref.GetSpellCharge()
+	powers := 0
+	for _, power := range ref.Powers {
+		if power.Type == artifact.PowerTypeSpellCharges {
+			powers++
+		}
+	}
+	want := q.AllSpells().CombatSpells(false).Spells[20]
+	if sample.Slots[0] != ref || !slices.Equal(mask, sample.AvailableMask()) || n != 3 || now.Index != want.Index || powers != 1 {
+		panic(fmt.Sprintf("charge replacement %s -> %s × %d powers %d expected %s", old.Name, now.Name, n, powers, want.Name))
+	}
+	fmt.Printf("REPLACED %s -> %s x %d, slot identity and availability retained\n", old.Name, now.Name, n)
+}
+
+func init() { probes["vault"] = (*audit).vault }
+
+func (q *audit) vault() {
+	p := q.Model.GetHumanPlayer()
+	stash, party, wide := p.VaultEquipment, p.Heroes, scale.Wide
+	defer func() {
+		p.VaultEquipment, p.Heroes, scale.Wide = stash, party, wide
+		inputmanager.CoveragePointer(-1, -1, "")
+	}()
+	for i := range p.Heroes {
+		p.Heroes[i] = hero.MakeHeroSimple(hero.HeroBrax + hero.HeroType(i))
+		p.Heroes[i].SetStatus(hero.StatusEmployed)
+	}
+	first, second := artifact.CloneArtifact(q.Model.ArtifactPool.Slots[0]), artifact.CloneArtifact(q.Model.ArtifactPool.Slots[75])
+	p.VaultEquipment = [4]*artifact.Artifact{nil, second}
+	type evt struct {
+		x, y         int
+		button, shot string
+	}
+	var steps []evt
+	click := func(x, y int) { steps = append(steps, evt{x, y, "left", ""}, evt{x, y, "up", ""}, evt{x, y, "", ""}) }
+	show := func(x, y int, id string) { steps = append(steps, evt{x, y, "", id}) }
+	show(72, 41, "QV01")
+	click(247, 182) // refusing to close while holding an item
+	click(81, 180)
+	show(81, 180, "QV02")
+	click(81, 180)
+	show(99, 183, "QV03")
+	click(99, 183)
+	show(119, 181, "QV04")
+	click(120, 181)
+	show(310, 195, "QV05")
+	click(247, 182)
+	scale.Wide = false
+	inputmanager.CoveragePointer(-1, -1, "")
+	play, draw := q.showVaultScreen(first, p)
+	i := 0
+	play(func() error {
+		if i >= len(steps) {
+			panic("vault did not close")
+		}
+		e := steps[i]
+		i++
+		scale.Wide = false
+		inputmanager.CoveragePointer(scale.PanelX+scale.Scale(e.x), scale.PanelY+scale.Scale(e.y), e.button)
+		if e.shot != "" {
+			q.centered(e.shot, draw)
+		}
+		return nil
+	})
+	if p.VaultEquipment != ([4]*artifact.Artifact{nil, first, second}) {
+		panic("vault swap lost an item")
+	}
+	fmt.Println("VAULT", first.Name, second.Name, "kept both")
+}

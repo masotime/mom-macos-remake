@@ -1,0 +1,180 @@
+package game
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"image"
+	"image/png"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+func init() {
+	probes["catalogue"] = (*audit).catalogue
+	probes["index"] = (*audit).index
+	probes["manual"] = (*audit).manual
+}
+
+type plate struct {
+	caption, name string
+	src           *ebiten.Image
+}
+
+// The optional gallery export must include alpha corrections, composite
+// medals and other work done after loading the source sheet. Save the same
+// readback used for the ART record. The hash is for the GPU pixels.
+func exportPicture(size image.Point, rgba []byte, hash [32]byte) {
+	dir := os.Getenv("MOM_COVERAGE_PICTURES")
+	if dir == "" {
+		return
+	}
+	path := filepath.Join(dir, fmt.Sprintf("%x.png", hash))
+	if _, err := os.Stat(path); err == nil {
+		return
+	}
+	out, err := os.CreateTemp(dir, "saving-")
+	if err != nil {
+		panic(err)
+	}
+	defer os.Remove(out.Name())
+	buf := &image.RGBA{Pix: rgba, Stride: 4 * size.X, Rect: image.Rectangle{Max: size}}
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := enc.Encode(out, buf); err != nil {
+		panic(err)
+	}
+	if err := out.Close(); err != nil {
+		panic(err)
+	}
+	if err := os.Rename(out.Name(), path); err != nil {
+		panic(err)
+	}
+}
+func (q *audit) album(prefix, title string, pics []plate) {
+	const cols, rows = 8, 5
+	const count = cols * rows
+	i := -1
+	for page := range slices.Chunk(pics, count) {
+		i++
+		id := fmt.Sprintf("%s%02d", prefix, i+1)
+		q.centered(id, func(dst *ebiten.Image) {
+			ui.DrawHDPanel(dst, image.Rect(0, 0, 320, 200), 1)
+			skin.Center(dst, fmt.Sprintf("%s    ·    %d–%d", title, 1+i*count, i*count+len(page)), image.Rect(4, 1, 316, 12), 7.2, skin.Gold, 1)
+			for j, pic := range page {
+				x, y := j%cols*39+4, j/cols*37+13
+				if pic.src != nil {
+					size := pic.src.Bounds().Size()
+					rgba := make([]byte, size.X*size.Y*4)
+					pic.src.ReadPixels(rgba)
+					hash := sha256.Sum256(rgba)
+					exportPicture(size, rgba, hash)
+					if afterAudit() {
+						if src := pic.src.CoverageOrigin(); src != "" {
+							fmt.Printf("CROP\t%s\t%02d\t%s\t%v\n", id, j+1, src, pic.src.Bounds())
+						}
+					}
+					fmt.Printf("ART\t%s\t%02d\t%s\t%s\t%dx%d\t%x\n", id, j+1, pic.caption, pic.name, size.X, size.Y, hash)
+				} else {
+					fmt.Println("NIL", id, j, pic.caption, pic.name)
+				}
+				skin.Icon(dst, pic.src, x+7, y, 25, 1)
+				skin.Center(dst, pic.name, image.Rect(x+1, y+25, x+38, y+31), 4.7, skin.Cream, 1)
+				skin.Center(dst, pic.caption, image.Rect(x+1, y+31, x+38, y+36), 3.8, skin.Gold, 1)
+			}
+		})
+	}
+}
+
+func (q *audit) catalogue() {
+	var roster, spells, relics, abilities, ench []plate
+	for _, u := range units.AllUnits {
+		roster = append(roster, plate{fmt.Sprintf("%s   %s.%02d", u.Race.String(), u.LbxFile[5:6], u.Index), u.Name, skin.PortraitFor(u.LbxFile, u.Index)})
+	}
+	q.album("U", "Unit portraits", roster)
+	for _, s := range q.AllSpells().Spells {
+		if s.Valid() {
+			spells = append(spells, plate{fmt.Sprintf("%s   %03d", s.Magic.String(), s.Index), s.Name, skin.Symbol(s.Name)})
+		}
+	}
+	q.album("I", "Spell art", spells)
+	for i := range 116 {
+		relics = append(relics, plate{"", fmt.Sprintf("%03d", i), skin.Relic(i)})
+	}
+	q.album("R", "Artifact designs", relics)
+	q.named(func(group string, n int, key string) {
+		if group == "Spell" || group == "Help" {
+			return
+		}
+		p := plate{fmt.Sprintf("%s   %02d", group, n), key, skin.Symbol(key)}
+		if group == "Ability" || group == "Item" {
+			abilities = append(abilities, p)
+		} else {
+			ench = append(ench, p)
+		}
+	})
+	q.album("A", "Abilities and item powers", abilities)
+	q.album("N", "Enchantment art", ench)
+}
+
+func (q *audit) named(f func(string, int, string)) {
+	for _, s := range q.AllSpells().Spells {
+		if s.Valid() {
+			f("Spell", s.Index, s.Name)
+		}
+	}
+	for i := data.AbilityNone + 1; i <= data.AbilitySuperSage; i++ {
+		a := data.MakeAbility(i)
+		if a.SupportsValue() {
+			a = data.MakeAbilityValue(i, 3)
+		}
+		f("Ability", int(i), a.Name())
+	}
+	for i := data.ItemAbilityNone + 1; i <= data.ItemAbilityInvulnerability; i++ {
+		f("Item", int(i), i.Name())
+	}
+	for i := data.UnitEnchantmentNone + 1; i <= data.UnitEnchantmentWraithForm; i++ {
+		f("Unit", int(i), i.Name())
+	}
+	for i := data.CityEnchantmentNone + 1; i <= data.CityEnchantmentWallOfFire; i++ {
+		f("City", int(i), i.Name())
+	}
+	for i := data.CombatEnchantmentNone + 1; i <= data.CombatEnchantmentWrack; i++ {
+		f("Combat", int(i), i.Name())
+	}
+	for i, h := range q.Help.Entries {
+		if file := strings.ToLower(strings.TrimSpace(h.Lbx)); strings.HasSuffix(file, ".lbx") || file == "figure11." {
+			f("Help", i, h.Headline)
+		}
+	}
+}
+func (q *audit) index() {
+	fmt.Println("ENTRY\tKind\tID\tName\tGeneric staff\tSpell school\tHelp file\tHelp image")
+	q.named(func(group string, n int, key string) {
+		pic := skin.Symbol(key)
+		lbx, idx := "", 0
+		if group == "Help" {
+			lbx = q.Help.Entries[n].Lbx
+			idx = q.Help.Entries[n].LbxIndex
+			pic = ui.HelpPicture(q.Help.Entries[n])
+		}
+		fmt.Printf("ENTRY\t%s\t%d\t%s\t%t\t%t\t%s\t%d\n", group, n, key, pic == nil || pic == skin.Badge(skin.Staff), skin.Charm(key, nil) == nil, lbx, idx)
+	})
+}
+
+// Keep a fixed slot even if a topic originally had no illustration.
+func (q *audit) manual() {
+	var pictures []plate
+	for i, row := range q.Help.Entries[:807] {
+		pic := ui.HelpPicture(row)
+		fmt.Printf("TOPIC\t%d\t%s\t%s\t%d\t%t\t%t\n", i, row.Headline, row.Lbx, row.LbxIndex, pic != nil, pic == skin.Badge(skin.Staff))
+		pictures = append(pictures, plate{fmt.Sprintf("HELP %03d", i), row.Headline, pic})
+	}
+	q.album("T", "Help index", pictures)
+}

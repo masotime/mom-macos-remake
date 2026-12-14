@@ -1,0 +1,68 @@
+//kage:unit pixels
+
+package main
+
+// p is relative to the center of this road. d names the neighbour.
+// Bend a little between the two fixed endpoints. The high byte of
+// links extends the causeway to a town instead of another road tile.
+func route(hit vec2, p,d vec2, links,bit,phase float) vec2 {
+    if mod(floor(links/bit),2.)<.5 { return hit }
+    end:=.5+.28*mod(floor(links/(bit*256.)),2.)
+    distance:=dot(p,d)/dot(d,d)
+    // Adjacent tiles share a butt joint. A round cap here would draw a
+    // dark crescent across every road at each tile boundary.
+    if distance>end+.001 && end<.6 {return hit}
+    t:=clamp(distance,0.,end)
+    a:=t/end
+    v:=16.*a*a*(1.-a)*(1.-a)
+    delta:=p-d*t
+    delta+=vec2(-d.y,d.x)*v*(.021*sin(phase+dot(d,vec2(2,7)))+.005*(a-.5))
+    if dot(delta,delta)<hit.x {
+        return vec2(dot(delta,delta),t*length(d))
+    }
+    return hit
+}
+
+func Fragment(dst vec4, src vec2, tint vec4, info vec4) vec4 {
+    p:=src-imageSrc0Origin()
+    world:=tint.xy+p
+    links:=floor(info.x+.5)
+    magic:=info.y
+    pixel:=info.z
+    t:=info.w
+    phase:=dot(tint.xy,vec2(15.519,23.681))
+    hit:=vec2(dot(p,p),0.)
+    hit=route(hit,p,vec2(0,-1),links,1.,phase)
+    hit=route(hit,p,vec2(1,-1),links,2.,phase)
+    hit=route(hit,p,vec2(1,0),links,4.,phase)
+    hit=route(hit,p,vec2(1,1),links,8.,phase)
+    hit=route(hit,p,vec2(0,1),links,16.,phase)
+    hit=route(hit,p,vec2(-1,1),links,32.,phase)
+    hit=route(hit,p,vec2(-1,0),links,64.,phase)
+    hit=route(hit,p,vec2(-1,-1),links,128.,phase)
+    d:=sqrt(hit.x)
+    if d>.105 {return vec4(0)}
+    // Keep the lane broad enough on the survey and on the minimap.
+    w:=.045+min(.014,.18*pixel)
+    if links<.5 {w+=.022}
+    detail:=1.-smoothstep(.012,.032,pixel)
+    uv:=fract(world)
+    f:=sin(314.159*uv.x+62.832*uv.y)*cos(219.911*uv.y-94.248*uv.x)
+    grit:=(f+.47*cos(138.23*(uv.x+uv.y)))*detail
+    w+=.004*grit
+    aa:=max(.007,.85*pixel)
+    cobble:=smoothstep(.26,.94,sin(hit.y*105.+f*1.22+d*65.))*detail
+    ruts:=exp(-abs(.019-d)*177)*detail
+    clay:=vec3(.82,.65,.40)+.09*grit+.10*cobble-.11*ruts
+    outer:=vec3(.34,.229,.097)
+    // Alternating light chases the blue paving on enchanted roads.
+    pulse:=.5+.5*cos(6.283185*(world.x+2.*world.y)-t)
+    power:=.60+.40*pulse
+    ice:=vec3(.16,.49,.72)+vec3(.41,.35,.30)*power+.11*cobble+.08*grit
+    color:=mix(outer,vec3(.088,.24,.45),magic)
+    fill:=mix(clay,ice,magic)
+    color=mix(fill,color,smoothstep(.65*w-aa,.81*w+aa,d))
+    a:=1.-smoothstep(w-1.12*aa,w+1.5*aa,d)
+    glow:=magic*(1.-a)*exp(-abs(d-w)*49.)*power*.64
+    return vec4(color*a+glow*vec3(.05,.72,1.),a+glow)*mix(.89,1.,magic)
+}

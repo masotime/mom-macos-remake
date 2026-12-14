@@ -1,0 +1,79 @@
+package game
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/cityview"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() { probes["hover"] = (*audit).hover }
+
+func (q *audit) hover() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	c := testTown(p.FindFortressCity(), true)
+	c.Race = data.RaceHighMen
+	c.ProducingBuilding, c.ProducingUnit = building.BuildingNone, units.HighMenMagician
+	build := cityview.MakeBuildScreen(q.Cache, c)
+	for j := range 5 {
+		panelPoint(104+28*j, 95, "")
+		for range 23 {
+			build.Update()
+		}
+		e := build.UI.TooltipElement
+		if e == nil || e.Tooltip == nil {
+			panic("no production tooltip")
+		}
+		text, f := e.Tooltip(e)
+		if len(strings.TrimSpace(text)) == 0 || f == nil {
+			panic("missing tooltip text")
+		}
+		fmt.Println("HOVER", j+1, text)
+		q.centered(fmt.Sprintf("TP%02d", 1+j), build.Draw)
+	}
+	panelPoint(30, 55, "")
+	q.inspect("TP06", 32, func(y coroutine.YieldFunc) { q.doCityScreen(y, c, p, building.BuildingNone) })
+	panelPoint(35, 124, "")
+	initial := p.PowerDistribution
+	advance(q.doMagicView, func(t int) bool {
+		switch t {
+		case 32:
+			q.window("TP07")
+		case 33:
+			panelPoint(35, 89, "left")
+		case 34:
+			panelPoint(35, 89, "up")
+		case 35:
+			panelPoint(35, 124, "")
+		case 58:
+			q.window("TP09")
+		case 59:
+			panelPoint(129, 89, "left")
+		case 60:
+			panelPoint(129, 89, "up")
+		case 61:
+			panelPoint(82, 124, "")
+		case 84:
+			q.window("TP10")
+			return true
+		}
+		return false
+	})
+	if p.PowerDistribution != initial {
+		panic("tooltip or lock changed power")
+	}
+	// A real tooltip, anchored at the edge of the panel for the layout case.
+	panelPoint(-1, -1, "")
+	el := build.UI.TooltipElement
+	demo := ui.UI{Counter: 80, TooltipElement: el}
+	demo.TooltipPosition.X, demo.TooltipPosition.Y = 316, 3
+	build.UI.TooltipElement = nil
+	q.centered("TP08", func(dst *ebiten.Image) { build.Draw(dst); demo.RenderTooltip(dst) })
+}

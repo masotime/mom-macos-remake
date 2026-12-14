@@ -1,0 +1,193 @@
+// Only built with the QA overlay. Images are read back from the Metal
+// framebuffer at the production resolution before window downsampling.
+package game
+
+import (
+	"fmt"
+	"image"
+	"image/png"
+	"os"
+	"runtime"
+	"slices"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+type audit struct {
+	*Game
+	scene, panel *ebiten.Image
+	yield        coroutine.YieldFunc
+	seen         map[string]int
+}
+
+type view = func(*ebiten.Image)
+
+var probes = map[string]func(*audit){}
+
+// Some fixtures exercise controls which have moved or were added.
+func afterAudit() bool { return os.Getenv("MOM_COVERAGE_EDITION") == "after" }
+
+// window follows MagicGame.Draw for a running campaign. A modal uses
+// centered input while its backdrop still has a full-width map.
+func (q *audit) window(id string) {
+	if q.FullWidth() {
+		q.wide(id, q.Draw)
+	} else {
+		q.capture(id, false, nil)
+	}
+}
+
+func (q *audit) capture(id string, wide bool, draw view) {
+	q.scene.Clear()
+	q.panel.Clear()
+	keep := scale.Wide
+	scale.Wide = wide
+	if wide {
+		draw(q.scene)
+	} else if draw == nil {
+		q.DrawPanel(q.scene, q.panel)
+	} else {
+		draw(q.panel)
+		FramePanel(q.scene, q.panel)
+	}
+	scale.Wide = keep
+	buf := image.NewRGBA(q.scene.Bounds())
+	q.scene.ReadPixels(buf.Pix)
+	file, err := os.Create("frames/" + id + ".png")
+	if err != nil {
+		panic(err)
+	}
+	writer := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := writer.Encode(file, buf); err != nil {
+		panic(err)
+	}
+	if err := file.Close(); err != nil {
+		panic(err)
+	}
+	fmt.Println("FRAME", id)
+	var keys []string
+	for label := range q.seen {
+		keys = append(keys, label)
+	}
+	slices.Sort(keys)
+	for _, k := range keys {
+		reportTexture(id, q.seen[k], k)
+	}
+	clear(q.seen)
+	trace := ebiten.CoverageDraw
+	ebiten.CoverageDraw = nil
+	defer func() { ebiten.CoverageDraw = trace }()
+	if err := q.yield(); err != nil {
+		panic(err)
+	}
+}
+
+func (q *audit) centered(id string, draw view) { q.capture(id, false, draw) }
+func (q *audit) wide(id string, draw view)     { q.capture(id, true, draw) }
+
+func (q *audit) movie(id string, widescreen bool, play coroutine.AcceptYieldFunc, draw view, frames ...int) {
+	t := 0
+	err := play(func() error {
+		t++
+		if slices.Contains(frames, t) {
+			q.capture(fmt.Sprintf("%s-%03d", id, t), widescreen, draw)
+		}
+		if t >= frames[len(frames)-1] {
+			return coroutine.CoroutineCancelled
+		}
+		return nil
+	})
+	if err != nil && err != coroutine.CoroutineCancelled {
+		panic(err)
+	}
+	if t < frames[len(frames)-1] {
+		fmt.Println("SHORT", id, t)
+	}
+}
+
+func reportTexture(id string, n int, key string) {
+	if asset, ok := strings.CutPrefix(key, "@"); ok {
+		fmt.Printf("PAINT\t%s\t%d\t%s\n", id, n, asset)
+	} else {
+		fmt.Println("SOURCE", id, n, key)
+	}
+}
+
+func (game *Game) coverage(yield coroutine.YieldFunc) {
+	if game.Counter < 9 || game.HudUI == nil || game.Model.GetHumanPlayer() == nil {
+		return
+	}
+	q := &audit{game, ebiten.NewImage(scale.HDWidth, scale.HDHeight), ebiten.NewImage(scale.Scale2(320, 200)), yield, map[string]int{}}
+	groups := strings.Split(os.Getenv("MOM_PROBES"), ",")
+	if groups[0] == "" {
+		groups = nil
+		for name := range probes {
+			groups = append(groups, name)
+		}
+		slices.Sort(groups)
+	}
+	for _, group := range groups {
+		f, ok := probes[group]
+		if !ok {
+			panic("No probe " + group)
+		}
+		fmt.Println("GROUP", group)
+		ebiten.CoverageDraw = func(src string) {
+			if strings.HasPrefix(src, "@") {
+				q.seen[src]++
+				return
+			}
+			for depth := 2; depth < 20; depth++ {
+				_, path, line, ok := runtime.Caller(depth)
+				if !ok {
+					break
+				}
+				if _, local, ok := strings.Cut(path, "/game/magic/"); ok && !strings.HasPrefix(local, "scale/") {
+					q.seen[fmt.Sprintf("%s %s:%d", src, local, line)]++
+					return
+				}
+			}
+			q.seen[src]++
+		}
+		f(q)
+		for k, n := range q.seen {
+			reportTexture(group+"-tail", n, k)
+		}
+		clear(q.seen)
+		ebiten.CoverageDraw = nil
+	}
+	fmt.Println("COMPLETE")
+	os.Exit(0)
+}
+
+// Some UI loops wait for a button forever, including after yield returns an
+// error. Unwind only our sentinel through their ordinary deferred cleanup.
+func advance(enter func(coroutine.YieldFunc), frame func(int) bool) {
+	stop := new(int)
+	defer func() {
+		if err := recover(); err != nil && err != stop {
+			panic(err)
+		}
+	}()
+	tick := 0
+	enter(func() error {
+		tick++
+		if frame(tick) {
+			panic(stop)
+		}
+		return nil
+	})
+}
+
+func (q *audit) inspect(id string, at int, enter func(coroutine.YieldFunc)) {
+	advance(enter, func(t int) bool {
+		if t == at {
+			q.window(id)
+			return true
+		}
+		return false
+	})
+}

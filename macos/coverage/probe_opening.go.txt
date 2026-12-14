@@ -1,0 +1,70 @@
+package game
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/kazzmir/master-of-magic/game/magic/intro"
+	"github.com/kazzmir/master-of-magic/game/magic/mainview"
+	"github.com/kazzmir/master-of-magic/game/magic/serialize"
+)
+
+func init() {
+	probes["opening"] = (*audit).opening
+}
+
+// Exercise all 330 exposures in order on the same Metal surface used for
+// full-screen play. Save one legible frame per scene for the gallery.
+func (q *audit) opening() {
+	movie, err := intro.MakeIntro(q.Cache, intro.DefaultAnimationSpeed)
+	if err != nil {
+		panic(err)
+	}
+	defer movie.Close()
+	movie.Muted = true
+	keyframes := [...]int{7, 6, 22, 15, 12, 24, 12, 18, 10, 18, 7, 6, 30}
+	all := os.Getenv("MOM_CAPTURE_MOVIE") == "all"
+	scenes := 0
+	for movie.Update() == intro.IntroStateRunning {
+		if movie.Counter%intro.DefaultAnimationSpeed != 5 {
+			continue
+		}
+		keyframe := movie.CurrentIndex == keyframes[movie.CurrentScene]
+		if keyframe {
+			scenes++
+		}
+		if all {
+			q.wide(fmt.Sprintf("%02d-%02d", movie.CurrentScene, movie.CurrentIndex), movie.Draw)
+		} else if keyframe {
+			q.wide(fmt.Sprintf("OP%02d", scenes), movie.Draw)
+		} else {
+			movie.Draw(q.scene)
+			if movie.FramesShown%6 == 0 {
+				// Keep the host game draw outside the movie trace, as in q.capture.
+				trace := ebiten.CoverageDraw
+				ebiten.CoverageDraw = nil
+				err := q.yield()
+				ebiten.CoverageDraw = trace
+				if err != nil {
+					panic(err)
+				}
+			}
+		}
+	}
+	if scenes != len(keyframes) || movie.FramesShown != 330 || movie.Restored != movie.FramesShown {
+		panic(fmt.Sprintf("Incomplete cinematic: %d scenes, %d/%d restored", scenes, movie.Restored, movie.FramesShown))
+	}
+	if all {
+		return
+	}
+	defer panelSession()()
+	title := mainview.MakeMainScreen(q.Cache, &testSlots{slots: map[string]serialize.SaveMetadata{}}, q.Music, q.Settings)
+	title.UI.Counter = 60
+	for i, y := range []int{131, 165} {
+		panelPoint(55, y, "")
+		title.UI.StandardUpdate()
+		q.centered(fmt.Sprintf("OP%02d", 14+i), title.Draw)
+	}
+}

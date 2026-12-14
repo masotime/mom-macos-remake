@@ -1,0 +1,123 @@
+package maplib
+
+import (
+	"bytes"
+	"image"
+	"testing"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+)
+
+func TestLandscapeShader(t *testing.T) {
+	if _, err := loadLandscape(); err != nil {
+		t.Fatal(err)
+	}
+	orbitalShader()
+	influenceShader()
+	trackShader()
+}
+
+func TestPlanetSite(t *testing.T) {
+	for k := terrain.Ocean; k <= terrain.ChaosNode; k++ {
+		code := planetSite(k)
+		water := k == terrain.Ocean || k == terrain.Lake || k == terrain.Shore
+		if code.A != 255 || (water && code.R != 0) || (!water && code.R != 255) {
+			t.Errorf("invalid coast code for %v: %v", k, code)
+		}
+	}
+	if planetSite(terrain.Mountain).G <= planetSite(terrain.Hill).G || planetSite(terrain.Hill).G <= planetSite(terrain.Grass).G {
+		t.Error("missing elevation difference")
+	}
+	if planetSite(terrain.Desert).B >= planetSite(terrain.Forest).B {
+		t.Error("missing moisture difference")
+	}
+}
+
+func TestReliefPlacement(t *testing.T) {
+	for _, w := range []int{5, 48, 60, 61} {
+		for n := 2; n <= 7; n++ {
+			grid := placement(w, 40, n)
+			if !bytes.Equal(grid, placement(w, 40, n)) {
+				t.Fatal("placements changed on reload")
+			}
+			for i, v := range grid {
+				if int(v) >= n {
+					t.Fatalf("variant %d from sheet of %d", v, n)
+				}
+				east := i + 1
+				if east%w == 0 {
+					east -= w
+				}
+				if n >= 4 && (v == grid[east] || i >= w && v == grid[i-w]) {
+					t.Fatalf("repeated form %d at %d/%d, width %d", v, i%w, i/w, w)
+				}
+			}
+		}
+	}
+}
+
+func TestHDLandmarks(t *testing.T) {
+	visited := map[*ebiten.Image]bool{}
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		for kind := EncounterTypeLair; kind <= EncounterTypeSorceryNode; kind++ {
+			pic := EncounterArtOn(plane, kind)
+			if pic == nil || visited[pic] || pic.Bounds().Dx() < 300 || pic.Bounds().Dy() < 300 {
+				t.Errorf("missing, small or shared %s landmark on %v", kind.Name(), plane)
+			}
+			visited[pic] = true
+		}
+	}
+	if len(visited) != 22 {
+		t.Error("check encounter index when site list changes")
+	}
+	if len(ExtraDrawOrder) != 7 {
+		t.Fatal("review drawExtra for new tile kinds")
+	}
+}
+
+func TestLandscapeGridTracksChanges(t *testing.T) {
+	m := Map{Map: terrain.MakeMap(2, 3)}
+	m.Map.Terrain[0][0] = terrain.TileGrasslands1.Index(data.PlaneArcanus)
+	m.Map.Terrain[2][1] = terrain.TileRiver0001.Index(data.PlaneArcanus)
+	original := m.landscapeTexture()
+	if m.landform(-1, 1) != terrain.River || !bytes.Equal(m.landscape.pixels[20:24], []byte{0, 255, 128, 255}) {
+		t.Fatal("river missing at the world seam")
+	}
+	m.Map.Terrain[2][1] = terrain.TileOcean.Index(data.PlaneMyrror)
+	if m.landscapeTexture() != original || !bytes.Equal(m.landscape.pixels[20:24], []byte{255, 0, 128, 255}) {
+		t.Fatal("expected the changed terrain to update the existing texture")
+	}
+	m.ResetCache()
+	if m.landscape != nil {
+		t.Fatal("landscape cache survived reset")
+	}
+}
+
+type crossingTown struct{}
+
+func (crossingTown) ContainsCity(x, y int, plane data.Plane) bool { return x == 4 && y == 2 }
+
+func TestRoadConnections(t *testing.T) {
+	m := Map{Map: terrain.MakeMap(6, 5), ExtraMap: make(map[image.Point]map[ExtraKind]ExtraTile), CityProvider: crossingTown{}}
+	road := ExtraRoad{Map: &m, X: 0, Y: 2}
+	if got := road.links(); got != 0x101<<DirectionWest {
+		t.Fatalf("town approach at seam %x", got)
+	}
+	for i, d := range roadDirections {
+		m.SetRoad(m.WrapX(d.X), 2+d.Y, true)
+		links := road.links()
+		if links&(1<<i) == 0 {
+			t.Errorf("road missing in direction %d", i)
+		}
+		for direction, on := range m.GetRoadNeighbors(0, 2) {
+			if (links&(1<<direction) != 0) != on {
+				t.Fatalf("mismatch at %d", direction)
+			}
+		}
+	}
+	if got := road.links(); got != 255 {
+		t.Fatalf("eight roads: %x", got)
+	}
+}

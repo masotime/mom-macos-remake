@@ -1,0 +1,95 @@
+package game
+
+import (
+	"fmt"
+	"math"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/armyview"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+)
+
+func init() { probes["transitions"] = (*audit).transitions }
+
+// Branches which need several input frames or no units at all.
+func (q *audit) transitions() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	stacks := p.Stacks
+	p.Stacks = nil
+	q.inspect("BR01", 10, q.doArmyView)
+	p.Stacks = stacks
+	q.centered("BR02", func(dst *ebiten.Image) {
+		drawEventNews(dst, RandomEventEarthquake, "A great earthquake has struck the city of Northwind Crossing. Eleven thousand citizens were lost along with the Fighters Guild, the Cathedral, the Mechanics Guild, the Farmers Market, the Sages Guild, the Alchemists Guild, the Merchants Guild, the University and the city walls.", true, 1)
+	})
+	q.battlefield(combat.CombatLandscapeGrass, data.PlaneArcanus, func(c *combat.CombatScreen) {
+		m := c.Model
+		m.SelectedUnit.ResetTurnData(m)
+		hud, err := c.ImageCache.GetImage("cmbtfx.lbx", 28, 0)
+		if err != nil {
+			panic(err)
+		}
+		fmt.Println("BAR", hud.Bounds().Dy())
+		tick := 0
+		panelPoint(117, 185, "")
+		c.Update(func() error {
+			tick++
+			if tick > 800 {
+				panic("combat did not advance")
+			}
+			return nil
+		})
+		if c.MouseState != combat.CombatClickHud {
+			panic("combat UI did not own its bottom row")
+		}
+		q.centered("BR03", c.Draw)
+		v := c.CreateMagicVortex(combat.TeamDefender, 13, 14)
+		m.MagicVortexes = []*combat.MagicVortex{v}
+		at := func(x, y int, b string) {
+			cam := c.GetCameraMatrix()
+			px, py := cam.Apply(float64(x), float64(y))
+			panelPoint(int(math.Round(px)), int(math.Round(py)), b)
+		}
+		tick = 0
+		x, y := c.GetMagicVortexMoveTile(func() error {
+			tick++
+			switch tick {
+			case 1:
+				at(14, 15, "")
+			case 2:
+				q.centered("BR04", c.Draw)
+				at(13, 15, "")
+			case 3:
+				q.centered("BR05", c.Draw)
+				at(13, 15, "left")
+			default:
+				panic("missed vortex target")
+			}
+			return nil
+		}, v)
+		if x != 13 || y != 15 || v.Selected {
+			panic("vortex selection did not resolve")
+		}
+		panelPoint(40, 70, "")
+		q.centered("BR06", c.Draw)
+		fmt.Println("VORTEX", x, y)
+	})
+	// Show each filter state through pointer events.
+	view := armyview.MakeArmyScreen(q.Cache, p, func(dst *ebiten.Image, x, y int, fog data.FogMap, plane data.Plane, t uint64) {
+		q.drawListMap(dst, x, y, plane, fog, t, q.Model.AllCities())
+	}, func() {})
+	for i, x := range []int{81, 121, 81, 121} {
+		for _, action := range []string{"left", "up", ""} {
+			panelPoint(x, 20, action)
+			view.Update()
+		}
+		if view.ShowArcanus != (i > 1) || view.ShowMyrror != (i == 0 || i == 3) {
+			panic("plane toggle missed")
+		}
+		if i < 3 {
+			q.centered(fmt.Sprintf("BR%02d", 7+i), view.Draw)
+		}
+	}
+	q.centered("BR10", view.Draw)
+}

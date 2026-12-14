@@ -1,0 +1,250 @@
+package game
+
+import (
+	"fmt"
+	"maps"
+
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() {
+	probes["recenter"] = (*audit).recenter
+	probes["realm"] = (*audit).realm
+	probes["treaties"] = (*audit).treaties
+}
+
+func (q *audit) realm() {
+	p := q.Model.GetHumanPlayer()
+	stack, events, cities, heroes, hud := p.SelectedStack, q.Model.RandomEvents, p.Cities, p.Heroes, q.HudUI
+	defer func() {
+		p.SelectedStack, q.Model.RandomEvents, p.Cities, p.Heroes, q.HudUI = stack, events, cities, heroes, hud
+	}()
+	p.SelectedStack = nil
+	q.HudUI = q.MakeHudUI()
+	for i, e := range []*RandomEvent{nil, MakeBadMoonEvent(1), MakeGoodMoonEvent(1), MakeConjunctionChaosEvent(1), MakeConjunctionNatureEvent(1), MakeConjunctionSorceryEvent(1), MakeManaShortEvent(1)} {
+		q.Model.RandomEvents = nil
+		if e != nil {
+			q.Model.RandomEvents = []*RandomEvent{e}
+		}
+		q.window(fmt.Sprintf("RA%02d", i+1))
+	}
+	q.Model.RandomEvents = events
+	defer panelSession()()
+	c := p.FindFortressCity()
+	land := q.GetMap(c.Plane)
+	// Place the cartographer's pointer at the center of the city tile.
+	panelPoint(atlasBox.Min.X+(2*c.X+1)*atlasBox.Dx()/(2*land.Width()), atlasBox.Min.Y+(2*c.Y+1)*atlasBox.Dy()/(2*land.Height()), "")
+	q.inspect("RA08", 8, q.doCartographer)
+	panelPoint(-20, -20, "")
+	p.Cities = maps.Clone(p.Cities)
+	near := *c
+	near.Name = "Long Heath"
+	near.Buildings = c.Buildings.Clone()
+	near.Buildings.Remove(building.BuildingFortress)
+	near.X = land.WrapX(c.X + 3)
+	p.AddCity(&near)
+	q.inspect("RA09", 39, func(y coroutine.YieldFunc) { q.doCityScreen(y, c, p, building.BuildingNone) })
+	for i := range p.Heroes {
+		h := hero.MakeHeroSimple(hero.HeroType(i))
+		h.SetBanner(p.GetBanner())
+		p.Heroes[i] = h
+	}
+	q.HudUI = q.MakeHudUI()
+	q.ShowMirror()
+	for range 15 {
+		q.HudUI.StandardUpdate()
+	}
+	q.window("RA10")
+}
+
+func (q *audit) treaties() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	original := p.PlayerRelations
+	defer func() { p.PlayerRelations = original }()
+	p.PlayerRelations = make(map[*player.Player]*player.Relationship)
+	rivals := []*player.Player{}
+	for i, base := range []data.WizardBase{data.WizardFreya, data.WizardRjak, data.WizardSssra, data.WizardTlaloc} {
+		r := q.army(false).Player.(*player.Player)
+		r.Wizard.Name = []string{"Freya", "Rjak", "Sss'ra", "Tlaloc"}[i]
+		r.Wizard.Base = base
+		for _, slot := range setup.DefaultWizardSlots() {
+			if slot.Base == base {
+				r.Wizard.Books = slot.Books
+				if slot.ExtraRetort != data.RetortNone {
+					r.Wizard.Retorts = []data.Retort{slot.ExtraRetort}
+				}
+			}
+		}
+		r.Wizard.Banner = []data.BannerType{data.BannerYellow, data.BannerRed, data.BannerPurple, data.BannerGreen}[i]
+		p.AwarePlayer(r)
+		r.AwarePlayer(p)
+		r.PlayerRelations[p].VisibleRelation = []int{98, -87, 10, 52}[i]
+		if i == 1 {
+			for j := range r.Heroes {
+				h := hero.MakeHeroSimple(hero.HeroType(j + 5))
+				h.SetBanner(r.GetBanner())
+				r.Heroes[j] = h
+			}
+		}
+		rivals = append(rivals, r)
+	}
+	e := data.EnchantmentAwareness
+	for i, r := range rivals {
+		for j, b := range append(rivals, p) {
+			if b == r {
+				continue
+			}
+			r.AwarePlayer(b)
+			r.PlayerRelations[b].Treaty = []data.TreatyType{data.TreatyPact, data.TreatyAlliance, data.TreatyWar}[(i+j)%3]
+		}
+		for range 4 {
+			r.AddEnchantment(e)
+			e++
+		}
+	}
+	advance(q.doMagicView, func(t int) bool {
+		switch t {
+		case 9:
+			q.window("RT01")
+		case 10, 17:
+			panelPoint(278, 165, "left")
+		case 11, 18, 25:
+			panelPoint(218, 165, "up")
+		case 16:
+			q.window("RT02")
+		case 23:
+			q.window("RT03")
+		case 24:
+			panelPoint(190, 165, "left")
+		case 29:
+			q.window("RT04")
+		case 30:
+			panelPoint(69, 11, "")
+		case 33:
+			q.window("RT07")
+		case 34:
+			panelPoint(69, 37, "")
+		case 37:
+			q.window("RT08")
+		case 38:
+			panelPoint(69, 37, "right")
+		case 39:
+			panelPoint(-1, -1, "")
+		case 51:
+			q.window("RT09")
+			return true
+		}
+		return false
+	})
+	panelPoint(-1, -1, "")
+	advance(q.doMagicView, func(t int) bool {
+		switch t {
+		case 10:
+			panelPoint(39, 18, "right")
+		case 11:
+			panelPoint(-1, -1, "")
+		case 21:
+			q.window("RT10")
+		case 22:
+			panelPoint(170, 100, "left")
+		case 23:
+			panelPoint(170, 100, "up")
+		case 33:
+			q.window("RT11")
+			return true
+		}
+		return false
+	})
+	spells := q.AllSpells()
+	rivals[1].CastingSpell = spells.FindByName("Magic Spirit")
+	rivals[2].Defeated = true
+	originalE := p.GlobalEnchantments
+	p.GlobalEnchantments = originalE.Clone()
+	p.AddEnchantment(data.EnchantmentDetectMagic)
+	q.inspect("RT12", 10, q.doMagicView)
+	p.GlobalEnchantments = originalE
+	panelPoint(-1, -1, "")
+	caster := q.army(true).Player.(*player.Player)
+	caster.AwarePlayer(rivals[0])
+	g, _, err := q.MakeDisjunctionUI(caster, spells.FindByName("Disjunction True"))
+	if err != nil {
+		panic(err)
+	}
+	g.Counter = 18
+	q.modal("RT05", g)
+	for _, e := range g.Elements[1] {
+		if e.RightClick != nil && e.LeftClick != nil && e.Rect.Dx() > 0 {
+			e.RightClick(e)
+			g.Counter += 12
+			q.modal("RT06", g)
+			break
+		}
+	}
+}
+
+func (q *audit) recenter() {
+	start, cam := q.Model.Plane, q.Camera
+	p := q.Model.GetHumanPlayer()
+	s := p.SelectedStack
+	if s == nil {
+		s = p.Stacks[0]
+	}
+	x0, y0, plane0 := s.X(), s.Y(), s.Plane()
+	defer func() { q.Model.Plane, q.Camera = start, cam }()
+	for i, probe := range []struct{ flip, cancel bool }{{false, false}, {true, true}, {true, false}} {
+		plane := start
+		if probe.flip {
+			plane = plane.Opposite()
+		}
+		land := q.Model.GetMap(plane)
+		c := p.FindFortressCity()
+		x, y := land.WrapX(c.X+5), min(land.Height()-1, c.Y+1)
+		xp := atlasBox.Min.X + (2*x+1)*atlasBox.Dx()/(2*land.Width())
+		yp := atlasBox.Min.Y + (2*y+1)*atlasBox.Dy()/(2*land.Height())
+		done := panelSession()
+		q.Model.Plane, q.Camera = start, cam
+		advance(q.doCartographer, func(t int) bool {
+			switch t {
+			case 2:
+				if probe.flip {
+					panelPoint(267, 153, "left")
+				}
+			case 3:
+				panelPoint(267, 153, "up")
+			case 4:
+				panelPoint(xp, yp, "")
+			case 7:
+				q.window(fmt.Sprintf("RC%02d", 1+2*i))
+			case 8:
+				if probe.cancel {
+					panelPoint(xp, yp, "right")
+				} else {
+					panelPoint(xp, yp, "left")
+				}
+			case 9:
+				panelPoint(xp, yp, "up")
+			case 13:
+				panic("atlas did not close on selection")
+			}
+			return false
+		})
+		done()
+		if probe.cancel {
+			plane, x, y = start, cam.GetX(), cam.GetY()
+		}
+		fmt.Printf("CENTER %d %v %d %d goal %v %d %d\n", i, q.Model.Plane, q.Camera.GetX(), q.Camera.GetY(), plane, x, y)
+		if afterAudit() && (q.Model.Plane != plane || q.Camera.GetX() != x || q.Camera.GetY() != y) {
+			panic("atlas focus mismatch")
+		}
+		if s.X() != x0 || s.Y() != y0 || s.Plane() != plane0 {
+			panic("atlas moved army")
+		}
+		q.window(fmt.Sprintf("RC%02d", 2+2*i))
+	}
+}

@@ -1,0 +1,128 @@
+package game
+
+import (
+	"fmt"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() {
+	probes["combatui"] = (*audit).combatUI
+	probes["targets"] = (*audit).targets
+	probes["wards"] = (*audit).wardChoice
+}
+
+func (q *audit) wardChoice() {
+	defer panelSession()()
+	keep, cam := q.Events, q.Camera
+	q.Events = make(chan GameEvent, 20)
+	defer func() { q.Events, q.Camera = keep, cam }()
+	p := q.Model.GetHumanPlayer()
+	c := p.FindFortressCity()
+	spells := q.AllSpells()
+	q.doCastSpellWard(p, spells.FindByName("Spell Ward"))
+	msg := (<-q.Events).(*GameEventSelectLocationForSpell)
+	msg.SelectedFunc(func() error { return nil }, c.X, c.Y)
+	menu := (<-q.Events).(*GameEventRunUI)
+	q.inspect("MC01", 12, func(y coroutine.YieldFunc) { q.doRunUI(y, menu.Group, menu.Quit) })
+}
+
+func companies(n int) []*combat.ArmyUnit {
+	options := []units.Unit{units.HighMenSwordsmen, units.HighMenPikemen, units.OrcShamans, units.Catapult, units.Longbowmen, units.Pegasai, units.Hammerhands, units.Berserkers, units.WarMammoths, units.OrcSwordsmen, units.HighMenEngineer, units.HighMenMagician}
+	var out []*combat.ArmyUnit
+	for i := range n {
+		u := units.MakeOverworldUnit(options[i%len(options)], 0, 0, data.PlaneArcanus)
+		u.AdjustHealth(-u.GetHealth())
+		out = append(out, &combat.ArmyUnit{Unit: u})
+	}
+	return out
+}
+
+func (q *audit) pick(c *combat.CombatScreen, n int, id string, slot int) {
+	options := companies(n)
+	var chosen *combat.ArmyUnit
+	c.AddSelectTargetsElements(options, "Select a unit to Animate", func(u *combat.ArmyUnit) {
+		if chosen != nil {
+			panic("duplicate selection")
+		}
+		chosen = u
+	})
+	c.UI.Counter += 10
+	var i int
+	for _, e := range c.UI.GetHighestLayer() {
+		if e.LeftClick == nil || e.Rect.Dy() > 20 || e.Rect.Dx() < 55 {
+			continue
+		}
+		if i == slot {
+			center := e.Rect.Min.Add(e.Rect.Size().Div(2))
+			panelPoint(center.X, center.Y, "")
+			c.UI.StandardUpdate()
+			q.centered(id, c.Draw)
+			for k := range 12 {
+				button := ""
+				if k == 0 {
+					button = "left"
+				} else if k == 1 {
+					button = "up"
+				}
+				panelPoint(center.X, center.Y, button)
+				c.UI.StandardUpdate()
+			}
+			break
+		}
+		i++
+	}
+	if chosen != options[slot] {
+		panic("target routing failed " + id)
+	}
+	fmt.Println("CHOSEN", id, n, slot+1, chosen.Unit.GetName())
+}
+
+func (q *audit) targets() {
+	defer panelSession()()
+	q.battlefield(combat.CombatLandscapeGrass, data.PlaneArcanus, func(c *combat.CombatScreen) {
+		q.pick(c, 18, "MC09", 16)
+		q.pick(c, 11, "MC10", 10)
+	})
+}
+
+func (q *audit) combatUI() {
+	defer panelSession()()
+	q.battlefield(combat.CombatLandscapeGrass, data.PlaneArcanus, func(c *combat.CombatScreen) {
+		show := func(id string) {
+			g := c.MakeInfoUI(func() {})
+			c.UI.AddGroup(g)
+			g.Counter = 20
+			q.centered(id, c.Draw)
+			c.UI.RemoveGroup(g)
+		}
+		show("MC02")
+		c.Model.DefendingArmy.AddEnchantment(data.CombatEnchantmentPrayer)
+		c.Model.AttackingArmy.AddEnchantment(data.CombatEnchantmentBlur)
+		c.Model.DefendingArmy.AddEnchantment(data.CombatEnchantmentTrueLight)
+		show("MC03")
+		u := c.Model.DefendingArmy.GetUnits()[0]
+		u.AddEnchantment(data.UnitEnchantmentEndurance)
+		card := combat.MakeUnitView(q.Cache, c.UI, u)
+		c.UI.AddGroup(card)
+		c.UI.Counter += 15
+		card.Counter += 15
+		q.centered("MC04", c.Draw)
+		c.UI.RemoveGroup(card)
+		q.pick(c, 8, "MC05", 2)
+		for n, outcome := range []combat.CombatEndScreenResult{combat.CombatEndScreenResultWin, combat.CombatEndScreenResultLose, combat.CombatEndScreenResultRetreat} {
+			var company []units.StackUnit
+			for _, co := range companies([]int{0, 9, 3}[n]) {
+				company = append(company, co.Unit)
+			}
+			end := combat.MakeCombatEndScreen(q.Cache, outcome, len(company), n+1, 3000, 4)
+			end.ReportCompany(company, []int{4, -3, 0}[n], nil)
+			end.UI.Counter += 17
+			q.centered(fmt.Sprintf("MC%02d", n+6), func(dst *ebiten.Image) { c.Draw(dst); end.Draw(dst) })
+		}
+	})
+}

@@ -1,0 +1,60 @@
+package game
+
+import (
+	"fmt"
+	"maps"
+
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+)
+
+func init() { probes["ceremonies"] = (*audit).ceremonies }
+
+// Exercise event dispatch as well as drawing. The visible short version of
+// another wizard's spell must not announce a private hero or equipment name.
+func (q *audit) ceremonies() {
+	p := q.Model.GetHumanPlayer()
+	events, relations, global := q.Events, p.PlayerRelations, p.GlobalEnchantments
+	defer func() { q.Events, p.PlayerRelations, p.GlobalEnchantments = events, relations, global }()
+	q.Events = make(chan GameEvent, 50)
+	p.PlayerRelations = maps.Clone(p.PlayerRelations)
+	p.GlobalEnchantments = p.GlobalEnchantments.Clone()
+	enemy := q.army(false).Player.(*player.Player)
+	enemy.Wizard.Base, enemy.Wizard.Name, enemy.Wizard.Banner = data.WizardFreya, "Freya", data.BannerGreen
+	neutral := q.army(false).Player.(*player.Player)
+	neutral.Wizard.Banner = data.BannerBrown
+	p.AwarePlayer(enemy)
+	p.AddEnchantment(data.EnchantmentDetectMagic)
+	item := artifact.CloneArtifact(q.Model.ArtifactPool.Slots[75])
+	item.Name = "Alderkeep’s Promise"
+	champion := hero.MakeHeroSimple(hero.HeroElana)
+	for i, ev := range []GameEvent{
+		&GameEventSummonArtifact{Item: item, Player: p},
+		&GameEventSummonHero{Hero: champion, Player: p, Champion: true, Female: true},
+		&GameEventSummonHero{Hero: hero.MakeHeroSimple(hero.HeroBrax), Player: p},
+		&GameEventSummonArtifact{Item: item, Player: enemy},
+		&GameEventSummonHero{Hero: champion, Player: enemy, Champion: true, Female: true},
+		&GameEventShowBanish{Attacker: enemy, Defender: p},
+		&GameEventShowBanish{Attacker: neutral, Defender: p},
+	} {
+		q.Events <- ev
+		t := 0
+		q.ProcessEvents(func() error {
+			t++
+			if t == 18 || t == 65 || t == 129 || t == 188 {
+				q.window(fmt.Sprintf("CM%02d-%03d", i+1, t))
+			}
+			if t > 520 {
+				panic("ceremony failed to finish")
+			}
+			return nil
+		})
+		fmt.Println("CEREMONY", i+1, t)
+		if t < 65 {
+			panic("missing ceremony")
+		}
+	}
+	q.window("CM08")
+}

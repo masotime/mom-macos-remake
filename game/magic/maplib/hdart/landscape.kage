@@ -1,0 +1,145 @@
+//kage:unit pixels
+
+package main
+
+// One texel per world square, in original tile coordinates. The X axis wraps.
+// Red is depth, green is a river center, blue is climate.
+func site(p vec2) vec3 {
+    size := imageSrc0Size()
+    return imageSrc0UnsafeAt(imageSrc0Origin()+vec2(mod(p.x,size.x),clamp(p.y,0,size.y-1))+0.5).rgb
+}
+
+var Time float
+var OtherPlane float
+
+// A channel runs from one river center to the next, or out into a lake or sea.
+func link(a,b vec3) float {
+    return step(0.5,max(a.g*max(b.r,b.g),b.g*max(a.r,a.g)))
+}
+
+// Round convex and concave corners in tile space. At each intersection
+// the four nearest tile centers define which quadrants are water. Use
+// only the IsWater bit here so shallow shores and deep water meet land at
+// the same coordinate. Positive distance is water.
+func roundedCorner(d vec2, radius float) float {
+    q:=radius-d
+    return radius-length(max(q,vec2(0)))-min(max(q.x,q.y),0)
+}
+
+func coast(p vec2, drift vec2, radius float) float {
+    c:=floor(p-.5)
+    a:=step(.5,site(c).r)
+    b:=step(.5,site(c+vec2(1,0)).r)
+    h:=step(.5,site(c+vec2(0,1)).r)
+    d:=step(.5,site(c+1).r)
+    wet:=a+b+h+d
+    if wet==0 {return -.5}
+    if wet==4 {return .5}
+    // Keep the normal perturbation bounded near a corner. Radius .29
+    // cuts .085 from each axis at the deepest point of an isolated tip.
+    v:=p-c-1
+    vary:=mix(.011,.088,smoothstep(.117,.29,max(abs(v.x),abs(v.y))))
+    if wet==2 && a!=d {vary=.078}
+    v+=drift*vary/sqrt(vary*vary+drift*drift)
+    across:=vec2(b+d-a-h,h+d-a-b)
+    if wet==2 {
+        if a==d {
+            q:=vec2(v.x,v.y*(2*a-1))
+            return max(roundedCorner(q,.17),roundedCorner(-q,.17))
+        }
+        return .5*dot(across,v)
+    }
+    polarity:=2-wet
+    return polarity*roundedCorner(v*across*polarity,radius)
+}
+
+func Fragment(dst vec4,src vec2,color vec4) vec4 {
+    p := src - imageSrc0Origin()
+    // Repeat the texture an integral number of times around the whole world.
+    w := imageSrc0Size().x
+    u := p * vec2(max(1, floor(w/10 + 0.5))/w,0.1)
+    n := imageSrc3UnsafeAt(imageSrc0Origin()+fract(u*2)*imageSrc3Size()).rgb - 0.5
+    speckle := imageSrc3UnsafeAt(imageSrc0Origin()+fract(u*7)*imageSrc3Size()).b - 0.5
+    uv := p - 0.5 + n.xy*0.42 + n.zz*0.046
+    base := floor(uv)
+    f := fract(uv)
+    a := site(base)
+    b := site(base+vec2(1,0))
+    c := site(base+vec2(0,1))
+    d := site(base+vec2(1))
+    t := smoothstep(vec2(0),vec2(1),f)
+    mixTile := mix(mix(a,b,t.x),mix(c,d,t.x),t.y)
+    // The shortest distance to a connected channel or isolated headwater.
+    ends := min(min(length(f)+1-a.g,length(f-vec2(1,0))+1-b.g),
+                min(length(f-vec2(0,1))+1-c.g,length(1-f)+1-d.g))
+    h := min(f.y+1-link(a,b),2-f.y-link(c,d))
+    v := min(f.x+1-link(a,c),2-f.x-link(b,d))
+    distance := min(ends,min(h,v))
+    if max(max(a.g,b.g),max(c.g,d.g))>0.5 {
+        // A two-way bend follows a quarter circle tangent to the adjoining
+        // channels. Junctions, straights and river mouths stay connected.
+        center := floor(uv+0.5)
+        here := site(center)
+        if here.g>0.5 {
+            east := link(here,site(center+vec2(1,0)))
+            west := link(here,site(center-vec2(1,0)))
+            north := link(here,site(center-vec2(0,1)))
+            south := link(here,site(center+vec2(0,1)))
+            turn := vec2(east-west,south-north)
+            if abs(turn.x*turn.y)>0.5 {
+                distance = abs(length(max(0.414-turn*(uv-center),vec2(0)))-0.414)
+            }
+        }
+    }
+    stream := 0.091 + n.z*0.057 - distance
+    drift:=n.xy*.275+n.zz*.086+speckle*.062
+    border:=coast(p,drift,.268+.054*n.z)
+    // Continue into the deeper texture away from the foamy fringe.
+    border*=mix(1.,.75+.46*smoothstep(.68,.99,mixTile.r),smoothstep(.07,.37,border))
+    depth := max(stream,border)
+    // A mirrored sample on distorted UVs avoids hard seams where paintings repeat.
+    meadowUV := abs(2*fract((u*2+0.06*n.xy+vec2(.41,.13))/2)-1)
+    grass := imageSrc1UnsafeAt(imageSrc0Origin()+0.5+meadowUV*(imageSrc1Size()-1)).rgb
+    // Unequal repeats prevent folds in the mirrored meadow and ocean from
+    // lining up. Both offsets still wrap after one full map circumference.
+    offset := vec2(max(1.,floor(w/7+.5))/w,.126)*p
+    variation:=imageSrc3UnsafeAt(imageSrc0Origin()+fract(offset+vec2(.23,.31))*imageSrc3Size()).rgb-.5
+    second:=abs(2*fract(offset+vec2(.28,.21)+.025*variation.xy)-1)
+    secondGrass:=imageSrc1UnsafeAt(imageSrc0Origin()+.5+second*(imageSrc1Size()-1)).rgb
+    grass=mix(grass,secondGrass,.43*smoothstep(-.21,.26,variation.x))
+    grass*=1.+variation.z*.24
+    grass = grass*vec3(0.90,0.91,1.06) + vec3(0.008,0.016,0.053)
+    lum := dot(grass,vec3(0.28,0.56,0.16))
+    desert := vec3(0.32,0.19,0.045) + lum*vec3(1.0,0.83,0.54)
+    snow := vec3(.31,.41,.50)+lum*vec3(.83,.78,.74)
+    climate := mixTile.b+n.z*0.18
+    land := mix(grass,desert,smoothstep(0.62,0.84,climate))
+    land = mix(land,snow,1-smoothstep(0.19,0.38,climate))
+    land *= 1+n.y*0.32
+    // Split the beach into a warm raised bank and a narrow band of breaking surf.
+    ocean := smoothstep(-0.13,0.01,border-stream)
+    beach := mix(vec3(0.35,0.30,0.14), vec3(0.94,0.79,0.49),ocean)
+    beach *= 0.78 + lum * 0.42 + n.z*0.40
+    strand:=.038+(.102+.14*n.y+.069*speckle)*ocean
+    land = mix(land,beach,smoothstep(-strand,-.012,depth))
+    ripple := sin(Time + n.y*18 + p.y*16)
+    seaUV := abs(2*fract(u+vec2(.035*n.x,.02*n.y))-1)
+    sea := imageSrc2UnsafeAt(imageSrc0Origin()+0.5+seaUV*(imageSrc2Size()-1)).rgb
+    offshore:=imageSrc2UnsafeAt(imageSrc0Origin()+.5+second*(imageSrc2Size()-1)).rgb
+    sea=mix(sea,offshore,.61*smoothstep(-.24,.31,variation.y))
+    sea*=1.+.28*variation.z
+    teal := vec3(.01,.37,.34) + vec3(0.10,0.32,0.28)*sin(2.7*clamp(.48-depth,0,.48))
+    water := sea*mix(0.50,1.0,smoothstep(0.1,.55,depth)) + teal*(1-smoothstep(.04,.49,depth))*(.75+n.z*.22)
+    foam := 1-smoothstep(.004,.026+.008*ripple,depth)
+    // A receding, broken second line of surf rounds the shallow shelf.
+    lace:=abs(.076+.037*ripple+.083*n.z+.052*speckle-depth)
+    breaker:=exp(-lace*74)*ocean*smoothstep(-.12,.32,speckle+n.y)*.74
+    water = mix(water,vec3(.88,.98,.93),min(.96,breaker+foam*(.39+.40*ocean+.35*n.z)))
+    water += (.5+.5*ripple)*smoothstep(.40,.69,sea.g)*.33
+    result := mix(land,water,smoothstep(-.008,.004,depth))
+    lilac := smoothstep(.62,.89,lum+.38)* (1.-smoothstep(.18,.42,climate))
+    twilight := result.brg*vec3(1.15,.78,1.05)
+    // Retain a cool lilac hue for snow even where the meadow is bright.
+    twilight = mix(twilight, result*vec3(1.06,.90,1.06), lilac*(1.-smoothstep(-.19,-.08,depth))*.84)
+    return vec4(mix(result,twilight,OtherPlane*.64),1)
+}

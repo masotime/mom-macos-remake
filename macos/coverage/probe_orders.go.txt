@@ -1,0 +1,219 @@
+package game
+
+import (
+	"fmt"
+	"math"
+
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+)
+
+func init() {
+	probes["orders"] = (*audit).orders
+}
+
+func (q *audit) orders() {
+	defer panelSession()()
+	spells := q.AllSpells()
+	q.battlefield(combat.CombatLandscapeGrass, data.PlaneArcanus, func(c *combat.CombatScreen) {
+		m := c.Model
+		own := m.DefendingArmy.GetUnits()[0]
+		target := m.AttackingArmy.GetUnits()[0]
+		own.ResetTurnData(m)
+		show := func(n int) {
+			id := fmt.Sprintf("XC%02d", n)
+			q.centered(id, c.Draw)
+			fmt.Println("COMBAT", id, c.MouseTileX, c.MouseTileY, c.MouseState)
+		}
+		at := func(x, y int, b string) {
+			cam := c.GetCameraMatrix()
+			px, py := cam.Apply(float64(x), float64(y))
+			panelPoint(int(math.Round(px)), int(math.Round(py)), b)
+		}
+		c.MouseTileX, c.MouseTileY = 14, 15
+		at(14, 15, "")
+		c.ExtraControl = true
+		if path, ok := m.FindPath(own, 14, 15, true); !ok || len(path) < 2 {
+			panic("expected movement preview")
+		}
+		show(1)
+		c.ExtraControl = false
+		c.ExtraHighlightedUnit = own
+		m.HighlightedUnit = target
+		show(2)
+		c.ExtraHighlightedUnit = nil
+		for j, ev := range []struct {
+			name        string
+			tile, abort bool
+		}{
+			{"Earth to Mud", true, false}, {"Fire Bolt", false, false}, {"Web", false, true},
+		} {
+			spell := spells.FindByName(ev.name)
+			if !spell.Valid() {
+				panic(ev.name)
+			}
+			picked := 0
+			if ev.tile {
+				c.Events <- &combat.CombatEventSelectTile{
+					Selecter: own.Team, Spell: spell,
+					CanTarget: func(x, y int) bool { return x == 14 && y == 15 },
+					SelectTile: func(x, y int) {
+						if x != 14 || y != 15 {
+							panic("tile")
+						}
+						picked++
+					},
+				}
+			} else {
+				c.Events <- &combat.CombatEventSelectUnit{
+					Selecter: own.Team, Spell: spell, SelectTeam: target.Team,
+					CanTarget: func(*combat.ArmyUnit) bool { return true },
+					SelectTarget: func(u *combat.ArmyUnit) {
+						if u != target {
+							panic("unit")
+						}
+						picked++
+					},
+				}
+			}
+			m.HighlightedUnit = own
+			at(own.X, own.Y, "")
+			focus := func(b string) {
+				if ev.tile {
+					m.HighlightedUnit = nil
+					at(14, 15, b)
+				} else {
+					m.HighlightedUnit = target
+					at(target.X, target.Y, b)
+				}
+			}
+			t := 0
+			c.ProcessEvents(func() error {
+				t++
+				switch t {
+				case 5:
+					show(3 + 2*j)
+					focus("")
+				case 11:
+					show(4 + 2*j)
+					if ev.abort {
+						panelPoint(31, 188, "left")
+					} else {
+						focus("left")
+					}
+				case 12:
+					if ev.abort {
+						show(9)
+						panelPoint(31, 188, "up")
+					} else {
+						focus("up")
+					}
+				case 13:
+					panelPoint(-1, -1, "")
+				}
+				if t > 25 {
+					panic("command loop stalled: " + ev.name)
+				}
+				return nil
+			})
+			if !ev.abort && picked != 1 || ev.abort && picked != 0 || c.DoSelectTile || c.DoSelectUnit || c.ButtonsDisabled {
+				panic("target state " + ev.name)
+			}
+		}
+		panelPoint(-1, -1, "")
+		m.HighlightedUnit = nil
+		for j, name := range []string{"Prayer", "Black Prayer", "High Prayer", "Mass Invisibility", "Warp Reality", "Metal Fires", "Entangle"} {
+			sp := spells.FindByName(name)
+			if !sp.Valid() {
+				panic(name)
+			}
+			caster := m.DefendingArmy.Player
+			if j%2 == 1 {
+				caster = m.AttackingArmy.Player
+			}
+			c.Events <- &combat.CombatEventGlobalSpell{Caster: caster, Magic: sp.Magic, Name: sp.Name}
+			step := 0
+			c.ProcessEvents(func() error {
+				step++
+				if step == 45 {
+					show(10 + j)
+				}
+				if step > 100 {
+					panic("casting timer")
+				}
+				return nil
+			})
+		}
+		own.AddEnchantment(data.UnitEnchantmentEndurance)
+		target.AddCurse(data.UnitCurseBlackSleep)
+		target.AddCurse(data.UnitCurseWeakness)
+		target.AddCurse(data.UnitCurseWeb)
+		target.WebHealth = 8
+		target.TakeDamage(2, combat.DamageNormal)
+		m.HighlightedUnit = target
+		c.DamageIndicators = []combat.DamageIndicator{{X: 14, Y: 14, Damage: 2, Life: 19, Count: 6}, {X: own.X, Y: own.Y, Damage: 17, Life: 7, Count: 5}}
+		show(17)
+		c.DamageIndicators = nil
+		target.LostUnits = 0
+		show(18)
+		g := combat.MakeUnitView(q.Cache, c.UI, target)
+		c.UI.AddGroup(g)
+		c.UI.Counter += 15
+		g.Counter += 15
+		show(19)
+		if afterAudit() {
+			// Close via the visible action. Avoid masking a missing button
+			// with the catch-all outside click by checking the press first.
+			panelPoint(281, 150, "left")
+			c.UI.StandardUpdate()
+			panelPoint(281, 150, "")
+			for range 9 {
+				c.UI.StandardUpdate()
+			}
+			if c.UI.GetHighestLayerValue() == 0 {
+				panic("inspection close fell through to background")
+			}
+			panelPoint(281, 150, "up")
+			c.UI.StandardUpdate()
+			panelPoint(281, 150, "")
+			for range 10 {
+				c.UI.StandardUpdate()
+			}
+			if c.UI.GetHighestLayerValue() != 0 {
+				panic("inspection close did not return to battle")
+			}
+			fmt.Println("INSPECTION released close button returned to battle")
+		} else {
+			c.UI.RemoveGroup(g)
+		}
+		c.ShowInfoLevel = 100
+		show(20)
+		c.ShowInfoLevel = 0
+		m.HighlightedUnit = nil
+		for _, curse := range []data.UnitEnchantment{data.UnitCurseShatter, data.UnitCurseConfusion, data.UnitCurseVertigo, data.UnitCurseMindStorm, data.UnitCurseWarpCreatureMelee, data.UnitCurseWarpCreatureDefense, data.UnitCurseWarpCreatureResistance, data.UnitCursePossession, data.UnitCurseCreatureBinding} {
+			target.AddCurse(curse)
+		}
+		show(21)
+		g = combat.MakeUnitView(q.Cache, c.UI, target)
+		c.UI.AddGroup(g)
+		g.Counter += 15
+		c.UI.Counter += 15
+		show(22)
+		if afterAudit() {
+			panelPoint(280, 100, "left")
+			c.UI.StandardUpdate()
+			panelPoint(280, 100, "up")
+			c.UI.StandardUpdate()
+			panelPoint(280, 100, "")
+			for range 10 {
+				c.UI.StandardUpdate()
+			}
+			if c.UI.GetHighestLayerValue() != 0 {
+				panic("inspection click-away no longer returns to battle")
+			}
+			fmt.Println("INSPECTION click outside returned to battle")
+		} else {
+			c.UI.RemoveGroup(g)
+		}
+	})
+}

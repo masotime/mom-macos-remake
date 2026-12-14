@@ -1,0 +1,141 @@
+package game
+
+import (
+	"fmt"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+	"slices"
+)
+
+func init() {
+	probes["globals"] = (*audit).globals
+	probes["watch"] = (*audit).watch
+	probes["atlas"] = (*audit).atlas
+	probes["rituals"] = (*audit).rituals
+	probes["fizzle"] = (*audit).fizzle
+}
+
+func (q *audit) watch() {
+	p := q.Model.GetHumanPlayer()
+	admin, was, oldUI, s, plane := p.Admin, q.WatchMode, q.WatchUI, q.watchSpeed, q.Model.Plane
+	fog, other := p.ArcanusFog, p.MyrrorFog
+	defer func() {
+		p.Admin, q.WatchMode, q.WatchUI, q.watchSpeed, q.Model.Plane = admin, was, oldUI, s, plane
+		p.ArcanusFog, p.MyrrorFog = fog, other
+		q.WatchModePaused = false
+	}()
+	clone := func(f data.FogMap) data.FogMap {
+		out := slices.Clone(f)
+		for i := range out {
+			out[i] = slices.Clone(f[i])
+		}
+		return out
+	}
+	p.Admin = true
+	p.ArcanusFog = clone(fog)
+	p.MyrrorFog = clone(other)
+	p.UpdateFogVisibility()
+	q.WatchMode = true
+	q.watchSpeed = 100
+	q.WatchUI = q.MakeWatchUI()
+	for i := range 2 {
+		if i == 1 {
+			q.WatchModePaused = true
+			q.watchSpeed = 1400
+			q.Model.SwitchPlane()
+		}
+		q.window(fmt.Sprintf("V%02d", i+1))
+	}
+}
+
+func (q *audit) fizzle() {
+	p := q.Model.GetHumanPlayer()
+	other := q.Model.GetEnemies(p)[0]
+	spells := q.AllSpells()
+	for j, name := range []string{"Fire Storm", "Black Wind", "Nature's Cures"} {
+		if j == 1 {
+			p, other = other, p
+		}
+		reason := FizzleReason{p, []data.Enchantment{data.EnchantmentTranquility, data.EnchantmentLifeForce, data.EnchantmentSuppressMagic}[j]}
+		g, _ := q.hdFizzle(reason, other, spells.FindByName(name))
+		g.Counter = 15
+		q.modal(fmt.Sprintf("V%02d", 3+j), g)
+	}
+}
+
+func (q *audit) atlas() {
+	p := q.Model.GetHumanPlayer()
+	spells := q.AllSpells()
+	prev := scale.Wide
+	scale.Wide = true
+	defer func() { scale.Wide = prev }()
+	q.inspect("V06", 3, q.doSurveyor)
+	for n := LocationTypeAny; n <= LocationTypeDisenchant; n++ {
+		q.inspect(fmt.Sprintf("V%02d", int(n)+7), 3, func(y coroutine.YieldFunc) {
+			q.selectLocationForSpell(y, spells.FindByName("Call the Void"), p, n)
+		})
+	}
+}
+
+func (q *audit) rituals() {
+	prev := scale.Wide
+	scale.Wide = true
+	cam := q.Camera
+	defer func() { scale.Wide = prev; q.Camera = cam }()
+	c := q.Model.GetHumanPlayer().FindFortressCity()
+	x, y := c.X+1, c.Y
+	q.Camera.X = x
+	q.Camera.Y = y
+	list := []struct {
+		index int
+		name  string
+	}{
+		{0, "Giant Strength"}, {1, "Flight"}, {2, "Flame Blade"}, {3, "Heroism"}, {4, "Cloak of Fear"},
+		{6, "Fire Storm"}, {7, "Corruption"}, {8, "Change Terrain"}, {9, "Disenchant Area"}, {10, "Ice Storm"}, {11, "Raise Volcano"}, {12, "Call the Void"}, {13, "Warp Node"}, {14, "Black Wind"}, {44, "Spell of Return"}, {45, "Earth Lore"}, {46, "Enchant Road"}, {53, "Stasis"},
+		{0, "Transmute"}, {0, "Nature's Cures"}, {1, "Floating Island"}, {3, "Resurrection"}, {3, "Plane Shift"}, {9, "Disenchant True"}, {4, "Lycanthropy"}, {1, "Word of Recall"}, {2, "Chaos Channels"},
+	}
+	for n, example := range list {
+		index := example.index
+		id := fmt.Sprintf("L%02d", index)
+		if n >= 18 {
+			id += fmt.Sprintf("%c", 'a'+n-18)
+		}
+		pics, _ := q.ImageCache.GetImages("specfx.lbx", index)
+		target := len(pics) / 2
+		frame := -1
+		count := 0
+		fmt.Println("TIMING", index, len(pics))
+		q.doCastOnMap(func() error {
+			if (index == 6 || index == 10 || index == 11 || index == 12 || index == 44 || index == 53) && (frame == target/2 || frame == target+target/2) {
+				suffix := "in"
+				if frame > target {
+					suffix = "out"
+				}
+				q.window(id + suffix)
+				frame = -2
+			}
+			if frame == target {
+				q.window(id)
+				frame = -2
+			}
+			return nil
+		}, x, y, index, 29, example.name, func(x, y, n int) {
+			if n != count || q.Counter%6 != 0 {
+				panic("skipped map update")
+			}
+			count++
+			frame = n
+		})
+		if count != len(pics) {
+			panic("wrong map duration")
+		}
+	}
+}
+
+func (q *audit) globals() {
+	p := q.Model.GetHumanPlayer()
+	for e := data.EnchantmentAwareness; e <= data.DeathWish; e++ {
+		q.inspect(fmt.Sprintf("G%02d", e), 213, func(y coroutine.YieldFunc) { q.doCastGlobalEnchantment(y, p, e, func() {}) })
+	}
+}

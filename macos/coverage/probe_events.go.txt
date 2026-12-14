@@ -1,0 +1,41 @@
+package game
+
+import (
+	"fmt"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() { probes["events"] = (*audit).news }
+func (q *audit) news() {
+	p := q.Model.GetHumanPlayer()
+	c := *p.FindFortressCity()
+	c.Name = "Alderkeep"
+	list := []*RandomEvent{
+		MakeBadMoonEvent(1), MakeConjunctionChaosEvent(1), MakeConjunctionNatureEvent(1),
+		MakeConjunctionSorceryEvent(1), MakeDepletionEvent(1, data.BonusAdamantiumOre, c.Name),
+		MakeDiplomaticMarriageEvent(1, &c), MakeDisjunctionEvent(1),
+		MakeDonationEvent(1, 547, p), MakeEarthquakeEvent(1, c.Name, 2000, 4, 3), MakeGiftEvent(1, "The Star of the Golden Dawn", p),
+		MakeGoodMoonEvent(1), MakeGreatMeteorEvent(1, c.Name, 3, 4, 2), MakeManaShortEvent(1),
+		MakeNewMineralsEvent(1, data.BonusAdamantiumOre, &c), MakePiracyEvent(1, 328, p), MakePlagueEvent(1, &c),
+		MakePopulationBoomEvent(1, &c), MakeRebellionEvent(1, &c),
+	}
+	if len(list) != len(AllRandomEvents()) {
+		panic("check event coverage")
+	}
+	for i, e := range list {
+		if e.Type != AllRandomEvents()[i] {
+			panic("check event order")
+		}
+		id := fmt.Sprintf("J%02d", e.Type)
+		for _, start := range []bool{true, false} {
+			if !start {
+				if e.MessageStop == "" {
+					continue
+				}
+				id += "e"
+			}
+			q.inspect(id, 10, func(y coroutine.YieldFunc) { q.doRandomEvent(y, e, start, p.Wizard) })
+		}
+	}
+}

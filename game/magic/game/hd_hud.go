@@ -1,0 +1,346 @@
+package game
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/camera"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/unitview"
+)
+
+func (v *hdView) center() int { return (scale.HDWidth + hdMapWidth) / 2 }
+func (v *hdView) tab(i int) image.Rectangle {
+	return image.Rect(i*hdMapWidth/7, 0, (i+1)*hdMapWidth/7, hdMapTop)
+}
+func (v *hdView) miniRect() image.Rectangle { return bounds(v.center()-192, 122, 384, 216) }
+func (v *hdView) minus() image.Rectangle    { return bounds(v.center()-192, 352, 60, 55) }
+func (v *hdView) plus() image.Rectangle     { return bounds(v.center()+132, 352, 60, 55) }
+func (v *hdView) zoom() image.Rectangle     { return bounds(v.center()-128, 352, 256, 55) }
+func (v *hdView) capital() image.Rectangle  { return bounds(v.center()-192, 1136, 186, 78) }
+func (v *hdView) battle() image.Rectangle   { return bounds(v.center()+6, 1136, 186, 78) }
+func (v *hdView) slot(i int) image.Rectangle {
+	return bounds(v.center()-190+130*(i%3), 571+123*(i/3), 120, 114)
+}
+func (v *hdView) action(i int) image.Rectangle {
+	return bounds(v.center()-192+198*(i%2), 1242+(i/2)*77, 186, 68)
+}
+func (v *hdView) next() image.Rectangle { return bounds(v.center()-192, 1242, 384, 145) }
+
+var tabLabels = []string{"Game", "Spells", "Armies", "Cities", "Magic", "Info", "Plane"}
+var tabX = []int{12, 53, 94, 145, 189, 231, 275}
+
+// Route each new control back to the original callback and help menu. The
+// world itself has no legacy HUD target, even beneath the old sidebar.
+func (game *Game) hudPointer(x, y int) (int, int) {
+	if !scale.Wide || game.WatchMode {
+		return -1, -1
+	}
+	v := &game.hd
+	q := image.Pt(inputmanager.MousePosition())
+	for i := range tabLabels {
+		if q.In(v.tab(i)) {
+			return tabX[i], 8
+		}
+	}
+	if game.Model.GetHumanPlayer().SelectedStack != nil {
+		for i := 0; i < 9; i++ {
+			if q.In(v.slot(i)) {
+				return 248 + 22*(i%3), 81 + 28*(i/3)
+			}
+		}
+		for i := 0; i < 4; i++ {
+			if q.In(v.action(i)) {
+				return 250 + 34*(i%2), 179 + 10*(i/2)
+			}
+		}
+	} else {
+		if q.In(v.next()) {
+			return 265, 189
+		}
+		if q.In(bounds(v.center()-186, 766, 372, 120)) {
+			return 270, 120
+		}
+	}
+	return -1, -1
+}
+func hdButton(dst *ebiten.Image, r image.Rectangle, name string, primary, enabled bool) {
+	lit := scale.Wide && image.Pt(inputmanager.MousePosition()).In(r) && enabled
+	bg := color.RGBA{19, 47, 51, 255}
+	border := brass
+	c := cream
+	if primary {
+		bg = color.RGBA{31, 78, 76, 255}
+		border = gold
+	}
+	if lit {
+		bg = color.RGBA{44, 102, 95, 255}
+		border = cream
+	}
+	if !enabled {
+		c = color.RGBA{115, 129, 125, 255}
+		border = color.RGBA{83, 86, 69, 255}
+		bg = ink
+	}
+	fill(dst, r, bg)
+	frame(dst, r, border, 2)
+	frame(dst, r.Inset(6), color.RGBA{0, 0, 0, 100}, 2)
+	cx, cy := r.Min.X+r.Dx()/2, r.Min.Y+r.Dy()/2
+	if name == "−" || name == "+" {
+		fill(dst, bounds(cx-11, cy-2, 22, 4), c)
+		if name == "+" {
+			fill(dst, bounds(cx-2, cy-11, 4, 22), c)
+		}
+		return
+	}
+	label(dst, name, cx, cy, 29, r.Dx()-18, true, c)
+}
+func hdRule(dst *ebiten.Image, x, y, w int) {
+	fill(dst, bounds(x-w/2, y, w, 2), brass)
+	for i := -7; i <= 7; i++ {
+		d := 7 - absHD(i)
+		fill(dst, bounds(x-d, y+i, 2*d+1, 1), gold)
+	}
+}
+func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask) {
+	ensureArt()
+	v := &game.hd
+	rect := v.mapRect()
+	world.Camera = v.project(game.Camera, world.Map.Height())
+	world.mist = &v.fog
+	world.fitViewport = true
+	if v.world == nil {
+		v.world = ebiten.NewImage(rect.Dx(), rect.Dy())
+	}
+	world.DrawOverworld(v.world, ebiten.GeoM{})
+	paint(screen, v.world, rect)
+	frame(screen, rect, brass, 3)
+	if game.WatchMode && task == nil {
+		game.drawWatch(screen, world)
+		return
+	}
+	point := image.Pt(-1, -1)
+	if scale.Wide {
+		point = image.Pt(inputmanager.MousePosition())
+	}
+	p := game.Model.GetHumanPlayer()
+	bar := bounds(0, 0, rect.Max.X, rect.Min.Y)
+	paint(screen, art.leather.SubImage(image.Rect(25, 630, 995, 735)).(*ebiten.Image), bar)
+	frame(screen, bar, brass, 3)
+	frame(screen, bar.Inset(7), brass, 1)
+	for i, name := range tabLabels {
+		r := v.tab(i)
+		x, y := r.Min.X+r.Dx()/2, r.Dy()/2
+		enabled := task == nil || (i == 6 && task.plane)
+		if point.In(r) && enabled {
+			fill(screen, r.Inset(8), color.RGBA{101, 74, 31, 115})
+		}
+		if i != 0 {
+			fill(screen, bounds(r.Min.X, 16, 2, r.Dy()-32), brass)
+			for j := -5; j <= 5; j++ {
+				d := 5 - absHD(j)
+				fill(screen, bounds(r.Min.X-d, y+j, 2*d+1, 1), gold)
+			}
+		}
+		// Keep the icon and caption together regardless of word length.
+		width := headingWidth(name, 31)
+		start := x - (width+72)/2
+		paint(screen, art.ui[i], bounds(start, y-28, 56, 56))
+		label(screen, name, start+72+width/2, y, 31, r.Dx()-86, true, cream)
+		if !enabled {
+			fill(screen, r.Inset(8), color.RGBA{1, 10, 13, 128})
+		}
+	}
+	panel := image.Rect(rect.Max.X, 0, scale.HDWidth, scale.HDHeight)
+	paint(screen, art.leather, panel)
+	cx := v.center()
+	label(screen, game.Model.Plane.String(), cx, 50, 42, 280, true, gold)
+	label(screen, fmt.Sprintf("%s   ·   Turn %d", p.Wizard.Name, game.Model.TurnNumber+1), cx, 91, 29, 340, false, cream)
+	v.drawInset(screen, world)
+	hdButton(screen, v.minus(), "−", false, v.zoomLevel() > hdMinZoom)
+	hdButton(screen, v.plus(), "+", false, v.zoomLevel() < camera.ZoomMax)
+	tint := celadon
+	if point.In(v.zoom()) {
+		tint = cream
+	}
+	label(screen, v.sizeLabel()+"    ·    V", cx, 377, 31, 238, false, tint)
+	hdRule(screen, cx, 425, 378)
+	for i, res := range []int{p.Gold, p.Mana, p.FoodPerTurn()} {
+		n := fmt.Sprint(res)
+		if i == 2 {
+			n = fmt.Sprintf("%+d", res)
+		}
+		x := cx + (i-1)*128
+		paint(screen, art.ui[7+i], bounds(x-58, 443, 49, 49))
+		label(screen, n, x+27, 468, 33, 73, false, cream)
+	}
+	hdRule(screen, cx, 508, 378)
+	if point.In(rect) && game.State == GameStateRunning {
+		v.highlight(screen, game, world, point)
+	}
+	if task != nil {
+		task.draw(screen, v)
+		return
+	}
+	stack := p.SelectedStack
+	if stack != nil {
+		selected := "Field Army"
+		if city, _ := game.Model.FindCity(stack.X(), stack.Y(), stack.Plane()); city != nil {
+			selected = city.Name
+		}
+		label(screen, selected, cx, 540, 30, 372, true, gold)
+		i := 0
+		hovered := ""
+		stacks := p.FindAllStacks(stack.X(), stack.Y(), stack.Plane())
+		active := len(stack.ActiveUnits())
+		sailing := stack.HasSailingUnits(true)
+		passengers := 0
+		for _, s := range stacks {
+			for _, u := range s.Units() {
+				if i >= 9 {
+					break
+				}
+				r := v.slot(i)
+				badge(screen, r, unitPortrait(u), u.GetBanner().Color(), s.IsActive(u))
+				if u.GetHealth() < u.GetMaxHealth() {
+					fill(screen, bounds(r.Min.X+5, r.Min.Y+5, r.Dx()-10, 8), ink)
+					fill(screen, bounds(r.Min.X+5, r.Min.Y+5, (r.Dx()-10)*u.GetHealth()/u.GetMaxHealth(), 8), celadon)
+				}
+				aboard := s == stack && sailing && u.IsLandWalker()
+				if aboard {
+					passengers++
+				}
+				if point.In(r) {
+					frame(screen, r.Inset(-3), cream, 3)
+					hovered = fmt.Sprintf("%s  ·  %s", u.GetRace(), u.GetName())
+					if aboard {
+						hovered = u.GetName() + "  ·  Aboard"
+					} else if action := orderLabel(u.GetBusy()); action != "" {
+						hovered = u.GetName() + "  ·  " + action
+					}
+				}
+				fill(screen, bounds(r.Min.X+4, r.Max.Y-32, r.Dx()-8, 28), color.RGBA{3, 12, 15, 218})
+				label(screen, u.GetName(), r.Min.X+r.Dx()/2, r.Max.Y-18, 22, r.Dx()-12, false, cream)
+				i++
+			}
+		}
+		if hovered == "" {
+			hovered = fmt.Sprintf("%d of %d units selected", active, i)
+			if passengers > 0 {
+				hovered = fmt.Sprintf("%d selected  ·  %d aboard", active, passengers)
+			}
+		}
+		label(screen, hovered, cx, 975, 30, 376, false, cream)
+		moves := stack.GetRemainingMoves().ToFloat()
+		movement, icon := unitview.Movement(active > 0 && stack.AllFlyers(), sailing, active > 0 && stack.AllSwimmers())
+		paint(screen, icon, bounds(cx-134, 1024, 55, 55))
+		label(screen, fmt.Sprintf("%s   %.1f", movement, moves), cx+34, 1053, 33, 244, true, celadon)
+		powers := computeUnitBuildPowers(stack)
+		build := "Build"
+		if powers.Meld {
+			build = "Meld"
+		} else if powers.Purify {
+			build = "Purify"
+		} else if powers.BuildRoad {
+			build = "Road"
+		}
+		for j, title := range []string{"Done", "Patrol", "Wait", build} {
+			enabled := j != 3 || powers.CreateOutpost || powers.BuildRoad || powers.Meld || powers.Purify
+			hdButton(screen, v.action(j), title, j == 0, enabled)
+		}
+	} else {
+		incomeY, rowHeight := 631, 119
+		if sp := p.CastingSpell; sp.Valid() {
+			// Retain the event line, even when a conjunction starts mid-cast.
+			incomeY, rowHeight = 589, 91
+			cost := p.ComputeEffectiveSpellCost(sp, true)
+			committed := min(max(0, p.CastingSpellProgress), max(0, cost))
+			label(screen, sp.Name, cx, 903, 32, 362, true, gold)
+			label(screen, fmt.Sprintf("%d / %d MP", committed, cost), cx, 947, 29, 362, false, cream)
+			gauge := bounds(cx-153, 978, 306, 9)
+			fill(screen, gauge, color.RGBA{20, 51, 57, 255})
+			width := gauge.Dx() * committed / max(1, cost)
+			if width > 0 {
+				fill(screen, bounds(gauge.Min.X, gauge.Min.Y, width, gauge.Dy()), celadon)
+			}
+			frame(screen, gauge, brass, 1)
+		}
+		label(screen, "Realm income", cx, incomeY, 38, 372, true, gold)
+		mana := p.ManaPerTurn(game.Model.ComputePower(p), game.Model)
+		for i, gain := range []int{p.GoldPerTurn(), p.FoodPerTurn(), mana} {
+			y := incomeY + 78 + i*rowHeight
+			paint(screen, art.ui[[]int{7, 9, 8}[i]], bounds(cx-157, y-35, 70, 70))
+			label(screen, fmt.Sprintf("%+d   %s", gain, []string{"Gold", "Food", "Mana"}[i]), cx+42, y, 36, 252, true, cream)
+		}
+		game.drawActiveEvent(screen, cx, 1050)
+		hdButton(screen, v.next(), "Next Turn", true, true)
+		paint(screen, art.ui[11], bounds(v.next().Min.X+20, v.next().Min.Y+44, 56, 56))
+	}
+	hdRule(screen, cx, 1116, 378)
+	hdButton(screen, v.capital(), "Capital", false, p.FindFortressCity() != nil)
+	hdButton(screen, v.battle(), "Training", false, true)
+}
+
+func (v *hdView) highlight(screen *ebiten.Image, game *Game, world *Overworld, point image.Point) {
+	hover := v.pick(world.Camera, float64(point.X), float64(point.Y))
+	tx, ty := world.Map.WrapX(hover.X), hover.Y
+	if world.Fog.GetFog(tx, ty) != 0 {
+		tile := world.Map.GetTile(tx, ty)
+		r := v.tileRect(world.Camera, hover.X, hover.Y).Intersect(v.mapRect())
+		if !r.Empty() {
+			frame(screen, r, color.RGBA{238, 213, 144, 195}, 3)
+		}
+		desc := tile.Tile.Name()
+		if city, _ := game.Model.FindCity(tx, ty, game.Model.Plane); city != nil {
+			desc = city.Name
+		}
+		// Keep the hovered square clickable and visible in the lower corner.
+		caption := bounds(28, 1349, 344, 63)
+		if caption.Overlaps(r) {
+			caption = caption.Add(image.Pt(hdMapWidth-caption.Dx()-56, 0))
+		}
+		fill(screen, caption, color.RGBA{3, 18, 22, 226})
+		frame(screen, caption, brass, 2)
+		label(screen, desc, caption.Min.X+caption.Dx()/2, 1380, 33, 315, true, cream)
+	}
+}
+
+// The active ruler may still be undiscovered. Avoid identifying them
+// and give the progress text the same contrast over land, fog and water.
+func turnNotice(tick uint64) (string, float32) {
+	// Most decisions take only a couple of ticks. Avoid flashing the panel
+	// for those and retain the original counter for longer waits.
+	const delay, fade = 6, 14
+	if tick <= delay {
+		return "", 0
+	}
+	alpha := min(1, float32(tick-delay)/fade)
+	if tick < ebiten.DefaultTPS {
+		return "Resolving turn…", alpha
+	}
+	return fmt.Sprintf("Resolving turn  ·  %d s", tick/ebiten.DefaultTPS), alpha
+}
+
+func (v *hdView) drawThinking(dst *ebiten.Image, tick uint64) {
+	msg, alpha := turnNotice(tick)
+	if alpha == 0 {
+		return
+	}
+	if v.turn == nil {
+		v.turn = ebiten.NewImage(408, 80)
+	}
+	s := v.turn
+	s.Fill(color.RGBA{7, 32, 34, 244})
+	frame(s, s.Bounds(), brass, 2)
+	frame(s, s.Bounds().Inset(5), color.RGBA{77, 79, 43, 255}, 1)
+	paint(s, skin.Advisor(3), bounds(7, 9, 62, 62))
+	label(s, msg, 231, 40, 37, 326, false, cream)
+	var op ebiten.DrawImageOptions
+	op.GeoM.Translate(20, hdMapTop+16)
+	op.ColorScale.ScaleAlpha(alpha)
+	dst.DrawImage(s, &op)
+}

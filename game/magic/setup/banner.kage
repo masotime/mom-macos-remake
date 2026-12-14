@@ -1,0 +1,25 @@
+//kage:unit pixels
+
+package main
+
+var Origin vec2
+var Size vec2
+var Dye vec3
+var Time float
+
+// A pinned edge, a loose forked hem and thread highlights. The swatch
+// stays within its own button and is identified by name as well as color.
+func Fragment(dst vec4,src vec2,color vec4) vec4 {
+    uv:=(dst.xy-imageDstOrigin()-Origin)/Size
+    x:=uv.x
+    t:=Time*3.14159265
+    phase:=x*14-t
+    y:=uv.y-.5-(.016+.108*x)*sin(phase)-.017*x*sin(phase*2.0-.5*t)
+    edge:=min(.344-abs(y),.979-x-.48*(.344-abs(y)))
+    alpha:=smoothstep(-1.0,1.0,edge*Size.y)
+    light:=.73+.154*cos(phase-.45)+.078*sin(phase*2)+.05*cos(3*phase)+.105*sin(8*y)
+    stitch:=1-smoothstep(.003,.011,abs(edge-.036))
+    fabric:=Dye*light+vec3(.165,.13,.094)*pow(max(0,cos(phase-.8)),5)
+    gold:=vec3(1,.824,.449)*(light+.18)
+    return vec4(mix(fabric,gold,stitch)*alpha,alpha)
+}

@@ -1,0 +1,542 @@
+Status	Path	Role	Register IDs	Related source or coverage
+modified	.gitignore	config		Python bytecode caches in local tools
+modified	game/magic/armyview/view.go	engine	H04 W04	
+modified	game/magic/artifact/create-artifact.go	engine	I08 I22	
+added	game/magic/artifact/hd.go	engine	H05 I03 I05 I06 I43 I47 I48 I49 I50 I51 I53 I54 I56 I58 I59 I61 I62 I63 I64 I65 I66 I67 I68 I69 I70 I71 U18	
+added	game/magic/artifact/hd_create.go	engine	I08 I09 I10 I11 I12 I13 I14 I15 I16 I17 I18 I19 I20 I21 I23 I26 I27 I28 I29 I30 I31 I32 I33 I34 I35 I36 I37 I38 I39 I40	
+modified	game/magic/artifact/view.go	engine	I03	
+modified	game/magic/citylistview/hd.go	engine	C57 C58 C69 C83	
+modified	game/magic/cityview/city-screen.go	engine	C01 C02 C08 C09 C11 C21 C22 C32 C33 C37 C38 C45 C51 C61 C63 C66 C68 C82 C83 C85 C87 C91 C92 C94 C97 C100 C101 C102 C103 C104 C105 C106 C108 C112 C113 S17 S19 S22	
+modified	game/magic/cityview/enchantment.go	engine	C29 C30 S15 S16 S22	
+modified	game/magic/cityview/hd.go	engine	B70 C15 C29 C30 C31 C51 C59 C63 C73 S15 S17 S25 S26	
+modified	game/magic/cityview/hd_build.go	engine	C02 C03 C04 C10 C12 C18 C19 C24 C25 C26 C27 C41 C43 C52 C53 C60 C62 C64 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C84 C86	
+modified	game/magic/cityview/hd_build_unit.go	engine	C65	
+modified	game/magic/cityview/hd_build_unit_test.go	regression test		game/magic/cityview/hd_build_unit.go
+added	game/magic/cityview/hd_moon.go	engine	C87 C88 C89	
+modified	game/magic/cityview/hd_panel.go	engine	C06 C28 C44 C46 C50 C51 C54 C59 C91 C92 C99 C111 C112 C113 S17 S23 S25 S26	
+modified	game/magic/cityview/hd_paths.go	engine	C55 C56 C87 C89	
+added	game/magic/cityview/hd_resources.go	engine	C97 C98 C99 C100 C101 C102 C103 C104 C105 C106 C107 C108 C109 C110	
+added	game/magic/cityview/hd_resources_test.go	regression test		game/magic/cityview/hd_resources.go
+added	game/magic/cityview/hd_scout.go	engine	C06 C07 C15	
+added	game/magic/cityview/hd_sky.go	engine	C54 S22 S23	
+added	game/magic/cityview/hdart/battlements.png	painted asset		game/magic/cityview/hd.go
+added	game/magic/cityview/hdart/draconians.png	painted asset	C111	game/magic/cityview/hd_panel.go
+added	game/magic/cityview/hdart/myrror.png	painted asset	C87	game/magic/cityview/hd.go
+added	game/magic/cityview/hdart/woodland.png	painted asset		game/magic/cityview/hd.go
+modified	game/magic/combat/combat-screen.go	engine	B02 B05 B18 B19 B31 B36 B53 B60 B75 B86 B88 B134 B146 B149	
+modified	game/magic/combat/end-screen.go	engine	B09 B24 B65 B79	
+added	game/magic/combat/hd_atlas_test.go	regression test		All Blender roles and eight facing directions
+added	game/magic/combat/hd_effects.go	engine	B05 B07 B20 B21 B27 B39 B42 B65 B70 B76 B79 B81 B88 B90 B97 B98 B101 B103 B104 B107 B117 B118 B119 B120 B130 B132 B139 B140 B141 B142 B144	
+modified	game/magic/combat/hd_figure.go	engine	B02 B08 B12 B13 B14 B15 B16 B22 B23 B27 B30 B40 B45 B46 B57 B62 B63 B64 B71 B72 B81 B82 B83 B84 B85 B92 B93 B101 B105 B106 B108 B109 B110 B111 B112 B121 B122 B123 B124 B125 B126 B127 B128 B129 B130 B131 B144 B145 B150 B151	
+modified	game/magic/combat/hd_hud.go	engine	B07 B21 B29 B36 B38 B53 B54 B56 B59 B74 B86 B89 B95 B104 B126 B135 B145 B146 B151	
+modified	game/magic/combat/hd_meadow.go	engine	B12 B70 B150	
+added	game/magic/combat/hd_spellfx.go	engine	B60 B61 B75 B96	
+added	game/magic/combat/hd_status.go	engine	B134 B135 B136	
+added	game/magic/combat/hd_status_test.go	regression test		game/magic/combat/hd_status.go
+added	game/magic/combat/hd_volley.go	engine	B30 B31 B32 B45 B55 B77 B91	
+added	game/magic/combat/hdart/amazon-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/amazon-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/amazon-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/amazon-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/amazon-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/amazon-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/amazon-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/amazon-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/amazon-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/amazon-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/amazon-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/amazon-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/bear-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/bear-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/bear-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/bear-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/bear-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/bear-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/bear-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/bear-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/bear-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/bear-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/bear-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/bear-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/blade-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/blade-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/blade-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/blade-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/blade-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/blade-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/blade-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/blade-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/blade-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/blade-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/blade-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/blade-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/brax-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/brax-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/brax-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/brax-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/brax-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/brax-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/brax-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/brax-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/brax-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/brax-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/brax-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/brax-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/courser-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/courser-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/courser-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/courser-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/courser-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/courser-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/courser-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/courser-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/courser-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/courser-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/courser-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/courser-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/crest-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/crest-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/crest-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/crest-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/crest-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/crest-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/crest-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/crest-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/crest-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/crest-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/crest-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/crest-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/desert-props.png	tactical ground or scenery		game/magic/combat/hd_meadow.go
+added	game/magic/combat/hdart/desert.jpg	tactical ground or scenery		game/magic/combat/hd_meadow.go
+added	game/magic/combat/hdart/elven-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/elven-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/elven-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/elven-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/elven-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/elven-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/elven-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/elven-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/elven-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/elven-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/elven-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/elven-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ghoul-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ghoul-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ghoul-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ghoul-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ghoul-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ghoul-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ghoul-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ghoul-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ghoul-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ghoul-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ghoul-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ghoul-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/guardian-00.png	formation · standing		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/guardian-01.png	formation · march		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/guardian-02.png	formation · march		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/guardian-03.png	formation · march		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/guardian-04.png	formation · march		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/guardian-05.png	formation · march		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/guardian-06.png	formation · march		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/guardian-07.png	formation · melee		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/guardian-08.png	formation · melee		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/guardian-09.png	formation · melee		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/guardian-10.png	formation · melee		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/guardian-11.png	formation · defend		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/halberd-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/halberd-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/halberd-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/halberd-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/halberd-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/halberd-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/halberd-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/halberd-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/halberd-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/halberd-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/halberd-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/halberd-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/hammer-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/hammer-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/hammer-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/hammer-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/hammer-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/hammer-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/hammer-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/hammer-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/hammer-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/hammer-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/hammer-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/hammer-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/knight-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/knight-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/knight-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/knight-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/knight-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/knight-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/knight-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/knight-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/knight-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/knight-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/knight-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/knight-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/lizard-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/lizard-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/lizard-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/lizard-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/lizard-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/lizard-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/lizard-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/lizard-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/lizard-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/lizard-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/lizard-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/lizard-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/mage-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/mage-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/mage-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/mage-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/mage-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/mage-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/mage-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/mage-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/mage-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/mage-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/mage-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/mage-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/paladin-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/paladin-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/paladin-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/paladin-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/paladin-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/paladin-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/paladin-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/paladin-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/paladin-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/paladin-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/paladin-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/paladin-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/priest-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/priest-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/priest-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/priest-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/priest-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/priest-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/priest-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/priest-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/priest-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/priest-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/priest-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/priest-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/raider-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/raider-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/raider-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/raider-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/raider-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/raider-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/raider-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/raider-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/raider-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/raider-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/raider-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/raider-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ranger-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ranger-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ranger-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ranger-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ranger-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ranger-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ranger-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ranger-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ranger-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ranger-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ranger-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/ranger-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/rider-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/rider-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/rider-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/rider-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/rider-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/rider-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/rider-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/rider-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/rider-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/rider-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/rider-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/rider-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/sea.jpg	tactical ground or scenery		game/magic/combat/hd_meadow.go
+added	game/magic/combat/hdart/shadow-00.png	formation · standing		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/shadow-01.png	formation · march		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/shadow-02.png	formation · march		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/shadow-03.png	formation · march		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/shadow-04.png	formation · march		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/shadow-05.png	formation · march		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/shadow-06.png	formation · march		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/shadow-07.png	formation · melee		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/shadow-08.png	formation · melee		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/shadow-09.png	formation · melee		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/shadow-10.png	formation · melee		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/shadow-11.png	formation · defend		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/shuri-00.png	formation · standing		macos/art/figure/formation.py
+added	game/magic/combat/hdart/shuri-01.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/shuri-02.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/shuri-03.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/shuri-04.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/shuri-05.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/shuri-06.png	formation · march		macos/art/figure/formation.py
+added	game/magic/combat/hdart/shuri-07.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/shuri-08.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/shuri-09.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/shuri-10.png	formation · melee		macos/art/figure/formation.py
+added	game/magic/combat/hdart/shuri-11.png	formation · defend		macos/art/figure/formation.py
+added	game/magic/combat/hdart/skeleton-00.png	formation · standing		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/skeleton-01.png	formation · march		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/skeleton-02.png	formation · march		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/skeleton-03.png	formation · march		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/skeleton-04.png	formation · march		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/skeleton-05.png	formation · march		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/skeleton-06.png	formation · march		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/skeleton-07.png	formation · melee		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/skeleton-08.png	formation · melee		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/skeleton-09.png	formation · melee		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/skeleton-10.png	formation · melee		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/skeleton-11.png	formation · defend		macos/art/figure/wraiths.py
+added	game/magic/combat/hdart/sprite-00.png	formation · standing		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/sprite-01.png	formation · march		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/sprite-02.png	formation · march		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/sprite-03.png	formation · march		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/sprite-04.png	formation · march		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/sprite-05.png	formation · march		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/sprite-06.png	formation · march		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/sprite-07.png	formation · melee		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/sprite-08.png	formation · melee		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/sprite-09.png	formation · melee		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/sprite-10.png	formation · melee		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/sprite-11.png	formation · defend		macos/art/figure/spirits.py
+added	game/magic/combat/hdart/tundra-props.png	tactical ground or scenery		game/magic/combat/hd_meadow.go
+added	game/magic/combat/hdart/tundra.jpg	tactical ground or scenery		game/magic/combat/hd_meadow.go
+added	game/magic/combat/hdart/upland-props.png	tactical ground or scenery		game/magic/combat/hd_meadow.go
+added	game/magic/combat/hdart/upland.jpg	tactical ground or scenery		game/magic/combat/hd_meadow.go
+added	game/magic/combat/hdart/wyvern-00.png	formation · standing		macos/art/figure/wyvern.py
+added	game/magic/combat/hdart/wyvern-01.png	formation · march		macos/art/figure/wyvern.py
+added	game/magic/combat/hdart/wyvern-02.png	formation · march		macos/art/figure/wyvern.py
+added	game/magic/combat/hdart/wyvern-03.png	formation · march		macos/art/figure/wyvern.py
+added	game/magic/combat/hdart/wyvern-04.png	formation · march		macos/art/figure/wyvern.py
+added	game/magic/combat/hdart/wyvern-05.png	formation · march		macos/art/figure/wyvern.py
+added	game/magic/combat/hdart/wyvern-06.png	formation · march		macos/art/figure/wyvern.py
+added	game/magic/combat/hdart/wyvern-07.png	formation · melee		macos/art/figure/wyvern.py
+added	game/magic/combat/hdart/wyvern-08.png	formation · melee		macos/art/figure/wyvern.py
+added	game/magic/combat/hdart/wyvern-09.png	formation · melee		macos/art/figure/wyvern.py
+added	game/magic/combat/hdart/wyvern-10.png	formation · melee		macos/art/figure/wyvern.py
+added	game/magic/combat/hdart/wyvern-11.png	formation · defend		macos/art/figure/wyvern.py
+modified	game/magic/combat/unit-view.go	engine	B03 B13 B14 B15 B16 B28 B41 B47 B48 B49 B50 B51 B71 B72 B78 B102 B106 B108 B112 B136 U10	
+modified	game/magic/diplomacy/diplomacy.go	engine	D01 D03 D08	
+added	game/magic/diplomacy/hd.go	engine	D01 D02 D04 D05 D06 D07 D09 D10 D11 D12	
+modified	game/magic/game/cast.go	engine	H20 I01 S09 S10 S12 S27 S29	
+modified	game/magic/game/events.go	engine	E26 E50 E51 E55	
+modified	game/magic/game/game.go	engine	A00 A07 A08 A09 A15 B26 B43 B44 B65 B66 B68 B80 B97 B99 C03 C04 C05 C13 C14 C34 C35 C49 C52 C62 C82 C85 C90 C94 F05 F15 F24 H11 H20 H31 H52 I01 I24 I42 N29 N45 S44 W08 W09 W10 W11 W21 W30 W33	
+added	game/magic/game/hd_advisors.go	engine	A02 A03 A05 A06 A12 A13 A14 A16 A17 A18 A19	
+modified	game/magic/game/hd_art.go	engine	C37 C38 C44 C50 C85 C94 C95 C96 S23 U11 W33	
+added	game/magic/game/hd_discovery.go	engine	C13 C34 C47 C48 S06 S10 S12 S27 S28 S31 S34	
+added	game/magic/game/hd_events.go	engine	E01 E02 E03 E04 E05 E06 E07 E08 E09 E10 E11 E12 E13 E14 E15 E16 E17 E18 E19 E20 E21 E22 E23 E24 E25 E26 E27 E28 E29 E30 E31 E32 E33 E34 E35 E36 E37 E38 E39 E40 E41 E42 E43 E44 E45 E46 E47 E48 E49 E50 E52 E53 E54 E55 E56 E57	
+modified	game/magic/game/hd_fog.go	engine	C90 N30 N46 S11 W12	
+added	game/magic/game/hd_forecast.go	engine	S37 S39 S43 W28 W29	
+added	game/magic/game/hd_forecast_test.go	regression test		game/magic/game/hd_forecast.go
+added	game/magic/game/hd_heroes.go	engine	C35 H01 H11 H12 H13 H15 H17 H18 H42 H43 H44 H45 H46 H47 H48 H49 H53 H54 H55 H56 H57 H58 H59 H60 H61 H62 H63 H64 H65 H66 H67 H68 H69 H70 H71 H72 H73 H74 H75 H76 H77 H78 H79 H80 H81 I05 I25 I43 I44 I46 I52 I55 I58	
+modified	game/magic/game/hd_hud.go	engine	B68 B133 C39 C67 C90 E07 E18 H03 I24 N30 N46 W01 W02 W03 W05 W06 W07 W15 W17 W18 W22 W23 W25 W26 W27 W28 W29 W33 W34 W35	
+added	game/magic/game/hd_mastery.go	engine	F18 F20 F24 F26 F28	
+added	game/magic/game/hd_merchant.go	engine	I48 I49 I50 I54 I57 I59 I65 I66 I67 I68 I69 I70 I71	
+modified	game/magic/game/hd_minimap.go	engine	A18 S11 W12	
+added	game/magic/game/hd_news_test.go	regression test		E50–E52 and E55–E57
+modified	game/magic/game/hd_sample.go	engine	B145 B148 S29 W34	
+added	game/magic/game/hd_save.go	engine	U41 W30 W31 W32	
+added	game/magic/game/hd_save_test.go	regression test	W32	game/magic/game/hd_save.go
+added	game/magic/game/hd_treasure.go	engine	B10 B11 B66 B67 B69 B80 W24	
+added	game/magic/game/hd_undead.go	engine	B99 B100	
+modified	game/magic/game/hd_view.go	engine	S29 W01 W16 W30 W31	
+modified	game/magic/game/hero.go	engine	H01 H02 H13 H14 H25 H32 H33 H37 H38 H41 H42 H43 H44 H45 H46 H47 H48 H49 H50	
+modified	game/magic/game/learn-spell.go	engine	S06	
+modified	game/magic/game/mercenaries.go	engine	H15 H19 H29 H30 H39	
+modified	game/magic/game/merchant.go	engine	I48	
+modified	game/magic/game/model.go	engine	E50 E52 E56	
+modified	game/magic/game/serialize.go	engine	A19 W14 W30	
+modified	game/magic/game/vault.go	engine	H05 H06 H08 I04 I25 I45 I47 I51 I52 I53 I55 I61 I62	
+added	game/magic/magicview/hd.go	engine	A10 H08 M01 M02 M03 M04 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 M22 M23 M24 M25 M26 M27 M28 M29 M30	
+added	game/magic/magicview/hd_test.go	regression test		game/magic/magicview/hd.go
+modified	game/magic/magicview/view.go	engine	I41 M01 M02 M03 M04 M08 M09 M10 M23	
+modified	game/magic/main.go	engine	F25 N47 N48 N49 W30	
+added	game/magic/mainview/hd.go	engine	P04 P05 P06	
+modified	game/magic/mainview/view.go	engine	P04 P06 P07 P09	
+modified	game/magic/maplib/hd_terrain.go	engine	B01 B43 W13	
+modified	game/magic/maplib/map.go	engine	E52 E56	
+added	game/magic/maplib/restore_test.go	regression test		W13–W14 and A19
+modified	game/magic/maplib/serialize.go	engine	A19 W14	
+added	game/magic/mastery/globe.kage	shader	F19 F20 F21 F23 F27 F28	
+added	game/magic/mastery/hd.go	engine	F01 F02 F03 F04 F05 F07 F08 F09 F10 F11 F12 F13 F14 F16 F17 F18 F19 F22 F23	
+added	game/magic/mastery/hd_test.go	regression test	F13	game/magic/mastery/hd.go
+modified	game/magic/mastery/mastery.go	engine	F01 F06 F10 F11 F15 F25	
+added	game/magic/mastery/spiral.kage	shader	F02 F03 F04 F06 F09 F14 F16 F22	
+added	game/magic/mirror/hd.go	engine	A10 M05 M06	
+modified	game/magic/mirror/mirror.go	engine		A10
+added	game/magic/player/casting_save_test.go	regression test		I41 and journal T132
+modified	game/magic/player/serialize.go	engine	I24 I41	
+modified	game/magic/player/stack.go	engine	W19 W20 W21	
+added	game/magic/player/transport_test.go	regression test	W19	
+added	game/magic/settings/hd.go	engine	P02 P03	
+modified	game/magic/settings/keys.go	engine	P03	
+modified	game/magic/settings/settings.go	engine	P02	
+added	game/magic/setup/banner.kage	shader	N27 N44	
+added	game/magic/setup/hd.go	engine	N01 N02 N03 N04 N05 N06 N07 N08 N09 N31 N32 N33 N47 N48 N49	
+added	game/magic/setup/hd_choices.go	engine	N10 N11 N12 N13 N14 N15 N16 N17 N18 N19 N20 N21 N22 N34 N35 N36 N37 N40 N41 N42	
+added	game/magic/setup/hd_realms.go	engine	N23 N24 N25 N26 N27 N28 N39 N43 N44	
+added	game/magic/setup/hd_test.go	regression test		game/magic/setup/hd.go
+modified	game/magic/setup/new-game.go	engine	N01	
+modified	game/magic/setup/new-wizard.go	engine	N03 N07 N09 N10 N13 N17 N22 N23 N26 N29 N31 N32 N35 N37 N38 N39	
+added	game/magic/skin/aerie.png	painted asset		game/magic/skin/roster.go
+added	game/magic/skin/audience.png	painted asset		game/magic/skin/portal.go
+added	game/magic/skin/caravan.png	painted asset		game/magic/skin/roster.go
+added	game/magic/skin/caravaneer.png	painted asset	I48	game/magic/skin/scenes.go
+added	game/magic/skin/chamber.png	painted asset		game/magic/skin/scenes.go
+added	game/magic/skin/charms.png	painted asset	B87	game/magic/skin/controls.go
+added	game/magic/skin/chitin.png	painted asset		game/magic/skin/roster.go
+added	game/magic/skin/clans.png	painted asset		game/magic/skin/roster.go
+added	game/magic/skin/codex.png	painted asset		game/magic/skin/skin.go
+added	game/magic/skin/companions1.png	painted asset		game/magic/skin/unit.go
+added	game/magic/skin/companions2.png	painted asset		game/magic/skin/unit.go
+added	game/magic/skin/companions3.png	painted asset		game/magic/skin/unit.go
+added	game/magic/skin/controls.go	engine	B28 B48 B87 B88 B113 B137 H22 H27 H35 H38 H50 H51 H54 H57 I59 I60 I63 I64 P05 U01 U02 U03 U04 U12 U17 U21 U22 U23 U25 U26 U27 U28 U29 U30 U31 U32 U33 U34 U35 U36 U37 U38 U39 U40	
+added	game/magic/skin/denizens.png	painted asset		game/magic/skin/unit.go
+added	game/magic/skin/embers.png	painted asset		game/magic/skin/roster.go
+added	game/magic/skin/firmament.png	painted asset		game/magic/skin/scenes.go
+added	game/magic/skin/glade.png	painted asset		game/magic/skin/unit.go
+added	game/magic/skin/grove.png	painted asset		game/magic/skin/unit.go
+added	game/magic/skin/heath.png	painted asset		game/magic/skin/roster.go
+added	game/magic/skin/heirlooms.png	painted asset		game/magic/skin/skin.go
+added	game/magic/skin/laboratory.png	painted asset		game/magic/skin/scenes.go
+added	game/magic/skin/omens.png	painted asset		game/magic/skin/skin.go
+added	game/magic/skin/orders.png	painted asset		game/magic/skin/controls.go
+added	game/magic/skin/passage.png	painted asset	I64	game/magic/skin/controls.go
+added	game/magic/skin/portal.go	engine	F07 F08 F12 F18 S12 S13 S14 S28	
+added	game/magic/skin/powers.png	painted asset	I60	game/magic/skin/controls.go
+added	game/magic/skin/powers_test.go	regression test		Unit and hero powers, traits and equipment
+added	game/magic/skin/relics.go	engine	I02 I09 I27 I28 I29 I30 I31 I32 I33 I34 I35 I36 I42	
+added	game/magic/skin/relics1.png	painted asset		game/magic/skin/relics.go
+added	game/magic/skin/relics2.png	painted asset		game/magic/skin/relics.go
+added	game/magic/skin/relics3.png	painted asset		game/magic/skin/relics.go
+added	game/magic/skin/relics4.png	painted asset		game/magic/skin/relics.go
+added	game/magic/skin/relics5.png	painted asset		game/magic/skin/relics.go
+added	game/magic/skin/relics6.png	painted asset		game/magic/skin/relics.go
+added	game/magic/skin/roster.go	engine	B56 B66 C42 C43 C44 C46 C50 C64 C67 C74 H19 H30 H39 H40 U06 U11 W07 W16	
+added	game/magic/skin/roster_test.go	regression test		Portrait lookup for each catalogued unit
+added	game/magic/skin/sages.png	painted asset		game/magic/skin/skin.go
+added	game/magic/skin/scenes.go	engine	E29 F22 S04 S20 S21	
+modified	game/magic/skin/skin.go	engine	A10 C07 C14 E01 E02 E03 E05 E06 E11 E12 E13 E14 E17 H02 H03 H14 W03	
+added	game/magic/skin/spire.png	painted asset		game/magic/skin/scenes.go
+added	game/magic/skin/talents.png	painted asset		game/magic/skin/controls.go
+added	game/magic/skin/thunder.png	painted asset		game/magic/skin/roster.go
+added	game/magic/skin/tidings.png	painted asset		game/magic/skin/skin.go
+added	game/magic/skin/titans.png	painted asset		game/magic/skin/roster.go
+added	game/magic/skin/tundra.png	painted asset		game/magic/skin/roster.go
+added	game/magic/skin/twilight.png	painted asset		game/magic/skin/roster.go
+modified	game/magic/skin/unit.go	engine	C42 U05 W06	
+added	game/magic/skin/vanguard.png	painted asset		game/magic/skin/roster.go
+added	game/magic/skin/visions1.png	painted asset		game/magic/skin/portal.go
+added	game/magic/skin/visions2.png	painted asset		game/magic/skin/portal.go
+added	game/magic/skin/visitors.png	painted asset		game/magic/skin/scenes.go
+added	game/magic/skin/wildlings.png	painted asset		game/magic/skin/scenes.go
+added	game/magic/skin/wonders.go	engine	S16 S18 S25	
+added	game/magic/skin/wonders.png	painted asset		game/magic/skin/wonders.go
+added	game/magic/spellbook/hd.go	engine	A04 B06 B17 B18 B33 B35 B37 B52 B58 B73 B87 B94 B114 B115 B116 B147 I07 S01 S07 S08 S30 S32 S33 S35 S36 S37 S39 S40 S41 S42 S43 S44 S45 S46	
+added	game/magic/spellbook/hd_cast_test.go	regression test	B147	
+modified	game/magic/spellbook/spell.go	engine	B06 B147 B148 S01 S45 S46 W35	
+added	game/magic/summon/hd.go	engine	H20 H21 H31 H36 I01 I02 I42 S04 S05 S20 S21	
+modified	game/magic/summon/summon.go	engine		S05 and S21
+modified	game/magic/ui/dialogs.go	engine	A00 B01 B34 B138 C33 C65 C75 I22 I45 N14 N15 N18 N25 N28 P07 S18 S19 S38 S41 U02 U03 U13 U14 U16 U20	
+modified	game/magic/ui/hd_dialog.go	engine	A07 B10 B11 B26 B43 B44 B149 C05 C16 C36 M07 N13 N24 W11	
+added	game/magic/ui/order_test.go	regression test	H24	
+added	game/magic/ui/text_edit_test.go	regression test		H02 and N01–N49
+modified	game/magic/ui/ui.go	engine	H22 H24	
+modified	game/magic/units/unit.go	engine	H77	
+added	game/magic/unitview/hd_choices.go	engine	S03 U08 U09	
+added	game/magic/unitview/hd_help.go	engine	B113 B143 C65 H51 U13 U15 U20 U21 U22 U24 U25 U26 U27 U28 U29 U31 U32 U33 U34 U35 U36 U37 U38 U39 U40	
+added	game/magic/unitview/hd_help_test.go	regression test		game/magic/unitview/hd_help.go
+added	game/magic/unitview/hd_stats.go	engine	B03 B25 B28 B41 B47 B49 B51 B71 B78 B102 B143 H16 H29 H30 H40 H41 H58 H62 H69 H70 H72 H73 H74 H75 H76 H79 H80 H81 U01 U04 U05 U06 U08 U09 U10 U11 U12 U17 U23 U41 W15	
+modified	game/magic/unitview/ui.go	engine	H07 H10 S03 U10 U12	
+modified	game/magic/unitview/unit.go	engine	B04 B25 B137 B138 H06 H07 H09 H22 H23 H26 H27 H28 H32 H34 H35 I06 U01 U07 U10 U11 U12 U13 U14 U18 U19 U30	
+modified	macos/README.md	guide		Native app instructions and campaign references
+modified	macos/art/README.md	guide		HD controls, scope, previews and source map
+modified	macos/art/figure/README.md	guide		Role names and rebuild commands
+added	macos/art/figure/formation.py	Blender source	B02 B12 B46 B50 B55 B62 B63 B85	game/magic/combat/hd_figure.go
+modified	macos/art/figure/meadow.py	Blender source		Tactical ground and scenery for five landscapes
+modified	macos/art/figure/spearmen.py	Blender source	B55	game/magic/combat/hd_figure.go
+added	macos/art/figure/spirits.py	Blender source		Guardian Spirit and Sprite bakes
+added	macos/art/figure/wraiths.py	Blender source	B45 B46	game/magic/combat/hd_figure.go
+added	macos/art/figure/wyvern.py	Blender source	B109 B110 B111 B121 B122 B123 B124 B125 B127 B128 B129 B131	game/magic/combat/hd_figure.go
+added	macos/art/prompts/aerie.txt	ImageGen prompt		game/magic/skin/aerie.png
+added	macos/art/prompts/arrivals.txt	ImageGen prompt		game/magic/skin/visitors.png
+added	macos/art/prompts/audience.txt	ImageGen prompt		game/magic/skin/audience.png
+added	macos/art/prompts/battlements.txt	ImageGen prompt		game/magic/cityview/hdart/battlements.png
+added	macos/art/prompts/caravan.txt	ImageGen prompt		game/magic/skin/caravan.png
+added	macos/art/prompts/caravaneer.txt	ImageGen prompt		game/magic/skin/caravaneer.png
+added	macos/art/prompts/chamber.txt	ImageGen prompt		game/magic/skin/chamber.png
+added	macos/art/prompts/charms.txt	ImageGen prompt		game/magic/skin/charms.png
+added	macos/art/prompts/chitin.txt	ImageGen prompt		game/magic/skin/chitin.png
+added	macos/art/prompts/clans.txt	ImageGen prompt		game/magic/skin/clans.png
+added	macos/art/prompts/codex.txt	ImageGen prompt		game/magic/skin/codex.png
+added	macos/art/prompts/companions1.txt	ImageGen prompt		game/magic/skin/companions1.png
+added	macos/art/prompts/companions2.txt	ImageGen prompt		game/magic/skin/companions2.png
+added	macos/art/prompts/companions3.txt	ImageGen prompt		game/magic/skin/companions3.png
+added	macos/art/prompts/denizens.txt	ImageGen prompt		game/magic/skin/denizens.png
+added	macos/art/prompts/draconians.txt	ImageGen prompt	C111	game/magic/cityview/hdart/draconians.png
+added	macos/art/prompts/embers.txt	ImageGen prompt		game/magic/skin/embers.png
+added	macos/art/prompts/firmament.txt	ImageGen prompt		game/magic/skin/firmament.png
+added	macos/art/prompts/glade.txt	ImageGen prompt		game/magic/skin/glade.png
+added	macos/art/prompts/grove.txt	ImageGen prompt		game/magic/skin/grove.png
+added	macos/art/prompts/heath.txt	ImageGen prompt		game/magic/skin/heath.png
+added	macos/art/prompts/heirlooms.txt	ImageGen prompt		game/magic/skin/heirlooms.png
+added	macos/art/prompts/laboratory.txt	ImageGen prompt		game/magic/skin/laboratory.png
+added	macos/art/prompts/myrror.txt	ImageGen prompt	C88	game/magic/cityview/hdart/myrror.png
+added	macos/art/prompts/omens.txt	ImageGen prompt		game/magic/skin/omens.png
+added	macos/art/prompts/orders.txt	ImageGen prompt		game/magic/skin/orders.png
+added	macos/art/prompts/passage.txt	ImageGen prompt		game/magic/skin/passage.png
+added	macos/art/prompts/powers.txt	ImageGen prompt		game/magic/skin/powers.png
+added	macos/art/prompts/relics1.txt	ImageGen prompt		game/magic/skin/relics1.png
+added	macos/art/prompts/relics2.txt	ImageGen prompt		game/magic/skin/relics2.png
+added	macos/art/prompts/relics3.txt	ImageGen prompt		game/magic/skin/relics3.png
+added	macos/art/prompts/relics4.txt	ImageGen prompt		game/magic/skin/relics4.png
+added	macos/art/prompts/relics5.txt	ImageGen prompt		game/magic/skin/relics5.png
+added	macos/art/prompts/relics6.txt	ImageGen prompt		game/magic/skin/relics6.png
+added	macos/art/prompts/sages.txt	ImageGen prompt		game/magic/skin/sages.png
+added	macos/art/prompts/spire.txt	ImageGen prompt		game/magic/skin/spire.png
+added	macos/art/prompts/talents.txt	ImageGen prompt		game/magic/skin/talents.png
+added	macos/art/prompts/thunder.txt	ImageGen prompt		game/magic/skin/thunder.png
+added	macos/art/prompts/tidings.txt	ImageGen prompt		game/magic/skin/tidings.png
+added	macos/art/prompts/titans.txt	ImageGen prompt		game/magic/skin/titans.png
+added	macos/art/prompts/tundra.txt	ImageGen prompt		game/magic/skin/tundra.png
+added	macos/art/prompts/twilight.txt	ImageGen prompt		game/magic/skin/twilight.png
+added	macos/art/prompts/vanguard.txt	ImageGen prompt		game/magic/skin/vanguard.png
+added	macos/art/prompts/visions1.txt	ImageGen prompt		game/magic/skin/visions1.png
+added	macos/art/prompts/visions2.txt	ImageGen prompt		game/magic/skin/visions2.png
+added	macos/art/prompts/visitors.txt	ImageGen prompt		game/magic/skin/visitors.png
+added	macos/art/prompts/wildlings.txt	ImageGen prompt		game/magic/skin/wildlings.png
+added	macos/art/prompts/wonders.txt	ImageGen prompt		game/magic/skin/wonders.png
+added	macos/art/prompts/woodland.txt	ImageGen prompt		game/magic/cityview/hdart/woodland.png
+added	macos/playtest/README.md	playtest		Reproduction and archive instructions
+added	macos/playtest/advance.py	playtest		Human-seat turn input, routine orders and stop conditions
+added	macos/playtest/build.py	playtest		Build the isolated QA executable by Go overlay
+added	macos/playtest/changed-files.tsv	playtest		File inventory relative to campaign start
+added	macos/playtest/changes.md	playtest		Campaign changes, coverage limits and verification
+added	macos/playtest/check_gallery.py	playtest		Headless browser smoke checks for the archive
+added	macos/playtest/checkpoints.py	playtest		Recover replay origins, identify superseded saves and archive positions
+added	macos/playtest/driver.go.txt	playtest		Game updates, normal mouse input, frames, counters and saves
+added	macos/playtest/gallery.html	playtest		Local viewer with filter, pair and split comparisons
+added	macos/playtest/gallery.py	playtest		Validate and archive captures and campaign commands
+added	macos/playtest/journal.md	playtest		Chronological decisions, findings and endpoint
+added	macos/playtest/pixelcheck/main.go	playtest		Rank captures by density of flat 7 × 7 corners
+added	macos/playtest/pixelcheck/main_test.go	playtest		Synthetic checks for the image scanner
+added	macos/playtest/play.py	playtest		Create local sessions, record commands, reject name collisions
+added	macos/playtest/replay.py	playtest		Replay a range of actions and stop when a panel diverges
+added	macos/playtest/resume.py	playtest		Load a checked position in a separate home using the signed Mac build
+added	macos/playtest/review.go.txt	playtest		Recheck one-time presentations in isolated sessions
+added	macos/playtest/surfaces.tsv	playtest		Capture and source references for individual states
+added	macos/playtest/verify.py	playtest		Recheck timeline, references, signatures of saves and displayed turns

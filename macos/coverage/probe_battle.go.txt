@@ -1,0 +1,167 @@
+package game
+
+import (
+	"fmt"
+	"math"
+	"reflect"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/optional"
+)
+
+type animationCheck interface {
+	CoverageEffect(*ebiten.Image, string, *combat.Projectile)
+}
+
+func init() {
+	probes["battle"] = (*audit).battle
+	probes["fields"] = (*audit).fields
+	probes["pointers"] = (*audit).pointers
+}
+
+func (q *audit) battlefield(terrain combat.CombatLandscape, plane data.Plane, test func(*combat.CombatScreen)) {
+	home := q.army(true, units.Longbowmen, units.Catapult, units.OrcShamans)
+	away := q.army(false, units.OrcSwordsmen)
+	defer home.Cleanup()
+	defer away.Cleanup()
+	cfg := combat.ZoneType{}
+	m := combat.MakeCombatModel(q.AllSpells(), home, away, terrain, plane, cfg, data.MagicNone, 0, 0, make(chan combat.CombatEvent, 1000), nil)
+	c := combat.MakeCombatScreen(q.Cache, home, away, optional.Of[combat.ArmyPlayer](home.Player), terrain, plane, cfg, m)
+	defer c.Cancel()
+	m.SelectedUnit = home.GetUnits()[0]
+	target := away.GetUnits()[0]
+	m.Tiles[target.Y][target.X].Unit = nil
+	target.X, target.Y = 14, 14
+	if m.Tiles[target.Y][target.X].Unit != nil {
+		panic("occupied test target")
+	}
+	m.Tiles[target.Y][target.X].Unit = target
+	// Keep the comparison target clear of randomly placed scenery.
+	for y := 12; y <= 17; y++ {
+		for x := 12; x <= 17; x++ {
+			m.Tiles[y][x].ExtraObject = combat.TileTop{Index: -1}
+		}
+	}
+	c.Counter = 41
+	test(c)
+}
+
+func (q *audit) fields() {
+	for i, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		for terrain := combat.CombatLandscapeGrass; terrain <= combat.CombatLandscapeTundra; terrain++ {
+			q.battlefield(terrain, plane, func(c *combat.CombatScreen) {
+				id := fmt.Sprintf("XB%02d", int(terrain)+1+5*i)
+				fmt.Println("BOARD", id, c.Model.Tiles[0][0].Lbx)
+				q.centered(id, c.Draw)
+			})
+		}
+	}
+}
+
+func (q *audit) pointers() {
+	defer inputmanager.CoveragePointer(0, 0, "")
+	q.battlefield(combat.CombatLandscapeGrass, data.PlaneArcanus, func(c *combat.CombatScreen) {
+		for j, sample := range []struct {
+			state combat.MouseState
+			x, y  int
+		}{
+			{combat.CombatMoveOk, 144, 102}, {combat.CombatMeleeAttackOk, 180, 81},
+			{combat.CombatRangeAttackOk, 180, 81}, {combat.CombatCast, 181, 83},
+			{combat.CombatNotOk, 315, 163}, {combat.CombatMoveOk, 0, 0},
+			{combat.CombatNotOk, 212, 181}, {combat.CombatClickHud, 42, 59},
+		} {
+			c.MouseState = sample.state
+			c.DoSelectUnit = sample.state == combat.CombatCast
+			x, y := scale.Scale(sample.x), scale.Scale(sample.y)
+			inputmanager.CoveragePointer(scale.PanelX+x, scale.PanelY+y, "")
+			tx, ty := c.ScreenToTile(float64(x), float64(y))
+			c.MouseTileX, c.MouseTileY = int(math.Round(tx)), int(math.Round(ty))
+			q.centered(fmt.Sprintf("XP%02d", j+1), c.Draw)
+		}
+	})
+}
+
+// Exercise every concrete projectile factory. This follows the animation
+// selection and targeting in the same constructors used by live combat.
+// The probe freezes frames without resolving damage into the test army.
+func (q *audit) battle() {
+	q.battlefield(combat.CombatLandscapeGrass, data.PlaneArcanus, func(c *combat.CombatScreen) {
+		target := c.Model.AttackingArmy.GetUnits()[0]
+		shooter := c.Model.DefendingArmy.GetUnits()[0]
+		v := reflect.ValueOf(c)
+		count := 0
+		for i := range v.NumMethod() {
+			method := v.Type().Method(i)
+			fn := v.Method(i)
+			if !strings.HasPrefix(method.Name, "Create") || fn.Type().NumOut() != 1 || fn.Type().Out(0) != reflect.TypeFor[*combat.Projectile]() {
+				continue
+			}
+			args := []reflect.Value{}
+			for j := range fn.Type().NumIn() {
+				var arg any
+				switch fn.Type().In(j) {
+				case reflect.TypeFor[int]():
+					arg = 14
+				case reflect.TypeFor[*combat.ArmyUnit]():
+					arg = target
+					if j > 0 {
+						arg = shooter
+					}
+				case reflect.TypeFor[combat.ArmyPlayer]():
+					arg = c.Model.DefendingArmy.Player
+				default:
+					panic(method.Name)
+				}
+				args = append(args, reflect.ValueOf(arg))
+			}
+			count++
+			id := fmt.Sprintf("X%03d", count)
+			p := fn.Call(args)[0].Interface().(*combat.Projectile)
+			fmt.Println("PROJECTILE", id, method.Name, len(p.Explode.Frames))
+			if verify, ok := any(c).(animationCheck); ok {
+				verify.CoverageEffect(q.panel, id, p)
+			}
+			c.Model.Projectiles = []*combat.Projectile{p}
+			if !p.Exploding {
+				p.X, p.Y = p.TargetX-math.Cos(p.Angle)*30, p.TargetY-math.Sin(p.Angle)*30
+				p.Animation.CurrentFrame = len(p.Animation.Frames) / 2
+				q.centered(id+"f", c.Draw)
+			}
+			p.Exploding = true
+			p.X, p.Y = p.TargetX, p.TargetY
+			p.Explode.CurrentFrame = len(p.Explode.Frames) / 2
+			q.centered(id, c.Draw)
+		}
+		if count < 63 {
+			panic("incomplete combat effects")
+		}
+		for j, u := range c.Model.DefendingArmy.GetUnits() {
+			c.Model.Projectiles = nil
+			c.CreateRangeAttack(u, target)
+			if len(c.Model.Projectiles) == 0 {
+				panic(u.Unit.GetName())
+			}
+			for _, p := range c.Model.Projectiles {
+				p.X, p.Y = (p.X+p.TargetX)/2, (p.Y+p.TargetY)/2
+			}
+			id := fmt.Sprintf("XR%02d", j+1)
+			fmt.Println("VOLLEY", id, u.Unit.GetName())
+			if verify, ok := any(c).(animationCheck); ok {
+				for _, p := range c.Model.Projectiles {
+					verify.CoverageEffect(q.panel, id, p)
+				}
+			}
+			q.centered(id+"f", c.Draw)
+			for _, p := range c.Model.Projectiles {
+				p.X, p.Y, p.Exploding = p.TargetX, p.TargetY, true
+			}
+			q.centered(id, c.Draw)
+		}
+	})
+}

@@ -1,0 +1,175 @@
+package game
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/kazzmir/master-of-magic/game/magic/gamemenu"
+	"github.com/kazzmir/master-of-magic/game/magic/mainview"
+	"github.com/kazzmir/master-of-magic/game/magic/serialize"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+)
+
+func init() {
+	probes["boundary"] = (*audit).boundary
+	probes["menu"] = (*audit).menu
+	probes["retry"] = (*audit).retry
+}
+
+func (q *audit) boundary() {
+	q.centered("MT09", mainview.DrawDataPrompt)
+	q.centered("MT10", mainview.DrawClosing)
+}
+
+// Deliberately isolated. No disk load, save, deletion or user settings changes.
+type testSlots struct {
+	gamemenu.GameLoader
+	slots        map[string]serialize.SaveMetadata
+	loads, saves int
+	retry        bool
+}
+
+func (s *testSlots) LoadMetadata(path string) (serialize.SaveMetadata, bool) {
+	m, ok := s.slots[path]
+	return m, ok
+}
+func (s *testSlots) LoadNew(path string) error {
+	s.loads++
+	return errors.New("The selected save could not be read.")
+}
+func (s *testSlots) SaveToPath(path, name string) error {
+	s.saves++
+	if s.retry {
+		s.slots[path] = serialize.SaveMetadata{Name: name, Date: time.Date(2026, 12, 12, 19, 10, 20, 0, time.UTC)}
+		return nil
+	}
+	return errors.New("This disk has no space left.")
+}
+func (q *audit) menu() {
+	defer panelSession()()
+	files := &testSlots{slots: map[string]serialize.SaveMetadata{}}
+	title := mainview.MakeMainScreen(q.Cache, files, q.Music, q.Settings)
+	title.UI.Counter = 60
+	q.centered("MT01", title.Draw)
+	for i, name := range []string{"Westmarch", "Council at Dawn", "Égide", "The Eastern Constellations", "", "Across the Sea", "Last Outpost"} {
+		files.slots[fmt.Sprintf("file%d.magic-save", i+1)] = serialize.SaveMetadata{Name: name, Date: time.Date(2026, 12, 10, 20, i, 19, 0, time.UTC)}
+	}
+	title = mainview.MakeMainScreen(q.Cache, files, q.Music, q.Settings)
+	title.UI.Counter = 550
+	q.centered("MT02", title.Draw)
+	screen := &ui.UI{Cache: q.Cache}
+	screen.SetElementsFromArray(nil)
+	slots, _ := gamemenu.MakeGameMenuUI(q.Cache, files, files, nil, func() { panic("quit during probe") })
+	screen.AddGroup(slots)
+	defer screen.UnfocusElement()
+	for range 12 {
+		screen.StandardUpdate()
+	}
+	q.centered("MT03", screen.StandardDraw)
+	click := func(x, y int) {
+		for _, down := range []string{"left", "up", ""} {
+			panelPoint(x, y, down)
+			screen.StandardUpdate()
+		}
+	}
+	click(60, 79)
+	q.centered("MT04", screen.StandardDraw)
+	click(94, 177)
+	if files.loads != 1 {
+		panic("load click missed")
+	}
+	for range 10 {
+		screen.StandardUpdate()
+	}
+	q.centered("MT05", screen.StandardDraw)
+	click(142, 110)
+	for range 12 {
+		screen.StandardUpdate()
+	}
+	click(58, 154)
+	click(134, 177)
+	if files.saves != 1 {
+		panic("save click missed")
+	}
+	for range 12 {
+		screen.StandardUpdate()
+	}
+	q.centered("MT06", screen.StandardDraw)
+}
+
+// Additional checks for corrected behavior. The original did not report save errors.
+func (q *audit) retry() {
+	defer panelSession()()
+	files := &testSlots{slots: map[string]serialize.SaveMetadata{}}
+	screen := &ui.UI{Cache: q.Cache}
+	defer screen.UnfocusElement()
+	step := func() {
+		for range 12 {
+			screen.StandardUpdate()
+		}
+	}
+	click := func(x, y int) {
+		for _, down := range []string{"left", "up", ""} {
+			panelPoint(x, y, down)
+			screen.StandardUpdate()
+		}
+		step()
+	}
+	screen.SetElementsFromArray(nil)
+	slots, _ := gamemenu.MakeGameMenuUI(q.Cache, files, files, nil, func() { panic("unexpected quit") })
+	screen.AddGroup(slots)
+	step()
+	click(60, 154)
+	click(94, 177)
+	if files.loads != 0 {
+		panic("empty load enabled")
+	}
+	click(60, 154)
+	screen.UnfocusElement()
+	name := ""
+	for _, e := range screen.GetHighestLayer() {
+		if e.Rect.Min.Y == 150 && e.TextEntry != nil {
+			name = e.TextEntry(e, strings.Repeat("Été", 36))
+		}
+	}
+	if len(name) == 0 || len(name) >= 216 || !utf8.ValidString(name) {
+		panic("save name truncated inside a character or missing")
+	}
+	click(134, 177)
+	if screen.GetHighestLayerValue() != 4 || files.saves != 1 {
+		panic("save failure not visible")
+	}
+	click(142, 110)
+	if screen.GetHighestLayerValue() != 3 {
+		panic("error not dismissed")
+	}
+	files.retry = true
+	click(134, 177)
+	if files.saves != 2 || files.slots["file8.magic-save"].Name != name {
+		panic("retry failed")
+	}
+	q.centered("MT07", screen.StandardDraw)
+	click(94, 177)
+	if files.loads != 1 {
+		panic("saved slot not loadable")
+	}
+	screen.UnfocusElement()
+	screen.RemoveGroup(slots)
+	slots, _ = gamemenu.MakeGameMenuUI(q.Cache, files, nil, nil, func() { panic("unexpected quit") })
+	screen.AddGroup(slots)
+	step()
+	click(60, 154)
+	click(134, 177)
+	if files.saves != 2 {
+		panic("save from title")
+	}
+	for _, e := range screen.GetHighestLayer() {
+		if e.TextEntry != nil {
+			panic("editable title browser")
+		}
+	}
+	q.centered("MT08", screen.StandardDraw)
+}

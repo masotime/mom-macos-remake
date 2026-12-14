@@ -1,0 +1,147 @@
+package game
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/optional"
+)
+
+func init() {
+	probes["muster"] = (*audit).muster
+	probes["champion"] = (*audit).champion
+}
+
+// Place existing companies on separate visible cells, and exercise the
+// actual battlefield depth ordering, animation and banner shading. Do not
+// rescale any sprite for the contact sheet or paint units into the frames.
+func (q *audit) muster() {
+	defer panelSession()()
+	n := 0
+	for batch := range slices.Chunk(units.AllUnits, 18) {
+		n++
+		q.musterField(n, batch)
+	}
+}
+
+func (q *audit) musterField(n int, batch []units.Unit) {
+	batch = slices.Clone(batch)
+	// Keep naturally invisible companies on the human side. Preserve the
+	// catalogue order for other entries, without changing AllUnits.
+	slices.SortStableFunc(batch, func(a, b units.Unit) int {
+		ai, bi := a.HasAbility(data.AbilityInvisibility), b.HasAbility(data.AbilityInvisibility)
+		if ai == bi {
+			return 0
+		}
+		if ai {
+			return -1
+		}
+		return 1
+	})
+	mid := (len(batch) + 1) / 2
+	home := q.army(true, batch[:mid]...)
+	away := q.army(false, batch[mid:]...)
+	defer home.Cleanup()
+	defer away.Cleanup()
+	zone := combat.ZoneType{}
+	land, plane := combat.CombatLandscapeGrass, data.PlaneArcanus
+	m := combat.MakeCombatModel(q.AllSpells(), home, away, land, plane, zone, data.MagicNone, 0, 0, make(chan combat.CombatEvent, 1000), nil)
+	c := combat.MakeCombatScreen(q.Cache, home, away, optional.Of[combat.ArmyPlayer](home.Player), land, plane, zone, m)
+	defer c.Cancel()
+	for y, row := range m.Tiles {
+		for x := range row {
+			m.Tiles[y][x].Unit = nil
+			m.Tiles[y][x].ExtraObject = combat.TileTop{Index: -1}
+		}
+	}
+	group := slices.Concat(home.GetUnits(), away.GetUnits())
+	if len(group) != len(batch) {
+		panic("unexpected group size")
+	}
+	m.SelectedUnit = nil
+	c.MouseTileX, c.MouseTileY = -1, -1
+	for i, u := range group {
+		px, py := 32+51*(i%6), 38+50*(i/6)
+		x, y := c.ScreenToTile(float64(scale.Scale(px)), float64(scale.Scale(py)))
+		u.X, u.Y = int(math.Round(x)), int(math.Round(y))
+		if m.Tiles[u.Y][u.X].Unit != nil {
+			panic("company grid overlap")
+		}
+		m.Tiles[u.Y][u.X].Unit = u
+		u.MoveX, u.MoveY = float64(u.X), float64(u.Y)
+		u.Facing = units.FacingDownRight
+		if i >= mid {
+			u.Facing = units.FacingDownLeft
+		}
+	}
+	for i, u := range group {
+		// Confirm the normal visibility predicate will draw each company.
+		if !c.IsUnitVisible(u) {
+			panic(fmt.Sprintf("invisible field entry %s on board %d", u.Unit.GetName(), n))
+		}
+		f, id := u.Unit.GetLbxFile(), u.Unit.GetLbxIndex()
+		if f != batch[i].LbxFile || id != batch[i].Index {
+			panic("army reordered")
+		}
+		matrix := c.GetCameraMatrix()
+		px, py := matrix.Apply(float64(u.X), float64(u.Y))
+		fmt.Printf("COMPANY\t%02d\t%02d\t%s\t%d\t%s\t%s\t%.0f\t%.0f\n", n, i+1, f, id, batch[i].Race.String(), u.Unit.GetName(), px*scale.ScaleAmount+float64(scale.PanelX), py*scale.ScaleAmount+float64(scale.PanelY))
+	}
+	for t, pose := range []string{"idle", "move", "strike", "guard"} {
+		for _, u := range group {
+			u.Moving, u.Attacking, u.Defending = t == 1, t == 2, t == 3
+		}
+		c.Counter = []uint64{0, 11, 21, 20}[t]
+		q.centered(fmt.Sprintf("XF%02d%s", n, strings.ToUpper(pose[:1])), c.Draw)
+	}
+}
+
+func (q *audit) champion() {
+	defer panelSession()()
+	home := q.army(true)
+	away := q.army(false, units.HighMenSpearmen)
+	defer home.Cleanup()
+	defer away.Cleanup()
+	h := hero.MakeHeroSimple(hero.HeroRavashack)
+	h.SetBanner(data.BannerBlue)
+	home.AddUnit(h)
+	zone := combat.ZoneType{}
+	land, plane := combat.CombatLandscapeGrass, data.PlaneArcanus
+	m := combat.MakeCombatModel(q.AllSpells(), home, away, land, plane, zone, data.MagicNone, 0, 0, make(chan combat.CombatEvent, 1000), nil)
+	c := combat.MakeCombatScreen(q.Cache, home, away, optional.Of[combat.ArmyPlayer](home.Player), land, plane, zone, m)
+	defer c.Cancel()
+	u := home.GetUnits()[0]
+	u.ResetTurnData(m)
+	u.CastingSkill = 52
+	book := q.AllSpells()
+	u.Spells.AddSpell(book.FindByName("Fire Bolt"))
+	m.SelectedUnit = u
+	if !u.CanCast() || !m.InControl(home.Player) {
+		panic("not ready to cast")
+	}
+	card := combat.MakeUnitView(q.Cache, c.UI, u)
+	c.UI.AddGroup(card)
+	c.UI.Counter += 15
+	card.Counter += 15
+	q.centered("XH01", c.Draw)
+	c.UI.RemoveGroup(card)
+	panelPoint(154, 172, "left")
+	c.UI.StandardUpdate()
+	panelPoint(154, 172, "up")
+	c.UI.StandardUpdate()
+	panelPoint(132, 82, "")
+	for range 12 {
+		c.UI.StandardUpdate()
+	}
+	if c.UI.GetHighestLayerValue() == 0 {
+		panic("missing caster selector")
+	}
+	q.centered("XH02", c.Draw)
+}

@@ -1,0 +1,142 @@
+package unitview
+
+import (
+	"fmt"
+	"image"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/help"
+	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/util"
+	"github.com/kazzmir/master-of-magic/lib/lbx"
+)
+
+// Keep presentation, help and removal attached to the same row. No lookup
+// of a legacy sprite is required for an ability to exist on an HD page.
+type cardEntry struct {
+	name   string
+	art    *ebiten.Image
+	topics []help.HelpEntry
+	item   *artifact.Artifact
+	effect data.UnitEnchantment
+}
+
+func cardEntries(unit UnitAbilities, abilitiesOnly bool, book *help.Help) []cardEntry {
+	var rows []cardEntry
+	if !abilitiesOnly {
+		if unit.GetRace() != data.RaceFantastic {
+			level := unit.GetExperienceData()
+			rows = append(rows, cardEntry{name: fmt.Sprintf("%s  ·  %d XP", level.Name(), unit.GetExperience()), art: rankArt(level), topics: rankHelp(book, level)})
+		}
+		gear := unit.GetArtifacts()
+		for i, slot := range unit.GetArtifactSlots() {
+			if i < len(gear) && gear[i] != nil {
+				rows = append(rows, cardEntry{name: gear[i].Name, art: artifact.Artwork(*gear[i]), item: gear[i]})
+			} else {
+				name, icon := artifact.SlotArt(slot)
+				row := cardEntry{name: "Empty · " + name, art: icon}
+				for idx, topic := range book.Entries {
+					if topic.LbxIndex == slot.ImageIndex() && strings.EqualFold(topic.Lbx, "itemisc.lbx") {
+						row.topics = book.GetEntries(idx)
+						break
+					}
+				}
+				rows = append(rows, row)
+			}
+		}
+	}
+	if unit.IsUndead() {
+		rows = append(rows, cardEntry{name: "Undead", art: skin.Symbol("Undead"), topics: book.GetEntriesByName("Undead")})
+	}
+	for _, ability := range unit.GetAbilities() {
+		rows = append(rows, cardEntry{name: ability.Name(), art: skin.Symbol(ability.Name()), topics: AbilityHelp(book, ability)})
+	}
+	for _, e := range unit.GetEnchantments() {
+		rows = append(rows, cardEntry{name: skin.EffectLabel(e), art: skin.UnitEffect(e), topics: effectHelp(book, e), effect: e})
+	}
+	return rows
+}
+
+func hdAbilities(group *ui.UIElementGroup, cache *lbx.LbxCache, images *util.ImageCache, unit UnitAbilities, x, y int, layer ui.UILayer, opacity *util.AlphaFadeFunc, abilitiesOnly bool, first int, allowDismiss bool) []*ui.UIElement {
+	book, _ := help.ReadHelpFromCache(cache)
+	rows := cardEntries(unit, abilitiesOnly, &book)
+	const perPage = 4
+	pageCount := func() int { return max(1, (len(rows)+perPage-1)/perPage) }
+	page := first % pageCount()
+	lookup := func(n int) *cardEntry {
+		index := page*perPage + n
+		if index >= len(rows) {
+			return nil
+		}
+		return &rows[index]
+	}
+	var elements []*ui.UIElement
+	for n := range min(perPage, len(rows)) {
+		rect := image.Rect(x, y+17*n, x+189, y+17*n+16)
+		elements = append(elements, &ui.UIElement{
+			Layer: layer, Rect: rect,
+			Draw: func(e *ui.UIElement, dst *ebiten.Image) {
+				if row := lookup(n); row != nil {
+					drawHDAbility(dst, e.Rect, row.name, row.art, (*opacity)())
+				}
+			},
+			RightClick: func(*ui.UIElement) {
+				row := lookup(n)
+				if row == nil {
+					return
+				}
+				if row.item != nil {
+					group.AddElement(makeItemPopup(group, cache, images, layer, row.item))
+					return
+				}
+				if len(row.topics) > 0 {
+					topic := row.topics[0]
+					topic.Headline = row.name
+					group.AddElement(ui.MakeHelpWithArt(group, cache, images, layer+1, row.art, topic, row.topics[1:]...))
+				}
+			},
+			LeftClick: func(*ui.UIElement) {
+				row := lookup(n)
+				if !allowDismiss || row == nil || row.effect == data.UnitEnchantmentNone {
+					return
+				}
+				message := fmt.Sprintf("Do you wish to turn off the %v spell?", row.name)
+				group.AddElements(ui.MakeConfirmDialogWithLayer(group, cache, images, layer+1, message, false, func() {
+					unit.RemoveEnchantment(row.effect)
+					rows = cardEntries(unit, abilitiesOnly, &book)
+					page = min(page, pageCount()-1)
+				}, func() {}))
+			},
+		})
+	}
+	if pageCount() > 1 {
+		for i, dir := range []int{-1, 1} {
+			y0 := y + 52*i
+			pressed := false
+			elements = append(elements, &ui.UIElement{
+				Layer: layer, Rect: image.Rect(x+190, y0, x+205, y0+15),
+				LeftClick: func(*ui.UIElement) { pressed = true },
+				LeftClickRelease: func(*ui.UIElement) {
+					pressed = false
+					page = (page + dir + pageCount()) % pageCount()
+				},
+				Draw: func(e *ui.UIElement, dst *ebiten.Image) {
+					if pageCount() <= 1 {
+						return
+					}
+					a := (*opacity)()
+					ui.DrawHDButton(dst, e.Rect, "", pressed, a)
+					skin.Image(dst, skin.Symbol([2]string{"Page Back", "Page Forward"}[i]), e.Rect.Inset(2), a)
+					if i == 0 {
+						skin.Center(dst, fmt.Sprintf("%d/%d", page+1, pageCount()), image.Rect(x+190, y+25, x+205, y+42), 6.4, skin.Gold, a)
+					}
+				},
+			})
+		}
+	}
+	return elements
+}

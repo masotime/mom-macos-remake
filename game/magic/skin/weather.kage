@@ -1,0 +1,118 @@
+//kage:unit pixels
+
+package main
+
+var Clock float
+var Phase float
+var Kind float
+var Opacity float
+
+func hash(p vec2) float {
+    q := fract(p.xyx*vec3(.1031,.1030,.0973))
+    q += dot(q,q.yzx+33.33)
+    return fract((q.x+q.y)*q.z)
+}
+
+func noise(point vec2) float {
+    p := floor(point)
+    f := fract(point)
+    f *= f*(3.0-2.0*f)
+    return mix(mix(hash(p),hash(p+vec2(1,0)),f.x),mix(hash(p+vec2(0,1)),hash(p+1),f.x),f.y)
+}
+
+func billow(p vec2) float {
+    q := vec2(.8*p.x-.6*p.y,.6*p.x+.8*p.y)*2.13
+    return .51*noise(p)+.28*noise(q)+.14*noise(p*4.47)+.07*noise(q*5.11)
+}
+
+func ink(rgb vec3, a float) vec4 {
+    v := clamp(a*Opacity,0,1)
+    return vec4(clamp(rgb,vec3(0),vec3(1))*v,v)
+}
+
+func Fragment(dst vec4,src vec2,tint vec4) vec4 {
+    uv := (src-imageSrc0Origin())/256
+    p := uv*2-1
+    t := Clock
+    if Kind<1.5 {
+        h := 1-uv.y
+        x := uv.x+Phase
+        q := vec2(x*5.4,h*3.2-t*2.53)
+        f := noise(q*.6+vec2(-t*.41,0))
+        q.x += .87*h*sin(f*6+t)
+        a := billow(q)
+        b := billow(q*2.8+vec2(a*2,t*.33))
+        energy := .12 + a*.59+b*.23 - h
+        embers := vec2(27*x+1.6*sin(t*2+4*h),h*12-t*7)
+        spark := step(.91,hash(floor(embers)))*exp(-53*dot(fract(embers)-.5,fract(embers)-.5))*(1-h)
+        if Kind<.5 {
+            hot:=smoothstep(.15,.7,energy)
+            rgb:=mix(vec3(.88,.12,.018),vec3(1,.69,.047),smoothstep(-.04,.38,energy))
+            rgb=mix(rgb,vec3(1,.98,.65),hot)+spark
+            return ink(rgb,smoothstep(-.075,.13,energy)+.18*smoothstep(-.29,.05,energy)+spark)
+        }
+        w:= .5+.5*sin(a*12+q.y*1.7+q.x*2)
+        edge:=1-smoothstep(.0,.1,abs(energy))
+        rgb:=mix(vec3(.027,.021,.083),vec3(.27,.13,.5),b*b*w)
+        rgb+=vec3(.52,.37,.99)*(edge*.88+.36*pow(w,9)+spark)
+        return ink(rgb,smoothstep(-.16,.06,energy)*.95+spark)
+    }
+    if Kind<2.5 {
+        q:=p*2.5+Phase*1.7
+        a:=billow(q+vec2(t*.075,0))
+        b:=billow(q*4+vec2(a,t*.12))
+        d:=abs(p.x)+abs(p.y)-.94+(a-.55)*.39+(b-.5)*.24
+        s:=smoothstep(.5,.65,b)
+        rgb:=mix(vec3(.17,.095,.056),vec3(.49,.31,.14),.5*a+.37*b+s*.16)
+        rgb+=vec3(.28,.22,.13)*pow(s,5)*smoothstep(.46,.72,a)
+        rgb*=.67+.33*smoothstep(.0,.18,abs(d+.06))
+        return ink(rgb,(1-smoothstep(-.09,.02,d))*(1-smoothstep(.88,1,max(abs(p.x),abs(p.y)))))
+    }
+    if Kind<3.5 {
+        q:=vec2(p.x*5.6+t*.1,p.y*4.9)
+        a:=billow(q)
+        b:=billow(q*2.8+vec2(t*.052,a*1.5))
+        d:=length(p)+.38*(a-.4)+.29*(b-.52)
+        rgb:=mix(vec3(.42,.52,.71),vec3(1,1,.985),smoothstep(.18,.76,(1-a)*.71+b*.45-p.y*.15))
+        return ink(rgb,(1-smoothstep(.7,1.05,d))*(1-smoothstep(.84,1,length(p))))
+    }
+    if Kind>4.5 {
+        // Cloud ceiling over the thin band of sky in a settlement. Phase
+        // shifts the tint of the distant haze on Myrror.
+        q:=vec2(uv.x*14.0+t*.093,uv.y*2.81)
+        a:=billow(q)
+        b:=billow(q*2.57+vec2(a*1.9,t*.12))
+        c:=billow(q*6.48+vec2(t*.19,b*2))
+        w:=.56*a+.28*b+.16*c
+        veil:=1-smoothstep(.35,.91,uv.y+(w-.5)*.52)
+        light:=smoothstep(.16,.76,w*.77+uv.y*.43)
+        rgb:=mix(vec3(.03,.014,.072),vec3(.41,.24,.51),light*light)
+        if Kind<5.5 {
+            // Branching molten edges against a storm, with a hot fracture
+            // crossing at a shallow angle, fading out over the first plots.
+            d:=abs(.17+.41*(a-.5)+.17*(b-.5)+.06*(c-.5)+.1*sin(q.x)-uv.y)
+            heat:=.58*exp(-14*d)+.8*exp(-90*d)
+            ember:=.66+.21*sin(t*3+q.x*1.1+a*4)
+            rgb=mix(vec3(.135,.019,.056),vec3(.88,.19,.016),light*light)
+            rgb+=vec3(1,.56,.09)*ember*heat+vec3(.94,.84,.32)*heat*heat*.51
+        } else {
+            rgb+=vec3(.13,.14,.43)*smoothstep(.38,.75,c)*b
+        }
+        rgb*=mix(vec3(1),vec3(.83,.92,1.35),Phase)
+        return ink(rgb,veil*.97)
+    }
+    // A tapering column of lit vapour. Eddies wind around the core faster
+    // than the silhouette drifts. The foot remains on the targeted tile.
+    y:=1-uv.y
+    z:=p.x-.135*sin(t*4+y*6)*y
+    width:=.098+y*y*.81
+    r:=abs(z)/width
+    twist:=asin(clamp(z/width,-1,1))
+    band:=y*23+twist*1.6-t*9
+    a:=billow(vec2(4*twist+t*4,band*.86))
+    edge:=1-smoothstep(.6,1.1,r+.46*(a-.4))
+    glow:=pow(.5+.5*sin(band*2+a*6),3)
+    rgb:=mix(vec3(.18,.043,.47),vec3(.94,.69,1),a*.72+glow*.52)
+    rgb+=vec3(.32,.18,.02)*exp(-r*7)
+    return ink(rgb,edge*smoothstep(0,.07,y)*(1-smoothstep(.8,.99,y))*(.62+.37*glow))
+}

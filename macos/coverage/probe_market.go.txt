@@ -1,0 +1,144 @@
+package game
+
+import (
+	"fmt"
+
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() {
+	probes["market"] = (*audit).market
+}
+
+func (q *audit) market() {
+	p := q.Model.GetHumanPlayer()
+	stored, wide, frames := p.Gold, scale.Wide, len(q.Drawers)
+	defer func() {
+		p.Gold, scale.Wide = stored, wide
+		inputmanager.CoveragePointer(-1, -1, "")
+		if len(q.Drawers) != frames || q.HudUI.GetHighestLayerValue() != 0 {
+			panic("market left an open window")
+		}
+	}()
+	p.Gold = 10005
+	panelPoint(-1, -1, "")
+	spells := q.AllSpells()
+	sp := spells.FindByName("Spell Of Mastery")
+	if sp.Name == "" {
+		sp = spells.FindByName("Great Unsummoning")
+	}
+	if sp.Name == "" {
+		panic("expected a late spell")
+	}
+	q.inspect("MH01", 66, func(y coroutine.YieldFunc) { q.wizlabAnimation(y, p.Wizard, sp) })
+	advance(q.blinkRed, func(t int) bool {
+		if t == 6 {
+			q.window("MH02")
+		}
+		return false
+	})
+	var item *artifact.Artifact
+	for _, slot := range q.Model.ArtifactPool.Slots {
+		if slot != nil && slot.HasSpellCharges() && (item == nil || len(slot.Powers) > len(item.Powers)) {
+			item = artifact.CloneArtifact(slot)
+		}
+	}
+	if item == nil {
+		panic("charged item")
+	}
+	advance(func(y coroutine.YieldFunc) { q.doMerchant(y, 1457, item, p) }, func(t int) bool {
+		switch t {
+		case 3:
+			if afterAudit() {
+				panelPoint(265, 159, "left")
+			}
+		case 4:
+			if afterAudit() {
+				panelPoint(80, 82, "up")
+			}
+		case 5:
+			panelPoint(-1, -1, "")
+		case 11:
+			q.window("MH03")
+			panelPoint(197, 160, "left")
+		case 12:
+			q.window("MH04")
+			panelPoint(197, 160, "up")
+		case 13:
+			panelPoint(-1, -1, "")
+		}
+		if t > 40 {
+			panic("merchant did not close")
+		}
+		return false
+	})
+	if p.Gold != 10005 {
+		panic("declined offer charged gold")
+	}
+	func() {
+		play, draw := q.showItemPopup(item, q.Cache, &q.ImageCache, nil)
+		q.PushDrawer(draw)
+		defer q.PopDrawer()
+		q.inspect("MH05", 15, play)
+	}()
+	rich := Treasure{Treasures: []TreasureItem{
+		&TreasureGold{Amount: 587}, &TreasureMana{Amount: 1234}, &TreasureMagicalItem{Artifact: item},
+		&TreasurePrisonerHero{Hero: hero.MakeHeroSimple(hero.HeroBrax)}, &TreasureSpell{Spell: sp},
+		&TreasureSpellbook{Magic: data.LifeMagic, Count: 2}, &TreasureRetort{Retort: data.RetortCharismatic},
+	}}
+	for i, haul := range []Treasure{rich, {}} {
+		advance(func(y coroutine.YieldFunc) { q.doTreasurePopup(y, p, haul) }, func(t int) bool {
+			switch t {
+			case 12:
+				q.window(fmt.Sprintf("MH%02d", 6+i))
+				panelPoint(100, 96, "left")
+			case 13:
+				panelPoint(100, 96, "up")
+			case 14:
+				panelPoint(-1, -1, "")
+			}
+			if t > 40 {
+				panic("treasure did not close")
+			}
+			return false
+		})
+	}
+	group := player.MakeUnitStack()
+	for i, u := range []units.Unit{units.GreatDrake, units.DragonTurtle, units.Warship, units.GreatWyrm, units.GiantSpiders, units.HighMenSpearmen, units.FloatingIsland, units.Trireme, units.Zombie} {
+		one := units.MakeOverworldUnitFromUnit(u, 0, 0, data.PlaneArcanus, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
+		if i == 2 {
+			one.AddEnchantment(data.UnitEnchantmentHolyArmor)
+		}
+		group.AddUnit(one)
+	}
+	for i, pos := range []int{81, 184} {
+		y := pos
+		panelPoint(80, y, "")
+		var result units.StackUnit
+		advance(func(f coroutine.YieldFunc) { result = q.doSelectUnit(f, p, group) }, func(t int) bool {
+			switch t {
+			case 14:
+				q.window(fmt.Sprintf("MH%02d", 8+i))
+				panelPoint(80, y, "left")
+			case 15:
+				panelPoint(80, y, "up")
+			case 16:
+				panelPoint(-1, -1, "")
+			}
+			if t > 40 {
+				panic("picker did not close")
+			}
+			return false
+		})
+		if i == 0 && result != group.Units()[3] || i == 1 && result != nil {
+			panic("picker result")
+		}
+	}
+}

@@ -1,0 +1,124 @@
+package spellbook
+
+import (
+	"image"
+	"slices"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/lib/set"
+)
+
+func TestStudySelection(t *testing.T) {
+	for i := range 8 {
+		box := studyBox(i/4, i%4)
+		for _, point := range []image.Point{box.Min, box.Max.Sub(image.Pt(1, 1))} {
+			if got := studyIndex(point); got != i {
+				t.Fatalf("%v row %d selected %d", point, i, got)
+			}
+		}
+	}
+	for _, point := range []image.Point{{1, 40}, {298, 14}, {160, 55}, {205, 69}, {311, 110}, {125, 186}} {
+		if studyIndex(point) != -1 {
+			t.Fatalf("margin %v selected spell", point)
+		}
+	}
+	pages := make([]Page, 5)
+	shown := Spell{Name: "Ice Bolt"}
+	learned := Spell{Name: "Disenchant"}
+	hidden := Spell{Name: "Call the Void"}
+	candidate := Spell{Name: "Nature's Eye"}
+	pages[2].Spells.Spells = []Spell{shown, learned, hidden}
+	pages[4].Spells.Spells = []Spell{candidate}
+	pages[4].IsResearch = true
+	known := Spells{Spells: []Spell{shown}}
+	for i := -1; i <= 8; i++ {
+		sp := studySpell(pages, 2, 3, i, known, learned)
+		if i == 0 && sp != shown || i == 1 && sp != learned || (i < 0 || i > 1) && sp.Valid() {
+			t.Fatal(i, sp)
+		}
+	}
+	if studySpell(pages, 3, 4, 4, known, learned) != candidate || studySpell(pages, 4, 5, 4, known, learned).Valid() {
+		t.Fatal("last spread")
+	}
+}
+
+func TestExtraPower(t *testing.T) {
+	for _, v := range []struct{ pos, width, max, extra int }{{-1, 20, 27, 0}, {0, 20, 27, 0}, {65, 105, 20, 13}, {67, 111, 20, 12}, {19, 20, 27, 27}, {55, 20, 27, 27}, {29, 20, 0, 0}} {
+		n := powerAt(v.pos, v.width, v.max)
+		if n != v.extra {
+			t.Fatal(v, n)
+		}
+		s := Spell{CastCost: 5, Eligibility: EligibilityBoth}
+		for _, world := range []bool{false, true} {
+			priced := chargedSpell(s, world, n)
+			if n == 0 && priced != s {
+				t.Fatal("zero power lost the charge key")
+			}
+			if priced.SpentAdditionalCost(world) != n || priced.Cost(world) != s.BaseCost(world)+n || s.OverrideCost != 0 {
+				t.Fatalf("%v %v", v, priced)
+			}
+		}
+	}
+}
+
+func TestCastShelf(t *testing.T) {
+	for i, m := range schoolOrder {
+		if magicToOrder(m) != i {
+			t.Fatalf("%v sorted out of order", m)
+		}
+	}
+	a := Spell{Name: "Web", Index: 3, Magic: data.NatureMagic}
+	b := Spell{Name: "Fire Bolt", Index: 7, Magic: data.ChaosMagic}
+	c := Spell{Name: "Ice Bolt", Index: 9, Magic: data.SorceryMagic}
+	d := Spell{Name: "Earthquake", Index: 11, Magic: data.NatureMagic}
+	e := Spell{Name: "Flight", Index: 12, Magic: data.SorceryMagic}
+	known := Spells{Spells: []Spell{a, b}}
+	charges := map[Spell]int{a: 1, e: 0, d: 4, c: 2}
+	on := set.NewSet[data.MagicType]()
+	on.InsertMany(data.SorceryMagic, data.NatureMagic)
+	for range 100 {
+		all := castShelf(known, charges, true)
+		if !slices.Equal(all.Spells, []Spell{a, b, c, d}) {
+			t.Fatalf("unstable charges %v", all)
+		}
+		if !slices.Equal(filteredShelf(all, on).Spells, []Spell{a, c, d}) {
+			t.Fatal("unstable filters")
+		}
+		if counts := schoolCounts(all); len(counts) != 3 || counts[a.Magic] != 2 || counts[c.Magic] != 1 {
+			t.Fatal("incorrect counts")
+		}
+		on.Clear()
+		if !slices.Equal(filteredShelf(all, on).Spells, []Spell{a, b, c, d}) {
+			t.Fatal("unable to clear")
+		}
+		on.InsertMany(data.NatureMagic, data.SorceryMagic)
+	}
+	if len(known.Spells) != 2 || charges[d] != 4 {
+		t.Fatal("mutated state")
+	}
+}
+
+type referenceCaster struct{ testCaster }
+
+func (referenceCaster) ComputeEffectiveSpellCost(s Spell, world bool) int { return s.Cost(world) }
+
+func TestReferencePrice(t *testing.T) {
+	for _, c := range []struct {
+		s             Spell
+		skill         int
+		price, detail string
+	}{
+		{Spell{Name: "Enchant Item"}, 10, "Variable", "Depends on powers"},
+		{Spell{Name: "Create Artifact"}, 10, "Variable", "Depends on powers"},
+		{Spell{CastCost: 10, SpellType: 19, Eligibility: EligibilityCombatOnly}, 0, "10+ MP", "Combat only"},
+		{Spell{CastCost: 9, Eligibility: EligibilityBoth}, 10, "Map  45 MP", "Combat  9 MP"},
+		{Spell{CastCost: 8, Eligibility: EligibilityBothFriendlyCity}, 10, "Map  40 MP", "City defense  8 MP"},
+		{Spell{CastCost: 26, Eligibility: EligibilityOverlandOnly}, 10, "26 MP", "3 turns at current skill"},
+		{Spell{CastCost: 25, Eligibility: EligibilityOverlandOnly}, 0, "25 MP", "Needs skill"},
+	} {
+		if price, detail := referencePrice(c.s, referenceCaster{}, c.skill); price != c.price || detail != c.detail {
+			t.Fatalf("%+v gave %q, %q", c, price, detail)
+		}
+	}
+}

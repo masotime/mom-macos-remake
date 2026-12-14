@@ -1,0 +1,38 @@
+# Overworld terrain
+
+The five text files in this folder and the nine later prompts below record the artwork generated with ImageGen. The [embedded PNG originals](../../../game/magic/maplib/hdart/) are the sources used at runtime. No image service is needed to build or play.
+
+The [map renderer](../../../game/magic/maplib/hd_terrain.go) keeps the game's logical tile positions. It sends a grid of water depth, river locations and climate to the [Kage shader](../../../game/magic/maplib/hdart/landscape.kage). That shader blends the meadow and ocean textures in world coordinates. Rivers and coastlines follow this grid, with some variation along the banks. The rendered bank is an approximation. The tile under the cursor still determines movement.
+
+The renderer places the transparent sheets over the surface in depth order. Each sprite varies deterministically with its position.
+
+| Sheet | Columns × rows | Contents |
+| --- | --- | --- |
+| [Relief](relief.txt) | 3 × 3 | Woodland, mountains, hills, marsh and volcano |
+| [Sites](sites.txt) | 3 × 3 | Encounters, towers and magic nodes |
+| [Resources](resources.txt) | 4 × 3 | Resource bonuses in game enum order and a final corruption tile |
+
+## Additions after the campaign
+
+| Sheets and prompts | New cells | Purpose |
+| --- | ---: | --- |
+| [Highlands](../prompts/highlands.txt) and [marshes](../prompts/marshes.txt) | 24 | Arcanus woods, peaks, hills, marshes, volcanoes, sand and snow |
+| [Faewood](../prompts/faewood.txt) and [nether](../prompts/nether.txt) | 24 | Myrror relief and vegetation |
+| [Crossings](../prompts/crossings.txt) | 9 | Arcanus landmarks including a cleared tower, plus sand and snow |
+| [Rift](../prompts/rift.txt) | 12 | The eleven Myrror site types and a cleared tower |
+| [Boroughs](../prompts/boroughs.txt), [arbours](../prompts/arbours.txt) and [stockades](../prompts/stockades.txt) | 36 | Each architecture has an outpost, five sizes with and without walls and an island base |
+
+For each plane, [land.go](../../../game/magic/maplib/hdart/land.go) assembles the feature pools and a table of encounters. [sheets.go](../../../game/magic/maplib/hdart/sheets.go) cuts the artwork and selects the settlement. The [city renderer](../../../game/magic/game/hd_settlement.go) places the flag and name. [track.kage](../../../game/magic/maplib/hdart/track.kage) draws the road connections and [node.kage](../../../game/magic/maplib/hdart/node.kage) draws node effects. Reusing painted sources keeps the same tile stable as the camera moves. Two samples of the ground texture and multiple variants per feature break up repetitions.
+
+[The coast test](../../coverage/coast.go.txt) reads the shader's land and water classification on both planes at four scales. In [the measurements](../../../dist/Coverage/coast.tsv) the largest difference from a tile edge dropped from 0.241 to 0.087 tile. No disagreement crossed the inner 10% buffer in those cases. Rivers count as traversable land, so this comparison omits river tiles. The final foam, sand and wave colors can still extend across the boundary. Inspect [the terrain cases](../../../dist/Coverage/index.html#check/terrain) and [landmark cases](../../../dist/Coverage/index.html#check/sites) for the complete image.
+
+When replacing a sheet, check the transparent gutters in the new PNG and adjust the cut coordinates in `hdart/land.go`, `hdart/sheets.go` or `hdart/bonuses.go`. The rows have slightly different heights. Use `go test -mod=readonly ./game/magic/maplib` to check the sheet layout, shader compilation and terrain updates. Check the result in play at the coast, at the wrapping map edge and at different zoom levels.
+
+## The ending globes
+
+[The ending](../../../game/magic/game/hd_mastery.go) renders the two complete worlds once each, at 4096 × 2048, then filters them to 2048 × 1024. [The planet input](../../../game/magic/maplib/hd_planet.go) encodes coverage, elevation and moisture. [The terrain shader](../../../game/magic/maplib/hdart/planet.kage) produces a continuous map that [the globe shader](../../../game/magic/mastery/globe.kage) rotates. At this distance tiny forest and settlement sprites would form a distracting repeated grid. The playable map keeps its own detail and hit testing.
+
+[The diagnostic](../../coverage/planet.go.txt) compares the land and water decision with the terrain at every tile center. It tests two 100 × 100 maps, two 16 × 16 stress cases and longitude wrapping. View [the flat maps](../../../dist/Coverage/index.html#check/planet), [the rival ending](../../../dist/Coverage/index.html#frame/E04-140) and [the player ending](../../../dist/Coverage/index.html#frame/E08-140).
+
+
+The painted edge and pointer hit area serve different purposes. [The selection test](../../../game/magic/game/hd_hud_test.go) sweeps the axes with settled and moving cameras at every supported HD zoom. [The paired frames](../../../dist/Coverage/index.html#check/picking) show the exact pixel at which the label, outline and selected square switch sides. The hover outline follows the clickable square even where waves or a sand bank cross it.

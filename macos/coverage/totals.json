@@ -1,0 +1,112 @@
+{
+  "groups": 74,
+  "frames": 1935,
+  "before": 1670,
+  "owners": 705,
+  "files": 161,
+  "calls": 3832,
+  "blocks": {
+    "entered": 2096,
+    "not entered": 1708,
+    "no counter": 24,
+    "unused": 4
+  },
+  "decisions": {
+    "block entered": 1996,
+    "setup read": 100,
+    "excluded branch": 1130,
+    "invalid input": 12,
+    "alternate caller": 17,
+    "classic caller": 306,
+    "conditional route": 3,
+    "registration": 24,
+    "outside build": 4,
+    "optional style": 13,
+    "replaced layer": 203,
+    "unused helper": 4,
+    "optional alias": 1,
+    "optional layout": 3,
+    "vector helper": 3,
+    "data helper": 2,
+    "font compatibility": 11
+  },
+  "total": 2507,
+  "pictures": 2487,
+  "seen": 945,
+  "nonPose": 135,
+  "icons": 1520,
+  "models": 196,
+  "art": {
+    "U": [
+      196,
+      196
+    ],
+    "I": [
+      214,
+      214
+    ],
+    "A": [
+      111,
+      104
+    ],
+    "N": [
+      76,
+      76
+    ],
+    "T": [
+      807,
+      511
+    ],
+    "R": [
+      116,
+      116
+    ]
+  },
+  "oldDraws": 3811,
+  "oldIntervals": 281,
+  "oldNil": 370,
+  "scores": {
+    "7": [
+      4,
+      "CS04",
+      0
+    ],
+    "3": [
+      5,
+      "MC04",
+      0
+    ],
+    "5": [
+      4,
+      "CS04",
+      0
+    ],
+    "10": [
+      2,
+      "B01",
+      0
+    ]
+  },
+  "prior": {
+    "7": [
+      116,
+      "W09",
+      269
+    ],
+    "3": [
+      77,
+      "W02",
+      266
+    ],
+    "5": [
+      69,
+      "W09",
+      265
+    ],
+    "10": [
+      7,
+      "CM06-018",
+      17
+    ]
+  }
+}

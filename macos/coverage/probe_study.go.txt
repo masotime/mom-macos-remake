@@ -1,0 +1,392 @@
+package game
+
+import (
+	"fmt"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() {
+	probes["study"] = (*audit).study
+}
+
+func (q *audit) study() {
+	wide := scale.Wide
+	defer func() { scale.Wide = wide; inputmanager.CoveragePointer(-1, -1, "") }()
+	p := q.Model.GetHumanPlayer()
+	caster := CastPlayer{player: p, mana: 354, manaPerTurn: 25, castingSkill: 39, remainingCastingSkill: 36}
+	spells := q.AllSpells()
+	list := func(names ...string) spellbook.Spells {
+		var result spellbook.Spells
+		for _, s := range names {
+			sp := spells.FindByName(s)
+			if !sp.Valid() {
+				panic(s)
+			}
+			result.AddSpell(sp)
+		}
+		return result
+	}
+	research := list("Earthquake", "Cracks Call", "Call the Void", "Wall of Darkness", "Black Prayer", "Raise Dead", "Zombie Mastery", "Guardian Spirit")
+	known := list("Fire Bolt", "Lightning Bolt", "Psionic Blast", "Ice Bolt", "Holy Weapon", "Web", "Earth to Mud", "Great Unsummoning", "Spell of Mastery", "Gargoyles")
+	for i := range 3 {
+		var chosen, learning, learned spellbook.Spell
+		if i == 0 {
+			learning = spells.FindByName("Earthquake")
+		}
+		if i == 1 {
+			learned = spells.FindByName("Fire Bolt")
+		}
+		panelPoint(195, 86, "")
+		var draw func(*ebiten.Image)
+		advance(func(y coroutine.YieldFunc) {
+			spellbook.ShowSpellBook(y, q.Cache, known, known, research, learning, 71, 19.5, 34, learned, i == 2, &chosen, &caster, &draw)
+		}, func(t int) bool {
+			if t == 15 {
+				q.centered(fmt.Sprintf("MS%02d", i+1), draw)
+			}
+			if i == 1 {
+				switch t {
+				case 16:
+					panelPoint(295, 14, "left")
+				case 17:
+					panelPoint(295, 14, "up")
+				case 18:
+					panelPoint(-1, -1, "")
+				case 22:
+					q.centered("MS04", draw)
+				case 56:
+					q.centered("MS05", draw)
+					panelPoint(222, 80, "right")
+				case 57:
+					panelPoint(222, 80, "")
+				case 69:
+					q.centered("MS15", draw)
+					return true
+				}
+			} else if i == 2 {
+				switch t {
+				case 16:
+					panelPoint(195, 86, "right")
+				case 17:
+					panelPoint(195, 86, "")
+				case 30:
+					q.centered("MS06", draw)
+					panelPoint(196, 87, "left")
+				case 31:
+					panelPoint(196, 87, "up")
+				case 32:
+					panelPoint(196, 87, "")
+				case 46:
+					panelPoint(195, 86, "left")
+				case 47:
+					panelPoint(195, 86, "up")
+				case 48:
+					panelPoint(195, 86, "")
+				}
+			} else {
+				switch t {
+				case 16:
+					panelPoint(22, 14, "left")
+				case 17:
+					panelPoint(22, 14, "up")
+				case 18:
+					panelPoint(-1, -1, "")
+				case 56:
+					q.centered("MS19", draw)
+					panelPoint(196, 118, "right")
+				case 57:
+					panelPoint(196, 118, "")
+				case 70:
+					q.centered("MS20", draw)
+					return true
+				}
+			}
+			if t > 80 {
+				panic("research selection")
+			}
+			return false
+		})
+		if i == 2 && chosen != research.Spells[5] {
+			panic("wrong research spell selected")
+		}
+	}
+	panelPoint(-1, -1, "")
+	for i := 0; i < 5; i++ {
+		pane := &ui.UI{Cache: q.Cache}
+		pane.SetElementsFromArray([]*ui.UIElement{{Layer: 0}})
+		page := 0
+		var options spellbook.Spells
+		var active, chosen spellbook.Spell
+		switch i {
+		case 2:
+			options = list("Fire Bolt")
+		case 3:
+			options = list("Earthquake", "Earth Lore", "Call the Void")
+			active = spells.FindByName("Call the Void")
+		case 4:
+			options = list("Fire Bolt", "Ice Bolt", "Great Unsummoning", "Dispel Evil", "Black Prayer")
+		}
+		charges := map[spellbook.Spell]int{}
+		if i == 4 {
+			charges[spells.FindByName("Ice Bolt")] = 3
+		}
+		pane.AddElements(spellbook.MakeSpellBookCastUI(pane, q.Cache, options, charges, 39, active, 141, i == 1 || i == 3, &caster, &page, func(s spellbook.Spell, picked bool) {
+			if picked {
+				chosen = s
+			}
+		}))
+		frame := func(x, y int, button string, ticks int) {
+			panelPoint(x, y, button)
+			for range ticks {
+				pane.StandardUpdate()
+				panelPoint(x, y, "")
+			}
+		}
+		frame(46, 37, "", 12)
+		if i == 4 {
+			frame(274, 19, "left", 1)
+			frame(274, 19, "up", 40)
+			q.centered("MS18", pane.StandardDraw)
+			frame(29, 19, "left", 1)
+			frame(29, 19, "up", 40)
+		}
+		q.centered(fmt.Sprintf("MS%02d", 7+i), pane.StandardDraw)
+		if i == 2 {
+			frame(46, 37, "left", 1)
+			frame(46, 37, "up", 10)
+			q.centered("MS12", pane.StandardDraw)
+			start, x, y, bx, by := 181, 239, 54, 296, 52
+			if afterAudit() {
+				start, x, y, bx, by = 109, 170, 102, 198, 142
+				frame(112, 144, "left", 1)
+				frame(112, 144, "up", 10)
+				if chosen.Valid() || pane.GetHighestLayerValue() != 1 {
+					panic("back from power")
+				}
+				q.centered("MS16", pane.StandardDraw)
+				frame(46, 37, "left", 1)
+				frame(46, 37, "up", 10)
+				frame(228, 102, "left", 1)
+				frame(228, 102, "up", 3)
+				q.centered("MS17", pane.StandardDraw)
+			}
+			frame(start, y, "left", 1)
+			frame(x, y, "", 5)
+			frame(x, y, "up", 3)
+			q.centered("MS13", pane.StandardDraw)
+			frame(bx, by, "left", 1)
+			frame(bx, by, "up", 22)
+			extra := chosen.SpentAdditionalCost(false)
+			fmt.Println("EXTRA", chosen.Name, "applied", extra, "effective", caster.ComputeEffectiveSpellCost(chosen, false))
+			// At the half-step the old dialog displayed 12 but applied 13.
+			if afterAudit() && extra != 12 || !afterAudit() && extra != 13 {
+				panic(fmt.Sprint("unexpected extra power ", chosen))
+			}
+			if chosen.Name != "Fire Bolt" || chosen.OverrideCost <= chosen.BaseCost(false) {
+				panic(fmt.Sprint("extra power ", chosen))
+			}
+		}
+		if i == 3 {
+			frame(46, 37, "left", 1)
+			frame(46, 37, "up", 10)
+			q.centered("MS14", pane.StandardDraw)
+		}
+	}
+}
+
+func init() { probes["library"] = (*audit).library }
+
+func (q *audit) library() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	caster := CastPlayer{player: p, mana: 125, manaPerTurn: 12, castingSkill: 29, remainingCastingSkill: 26}
+	all := q.AllSpells()
+	list := func(names ...string) spellbook.Spells {
+		out := spellbook.Spells{}
+		for _, name := range names {
+			sp := all.FindByName(name)
+			if !sp.Valid() {
+				panic("unknown spell " + name)
+			}
+			out.AddSpell(sp)
+		}
+		return out
+	}
+	known := list("Fire Bolt")
+	library := list("Fire Bolt", "Ice Bolt", "Psionic Blast", "Warp Lightning")
+	for i := range 3 {
+		var available spellbook.Spells
+		var active spellbook.Spell
+		rate := 0.
+		if i != 0 {
+			available = list("Lightning Bolt", "Call the Void", "Planar Seal", "Invisiblity")
+			active = all.FindByName("Lightning Bolt")
+			if i == 2 {
+				rate = .4
+			}
+		}
+		panelPoint(-1, -1, "")
+		var draw func(*ebiten.Image)
+		advance(func(y coroutine.YieldFunc) {
+			spellbook.ShowSpellBook(y, q.Cache, library, known, available, active, 21, rate, 29, spellbook.Spell{}, false, nil, &caster, &draw)
+		}, func(t int) bool {
+			if i != 0 {
+				if t == 18 {
+					q.centered(fmt.Sprintf("LR%02d", 4+i), draw)
+					return true
+				}
+				return false
+			}
+			switch t {
+			case 16:
+				q.centered("LR01", draw)
+				panelPoint(67, 85, "right")
+			case 17:
+				panelPoint(67, 85, "")
+			case 33:
+				q.centered("LR02", draw)
+				panelPoint(59, 117, "right")
+			case 34:
+				panelPoint(-1, -1, "")
+			case 49:
+				q.centered("LR03", draw)
+				if !afterAudit() {
+					return true
+				}
+				panelPoint(72, 89, "left")
+			case 50:
+				panelPoint(72, 89, "up")
+			case 68:
+				panelPoint(295, 15, "left")
+			case 69:
+				panelPoint(295, 15, "up")
+			case 111:
+				q.centered("LR04", draw)
+				return true
+			}
+			return false
+		})
+	}
+	pane := &ui.UI{Cache: q.Cache}
+	pane.SetElementsFromArray([]*ui.UIElement{{Layer: 0}})
+	page := 0
+	opts := list("Earth Lore", "Web", "Flight", "Invisiblity", "Gargoyles", "Call the Void")
+	pane.AddElements(spellbook.MakeSpellBookCastUI(pane, q.Cache, opts, nil, 29, spellbook.Spell{}, 0, true, &caster, &page, func(_ spellbook.Spell, _ bool) { panic("realm click cast a spell") }))
+	for i, slot := range []int{-1, 1, 0, 1, 0} {
+		x := 139 + 12*slot
+		if slot >= 0 {
+			panelPoint(x, 8, "left")
+			pane.StandardUpdate()
+			panelPoint(x, 8, "up")
+			pane.StandardUpdate()
+		}
+		panelPoint(-1, -1, "")
+		for range 14 {
+			pane.StandardUpdate()
+		}
+		q.centered(fmt.Sprintf("LR%02d", 7+i), pane.StandardDraw)
+	}
+	if !afterAudit() {
+		return
+	}
+	input := func(id string, x, y int, click bool) {
+		if click {
+			panelPoint(x, y, "left")
+			pane.StandardUpdate()
+			panelPoint(x, y, "up")
+			pane.StandardUpdate()
+			panelPoint(-1, -1, "")
+		} else {
+			panelPoint(x, y, "")
+		}
+		for range 39 {
+			pane.StandardUpdate()
+		}
+		q.centered(id, pane.StandardDraw)
+	}
+	input("LR12", 163, 8, false)
+	input("LR13", 272, 18, true)
+	if page != 2 {
+		panic(fmt.Sprintf("expected 2, got %d", page))
+	}
+	input("LR14", 163, 8, true)
+	if page != 0 {
+		panic("stale filter page")
+	}
+	input("LR15", 230, 160, true)
+	input("LR16", 139, 8, true)
+	input("LR17", 151, 8, true)
+	input("LR18", 230, 160, true)
+	for i := range 4 {
+		var draw func(*ebiten.Image)
+		var active, chosen spellbook.Spell
+		options := list("Earthquake", "Flight")
+		if i == 2 {
+			active = all.FindByName("Earthquake")
+		}
+		if i == 3 {
+			options = spellbook.Spells{}
+		}
+		panelPoint(-1, -1, "")
+		advance(func(y coroutine.YieldFunc) {
+			spellbook.ShowSpellBook(y, q.Cache, spellbook.Spells{}, spellbook.Spells{}, options, active, 72, 29, 31, spellbook.Spell{}, i == 1, &chosen, &caster, &draw)
+		}, func(t int) bool {
+			if t == 16 {
+				q.centered(fmt.Sprintf("LR%02d", 19+i), draw)
+				return true
+			}
+			return false
+		})
+	}
+}
+
+func init() { probes["grimoire"] = (*audit).grimoire }
+
+// Visit every spread through the real page control. Unlike the casting
+// catalogue, this book contains MP, turn estimates and archive descriptions.
+func (q *audit) grimoire() {
+	defer panelSession()()
+	caster := CastPlayer{player: q.Model.GetHumanPlayer(), mana: 125, manaPerTurn: 12, castingSkill: 29, remainingCastingSkill: 26}
+	var known spellbook.Spells
+	for _, sp := range q.AllSpells().Spells {
+		known.AddSpell(sp)
+	}
+	halves, n := 0, 0
+	for _, section := range []spellbook.Section{spellbook.SectionSummoning, spellbook.SectionSpecial, spellbook.SectionCitySpell, spellbook.SectionEnchantment, spellbook.SectionUnitSpell, spellbook.SectionCombatSpell} {
+		count := len(known.GetSpellsBySection(section).Spells)
+		halves += (count + 3) / 4
+		n += count
+	}
+	if n != 214 {
+		panic(fmt.Sprintf("unexpected spell count %d", n))
+	}
+	var draw func(*ebiten.Image)
+	panelPoint(-1, -1, "")
+	advance(func(y coroutine.YieldFunc) {
+		spellbook.ShowSpellBook(y, q.Cache, known.Copy(), known, spellbook.Spells{}, spellbook.Spell{}, 0, 10, 29, spellbook.Spell{}, false, nil, &caster, &draw)
+	}, func(t int) bool {
+		if t < 15 {
+			return false
+		}
+		index := (t - 15) / 45
+		switch (t - 15) % 45 {
+		case 0:
+			q.centered(fmt.Sprintf("GR%02d", index+1), draw)
+			if index >= (halves+1)/2 {
+				return true
+			}
+			panelPoint(295, 15, "left")
+		case 1:
+			panelPoint(295, 15, "up")
+		case 2:
+			panelPoint(-1, -1, "")
+		}
+		return false
+	})
+}

@@ -1,0 +1,82 @@
+package combat
+
+import (
+	"fmt"
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/util"
+	"image/color"
+)
+
+// Submit the full animation to the same HD renderers, before capturing
+// representative frames in NormalDraw. Keep projectile state untouched.
+func (c *CombatScreen) CoverageEffect(dst *ebiten.Image, id string, p *Projectile) {
+	if id == "X001" {
+		verifyFlares()
+	}
+	if p.aura != "" && skin.Charm(p.aura, nil) == nil {
+		panic("no aura illustration for " + p.aura)
+	}
+	count := 0
+	draw := func(animation *util.Animation, burst bool) {
+		if animation == nil || len(animation.Frames) == 0 {
+			panic("empty effect " + id)
+		}
+		for i, frame := range animation.Frames {
+			if frame == nil {
+				panic("nil frame " + id)
+			}
+			phase, copy := *animation, *p
+			phase.CurrentFrame = i
+			copy.Exploding = burst
+			if burst {
+				copy.Explode = &phase
+			} else {
+				copy.Animation = &phase
+			}
+			if c.groundEffect(&copy) {
+				if !c.drawImpact(dst, &copy, frame) {
+					panic("missing ground effect " + id)
+				}
+			} else {
+				c.drawHDProjectile(dst, &copy, frame)
+			}
+			count++
+		}
+	}
+	if !p.Exploding {
+		draw(p.Animation, false)
+	}
+	draw(p.Explode, true)
+	fmt.Println("PHASES", id, count, p.aura)
+}
+
+// Compilation alone cannot catch a shadowed shader variable. Require all
+// six variants to deposit visible light in a transparent framebuffer.
+func verifyFlares() {
+	dst := ebiten.NewImage(256, 256)
+	defer dst.Deallocate()
+	px := make([]byte, 4*256*256)
+	g := radiance{dst, 128, 128, 1}
+	for _, id := range []int{-1, 0, 5, 11, 23, 33} {
+		dst.Clear()
+		g.flare(id, color.NRGBA{224, 160, 97, 255}, .5, 256, 256)
+		dst.ReadPixels(px)
+		n := 0
+		for j := 3; j < len(px); j += 4 {
+			if px[j] > 80 {
+				n++
+			}
+		}
+		fmt.Println("FLARE", id, n)
+		if n < 1900 || n > 49000 {
+			panic(fmt.Sprintf("empty or unclipped flare %d", id))
+		}
+	}
+}
+
+// QA only. The battle consumes an exact spell key or spends casting skill.
+func (m *CombatModel) CoverageDebit(unit *ArmyUnit, sp spellbook.Spell) {
+	m.doUnitCast(unit, sp)
+}

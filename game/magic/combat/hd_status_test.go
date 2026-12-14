@@ -1,0 +1,55 @@
+package combat
+
+import (
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"slices"
+	"testing"
+)
+
+func TestHDWebStrengthTracksBreakout(t *testing.T) {
+	knights := units.MakeOverworldUnitFromUnit(units.DeathKnights, 0, 0, data.PlaneArcanus, data.BannerRed, &units.NoExperienceInfo{}, &units.NoEnchantments{})
+	u := &ArmyUnit{Unit: knights, Team: TeamDefender, Model: &CombatModel{DefendingArmy: &Army{}, AttackingArmy: &Army{}}, WebHealth: 12, Curses: []data.UnitEnchantment{data.UnitCurseWeb}}
+	for turn, want := range []string{"Web strength 12", "Web strength 3", ""} {
+		if got := statusText(u); got != want {
+			t.Fatalf("turn %d got %q, want %q", turn, got, want)
+		}
+		u.ProcessWeb()
+	}
+}
+
+func TestStackedStatus(t *testing.T) {
+	u := &ArmyUnit{WebHealth: 8, Curses: []data.UnitEnchantment{data.UnitCurseBlackSleep, data.UnitCurseWeakness, data.UnitCurseShatter, data.UnitCurseWeb}}
+	if short, long := statusLine(u, 1), statusText(u); short != "Web strength 8  +3" || long != "Web strength 8  ·  Black Sleep  ·  Weakness  +1" {
+		t.Fatal(short, long)
+	}
+	for n := 1; n <= 12; n++ {
+		seen := map[[2]float64]bool{}
+		pitch := min(8.5, 29./float64(min(4, n)))
+		for i := range n {
+			x, y := statusPosition(i, n, pitch)
+			pos := [2]float64{x, y}
+			if seen[pos] || x+pitch/2 > 15 || x-pitch/2 < -15 || y > -21 || y < -38 {
+				t.Fatalf("%d of %d (%v,%v)", i, n, x, y)
+			}
+			seen[pos] = true
+		}
+	}
+}
+
+func TestHDReportCountsRaisedEnemiesOnce(t *testing.T) {
+	makeUnit := func() *units.OverworldUnit {
+		return units.MakeOverworldUnitFromUnit(units.LizardSpearmen, 0, 0, data.PlaneArcanus, data.BannerRed, &units.NoExperienceInfo{}, &units.NoEnchantments{})
+	}
+	living, killed, raised := makeUnit(), makeUnit(), makeUnit()
+	killed.AdjustHealth(-killed.GetHealth())
+	var end CombatEndScreen
+	end.ReportCompany([]units.StackUnit{living, killed, raised}, -1, []*ArmyUnit{{Unit: raised}})
+	if !end.report.ready || end.report.fame != -1 || !slices.Equal(end.report.fallen, []units.StackUnit{killed, raised}) {
+		t.Fatalf("incorrect company report %+v", end.report)
+	}
+	end.ReportCompany([]units.StackUnit{living}, 0, nil)
+	if len(end.report.fallen) != 0 || end.report.fame != 0 {
+		t.Fatal("old company leaked into next report")
+	}
+}

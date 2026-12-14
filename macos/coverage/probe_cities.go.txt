@@ -1,0 +1,51 @@
+package game
+
+import (
+	"fmt"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() {
+	probes["towns"] = (*audit).towns
+	probes["citizens"] = (*audit).citizens
+}
+func (q *audit) city(id string, plane data.Plane, race data.Race, list ...data.CityEnchantment) {
+	p := q.Model.GetHumanPlayer()
+	c := *p.FindFortressCity()
+	c.Buildings = c.Buildings.Clone()
+	c.Enchantments = c.Enchantments.Clone()
+	c.Enchantments.Clear()
+	c.Buildings.InsertMany(building.BuildingShrine, building.BuildingTemple, building.BuildingStables)
+	c.Plane, c.Race = plane, race
+	p.LiftFogSquare(c.X, c.Y, 5, plane)
+	c.Population, c.Farmers, c.Workers, c.Rebels = 9000, 4, 3, 2
+	for _, item := range list {
+		c.AddEnchantment(item, p.GetBanner())
+	}
+	q.inspect(id, 45, func(yield coroutine.YieldFunc) { q.doCityScreen(yield, &c, p, building.BuildingNone) })
+}
+func (q *audit) towns() {
+	for i, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		for j, group := range [][]data.CityEnchantment{
+			{data.CityEnchantmentFlyingFortress},
+			{data.CityEnchantmentFamine},
+			{data.CityEnchantmentCursedLands},
+			{data.CityEnchantmentGaiasBlessing},
+			{data.CityEnchantmentHeavenlyLight},
+			{data.CityEnchantmentChaosRift, data.CityEnchantmentWallOfFire},
+			{data.CityEnchantmentCloudOfShadow, data.CityEnchantmentEvilPresence, data.CityEnchantmentWallOfDarkness},
+			{data.CityEnchantmentNaturesEye, data.CityEnchantmentProsperity, data.CityEnchantmentConsecration, data.CityEnchantmentInspirations, data.CityEnchantmentLifeWard, data.CityEnchantmentSorceryWard, data.CityEnchantmentChaosWard, data.CityEnchantmentDeathWard, data.CityEnchantmentNatureWard},
+			{data.CityEnchantmentAltarOfBattle, data.CityEnchantmentStreamOfLife, data.CityEnchantmentAstralGate, data.CityEnchantmentEarthGate, data.CityEnchantmentDarkRituals, data.CityEnchantmentPestilence},
+			{data.CityEnchantmentCursedLands, data.CityEnchantmentChaosRift, data.CityEnchantmentWallOfFire, data.CityEnchantmentWallOfDarkness, data.CityEnchantmentChaosWard},
+		} {
+			q.city(fmt.Sprintf("C%02d", 1+j+10*i), plane, data.RaceHighMen, group...)
+		}
+	}
+}
+func (q *audit) citizens() {
+	for i, race := range append(data.ArcanianRaces(), data.MyrranRaces()...) {
+		q.city(fmt.Sprintf("P%02d", i+1), data.PlaneArcanus, race)
+	}
+}

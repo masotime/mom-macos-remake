@@ -1,0 +1,197 @@
+File	Index	Race	Unit	Model	Recipe	Cycle
+units1.lbx	0	Hero	Brax	brax	formation	march
+units1.lbx	1	Hero	Gunther	gunther	champions	march
+units1.lbx	2	Hero	Zaldron	zaldron	champions	march
+units1.lbx	3	Hero	B'Shan	bshan	champions	march
+units1.lbx	4	Hero	Rakir	rakir	champions	march
+units1.lbx	5	Hero	Valana	valana	champions	march
+units1.lbx	6	Hero	Bahgtru	bahgtru	champions	march
+units1.lbx	7	Hero	Serena	serena	champions	march
+units1.lbx	8	Hero	Shuri	shuri	formation	march
+units1.lbx	9	Hero	Theria	theria	champions	march
+units1.lbx	10	Hero	Greyfairer	greyfairer	champions	march
+units1.lbx	11	Hero	Taki	taki	champions	march
+units1.lbx	12	Hero	Reywind	reywind	champions	march
+units1.lbx	13	Hero	Malleus	malleus	champions	march
+units1.lbx	14	Hero	Tumu	tumu	champions	march
+units1.lbx	15	Hero	Jaer	jaer	champions	march
+units1.lbx	16	Hero	Marcus	marcus	champions	march
+units1.lbx	17	Hero	Fang	fang	champions	air
+units1.lbx	18	Hero	Morgana	morgana	champions	march
+units1.lbx	19	Hero	Aureus	aureus	champions	march
+units1.lbx	20	Hero	Shin Bo	shinbo	champions	march
+units1.lbx	21	Hero	Spyder	spyder	champions	march
+units1.lbx	22	Hero	Shalla	amazon	formation	march
+units1.lbx	23	Hero	Yramrag	yramrag	champions	march
+units1.lbx	24	Hero	Mystic X	mysticx	champions	march
+units1.lbx	25	Hero	Aerie	aerie	champions	march
+units1.lbx	26	Hero	Deth Stryke	dethstryke	champions	march
+units1.lbx	27	Hero	Elana	elana	champions	march
+units1.lbx	28	Hero	Roland	roland	champions	march
+units1.lbx	29	Hero	Mortu	mortu	champions	march
+units1.lbx	30	Hero	Alorra	alorra	champions	march
+units1.lbx	31	Hero	Sir Harold	sirharold	champions	march
+units1.lbx	32	Hero	Ravashack	ravashack	champions	march
+units1.lbx	33	Hero	Warrax	warrax	champions	march
+units1.lbx	34	Hero	Torin	torin	champions	march
+units1.lbx	35	All	Trireme	trireme	vessels	sea
+units1.lbx	36	All	Galley	galley	vessels	sea
+units1.lbx	37	All	Catapult	catapult	vessels	march
+units1.lbx	38	All	Warship	warship	vessels	sea
+units1.lbx	39	Barbarian	Spearmen	barbarian-spearmen	companies	march
+units1.lbx	40	Barbarian	Swordsmen	barbarian-swordsmen	companies	march
+units1.lbx	41	Barbarian	Bowmen	barbarian-bowmen	companies	march
+units1.lbx	42	Barbarian	Cavalry	barbarian-cavalry	companies	march
+units1.lbx	43	Barbarian	Shaman	barbarian-shaman	companies	march
+units1.lbx	44	Barbarian	Settlers	barbarian-settlers	caravans	march
+units1.lbx	45	Barbarian	Berserkers	barbarian-berserkers	companies	march
+units1.lbx	46	Beastmen	Spearmen	beastmen-spearmen	companies	march
+units1.lbx	47	Beastmen	Swordsmen	beastmen-swordsmen	companies	march
+units1.lbx	48	Beastmen	Halberdiers	beastmen-halberdiers	companies	march
+units1.lbx	49	Beastmen	Bowmen	beastmen-bowmen	companies	march
+units1.lbx	50	Beastmen	Priests	beastmen-priests	companies	march
+units1.lbx	51	Beastmen	Magicians	beastmen-magicians	companies	march
+units1.lbx	52	Beastmen	Engineers	beastmen-engineers	companies	march
+units1.lbx	53	Beastmen	Settlers	beastmen-settlers	caravans	march
+units1.lbx	54	Beastmen	Centaurs	beastmen-centaurs	companies	march
+units1.lbx	55	Beastmen	Manticores	beastmen-manticores	menagerie	air
+units1.lbx	56	Beastmen	Minotaurs	beastmen-minotaurs	companies	march
+units1.lbx	57	Dark Elf	Spearmen	darkelf-spearmen	companies	march
+units1.lbx	58	Dark Elf	Swordsmen	darkelf-swordsmen	companies	march
+units1.lbx	59	Dark Elf	Halberdiers	darkelf-halberdiers	companies	march
+units1.lbx	60	Dark Elf	Cavalry	darkelf-cavalry	companies	march
+units1.lbx	61	Dark Elf	Priests	darkelf-priests	companies	march
+units1.lbx	62	Dark Elf	Settlers	darkelf-settlers	caravans	march
+units1.lbx	63	Dark Elf	Nightblades	darkelf-nightblades	companies	march
+units1.lbx	64	Dark Elf	Warlocks	darkelf-warlocks	companies	march
+units1.lbx	65	Dark Elf	Nightmares	darkelf-nightmares	companies	air
+units1.lbx	66	Draconian	Spearmen	draconian-spearmen	companies	air
+units1.lbx	67	Draconian	Swordsmen	draconian-swordsmen	companies	air
+units1.lbx	68	Draconian	Halberdiers	draconian-halberdiers	companies	air
+units1.lbx	69	Draconian	Bowmen	draconian-bowmen	companies	air
+units1.lbx	70	Draconian	Shaman	draconian-shaman	companies	air
+units1.lbx	71	Draconian	Magicians	draconian-magicians	companies	air
+units1.lbx	73	Draconian	Settlers	draconian-settlers	caravans	air
+units1.lbx	74	Draconian	Doom Drake	draconian-doomdrake	menagerie	air
+units1.lbx	75	Draconian	Air Ship	draconian-airship	vessels	air
+units1.lbx	76	Dwarf	Swordsmen	dwarf-swordsmen	companies	march
+units1.lbx	77	Dwarf	Halberdiers	dwarf-halberdiers	companies	march
+units1.lbx	78	Dwarf	Engineers	dwarf-engineers	companies	march
+units1.lbx	79	Dwarf	Hammerhands	hammer	formation	march
+units1.lbx	80	Dwarf	Steam Cannon	dwarf-steamcannon	vessels	march
+units1.lbx	81	Dwarf	Golem	dwarf-golem	summons	march
+units1.lbx	82	Dwarf	Settlers	dwarf-settlers	caravans	march
+units1.lbx	83	Gnoll	Spearmen	gnoll-spearmen	companies	march
+units1.lbx	84	Gnoll	Swordsmen	gnoll-swordsmen	companies	march
+units1.lbx	85	Gnoll	Halberdiers	gnoll-halberdiers	companies	march
+units1.lbx	86	Gnoll	Bowmen	gnoll-bowmen	companies	march
+units1.lbx	87	Gnoll	Settlers	gnoll-settlers	caravans	march
+units1.lbx	88	Gnoll	Wolf Riders	gnoll-wolfriders	menagerie	march
+units1.lbx	89	Halfling	Spearmen	halfling-spearmen	companies	march
+units1.lbx	90	Halfling	Swordsmen	halfling-swordsmen	companies	march
+units1.lbx	91	Halfling	Bowmen	halfling-bowmen	companies	march
+units1.lbx	92	Halfling	Shamans	halfling-shamans	companies	march
+units1.lbx	93	Halfling	Settlers	halfling-settlers	caravans	march
+units1.lbx	94	Halfling	Slingers	halfling-slingers	companies	march
+units1.lbx	95	High Elf	Spearmen	highelf-spearmen	companies	march
+units1.lbx	96	High Elf	Swordsmen	elven	formation	march
+units1.lbx	97	High Elf	Halberdiers	halberd	formation	march
+units1.lbx	98	High Elf	Cavalry	courser	formation	march
+units1.lbx	99	High Elf	Magicians	highelf-magicians	companies	march
+units1.lbx	100	High Elf	Settlers	highelf-settlers	caravans	march
+units1.lbx	101	High Elf	Longbowmen	ranger	formation	march
+units1.lbx	102	High Elf	ElvenLord	highelf-elvenlord	companies	march
+units1.lbx	103	High Elf	Pegasai	highelf-pegasai	companies	air
+units1.lbx	104	High Men	Spearmen	guard	spearmen	march
+units1.lbx	105	High Men	Swordsmen	blade	formation	march
+units1.lbx	106	High Men	Bowmen	highmen-bowmen	companies	march
+units1.lbx	107	High Men	Cavalry	rider	formation	march
+units1.lbx	108	High Men	Priests	priest	formation	march
+units1.lbx	109	High Men	Magicians	mage	formation	march
+units1.lbx	110	High Men	Engineers	highmen-engineers	companies	march
+units1.lbx	111	High Men	Settlers	highmen-settlers	caravans	march
+units1.lbx	112	High Men	Pikemen	highmen-pikemen	companies	march
+units1.lbx	113	High Men	Paladins	paladin	formation	march
+units1.lbx	114	Klackon	Spearmen	klackon-spearmen	companies	march
+units1.lbx	115	Klackon	Swordsmen	klackon-swordsmen	companies	march
+units1.lbx	116	Klackon	Halberdiers	klackon-halberdiers	companies	march
+units1.lbx	117	Klackon	Engineers	klackon-engineers	companies	march
+units1.lbx	118	Klackon	Settlers	klackon-settlers	caravans	march
+units1.lbx	119	Klackon	Stag Beetle	klackon-stagbeetle	menagerie	march
+units2.lbx	0	Lizardmen	Spearmen	lizard	formation	march
+units2.lbx	1	Lizardmen	Swordsmen	lizardmen-swordsmen	companies	march
+units2.lbx	2	Lizardmen	Halberdiers	crest	formation	march
+units2.lbx	3	Lizardmen	Javelineers	lizardmen-javelineers	companies	march
+units2.lbx	4	Lizardmen	Shamans	lizardmen-shamans	companies	march
+units2.lbx	5	Lizardmen	Settlers	lizardmen-settlers	caravans	march
+units2.lbx	6	Lizardmen	Dragon Turtle	lizardmen-dragonturtle	menagerie	march
+units2.lbx	7	Nomad	Spearmen	nomad-spearmen	companies	march
+units2.lbx	8	Nomad	Swordsmen	nomad-swordsmen	companies	march
+units2.lbx	9	Nomad	Bowmen	nomad-bowmen	companies	march
+units2.lbx	10	Nomad	Priests	nomad-priests	companies	march
+units2.lbx	12	Nomad	Settlers	nomad-settlers	caravans	march
+units2.lbx	13	Nomad	Horsebowmen	nomad-horsebowmen	companies	march
+units2.lbx	14	Nomad	Pikemen	nomad-pikemen	companies	march
+units2.lbx	15	Nomad	Rangers	nomad-rangers	companies	march
+units2.lbx	16	Nomad	Griffins	nomad-griffins	menagerie	air
+units2.lbx	17	Orc	Spearmen	orc-spearmen	companies	march
+units2.lbx	18	Orc	Swordsmen	raider	formation	march
+units2.lbx	19	Orc	Halberdiers	orc-halberdiers	companies	march
+units2.lbx	20	Orc	Bowmen	orc-bowmen	companies	march
+units2.lbx	21	Orc	Cavalry	orc-cavalry	companies	march
+units2.lbx	22	Orc	Shamans	orc-shamans	companies	march
+units2.lbx	23	Orc	Magicians	orc-magicians	companies	march
+units2.lbx	24	Orc	Engineers	orc-engineers	companies	march
+units2.lbx	25	Orc	Settlers	orc-settlers	caravans	march
+units2.lbx	26	Orc	Wyvern Riders	wyvern	wyvern	air
+units2.lbx	27	Troll	Spearmen	troll-spearmen	companies	march
+units2.lbx	28	Troll	Swordsmen	troll-swordsmen	companies	march
+units2.lbx	29	Troll	Halberdiers	troll-halberdiers	companies	march
+units2.lbx	30	Troll	Shamans	troll-shamans	companies	march
+units2.lbx	31	Troll	Settlers	troll-settlers	caravans	march
+units2.lbx	32	Troll	War Trolls	troll-wartrolls	companies	march
+units2.lbx	33	Troll	War Mammoths	troll-warmammoths	menagerie	march
+units2.lbx	34	Fantastic	Magic Spirit	magicspirit	summons	hover
+units2.lbx	35	Fantastic	Hell Hounds	hellhounds	menagerie	march
+units2.lbx	36	Fantastic	Gargoyles	gargoyles	summons	air
+units2.lbx	37	Fantastic	Fire Giant	firegiant	summons	march
+units2.lbx	38	Fantastic	Fire Elemental	fireelemental	summons	hover
+units2.lbx	39	Fantastic	Chaos Spawn	chaosspawn	summons	air
+units2.lbx	40	Fantastic	Chimeras	chimeras	menagerie	air
+units2.lbx	41	Fantastic	Doom Bat	doombat	menagerie	air
+units2.lbx	42	Fantastic	Efreet	efreet	summons	air
+units2.lbx	43	Fantastic	Hydra	hydra	menagerie	march
+units2.lbx	44	Fantastic	Great Drake	greatdrake	menagerie	air
+units2.lbx	45	Fantastic	Skeletons	skeleton	wraiths	march
+units2.lbx	46	Fantastic	Ghouls	ghoul	formation	march
+units2.lbx	47	Fantastic	Night Stalker	nightstalker	summons	hover
+units2.lbx	48	Fantastic	WereWolves	werewolves	summons	march
+units2.lbx	49	Fantastic	Demon	demon	summons	air
+units2.lbx	50	Fantastic	Wraiths	wraiths	summons	air
+units2.lbx	51	Fantastic	Shadow Demons	shadow	wraiths	air
+units2.lbx	52	Fantastic	Death Knights	knight	formation	air
+units2.lbx	53	Fantastic	Demon Lord	demonlord	summons	air
+units2.lbx	54	Fantastic	Zombies	zombies	summons	march
+units2.lbx	55	Fantastic	Unicorns	unicorns	menagerie	march
+units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	march
+units2.lbx	57	Fantastic	Angel	angel	summons	air
+units2.lbx	58	Fantastic	Arch Angel	archangel	summons	air
+units2.lbx	59	Fantastic	War Bears	bear	formation	march
+units2.lbx	60	Fantastic	Sprites	sprite	spirits	air
+units2.lbx	61	Fantastic	Cockatrices	cockatrices	menagerie	air
+units2.lbx	62	Fantastic	Basilisk	basilisk	menagerie	march
+units2.lbx	63	Fantastic	Giant Spiders	giantspiders	menagerie	march
+units2.lbx	64	Fantastic	Stone Giant	stonegiant	summons	march
+units2.lbx	65	Fantastic	Colossus	colossus	summons	march
+units2.lbx	66	Fantastic	Gorgons	gorgons	summons	air
+units2.lbx	67	Fantastic	Earth Elemental	earthelemental	summons	march
+units2.lbx	68	Fantastic	Behemoth	behemoth	menagerie	march
+units2.lbx	69	Fantastic	Great Wyrm	greatwyrm	menagerie	march
+units2.lbx	70	Fantastic	Floating Island	floatingisland	summons	hover
+units2.lbx	71	Fantastic	Phantom Beast	phantombeast	menagerie	march
+units2.lbx	72	Fantastic	Phantom Warriors	phantomwarriors	summons	march
+units2.lbx	73	Fantastic	Storm Giant	stormgiant	summons	march
+units2.lbx	74	Fantastic	Air Elemental	airelemental	summons	air
+units2.lbx	75	Fantastic	Djinn	djinn	summons	air
+units2.lbx	76	Fantastic	Sky Drake	skydrake	menagerie	air
+units2.lbx	77	Fantastic	Nagas	nagas	summons	march

@@ -1,0 +1,110 @@
+package game
+
+import (
+	"fmt"
+	"runtime"
+
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+)
+
+func init() { probes["handoff"] = (*audit).handoff }
+
+// Hold the asynchronous decision until the fade and time indicator have
+// rendered. Return no orders and unwind before advancing to another turn.
+type idleRuler struct {
+	player.AIBehavior
+	ready chan struct{}
+}
+
+func (w *idleRuler) Update(*player.Player, player.AIServices) []player.AIDecision {
+	<-w.ready
+	return nil
+}
+
+func (w *idleRuler) PostUpdate(*player.Player, player.AIServices) { panic(w) }
+
+func (q *audit) handoff() {
+	defer panelSession()()
+	human := q.Model.GetHumanPlayer()
+	city := human.FindFortressCity()
+	project, unit := city.ProducingBuilding, city.ProducingUnit
+	defer func() { city.ProducingBuilding, city.ProducingUnit = project, unit }()
+	panelPoint(48, 34, "")
+	advance(q.doCityListView, func(t int) bool {
+		switch t {
+		case 9, 38:
+			panelPoint(54, 33, "right")
+		case 10, 39:
+			panelPoint(54, 33, "")
+		case 15:
+			q.window("HQ01")
+		case 16:
+			panelPoint(273, 32, "left")
+		case 17:
+			panelPoint(273, 32, "up")
+		case 19:
+			q.window("HQ02")
+		case 21:
+			panelPoint(123, 181, "left")
+		case 22:
+			panelPoint(123, 181, "up")
+		case 24, 54:
+			panelPoint(54, 33, "")
+		case 33:
+			q.window("HQ03")
+			if city.ProducingBuilding != project || !city.ProducingUnit.Equals(unit) {
+				panic("cancel changed the project")
+			}
+		case 44:
+			panelPoint(273, 32, "left")
+		case 45:
+			panelPoint(273, 32, "up")
+		case 51:
+			panelPoint(194, 181, "left")
+		case 52:
+			panelPoint(194, 181, "up")
+		case 66:
+			q.window("HQ04")
+			fmt.Println("PROJECT", city.ProducingString())
+			if city.ProducingUnit.Name == "" || city.ProducingUnit.Equals(unit) {
+				panic("project was not committed")
+			}
+			return true
+		}
+		return false
+	})
+	scale.Wide = true
+	for _, p := range q.Model.Players {
+		if p.IsHuman() || p.Admin {
+			continue
+		}
+		w := &idleRuler{p.AIBehavior, make(chan struct{})}
+		old := p.AIBehavior
+		p.AIBehavior = w
+		defer func() {
+			p.AIBehavior = old
+			if caught := recover(); caught != w {
+				panic(fmt.Sprintf("unexpected end of AI turn %v", caught))
+			}
+		}()
+		tick := 0
+		q.doAiUpdate(func() error {
+			tick++
+			switch tick {
+			case 13:
+				q.window("HQ05")
+			case 128:
+				q.window("HQ06")
+				close(w.ready)
+			}
+			runtime.Gosched()
+			if tick > 10000 {
+				panic("decision timed out")
+			}
+			return nil
+		}, p)
+		return
+	}
+	panic("need another ruler")
+}

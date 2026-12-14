@@ -1,0 +1,173 @@
+package game
+
+import (
+	"fmt"
+	"image"
+
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/game/magic/unitview"
+)
+
+func init() { probes["mementos"] = (*audit).mementos }
+
+func (q *audit) mementos() {
+	p := q.Model.GetHumanPlayer()
+	before, party, stash := q.HudUI.Counter, p.Heroes, p.VaultEquipment
+	defer func() { q.HudUI.Counter, p.Heroes, p.VaultEquipment = before, party, stash }()
+	dead := units.MakeOverworldUnit(units.HighMenSwordsmen, 0, 0, data.PlaneArcanus)
+	dead.SetUndead()
+	lead := hero.MakeHeroSimple(hero.HeroBrax)
+	lead.SetBanner(p.GetBanner())
+	lead.SetStatus(hero.StatusEmployed)
+	lead.AddExperience(units.ExperienceChampionHero.ExperienceRequired(false, false))
+	if lead.GetHeroExperienceLevel() != units.ExperienceChampionHero {
+		panic("expected hero champion")
+	}
+	for j, s := range lead.GetArtifactSlots() {
+		for _, a := range q.Model.ArtifactPool.Slots {
+			if a != nil && s.CompatibleWith(a.Type) && (lead.Equipment[j] == nil || len(a.Powers) > len(lead.Equipment[j].Powers)) {
+				lead.Equipment[j] = artifact.CloneArtifact(a)
+			}
+		}
+		if lead.Equipment[j] == nil {
+			panic("missing gear")
+		}
+		fmt.Println("EQUIPPED", j, lead.Equipment[j].Name, len(lead.Equipment[j].Powers))
+	}
+	modal := func(u unitview.UnitView) *ui.UIElementGroup {
+		g := unitview.MakeUnitContextMenu(q.Cache, q.HudUI, u, func() { panic("unexpected disband") })
+		g.Counter += 16
+		q.HudUI.Counter += 16
+		return g
+	}
+	look := func(id string, u unitview.UnitView, index int) {
+		g := modal(u)
+		for _, e := range g.Elements[1] {
+			if e.Rect.Dy() <= 17 && e.RightClick != nil && image.Pt(49, 120+17*index).In(e.Rect) {
+				e.RightClick(e)
+				if len(g.Elements[2]) > 0 {
+					g.Counter += 14
+					q.modal(id, g)
+					return
+				}
+			}
+		}
+		if afterAudit() {
+			panic("missing detail panel " + id)
+		}
+	}
+	q.modal("MM01", modal(dead))
+	look("MM02", dead, 0)
+	q.modal("MM03", modal(lead))
+	for i := range 4 {
+		look(fmt.Sprintf("MM%02d", 4+i), lead, i)
+	}
+	p.Heroes = [6]*hero.Hero{lead}
+	p.VaultEquipment = [4]*artifact.Artifact{}
+	play, draw := q.showVaultScreen(nil, p)
+	advance(play, func(t int) bool {
+		if t == 12 {
+			q.centered("MM08", draw)
+			return true
+		}
+		return false
+	})
+	// The same four hero powers before and after an improvement.
+	for i, ids := range [][]data.AbilityType{
+		{data.AbilityLeadership, data.AbilityAgility, data.AbilitySage, data.AbilityConstitution},
+		{data.AbilitySuperLeadership, data.AbilitySuperAgility, data.AbilitySuperSage, data.AbilitySuperConstitution},
+	} {
+		h := hero.MakeHeroSimple(hero.HeroShalla)
+		h.Abilities = make(map[data.AbilityType]data.Ability)
+		for _, ab := range ids {
+			h.Abilities[ab] = data.MakeAbilityValue(ab, 2)
+		}
+		g := modal(h)
+		for _, e := range g.Elements[1] {
+			if image.Pt(235, 170).In(e.Rect) && e.LeftClickRelease != nil && e.Rect.Dy() <= 17 {
+				if e.LeftClick != nil {
+					e.LeftClick(e)
+				}
+				e.LeftClickRelease(e)
+				q.modal(fmt.Sprintf("MM%02d", i+9), g)
+				break
+			}
+		}
+	}
+}
+
+func init() { probes["storage"] = (*audit).storage }
+
+// A vacant roster slot must never draw over a later, occupied one. Open
+// both kinds of item popup and close them through the two pointer buttons.
+func (q *audit) storage() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	party, stash := p.Heroes, p.VaultEquipment
+	defer func() { p.Heroes, p.VaultEquipment = party, stash }()
+	h := hero.MakeHeroSimple(hero.HeroBrax)
+	h.SetStatus(hero.StatusEmployed)
+	h.SetBanner(p.GetBanner())
+	held := artifact.CloneArtifact(q.Model.ArtifactPool.Slots[0])
+	stowed := artifact.CloneArtifact(q.Model.ArtifactPool.Slots[75])
+	h.Equipment[0] = held
+	p.Heroes = [6]*hero.Hero{5: h}
+	p.VaultEquipment = [4]*artifact.Artifact{nil, stowed}
+	empty := &artifact.Artifact{Type: artifact.ArtifactTypeSword, Name: "Silverleaf", Image: held.Image}
+	t := 0
+	q.doVault(func() error {
+		t++
+		switch t {
+		case 10:
+			q.window("MV01")
+		case 12:
+			panelPoint(144, 75, "left")
+		case 13:
+			panelPoint(144, 75, "up")
+		case 24:
+			q.window("MV02")
+		case 25:
+			panelPoint(81, 180, "left")
+		case 26:
+			panelPoint(81, 180, "up")
+		case 30:
+			q.window("MV03")
+		case 33:
+			panelPoint(219, 130, "right")
+		case 46:
+			q.window("MV04")
+		case 49:
+			panelPoint(160, 122, "right")
+		case 61:
+			q.window("MV05")
+		case 62:
+			panelPoint(99, 181, "right")
+		case 75:
+			q.window("MV06")
+		case 76:
+			panelPoint(165, 120, "left")
+		case 77:
+			panelPoint(165, 120, "up")
+		case 89:
+			q.window("MV07")
+		case 90:
+			panelPoint(247, 182, "left")
+		case 91:
+			panelPoint(247, 182, "up")
+		default:
+			panelPoint(-1, -1, "")
+		}
+		if t > 103 {
+			panic("stuck in vault")
+		}
+		return nil
+	}, empty)
+	if t < 90 || h.Equipment[0] != held || p.VaultEquipment[0] != empty || p.VaultEquipment[1] != stowed {
+		panic("vault contents changed unexpectedly")
+	}
+	q.window("MV08")
+}
