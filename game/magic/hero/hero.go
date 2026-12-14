@@ -1339,7 +1339,11 @@ func (hero *Hero) GetAbilities() []data.Ability {
             case data.AbilityFireBreath:
                 newAbility.Value = float32(hero.GetFireBreathValue())
             default:
-                newAbility.Value = float32(hero.GetAbilityBonus(ability.Ability))
+                // Fixed unit abilities such as Scouting and Poison Touch
+                // retain their strength when displayed on a hero.
+                if ability.IsHeroAbility() {
+                    newAbility.Value = float32(hero.GetAbilityBonus(ability.Ability))
+                }
         }
         outAbilities = append(outAbilities, newAbility)
     }

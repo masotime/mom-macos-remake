@@ -388,7 +388,11 @@ func (ability Ability) Name() string {
         case AbilityPathfinding: return "Pathfinding"
         case AbilityPlaneShift: return "Plane Shift"
         case AbilityPoisonImmunity: return "Poison Immunity"
-        case AbilityPoisonTouch: return "Poison Touch"
+        case AbilityPoisonTouch:
+            if ability.Value > 0 {
+                return fmt.Sprintf("Poison Touch %d", int(ability.Value))
+            }
+            return "Poison Touch"
         case AbilityPurify: return "Purify"
         case AbilityRegeneration: return "Regeneration"
         case AbilityResistanceToAll: return "Resistance to all"

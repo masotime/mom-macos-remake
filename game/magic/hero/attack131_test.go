@@ -93,3 +93,39 @@ func TestHeroPickRules(t *testing.T) {
 		}
 	}
 }
+
+func TestHeroCardValues(t *testing.T) {
+	for _, kind := range AllHeroTypes() {
+		h := MakeHeroSimple(kind)
+		check := func(h *Hero) {
+			t.Helper()
+			for _, displayed := range h.GetAbilities() {
+				if displayed.IsHeroAbility() {
+					want := float32(h.GetAbilityBonus(displayed.Ability))
+					if displayed.Value != want {
+						t.Errorf("%s bonus %q got %v want %v", h.Name, displayed.Name(), displayed.Value, want)
+					}
+				} else if want := h.GetAbilityValue(displayed.Ability); want != displayed.Value {
+					t.Errorf("%s displayed %q strength %v, applies %v", h.Name, displayed.Name(), displayed.Value, want)
+				}
+				if displayed.Ability == data.AbilityScouting && h.GetSightRange() != int(displayed.Value) {
+					t.Errorf("%s sees %d tiles with %s", h.Name, h.GetSightRange(), displayed.Name())
+				}
+			}
+		}
+		check(h)
+		h.Experience = 150
+		serialized := SerializeHero(h)
+		check(ReconstructHero(&serialized, spellbook.Spells{}, &units.NoEnchantments{}, &units.NoExperienceInfo{}))
+	}
+	for kind, want := range map[HeroType]string{HeroRakir: "Scouting III", HeroGreyfairer: "Scouting III", HeroMarcus: "Scouting II", HeroTumu: "Poison Touch 5"} {
+		h := MakeHeroSimple(kind)
+		found := false
+		for _, a := range h.GetAbilities() {
+			found = found || a.Name() == want
+		}
+		if !found {
+			t.Errorf("%s missing %q", h.Name, want)
+		}
+	}
+}
