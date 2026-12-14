@@ -28,6 +28,7 @@ type Summon struct {
     Cache *lbx.LbxCache
     ImageCache util.ImageCache
     Title string
+    Location string
     Wizard data.WizardBase
     State SummonState
     Font *font.Font

@@ -161,3 +161,58 @@ func TestRecruitmentAndSummoningLimits(t *testing.T) {
 		t.Fatal("vacant place was not released")
 	}
 }
+
+func TestSummonArrivalPlacement(t *testing.T) {
+	for _, tc := range []struct {
+		guards  int
+		blocked bool
+		want    string
+	}{
+		{0, false, "Town  ·  Arcanus (6, 4)"},
+		{9, false, "Arcanus (5, 3)"},
+		{9, true, ""},
+	} {
+		g, p, q, _ := turnWorld()
+		c := p.GetCities()[0]
+		g.doSummonUnit(p, units.GetUnitByName("War Bears"), spellbook.Spell{})
+		if len(g.Events) != 1 {
+			t.Fatal("missing circle")
+		}
+		if _, ok := (<-g.Events).(*GameEventNotice); !ok || p.UnitCount() != 0 {
+			t.Fatal("false arrival without circle")
+		}
+		c.AddBuilding(building.BuildingSummoningCircle)
+		for range tc.guards {
+			armyMember(p, units.GreatDrake, 6)
+		}
+		if tc.blocked {
+			for x := 5; x <= 7; x++ {
+				for y := 3; y <= 5; y++ {
+					if x != 6 || y != 4 {
+						g.Model.ArcanusMap.Map.Terrain[x][y] = 0
+					}
+				}
+			}
+		}
+		g.doSummonUnit(p, units.GetUnitByName("War Bears"), spellbook.Spell{})
+		seen := 0
+		for len(g.Events) > 0 {
+			if e, ok := (<-g.Events).(*GameEventSummonUnit); ok {
+				seen++
+				if e.Location != tc.want {
+					t.Fatalf("got %q, want %q", e.Location, tc.want)
+				}
+			}
+		}
+		if tc.blocked {
+			if seen != 0 || p.SelectedStack != nil || p.UnitCount() != 9 {
+				t.Fatal("dismissed unit announced or selected")
+			}
+		} else if seen != 1 || p.SelectedStack == nil || p.SelectedStack.Size() != 1 || p.SelectedStack.Units()[0].GetName() != "War Bears" {
+			t.Fatal("missing arrival")
+		}
+		if arrivalLocation(q, q.GetCities()[0].GetPlanePoint()) != "" {
+			t.Fatal("leaked rival location")
+		}
+	}
+}

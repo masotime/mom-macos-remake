@@ -1,10 +1,33 @@
 package game
 
 import (
+	"fmt"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
+
+// Report the actual placement. A full circle can send a new arrival to
+// an adjacent square. Detect Magic never reveals a rival's coordinates.
+func arrivalLocation(p *player.Player, at data.PlanePoint) string {
+	if !p.IsHuman() {
+		return ""
+	}
+	name := ""
+	if town := p.FindCity(at.X, at.Y, at.Plane); town != nil {
+		name = town.Name + "  ·  "
+	}
+	return fmt.Sprintf("%s%s (%d, %d)", name, at.Plane, at.X, at.Y)
+}
+
+func circleReturnNotice(p *player.Player) string {
+	if home := p.FindFortressCity(); p.IsHuman() && home != nil && home.HasSummoningCircle() {
+		return "\nSummoning Circle moved to " + arrivalLocation(p, home.GetPlanePoint()) + "."
+	}
+	return ""
+}
 
 // Count the active roster exactly once, across all owners and both
 // planes. Create_Unit permits equality, while summoning requires a

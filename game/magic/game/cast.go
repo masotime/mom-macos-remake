@@ -1237,25 +1237,28 @@ func (game *Game) doSelectUnit(yield coroutine.YieldFunc, player *playerlib.Play
 }
 
 func (game *Game) doSummonUnit(player *playerlib.Player, unit units.Unit, spell spellbook.Spell) {
-    select {
-        case game.Events <- &GameEventSummonUnit{Player: player, Unit: unit}:
-        default:
-    }
-
     summonCity := player.FindSummoningCity()
-    if summonCity != nil {
-        overworldUnit := units.MakeOverworldUnitFromUnit(unit, summonCity.X, summonCity.Y, summonCity.Plane, player.Wizard.Banner, player.MakeExperienceInfo(), player.MakeUnitEnchantmentProvider())
-        player.DidSummonUnit(overworldUnit)
-        newUnit := player.AddUnit(overworldUnit)
-        game.ResolveStackAt(summonCity.X, summonCity.Y, summonCity.Plane)
-        game.completedMagic(player, spell)
-
-        if player.SelectedStack == nil {
-            player.SelectedStack = player.FindStack(newUnit.GetX(), newUnit.GetY(), newUnit.GetPlane())
-        }
-
-        game.RefreshUI()
+    if summonCity == nil {
+        game.summoningNotice(player, "No Summoning Circle available.")
+        return
     }
+
+    arrival := units.MakeOverworldUnitFromUnit(unit, summonCity.X, summonCity.Y, summonCity.Plane, player.Wizard.Banner, player.MakeExperienceInfo(), player.MakeUnitEnchantmentProvider())
+    player.DidSummonUnit(arrival)
+    player.AddUnit(arrival)
+    game.ResolveStackAt(summonCity.X, summonCity.Y, summonCity.Plane)
+    // The new unit can move or be dismissed when the garrison is full.
+    if stack := player.FindStackByUnit(arrival); stack != nil {
+        select {
+            case game.Events <- &GameEventSummonUnit{Player: player, Unit: unit, Location: arrivalLocation(player, arrival.GetPlanePoint())}:
+            default:
+        }
+        if player.SelectedStack == nil {
+            player.SelectedStack = stack
+        }
+    }
+    game.completedMagic(player, spell)
+    game.RefreshUI()
 }
 
 func (game *Game) showCityEarthquake(yield coroutine.YieldFunc, city *citylib.City, player *playerlib.Player, strike func() []buildinglib.Building) {

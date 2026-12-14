@@ -9,6 +9,8 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -177,7 +179,12 @@ func TestEventTownAndChangeOfAllegiance(t *testing.T) {
 		t.Fatal("fantastic majority")
 	}
 	p.RemoveUnit(extra)
-	if !m.changeAllegiance(c, p, n, true) || n.FindStackByUnit(guard) == nil || len(c.GetGarrison()) != 1 || !home.HasSummoningCircle() || c.HasSummoningCircle() {
+	index := slices.Index(m.AllCities(), c)
+	event, _ := g.tryEvent(RandomEventRebellion, p, func(int) int { return index })
+	if event == nil || event.TargetCity != c || !strings.Contains(event.Message, "Summoning Circle moved to "+home.Name) {
+		t.Fatalf("revolt missed the circle move: %#v", event)
+	}
+	if n.FindStackByUnit(guard) == nil || len(c.GetGarrison()) != 1 || !home.HasSummoningCircle() || c.HasSummoningCircle() {
 		t.Fatal("revolt or circle")
 	}
 }

@@ -109,7 +109,10 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 			}
 			report := fmt.Sprintf("%s %s %s on %s (%d, %d).", name, verb, town.Name, town.Plane, town.X, town.Y)
 			if gold > 0 {
-				report += fmt.Sprintf(" Your treasury lost %d gold.", gold)
+				report += fmt.Sprintf("\nYour treasury lost %d gold.", gold)
+			}
+			if circle && !capital {
+				report += circleReturnNotice(defender)
 			}
 			g.Events <- &GameEventScroll{Title: title, Text: report}
 		} else if town.Outpost {

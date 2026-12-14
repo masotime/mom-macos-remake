@@ -82,5 +82,10 @@ func (s *Summon) drawHD(dst *ebiten.Image) {
 	skin.Motes(dst, image.Pt(cx, cy), scale.Scale(151), scale.Scale(92), t, tint, .9)
 	skin.Inset(dst, image.Rect(38, 169, 282, 194), false, 1)
 	skin.Icon(dst, skin.Wizard(int(s.Wizard)), 46, 171, 21, 1)
-	skin.Center(dst, s.Title, image.Rect(73, 169, 270, 193), 12.5, skin.Gold, 1)
+	if s.Location == "" {
+		skin.Center(dst, s.Title, image.Rect(73, 169, 270, 193), 12.5, skin.Gold, 1)
+	} else {
+		skin.Center(dst, s.Title, image.Rect(73, 170, 270, 183), 11, skin.Gold, 1)
+		skin.Center(dst, s.Location, image.Rect(73, 183, 270, 193), 8, skin.Cream, 1)
+	}
 }

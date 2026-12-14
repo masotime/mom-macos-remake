@@ -237,11 +237,15 @@ func (g *Game) tryEvent(kind RandomEventType, p *player.Player, roll func(int) i
 		m.changeAllegiance(town, neutral, p, false)
 		e = MakeDiplomaticMarriageEvent(turn, town)
 	case RandomEventRebellion:
+		circle := town.HasSummoningCircle()
 		neutral := m.GetNeutralPlayer()
 		if neutral == nil || !m.changeAllegiance(town, p, neutral, true) {
 			return nil, nil
 		}
 		e = MakeRebellionEvent(turn, town)
+		if circle {
+			e.Message += circleReturnNotice(p)
+		}
 	case RandomEventPlague:
 		if m.PopulationBoomActive(town) {
 			return nil, nil

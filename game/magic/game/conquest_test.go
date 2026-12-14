@@ -237,3 +237,27 @@ func TestConquestReportsBeforeAndAfterTransfer(t *testing.T) {
 		}
 	}
 }
+
+func TestCircleReturnNotice(t *testing.T) {
+	for _, reason := range []cityResult{cityCaptured, cityRazed, cityRuins} {
+		g, p, q, _ := conquestFixture()
+		home := conquestTown(p, 1, true)
+		home.RemoveBuilding(building.BuildingSummoningCircle)
+		c := conquestTown(p, 2, false)
+		c.AddBuilding(building.BuildingSummoningCircle)
+		c.Name = "Camp"
+		p.Gold = 20
+		g.takeCity(q, p, c, reason)
+		if len(g.Events) == 0 {
+			t.Fatalf("%v: missing loss notice", reason)
+		}
+		notice, ok := (<-g.Events).(*GameEventScroll)
+		if !ok || !strings.Contains(notice.Text, "\nYour treasury lost 10 gold.\nSummoning Circle moved to Tower  ·  Arcanus (1, 1).") || p.FindSummoningCity() != home {
+			t.Fatalf("%v: relocation missing, got %#v", reason, notice)
+		}
+		conquestTown(q, 3, true)
+		if circleReturnNotice(q) != "" {
+			t.Fatal("revealed a rival fortress")
+		}
+	}
+}

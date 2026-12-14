@@ -233,6 +233,7 @@ type GameEventCastSpell struct {
 type GameEventSummonUnit struct {
     Player *playerlib.Player
     Unit units.Unit
+    Location string
 }
 
 type GameEventSummonArtifact struct {
@@ -2658,7 +2659,11 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
 
                         if player.IsHuman() || game.CastingDetectableByHuman(player) {
                             game.Music.PushSong(musiclib.SongCommonSummoningSpell)
-                            game.doSummon(yield, summon.MakeSummonUnit(game.Cache, summonUnit.Unit, player.Wizard.Base, !player.IsHuman()))
+                            scene := summon.MakeSummonUnit(game.Cache, summonUnit.Unit, player.Wizard.Base, !player.IsHuman())
+                            if scale.HD && scene != nil && player.IsHuman() {
+                                scene.Location = summonUnit.Location
+                            }
+                            game.doSummon(yield, scene)
                             game.Music.PopSong()
                         }
                     case *GameEventSummonArtifact:
@@ -2684,6 +2689,9 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                             scene := summon.MakeSummonHero(game.Cache, player.Wizard.Base, summonHero.Champion, !player.IsHuman(), summonHero.Female)
                             if scale.HD && scene != nil && summonHero.Hero != nil && player.IsHuman() {
                                 scene.ShowHero(summonHero.Hero)
+                                if town := player.FindSummoningCity(); town != nil {
+                                    scene.Location = arrivalLocation(player, town.GetPlanePoint())
+                                }
                             }
                             game.doSummon(yield, scene)
                             game.Music.PopSong()
