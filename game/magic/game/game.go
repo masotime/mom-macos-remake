@@ -312,6 +312,8 @@ type CastPlayer struct {
     player *playerlib.Player
     remainingCastingSkill int
     castingSkill int
+    fortressSkill int
+    training int
     manaPerTurn int
     mana int
 }
@@ -325,44 +327,8 @@ func (castPlayer *CastPlayer) ComputeEffectiveResearchPerTurn(research float64, 
 }
 
 func (castPlayer *CastPlayer) ComputeTurnsToCast(cost int) int {
-    infiniteTurns := 1000
-    if castPlayer.castingSkill <= 0 {
-        return infiniteTurns
-    }
-
-    turns := 0
-
-    usableMana := castPlayer.mana
-
-    castingSkill := castPlayer.remainingCastingSkill 
-
-    for cost > 0 {
-        if cost <= usableMana {
-            cost -= castingSkill
-            usableMana -= castingSkill
-        } else {
-            // if mana is 0 and manaPerTurn is negative then we basically can never cast the spell
-            if usableMana <= 0 && castPlayer.manaPerTurn <= 0 {
-                // maybe try to return +infinity?
-                return infiniteTurns
-            }
-
-            // there is probably a closed-form equation for this
-            spend := max(1, min(castingSkill, usableMana))
-            cost -= spend
-            usableMana -= spend
-            if castPlayer.manaPerTurn > 0 {
-                usableMana += castPlayer.manaPerTurn
-            }
-        }
-
-        if cost > 0 {
-            turns += 1
-        }
-
-        castingSkill = castPlayer.castingSkill
-    }
-
+    turns, _ := castPlayer.CastEstimate(cost, false)
+    if turns < 0 { return 1000 }
     return turns
 }
 
@@ -4226,12 +4192,12 @@ func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player
                     cast := decision.(*playerlib.AICastSpellDecision)
 
                     if player.CastingSpell.Invalid() {
-                        player.CastingSpell = cast.Spell
+                        player.OrderSpell(cast.Spell)
                     }
                 case *playerlib.AICastUnitSpellDecision:
                     cast := decision.(*playerlib.AICastUnitSpellDecision)
                     if player.CastingSpell.Invalid() {
-                        player.CastingSpell = cast.Spell
+                        player.OrderSpell(cast.Spell)
                         player.CastingSpellTarget = cast.Target
                     }
             }
@@ -5686,20 +5652,32 @@ func (game *Game) doDefaultItemEditor(yield coroutine.YieldFunc) {
 }
 
 func (game *Game) ShowSpellBookCastUI(yield coroutine.YieldFunc, player *playerlib.Player){
+    if player.Banished || player.CastingSpell.Name == "Spell of Return" {
+        game.Events <- &GameEventNotice{Message: fmt.Sprintf("Spell of Return is being cast automatically. %d mana remaining. You can use Alchemy while banished.", player.RemainingSpellCost())}
+        return
+    }
     overlandSpells := player.KnownSpells.OverlandSpells()
     // don't show this spell in the spellbook, it will be cast automatically
     overlandSpells.RemoveSpell(overlandSpells.FindByName("Spell of Return"))
 
+    power := game.Model.ComputePower(player)
     castPlayer := CastPlayer{
         player: player,
         remainingCastingSkill: player.RemainingCastingSkill,
-        castingSkill: player.ComputeOverworldCastingSkill(),
-        manaPerTurn: player.ManaPerTurn(game.Model.ComputePower(player), game.Model),
+        castingSkill: player.ComputeCastingSkill(),
+        fortressSkill: player.FortressSkill(),
+        training: player.CastingSkillPerTurn(power),
+        manaPerTurn: player.ManaPerTurn(power, game.Model),
         mana: player.Mana,
+    }
+
+    if player.HasEnchantment(data.EnchantmentTimeStop) {
+        castPlayer.manaPerTurn = -data.EnchantmentTimeStop.UpkeepMana()
     }
 
     game.HudUI.AddElements(spellbook.MakeSpellBookCastUI(game.HudUI, game.Cache, overlandSpells, make(map[spellbook.Spell]int), player.ComputeOverworldCastingSkill(), player.CastingSpell, player.CastingSpellProgress, true, &castPlayer, &player.CastingSpellPage, func (spell spellbook.Spell, picked bool){
         if picked {
+            var item *artifact.Artifact
             if spell.Name == "Create Artifact" || spell.Name == "Enchant Item" {
 
                 drawFunc := func(screen *ebiten.Image){}
@@ -5722,7 +5700,7 @@ func (game *Game) ShowSpellBookCastUI(yield coroutine.YieldFunc, player *playerl
                 log.Printf("Create artifact %v", created)
                 spell.OverrideCost = created.Cost
 
-                player.CreateArtifact = created
+                item = created
             } else if spell.Name == "Spell of Mastery" {
                 // show an animation that the spell of mastery is being cast first
                 game.Music.PushSong(musiclib.SongSpellOfMastery)
@@ -5736,15 +5714,15 @@ func (game *Game) ShowSpellBookCastUI(yield coroutine.YieldFunc, player *playerl
                 game.Music.PopSong()
             }
 
-            castingCost := player.ComputeEffectiveSpellCost(spell, true)
-
+            player.OrderSpell(spell)
+            player.CreateArtifact = item
+            castingCost := player.CastingCost
             if spell.Valid() && castingCost <= player.Mana && castingCost <= player.RemainingCastingSkill {
                 player.Mana -= castingCost
                 player.RemainingCastingSkill -= castingCost
 
                 game.doCastSpell(player, spell)
-            } else {
-                player.CastingSpell = spell
+                player.InterruptCastingSpell()
             }
         }
     }))
@@ -7263,13 +7241,7 @@ func (game *Game) GetExperienceBonus(stack *playerlib.UnitStack) int {
 // turn off enchantments that can not be afforded
 func (game *Game) DissipateEnchantments(player *playerlib.Player, power int) {
     // if time stop is in effect then only check that spell for dissipation, all other spells have no upkeep
-    if player.HasEnchantment(data.EnchantmentTimeStop) {
-        if player.Mana < data.EnchantmentTimeStop.UpkeepMana() {
-            player.RemoveEnchantment(data.EnchantmentTimeStop)
-        }
-
-        return
-    }
+    if player.HasEnchantment(data.EnchantmentTimeStop) { return }
 
     isManaIssue := func() bool {
         manaPerTurn := player.ManaPerTurn(power, game.Model)
@@ -7296,17 +7268,17 @@ func (game *Game) DissipateEnchantments(player *playerlib.Player, power int) {
 
     var enchantedUnits []units.StackUnit
     for unit := range player.Units() {
-        if len(unit.GetEnchantments()) > 0 {
+        if len(unit.GetUpkeepEnchantments()) > 0 {
             enchantedUnits = append(enchantedUnits, unit)
         }
     }
 
     for len(enchantedUnits) > 0 && isManaIssue() {
         unit := enchantedUnits[rand.N(len(enchantedUnits))]
-        enchantments := unit.GetEnchantments()
+        enchantments := unit.GetUpkeepEnchantments()
         enchantment := enchantments[rand.N(len(enchantments))]
         unit.RemoveEnchantment(enchantment)
-        if len(unit.GetEnchantments()) == 0 {
+        if len(unit.GetUpkeepEnchantments()) == 0 {
             enchantedUnits = slices.DeleteFunc(enchantedUnits, func(u units.StackUnit) bool {
                 return u == unit
             })
@@ -7370,47 +7342,22 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
 
     game.DissipateEnchantments(player, power)
 
-    // timestop may have dissipated by now
     timeStop := player.HasEnchantment(data.EnchantmentTimeStop)
-
-    player.Gold += player.GoldPerTurn()
-    if player.Gold < 0 {
-        player.Gold = 0
-    }
-
+    player.Gold = max(0, min(playerlib.ReserveLimit, player.Gold + player.GoldPerTurn()))
     player.Mana += player.ManaPerTurn(power, game.Model)
-
     if timeStop {
         player.Mana -= data.EnchantmentTimeStop.UpkeepMana()
-    }
-
-    player.Mana = max(0, player.Mana)
-
-    if !player.CastingSpell.Invalid() {
-        // mana spent on the skill is the minimum of {player's mana, casting skill, remaining cost for spell}
-        manaSpent := player.Mana
-        if manaSpent > player.RemainingCastingSkill {
-            manaSpent = player.RemainingCastingSkill
-        }
-
-        spellCost := player.ComputeEffectiveSpellCost(player.CastingSpell, true)
-
-        remainingMana := max(0, spellCost - player.CastingSpellProgress)
-        if remainingMana < manaSpent {
-            manaSpent = remainingMana
-        }
-
-        player.IncreaseCastingSkillProgress(manaSpent)
-
-        if spellCost <= player.CastingSpellProgress {
-            game.doCastSpell(player, player.CastingSpell)
-            player.CastingSpell = spellbook.Spell{}
-            player.CastingSpellProgress = 0
+        if player.Mana < 0 {
+            player.RemoveEnchantment(data.EnchantmentTimeStop)
+            if player.IsHuman() {
+                game.Events <- &GameEventNotice{Message: "Time Stop has ended. There was not enough mana to sustain it."}
+            }
         }
     }
+    player.Mana = max(0, min(32767, player.Mana))
 
     if player.ResearchingSpell.Valid() {
-        if !timeStop {
+        if !timeStop && !player.MagicSuspended() {
             // log.Printf("wizard %v power=%v researching=%v progress=%v/%v perturn=%v", player.Wizard.Name, power, player.ResearchingSpell.Name, player.ResearchProgress, player.ResearchingSpell.ResearchCost, player.SpellResearchPerTurn(power))
             player.ResearchProgress += player.ComputeEffectiveResearchPerTurn(player.SpellResearchPerTurn(power), player.ResearchingSpell)
             if player.ResearchProgress >= player.ResearchingSpell.ResearchCost {
@@ -7434,8 +7381,7 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
                 }
             }
         }
-    } else if game.Model.TurnNumber > 0 {
-
+    } else if game.Model.TurnNumber > 0 && !timeStop && !player.MagicSuspended() {
         if player.IsHuman() {
             select {
                 case game.Events<- &GameEventResearchSpell{Player: player}:
@@ -7444,10 +7390,9 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
         }
     }
 
-    player.CastingSkillPower += player.CastingSkillPerTurn(power)
-
-    // reset casting skill for this turn
-    player.RemainingCastingSkill = player.ComputeOverworldCastingSkill()
+    if !timeStop {
+        player.CastingSkillPower += player.CastingSkillPerTurn(power)
+    }
 
     var removeCities []*citylib.City
 
@@ -7536,8 +7481,16 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
         }
     }
 
-    game.Model.DoBuildRoads(player)
-    game.Model.DoPurify(player)
+    if player.AdvanceCasting() {
+        game.doCastSpell(player, player.CastingSpell)
+        player.InterruptCastingSpell()
+    }
+    player.Mana = min(player.Mana, playerlib.ReserveLimit)
+
+    if !timeStop {
+        game.Model.DoBuildRoads(player)
+        game.Model.DoPurify(player)
+    }
 
     for _, stack := range player.Stacks {
 
@@ -7931,31 +7884,21 @@ func (game *Game) EndOfTurn() {
         }
     }
 
-    game.revertVolcanos()
-
-    // FIXME: the wiki says armageddon will not do anything while time stop is in effect.
-    // figure out what other global spells don't have any effect (great wasting, chaos rift, meteor storm)
-    if !game.Model.HasEnchantment(data.EnchantmentTimeStop) {
-        game.doArmageddon()
+    if game.Model.HasEnchantment(data.EnchantmentTimeStop) {
+        game.Model.TurnNumber++
+        return
     }
-
+    game.revertVolcanos()
+    game.doArmageddon()
     game.doGreatWasting()
-
     game.doChaosRift()
-
     game.doMeteorStorm()
 
-    game.Model.TurnNumber += 1
-
-     // gate random-event rolls behind the user toggle; in-flight events continue
-     // their normal decay path inside DoRandomEvents and this just skips new rolls.
+    game.Model.TurnNumber++
     if game.Settings.RandomEvents {
         game.Model.DoRandomEvents()
     }
-
-    if !game.Model.HasEnchantment(data.EnchantmentTimeStop) {
-        game.Model.AdvanceDiplomacy()
-    }
+    game.Model.AdvanceDiplomacy()
 
     if game.WatchMode {
         log.Printf("---- End of Year %v Summary ----", game.Model.TurnNumber - 1)

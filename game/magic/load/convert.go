@@ -784,7 +784,8 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         ResearchingSpell: researchingSpell,
         ResearchProgress: max(0, researchingSpell.ResearchCost - int(playerData.ResearchCostRemaining)),
         CastingSpell: spellMap[int(playerData.CastingSpellIndex)],
-        CastingSpellProgress: int(playerData.CastingCostOriginal - playerData.CastingCostRemaining),
+        CastingCost: int(playerData.CastingCostOriginal),
+        CastingSpellProgress: max(0, int(playerData.CastingCostOriginal) - int(playerData.CastingCostRemaining)),
         RemainingCastingSkill: int(playerData.SkillLeft),
         CastingSkillPower: max(0, int(playerData.SpellCastingSkill)),
         GlobalEnchantments: globalEnchantments,
@@ -803,7 +804,9 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         if len(artifacts) > 0 {
             last := artifacts[len(artifacts)-1]
             player.CreateArtifact = last
-            player.CastingSpellProgress = last.Cost - int(playerData.CastingCostRemaining)
+            if player.CastingCost == 0 {
+                player.CastingSpellProgress = max(0, last.Cost - int(playerData.CastingCostRemaining))
+            }
             player.CastingSpell.OverrideCost = last.Cost
         }
     }

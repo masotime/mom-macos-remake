@@ -189,8 +189,8 @@ func TestCastTurns(test *testing.T){
     }
 
     // first turn: 0, then 10 for each turn
-    if cast4.ComputeTurnsToCast(50) != 5 {
-        test.Errorf("Expected 5 turns but got %v", cast4.ComputeTurnsToCast(50))
+    if cast4.ComputeTurnsToCast(50) != 4 {
+        test.Errorf("Expected 4 turns but got %v", cast4.ComputeTurnsToCast(50))
     }
 
     cast5 := CastPlayer{

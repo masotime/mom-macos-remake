@@ -381,6 +381,7 @@ type Player struct {
 
     // current spell being cast
     CastingSpell spellbook.Spell
+    CastingCost int // effective cost fixed when the order was placed, zero for older saves
     // how much mana has been put towards the current spell. When this value equals
     // the spell's casting cost, the spell is cast
     CastingSpellProgress int
@@ -994,8 +995,7 @@ func (player *Player) InitializeResearchableSpells(spells *spellbook.Spells) {
 func (player *Player) CastSpellOfReturn() {
     spellOfReturn := player.KnownSpells.FindByName("Spell of Return")
     if spellOfReturn.Valid() {
-        player.CastingSpellProgress = 0
-        player.CastingSpell = spellOfReturn
+        player.OrderSpell(spellOfReturn)
     }
 }
 
@@ -1004,11 +1004,17 @@ func (player *Player) InterruptCastingSpell() {
     player.CastingSpell = spellbook.Spell{}
     player.CastingSpellProgress = 0
     player.CastingSpellTarget = nil
+    player.CastingCost = 0
+    player.CreateArtifact = nil
 }
 
 // the base casting skill + any heroes with the caster ability in the fortress
 func (player *Player) ComputeOverworldCastingSkill() int {
-    base := player.ComputeCastingSkill()
+    return player.ComputeCastingSkill() + player.FortressSkill()
+}
+
+func (player *Player) FortressSkill() int {
+    base := 0
     if city := player.FindFortressCity(); city != nil {
         for unit := range player.Units() {
             if unit.IsHero() && unit.GetX() == city.X && unit.GetY() == city.Y && unit.GetPlane() == city.Plane {
@@ -1069,6 +1075,7 @@ func (d PowerDistribution) Allocate(power int) (mana, research, skill int) {
 }
 
 func (player *Player) CastingSkillPerTurn(power int) int {
+    if player.MagicSuspended() { return 0 }
     _, _, skill := player.PowerDistribution.Allocate(power)
     if player.Wizard.RetortEnabled(data.RetortArchmage) {
         skill += skill / 2
@@ -1105,6 +1112,7 @@ func (player *Player) BaseResearchPerTurn() float64 {
 
 // this returns the raw research production per turn, not accounting for retorts or spellbooks
 func (player *Player) SpellResearchPerTurn(power int) float64 {
+    if player.MagicSuspended() { return 0 }
     _, research, _ := player.PowerDistribution.Allocate(power)
     return max(0, player.BaseResearchPerTurn() + float64(research))
 }
@@ -1115,6 +1123,9 @@ func (player *Player) ComputeTurnsToCast(cost int) int {
 }
 
 func (player *Player) ComputeEffectiveSpellCost(spell spellbook.Spell, overland bool) int {
+    if overland && player.CastingCost > 0 && spell.Name == player.CastingSpell.Name {
+        return player.CastingCost
+    }
     omens := player.GlobalEnchantmentsProvider != nil && player.GlobalEnchantmentsProvider.HasEnchantment(data.EnchantmentEvilOmens)
     return spellbook.ComputeSpellCost(&player.Wizard, spell, overland, omens)
 }
@@ -1207,6 +1218,7 @@ func (player *Player) ManaPerTurn(power int, cityEnchantmentsProvider CityEnchan
 
 // Round once after applying Mana Focusing, including fractional allocations.
 func (player *Player) ManaFromPower(power int) int {
+    if player.MagicSuspended() { return 0 }
     amount, _, _ := player.PowerDistribution.Allocate(power)
     if player.Wizard.RetortEnabled(data.RetortManaFocusing) {
         amount += amount / 4

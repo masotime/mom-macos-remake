@@ -95,6 +95,8 @@ type SerializedPlayer struct {
     CastingSpell string `json:"casting-spell"`
     CastingOverrideCost int `json:"casting-override-cost,omitempty"`
     CastingSpellProgress int `json:"casting-spell-progress"`
+    CastingCost int `json:"casting-cost,omitempty"`
+    CastingUnit int `json:"casting-unit,omitempty"` // one-based index in serialized stack order
     PowerHistory []WizardPower `json:"power-history,omitempty"`
     RoadWorkArcanus []SerializedWork `json:"road-work-arcanus"`
     RoadWorkMyrror []SerializedWork `json:"road-work-myrror"`
@@ -227,6 +229,17 @@ func serializeRelations(relations map[*Player]*Relationship) map[data.BannerType
 }
 
 func SerializePlayer(player *Player) SerializedPlayer {
+    castingUnit := 0
+    if player.CastingSpellTarget != nil {
+        ordinal := 0
+        for u := range player.Units() {
+            ordinal++
+            if u == player.CastingSpellTarget {
+                castingUnit = ordinal
+                break
+            }
+        }
+    }
     return SerializedPlayer{
         ArcanusFog: player.ArcanusFog,
         MyrrorFog: player.MyrrorFog,
@@ -254,6 +267,8 @@ func SerializePlayer(player *Player) SerializedPlayer {
         CastingSpell: player.CastingSpell.Name,
         CastingOverrideCost: player.CastingSpell.OverrideCost,
         CastingSpellProgress: player.CastingSpellProgress,
+        CastingCost: player.CastingCost,
+        CastingUnit: castingUnit,
         PowerHistory: player.PowerHistory,
         RoadWorkArcanus: serializeWork(player.RoadWorkArcanus),
         RoadWorkMyrror: serializeWork(player.RoadWorkMyrror),
@@ -426,6 +441,7 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
         RemainingCastingSkill: serialized.RemainingCastingSkill,
         ResearchProgress: serialized.ResearchProgress,
         CastingSpellProgress: serialized.CastingSpellProgress,
+        CastingCost: serialized.CastingCost,
         KnownSpells: reconstructSpells(serialized.KnownSpells, allSpells),
         ResearchPoolSpells: reconstructSpells(serialized.ResearchPoolSpells, allSpells),
         ResearchCandidateSpells: reconstructSpells(serialized.ResearchCandidateSpells, allSpells),
@@ -471,6 +487,16 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
     player.Heroes = reconstructHeroes(serialized.HeroUnits, allSpells, player.MakeUnitEnchantmentProvider(), player.MakeExperienceInfo())
 
     player.Stacks = reconstructStacks(serialized.Stacks, player.Heroes, player.MakeUnitEnchantmentProvider(), player.MakeExperienceInfo())
+    if serialized.CastingUnit > 0 && player.CastingSpell.Valid() {
+        ordinal := 0
+        for u := range player.Units() {
+            ordinal++
+            if ordinal == serialized.CastingUnit {
+                player.CastingSpellTarget = u
+                break
+            }
+        }
+    }
 
     initializeCities := func(arcanusMap *maplib.Map, myrrorMap *maplib.Map) {
         player.Cities = reconstructCities(serialized.Cities, arcanusMap, myrrorMap, cityServices, player, buildingInfo)

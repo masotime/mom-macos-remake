@@ -237,8 +237,9 @@ func (a *account) mana(p *player.Player, world EmpireEconomy) {
 		a.note = "Mana Short halts power generation. Upkeep still applies."
 	}
 	if spell := p.CastingSpell; spell.Valid() {
-		left := max(0, p.ComputeEffectiveSpellCost(spell, true)-p.CastingSpellProgress)
-		cost := min(max(0, p.Mana+a.net()), p.RemainingCastingSkill, left)
+		left := p.RemainingSpellCost()
+		next := p.SkillAfterTraining(p.CastingSkillPerTurn(power))
+		cost, _ := player.CastingPayment(left, min(32767, p.Mana+a.net()), p.RemainingCastingSkill, p.FortressSkill(), next)
 		a.note = fmt.Sprintf("%s   ·   %d MP remaining   ·   Up to %d MP next turn after upkeep", spell.Name, left, cost)
 	}
 }
@@ -263,7 +264,11 @@ func (a *account) power(p *player.Player, world EmpireEconomy) {
 // to recompute from the same sources as the city reports and the turn engine.
 func empireAccount(p *player.Player, world EmpireEconomy, kind EmpireResource) account {
 	var a account
-	if p.HasEnchantment(data.EnchantmentTimeStop) && kind != EmpirePower {
+	if kind == EmpirePower && p.MagicSuspended() {
+		a.note = "Power generation pauses during Time Stop and banishment."
+		return a
+	}
+	if p.HasEnchantment(data.EnchantmentTimeStop) {
 		a.note = "Time Stop suspends normal income and upkeep."
 		if kind == EmpireMana {
 			fee := data.EnchantmentTimeStop.UpkeepMana()

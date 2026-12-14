@@ -129,6 +129,7 @@ func (m *MagicScreen) drawHD(dst *ebiten.Image, p *playerlib.Player, known []*pl
 			skin.Text(dst, row[j], image.Rect(x, top, []int{63, 103, 149, 230}[j], top+7), 6.2, col, 1)
 		}
 	}
+	skin.Center(dst, fmt.Sprintf("Skill left  %d", p.RemainingCastingSkill), image.Rect(233, 171, 310, 178), 6.2, skin.Cream, 1)
 	uilib.DrawHDButton(dst, alchemyButton, "Alchemy", false, 1)
 	uilib.DrawHDButton(dst, returnButton, "OK", false, 1)
 }

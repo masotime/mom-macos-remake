@@ -1325,7 +1325,7 @@ func (model *GameModel) ComputePower(player *playerlib.Player) int {
 // PowerSources reports each contribution before the final floor and
 // zero minimum. Keep all world settings and mastery effects in one place.
 func (model *GameModel) PowerSources(player *playerlib.Player, report func(name, origin string, value float64)) int {
-    if model.ManaShortActive() {
+    if player.MagicSuspended() || model.ManaShortActive() {
         return 0
     }
 

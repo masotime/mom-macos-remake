@@ -1642,8 +1642,9 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
     // AI unit-enchantment casts carry a pre-chosen target. Apply before/after
     // here so Lycanthropy, Chaos Channels, Black Channels, etc. still run,
     // instead of opening the human tile picker.
-    if player.IsAI() && player.CastingSpellTarget != nil {
+    if player.IsAI() {
         target := player.CastingSpellTarget
+        if target == nil { return }
         player.CastingSpellTarget = nil
 
         if player.FindStackByUnit(target) != nil && before(target) {
