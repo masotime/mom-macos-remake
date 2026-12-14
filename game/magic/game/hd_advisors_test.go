@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/keybinds"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/settings"
@@ -116,5 +117,21 @@ func TestAtlasCoordinates(t *testing.T) {
 				t.Fatal("atlas hit outside drawn map")
 			}
 		}
+	}
+}
+
+func TestTaxPreviewDoesNotChangeWorkforce(t *testing.T) {
+	towns := []city.Unrest{
+		{Citizens: 6, Guards: 1, Fantastic: 2, RacePercent: 20, TaxPercent: 30},
+		{Citizens: 5, Guards: 2, TaxPercent: 30},
+		{Citizens: 10, StreamOfLife: true},
+	}
+	for pct, label := range map[int]string{0: "1 rebel", 10: "1 rebel", 20: "2 rebels", 30: "3 rebels", 45: "4 rebels", 60: "6 rebels", 75: "7 rebels"} {
+		if got := taxPreview("Rate", towns, pct); got != "Rate · "+label {
+			t.Errorf("rate %d gave %q", pct, got)
+		}
+	}
+	if towns[0].TaxPercent != 30 || towns[1].TaxPercent != 30 || towns[2].TaxPercent != 0 {
+		t.Fatal(towns)
 	}
 }

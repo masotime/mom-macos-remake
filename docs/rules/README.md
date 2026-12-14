@@ -93,3 +93,7 @@ The generator in the English 1.31 executable (`WIZARDS.EXE` file offsets `0xffc7
 | Attack with three high successful faces out of ten | 153 |
 
 These rolls now cover campaign generation, city growth, offers, diplomacy, raids, tactical and strategic rolls, special attacks, spells and rival decisions. Independent rolls use the native random source. The tactical layout uses the local DOS seed. Native shuffles, sampling from arbitrary collections, cosmetic effects and alternate AI modes can still use Go randomness. This reproduces marginal die behavior, without promising the same sequence or a replay of a DOS seed.
+
+## Reading unrest in HD
+
+Select **Unrest** next to Population for [a breakdown](../../game/magic/cityview/hd_unrest.go). It explains the whole-citizen subtotal, building and magic effects, eligible guards and excluded fantastic units. An odd guard prompts for a partner only if a unit fits and could change the final count. The Tax Collector previews total rebels across settled cities without changing tax rates or worker assignments. See [the campaign](campaign.md#issues-and-rechecks), [row tests](../../game/magic/cityview/hd_unrest_test.go) and [tax preview tests](../../game/magic/game/hd_advisors_test.go).

@@ -12,6 +12,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/kazzmir/master-of-magic/game/magic/camera"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
 	"github.com/kazzmir/master-of-magic/game/magic/keybinds"
@@ -329,6 +330,18 @@ func (game *Game) decorateAdvisors(menu []uilib.Selection) {
 			}
 		}
 	}
+}
+
+func taxPreview(name string, towns []city.Unrest, percent int) string {
+	rebels := 0
+	for _, town := range towns {
+		town.TaxPercent = percent
+		rebels += town.Rebels()
+	}
+	if rebels == 1 {
+		return name + " · 1 rebel"
+	}
+	return fmt.Sprintf("%s · %d rebels", name, rebels)
 }
 
 func decorateRates(menu []uilib.Selection) {

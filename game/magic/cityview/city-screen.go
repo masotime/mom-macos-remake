@@ -778,6 +778,7 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
 
     group := uilib.MakeGroup()
     ui.AddGroup(group)
+    if scale.HD { group.AddElement(cityScreen.unrestButton(ui)) }
     // var elements []*uilib.UIElement
 
     textSize := cityScreen.Fonts.BigFont.MeasureTextWidth(fmt.Sprintf("%v of %s", cityScreen.City.GetSize(), cityScreen.City.Name), 1)
@@ -1259,7 +1260,8 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
                 disband := func(){
                     cityScreen.Player.DismissUnit(unit)
                     resetUnits()
-                    if scale.HD { resetResourceIcons() }
+                    // Dismissal can break a garrison pair and displace a worker.
+                    setupWorkers()
                 }
 
                 garrisonElement := &uilib.UIElement{

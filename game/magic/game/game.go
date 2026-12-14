@@ -5041,63 +5041,29 @@ func (game *Game) ShowGrandVizierUI(){
 func (game *Game) ShowTaxCollectorUI(cornerX int, cornerY int){
     player := game.Model.GetHumanPlayer()
 
-    // put a * on the value that is currently selected
-    selected := func(s string, use bool) string {
-        if use {
-            return fmt.Sprintf("%v*", s)
+    var taxes []uilib.Selection
+    var towns []citylib.Unrest
+    if scale.HD {
+        for _, town := range player.Cities {
+            if !town.Outpost { towns = append(towns, town.Unrest()) }
         }
-
-        return s
     }
 
-    update := func(rate fraction.Fraction){
-        player.UpdateTaxRate(rate)
-        game.RefreshUI()
-    }
-
-    taxes := []uilib.Selection{
-        uilib.Selection{
-            Name: selected("0 gold, 0% unrest", player.TaxRate.IsZero()),
+    for halves := range 7 {
+        rate := fraction.Make(halves, 2)
+        percent := citylib.TaxUnrest(rate)
+        name := fmt.Sprintf("%g gold, %d%% unrest", rate.ToFloat(), percent)
+        if scale.HD {
+            name = taxPreview(name, towns, percent)
+        }
+        if player.TaxRate.Equals(rate) { name += "*" }
+        taxes = append(taxes, uilib.Selection{
+            Name: name,
             Action: func(){
-                update(fraction.Zero())
+                player.UpdateTaxRate(rate)
+                game.RefreshUI()
             },
-        },
-        uilib.Selection{
-            Name: selected("0.5 gold, 10% unrest", player.TaxRate.Equals(fraction.Make(1, 2))),
-            Action: func(){
-                update(fraction.Make(1, 2))
-            },
-        },
-        uilib.Selection{
-            Name: selected("1 gold, 20% unrest", player.TaxRate.Equals(fraction.Make(1, 1))),
-            Action: func(){
-                update(fraction.Make(1, 1))
-            },
-        },
-        uilib.Selection{
-            Name: selected("1.5 gold, 30% unrest", player.TaxRate.Equals(fraction.Make(3, 2))),
-            Action: func(){
-                update(fraction.Make(3, 2))
-            },
-        },
-        uilib.Selection{
-            Name: selected("2 gold, 45% unrest", player.TaxRate.Equals(fraction.Make(2, 1))),
-            Action: func(){
-                update(fraction.Make(2, 1))
-            },
-        },
-        uilib.Selection{
-            Name: selected("2.5 gold, 60% unrest", player.TaxRate.Equals(fraction.Make(5, 2))),
-            Action: func(){
-                update(fraction.Make(5, 2))
-            },
-        },
-        uilib.Selection{
-            Name: selected("3 gold, 75% unrest", player.TaxRate.Equals(fraction.Make(3, 1))),
-            Action: func(){
-                update(fraction.Make(3, 1))
-            },
-        },
+        })
     }
 
     if scale.HD { decorateRates(taxes) }
