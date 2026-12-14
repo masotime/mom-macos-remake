@@ -59,7 +59,7 @@ func AllRandomEvents() []RandomEventType {
 
 func RandomCityEvents() []RandomEventType {
     return slices.DeleteFunc(AllRandomEvents(), func(event RandomEventType) bool {
-        return event.IsCityEvent()
+        return !event.IsCityEvent()
     })
 }
 
@@ -67,7 +67,7 @@ func (event RandomEventType) IsGood() bool {
     switch event {
         case RandomEventDiplomaticMarriage, RandomEventDonation, RandomEventGoodMoon,
              RandomEventGift, RandomEventNewMinerals, RandomEventPopulationBoom,
-             // FIXME: double check on the conjunction events
+             RandomEventBadMoon, RandomEventDisjunction,
              RandomEventConjunctionChaos, RandomEventConjunctionNature, RandomEventConjunctionSorcery:
              return true
          default: return false
@@ -92,6 +92,7 @@ type RandomEvent struct {
     MessageStop string // for events that end after some time
     LbxIndex int // picture from events.lbx
     Instant bool // true if there is no duration
+    silent bool // a quake that did no damage still counts as an event
     IsConjunction bool // only one conjunction event can be active at a time
     TargetCity *citylib.City // if not nil, then this event targets a city
     TargetPlayer *playerlib.Player // if not nil, then this event targets a player
@@ -178,7 +179,7 @@ func MakeDiplomaticMarriageEvent(year uint64, city *citylib.City) *RandomEvent {
     return &RandomEvent{
         Type: RandomEventDiplomaticMarriage,
         BirthYear: year,
-        Message: fmt.Sprintf("Diplomatic Marriage! The neutral %v of %v has offered to join your cause.", city.GetSize(), city.Name),
+        Message: fmt.Sprintf("Diplomatic Marriage! The neutral %v of %v and its garrison have joined your empire.", city.GetSize(), city.Name),
         LbxIndex: 3,
         IsConjunction: false,
         Instant: true,
@@ -253,7 +254,7 @@ func MakeManaShortEvent(year uint64) *RandomEvent {
     return &RandomEvent{
         Type: RandomEventManaShort,
         BirthYear: year,
-        Message: "Magic Short! All sources of magical power have been shorted out.",
+        Message: "Mana Short! All sources of magical power have been shorted out.",
         MessageStop: "The mana short has ended and magic has returned to normal.",
         LbxIndex: 17,
         IsConjunction: true,

@@ -409,27 +409,6 @@ type UnitBuildPowers struct {
     Purify bool
 }
 
-// to be able to use the artifact, the wizard must have enough magic books to satisfy the artifact's requirements
-func canUseArtifact(check *artifact.Artifact, wizard setup.WizardCustom) bool {
-    // all artifact requirements must be satisfied
-    for _, requirement := range check.Requirements {
-        if wizard.MagicLevel(requirement.MagicType) < requirement.Amount {
-            return false
-        }
-    }
-
-    // and all ability requirements must be satisfied
-    for _, power := range check.Powers {
-        if power.Type == artifact.PowerTypeAbility1 || power.Type == artifact.PowerTypeAbility2 || power.Type == artifact.PowerTypeAbility3 {
-            if wizard.MagicLevel(power.Magic) < power.Amount {
-                return false
-            }
-        }
-    }
-
-    return true
-}
-
 func computeUnitBuildPowers(stack *playerlib.UnitStack) UnitBuildPowers {
     var powers UnitBuildPowers
 
@@ -2574,9 +2553,9 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         }
                     case *GameEventShowRandomEvent:
                         randomEvent := event.(*GameEventShowRandomEvent)
-                        target := randomEvent.Event.TargetPlayer
-                        if !game.WatchMode && (target == nil || target == game.Model.GetHumanPlayer()) {
-                            game.doRandomEvent(yield, randomEvent.Event, randomEvent.Starting, game.Model.GetHumanPlayer().Wizard)
+                        human := game.Model.GetHumanPlayer()
+                        if notice := randomEvent.noticeFor(human); !game.WatchMode && notice != nil {
+                            game.doRandomEvent(yield, notice, randomEvent.Starting, human.Wizard)
                         }
                     case *GameEventScroll:
                         scroll := event.(*GameEventScroll)
@@ -6911,10 +6890,8 @@ func (game *Game) EndOfTurn() {
     }
     game.worldEnchantments()
 
+    game.advanceEvents(game.Settings.RandomEvents, dice.IntN)
     game.Model.TurnNumber++
-    if game.Settings.RandomEvents {
-        game.Model.DoRandomEvents()
-    }
     game.Model.AdvanceDiplomacy()
     game.Model.coolVolcanoes(dice.IntN)
     game.Model.recordHistory()

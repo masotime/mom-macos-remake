@@ -137,6 +137,7 @@ func reconstructRandomEvents(serializedEvents []SerializedRandomEvent, model *Ga
     var out []*RandomEvent
 
     findTargetCity := func(serializedCity *SerializedTargetCity) *citylib.City {
+        if serializedCity == nil { return nil }
         city, _ := model.FindCity(serializedCity.X, serializedCity.Y, serializedCity.Plane)
         if city == nil {
             log.Printf("Warning: could not find target city at (%d, %d) on %v during event deserialization", serializedCity.X, serializedCity.Y, serializedCity.Plane)
@@ -144,22 +145,26 @@ func reconstructRandomEvents(serializedEvents []SerializedRandomEvent, model *Ga
         return city
     }
 
-    // implement later if needed
-    /*
-    findTargetPlayer := func(banner *data.BannerType) *playerlib.Player {
-        return nil
-    }
-    */
-
     for _, event := range serializedEvents {
         switch event.Type {
             case RandomEventBadMoon: out = append(out, MakeBadMoonEvent(event.Year))
             case RandomEventConjunctionChaos: out = append(out, MakeConjunctionChaosEvent(event.Year))
             case RandomEventConjunctionNature: out = append(out, MakeConjunctionNatureEvent(event.Year))
             case RandomEventConjunctionSorcery: out = append(out, MakeConjunctionSorceryEvent(event.Year))
-            case RandomEventPopulationBoom: out = append(out, MakePopulationBoomEvent(event.Year, findTargetCity(event.TargetCity)))
-            case RandomEventPlague: out = append(out, MakePlagueEvent(event.Year, findTargetCity(event.TargetCity)))
-            case RandomEventDisjunction: out = append(out, MakeDisjunctionEvent(event.Year))
+            case RandomEventPopulationBoom, RandomEventPlague:
+                town := findTargetCity(event.TargetCity)
+                if town == nil { continue }
+                makeEvent := MakePopulationBoomEvent
+                if event.Type == RandomEventPlague { makeEvent = MakePlagueEvent }
+                active := makeEvent(event.Year, town)
+                for _, p := range model.Players {
+                    if (event.TargetPlayer != nil && *event.TargetPlayer == p.GetBanner()) ||
+                        (event.TargetPlayer == nil && town.ReignProvider == p) {
+                        active.TargetPlayer = p
+                        break
+                    }
+                }
+                out = append(out, active)
             case RandomEventGoodMoon: out = append(out, MakeGoodMoonEvent(event.Year))
             case RandomEventManaShort: out = append(out, MakeManaShortEvent(event.Year))
 

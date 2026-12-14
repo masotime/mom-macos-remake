@@ -1333,13 +1333,6 @@ func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
             }
         }
 
-        if city.CityServices.PlagueActive(city) {
-            // plague cannot reduce population below 2000
-            if city.Citizens() >= 3 {
-                city.Population -= 1000
-            }
-        }
-
         if math.Abs(float64(city.Population/1000 - oldPopulation/1000)) > 0 {
             cityEvents = append(cityEvents, &CityEventPopulationGrowth{Size: city.Citizens() - oldPopulation/1000, Grow: city.Population > oldPopulation})
         }

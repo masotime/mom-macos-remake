@@ -258,7 +258,7 @@ func (game *Game) findTreasureItem(w setup.WizardCustom, limit int) *artifact.Ar
 
 func (game *Game) drawItem(w setup.WizardCustom, limit int, crafting string) *artifact.Artifact {
     pool := game.Model.ArtifactPool
-    if pool.Len() > 0 {
+    if pool != nil && pool.Len() > 0 {
         for range 50 {
             index := rand.IntN(pool.Len())
             a := pool.Slots[index]
