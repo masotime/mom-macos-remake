@@ -2725,7 +2725,8 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
             useOptions.ColorScale.ScaleAlpha(getAlpha())
 
             if scale.HD {
-                drawScoutTown(screen, city, panel, currentUnitName, player.IsVisible(city.X, city.Y, city.Plane), getAlpha())
+                visible := player.IsVisible(city.X, city.Y, city.Plane)
+                drawScoutTown(screen, city, panel, currentUnitName, scoutRuler(player, otherPlayer, visible), visible, getAlpha())
                 ui.StandardDraw(screen)
                 return
             }
@@ -2801,7 +2802,7 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
             },
         })
 
-        stack := player.ObserveEnemy(otherPlayer.ArmyAt(city.X, city.Y, city.Plane))
+        stack := player.ObserveEnemyOn(otherPlayer.ArmyAt(city.X, city.Y, city.Plane), city.Plane)
         if stack != nil {
             inside := 0
             for i, unit := range stack.Units() {

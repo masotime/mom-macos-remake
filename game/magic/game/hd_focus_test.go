@@ -145,3 +145,39 @@ func TestSeparatePortraitClicks(t *testing.T) {
 		}
 	}
 }
+
+func TestSelectLandingParty(t *testing.T) {
+	g, _, s := routeWorld(units.Galley, units.HighMenSpearmen, units.HighMenCavalry, units.HighMenSwordsmen, units.Sprites)
+	ship, a, b, c, flyer := s.Units()[0], s.Units()[1], s.Units()[2], s.Units()[3], s.Units()[4]
+	s.CurrentPath = pathfinding.Path{{1, 5}}
+	c.SetBusy(units.BusyStatusStasis)
+	if !g.hd.focusControls(s, true).toggle.Empty() {
+		t.Fatal("offered disembarkation in port")
+	}
+	f := g.hd.focusControls(s, false)
+	if f.title != "Passengers" || f.toggle.Overlaps(f.center) || f.toggle.Union(f.center) != g.hd.centerUnit() || !f.apply(s) {
+		t.Fatal("inconsistent fleet controls", f)
+	}
+	party, now := movingParty(s, false)
+	if !now || !slices.Equal(party.Units(), []units.StackUnit{a, b}) || s.IsActive(flyer) || c.GetBusy() != units.BusyStatusStasis {
+		t.Fatal("expected just the two eligible passengers")
+	}
+	ship.SetBusy(units.BusyStatusPatrol)
+	f = g.hd.focusControls(s, false)
+	if f.title != "Ships" || !f.apply(s) || !slices.Equal(s.ActiveUnits(), []units.StackUnit{ship}) || ship.GetBusy() != units.BusyStatusNone {
+		t.Fatal("cannot resume sailing")
+	}
+	b.SetMovesLeft(true, fraction.Zero())
+	a.SetMovesLeft(true, fraction.Zero())
+	f = g.hd.focusControls(s, false)
+	if f.apply(s) || !s.IsActive(ship) || len(s.CurrentPath) != 1 || len(g.Events) != 0 {
+		t.Fatal("empty selection changed fleet or orders")
+	}
+	for _, raw := range []units.Unit{units.HighMenSpearmen, units.Galley} {
+		_, _, one := routeWorld(raw)
+		f := g.hd.focusControls(one, false)
+		if !f.toggle.Empty() || f.center != g.hd.centerUnit() {
+			t.Fatal("split ordinary center button")
+		}
+	}
+}

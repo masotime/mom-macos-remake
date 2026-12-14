@@ -1,6 +1,7 @@
 package game
 
 import (
+	"image"
 	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -9,6 +10,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
 
 // Space, the sidebar button and a double-click all move just the camera.
@@ -78,4 +80,69 @@ func (game *Game) expirePortraitClick() {
 		inputmanager.RightClick() || len(inpututil.AppendJustPressedKeys(nil)) > 0 {
 		game.hd.portrait = nil
 	}
+}
+
+// On a loaded ship, isolate the mobile passengers without requiring the
+// player to toggle portraits in a particular order. Keep land controls
+// unchanged and never dispatch a move or alter the saved route here.
+type fleetSelection struct {
+	center, toggle image.Rectangle
+	title, hint    string
+	members        []units.StackUnit
+}
+
+func (v *hdView) focusControls(stack *player.UnitStack, inPort bool) fleetSelection {
+	r := fleetSelection{center: v.centerUnit()}
+	if inPort || stack == nil || !stack.HasSailingUnits(false) {
+		return r
+	}
+	var ships, passengers []units.StackUnit
+	hasPassenger, selectedShip := false, false
+	for _, u := range stack.Units() {
+		ship := u.IsSailing()
+		if ship && stack.IsActive(u) {
+			selectedShip = true
+		}
+		if u.IsLandWalker() {
+			hasPassenger = true
+		}
+		idle := u.GetBusy() == units.BusyStatusNone || u.GetBusy() == units.BusyStatusPatrol
+		if !idle || !u.GetMovesLeft(true).GreaterThan(fraction.Zero()) {
+			continue
+		}
+		if ship {
+			ships = append(ships, u)
+		} else if u.IsLandWalker() {
+			passengers = append(passengers, u)
+		}
+	}
+	if !hasPassenger {
+		return r
+	}
+	r.toggle = r.center
+	r.center.Max.X = v.center() - 6
+	r.toggle.Min.X = v.center() + 6
+	if selectedShip || len(stack.ActiveUnits()) == 0 && len(passengers) > 0 {
+		r.members, r.title, r.hint = passengers, "Passengers", "Select passengers with moves"
+	} else {
+		r.members, r.title, r.hint = ships, "Ships", "Select ships with moves"
+	}
+	if len(r.members) == 0 {
+		r.hint = r.title + " unavailable this turn"
+	}
+	return r
+}
+
+func (r fleetSelection) apply(s *player.UnitStack) bool {
+	if len(r.members) == 0 {
+		return false
+	}
+	for _, u := range s.Units() {
+		active := slices.Contains(r.members, u)
+		if active && u.GetBusy() == units.BusyStatusPatrol {
+			u.SetBusy(units.BusyStatusNone)
+		}
+		s.SetActive(u, active)
+	}
+	return true
 }

@@ -2,23 +2,54 @@ package cityview
 
 import (
 	"fmt"
-	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"image"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	citylib "github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
+
+// Do not disclose a recent capture outside sight, identify a wizard before
+// first contact or create a diplomatic relation just to draw the panel.
+func scoutRuler(viewer, owner *player.Player, visible bool) string {
+	if !visible {
+		return ""
+	}
+	if owner.IsNeutral() {
+		return "Independent"
+	}
+	r, met := viewer.GetDiplomaticRelation(owner)
+	if !met || r == nil {
+		return "Unknown wizard"
+	}
+	name := owner.Wizard.Name
+	switch r.Treaty {
+	case data.TreatyPact:
+		return name + " · Pact"
+	case data.TreatyAlliance:
+		return name + " · Alliance"
+	case data.TreatyWar:
+		return name + " · At war"
+	}
+	if r.PeaceCounter > 0 {
+		return fmt.Sprintf("%s · Peace (%d)", name, r.PeaceCounter)
+	}
+	return name + " · No treaty"
+}
 
 // Rival towns use a separate, read-only layout. Leave the garrison and
 // enchantment hit areas in their model positions, including during faders.
-func drawScoutTown(dst *ebiten.Image, city *citylib.City, box image.Rectangle, unit string, visible bool, a float32) {
+func drawScoutTown(dst *ebiten.Image, city *citylib.City, box image.Rectangle, unit, ruler string, visible bool, a float32) {
 	uilib.DrawHDPanel(dst, box, a)
 	at := func(l, t, r, b int) image.Rectangle { return image.Rect(l, t, r, b).Add(box.Min) }
 	w := box.Dx() - 6
 	skin.Center(dst, fmt.Sprintf("%v of %s", city.GetSize(), city.Name), at(9, 2, w-4, 17), 11, skin.Gold, a)
-	skin.Text(dst, fmt.Sprintf("%v", city.Race), at(7, 16, 124, 26), 7.3, skin.Cream, a)
+	skin.Text(dst, fmt.Sprintf("%v", city.Race), at(7, 16, 54, 26), 7.3, skin.Cream, a)
+	skin.Center(dst, ruler, at(55, 16, 139, 26), 6.7, skin.Gold, a)
 	skin.Text(dst, fmt.Sprintf("Population  %d", city.Population/1000*1000), at(141, 16, w, 26), 6.4, skin.Quiet, a)
 	skin.Inset(dst, at(5, 26, w, 42), false, a)
 	// Keep the three roles in order. Reduce spacing for large late-game cities.

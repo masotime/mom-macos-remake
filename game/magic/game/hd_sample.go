@@ -186,8 +186,15 @@ func (game *Game) handleHD(yield coroutine.YieldFunc, p *player.Player) bool {
 			return true
 		}
 	}
-	if p.SelectedStack != nil && selected(game.hd.centerUnit()) {
-		game.centerOnUnit(p.SelectedStack)
+	if s := p.SelectedStack; s != nil && selected(game.hd.centerUnit()) {
+		port, _ := game.Model.FindCity(s.X(), s.Y(), s.Plane())
+		focus := game.hd.focusControls(s, port != nil)
+		if q.In(focus.center) {
+			game.centerOnUnit(s)
+		} else if q.In(focus.toggle) && focus.apply(s) {
+			game.hd.portrait = nil
+			game.RefreshUI()
+		}
 		return true
 	}
 	capital, stop := game.hd.travelControls(p.SelectedStack)

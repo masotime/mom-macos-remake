@@ -279,7 +279,10 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 				i++
 			}
 		}
-		if point.In(v.centerUnit()) {
+		focus := v.focusControls(stack, city != nil)
+		if point.In(focus.toggle) {
+			hovered = focus.hint
+		} else if point.In(focus.center) {
 			hovered = "Double-click a portrait"
 			if _, bound := game.Settings.Keybindings.ConflictingActionForKey(ebiten.KeySpace); !bound {
 				hovered += " or press Space"
@@ -302,7 +305,12 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 		movement, icon := unitview.Movement(active > 0 && stack.AllFlyers(), sailing, active > 0 && stack.AllSwimmers())
 		paint(screen, icon, bounds(cx-134, 985, 46, 46))
 		label(screen, fmt.Sprintf("%s   %.1f", movement, moves), cx+34, 1009, 33, 244, true, celadon)
-		hdButton(screen, v.centerUnit(), "Center on unit", false, true)
+		if focus.toggle.Empty() {
+			hdButton(screen, focus.center, "Center on unit", false, true)
+		} else {
+			hdButton(screen, focus.center, "Center", false, true)
+			hdButton(screen, focus.toggle, focus.title, false, len(focus.members) > 0)
+		}
 		powers, allowed := game.buildAction(p)
 		build := "Build"
 		if powers.Meld {
