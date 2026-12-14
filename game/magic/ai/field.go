@@ -120,36 +120,3 @@ func nearestFirst(m *maplib.Map, here image.Point, a, b image.Point) int {
 func (f *fieldPlan) eligible(pt image.Point, z data.Plane) bool {
 	return f.p.IsExplored(pt.X, pt.Y, z) && !f.blocked[square(pt, z)] && f.w.GetMap(z).GetEncounter(pt.X, pt.Y) == nil
 }
-
-// Keep later goals from assigning a second route to a detached worker or
-// overriding a defender who has already been given orders.
-func (f *fieldPlan) followUp(requests []player.AIDecision) []player.AIDecision {
-	for _, request := range requests {
-		switch d := request.(type) {
-		case *player.AIMoveStackDecision:
-			if len(d.Path) == 0 || d.Stack == nil || d.Stack.IsEmpty() {
-				continue
-			}
-			party := d.Units
-			if len(party) == 0 {
-				party = d.Stack.Units()
-			}
-			// The requested party was evaluated as a whole. Dropping one
-			// member can change transport, movement or combat eligibility.
-			if slices.ContainsFunc(party, func(u units.StackUnit) bool { return f.assigned[u] }) {
-				continue
-			}
-			route := d.Path
-			if f.ai.Attacking[d.Stack] {
-				route = route[:1]
-			}
-			f.order(d.Stack, party, March, d.Path[len(d.Path)-1], route, "March")
-		case *player.AIPlaneShiftDecision:
-			if d.Stack != nil && !d.Stack.IsEmpty() {
-				f.order(d.Stack, d.Stack.Units(), EnterTower, at(d.Stack), nil, "Cross tower")
-			}
-		}
-	}
-	clear(f.ai.Attacking)
-	return f.orders
-}

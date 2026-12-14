@@ -40,6 +40,7 @@ import (
 )
 
 type Enemy2AI struct {
+    campaignOrders bool
     playerlib.DefaultAIEvents
 
     // units that are currently moving towards an enemy
@@ -3098,6 +3099,19 @@ func (ai *Enemy2AI) Update(self *playerlib.Player, aiServices playerlib.AIServic
     ai.updateLairCatalogue(self, aiServices)
     ai.updateScoutMemory(self, aiServices)
 
+    ai.LastGoalDebug = nil
+    ai.StackActivity = make(map[*playerlib.UnitStack]string)
+    ai.reservedSettlerCities = make(map[*citylib.City]bool)
+    world, ok := aiServices.(CampaignWorld)
+    ai.campaignOrders = ok && !aiServices.GetAggressiveAI()
+    if ai.campaignOrders {
+        clear(ai.Attacking)
+        plan := newFieldPlan(ai, self, world, dice.IntN)
+        plan.specialists()
+        plan.expeditions()
+        return plan.orders
+    }
+
     goals := ai.ComputeGoals(self, aiServices)
 
     // compute these values once for all goals
@@ -3111,20 +3125,7 @@ func (ai *Enemy2AI) Update(self *playerlib.Player, aiServices playerlib.AIServic
     }
 
     seenGoals := set.MakeSet[GoalType]()
-    ai.LastGoalDebug = nil
-    // rebuild per-stack activity descriptions this turn (watch-mode inspector)
-    ai.StackActivity = make(map[*playerlib.UnitStack]string)
-    // clear the per-turn settler-production reservations so DefendCities can see
-    // which cities BuildCities has earmarked for a settler this turn
-    ai.reservedSettlerCities = make(map[*citylib.City]bool)
-    var plan *fieldPlan
-    if world, ok := aiServices.(CampaignWorld); ok && !aiServices.GetAggressiveAI() {
-        plan = newFieldPlan(ai, self, world, dice.IntN)
-        plan.specialists()
-    }
-
     for _, goal := range goals {
-        if plan != nil && (goal.Goal == GoalBuildCities || goal.Goal == GoalConnectCities || goal.Goal == GoalMeldNodes) { continue }
         goalDecisions, info := ai.GoalDecisions(self, aiServices, goal, seenGoals, &aiData)
         decisions = append(decisions, goalDecisions...)
         ai.LastGoalDebug = append(ai.LastGoalDebug, info)
@@ -3145,15 +3146,16 @@ func (ai *Enemy2AI) Update(self *playerlib.Player, aiServices playerlib.AIServic
         }
     }
 
-    if plan != nil {
-        return plan.followUp(decisions)
-    }
     return decisions
 }
 
 func (ai *Enemy2AI) ConfirmEncounter(stack *playerlib.UnitStack, encounter *maplib.ExtraEncounter) bool {
     if stack == nil || encounter == nil {
         return false
+    }
+
+    if ai.campaignOrders {
+        return enoughForce(fieldRating(stack.Units()), defenderRating(encounter))
     }
 
     // only attack a lair if our army is comfortably stronger than its defenders.

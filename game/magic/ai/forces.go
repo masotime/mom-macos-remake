@@ -54,9 +54,7 @@ func surveyLand(p *player.Player, w player.AIServices, magic data.MagicSetting) 
 			if b == nil || !p.IsExplored(pt.X, pt.Y, plane) {
 				continue
 			}
-			for _, u := range m.GetEncounter(pt.X, pt.Y).Units {
-				b.opposing += u.StrategicCost() / 10
-			}
+			b.opposing += defenderRating(m.GetEncounter(pt.X, pt.Y))
 		}
 	}
 	for _, s := range p.Stacks {

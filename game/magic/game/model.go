@@ -781,7 +781,18 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
             player.AIBehavior.InvalidMove(stack)
             return nil
         }
-        newCity, _ := model.FindCity(to.X, to.Y, stack.Plane())
+        newCity, owner := model.FindCity(to.X, to.Y, stack.Plane())
+        if _, standard := player.AIBehavior.(*ai.Enemy2AI); standard && !model.GetAggressiveAI() {
+            // New discoveries can change a planned move into an attack.
+            if newCity != nil && owner != player && !ai.MayMarch(player, owner, true) {
+                return nil
+            }
+            for _, other := range model.GetEnemies(player) {
+                if other.FindStack(to.X, to.Y, stack.Plane()) != nil && !ai.MayMarch(player, other, false) {
+                    return nil
+                }
+            }
+        }
         if newCity != nil {
             for _, unit := range stack.ActiveUnits() {
                 if !newCity.CanEnter(unit) {
