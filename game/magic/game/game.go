@@ -1925,7 +1925,7 @@ func (game *Game) doHireMercenaries(yield coroutine.YieldFunc, cost int, units [
 }
 
 func (game *Game) maybeBuyFromMerchant(player *playerlib.Player) {
-    if player.IsAI() || rand.N(100) >= offerChance(player, 2 + player.GetFame() / 25) {
+    if player.IsAI() || dice.IntN(100) >= offerChance(player, 2 + player.GetFame() / 25) {
         return
     }
 

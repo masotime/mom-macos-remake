@@ -1,10 +1,10 @@
 package game
 
 import (
-	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
@@ -54,7 +54,7 @@ func heroPrice(p *player.Player, h *hero.Hero) (int, bool) {
 	return offerPrice(p, full), p.Gold >= full
 }
 
-// Heroes already in service, dead heroes, the Chosen and the two
+// Heroes already in service, dead heroes, the Chosen and the four
 // realm-specific champions are subject to the same gates on a free summon.
 func availableHero(p *player.Player, h *hero.Hero) bool {
 	if h == nil || h.Status != hero.StatusAvailable {
@@ -63,62 +63,85 @@ func availableHero(p *player.Player, h *hero.Hero) bool {
 	switch h.HeroType {
 	case hero.HeroTorin:
 		return false
-	case hero.HeroElana:
+	case hero.HeroElana, hero.HeroRoland:
 		return p.HasLifeBooks()
-	case hero.HeroMortu:
+	case hero.HeroMortu, hero.HeroRavashack:
 		return p.HasDeathBooks()
 	}
 	return true
 }
 
-func summonedHero(p *player.Player, champion bool) *hero.Hero {
-	if len(p.AliveHeroes()) == len(p.Heroes) {
+type heroRequest int
+
+const (
+	paidHero heroRequest = iota
+	freeHero
+	freeChampion
+)
+
+// DOS draws unit numbers, including heroes who cannot accept. Picking a
+// random eligible hero selects too many champions when few remain.
+func drawHero(p *player.Player, request heroRequest, roll func(int) int) *hero.Hero {
+	if p.FreeHeroSlots() == 0 {
 		return nil
 	}
-	var pool []hero.HeroType
-	for kind := hero.HeroType(1); kind < hero.HeroNone; kind++ {
-		h := p.HeroPool[kind]
-		if h != nil && h.IsChampion() == champion {
-			pool = append(pool, kind)
+	var roster [34]*hero.Hero
+	for _, h := range p.HeroPool {
+		if h != nil && h.GetLbxIndex() >= 0 && h.GetLbxIndex() < len(roster) {
+			roster[h.GetLbxIndex()] = h
 		}
 	}
-	if len(pool) > 0 {
-		for range 100 {
-			if h := p.HeroPool[pool[rand.N(len(pool))]]; availableHero(p, h) {
-				return h
-			}
+	first, size, tries, fame := 0, 34, 10, p.GetFame()
+	switch request {
+	case freeHero:
+		size, tries, fame = 24, 100, 200
+	case freeChampion:
+		first, size, tries, fame = 24, 10, 100, 200
+	}
+	eligible := func(index int) *hero.Hero {
+		if h := roster[index]; availableHero(p, h) && h.GetRequiredFame() <= fame {
+			return h
+		}
+		return nil
+	}
+	for range tries {
+		if h := eligible(first + roll(size)); h != nil {
+			return h
 		}
 	}
-	// Summon Champion can still find an ordinary hero when its pool is exhausted.
-	if champion {
-		return summonedHero(p, false)
+	if request == freeChampion {
+		// 1.31 changes the class to unrestricted but never resets the
+		// exhausted counter. The do-while loop gets just one more roll.
+		return eligible(roll(len(roster)))
 	}
 	return nil
 }
 
+func summonedHero(p *player.Player, champion bool) *hero.Hero {
+	if champion {
+		return drawHero(p, freeChampion, dice.IntN)
+	}
+	return drawHero(p, freeHero, dice.IntN)
+}
+
 func (game *Game) maybeHireHero(p *player.Player) {
-	if rand.N(100) >= heroChance(p) {
+	if dice.IntN(100) >= heroChance(p) {
 		return
 	}
-	// The original tries ten random heroes from the 34 ordinary slots.
-	for range 10 {
-		kind := hero.HeroType(1 + rand.IntN(int(hero.HeroNone)-1))
-		h := p.HeroPool[kind]
-		if !availableHero(p, h) || h.GetRequiredFame() > p.GetFame() {
-			continue
-		}
-		price, canHire := heroPrice(p, h)
-		if !canHire {
-			if p.IsHuman() {
-				h.GainLevel(units.ExperienceChampionHero)
-			}
-			return
-		}
-		select {
-		case game.Events <- &GameEventHireHero{Cost: price, Hero: h, Player: p}:
-		default:
+	h := drawHero(p, paidHero, dice.IntN)
+	if h == nil {
+		return
+	}
+	price, canHire := heroPrice(p, h)
+	if !canHire {
+		if p.IsHuman() {
+			h.GainLevel(units.ExperienceChampionHero)
 		}
 		return
+	}
+	select {
+	case game.Events <- &GameEventHireHero{Cost: price, Hero: h, Player: p}:
+	default:
 	}
 }
 
@@ -169,7 +192,7 @@ func mercenaryAllowed(u *units.Unit, planes [2]bool) bool {
 
 func (game *Game) maybeHireMercenaries(p *player.Player) {
 	fame := p.GetFame()
-	if game.Model.TurnNumber < 30 || rand.N(100) >= offerChance(p, 1+fame/20) {
+	if game.Model.TurnNumber < 30 || dice.IntN(100) >= offerChance(p, 1+fame/20) {
 		return
 	}
 	fortress := p.FindFortressCity()
@@ -177,25 +200,22 @@ func (game *Game) maybeHireMercenaries(p *player.Player) {
 		return
 	}
 	planes := game.mercenaryPlanes(p)
-	level := mercenaryRoll(rand.N(100) + 1 + fame)
+	level := mercenaryRoll(dice.IntN(100) + 1 + fame)
 	// Draw with rejection, including the two unused catalog slots.
 	for range 19 {
-		i := rand.N(198)
-		if i >= len(units.AllUnits) {
+		i := dice.IntN(198)
+		u := units.FromRoster(i)
+		if u.IsNone() || !mercenaryAllowed(&u, planes) {
 			continue
 		}
-		u := &units.AllUnits[i]
-		if !mercenaryAllowed(u, planes) {
-			continue
-		}
-		count := mercenaryRoll(rand.N(100) + 1 + fame)
+		count := mercenaryRoll(dice.IntN(100) + 1 + fame)
 		price, ok := mercenaryPrice(p, game.Model.TurnNumber, u.ProductionCost, level, count)
 		if !ok {
 			return
 		}
 		var recruits []*units.OverworldUnit
 		for range count {
-			recruit := units.MakeOverworldUnitFromUnit(*u, fortress.X, fortress.Y, fortress.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
+			recruit := units.MakeOverworldUnitFromUnit(u, fortress.X, fortress.Y, fortress.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
 			recruit.AddExperience(units.NormalExperienceLevel(level).ExperienceRequired(false, false))
 			recruits = append(recruits, recruit)
 		}

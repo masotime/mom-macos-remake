@@ -5591,6 +5591,16 @@ func GetUnitByName(name string) Unit {
     return UnitNone
 }
 
+// FromRoster resolves a zero-based DOS unit number. AllUnits is grouped
+// for display and omits two inactive records, so it cannot be indexed by
+// a mercenary roll or a save file number.
+func FromRoster(index int) Unit {
+    if index < 0 || index >= 198 { return UnitNone }
+    file := "units1.lbx"
+    if index >= 120 { file = "units2.lbx" }
+    return GetUnitById(UnitId{LbxFile: file, Index: index % 120})
+}
+
 func GetUnitById(unitId UnitId) Unit {
     for _, unit := range AllUnits {
         if unit.GetId() == unitId {

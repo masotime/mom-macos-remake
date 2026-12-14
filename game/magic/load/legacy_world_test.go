@@ -173,7 +173,7 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 			if int(rec.Owner) != i {
 				continue
 			}
-			u := getUnitType(int(rec.TypeIndex))
+			u := units.FromRoster(int(rec.TypeIndex))
 			moves := max(0, int(rec.Moves))
 			frozen := uint8(rec.Mutations)&0xc0 != 0
 			if rec.Finished == 1 || frozen {

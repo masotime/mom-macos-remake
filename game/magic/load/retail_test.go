@@ -86,7 +86,7 @@ func TestRetailUnits(t *testing.T) {
 	}
 	for i := range 198 {
 		r := exe[0x2963c+36*i:][:36]
-		u := getUnitType(i)
+		u := units.FromRoster(i)
 		race := fromRaceValue(int(r[13]))
 		if i == 72 || i == 131 {
 			// Unreachable Engineer and Magician slots. Neither race can meet

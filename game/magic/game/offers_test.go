@@ -105,24 +105,81 @@ func TestMercenaryThresholds(t *testing.T) {
 
 func TestSummonChampionRealmAndFallback(t *testing.T) {
 	p, _ := makeContactPlayers()
-	for kind := range p.HeroPool {
-		if kind != hero.HeroBrax && kind != hero.HeroElana && kind != hero.HeroTorin && kind != hero.HeroMortu {
-			delete(p.HeroPool, kind)
+	p.Fame = 100
+	for _, c := range []struct {
+		kind  hero.HeroType
+		realm data.MagicType
+	}{
+		{hero.HeroElana, data.LifeMagic}, {hero.HeroRoland, data.LifeMagic},
+		{hero.HeroMortu, data.DeathMagic}, {hero.HeroRavashack, data.DeathMagic},
+	} {
+		h := p.HeroPool[c.kind]
+		for _, book := range []data.MagicType{data.LifeMagic, data.DeathMagic, data.ChaosMagic} {
+			p.Wizard.Books = []data.WizardBook{{Magic: book, Count: 1}}
+			for _, request := range []heroRequest{paidHero, freeChampion} {
+				got := drawHero(p, request, func(n int) int {
+					if n == 10 {
+						return h.GetLbxIndex() - 24
+					}
+					if n != 34 {
+						t.Fatal(n)
+					}
+					return h.GetLbxIndex()
+				})
+				if (got == h) != (book == c.realm) {
+					t.Fatal(h.Name, book, request)
+				}
+			}
 		}
 	}
-	if availableHero(p, p.HeroPool[hero.HeroElana]) || availableHero(p, p.HeroPool[hero.HeroMortu]) || availableHero(p, p.HeroPool[hero.HeroTorin]) {
-		t.Fatal("restricted hero offered")
+	if availableHero(p, p.HeroPool[hero.HeroTorin]) {
+		t.Fatal("Chosen offered")
 	}
-	if h := summonedHero(p, true); h == nil || h.HeroType != hero.HeroBrax {
-		t.Fatal("no fallback when both champions are unavailable")
-	}
-	p.Wizard.Books = []data.WizardBook{{Magic: data.LifeMagic, Count: 1}}
-	delete(p.HeroPool, hero.HeroMortu)
-	if h := summonedHero(p, true); h == nil || h.HeroType != hero.HeroElana {
-		t.Fatal("one life book should allow Elana")
+	for _, i := range []int{0, 27} {
+		calls := 0
+		h := drawHero(p, freeChampion, func(n int) int {
+			calls++
+			if calls <= 100 && n == 10 {
+				return 3
+			} // Elana, no Life books
+			if calls != 101 || n != 34 {
+				t.Fatal(calls, n)
+			}
+			return i
+		})
+		if calls != 101 || i == 0 && h != p.HeroPool[hero.HeroBrax] || i == 27 && h != nil {
+			t.Fatal("fallback", calls, i)
+		}
 	}
 	p.HeroPool[hero.HeroBrax].Status = hero.StatusDead
-	if h := summonedHero(p, false); h != nil {
+	if h := drawHero(p, freeHero, func(n int) int {
+		if n != 24 {
+			t.Fatal(n)
+		}
+		return 0
+	}); h != nil {
 		t.Fatal("dead hero summoned")
+	}
+}
+
+func TestHeroRollSlots(t *testing.T) {
+	p, _ := makeContactPlayers()
+	p.Fame = 200
+	for index := range 34 {
+		p.Wizard.Books = []data.WizardBook{{Magic: data.LifeMagic, Count: 1}}
+		if index == 29 || index == 32 {
+			p.Wizard.Books[0].Magic = data.DeathMagic
+		}
+		h := drawHero(p, paidHero, func(n int) int { return index })
+		if h == nil || h.GetLbxIndex() != index {
+			t.Fatal(index)
+		}
+		request, slot := freeHero, index
+		if index >= 24 {
+			request, slot = freeChampion, index-24
+		}
+		if drawHero(p, request, func(n int) int { return slot }) != h {
+			t.Fatal("summon", index)
+		}
 	}
 }
