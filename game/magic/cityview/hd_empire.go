@@ -34,7 +34,17 @@ func (l *ledger) selectAccount(p *player.Player, world EmpireEconomy, kind Empir
 		l.toggle()
 	}
 }
-func (l *ledger) pages() int { return resourcePageCount(len(l.rows), ledgerCapacity) }
+
+// Keep wages, building maintenance and the Fame credit together when
+// a grouped summary narrowly exceeds one page. Long item lists keep the
+// larger line spacing and page size even when their last page is short.
+func (l *ledger) capacity() int {
+	if !l.itemize && l.kind == EmpireGold {
+		return 13
+	}
+	return ledgerCapacity
+}
+func (l *ledger) pages() int { return resourcePageCount(len(l.rows), l.capacity()) }
 func (l *ledger) turn(n int) { l.page = max(0, min(l.pages()-1, l.page+n)) }
 func (l *ledger) toggle() {
 	if !l.hasDetails {
@@ -45,8 +55,9 @@ func (l *ledger) toggle() {
 	l.page = 0
 }
 func (l *ledger) visible() []accountEntry {
-	start := l.page * ledgerCapacity
-	return l.rows[start:min(len(l.rows), start+ledgerCapacity)]
+	size := l.capacity()
+	start := l.page * size
+	return l.rows[start:min(len(l.rows), start+size)]
 }
 
 func ledgerTab(kind EmpireResource) image.Rectangle {
@@ -246,7 +257,7 @@ func (l *ledger) draw(dst *ebiten.Image, p *player.Player, a float32) {
 	if len(l.rows) == 0 {
 		skin.Center(dst, "No income or expenses this turn", image.Rect(25, 78, 295, 112), 9, skin.Quiet, a)
 	}
-	step := min(12, 80/min(ledgerCapacity, max(1, len(l.rows))))
+	step := min(12, 80/min(l.capacity(), max(1, len(l.rows))))
 	for i, row := range l.visible() {
 		y := 57 + i*step
 		if i%2 == 0 {

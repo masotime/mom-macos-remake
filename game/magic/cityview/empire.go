@@ -183,8 +183,13 @@ func (a *account) gold(p *player.Player) {
 		a.upkeep(wagesGroup, "Army · "+u.GetName(), unitOrigin(p, u), cost)
 	}
 	fame := p.GetFame()
-	a.pay("Fame discount", fmt.Sprintf("%d fame", fame), -min(wages, fame))
-	a.note = foodConversion(food)
+	discount := min(wages, fame)
+	a.pay("Fame discount", fmt.Sprintf("%d fame", fame), -discount)
+	a.note = goldNote(wages, discount, food)
+}
+
+func goldNote(wages, discount, food int) string {
+	return fmt.Sprintf("Army pay %d − %d from Fame = %d GP   ·   Food %+d = %d GP", wages, discount, wages-discount, food, player.GoldFromFood(food))
 }
 
 func foodConversion(food int) string {

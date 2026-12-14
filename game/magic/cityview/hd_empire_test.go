@@ -179,3 +179,46 @@ func TestCityReportTargets(t *testing.T) {
 	c.Farmers, c.Workers = 1, 9
 	check()
 }
+
+func TestFameInGoldSummary(t *testing.T) {
+	a := account{}
+	for i := 0; i < 8; i++ {
+		a.earn(fmt.Sprint(i), "", 30)
+	}
+	for i := 0; i < 13; i++ {
+		a.upkeep(wagesGroup, fmt.Sprintf("Army · %d", i), "Town", 2)
+	}
+	a.upkeep(buildingGroup, "Building · Guild", "Town", 150)
+	a.upkeep(buildingGroup, "Building · Shrine", "Town", 1)
+	a.pay("Fame discount", "4 fame", -4)
+	l := ledger{kind: EmpireGold, account: a, rows: a.rows(false), hasDetails: true}
+	if l.pages() != 1 || len(l.visible()) != 11 || l.visible()[10].source != "Fame discount" || a.net() != 67 {
+		t.Fatal(l.rows)
+	}
+	l.toggle()
+	if l.pages() != 3 || len(l.visible()) != 10 {
+		t.Fatal("changed detail spacing")
+	}
+	l.turn(2)
+	if len(l.visible()) != 4 {
+		t.Fatal("missing itemized costs")
+	}
+	l.toggle()
+	if l.page != 0 || len(l.visible()) != 11 {
+		t.Fatal("did not return to complete summary")
+	}
+}
+
+func TestFameInGoldFooter(t *testing.T) {
+	p := budgetPlayer()
+	p.AddUnit(units.MakeOverworldUnit(units.HighMenSwordsmen, 4, 5, data.PlaneArcanus))
+	for _, fame := range []int{0, 1, 50} {
+		p.Fame = fame
+		a := assertAccount(t, p, budgetWorld{}, EmpireGold, p.GoldPerTurn())
+		wages, net := p.ArmyWages(), p.TotalUnitUpkeepGold()
+		want := fmt.Sprintf("Army pay %d − %d from Fame = %d GP", wages, wages-net, net)
+		if !strings.HasPrefix(a.note, want) {
+			t.Fatalf("got %q, need %q", a.note, want)
+		}
+	}
+}
