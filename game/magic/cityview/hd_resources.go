@@ -7,29 +7,41 @@ import (
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/colorm"
-	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/lib/font"
 )
 
-// Fixed intervals keep the report controls usable even when a large city
-// produces enough coin stacks to run past the edge of the resource panel.
-func resourceRowRect(row int, right bool) image.Rectangle {
-	x, end := 6, 132
-	if row == 0 || row == 2 {
-		if right {
-			x = 70
-		} else {
-			end = 70
+// The label and the Made figure share a control. Costs, local balance
+// and empire balance each have their own report for food and gold.
+const (
+	made = iota
+	used
+	net
+	empire
+)
+
+func resourceValueRect(row, col int) image.Rectangle {
+	cols := [...]int{47, 67, 86, 106, 132}
+	return image.Rect(cols[col], 51+row*8, cols[col+1], 59+row*8)
+}
+
+func resourceCell(row, col int) image.Rectangle {
+	r := resourceValueRect(row, col)
+	if col == made {
+		r.Min.X = 6
+		if row != 0 && row != 2 {
+			r.Max.X = 132
 		}
 	}
-	return image.Rect(x, 51+row*8, end, 59+row*8)
+	return r
 }
 
 func rateText(rate float32) string {
+	if rate == 0 {
+		return "0"
+	}
 	n := strconv.FormatFloat(float64(rate), 'f', 2, 32)
 	return strings.TrimRight(strings.TrimRight(n, "0"), ".")
 }
@@ -44,31 +56,15 @@ func balanceText(n int) (string, color.NRGBA) {
 	return "0", skin.Quiet
 }
 
-func drawAmount(dst, icon *ebiten.Image, r image.Rectangle, label, value string, c color.NRGBA) {
-	y := r.Min.Y
-	if icon != nil {
-		size := scale.Scale(7)
-		op := &colorm.DrawImageOptions{Filter: ebiten.FilterLinear}
-		op.GeoM.Translate(float64(scale.Scale(r.Min.X+1)), float64(scale.Scale(y))+3)
-		var palette colorm.ColorM
-		if strings.HasPrefix(value, "-") {
-			palette.ChangeHSV(0, 0, 1)
-		}
-		colorm.DrawImage(dst, resourceAtSize(icon, size), palette, op)
-	}
-	skin.Text(dst, label, image.Rect(r.Min.X+10, y, r.Max.X-20, y+8), 6.9, skin.Cream, 1)
-	skin.Center(dst, value, image.Rect(r.Max.X-20, y, r.Max.X-1, y+8), 7, c, 1)
-}
-
 func resourceSymbol(title string) *ebiten.Image {
 	switch title {
-	case "Food", "Net food":
+	case "Food", "Net food", "Citizens":
 		return skin.Emblem(9)
 	case "Production":
 		return townsfolk()[3]
 	case "Power":
 		return skin.Emblem(8)
-	case "Spell Research":
+	case "Spell Research", "Research":
 		return skin.Emblem(1)
 	default:
 		return skin.Emblem(7)
@@ -78,33 +74,51 @@ func resourceSymbol(title string) *ebiten.Image {
 func (s *CityScreen) hdResourceRows(ui *uilib.UI) []*uilib.UIElement {
 	city := s.City
 	var rows []*uilib.UIElement
-	add := func(i int, right bool, title, label, value string, tone color.NRGBA, source func() []ResourceUsage) {
-		art := resourceSymbol(title)
+	cell := func(row, col int, label, tip, value string, tone color.NRGBA, open func()) {
 		rows = append(rows, &uilib.UIElement{
-			Rect:      resourceRowRect(i, right),
-			Tooltip:   func(*uilib.UIElement) (string, *font.Font) { return label + " " + value, s.Fonts.SmallFont },
-			LeftClick: func(*uilib.UIElement) { ui.AddElements(resourceReport(ui, title, source())) },
+			Rect:      resourceCell(row, col),
+			Tooltip:   func(*uilib.UIElement) (string, *font.Font) { return tip + "  " + value, nil },
+			LeftClick: func(*uilib.UIElement) { open() },
 			Draw: func(e *uilib.UIElement, dst *ebiten.Image) {
-				if image.Pt(inputmanager.MousePosition()).In(scale.ScaleRect(e.Rect)) {
-					skin.Fill(dst, e.Rect, skin.Selected, .8)
+				if ui.TooltipElement == e {
+					skin.Fill(dst, e.Rect, skin.Selected, .85)
 				}
-				drawAmount(dst, art, e.Rect, label, value, tone)
+				r := resourceValueRect(row, col)
+				if col == made {
+					art := resourceSymbol(label)
+					if art != nil {
+						skin.Icon(dst, resourceAtSize(art, scale.Scale(7)), 7, r.Min.Y, 7, 1)
+					}
+					skin.Text(dst, label, image.Rect(16, r.Min.Y, r.Min.X-1, r.Max.Y), 6.9, skin.Cream, 1)
+				}
+				skin.Center(dst, value, r.Inset(1), 7, tone, 1)
 			},
 		})
 	}
-	add(0, false, "Food", "Food", strconv.Itoa(city.FoodProductionRate()), skin.Gold, s.FoodProducers)
-	food, fc := balanceText(city.SurplusFood())
-	add(0, true, "Net food", "Net food", food, fc, func() []ResourceUsage {
-		return append(s.FoodProducers(), ResourceUsage{Name: "Food required", Count: -city.RequiredFood()})
+	report := func(title string, source func() []ResourceUsage) func() {
+		return func() { ui.AddElements(resourceReport(ui, title, source())) }
+	}
+	balance := func(row int, kind EmpireResource, cost, local, total int, source func() []ResourceUsage, charge string, expenses func() []ResourceUsage) {
+		name := kind.String()
+		cell(row, made, name, name+" produced", strconv.Itoa(local+cost), skin.Gold, report(name, source))
+		cell(row, used, "", charge, strconv.Itoa(cost), skin.Cream, report(charge, expenses))
+		n, tint := balanceText(local)
+		title := "Net " + strings.ToLower(name)
+		cell(row, net, "", title+" in "+city.Name, n, tint, report(title, func() []ResourceUsage {
+			return append(source(), ResourceUsage{Name: charge, Count: -cost})
+		}))
+		n, tint = balanceText(total)
+		cell(row, empire, "", "Empire "+strings.ToLower(name)+" after upkeep", n, tint, func() {
+			ShowEmpireReport(ui, s.Player, s.Economy, kind)
+		})
+	}
+	balance(0, EmpireFood, city.RequiredFood(), city.SurplusFood(), s.Player.FoodPerTurn(), s.FoodProducers, "Citizens", func() []ResourceUsage {
+		return []ResourceUsage{{Name: "Food for citizens", Count: city.RequiredFood()}}
 	})
-	add(1, false, "Production", "Production", rateText(city.WorkProductionRate()), skin.Gold, s.WorkProducers)
-	add(2, false, "Building Maintenance", "Upkeep", strconv.Itoa(city.ComputeUpkeep()), skin.Gold, s.BuildingMaintenanceResources)
-	gold, gc := balanceText(city.GoldSurplus())
-	add(2, true, "Net gold", "Net gold", gold, gc, func() []ResourceUsage {
-		return append(s.GoldProducers(), ResourceUsage{Name: "Building maintenance", Count: -city.ComputeUpkeep()})
-	})
-	add(3, false, "Power", "Power", strconv.Itoa(city.ComputePower()), skin.Gold, s.PowerProducers)
-	add(4, false, "Spell Research", "Research", strconv.Itoa(city.ResearchProduction()), skin.Gold, s.ResearchProducers)
+	cell(1, made, "Production", "Production", rateText(city.WorkProductionRate()), skin.Gold, report("Production", s.WorkProducers))
+	balance(2, EmpireGold, city.ComputeUpkeep(), city.GoldSurplus(), s.Player.GoldPerTurn(), s.GoldProducers, "Building Maintenance", s.BuildingMaintenanceResources)
+	cell(3, made, "Power", "Power", strconv.Itoa(city.ComputePower()), skin.Gold, report("Power", s.PowerProducers))
+	cell(4, made, "Research", "Spell research", strconv.Itoa(city.ResearchProduction()), skin.Gold, report("Spell Research", s.ResearchProducers))
 	return rows
 }
 

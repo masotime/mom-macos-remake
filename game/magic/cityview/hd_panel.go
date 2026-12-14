@@ -61,7 +61,11 @@ func drawCityPanel(screen *ebiten.Image) {
 		border(screen, area.Inset(-6), brass, 2)
 		border(screen, area.Inset(-2), gold, 1)
 	}
-	cityLabel(screen, "Resources", image.Rect(5, 41, 36, 50), gold)
+	cityLabel(screen, "Resources", image.Rect(6, 41, 44, 50), gold)
+	for i, title := range []string{"Made", "Used", "Net", "Empire"} {
+		r := resourceValueRect(-1, i)
+		skin.Center(screen, title, image.Rect(r.Min.X, 41, r.Max.X, 50), 6.6, skin.Gold, 1)
+	}
 	cityLabel(screen, "Enchantments", image.Rect(139, 41, 187, 50), gold)
 	cityLabel(screen, "Buildings", image.Rect(5, 93, 35, 101), gold)
 	cityLabel(screen, "Units", image.Rect(215, 93, 233, 101), gold)

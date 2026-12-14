@@ -9,6 +9,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/cityview"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
@@ -178,6 +179,13 @@ func (game *Game) handleHD(yield coroutine.YieldFunc, p *player.Player) bool {
 	if game.Sample && game.hdShortcut(ebiten.KeyT) {
 		game.trainingBattle(yield)
 		return true
+	}
+	for kind := cityview.EmpireGold; kind <= cityview.EmpireFood; kind++ {
+		large := p.SelectedStack == nil && selected(game.hd.incomeRow(kind, p.CastingSpell.Valid()))
+		if selected(game.hd.resourceCell(kind)) || (large && (kind != cityview.EmpireFood || p.FoodPerTurn() >= 0)) {
+			cityview.ShowEmpireReport(game.HudUI, p, game.Model, kind)
+			return true
+		}
 	}
 	capital, stop := game.hd.travelControls(p.SelectedStack)
 	if selected(stop) {

@@ -88,7 +88,11 @@ func (a *account) rows(itemize bool) []accountEntry {
 			n++
 		}
 		if n > 1 {
-			entry.origin = fmt.Sprintf("%d entries", n)
+			if entry.origin == rows[n-1].origin {
+				entry.origin = fmt.Sprintf("%s × %d", entry.origin, n)
+			} else {
+				entry.origin = fmt.Sprintf("%d entries", n)
+			}
 		}
 		summary = append(summary, entry)
 		rows = rows[n:]
@@ -133,7 +137,11 @@ func (a *account) gold(p *player.Player) {
 	}
 	fame := p.GetFame()
 	a.pay("Fame discount", fmt.Sprintf("%d fame", fame), -min(wages, fame))
-	a.note = fmt.Sprintf("Food after upkeep   %+d     ·     2 surplus food earns 1 gold. A shortage costs the same.", food)
+	a.note = foodConversion(food)
+}
+
+func foodConversion(food int) string {
+	return fmt.Sprintf("Food after upkeep   %+d     ·     Gold from food   %+d     ·     2 food per gold", food, player.GoldFromFood(food))
 }
 
 func (a *account) food(p *player.Player) {
@@ -146,7 +154,7 @@ func (a *account) food(p *player.Player) {
 	for u := range p.Units() {
 		a.pay("Army · "+u.GetName(), unitOrigin(p, u), u.GetUpkeepFood())
 	}
-	a.note = fmt.Sprintf("Food after upkeep   %+d     ·     Gold from food   %+d per turn", a.net(), player.GoldFromFood(a.net()))
+	a.note = foodConversion(a.net())
 }
 
 func (a *account) mana(p *player.Player, world EmpireEconomy) {
@@ -174,7 +182,7 @@ func (a *account) mana(p *player.Player, world EmpireEconomy) {
 	if spell := p.CastingSpell; spell.Valid() {
 		left := max(0, p.ComputeEffectiveSpellCost(spell, true)-p.CastingSpellProgress)
 		cost := min(max(0, p.Mana+a.net()), p.RemainingCastingSkill, left)
-		a.note = fmt.Sprintf("After upkeep, %s can spend up to %d MP next turn (%d MP left to cast).", spell.Name, cost, left)
+		a.note = fmt.Sprintf("%s   ·   %d MP remaining   ·   Up to %d MP next turn after upkeep", spell.Name, left, cost)
 	}
 }
 
@@ -201,7 +209,11 @@ func empireAccount(p *player.Player, world EmpireEconomy, kind EmpireResource) a
 	if p.HasEnchantment(data.EnchantmentTimeStop) && kind != EmpirePower {
 		a.note = "Time Stop suspends normal income and upkeep."
 		if kind == EmpireMana {
-			a.pay("Time Stop", "Global enchantment", data.EnchantmentTimeStop.UpkeepMana())
+			fee := data.EnchantmentTimeStop.UpkeepMana()
+			a.pay("Time Stop", "Global enchantment", fee)
+			if p.Mana < fee {
+				a.note = "Time Stop will end unless you have enough mana to pay its upkeep."
+			}
 		}
 		return a
 	}

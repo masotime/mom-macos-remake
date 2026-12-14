@@ -4430,6 +4430,7 @@ func (game *Game) doEnemyCityView(yield coroutine.YieldFunc, city *citylib.City,
  */
 func (game *Game) doCityScreen(yield coroutine.YieldFunc, city *citylib.City, player *playerlib.Player, newBuilding buildinglib.Building){
     cityScreen := cityview.MakeCityScreen(game.Cache, city, player, newBuilding)
+    cityScreen.Economy = game.Model
 
     var cities []*citylib.City
     var stacks []*playerlib.UnitStack

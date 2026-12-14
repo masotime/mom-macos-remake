@@ -31,28 +31,30 @@ func TestResourceReportBounds(t *testing.T) {
 }
 
 func TestHDResourceTargets(t *testing.T) {
-	var targets []image.Rectangle
+	panel := image.Rect(6, 51, 132, 91)
+	var cells []image.Rectangle
 	for row := range 5 {
-		targets = append(targets, resourceRowRect(row, false))
-	}
-	targets = append(targets, resourceRowRect(2, true), resourceRowRect(0, true))
-	panel := image.Rect(4, 50, 134, 93)
-	for i, r := range targets {
-		if r.Empty() || !r.In(panel) {
-			t.Fatalf("invalid resource bounds %v", r)
-		}
-		for _, old := range targets[:i] {
-			if r.Overlaps(old) {
-				t.Errorf("%v overlaps %v", r, old)
+		for col := made; col <= empire; col++ {
+			if row != 0 && row != 2 && col != made {
+				continue
 			}
+			r := resourceCell(row, col)
+			if r.Empty() || !r.In(panel) || !resourceValueRect(row, col).In(r) {
+				t.Fatalf("invalid target %v", r)
+			}
+			cells = append(cells, r)
 		}
 	}
-	for x := 6; x < 132; x++ {
-		for row, right := range map[int]int{0: 6, 2: 5} {
-			pt := image.Pt(x, 55+8*row)
-			left, net := pt.In(targets[row]), pt.In(targets[right])
-			if left == net || left != (x < 70) {
-				t.Fatalf("ambiguous target at %v", pt)
+	for y := panel.Min.Y; y < panel.Max.Y; y++ {
+		for x := panel.Min.X; x < panel.Max.X; x++ {
+			matches := 0
+			for _, r := range cells {
+				if image.Pt(x, y).In(r) {
+					matches++
+				}
+			}
+			if matches != 1 {
+				t.Fatalf("ambiguous controls at %d,%d", x, y)
 			}
 		}
 	}

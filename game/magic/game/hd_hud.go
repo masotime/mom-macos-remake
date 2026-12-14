@@ -7,6 +7,8 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/camera"
+	"github.com/kazzmir/master-of-magic/game/magic/cityview"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
@@ -29,6 +31,26 @@ func (v *hdView) action(i int) image.Rectangle {
 	return bounds(v.center()-192+198*(i%2), 1242+(i/2)*77, 186, 68)
 }
 func (v *hdView) next() image.Rectangle { return bounds(v.center()-192, 1242, 384, 145) }
+
+// The narrow strip is available with or without a selected army. The
+// larger income rows shift up to leave room for overland spell progress.
+func (v *hdView) resourceCell(r cityview.EmpireResource) image.Rectangle {
+	return bounds(v.center()-192+int(r)*128, 432, 128, 70)
+}
+
+func (v *hdView) incomeRow(r cityview.EmpireResource, casting bool) image.Rectangle {
+	start, step := 709, 119
+	if casting {
+		start, step = 667, 91
+	}
+	row := [...]int{0, 2, 1}[r]
+	return bounds(v.center()-186, start+row*step-42, 372, 84)
+}
+
+func highlightIncome(dst *ebiten.Image, r image.Rectangle) {
+	fill(dst, r.Inset(2), color.RGBA{35, 84, 80, 215})
+	frame(dst, r.Inset(1), brass, 2)
+}
 
 var tabLabels = []string{"Game", "Spells", "Armies", "Cities", "Magic", "Info", "Plane"}
 var tabX = []int{12, 53, 94, 145, 189, 231, 275}
@@ -61,7 +83,9 @@ func (game *Game) hudPointer(x, y int) (int, int) {
 		if q.In(v.next()) {
 			return 265, 189
 		}
-		if q.In(bounds(v.center()-186, 766, 372, 120)) {
+		// Preserve the food-shortage action on the large income row.
+		p := game.Model.GetHumanPlayer()
+		if q.In(v.incomeRow(cityview.EmpireFood, p.CastingSpell.Valid())) && p.FoodPerTurn() < 0 {
 			return 270, 120
 		}
 	}
@@ -181,7 +205,11 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 		if i == 2 {
 			n = fmt.Sprintf("%+d", res)
 		}
-		x := cx + (i-1)*128
+		r := v.resourceCell(cityview.EmpireResource(i))
+		if task == nil && point.In(r) {
+			highlightIncome(screen, r)
+		}
+		x := r.Min.X + r.Dx()/2
 		paint(screen, art.ui[7+i], bounds(x-58, 443, 49, 49))
 		label(screen, n, x+27, 468, 33, 73, false, cream)
 	}
@@ -264,10 +292,10 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 			hdButton(screen, v.action(j), title, j == 0, enabled)
 		}
 	} else {
-		incomeY, rowHeight := 631, 119
+		incomeY := 631
 		if sp := p.CastingSpell; sp.Valid() {
 			// Retain the event line, even when a conjunction starts mid-cast.
-			incomeY, rowHeight = 589, 91
+			incomeY = 589
 			cost := p.ComputeEffectiveSpellCost(sp, true)
 			committed := min(max(0, p.CastingSpellProgress), max(0, cost))
 			label(screen, sp.Name, cx, 903, 32, 362, true, gold)
@@ -282,10 +310,19 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 		}
 		label(screen, "Realm income", cx, incomeY, 38, 372, true, gold)
 		mana := p.ManaPerTurn(game.Model.ComputePower(p), game.Model)
-		for i, gain := range []int{p.GoldPerTurn(), p.FoodPerTurn(), mana} {
-			y := incomeY + 78 + i*rowHeight
-			paint(screen, art.ui[[]int{7, 9, 8}[i]], bounds(cx-157, y-35, 70, 70))
-			label(screen, fmt.Sprintf("%+d   %s", gain, []string{"Gold", "Food", "Mana"}[i]), cx+42, y, 36, 252, true, cream)
+		if p.HasEnchantment(data.EnchantmentTimeStop) {
+			// The turn engine charges this fee separately during Time Stop.
+			mana = -data.EnchantmentTimeStop.UpkeepMana()
+		}
+		for i, gain := range []int{p.GoldPerTurn(), mana, p.FoodPerTurn()} {
+			kind := cityview.EmpireResource(i)
+			r := v.incomeRow(kind, p.CastingSpell.Valid())
+			if point.In(r) {
+				highlightIncome(screen, r)
+			}
+			y := r.Min.Y + r.Dy()/2
+			paint(screen, art.ui[7+i], bounds(cx-157, y-35, 70, 70))
+			label(screen, fmt.Sprintf("%+d   %s", gain, kind), cx+42, y, 36, 252, true, cream)
 		}
 		game.drawActiveEvent(screen, cx, 1050)
 		hdButton(screen, v.next(), "Next Turn", true, true)

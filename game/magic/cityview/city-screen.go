@@ -131,6 +131,7 @@ type CityScreen struct {
 
     UI *uilib.UI
     Player *playerlib.Player
+    Economy EmpireEconomy
 
     Buildings []BuildingSlot
     BuildScreen *BuildScreen
@@ -1308,6 +1309,7 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
                 disband := func(){
                     cityScreen.Player.RemoveUnit(unit)
                     resetUnits()
+                    if scale.HD { resetResourceIcons() }
                 }
 
                 garrisonElement := &uilib.UIElement{
