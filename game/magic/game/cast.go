@@ -1505,10 +1505,16 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
         },
     })
 
-    game.pushTask(&overworld, ui, hdMapTask{
-            title: "Casting", plane: true, earthLore: spell.Name == "Earth Lore",
-            details: func(dst *ebiten.Image){ game.hd.taskText(dst, selectMessage) },
-    })
+    task := hdMapTask{
+        title: "Casting", plane: true,
+        details: func(dst *ebiten.Image){ game.hd.taskText(dst, selectMessage) },
+    }
+    if spell.Name == "Earth Lore" {
+        task.earthLore = true
+        task.title = spell.Name
+        task.details = func(dst *ebiten.Image){ game.hd.drawLoreTask(dst, loreUnknown(game.Camera, &overworld)) }
+    }
+    game.pushTask(&overworld, ui, task)
     defer game.PopDrawer()
 
     entityInfo := game.Model.ComputeCityStackInfo()
@@ -1539,6 +1545,10 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                 switch locationType {
                     case LocationTypeAny:
                         if spell.Name == "Earth Lore" {
+                            if scale.Wide && !game.hd.confirmLore(game.Camera, &overworld, image.Pt(x,y)) {
+                                game.doMoveCamera(yield, tileX, tileY)
+                                break
+                            }
                             return overworld.Map.WrapX(game.Camera.X), earthLoreY(game.Camera.Y, overworld.Map.Height()), false
                         }
                         return tileX, tileY, false

@@ -20,6 +20,13 @@ func earthLoreY(y, height int) int {
 	return max(6, min(height-6, y))
 }
 
+// Keep this rectangle unwrapped so it projects to a continuous frame
+// across the seam. Wrap individual squares only when reading or exploring.
+func earthLoreTiles(x, y, height int) image.Rectangle {
+	center := earthLoreY(y, height)
+	return image.Rect(x-7, max(0, center-6), x+7, min(height, center+6))
+}
+
 type terrainRitual struct {
 	kind             LocationType
 	animation, frame int
@@ -83,9 +90,9 @@ func (g *Game) applyTerrainMagic(p *player.Player, s spellbook.Spell, pos data.P
 	x = m.WrapX(x)
 	switch s.Name {
 	case "Earth Lore":
-		y = earthLoreY(y, m.Height())
-		for tx := x - 7; tx < x+7; tx++ {
-			for ty := y - 6; ty < y+6; ty++ {
+		area := earthLoreTiles(x, y, m.Height())
+		for tx := area.Min.X; tx < area.Max.X; tx++ {
+			for ty := area.Min.Y; ty < area.Max.Y; ty++ {
 				p.ExploreFogSquare(tx, ty, 0, plane)
 			}
 		}

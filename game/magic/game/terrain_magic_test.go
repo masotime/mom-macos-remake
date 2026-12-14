@@ -118,3 +118,31 @@ func TestAttackTerrainAndCooling(t *testing.T) {
 		}
 	}
 }
+
+func TestLoreFrameAndFog(t *testing.T) {
+	for _, tc := range []image.Point{{0, 0}, {29, 19}, {10, 8}} {
+		g, w := navigationWorld()
+		p := g.Model.Players[0]
+		p.ArcanusFog = w.Fog
+		cam := g.Camera
+		cam.X, cam.Y = tc.X, tc.Y
+		w.Fog[tc.X][tc.Y] = data.FogTypeVisible
+		w.Fog[(tc.X+1)%30][tc.Y] = data.FogTypeExplored
+		if got := loreUnknown(cam, w); got != 166 {
+			t.Fatal(tc, got)
+		}
+		for level := hdMinZoom; level <= 12; level++ {
+			v := &g.hd
+			v.setZoom(level)
+			box := v.loreFrame(v.project(cam, w.Map.Height()), w.Map.Height())
+			inner := box.Intersect(v.mapRect())
+			if !v.confirmLore(cam, w, inner.Min) || !v.confirmLore(cam, w, inner.Max.Sub(image.Pt(1, 1))) || v.confirmLore(cam, w, box.Min.Sub(image.Pt(1, 0))) || v.confirmLore(cam, w, box.Max) {
+				t.Fatal(tc, level, box)
+			}
+		}
+		g.applyTerrainMagic(p, spellbook.Spell{Name: "Earth Lore"}, data.PlanePoint{X: tc.X, Y: tc.Y})
+		if loreUnknown(cam, w) != 0 || g.hd.confirmLore(cam, w, image.Pt(1050, 765)) {
+			t.Fatal("duplicate reveal", tc)
+		}
+	}
+}

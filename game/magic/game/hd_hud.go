@@ -147,9 +147,7 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 	world.DrawOverworld(v.world, ebiten.GeoM{})
 	paint(screen, v.world, rect)
 	if task != nil && task.earthLore {
-		cam := world.Camera
-		y := earthLoreY(game.Camera.Y, world.Map.Height())
-		area := v.tileRect(cam, cam.X-7, y-6).Union(v.tileRect(cam, cam.X+6, y+5))
+		area := v.loreFrame(world.Camera, world.Map.Height())
 		view := screen.SubImage(rect).(*ebiten.Image)
 		frame(view, area, brass, 5)
 		frame(view, area.Inset(1), gold, 2)
