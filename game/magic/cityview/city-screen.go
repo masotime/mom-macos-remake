@@ -464,7 +464,7 @@ func wasBuildingReplaced(building buildinglib.Building, city *citylib.City) bool
 func (cityScreen *CityScreen) SellBuilding(building buildinglib.Building) {
     refund := cityScreen.City.SellBuilding(building)
     if refund == 0 { return }
-    cityScreen.Player.Gold += refund
+    cityScreen.Player.AddGold(refund)
     cityScreen.Player.UpdateFogVisibility()
 
     for i, _ := range cityScreen.Buildings {

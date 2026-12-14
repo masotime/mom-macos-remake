@@ -4491,10 +4491,10 @@ func (game *Game) ApplyTreasure(yield coroutine.YieldFunc, player *playerlib.Pla
         switch item.(type) {
             case *TreasureGold:
                 gold := item.(*TreasureGold)
-                player.Gold += gold.Amount
+                player.AddGold(gold.Amount)
             case *TreasureMana:
                 mana := item.(*TreasureMana)
-                player.Mana += mana.Amount
+                player.AddMana(mana.Amount)
         }
     }
 

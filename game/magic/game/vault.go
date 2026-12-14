@@ -196,10 +196,10 @@ func (game *Game) vaultWithItem(selectedItem carriedItem, player *playerlib.Play
 
                     group := uilib.MakeGroup()
 
-                    gainedMana := selectedItem.Item.SalvageMana()
+                    gainedMana := min(selectedItem.Item.SalvageMana(), max(0, playerlib.ReserveLimit-player.Mana))
 
                     yes := func(){
-                        player.Mana += gainedMana
+                        player.AddMana(gainedMana)
                         selectedItem.Item = nil
                         updateMouse()
                         ui.RemoveGroup(group)

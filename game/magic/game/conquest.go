@@ -56,7 +56,7 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 		return
 	}
 	if !attacker.IsNeutral() {
-		attacker.Gold += loot
+		attacker.AddGold(loot)
 		attacker.Fame = max(0, attacker.Fame+town.FameForCaptureOrRaze(!raze))
 	}
 	if !town.Outpost && !attacker.IsNeutral() && !defender.IsNeutral() {
@@ -128,7 +128,7 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 	}
 	if !attacker.IsNeutral() {
 		attacker.Fame += 5
-		attacker.Mana += defender.Mana / 2
+		attacker.AddMana(defender.Mana / 2)
 	}
 	defender.Mana /= 2
 	if !canReturn {
@@ -176,6 +176,25 @@ func conquestSpells(winner, loser *player.Player) []string {
 	return names
 }
 
+// Human resignation is evaluated after the banishment reward. The
+// decisive conquest takes half the remaining reserves a second time.
+func (m *GameModel) resignInExile(winner, loser *player.Player) {
+	if !loser.Banished || loser.Defeated {
+		return
+	}
+	if !winner.IsNeutral() {
+		winner.AddMana(loser.Mana / 2)
+		winner.Fame += 5
+		conquestSpells(winner, loser)
+	}
+	for _, p := range m.Players {
+		if p != winner && p != loser {
+			p.AdjustDiplomaticRelation(winner, -40)
+		}
+	}
+	m.eliminate(winner, loser)
+}
+
 func (m *GameModel) eliminate(winner, loser *player.Player) {
 	if loser.Defeated || loser.IsNeutral() {
 		return
@@ -184,7 +203,7 @@ func (m *GameModel) eliminate(winner, loser *player.Player) {
 	loser.InterruptCastingSpell()
 	loser.ClearEnchantments()
 	if !winner.IsNeutral() {
-		winner.Gold += loser.Gold / 2
+		winner.AddGold(loser.Gold / 2)
 	}
 	loser.Gold, loser.Mana = 0, 0
 	m.creditBanishment(winner, loser)
@@ -261,7 +280,7 @@ func (g *Game) finishConquest(yield coroutine.YieldFunc, e *conquestEvent) {
 			g.HudUI.StandardUpdate()
 		}
 		if resign {
-			g.Model.eliminate(e.winner, e.loser)
+			g.Model.resignInExile(e.winner, e.loser)
 		}
 	}
 	if !g.Model.conquestOver() {

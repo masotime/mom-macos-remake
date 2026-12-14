@@ -7,6 +7,11 @@ import (
 
 const ReserveLimit = 30000
 
+// One-off awards are capped immediately. Monthly income has its own
+// temporary headroom until the upkeep phase.
+func (p *Player) AddGold(n int) { p.Gold = min(ReserveLimit, p.Gold+n) }
+func (p *Player) AddMana(n int) { p.Mana = min(ReserveLimit, p.Mana+n) }
+
 // CastingPayment resolves the two passes at the turn boundary. Fortress
 // casters can help with the ending turn only. Spend new skill only when
 // that investment completes the spell. The second result is skill left.

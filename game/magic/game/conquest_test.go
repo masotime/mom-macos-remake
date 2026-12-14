@@ -156,3 +156,22 @@ func TestBattleFame(t *testing.T) {
 		t.Fatalf("death %d %d", gain, loss)
 	}
 }
+
+func TestConquestReserveLimitsAndResignation(t *testing.T) {
+	for _, balance := range []int{0, 29998} {
+		g, loser, winner, _ := conquestFixture()
+		target := conquestTown(loser, 0, true)
+		conquestTown(loser, 1, false)
+		winner.Mana, winner.Gold = balance, balance
+		loser.Mana, loser.Gold = 101, 200
+		g.takeCity(winner, loser, target, cityCaptured)
+		if !loser.Banished || winner.Mana != min(balance+50, 30000) || winner.Gold != min(balance+100, 30000) {
+			t.Fatal("exile spoils")
+		}
+		g.Model.resignInExile(winner, loser)
+		g.Model.resignInExile(winner, loser)
+		if !loser.Defeated || winner.Mana != min(balance+75, 30000) || winner.Gold != min(balance+150, 30000) || winner.Fame != 11 {
+			t.Errorf("final rewards %+v", []int{winner.Mana, winner.Gold, winner.Fame})
+		}
+	}
+}

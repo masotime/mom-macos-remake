@@ -231,11 +231,24 @@ func drawPact(dst *ebiten.Image, r image.Rectangle, p pact, active bool) {
 
 // Preview and application consume the same integer pair, including the
 // Alchemy retort's 1:1 rate. The source is always negative.
+// Classic uses a 50-step slider, a maximum input of 999 per
+// transaction, and truncates the input before computing the output.
 func exchange(toGold bool, gold, mana int, part, rate float64) (int, int) {
+	source, destination := gold, mana
 	if toGold {
-		return int(float64(mana) * part * rate), -int(float64(mana) * part)
+		source, destination = mana, gold
 	}
-	return -int(float64(gold) * part), int(float64(gold) * part * rate)
+	if source <= 1 {
+		return 0, 0
+	}
+	tick := max(0, min(50, int(math.Round(part*50))))
+	divisor := max(50, 50*source/999)
+	spent := min(999, source*tick/divisor)
+	received := min(max(0, playerlib.ReserveLimit-destination), int(float64(spent)*rate))
+	if toGold {
+		return received, -spent
+	}
+	return -spent, received
 }
 
 func drawAlchemy(dst *ebiten.Image, toGold bool, gold, mana int, part, rate float64, ok, cancel, swap image.Rectangle, okDown, cancelDown bool, alpha float32) {
@@ -257,7 +270,7 @@ func drawAlchemy(dst *ebiten.Image, toGold bool, gold, mana int, part, rate floa
 		skin.Center(dst, fmt.Sprintf("%+d %s", v, []string{"gold", "mana"}[i]), image.Rect(x-22, 84, x+22, 93), 6.6, c, alpha)
 		skin.Center(dst, fmt.Sprintf("Balance  %d", []int{gold + dg, mana + dm}[i]), image.Rect(x-25, 115, x+25, 124), 5.5, skin.Quiet, alpha)
 	}
-	skin.Center(dst, fmt.Sprintf("%.0f%%", part*100), image.Rect(131, 72, 187, 84), 7, skin.Cream, alpha)
+	skin.Center(dst, fmt.Sprintf("%.0f%%", 2*math.Round(part*50)), image.Rect(131, 72, 187, 84), 7, skin.Cream, alpha)
 	bar := image.Rect(131, 85, 187, 92)
 	skin.Fill(dst, bar, skin.Field, alpha)
 	x := 131 + int(math.Round(55*part))

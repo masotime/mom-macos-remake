@@ -77,7 +77,7 @@ func MakeTransmuteElements(ui *uilib.UI, smallFont *font.Font, player *playerlib
     arrowLeft, _ := imageCache.GetImage("magic.lbx", 56, 0)
 
     // if true, then convert power to gold, otherwise convert gold to power
-    isRight := true
+    isRight := player.AlchemyToGold
 
     arrowRect := util.ImageRect(146, 99, arrowRight)
 
@@ -181,13 +181,9 @@ func MakeTransmuteElements(ui *uilib.UI, smallFont *font.Font, player *playerlib
 
             leftSide := float64(122)
             rightSide := float64(224)
-            if isRight {
-                smallFont.PrintOptions(screen, leftSide, float64(86), fontOptions, fmt.Sprintf("%v GP", int(float64(totalMana) * changePercent * alchemyConversion)))
-                smallFont.PrintOptions(screen, rightSide, float64(86), fontOptions, fmt.Sprintf("%v PP", int(float64(totalMana) * changePercent)))
-            } else {
-                smallFont.PrintOptions(screen, leftSide, float64(86), fontOptions, fmt.Sprintf("%v GP", int(float64(totalGold) * changePercent)))
-                smallFont.PrintOptions(screen, rightSide, float64(86), fontOptions, fmt.Sprintf("%v PP", int(float64(totalGold) * changePercent * alchemyConversion)))
-            }
+            goldChange, manaChange := exchange(isRight, totalGold, totalMana, changePercent, alchemyConversion)
+            smallFont.PrintOptions(screen, leftSide, float64(86), fontOptions, fmt.Sprintf("%v GP", max(goldChange, -goldChange)))
+            smallFont.PrintOptions(screen, rightSide, float64(86), fontOptions, fmt.Sprintf("%v PP", max(manaChange, -manaChange)))
         },
     })
 
@@ -221,7 +217,7 @@ func MakeTransmuteElements(ui *uilib.UI, smallFont *font.Font, player *playerlib
                     if cursorPosition < 0 {
                         cursorPosition = 0
                     }
-                    changePercent = float64(cursorPosition) / float64(conveyorRect.Dx())
+                    changePercent = amountAt(cursorPosition, conveyorRect.Dx())
                 }
             },
         })
@@ -288,6 +284,7 @@ func MakeTransmuteElements(ui *uilib.UI, smallFont *font.Font, player *playerlib
         PlaySoundLeftClick: true,
         LeftClick: func(element *uilib.UIElement){
             isRight = !isRight
+            player.AlchemyToGold = isRight
         },
         RightClick: func(element *uilib.UIElement){
             helpEntries := help.GetEntries(372)

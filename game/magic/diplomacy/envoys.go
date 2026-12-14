@@ -399,7 +399,7 @@ func (m *audienceMenu) welcome(e *Envoy) {
 		if extra {
 			if e.gold > 0 && m.rival.Gold >= e.gold {
 				m.rival.Gold -= e.gold
-				m.you.Gold += e.gold
+				m.you.AddGold(e.gold)
 			}
 			if e.spell.Valid() && canOffer(m.rival, m.you, e.spell) {
 				m.you.LearnSpell(e.spell)

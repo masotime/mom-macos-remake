@@ -330,6 +330,7 @@ type Player struct {
 
     Gold int
     Mana int
+    AlchemyToGold bool // remembered between visits to the transmute dialog
 
     Human bool
     Defeated bool

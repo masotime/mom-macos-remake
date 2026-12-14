@@ -168,7 +168,7 @@ func (n negotiation) sign(kind proposal, target *player.Player, answer response)
 			return false
 		}
 		n.you.Gold -= answer.gold
-		n.rival.Gold += answer.gold
+		n.rival.AddGold(answer.gold)
 	case answer.spell.Valid():
 		if !canOffer(n.you, n.rival, answer.spell) {
 			return false
@@ -214,7 +214,7 @@ func (n negotiation) giveGold(i, roll int) bool {
 		return false
 	}
 	n.you.Gold -= options[i]
-	n.rival.Gold += options[i]
+	n.rival.AddGold(options[i])
 	strength := 4 * (i + 1)
 	if n.rival.LatestWizardPower().Army == 0 {
 		strength = 8
@@ -334,7 +334,7 @@ func (n negotiation) threaten() string {
 		}
 		if amount > 0 {
 			r.PeaceCounter = 6 + rand.N(15)
-			n.you.Gold += amount
+			n.you.AddGold(amount)
 			return fmt.Sprintf("Take %d gold and leave my people in peace.", amount)
 		}
 	}

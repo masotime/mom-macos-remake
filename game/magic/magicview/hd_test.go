@@ -96,3 +96,21 @@ func TestStaffHint(t *testing.T) {
 		}
 	}
 }
+
+func TestClassicAlchemy(t *testing.T) {
+	for _, tc := range []struct {
+		source, dest    int
+		fraction, rate  float64
+		spent, received int
+	}{
+		{1, 0, 1, 1, 0, 0}, {2, 0, .5, 1, 1, 1}, {999, 0, 1, .5, 999, 499}, {1000, 0, 1, 1, 999, 999},
+		{1001, 0, .5, 1, 500, 500}, {30000, 0, 1, .5, 999, 499}, {30000, 0, .019, 1, 19, 19},
+		{10, 29998, 1, .5, 10, 2}, {200, 30000, 1, 1, 200, 0}, {227, 0, .3, .5, 68, 34},
+	} {
+		g, m := exchange(false, tc.source, tc.dest, tc.fraction, tc.rate)
+		reverseG, reverseM := exchange(true, tc.dest, tc.source, tc.fraction, tc.rate)
+		if g != -tc.spent || m != tc.received || reverseG != m || reverseM != g {
+			t.Errorf("%+v: gold %d, mana %d, reversed %d %d", tc, g, m, reverseG, reverseM)
+		}
+	}
+}

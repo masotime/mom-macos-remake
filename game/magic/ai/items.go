@@ -101,7 +101,7 @@ func DistributeItems(p *player.Player, items ...*artifact.Artifact) {
 	}
 	for _, it := range pool {
 		if it != nil {
-			p.Mana = min(30000, p.Mana+it.Cost/2)
+			p.AddMana(it.SalvageMana())
 		}
 	}
 }
