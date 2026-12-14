@@ -173,11 +173,8 @@ func (a *account) gold(p *player.Player) {
 		}
 	}
 	food := p.FoodPerTurn()
-	gold := player.GoldFromFood(food)
-	if gold < 0 {
-		a.pay("Food shortage", fmt.Sprintf("%d food", food), -gold)
-	} else {
-		a.earn("Surplus food", fmt.Sprintf("%d food", food), gold)
+	if food > 0 {
+		a.earn("Surplus food", fmt.Sprintf("%d food", food), player.GoldFromFood(food))
 	}
 	wages := 0
 	for u := range p.Units() {

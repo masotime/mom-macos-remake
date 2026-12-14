@@ -687,10 +687,10 @@ func (tile *FullTile) ProductionBonus(hasGaiasBlessing bool) int {
 
     terrainType := tile.Tile.TerrainType()
     switch {
-        case terrainType == terrain.Forest && hasGaiasBlessing: return 6
+        case (terrainType == terrain.Forest || terrainType == terrain.NatureNode) && hasGaiasBlessing: return 6
         case terrainType == terrain.Forest: return 3
         case terrainType == terrain.Mountain: return 5
-        case terrainType == terrain.Desert: return 3
+        case terrainType == terrain.Desert && tile.Tile.Index(data.PlaneArcanus) != terrain.IndexDesert1: return 3
         case terrainType == terrain.NatureNode: return 3
         case terrainType == terrain.ChaosNode: return 5
         case terrainType == terrain.Hill: return 3

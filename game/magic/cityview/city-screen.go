@@ -1827,6 +1827,7 @@ func (cityScreen *CityScreen) FoodProducers() []ResourceUsage {
 }
 
 func foodSources(city *citylib.City, hd bool) []ResourceUsage {
+    if city.Outpost { return nil }
     var usages []ResourceUsage
 
     usages = append(usages, ResourceUsage{
@@ -1861,19 +1862,20 @@ func foodSources(city *citylib.City, hd bool) []ResourceUsage {
     }
 
     if hd {
-        // The city applies a reduced yield above the local food limit
-        // before adding building and wild game bonuses.
         farmed := city.FarmerFoodProduction(city.Farmers)
-        if city.Buildings.Contains(buildinglib.BuildingAnimistsGuild) {
+        if city.Buildings.Contains(buildinglib.BuildingAnimistsGuild) && city.Race != data.RaceHalfling {
             usages = append(usages, ResourceUsage{Name: "Animist's Guild", Count: city.Farmers})
             farmed += city.Farmers
+        }
+        if city.Buildings.Contains(buildinglib.BuildingForestersGuild) { farmed += 2 }
+        if city.HasEnchantment(data.CityEnchantmentFamine) {
+            usages = append(usages, ResourceUsage{Name: "Famine", Count: -(farmed+1)/2})
+            farmed /= 2
         }
         if excess := farmed - city.BaseFoodLevel(); excess > 0 {
             usages = append(usages, ResourceUsage{Name: "Above land capacity", Count: -(excess+1)/2})
         }
-        if city.HasEnchantment(data.CityEnchantmentFamine) {
-            usages = balanceReport(usages, city.FoodProductionRate(), "Famine")
-        }
+        usages = balanceReport(usages, city.FoodProductionRate(), "Difficulty")
     }
     return usages
 }
@@ -2139,8 +2141,12 @@ func (cityScreen *CityScreen) WorkProducers() []ResourceUsage {
     add(cityScreen.City.ProductionMinersGuild(), "Miner's Guild", buildinglib.BuildingMinersGuild)
     add(cityScreen.City.ProductionMechaniciansGuild(), "Mechanician's Guild", buildinglib.BuildingMechaniciansGuild)
     add(cityScreen.City.ProductionInspirations(), "Inspirations", buildinglib.BuildingNone)
-    if scale.HD && cityScreen.City.HasEnchantment(data.CityEnchantmentCursedLands) {
-        usage = append(usage, resourceValue("Cursed Lands", -cityScreen.City.WorkProductionRate()))
+    if scale.HD {
+        base := cityScreen.City.ProductionBeforeCurse()
+        usage = balanceReport(usage, base, "Rounding")
+        if cityScreen.City.HasEnchantment(data.CityEnchantmentCursedLands) {
+            usage = append(usage, resourceValue("Cursed Lands", -float32(base / 2)))
+        }
     }
 
     return usage
@@ -2151,6 +2157,7 @@ func (cityScreen *CityScreen) BuildingMaintenanceResources() []ResourceUsage {
 }
 
 func buildingCosts(city *citylib.City) []ResourceUsage {
+    if city.Outpost { return nil }
     var usage []ResourceUsage
 
     for _, building := range sortBuildings(city.Buildings.Values()) {
@@ -2174,6 +2181,7 @@ func (cityScreen *CityScreen) GoldProducers() []ResourceUsage {
 }
 
 func goldSources(city *citylib.City, hd bool) []ResourceUsage {
+    if city.Outpost { return nil }
     var usage []ResourceUsage
 
     add := func(count int, name string, building buildinglib.Building){
@@ -2197,6 +2205,11 @@ func goldSources(city *citylib.City, hd bool) []ResourceUsage {
     add(city.GoldBank(), "Bank", buildinglib.BuildingBank)
     add(city.GoldMerchantsGuild(), "Merchant's Guild", buildinglib.BuildingMerchantsGuild)
     add(city.GoldProsperity(), "Prosperity", buildinglib.BuildingNone)
+    if hd {
+        reason := "Combined bonuses"
+        if resourceSum(usage) > 255 { reason = "City income limit" }
+        usage = balanceReport(usage, city.GoldIncome(), reason)
+    }
 
     return usage
 }

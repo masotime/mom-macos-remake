@@ -27,6 +27,8 @@ type CityEventPopulationGrowth struct {
     Grow bool
 }
 
+type CityEventSettlersBlocked struct{}
+
 type CityEventCityAbandoned struct {
 }
 
@@ -295,11 +297,26 @@ func (city *City) ComputePossibleBuildings(concrete bool) *set.Set[buildinglib.B
     return possibleBuildings
 }
 
+// Settlers may abandon a small town, but must leave a capital or
+// the last remaining town of a banished wizard standing.
+func (city *City) CanRecruitSettlers() bool {
+    if city.Citizens() >= 2 { return true }
+    if city.Outpost || city.HasFortress() { return false }
+    if ruler, ok := city.ReignProvider.(interface{ GetCities() []*City }); ok {
+        for _, other := range ruler.GetCities() {
+            if city != other && !other.Outpost { return true }
+        }
+        return false
+    }
+    return true
+}
+
 func (city *City) ComputePossibleUnits() []units.Unit {
     var out []units.Unit
     for _, unit := range units.AllUnits {
         if unit.Race == data.RaceAll || unit.Race == city.Race {
 
+            if unit.IsSettlers() && !city.CanRecruitSettlers() { continue }
             canBuild := true
             for _, building := range unit.RequiredBuildings {
                 if !city.Buildings.Contains(building) {
@@ -478,24 +495,15 @@ func (city *City) ConvertWorkerToFarmer() bool {
     return false
 }
 
-/* FIXME: take enchantments into account
- * https://masterofmagic.fandom.com/wiki/Farmer
- */
+// Minimum farmers are assigned before economic difficulty modifiers.
 func (city *City) ComputeSubsistenceFarmers() int {
-    // each citizen needs 1 unit of food
-    requiredFood := city.Citizens()
-
-    maxFarmers := city.Citizens() - city.Rebels
-
-    // compute how many farmers are needed to produce the given amount of food
-    for i := 0; i < maxFarmers; i++ {
-        food := city.foodProductionRate(i)
-        if food >= requiredFood {
-            return i
-        }
+    missing := city.Citizens() - city.flatFood()
+    if missing <= 0 { return 0 }
+    capacity := city.BaseFoodLevel()
+    for i := 1; i < city.NonRebels(); i++ {
+        if city.crop(i, capacity) >= missing { return i }
     }
-
-    return maxFarmers
+    return max(0, city.NonRebels())
 }
 
 func (city *City) PowerCitizens() int {
@@ -648,6 +656,13 @@ func (city *City) PowerSuppressed() bool {
     return ok && events.ManaShortActive()
 }
 
+func (city *City) economy() data.EconomicModifiers {
+    if ruler, ok := city.ReignProvider.(interface{ Economy() data.EconomicModifiers }); ok {
+        return ruler.Economy()
+    }
+    return data.DifficultyIntro.Economy(true, false)
+}
+
 func (city *City) ComputePower() int {
     if city.PowerSuppressed() {
         return 0
@@ -661,7 +676,7 @@ func (city *City) ComputePower() int {
     religious := int(city.religiousPower() + city.PowerDarkRituals())
     power += religious
     moon := city.moonChange(religious)
-    return max(0, power + min(0, moon)) + max(0, moon)
+    return city.economy().Production(max(0, power + min(0, moon)) + max(0, moon))
 }
 
 func (city *City) UpdateUnrest() {
@@ -956,110 +971,18 @@ func (city *City) EffectiveNightshade() int {
 /* returns the maximum number of citizens. population is citizens * 1000
  */
 func (city *City) MaximumCitySize() int {
-    foodAvailability := city.BaseFoodLevel()
-
-    bonus := 0
-
-    if city.Buildings.Contains(buildinglib.BuildingGranary) {
-        bonus += 2
-    }
-
-    if city.Buildings.Contains(buildinglib.BuildingFarmersMarket) {
-        bonus += 3
-    }
-
-    return int(math.Min(MAX_CITY_CITIZENS, float64(foodAvailability + bonus)))
-}
-
-func (city *City) PopulationGrowthRate() int {
-    base := 10 * (city.MaximumCitySize() - city.Citizens() + 1) / 2
-    switch city.Race {
-        case data.RaceBarbarian: base += 20
-        case data.RaceGnoll: base -= 10
-        case data.RaceHalfling:
-        case data.RaceHighElf: base -= 20
-        case data.RaceHighMen:
-        case data.RaceKlackon: base -= 10
-        case data.RaceLizard: base += 10
-        case data.RaceNomad: base -= 10
-        case data.RaceOrc:
-        case data.RaceBeastmen:
-        case data.RaceDarkElf: base -= 10
-        case data.RaceDraconian: base -= 10
-        case data.RaceDwarf: base -= 20
-        case data.RaceTroll: base -= 20
-    }
-
-    if city.Buildings.Contains(buildinglib.BuildingGranary) {
-        base += 20
-    }
-
-    if city.Buildings.Contains(buildinglib.BuildingFarmersMarket) {
-        base += 30
-    }
-
-    if city.HasEnchantment(data.CityEnchantmentGaiasBlessing) {
-        base += int(2.5 * float32(city.MaximumCitySize()) / 10) * 10
-    }
-
-    if city.HasEnchantment(data.CityEnchantmentStreamOfLife) {
-        base *= 2
-    }
-
-    // if the base is negative, this can actually make the population shrink even faster
-    if city.CityServices.PopulationBoomActive(city) {
-        base *= 2
-    }
-
-    var bonus float32 = 0
-
-    if city.ProducingBuilding == buildinglib.BuildingHousing {
-        if city.Citizens() > 1 {
-            bonus = float32(city.Workers) / float32(city.Citizens())
-        } else {
-            bonus = 0.5
-        }
-
-        if city.Buildings.Contains(buildinglib.BuildingBuildersHall) {
-            bonus += 0.15
-        }
-
-        if city.Buildings.Contains(buildinglib.BuildingSawmill) {
-            bonus += 0.10
-        }
-    }
-
-    if city.HasEnchantment(data.CityEnchantmentDarkRituals) {
-        bonus -= 0.25
-    }
-
-    base = int(float32(base) * (1 + bonus))
-    if base > 0 {
-        // chop of any remaining non-zero digit in the ones place
-        base -= base % 10
-    }
-
-    // how does population boom interact with starving?
-    if city.SurplusFood() < 0 {
-        base = 50 * city.SurplusFood()
-    }
-
-    // can't have positive growth if at max size
-    if base > 0 && city.Citizens() >= city.MaximumCitySize() {
-        return 0
-    }
-
-    return base
+    return min(MAX_CITY_CITIZENS, city.foodCapacity())
 }
 
 func (city *City) ResearchProduction() int {
+    if city.Outpost { return 0 }
     research := 0
 
     for _, building := range city.Buildings.Values() {
         research += city.BuildingInfo.ResearchProduction(building)
     }
 
-    return research
+    return research * city.economy().Research / 100
 }
 
 /* amount of food needed to feed the citizens
@@ -1079,157 +1002,93 @@ func (city *City) GetCatchmentArea() map[image.Point]maplib.FullTile {
 /* compute amount of available food on tiles in catchment area
  */
 func (city *City) BaseFoodLevel() int {
-    catchment := city.GetCatchmentArea()
-    food := fraction.Zero()
-
-    for _, tile := range catchment {
-        value := tile.FoodBonus()
-        if tile.IsShared {
-            value = value.Divide(fraction.FromInt(2))
-        }
-        food = food.Add(value)
+    // Keep quarter points through shared tiles and Gaia's Blessing.
+    quarters := 0
+    for _, tile := range city.GetCatchmentArea() {
+        value := int(tile.FoodBonus().ToFloat()*4)
+        if tile.IsShared { value /= 2 }
+        quarters += value
     }
-
     if city.HasEnchantment(data.CityEnchantmentGaiasBlessing) {
-        food = food.Add(food.Divide(fraction.FromInt(2)))
+        quarters = quarters * 3 / 2
     }
-
-    if city.HasEnchantment(data.CityEnchantmentFamine) {
-        food = food.Divide(fraction.FromInt(2))
-    }
-
-    for _, tile := range catchment {
-        value := fraction.FromInt(tile.GetBonus().FoodBonus())
-        if tile.IsShared {
-            value = value.Divide(fraction.FromInt(2))
-        }
-        food = food.Add(value)
-    }
-
-    return int(food.ToFloat())
-}
-
-func (city *City) FoodProductionRate() int {
-    base := city.foodProductionRate(city.Farmers)
-
-    // foresters guild doesn't contribute to the food needed to support the town, instead the food is added to the global surplus
-    if city.Buildings.Contains(buildinglib.BuildingForestersGuild) {
-        base += 2
-    }
-
-    if city.HasEnchantment(data.CityEnchantmentFamine) {
-        base /= 2
-    }
-
-    return base
-}
-
-func (city *City) FarmerFoodProduction(farmers int) int {
-    food := 2 * farmers
-
-    if city.Race == data.RaceHalfling {
-        food += farmers
-    }
-
-    if city.HasEnchantment(data.CityEnchantmentGaiasBlessing) {
-        food += int(float32(food) * 0.2)
-    }
-
-    return food
-}
-
-func (city *City) foodProductionRate(farmers int) int {
-    baseRate := float32(city.FarmerFoodProduction(farmers))
-
-    /*
-    if city.Buildings.Contains(buildinglib.BuildingForestersGuild) {
-        baseRate += 2
-    }
-    */
-
-    // FIXME: check if animists guild applies to the base rate or to the bonus
-    if city.Buildings.Contains(buildinglib.BuildingAnimistsGuild) {
-        baseRate += float32(farmers)
-    }
-
-    baseLevel := float32(city.BaseFoodLevel())
-    if baseRate > baseLevel {
-        baseRate = baseLevel + (baseRate - baseLevel) / 2
-    }
-
-    bonus := 0
-
-    if city.Buildings.Contains(buildinglib.BuildingGranary) {
-        bonus += 2
-    }
-
-    if city.Buildings.Contains(buildinglib.BuildingFarmersMarket) {
-        bonus += 3
-    }
-
-    bonus += city.ComputeWildGame()
-
-    return int(baseRate) + bonus
+    return quarters / 4
 }
 
 func (city *City) ComputeWildGame() int {
-    bonus := 0
-
-    catchment := city.GetCatchmentArea()
-
-    for _, tile := range catchment {
-        if !tile.Corrupted() {
-            bonus += tile.GetBonus().FoodBonus()
-        }
+    total := 0
+    for _, tile := range city.GetCatchmentArea() {
+        food := tile.GetBonus().FoodBonus()
+        if tile.IsShared { food /= 2 }
+        total += food
     }
+    return total
+}
 
+func (city *City) flatFood() int {
+    bonus := city.ComputeWildGame()
+    if city.Buildings.Contains(buildinglib.BuildingGranary) { bonus += 2 }
+    if city.Buildings.Contains(buildinglib.BuildingFarmersMarket) { bonus += 3 }
     return bonus
 }
 
+func (city *City) foodCapacity() int {
+    capacity := city.BaseFoodLevel()
+    if city.HasEnchantment(data.CityEnchantmentFamine) { capacity /= 2 }
+    return capacity + city.flatFood()
+}
+
+func (city *City) FarmerFoodProduction(farmers int) int {
+    if city.Race == data.RaceHalfling { return 3 * farmers }
+    return 2 * farmers
+}
+
+func (city *City) crop(farmers, capacity int) int {
+    food := city.FarmerFoodProduction(farmers)
+    if city.Buildings.Contains(buildinglib.BuildingAnimistsGuild) { food = 3 * farmers }
+    if city.Buildings.Contains(buildinglib.BuildingForestersGuild) { food += 2 }
+    if city.HasEnchantment(data.CityEnchantmentFamine) { food /= 2 }
+    if food > capacity { food = capacity + (food-capacity)/2 }
+    return food
+}
+
+func (city *City) FoodProductionRate() int {
+    if city.Outpost { return 0 }
+    return city.economy().Production(city.crop(city.Farmers, city.BaseFoodLevel()) + city.flatFood())
+}
+
 func (city *City) ComputeUpkeep() int {
+    if city.Outpost { return 0 }
     costs := 0
 
     for _, building := range city.Buildings.Values() {
         costs += city.BuildingInfo.UpkeepCost(building)
     }
 
-    return costs
+    return city.economy().Upkeep(costs)
 }
 
 func (city *City) GoldTaxation() int {
-    return int(float32(city.NonRebels()) * float32(city.ReignProvider.GetTaxRate().ToFloat()))
+    tax := int(float64(city.NonRebels()) * city.ReignProvider.GetTaxRate().ToFloat())
+    if city.GetBanner() == data.BannerBrown { tax = city.NonRebels() }
+    if city.Race == data.RaceDwarf { tax *= 2 }
+    return tax
 }
 
 func (city *City) GoldTradeGoods() int {
     if city.ProducingBuilding == buildinglib.BuildingTradeGoods {
-        return int(city.WorkProductionRate() / 2)
+        return city.baseWorkProduction() / 2
     }
 
     return 0
 }
 
 func (city *City) GoldMinerals() int {
-    catchment := city.GetCatchmentArea()
-
-    var extra float32 = 0
-
-    for _, tile := range catchment {
-        value := float32(tile.GetBonus().GoldBonus())
-        if tile.IsShared {
-            value /= 2
-        }
-        extra += value
+    total := 0
+    for _, tile := range city.GetCatchmentArea() {
+        total += city.mineralYield(tile.GetBonus().GoldBonus(), tile.IsShared)
     }
-
-    if city.Race == data.RaceDwarf {
-        extra *= 2
-    }
-
-    if city.Buildings.Contains(buildinglib.BuildingMinersGuild) {
-        extra = float32(extra) * 1.5
-    }
-
-    return int(extra)
+    return total
 }
 
 // return the percent of foreign trade bonus
@@ -1241,7 +1100,7 @@ func (city *City) ComputeForeignTrade() float64 {
 
     for _, other := range connected {
         if other.Race == city.Race {
-            percent += float64(other.Citizens()) * 0.5
+            percent += float64(other.Citizens() / 2)
         } else {
             percent += float64(other.Citizens()) * 1
         }
@@ -1299,21 +1158,23 @@ func (city *City) GoldProsperity() int {
     return 0
 }
 
+func (city *City) GoldIncome() int {
+    if city.Outpost { return 0 }
+
+    // Trade is capped independently. Round the sum of all percentages
+    // once, then add production converted through Trade Goods.
+    percent := 100 + int(city.ComputeTotalBonusPercent())
+    if city.Buildings.Contains(buildinglib.BuildingMarketplace) { percent += 50 }
+    if city.Buildings.Contains(buildinglib.BuildingBank) { percent += 50 }
+    if city.Buildings.Contains(buildinglib.BuildingMerchantsGuild) { percent += 100 }
+    if city.HasEnchantment(data.CityEnchantmentProsperity) { percent += 100 }
+
+    income := (city.GoldTaxation() + city.GoldMinerals()) * percent / 100
+    return city.economy().Production(min(255, income + city.GoldTradeGoods()))
+}
+
 func (city *City) GoldSurplus() int {
-    income := city.GoldTaxation()
-    income += city.GoldTradeGoods()
-    income += city.GoldMinerals()
-    income += city.GoldMarketplace()
-    income += city.GoldBonus(city.ComputeTotalBonusPercent())
-    income += city.GoldBank()
-    income += city.GoldMerchantsGuild()
-    income += city.GoldProsperity()
-
-    upkeepCosts := city.ComputeUpkeep()
-
-    out := income - upkeepCosts
-
-    return out
+    return city.GoldIncome() - city.ComputeUpkeep()
 }
 
 func (city *City) ProductionWorkers() float32 {
@@ -1367,20 +1228,19 @@ func (city *City) ProductionMechaniciansGuild() float32 {
     return city.productionBuildingBonus(buildinglib.BuildingMechaniciansGuild, 0.5)
 }
 
-func (city *City) ProductionTerrain() float32 {
-    catchment := city.GetCatchmentArea()
-    production := float32(0)
-    hasGaiasBlessing := city.HasEnchantment(data.CityEnchantmentGaiasBlessing)
-
-    for _, tile := range catchment {
-        value := float32(tile.ProductionBonus(hasGaiasBlessing)) / 100
-        if tile.IsShared {
-            value /= 2
-        }
-        production += value
+func (city *City) terrainPercent() int {
+    percent := 0
+    gaia := city.HasEnchantment(data.CityEnchantmentGaiasBlessing)
+    for _, tile := range city.GetCatchmentArea() {
+        value := tile.ProductionBonus(gaia)
+        if tile.IsShared { value /= 2 }
+        percent += value
     }
+    return percent
+}
 
-    return production * (city.ProductionWorkers() + city.ProductionFarmers())
+func (city *City) ProductionTerrain() float32 {
+    return float32(city.terrainPercent()) * (city.ProductionWorkers() + city.ProductionFarmers()) / 100
 }
 
 func (city *City) ProductionInspirations() float32 {
@@ -1392,19 +1252,26 @@ func (city *City) ProductionInspirations() float32 {
 }
 
 func (city *City) WorkProductionRate() float32 {
-    result := city.ProductionWorkers() +
-              city.ProductionFarmers() +
-              city.ProductionMinersGuild() +
-              city.ProductionMechaniciansGuild() +
-              city.ProductionTerrain() +
-              city.ProductionSawmill() +
-              city.ProductionForestersGuild() +
-              city.ProductionInspirations()
+    return float32(city.economy().Production(city.baseWorkProduction()))
+}
 
+func (city *City) ProductionBeforeCurse() int {
+    if city.Outpost { return 0 }
+    base := int(city.ProductionWorkers() + city.ProductionFarmers())
+    percent := 100 + city.terrainPercent()
+    if city.Buildings.Contains(buildinglib.BuildingSawmill) { percent += 25 }
+    if city.Buildings.Contains(buildinglib.BuildingForestersGuild) { percent += 25 }
+    if city.Buildings.Contains(buildinglib.BuildingMinersGuild) { percent += 50 }
+    if city.Buildings.Contains(buildinglib.BuildingMechaniciansGuild) { percent += 50 }
+    if city.HasEnchantment(data.CityEnchantmentInspirations) { percent += 100 }
+    return base * percent / 100
+}
+
+func (city *City) baseWorkProduction() int {
+    result := city.ProductionBeforeCurse()
     if city.HasEnchantment(data.CityEnchantmentCursedLands) {
-        result /= 2
+        result = (result + 1) / 2
     }
-
     return result
 }
 
@@ -1414,84 +1281,16 @@ func (city *City) UnitProductionCost(unit *units.Unit) int {
         return unit.ProductionCost
     }
 
-    catchment := city.GetCatchmentArea()
-    reduction := float32(0)
-
-    for _, tile := range catchment {
-        reduction += float32(tile.GetBonus().UnitReductionBonus()) / 100
+    reduction := 0
+    miners := city.Buildings.Contains(buildinglib.BuildingMinersGuild)
+    for _, tile := range city.GetCatchmentArea() {
+        value := tile.GetBonus().UnitReductionBonus()
+        if city.Race == data.RaceDwarf { value *= 2 }
+        if miners { value *= 2 }
+        if tile.IsShared { value /= 2 }
+        reduction += value
     }
-
-    if city.Race == data.RaceDwarf {
-        reduction *= 2
-    }
-
-    if city.Buildings.Contains(buildinglib.BuildingMinersGuild) {
-        reduction *= 2
-    }
-
-    reduction = min(reduction, 0.5)
-
-    return unit.ProductionCost - int(float32(unit.ProductionCost) * reduction)
-}
-
-func (city *City) GrowOutpost() CityEvent {
-
-    growRaceBonus := float64(0.0)
-    growTerrainChance := 0.0
-    growSpellChance := 0.0
-
-    switch city.Race {
-        case data.RaceBarbarian: growRaceBonus = 15
-        case data.RaceGnoll: growRaceBonus = 5
-        case data.RaceHalfling: growRaceBonus = 15
-        case data.RaceHighElf: growRaceBonus = 5
-        case data.RaceHighMen: growRaceBonus = 10
-        case data.RaceKlackon: growRaceBonus = 5
-        case data.RaceLizard: growRaceBonus = 10
-        case data.RaceNomad: growRaceBonus = 10
-        case data.RaceOrc: growRaceBonus = 10
-        case data.RaceBeastmen: growRaceBonus = 5
-        case data.RaceDarkElf: growRaceBonus = 2
-        case data.RaceDraconian: growRaceBonus = 5
-        case data.RaceDwarf: growRaceBonus = 7
-        case data.RaceTroll: growRaceBonus = 3
-    }
-
-    // FIXME: take terrain into account
-    // FIXME: take global enchantments into account for growth
-
-    growChance := 0.01 * float64(city.MaximumCitySize()) + growRaceBonus / 100.0 + growTerrainChance + growSpellChance
-
-    if city.HasEnchantment(data.CityEnchantmentStreamOfLife) {
-        growChance += 0.1
-    }
-
-    shrinkSpellChance := 0.0
-
-    // FIXME: take global enchantments into account for shrinkage
-
-    shrinkChance := 0.05 + shrinkSpellChance
-
-    for range 3 {
-        if rand.Float64() < growChance {
-            city.Population += 100
-        }
-    }
-
-    for range 2 {
-        if rand.Float64() < shrinkChance {
-            city.Population -= 100
-        }
-    }
-
-    if city.Population < 100 {
-        return &CityEventOutpostDestroyed{}
-    } else if city.Population >= 1000 {
-        city.Outpost = false
-        return &CityEventOutpostHamlet{}
-    }
-
-    return nil
+    return unit.ProductionCost * max(50, 100-reduction) / 100
 }
 
 // StartingExperience is shared by the actual production event and its preview.
@@ -1567,8 +1366,28 @@ func (city *City) CanTarget(spell spellbook.Spell) bool {
     return !city.IsProtectedAgainst(spell.Magic)
 }
 
-// do all the stuff needed per turn
-// increase population, add production, add food/money, etc
+// Gaia heals the entire five-by-five square, including its four corners.
+func (city *City) restoreLand(world *maplib.Map, roll func(int) int) {
+    for dx := -2; dx <= 2; dx++ {
+        x := world.WrapX(city.X + dx)
+        for y := max(0, city.Y-2); y <= min(world.Height()-1, city.Y+2); y++ {
+            tile := world.GetTile(x, y)
+            kind := tile.Tile.TerrainType()
+            if kind == terrain.Desert && roll(100) < 10 {
+                world.Map.SetTerrainAt(x, y, terrain.Grass, world.Data, world.Plane)
+            }
+            if kind == terrain.Volcano && roll(100) < 10 {
+                // Healing creates hills without the mineral roll of a natural eruption.
+                delete(world.ExtraMap[image.Pt(x, y)], maplib.ExtraKindVolcano)
+                world.Map.SetTerrainAt(x, y, terrain.Hill, world.Data, world.Plane)
+            }
+            if world.HasCorruption(x, y) && roll(100) < 20 {
+                world.RemoveCorruption(x, y)
+            }
+        }
+    }
+}
+
 func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
     // FIXME: heal all units if StreamOfLife active
     var cityEvents []CityEvent
@@ -1582,7 +1401,7 @@ func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
         city.SoldBuilding = false
 
         oldPopulation := city.Population
-        city.Population += city.PopulationGrowthRate()
+        city.advancePopulation()
 
         if city.HasEnchantment(data.CityEnchantmentPestilence) {
             if city.Citizens() >= 11 || city.Citizens() > (rand.IntN(10) + 1) {
@@ -1598,13 +1417,17 @@ func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
         }
 
         if math.Abs(float64(city.Population/1000 - oldPopulation/1000)) > 0 {
-            cityEvents = append(cityEvents, &CityEventPopulationGrowth{Size: (city.Population - oldPopulation)/1000, Grow: city.Population > oldPopulation})
+            cityEvents = append(cityEvents, &CityEventPopulationGrowth{Size: city.Citizens() - oldPopulation/1000, Grow: city.Population > oldPopulation})
         }
 
         buildingCost := city.BuildingInfo.ProductionCost(city.ProducingBuilding)
 
         if buildingCost != 0 || !city.ProducingUnit.Equals(units.UnitNone) {
-            city.Production += city.WorkProductionRate()
+            work := city.WorkProductionRate()
+            if buildingCost != 0 && city.GetBanner() == data.BannerBrown {
+                work = float32(int(work) / 2)
+            }
+            city.Production += work
 
             if buildingCost != 0 {
                 if city.Production >= float32(buildingCost) {
@@ -1614,6 +1437,12 @@ func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
                     city.Production = 0
                     city.ProducingBuilding = buildinglib.BuildingHousing
                 }
+            } else if city.ProducingUnit.IsSettlers() && !city.CanRecruitSettlers() {
+                // Population can change after the order was placed. Keep
+                // accumulated production and return to housing.
+                city.ProducingBuilding = buildinglib.BuildingHousing
+                city.ProducingUnit = units.UnitNone
+                cityEvents = append(cityEvents, &CityEventSettlersBlocked{})
             } else if !city.ProducingUnit.Equals(units.UnitNone) && city.Production >= float32(city.UnitProductionCost(&city.ProducingUnit)) {
                 cityEvents = append(cityEvents, &CityEventNewUnit{Unit: city.ProducingUnit, WeaponBonus: city.GetWeaponBonus(), Experience: city.StartingExperience()})
                 city.Production = 0
@@ -1624,46 +1453,13 @@ func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
             }
         }
 
-        if city.Population > city.MaximumCitySize() * 1000 {
-            city.Population = city.MaximumCitySize() * 1000
-        }
-
         if city.Population < 1000 {
             cityEvents = append(cityEvents, &CityEventCityAbandoned{})
         }
     }
 
     if city.HasEnchantment(data.CityEnchantmentGaiasBlessing) {
-
-        for dx := -2; dx <= 2; dx++ {
-            for dy := -2; dy <= 2; dy++ {
-                mx := mapObject.WrapX(city.X + dx)
-                my := city.Y + dy
-
-                if mx < 0 || mx >= mapObject.Width() || my < 0 || my >= mapObject.Height() {
-                    continue
-                }
-
-                tile := mapObject.GetTile(mx, my)
-                terrainType := tile.Tile.TerrainType()
-
-                // 10% chance to convert volcanos to hills
-                if mapObject.HasVolcano(mx, my) && rand.IntN(100) < 10 {
-                    mapObject.RemoveVolcano(mx, my)
-                    mapObject.Map.SetTerrainAt(mx, my, terrain.Hill, mapObject.Data, mapObject.Plane)
-                }
-
-                // 10% chance to convert desert to grassland
-                if terrainType == terrain.Desert && rand.IntN(100) < 10 {
-                    mapObject.Map.SetTerrainAt(mx, mx, terrain.Grass, mapObject.Data, mapObject.Plane)
-                }
-
-                // 20% chance to remove corruption
-                if mapObject.HasCorruption(mx, my) && rand.IntN(100) < 20 {
-                    mapObject.RemoveCorruption(mx, my)
-                }
-            }
-        }
+        city.restoreLand(mapObject, rand.IntN)
     }
 
     if city.HasEnchantment(data.CityEnchantmentConsecration) {

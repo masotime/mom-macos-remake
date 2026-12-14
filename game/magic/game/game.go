@@ -7208,6 +7208,107 @@ func handleStasis(stack *playerlib.UnitStack) {
     }
 }
 
+func (game *Game) advanceCities(player *playerlib.Player) {
+    var removeCities []*citylib.City
+
+    for _, city := range player.Cities {
+        cityEvents := city.DoNextTurn(game.GetMap(city.Plane))
+        for _, event := range cityEvents {
+            switch event.(type) {
+            case *citylib.CityEventPopulationGrowth:
+                if player.IsHuman() {
+                    growthEvent := event.(*citylib.CityEventPopulationGrowth)
+
+                    verb := "grown"
+                    if !growthEvent.Grow {
+                        verb = "shrunk"
+                    }
+
+                    scrollEvent := GameEventScroll{
+                        Title: "CITY GROWTH",
+                        Text: fmt.Sprintf("%v has %v to a population of %v.", city.Name, verb, cityview.PopulationText(city.Population)),
+                    }
+
+                    select {
+                        case game.Events<- &scrollEvent:
+                        default:
+                    }
+                }
+            case *citylib.CityEventSettlersBlocked:
+                if player.IsHuman() {
+                    select {
+                        case game.Events<- &GameEventNotice{Message: fmt.Sprintf("%v needs 2,000 people to train Settlers. Production has switched to Housing.", city.Name)}:
+                        default:
+                    }
+                }
+            case *citylib.CityEventCityAbandoned:
+                removeCities = append(removeCities, city)
+                if player.IsHuman() {
+                    select {
+                        case game.Events<- &GameEventNotice{Message: fmt.Sprintf("The city of %v has been abandoned.", city.Name)}:
+                        default:
+                    }
+                }
+            case *citylib.CityEventNewBuilding:
+                newBuilding := event.(*citylib.CityEventNewBuilding)
+                if newBuilding.Building == buildinglib.BuildingOracle {
+                    player.ExploreFogSquare(city.X, city.Y, 6, city.Plane)
+                }
+
+                if player.IsHuman() {
+                    select {
+                        case game.Events<- &GameEventNewBuilding{City: city, Building: newBuilding.Building, Player: player}:
+                        default:
+                    }
+                } else {
+                    log.Printf("Year=%v AI %v(%v) city %v created %v", game.Model.TurnNumber, player.Wizard.Name, player.GetBanner(), city.Name, game.Model.BuildingInfo.Name(newBuilding.Building))
+                }
+            case *citylib.CityEventOutpostDestroyed:
+                removeCities = append(removeCities, city)
+                if player.IsHuman() {
+                    select {
+                        case game.Events<- &GameEventNotice{Message: fmt.Sprintf("The outpost of %v has been deserted.", city.Name)}:
+                        default:
+                    }
+                }
+            case *citylib.CityEventOutpostHamlet:
+                if player.IsHuman() {
+                    select {
+                        case game.Events<- &GameEventNotice{Message: fmt.Sprintf("The outpost of %v has grown into a hamlet.", city.Name)}:
+                        default:
+                    }
+                }
+            case *citylib.CityEventNewUnit:
+                newUnit := event.(*citylib.CityEventNewUnit)
+                overworldUnit := units.MakeOverworldUnitFromUnit(newUnit.Unit, city.X, city.Y, city.Plane, city.GetBanner(), player.MakeExperienceInfo(), player.MakeUnitEnchantmentProvider())
+                // only normal units get weapon bonuses
+                if overworldUnit.GetRace() != data.RaceFantastic {
+                    overworldUnit.SetWeaponBonus(newUnit.WeaponBonus)
+                }
+
+                // automatically apply chaos channels to new normal units
+                // checking the race is probably redundant because a new unit built by the city will never be a hero nor fantastic
+                if overworldUnit.GetRace() != data.RaceHero && overworldUnit.GetRace() != data.RaceFantastic && player.HasEnchantment(data.EnchantmentDoomMastery) {
+                    game.applyChaosChannels(overworldUnit)
+                }
+
+                overworldUnit.AddExperience(newUnit.Experience)
+                player.CreateUnit(overworldUnit)
+                game.ResolveStackAt(city.X, city.Y, city.Plane)
+
+                if player.AIBehavior != nil {
+                    player.AIBehavior.ProducedUnit(city, player)
+                    log.Printf("Year=%v AI %v(%v) city %v created unit %v", game.Model.TurnNumber, player.Wizard.Name, player.GetBanner(), city.Name, overworldUnit.GetName())
+                }
+            }
+        }
+    }
+
+    for _, city := range removeCities {
+        player.RemoveCity(city)
+    }
+}
+
 func (game *Game) StartPlayerTurn(player *playerlib.Player) {
     if player.IsHuman() {
         game.Model.ScrollEvents = nil
@@ -7292,94 +7393,8 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
         player.CastingSkillPower += player.CastingSkillPerTurn(power)
     }
 
-    var removeCities []*citylib.City
-
     if !timeStop {
-        for _, city := range player.Cities {
-            cityEvents := city.DoNextTurn(game.GetMap(city.Plane))
-            for _, event := range cityEvents {
-                switch event.(type) {
-                case *citylib.CityEventPopulationGrowth:
-                    if player.IsHuman() {
-                        growthEvent := event.(*citylib.CityEventPopulationGrowth)
-
-                        verb := "grown"
-                        if !growthEvent.Grow {
-                            verb = "shrunk"
-                        }
-
-                        scrollEvent := GameEventScroll{
-                            Title: "CITY GROWTH",
-                            Text: fmt.Sprintf("%v has %v to a population of %v.", city.Name, verb, cityview.PopulationText(city.Population)),
-                        }
-
-                        select {
-                            case game.Events<- &scrollEvent:
-                            default:
-                        }
-                    }
-                case *citylib.CityEventCityAbandoned:
-                    removeCities = append(removeCities, city)
-                    if player.IsHuman() {
-                        select {
-                            case game.Events<- &GameEventNotice{Message: fmt.Sprintf("The city of %v has been abandoned.", city.Name)}:
-                            default:
-                        }
-                    }
-                case *citylib.CityEventNewBuilding:
-                    newBuilding := event.(*citylib.CityEventNewBuilding)
-                    if newBuilding.Building == buildinglib.BuildingOracle {
-                        player.ExploreFogSquare(city.X, city.Y, 6, city.Plane)
-                    }
-
-                    if player.IsHuman() {
-                        select {
-                            case game.Events<- &GameEventNewBuilding{City: city, Building: newBuilding.Building, Player: player}:
-                            default:
-                        }
-                    } else {
-                        log.Printf("Year=%v AI %v(%v) city %v created %v", game.Model.TurnNumber, player.Wizard.Name, player.GetBanner(), city.Name, game.Model.BuildingInfo.Name(newBuilding.Building))
-                    }
-                case *citylib.CityEventOutpostDestroyed:
-                    removeCities = append(removeCities, city)
-                    if player.IsHuman() {
-                        select {
-                            case game.Events<- &GameEventNotice{Message: fmt.Sprintf("The outpost of %v has been deserted.", city.Name)}:
-                            default:
-                        }
-                    }
-                case *citylib.CityEventOutpostHamlet:
-                    if player.IsHuman() {
-                        select {
-                            case game.Events<- &GameEventNotice{Message: fmt.Sprintf("The outpost of %v has grown into a hamlet.", city.Name)}:
-                            default:
-                        }
-                    }
-                case *citylib.CityEventNewUnit:
-                    newUnit := event.(*citylib.CityEventNewUnit)
-                    overworldUnit := units.MakeOverworldUnitFromUnit(newUnit.Unit, city.X, city.Y, city.Plane, city.GetBanner(), player.MakeExperienceInfo(), player.MakeUnitEnchantmentProvider())
-                    // only normal units get weapon bonuses
-                    if overworldUnit.GetRace() != data.RaceFantastic {
-                        overworldUnit.SetWeaponBonus(newUnit.WeaponBonus)
-                    }
-
-                    // automatically apply chaos channels to new normal units
-                    // checking the race is probably redundant because a new unit built by the city will never be a hero nor fantastic
-                    if overworldUnit.GetRace() != data.RaceHero && overworldUnit.GetRace() != data.RaceFantastic && player.HasEnchantment(data.EnchantmentDoomMastery) {
-                        game.applyChaosChannels(overworldUnit)
-                    }
-
-                    overworldUnit.AddExperience(newUnit.Experience)
-                    player.CreateUnit(overworldUnit)
-                    game.ResolveStackAt(city.X, city.Y, city.Plane)
-
-                    if player.AIBehavior != nil {
-                        player.AIBehavior.ProducedUnit(city, player)
-                        log.Printf("Year=%v AI %v(%v) city %v created unit %v", game.Model.TurnNumber, player.Wizard.Name, player.GetBanner(), city.Name, overworldUnit.GetName())
-                    }
-                }
-            }
-        }
+        game.advanceCities(player)
     }
 
     if player.AdvanceCasting() {
@@ -7446,10 +7461,6 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
         stack.NaturalHeal(rate)
         stack.ResetMoves()
         stack.EnableMovers()
-    }
-
-    for _, city := range removeCities {
-        player.RemoveCity(city)
     }
 
     if !timeStop && !player.Defeated && !player.Banished && player.FindFortressCity() != nil {
@@ -7858,6 +7869,9 @@ func (game *Game) DoNextTurn(){
         if player.Wizard.Banner != data.BannerBrown {
             game.StartPlayerTurn(player)
         } else {
+            if game.Model.TurnNumber > 0 && !game.Model.HasEnchantment(data.EnchantmentTimeStop) {
+                game.advanceCities(player)
+            }
             // neutral enemies should reset their moves each turn
             for _, stack := range player.Stacks {
                 handleStasis(stack)

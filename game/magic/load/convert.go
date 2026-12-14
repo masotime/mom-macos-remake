@@ -554,6 +554,10 @@ func (saveGame *SaveGame) convertCities(player *playerlib.Player, playerIndex in
             BuildingInfo: game.Model.BuildingInfo,
         }
 
+        if city.Outpost {
+            // Population10 represents houses until an outpost becomes a hamlet.
+            city.Population = 100 * int(cityData.Population10)
+        }
         city.UpdateUnrest()
         cities = append(cities, &city)
     }

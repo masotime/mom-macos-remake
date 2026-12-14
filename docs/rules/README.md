@@ -46,3 +46,7 @@ See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismat
 [Encounter generation, combat rewards and save compatibility](encounters.md).
 
 [World dimensions, land, resources, towers, starting towns and raiders](world.md).
+
+## Economy
+
+[Growth, outposts, construction, trade, food, gold and difficulty](economy.md).

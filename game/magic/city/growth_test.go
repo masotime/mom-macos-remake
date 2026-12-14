@@ -1,0 +1,226 @@
+package city
+
+import (
+	"image"
+	"os"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/fraction"
+	"github.com/kazzmir/master-of-magic/lib/lbx"
+)
+
+type townRuler struct {
+	NoReign
+	rules data.EconomicModifiers
+}
+
+func (r *townRuler) Economy() data.EconomicModifiers { return r.rules }
+
+func economyTown() (*City, *townRuler, map[image.Point]maplib.FullTile) {
+	tiles := make(map[image.Point]maplib.FullTile)
+	for i := range 8 {
+		tiles[image.Pt(i, 0)] = maplib.FullTile{Tile: terrain.TileGrasslands1}
+	}
+	r := &townRuler{NoReign: NoReign{TaxRate: fraction.FromInt(1)}, rules: data.DifficultyAverage.Economy(true, false)}
+	c := MakeCity("Test", 5, 5, data.RaceHighMen, make(building.BuildingInfos, 40), &Catchment{Map: tiles}, &NoCities{}, r)
+	c.Population, c.Workers, c.Farmers = 4000, 2, 2
+	c.ProducingBuilding = building.BuildingNone
+	return c, r, tiles
+}
+
+func deposit(b data.BonusType, shared bool) maplib.FullTile {
+	return maplib.FullTile{Tile: terrain.TileMountain1, IsShared: shared, Extras: map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindBonus: &maplib.ExtraBonus{Bonus: b}}}
+}
+
+func TestSettlementEconomy(t *testing.T) {
+	c, r, tiles := economyTown()
+	c.Population = 5000
+	c.AddBuilding(building.BuildingMarketplace)
+	c.AddBuilding(building.BuildingBank)
+	if c.GoldIncome() != 10 {
+		t.Fatal("two half bonuses should sum before rounding", c.GoldIncome())
+	}
+	c.Race = data.RaceDwarf
+	r.TaxRate = fraction.Make(3, 2)
+	if c.GoldTaxation() != 14 {
+		t.Fatal("double after truncation", c.GoldTaxation())
+	}
+	tiles[image.Pt(0, 1)] = deposit(data.BonusGoldOre, true)
+	tiles[image.Pt(1, 1)] = deposit(data.BonusGem, false)
+	c.AddBuilding(building.BuildingMinersGuild)
+	if c.GoldMinerals() != 19 {
+		t.Fatal(c.GoldMinerals())
+	}
+	c.Race = data.RaceHighMen
+	if c.GoldMinerals() != 9 {
+		t.Fatal(c.GoldMinerals())
+	}
+	c.Race = data.RaceDwarf
+	c.Population = 25000
+	r.TaxRate = fraction.FromInt(3)
+	if c.GoldIncome() != 255 {
+		t.Fatal(c.GoldIncome())
+	}
+	c.Outpost = true
+	c.Population = 300
+	if c.GoldIncome() != 0 || c.WorkProductionRate() != 0 || c.FoodProductionRate() != 0 || c.ComputePower() != 0 || c.ResearchProduction() != 0 || c.ComputeUpkeep() != 0 {
+		t.Fatal("outpost producing resources")
+	}
+}
+
+func TestTownCostAndProduction(t *testing.T) {
+	c, _, tiles := economyTown()
+	tiles[image.Pt(0, 1)] = deposit(data.BonusIronOre, true)
+	u := units.Unit{ProductionCost: 45, ProductionCostReduction: true}
+	if got := c.UnitProductionCost(&u); got != 44 {
+		t.Fatal(got)
+	}
+	c.AddBuilding(building.BuildingMinersGuild)
+	if got := c.UnitProductionCost(&u); got != 42 {
+		t.Fatal(got)
+	}
+	c.Race = data.RaceDwarf
+	tiles[image.Pt(1, 1)] = deposit(data.BonusCoal, false)
+	if got := c.UnitProductionCost(&u); got != 22 {
+		t.Fatal(got)
+	}
+	u.ProductionCostReduction = false
+	if c.UnitProductionCost(&u) != 45 {
+		t.Fatal("ineligible purchase reduced")
+	}
+	c, _, tiles = economyTown()
+	c.Workers = 4
+	tiles[image.Pt(0, 0)] = maplib.FullTile{Tile: terrain.TileNatureForest}
+	tiles[image.Pt(1, 0)] = maplib.FullTile{Tile: terrain.TileForest1}
+	c.AddEnchantment(data.CityEnchantmentGaiasBlessing, data.BannerBlue)
+	c.AddEnchantment(data.CityEnchantmentCursedLands, data.BannerRed)
+	if c.ProductionBeforeCurse() != 10 || c.WorkProductionRate() != 5 {
+		t.Fatal(c.ProductionBeforeCurse(), c.WorkProductionRate())
+	}
+}
+
+func TestTownGrowthAndDifficulty(t *testing.T) {
+	c, r, _ := economyTown()
+	if c.BaseFoodLevel() != 12 || c.PopulationGrowthRate() != 40 {
+		t.Fatal(c.BaseFoodLevel(), c.PopulationGrowthRate())
+	}
+	c.Race = data.RaceBeastmen
+	if c.PopulationGrowthRate() != 40 {
+		t.Fatal("beastmen", c.PopulationGrowthRate())
+	}
+	c.Race = data.RaceDarkElf
+	if c.PopulationGrowthRate() != 20 {
+		t.Fatal("dark elves", c.PopulationGrowthRate())
+	}
+	c.Race = data.RaceHighMen
+	r.rules = data.DifficultyAverage.Economy(false, false)
+	if c.PopulationGrowthRate() != 60 || c.FoodProductionRate() != 6 || c.WorkProductionRate() != 7 || c.GoldIncome() != 6 || r.rules.Upkeep(7) != 5 {
+		t.Fatal(c.PopulationGrowthRate(), c.FoodProductionRate(), c.WorkProductionRate(), c.GoldIncome(), r.rules)
+	}
+	r.rules = data.DifficultyAverage.Economy(false, true)
+	if c.PopulationGrowthRate() != 20 {
+		t.Fatal(c.PopulationGrowthRate())
+	}
+	c.Population, c.Farmers = 6000, 3
+	if c.PopulationGrowthRate() != 0 {
+		t.Fatal("neutral growth above difficulty cap")
+	}
+	r.rules = data.DifficultyAverage.Economy(true, false)
+	c.Population, c.Farmers = 4990, 2
+	c.advancePopulation()
+	if c.Population != 5000 {
+		t.Fatal("excess growth carried", c.Population)
+	}
+	c.Farmers = 0
+	if c.PopulationGrowthRate() != -250 {
+		t.Fatal(c.PopulationGrowthRate())
+	}
+	c.Population = 1000
+	c.advancePopulation()
+	if c.Population != 1050 {
+		t.Fatal("last citizen starved", c.Population)
+	}
+	c.AddBuilding(building.BuildingFortress)
+	c.ProducingUnit = units.HighMenSettlers
+	c.Production = 300
+	c.DoNextTurn(nil)
+	if c.CanRecruitSettlers() || c.Population < 1000 || c.ProducingBuilding != building.BuildingHousing {
+		t.Fatal("last settler abandoned capital")
+	}
+}
+
+func TestCropAndOutpost(t *testing.T) {
+	c, _, tiles := economyTown()
+	c.Race = data.RaceHalfling
+	c.AddBuilding(building.BuildingAnimistsGuild)
+	c.AddBuilding(building.BuildingForestersGuild)
+	c.AddBuilding(building.BuildingGranary)
+	c.AddBuilding(building.BuildingFarmersMarket)
+	tiles[image.Pt(0, 1)] = deposit(data.BonusWildGame, true)
+	c.AddEnchantment(data.CityEnchantmentFamine, data.BannerRed)
+	// (3*2 + 2)/2 + 2 + 3 + 1
+	if c.FoodProductionRate() != 10 || c.MaximumCitySize() != 12 {
+		t.Fatal(c.FoodProductionRate(), c.MaximumCitySize())
+	}
+	c.Population, c.Outpost = 800, true
+	if growth, loss := c.outpostChances(); growth != 40 || loss != 15 {
+		t.Fatal(growth, loss)
+	}
+	rolls := []int{39, 2, 15}
+	next := func(n int) int {
+		v := rolls[0]
+		rolls = rolls[1:]
+		if v >= n {
+			t.Fatalf("roll %d/%d", v, n)
+		}
+		return v
+	}
+	if _, ok := c.growOutpost(next).(*CityEventOutpostHamlet); !ok || c.Outpost || c.Population != 1110 {
+		t.Fatal(c.Population)
+	}
+	c.Population, c.Outpost = 100, true
+	rolls = []int{40, 14, 1}
+	if _, ok := c.growOutpost(next).(*CityEventOutpostDestroyed); !ok || c.Population != 0 {
+		t.Fatal(c.Population)
+	}
+}
+
+func TestGaiaRestoresCorrectLatitude(t *testing.T) {
+	path := os.Getenv("MOM_DATA")
+	if path == "" {
+		t.Skip("set MOM_DATA to test terrain transitions")
+	}
+	file, err := lbx.CacheFromPath(path).GetLbxFile("terrain.lbx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	td, err := terrain.ReadTerrainData(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &maplib.Map{Map: terrain.MakeMap(40, 60), Data: td, Plane: data.PlaneArcanus, ExtraMap: make(map[image.Point]map[maplib.ExtraKind]maplib.ExtraTile)}
+	for _, x := range w.Map.Terrain {
+		for y := range x {
+			x[y] = terrain.TileAllDesert1.Index(w.Plane)
+		}
+	}
+	c := &City{X: 0, Y: 4}
+	c.restoreLand(w, func(n int) int { return 0 })
+	for x := range w.Width() {
+		for y := range w.Height() {
+			want := terrain.Desert
+			if (x <= 2 || x >= 58) && y >= 2 && y <= 6 {
+				want = terrain.Grass
+			}
+			actual := w.GetTile(x, y).Tile.TerrainType()
+			if actual != want {
+				t.Fatalf("(%d,%d) %v, expected %v", x, y, actual, want)
+			}
+		}
+	}
+}

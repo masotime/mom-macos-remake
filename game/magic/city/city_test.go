@@ -253,8 +253,8 @@ func TestForeignTrade(test *testing.T){
     connected.Cities = []*City{city1, city2}
 
     city1Trade := city1.ComputeForeignTrade()
-    if !closeFloat(city1Trade, 7 * 0.5) {
-        test.Errorf("City1 foreign trade expected %v but was %v", 7 * 0.5, city1Trade)
+    if !closeFloat(city1Trade, float64(7 / 2)) {
+        test.Errorf("City1 foreign trade expected %v but was %v", float64(7 / 2), city1Trade)
     }
 
     // different race
@@ -267,7 +267,7 @@ func TestForeignTrade(test *testing.T){
     connected.Cities = []*City{city1, city2, city3}
 
     city1Trade = city1.ComputeForeignTrade()
-    expected := 7 * 0.5 + 5 * 1
+    expected := float64(7 / 2 + 5)
     if !closeFloat(city1Trade, expected) {
         test.Errorf("City1 foreign trade expected %v but was %v", expected, city1Trade)
     }
@@ -428,18 +428,18 @@ func TestEnchantments(test *testing.T){
     // Gaias Blessing
     city.AddEnchantment(data.CityEnchantmentGaiasBlessing, banner)
 
-    if city.FoodProductionRate() != 12 {
-        // 5 * 2 farmer + 0.2 * 10
+    if city.FoodProductionRate() != 10 {
+        // Gaia raises the land limit, not the amount harvested per farmer.
         test.Errorf("City FoodProductionRate is not correct: %v", city.FoodProductionRate())
     }
 
-    if int(city.WorkProductionRate()) != int(math.Floor(15.75)) {
-        // (2 x (3 x 2 worker + 5 x 0.5 farmer) + 13.5 terrain) / 2 = 12.375
+    if int(city.WorkProductionRate()) != 16 {
+        // 9 base at 350% gives 31, halved and rounded up by Cursed Lands.
         test.Errorf("City WorkProductionRate is not correct: %v", city.WorkProductionRate())
     }
 
-    if city.GoldSurplus() != 23 {
-        // 2 x 8 taxation + 15.75/2 trade goods
+    if city.GoldSurplus() != 24 {
+        // 2 x 8 taxation + 16/2 trade goods
         test.Errorf("City GoldSurplus is not correct: %v", city.GoldSurplus())
     }
 
@@ -448,8 +448,8 @@ func TestEnchantments(test *testing.T){
         test.Errorf("City ComputeUnrest is not correct: %v", city.ComputeUnrest())
     }
 
-    if city.PopulationGrowthRate() != 80 {
-        // 10 * (18 - 10 + 1) / 2 max city size and population + (2.5 * 18) rounded to 10s gaias blessing
+    if city.PopulationGrowthRate() != 40 {
+        // Four tens from (18 - 10 + 1) / 2.
         test.Errorf("City PopulationGrowthRate is not correct: %v", city.PopulationGrowthRate())
     }
 
@@ -461,18 +461,18 @@ func TestEnchantments(test *testing.T){
     // Dark Rituals
     city.AddEnchantment(data.CityEnchantmentDarkRituals, banner)
 
-    if city.FoodProductionRate() != 12 {
-        // 5 * 2 farmer + 0.2 * 10
+    if city.FoodProductionRate() != 10 {
+        // Gaia raises the land limit, not the amount harvested per farmer.
         test.Errorf("City FoodProductionRate is not correct: %v", city.FoodProductionRate())
     }
 
-    if int(city.WorkProductionRate()) != int(math.Floor(15.75)) {
-        // (2 x (3 x 2 worker + 5 x 0.5 farmer) + 13.5 terrain) / 2 = 12.375
+    if int(city.WorkProductionRate()) != 16 {
+        // 9 base at 350% gives 31, halved and rounded up by Cursed Lands.
         test.Errorf("City WorkProductionRate is not correct: %v", city.WorkProductionRate())
     }
 
-    if city.GoldSurplus() != 23 {
-        // 2 x 8 taxation + 15.75/2 trade goods
+    if city.GoldSurplus() != 24 {
+        // 2 x 8 taxation + 16/2 trade goods
         test.Errorf("City GoldSurplus is not correct: %v", city.GoldSurplus())
     }
 
@@ -481,8 +481,8 @@ func TestEnchantments(test *testing.T){
         test.Errorf("City ComputeUnrest is not correct: %v", city.ComputeUnrest())
     }
 
-    if city.PopulationGrowthRate() != 60 {
-        // (10 * (18 - 10 + 1) / 2 max city size and population + (2.5 * 18) rounded to 10s gaias blessing) * 0.75 dark rituals
+    if city.PopulationGrowthRate() != 30 {
+        // Dark Rituals reduces four tens by a quarter.
         test.Errorf("City PopulationGrowthRate is not correct: %v", city.PopulationGrowthRate())
     }
 
@@ -493,18 +493,18 @@ func TestEnchantments(test *testing.T){
 
     // Stream of Life
     city.AddEnchantment(data.CityEnchantmentStreamOfLife, banner)
-    if city.FoodProductionRate() != 12 {
-        // 5 * 2 farmer + 0.2 * 10
+    if city.FoodProductionRate() != 10 {
+        // Gaia raises the land limit, not the amount harvested per farmer.
         test.Errorf("City FoodProductionRate is not correct: %v", city.FoodProductionRate())
     }
 
-    if int(city.WorkProductionRate()) != int(math.Floor(15.75)) {
-        // (2 x (3 x 2 worker + 5 x 0.5 farmer) + 13.5 terrain) / 2 = 12.375
+    if int(city.WorkProductionRate()) != 16 {
+        // 9 base at 350% gives 31, halved and rounded up by Cursed Lands.
         test.Errorf("City WorkProductionRate is not correct: %v", city.WorkProductionRate())
     }
 
-    if city.GoldSurplus() != 23 {
-        // 2 x 8 taxation + 15.75/2 trade goods
+    if city.GoldSurplus() != 24 {
+        // 2 x 8 taxation + 16/2 trade goods
         test.Errorf("City GoldSurplus is not correct: %v", city.GoldSurplus())
     }
 
@@ -513,8 +513,8 @@ func TestEnchantments(test *testing.T){
         test.Errorf("City ComputeUnrest is not correct: %v", city.ComputeUnrest())
     }
 
-    if city.PopulationGrowthRate() != 120 {
-        // ((10 * (18 - 10 + 1) / 2 max city size and population + (2.5 * 18) rounded to 10s gaias blessing) * 2 stream of life) * 0.75 dark rituals
+    if city.PopulationGrowthRate() != 60 {
+        // Stream of Life doubles base growth before Dark Rituals.
         test.Errorf("City PopulationGrowthRate is not correct: %v", city.PopulationGrowthRate())
     }
 
@@ -533,13 +533,13 @@ func TestEnchantments(test *testing.T){
         test.Errorf("City FoodProductionRate is not correct: %v", city.FoodProductionRate())
     }
 
-    if int(city.WorkProductionRate()) != int(math.Floor(15.75)) {
-        // (2 x (3 x 2 worker + 5 x 0.5 farmer) + 13.5 terrain) / 2 = 12.375
+    if int(city.WorkProductionRate()) != 16 {
+        // 9 base at 350% gives 31, halved and rounded up by Cursed Lands.
         test.Errorf("City WorkProductionRate is not correct: %v", city.WorkProductionRate())
     }
 
-    if city.GoldSurplus() != 23 {
-        // 2 x 8 taxation + 15.75/2 trade goods
+    if city.GoldSurplus() != 24 {
+        // 2 x 8 taxation + 16/2 trade goods
         test.Errorf("City GoldSurplus is not correct: %v", city.GoldSurplus())
     }
 
@@ -566,13 +566,13 @@ func TestEnchantments(test *testing.T){
         test.Errorf("City FoodProductionRate is not correct: %v", city.FoodProductionRate())
     }
 
-    if int(city.WorkProductionRate()) != int(math.Floor(15.75)) {
-        // (2 x (3 x 2 worker + 5 x 0.5 farmer) + 13.5 terrain) / 2 = 12.375
+    if int(city.WorkProductionRate()) != 16 {
+        // 9 base at 350% gives 31, halved and rounded up by Cursed Lands.
         test.Errorf("City WorkProductionRate is not correct: %v", city.WorkProductionRate())
     }
 
-    if city.GoldSurplus() != 23 {
-        // 2 x 8 taxation + 15.75/2 trade goods
+    if city.GoldSurplus() != 24 {
+        // 2 x 8 taxation + 16/2 trade goods
         test.Errorf("City GoldSurplus is not correct: %v", city.GoldSurplus())
     }
 
@@ -599,13 +599,13 @@ func TestEnchantments(test *testing.T){
         test.Errorf("City FoodProductionRate is not correct: %v", city.FoodProductionRate())
     }
 
-    if int(city.WorkProductionRate()) != int(math.Floor(15.75)) {
-        // (2 x (3 x 2 worker + 5 x 0.5 farmer) + 13.5 terrain) / 2 = 12.375
+    if int(city.WorkProductionRate()) != 16 {
+        // 9 base at 350% gives 31, halved and rounded up by Cursed Lands.
         test.Errorf("City WorkProductionRate is not correct: %v", city.WorkProductionRate())
     }
 
-    if city.GoldSurplus() != 23 {
-        // 2 x 8 taxation + 15.75/2 trade goods
+    if city.GoldSurplus() != 24 {
+        // 2 x 8 taxation + 16/2 trade goods
         test.Errorf("City GoldSurplus is not correct: %v", city.GoldSurplus())
     }
 
@@ -632,13 +632,13 @@ func TestEnchantments(test *testing.T){
         test.Errorf("City FoodProductionRate is not correct: %v", city.FoodProductionRate())
     }
 
-    if int(city.WorkProductionRate()) != int(math.Floor(15.75)) {
-        // (2 x (3 x 2 worker + 5 x 0.5 farmer) + 13.5 terrain) / 2 = 12.375
+    if int(city.WorkProductionRate()) != 16 {
+        // 9 base at 350% gives 31, halved and rounded up by Cursed Lands.
         test.Errorf("City WorkProductionRate is not correct: %v", city.WorkProductionRate())
     }
 
-    if city.GoldSurplus() != 23 {
-        // 2 x 8 taxation + 15.75/2 trade goods
+    if city.GoldSurplus() != 24 {
+        // 2 x 8 taxation + 16/2 trade goods
         test.Errorf("City GoldSurplus is not correct: %v", city.GoldSurplus())
     }
 
@@ -768,8 +768,8 @@ func TestScenario1(test *testing.T) {
     }
 
     // housing bonus is 1.15 due to builders hall
-    if city.PopulationGrowthRate() != 120 {
-        test.Errorf("City PopulationGrowthRate is not correct: actual=%v, expected=%v", city.PopulationGrowthRate(), 120)
+    if city.PopulationGrowthRate() != 110 {
+        test.Errorf("City PopulationGrowthRate is not correct: actual=%v, expected=%v", city.PopulationGrowthRate(), 110)
     }
 
     city.Farmers = 2
@@ -781,8 +781,8 @@ func TestScenario1(test *testing.T) {
     }
 
     // housing bonus is 1.65 due to builders hall and 2 workers, 1+0.15+2/4
-    if city.PopulationGrowthRate() != 170 {
-        test.Errorf("City PopulationGrowthRate is not correct: actual=%v, expected=%v", city.PopulationGrowthRate(), 170)
+    if city.PopulationGrowthRate() != 160 {
+        test.Errorf("City PopulationGrowthRate is not correct: actual=%v, expected=%v", city.PopulationGrowthRate(), 160)
     }
 }
 

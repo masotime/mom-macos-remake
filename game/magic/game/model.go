@@ -1395,11 +1395,12 @@ func (model *GameModel) PowerSources(player *playerlib.Player, report func(name,
         return nodePower * multiplier
     }
 
+    nodes := 0
     for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
         world := model.GetMap(plane)
         for _, node := range world.GetMeldedNodes(player) {
             amount := applyConjunction(node)
-            power += amount
+            nodes += int(amount)
             if report != nil {
                 name := node.Kind.Name()
                 if node.Warped { name = "Warped " + name }
@@ -1411,6 +1412,13 @@ func (model *GameModel) PowerSources(player *playerlib.Player, report func(name,
         if report != nil { report("Volcanoes", plane.String(), volcanoes) }
     }
 
+    // Scale the combined nodes separately from individual cities. Casting
+    // a volcano contributes one power regardless of difficulty.
+    adjusted := player.Economy().Production(nodes)
+    power += float64(adjusted)
+    if report != nil && adjusted != nodes {
+        report("Difficulty", "Nodes", float64(adjusted - nodes))
+    }
     if power < 0 {
         power = 0
     }
@@ -1436,7 +1444,7 @@ func (model *GameModel) FindRoadConnectedCities(city *citylib.City) []*citylib.C
             cx := mapUse.WrapX(city.X + dx)
             cy := city.Y + dy
 
-            if dy < 0 || dy >= mapUse.Height() {
+            if cy < 0 || cy >= mapUse.Height() {
                 continue
             }
 
@@ -1968,7 +1976,7 @@ func (model *GameModel) FindEscapePosition(player *playerlib.Player, unit units.
             cx := mapUse.WrapX(x + dx)
             cy := y + dy
 
-            if dy < 0 || dy >= mapUse.Height() {
+            if cy < 0 || cy >= mapUse.Height() {
                 continue
             }
 

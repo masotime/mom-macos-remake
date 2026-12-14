@@ -877,34 +877,32 @@ func (player *Player) Units() iter.Seq[units.StackUnit] {
     }
 }
 
+func (player *Player) Economy() data.EconomicModifiers {
+    if source, ok := player.GlobalEnchantmentsProvider.(interface{ GetDifficulty() data.DifficultySetting }); ok {
+        return source.GetDifficulty().Economy(player.IsHuman(), player.IsNeutral())
+    }
+    return data.DifficultyIntro.Economy(true, false)
+}
+
 func (player *Player) TotalUnitUpkeepGold() int {
+    rules := player.Economy()
     total := 0
-
     for unit := range player.Units() {
-        total += unit.GetUpkeepGold()
+        total += unit.GetUpkeepGold() * rules.Wages / 100
     }
-
-    total -= player.GetFame()
-    if total < 0 {
-        total = 0
-    }
-
-    return total
+    return rules.Upkeep(max(0, total - player.GetFame()))
 }
 
 func (player *Player) TotalUnitUpkeepFood() int {
     total := 0
-
     for unit := range player.Units() {
         total += unit.GetUpkeepFood()
     }
-
-    return total
+    return player.Economy().Upkeep(total)
 }
 
-// cost to maintain fantastic creaturess as well as enchantments on units
-// UnitManaUpkeep is the creature's cost after undead status and Conjurer.
-// Unit enchantments are charged separately. Channeler applies to the final bill.
+// UnitManaUpkeep covers the creature after undead status and Conjurer.
+// Magic on the creature is separate. Channeler applies to the final bill.
 func (player *Player) UnitManaUpkeep(unit units.StackUnit) int {
     cost := unit.GetUpkeepMana()
     if player.Wizard.RetortEnabled(data.RetortConjurer) {
@@ -1159,7 +1157,7 @@ const GoldPerNoble = 10
 
 // Food is converted only after citizens and all armies have been fed.
 func GoldFromFood(netFood int) int {
-    return netFood / 2
+    return max(0, netFood) / 2
 }
 
 func (player *Player) GetNobleHeroes() int {
@@ -1208,9 +1206,9 @@ func (player *Player) TotalEnchantmentUpkeep(cityEnchantmentsProvider CityEnchan
 // ManaUpkeep halves the combined cost just once, after all per-unit discounts.
 func (player *Player) ManaUpkeep(total int) int {
     if player.Wizard.RetortEnabled(data.RetortChanneler) {
-        return total / 2
+        total /= 2
     }
-    return total
+    return player.Economy().Upkeep(total)
 }
 
 func (player *Player) ManaPerTurn(power int, cityEnchantmentsProvider CityEnchantmentsProvider) int {
