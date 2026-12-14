@@ -782,6 +782,7 @@ func (player *Player) UseMana(mana int) {
 /* returns true if the hero was actually added to the player
  */
 func (player *Player) AddHero(hero *herolib.Hero, x int, y int, plane data.Plane) bool {
+    if !player.CanRecruit(1) { return false }
     for i := 0; i < len(player.Heroes); i++ {
         if player.Heroes[i] == nil {
             player.Heroes[i] = hero
@@ -921,6 +922,13 @@ func (player *Player) GetFame() int {
     }
 
     return fame
+}
+
+// Check a whole offer before payment. Restoring or transferring existing
+// units uses AddUnit directly and never applies the recruitment ceiling.
+func (player *Player) CanRecruit(count int) bool {
+    source, ok := player.GlobalEnchantmentsProvider.(interface{ RecruitmentSlots(*Player) int })
+    return count > 0 && (!ok || source.RecruitmentSlots(player) >= count)
 }
 
 func (player *Player) UnitCount() int {
@@ -1789,6 +1797,7 @@ func (player *Player) UpdateUnit(unit units.StackUnit) units.StackUnit {
 
 // similar to AddUnit but specifically due to producing a unit in a city
 func (player *Player) CreateUnit(unit units.StackUnit) units.StackUnit {
+    if !player.CanRecruit(1) { return nil }
     if player.AIBehavior != nil {
         player.AIBehavior.DidCreateUnit(unit)
     }

@@ -108,3 +108,56 @@ func TestSummonCapacity(t *testing.T) {
 		t.Fatal("missing warning")
 	}
 }
+
+func TestRecruitmentAndSummoningLimits(t *testing.T) {
+	g, h, p, n := turnWorld()
+	m := g.Model
+	add := func(number int) {
+		for i := range number {
+			u := units.MakeOverworldUnitFromUnit(units.OrcSpearmen, 2, 2, data.Plane(i%2), n.GetBanner(), n.MakeExperienceInfo(), n.MakeUnitEnchantmentProvider())
+			n.Stacks = append(n.Stacks, player.MakeUnitStackFromUnits([]units.StackUnit{u}))
+		}
+	}
+	add(950)
+	if !p.CanRecruit(1) || p.CanRecruit(2) || m.canSummon(p) || m.canSummon(n) {
+		t.Fatal("rival boundary")
+	}
+	g.advanceCities(p)
+	if p.UnitCount() != 1 || p.CanRecruit(1) || n.CanRecruit(1) {
+		t.Fatal("last ordinary rival recruit", p.UnitCount())
+	}
+	u := units.MakeOverworldUnit(units.OrcSpearmen, 1, 1, data.PlaneArcanus)
+	if n.CreateUnit(u) != nil || n.UnitCount() != 950 {
+		t.Fatal("unexpected raider")
+	}
+	add(28)
+	if !m.canSummon(h) || !h.CanRecruit(2) || h.CanRecruit(3) {
+		t.Fatal("mercenary offer must fit as a group")
+	}
+	add(1)
+	if m.canSummon(h) || !h.CanRecruit(1) {
+		t.Fatal("human boundary")
+	}
+	g.advanceCities(h)
+	if h.UnitCount() != 1 || h.CanRecruit(1) {
+		t.Fatal("last ordinary human recruit", h.UnitCount())
+	}
+	if h.AddHero(h.HeroPool[hero.HeroBrax], 4, 4, data.PlaneArcanus) || h.FreeHeroSlots() != 6 {
+		t.Fatal("hero occupied an unavailable slot")
+	}
+	town := h.GetCities()[0]
+	town.ProducingUnit = units.OrcSettlers
+	town.Production = 500
+	before := town.Population
+	g.advanceCities(h)
+	if h.UnitCount() != 1 || town.Population < before || town.Production != 0 || town.ProducingBuilding != building.BuildingTradeGoods || !town.ProducingUnit.IsNone() {
+		t.Fatalf("failed settlers, population %d => %d, project %v", before, town.Population, town.ProducingBuilding)
+	}
+	if len(g.Events) == 0 {
+		t.Fatal("no limit warning")
+	}
+	n.RemoveUnit(n.Stacks[0].Units()[0])
+	if !h.CanRecruit(1) || h.CanRecruit(2) || m.canSummon(h) {
+		t.Fatal("vacant place was not released")
+	}
+}

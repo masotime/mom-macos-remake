@@ -2452,6 +2452,10 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                     case *GameEventHireHero:
                         hire := event.(*GameEventHireHero)
                         player := hire.Player
+                        if !player.CanRecruit(1) {
+                            if hire.Summoned { game.summoningNotice(player, "There is no room for another hero in the world.") }
+                            break
+                        }
                         if hire.Cost > 0 {
                             // This turn's merchant and mercenaries may have been paid
                             // between queuing and presenting the hero.
@@ -2481,6 +2485,7 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                     case *GameEventHireMercenaries:
                         hire := event.(*GameEventHireMercenaries)
                         player := hire.Player
+                        if !player.CanRecruit(len(hire.Units)) { break }
                         if player.IsHuman() {
                             game.doHireMercenaries(yield, hire.Cost, hire.Units, player)
                         } else {
@@ -3967,8 +3972,9 @@ func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player
                     if create.Patrol {
                         overworldUnit.SetBusy(units.BusyStatusPatrol)
                     }
-                    player.CreateUnit(overworldUnit)
-                    game.ResolveStackAt(create.X, create.Y, create.Plane)
+                    if player.CreateUnit(overworldUnit) != nil {
+                        game.ResolveStackAt(create.X, create.Y, create.Plane)
+                    }
                 case *playerlib.AIUpdateCityDecision:
                     update := decision.(*playerlib.AIUpdateCityDecision)
 
@@ -6484,6 +6490,20 @@ func (game *Game) advanceCities(player *playerlib.Player) {
                         case game.Events<- &GameEventNotice{Message: fmt.Sprintf("The outpost of %v has grown into a hamlet.", city.Name)}:
                         default:
                     }
+                }
+            case *citylib.CityEventRecruitmentFull:
+                if player.IsHuman() {
+                    project := "Trade Goods"
+                    if game.Model.GrandVizier {
+                        ai.VizierOrder(player, city, game.Model, true, dice.IntN)
+                        project = city.ProducingString()
+                    }
+                    select {
+                        case game.Events <- &GameEventNotice{Message: fmt.Sprintf("The world unit limit prevented recruitment in %s. Production has switched to %s.", city.Name, project)}:
+                        default:
+                    }
+                } else {
+                    city.ProducingBuilding = buildinglib.BuildingNone
                 }
             case *citylib.CityEventNewUnit:
                 newUnit := event.(*citylib.CityEventNewUnit)

@@ -93,7 +93,9 @@ func (s *RaidSchedule) advance(self *player.Player, services player.AIServices, 
 		budget /= 2
 	}
 	for _, monster := range rampage(chosen.realm, budget, roll) {
-		deployBandMember(self, dest, monster, 0)
+		if !deployBandMember(self, dest, monster, 0) {
+			break
+		}
 	}
 }
 
@@ -216,7 +218,9 @@ func launchRaid(self *player.Player, services player.AIServices, difficulty int,
 			if u.LbxFile == units.BarbarianSwordsmen.LbxFile && u.Index <= units.BarbarianSwordsmen.Index || u.IsSettlers() || u.HasAbility(data.AbilityTransport) {
 				continue
 			}
-			deployBandMember(self, dest, u, raidExperience(turn))
+			if !deployBandMember(self, dest, u, raidExperience(turn)) {
+				break
+			}
 			formed++
 		}
 		for _, unit := range guards[:formed/3] {
@@ -227,10 +231,10 @@ func launchRaid(self *player.Player, services player.AIServices, difficulty int,
 	return false
 }
 
-func deployBandMember(self *player.Player, dest data.PlanePoint, u units.Unit, xp int) {
+func deployBandMember(self *player.Player, dest data.PlanePoint, u units.Unit, xp int) bool {
 	member := units.MakeOverworldUnitFromUnit(u, dest.X, dest.Y, dest.Plane, self.GetBanner(), self.MakeExperienceInfo(), self.MakeUnitEnchantmentProvider())
 	member.AddExperience(xp)
-	self.CreateUnit(member)
+	return self.CreateUnit(member) != nil
 }
 
 func rampage(realm data.MagicType, budget int, roll func(int) int) []units.Unit {

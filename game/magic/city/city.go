@@ -28,6 +28,7 @@ type CityEventPopulationGrowth struct {
 }
 
 type CityEventSettlersBlocked struct{}
+type CityEventRecruitmentFull struct{}
 
 type CityEventCityAbandoned struct {
 }
@@ -1320,7 +1321,7 @@ func (city *City) restoreLand(world *maplib.Map, roll func(int) int) {
 }
 
 func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
-    // FIXME: heal all units if StreamOfLife active
+    // Stream of Life healing belongs to the army recovery pass.
     var cityEvents []CityEvent
     if city.Outpost {
         event := city.GrowOutpost()
@@ -1368,11 +1369,18 @@ func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
                 city.ProducingUnit = units.UnitNone
                 cityEvents = append(cityEvents, &CityEventSettlersBlocked{})
             } else if !city.ProducingUnit.Equals(units.UnitNone) && city.Production >= float32(city.UnitProductionCost(&city.ProducingUnit)) {
-                cityEvents = append(cityEvents, &CityEventNewUnit{Unit: city.ProducingUnit, WeaponBonus: city.GetWeaponBonus(), Experience: city.StartingExperience()})
                 city.Production = 0
-
-                if city.ProducingUnit.IsSettlers() {
-                    city.Population -= 1000
+                if ruler, ok := city.ReignProvider.(interface{ CanRecruit(int) bool }); ok && !ruler.CanRecruit(1) {
+                    // A failed creation must not take a citizen or evict a
+                    // member of a different army. Let the governor replan.
+                    city.ProducingUnit = units.UnitNone
+                    city.ProducingBuilding = buildinglib.BuildingTradeGoods
+                    cityEvents = append(cityEvents, &CityEventRecruitmentFull{})
+                } else {
+                    cityEvents = append(cityEvents, &CityEventNewUnit{Unit: city.ProducingUnit, WeaponBonus: city.GetWeaponBonus(), Experience: city.StartingExperience()})
+                    if city.ProducingUnit.IsSettlers() {
+                        city.Population -= 1000
+                    }
                 }
             }
         }

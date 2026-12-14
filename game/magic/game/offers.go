@@ -125,7 +125,7 @@ func summonedHero(p *player.Player, champion bool) *hero.Hero {
 }
 
 func (game *Game) maybeHireHero(p *player.Player) {
-	if dice.IntN(100) >= heroChance(p) {
+	if dice.IntN(100) >= heroChance(p) || !p.CanRecruit(1) {
 		return
 	}
 	h := drawHero(p, paidHero, dice.IntN)
@@ -214,7 +214,7 @@ func (game *Game) maybeHireMercenaries(p *player.Player) {
 		}
 		count := mercenaryRoll(dice.IntN(100) + 1 + fame)
 		price, ok := mercenaryPrice(p, game.Model.TurnNumber, u.ProductionCost, level, count)
-		if !ok {
+		if !ok || !p.CanRecruit(count) {
 			return
 		}
 		var recruits []*units.OverworldUnit

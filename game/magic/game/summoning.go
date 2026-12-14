@@ -6,20 +6,26 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
-// The 1.31 summon checks are strict, including Resurrection. Count active
-// armies on both planes, not lair rosters or temporary battlefield units.
-func (m *GameModel) canSummon(p *player.Player) bool {
-	limit := 950
+// Count the active roster exactly once, across all owners and both
+// planes. Create_Unit permits equality, while summoning requires a
+// spare slot after the summon. Lair guards and tactical summons are
+// temporary occupants of the reserved end of the classic unit table.
+func (m *GameModel) RecruitmentSlots(p *player.Player) int {
+	slots := 951
 	if p.IsHuman() {
-		limit = 980
+		slots = 981
 	}
 	for _, w := range m.Players {
-		limit -= w.UnitCount()
-		if limit <= 0 {
-			return false
+		slots -= w.UnitCount()
+		if slots <= 0 {
+			return 0
 		}
 	}
-	return true
+	return slots
+}
+
+func (m *GameModel) canSummon(p *player.Player) bool {
+	return m.RecruitmentSlots(p) > 1
 }
 
 func (g *Game) summoningNotice(p *player.Player, message string) {

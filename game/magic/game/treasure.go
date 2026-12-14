@@ -245,7 +245,7 @@ func (game *Game) makeTreasure(e *maplib.ExtraEncounter, point data.PlanePoint, 
             t.Treasures = append(t.Treasures, &TreasureSpell{Spell: s})
         }
     }
-    if plan.Prisoner && armySize < 9 && p.FreeHeroSlots() > 0 {
+    if plan.Prisoner && armySize < 9 && p.FreeHeroSlots() > 0 && p.CanRecruit(1) {
         if h := summonedHero(p, false); h != nil {
             t.Treasures = append(t.Treasures, &TreasurePrisonerHero{Hero: h})
         }
