@@ -91,6 +91,22 @@ def checkpoint(run, row, requests):
     return state
 
 
+def campaign_result(row):
+    """The end of a battle and the Hall of Fame menu are both reachable mid-run."""
+    trace = row["trace"] or []
+    if "game.endCampaign" not in trace:
+        return None
+    if "game.finishConquest" in trace:
+        # The old recorder only samples the human player on their own turn.
+        if "defeated" in row:
+            return "Defeat by conquest" if row["defeated"] else "Victory by conquest"
+        return "Conquest"
+    if "game.doSpellOfMasteryVictory" in trace:
+        # The defeated flag doesn't tell us which wizard cast it.
+        return "Spell of Mastery"
+    return "Campaign score"
+
+
 def verify(run, binary, in_progress=False):
     verify_origin(json.loads((run/"origin.json").read_bytes()), binary)
     inputs = sorted((run/"in").glob("*.json"))
@@ -131,8 +147,8 @@ def verify(run, binary, in_progress=False):
                     and framesize(run/"captures"/(shot+".png")) == (2560, 1440),
                     f"Bad capture at {i}")
             seen.add(shot)
-            if started and "game.endCampaign" in trace and not finished:
-                finished = shot
+            if started and not finished and (result := campaign_result(row)):
+                finished = (result, shot)
         state = checkpoint(run, row, requests)
         if action["Save"] and state is None:
             require(capital and not finished and shot and trace and not action["Button"] and not ended,
@@ -148,7 +164,11 @@ def verify(run, binary, in_progress=False):
         print(f"Recorder declined {name} at step {i} during {screen}. No checkpoint written.")
     print(f"{capital}, turn {turn+1}, {len(inputs):,} commands, {len(seen):,} captures, "
           f"{len(requests)-len(declined)} verified saves, {ticks:,} ticks")
-    print(f"Inspect the score at {finished}.png" if finished else "Still in progress")
+    if finished:
+        result, shot = finished
+        print(f"{result}. Inspect the score at {shot}.png")
+    else:
+        print("Still in progress")
 
 
 if __name__ == "__main__":

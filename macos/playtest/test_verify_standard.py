@@ -5,7 +5,26 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from verify_standard import checkpoint
+from verify_standard import campaign_result, checkpoint
+
+
+class TestResult(unittest.TestCase):
+    def test_requires_campaign_score(self):
+        for trace in (None, ["game.doCombat"], ["score.", "main.runMainMenu"],
+                      ["game.finishConquest"], ["game.doSpellOfMasteryVictory"]):
+            with self.subTest(trace=trace):
+                self.assertIsNone(campaign_result(dict(trace=trace, defeated=False)))
+
+    def test_conquest(self):
+        row = dict(trace=["score.", "game.endCampaign", "game.finishConquest"])
+        self.assertEqual(campaign_result(row), "Conquest")
+        self.assertEqual(campaign_result(dict(row, defeated=False)), "Victory by conquest")
+        self.assertEqual(campaign_result(dict(row, defeated=True)), "Defeat by conquest")
+
+    def test_mastery_needs_visual_winner_check(self):
+        row = dict(trace=["score.", "game.endCampaign", "game.doSpellOfMasteryVictory"],
+                   defeated=False)
+        self.assertEqual(campaign_result(row), "Spell of Mastery")
 
 
 class TestCheckpoint(unittest.TestCase):

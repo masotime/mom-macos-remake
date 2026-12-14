@@ -2,7 +2,7 @@
 
 This log follows the HD engine from `8b3b141`. It covers rule checks, corrections and ways to reproduce them. The earlier [valley playtest](../../macos/playtest/journal.md) used a boosted sample. Its result says little about unassisted play.
 
-See the [standard campaign journal](campaign.md) for the playable check, initial save and issues found in play.
+The [standard campaign](campaign.md) ended in victory by conquest on turn 609. The journal covers initial conditions, all seven stalemates, exile, the final score and separate checks of fixes made during play.
 
 ## Reference and method
 
