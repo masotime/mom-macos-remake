@@ -3466,10 +3466,10 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, warpLightningTarget)
         case "Flame Strike":
             model.DoAllUnitsSpell(army, spell, TargetEnemy, standardUnitTarget, targetAny)
-        case "Life Drain":
-            model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, targetNotImmune)
-        case "Dispel Evil":
-            model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, targetFantasticDeathOrChaos)
+        case "Life Drain", "Dispel Evil":
+            // 1.31 lets the human try either spell against any opponent.
+            // targetRating applies the computer's narrower realm checks.
+            model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, targetAny)
         case "Healing":
             model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, healingTarget)
         case "Holy Word":

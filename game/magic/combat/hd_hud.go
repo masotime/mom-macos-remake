@@ -362,6 +362,23 @@ func drawHDPathStep(dst *ebiten.Image, size image.Point, options ebiten.DrawImag
 // A legal target may be very well protected. Do not roll damage in Draw or
 // reveal enemies through fog when updating the targeting prompt.
 func spellDefenseHint(spell string, u *ArmyUnit) string {
+	switch spell {
+	case "Banish", "Dispel Evil":
+		if u.HasEnchantment(data.UnitEnchantmentSpellLock) {
+			return "Blocked by Spell Lock"
+		}
+	case "Life Drain":
+		if u.HasEnchantment(data.UnitEnchantmentRighteousness) {
+			return "Righteousness · no drain"
+		}
+	}
+	switch spell {
+	case "Banish", "Dispel Evil", "Life Drain":
+		if u.HasAbility(data.AbilityMagicImmunity) || u.HasAbility(data.AbilityCharmed) {
+			return "Immune · no damage"
+		}
+		return ""
+	}
 	i, ok := directSpells[spell]
 	if !ok {
 		return ""

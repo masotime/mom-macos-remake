@@ -154,3 +154,52 @@ func TestDefenseHintTracksActualSpellProtection(t *testing.T) {
 	check(units.HighMenSpearmen, "Psionic Blast", "", nil, nil)
 	check(units.HighMenSpearmen, "Psionic Blast", "Illusions · 2 defense dice", []data.UnitEnchantment{data.UnitEnchantmentTrueSight}, nil)
 }
+
+func TestHumanTargetingAndAutomaticTargeting(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		school       data.MagicType
+		target       units.Unit
+		manual, auto bool
+	}{
+		{"Life Drain", data.DeathMagic, units.Skeleton, true, false},
+		{"Life Drain", data.DeathMagic, units.HighMenSpearmen, true, true},
+		{"Dispel Evil", data.LifeMagic, units.HighMenSpearmen, true, false},
+		{"Dispel Evil", data.LifeMagic, units.WarBear, true, false},
+		{"Dispel Evil", data.LifeMagic, units.Skeleton, true, true},
+		{"Star Fires", data.LifeMagic, units.WarBear, false, false},
+	} {
+		m := strategicFixture(true, units.HighMenSpearmen, tc.target)
+		m.Events = make(chan CombatEvent, 3)
+		u := m.DefendingArmy.units[0]
+		s := spellbook.Spell{Name: tc.name, Magic: tc.school, CastCost: 10}
+		m.InvokeSpell(&ProxySpellSystem{Model: m}, m.AttackingArmy, nil, s, func(bool) {})
+		if len(m.Events) == 0 {
+			t.Fatal("missing selection", s.Name)
+		}
+		e, ok := (<-m.Events).(*CombatEventSelectUnit)
+		if !ok || e.SelectTeam != TeamDefender || e.CanTarget(u) != tc.manual {
+			t.Fatalf("manual %s against %s", s.Name, tc.target.Name)
+		}
+		if (m.magicTarget(m.AttackingArmy, s, TeamDefender, e.CanTarget) != nil) != tc.auto {
+			t.Errorf("automatic %s against %s", s.Name, tc.target.Name)
+		}
+	}
+}
+
+func TestLifeDrainAgainstSkeletons(t *testing.T) {
+	m := strategicFixture(true, units.HighMenSpearmen, units.Skeleton)
+	u := m.DefendingArmy.units[0]
+	if !u.HasAbility(data.AbilityDeathImmunity) || spellDefenseHint("Life Drain", u) != "" {
+		t.Fatal("unrelated immunity")
+	}
+	m.lifeDrain(u, m.AttackingArmy.Player, nil, 0, u.GetResistance()+1, &FakeDamageIndicator{})
+	if u.UndeadDamage != 1 {
+		t.Fatal("death immunity blocked raw save", u.UndeadDamage)
+	}
+	u.Enchantments = []data.UnitEnchantment{data.UnitEnchantmentRighteousness, data.UnitEnchantmentSpellLock}
+	m.lifeDrain(u, m.AttackingArmy.Player, nil, 5, 10, &FakeDamageIndicator{})
+	if u.UndeadDamage != 1 || spellDefenseHint("Life Drain", u) == "" || spellDefenseHint("Dispel Evil", u) != "Blocked by Spell Lock" {
+		t.Fatal("protections")
+	}
+}

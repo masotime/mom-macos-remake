@@ -56,10 +56,11 @@ func (m *GameModel) drown(p *player.Player, x, y int, z data.Plane) []units.Stac
 func strikeUnit(u units.StackUnit, name string, roll func(int) int) {
 	target := &UnitDamageWrapper{StackUnit: u}
 	if name == "Black Wind" {
-		save := combat.GetResistanceFor(u, data.DeathMagic) - 1
+		// Like Death Wish, this calls the realm save directly. There is
+		// no separate gate for Death Immunity on the overland square.
 		damage := 0
 		for range target.Figures() {
-			if roll(10)+1 > save {
+			if combat.FailsResistance(u, data.DeathMagic, -1, roll) {
 				damage += u.GetMaxHealth() / u.GetCount()
 			}
 		}

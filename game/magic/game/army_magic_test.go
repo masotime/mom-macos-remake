@@ -135,3 +135,28 @@ func TestSpellDeathsAtSea(t *testing.T) {
 		t.Fatal("missing item")
 	}
 }
+
+func TestBlackWindUsesUnmodifiedDeathSave(t *testing.T) {
+	u := units.MakeOverworldUnit(units.Skeleton, 1, 1, data.PlaneArcanus)
+	life := u.GetHealth()
+	if !u.HasAbility(data.AbilityDeathImmunity) {
+		t.Fatal("missing immunity")
+	}
+	// Resistance five becomes four. Only the first figure rolls five.
+	n := 0
+	strikeUnit(u, "Black Wind", func(int) int {
+		n++
+		if n == 1 {
+			return 4
+		}
+		return 3
+	})
+	if u.GetHealth() != life-1 || n != life {
+		t.Fatalf("%d figures, %d left", n, u.GetHealth())
+	}
+	u.AddEnchantment(data.UnitEnchantmentMagicImmunity)
+	strikeUnit(u, "Black Wind", func(int) int { return 9 })
+	if u.GetHealth() != life-1 {
+		t.Fatal("magic immunity ignored")
+	}
+}

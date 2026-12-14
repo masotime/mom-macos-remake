@@ -161,7 +161,9 @@ func (a *Army) train(points int) {
 }
 
 func (m *CombatModel) lifeDrain(u *ArmyUnit, p ArmyPlayer, caster *ArmyUnit, penalty, die int, display AddDamageIndicators) {
-	damage := die - GetResistanceFor(u, data.DeathMagic) + penalty
+	// The wizard targeting a unit manually can drain a Death creature.
+	// The computer's target choice separately excludes those units.
+	damage := die - effectiveResistance(u, data.DeathMagic) + penalty
 	if damage <= 0 {
 		return
 	}
