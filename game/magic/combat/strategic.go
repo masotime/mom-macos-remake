@@ -6,6 +6,7 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 // Strength and effective hits use different scales. Keep them separate until
@@ -255,4 +256,15 @@ func (m *CombatModel) resolveStrategic(roll func(int) int) CombatState {
 	d.losses(m, state == CombatStateDefenderWin, roll)
 	m.FinishCombat(state)
 	return state
+}
+
+// FieldStrength is the value used for overland orders. The unit is evaluated
+// in isolation. Do not attach a temporary provider to a live campaign unit.
+func FieldStrength(unit units.StackUnit) int {
+	if unit.GetHealth() <= 0 || unit.GetCount() <= 0 {
+		return 0
+	}
+	model := CombatModel{AttackingArmy: &Army{}, DefendingArmy: &Army{}, Influence: data.MagicNone, bonusesReady: true}
+	u := ArmyUnit{Unit: unit, Model: &model, Team: TeamAttacker}
+	return effectiveHits(unit.GetHealth(), u.GetDefense()) + u.strategicStrength(false) + 2*u.strategicStrength(true)
 }

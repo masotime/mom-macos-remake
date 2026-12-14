@@ -135,3 +135,25 @@ func separateFrozenUnits(m *GameModel, p *player.Player, s *player.UnitStack) bo
 	}
 	return true
 }
+
+// The last AI pass in 1.31 abandons troops in either phase of Stasis
+// based on the unmodified troop record. The human never runs this pass.
+func (m *GameModel) releaseFrozenRivals() {
+	if m.GetAggressiveAI() {
+		return
+	}
+	for _, p := range m.Players {
+		if p.IsHuman() || p.Defeated || p.Skip {
+			continue
+		}
+		for _, u := range recruitmentList(p) {
+			if u.GetBusy() != units.BusyStatusStasis || u.GetRawUnit().Resistance >= 7 {
+				continue
+			}
+			if s := p.FindStackByUnit(u); s != nil {
+				m.spellCasualty(p, u)
+				m.checkPassengers(p, s)
+			}
+		}
+	}
+}

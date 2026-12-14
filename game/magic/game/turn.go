@@ -205,6 +205,9 @@ func (g *Game) prepareRivals() {
 				g.planRivalMagic(p, hadOrder)
 			}
 			governor.ManageRealm(p, m)
+			for _, u := range ai.ReviewForces(p, m, m.Settings.Magic) {
+				m.spellCasualty(p, u)
+			}
 		}
 	}
 }
@@ -240,6 +243,7 @@ func (g *Game) DoNextTurn() {
 		}
 		return
 	}
+	m.releaseFrozenRivals()
 	g.EndOfTurn()
 	m.CurrentPlayer = 0
 	if stop := m.stoppedBy(); stop != nil && stop != m.Players[0] {
