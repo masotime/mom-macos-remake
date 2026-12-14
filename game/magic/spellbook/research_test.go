@@ -77,3 +77,50 @@ func TestResearchSlotsInSpellNumberOrder(t *testing.T) {
 		t.Fatal(got, pool)
 	}
 }
+
+func TestBookDrawsPreserveSpellPositions(t *testing.T) {
+	var all Spells
+	for i := 10; i >= 1; i-- {
+		all.AddSpell(Spell{Index: i, Name: fmt.Sprintf("Common %d", i), Magic: data.LifeMagic})
+	}
+	band := orderedBand(all, SpellRarityCommon)
+	if all.Spells[0].Index != 10 {
+		t.Fatal("changed catalog order")
+	}
+	var known Spells
+	known.AddSpell(all.FindById(1))
+	known.AddSpell(all.FindById(4))
+	// Two known spells and one repeated draw. All five rolls are on ten.
+	var initial Spells
+	rolls := []int{0, 3, 5, 5, 1}
+	initial.drawInitialSpells(band, known, 2, func(n int) int {
+		if n != 10 || len(rolls) == 0 {
+			t.Fatalf("initial d%d, %v remaining", n, rolls)
+		}
+		face := rolls[0]
+		rolls = rolls[1:]
+		return face
+	})
+	if len(rolls) != 0 || !slices.Equal(initial.Spells, []Spell{all.FindById(6), all.FindById(2)}) {
+		t.Fatalf("starting draw %v", initial)
+	}
+
+	var treasure Spells
+	var sizes []int
+	treasure.drawBookSpells(band, known, 3, func(n int) int {
+		sizes = append(sizes, n)
+		return 1
+	})
+	if !slices.Equal(sizes, []int{8, 7, 6}) || !slices.Equal(treasure.Spells, []Spell{all.FindById(3), all.FindById(5), all.FindById(6)}) {
+		t.Fatalf("treasure rolled %v, chose %v", sizes, treasure)
+	}
+	var hits [10]int
+	for raw := range 512 {
+		var pool Spells
+		pool.drawInitialSpells(band, Spells{}, 1, func(n int) int { return raw % n })
+		hits[pool.Spells[0].Index-1]++
+	}
+	if hits != [10]int{52, 52, 51, 51, 51, 51, 51, 51, 51, 51} {
+		t.Fatalf("starting frequencies %v", hits)
+	}
+}

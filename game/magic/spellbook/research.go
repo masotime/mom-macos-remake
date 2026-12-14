@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 )
 
 // ResearchLimits gives the initial library, including chosen spells.
@@ -37,7 +38,12 @@ func (pool *Spells) FillResearchPool(all, known Spells, books []data.WizardBook)
 		for i := range missing {
 			missing[i] -= len(used.GetSpellsByRarity(SpellRarity(i)).Spells)
 		}
-		pool.chooseResearchSpells(all.GetSpellsByMagic(book.Magic), used, missing)
+		realm := all.GetSpellsByMagic(book.Magic)
+		for i, count := range missing {
+			if count > 0 {
+				pool.drawInitialSpells(orderedBand(realm, SpellRarity(i)), used, count, dice.IntN)
+			}
+		}
 	}
 }
 
@@ -63,21 +69,48 @@ func (pool *Spells) AddBookResearch(all, known Spells, magic data.MagicType, pre
 	}
 	used := known.GetSpellsByMagic(magic)
 	used.AddAllSpells(pool.GetSpellsByMagic(magic))
-	pool.chooseResearchSpells(all.GetSpellsByMagic(magic), used, grants[previous])
+	realm := all.GetSpellsByMagic(magic)
+	for i, count := range grants[previous] {
+		if count > 0 {
+			pool.drawBookSpells(orderedBand(realm, SpellRarity(i)), used, count, dice.IntN)
+		}
+	}
 }
 
-func (pool *Spells) chooseResearchSpells(realm, used Spells, counts [4]int) {
-	for i, count := range counts {
-		if count <= 0 {
-			continue
+func orderedBand(realm Spells, rarity SpellRarity) Spells {
+	var band Spells
+	band.AddAllSpells(realm.GetSpellsByRarity(rarity))
+	slices.SortStableFunc(band.Spells, func(a, b Spell) int { return cmp.Compare(a.Index, b.Index) })
+	return band
+}
+
+// MAGIC.EXE rolls the same ten slots on every draw. A hit on an
+// already chosen spell wastes a roll. Keep known spells in their slots
+// because the classic die favors the lowest two positions slightly.
+func (pool *Spells) drawInitialSpells(band, used Spells, count int, roll func(int) int) {
+	free := band.Copy()
+	free.RemoveSpells(used)
+	if count >= len(free.Spells) {
+		pool.AddAllSpells(free)
+		return
+	}
+	for count > 0 {
+		sp := band.Spells[roll(len(band.Spells))]
+		if !used.HasSpell(sp) && pool.AddSpell(sp) {
+			count--
 		}
-		rarity := SpellRarity(i)
-		available := realm.GetSpellsByRarity(rarity)
-		available.RemoveSpells(used.GetSpellsByRarity(rarity))
-		available.ShuffleSpells()
-		for _, s := range available.Spells[:min(count, len(available.Spells))] {
-			pool.AddSpell(s)
-		}
+	}
+}
+
+// WIZARDS.EXE rolls only the unknown spells and closes the gap after
+// each award. The next roll uses the reduced list in spell-number order.
+func (pool *Spells) drawBookSpells(band, used Spells, count int, roll func(int) int) {
+	band.RemoveSpells(used)
+	for count > 0 && len(band.Spells) > 0 {
+		sp := band.Spells[roll(len(band.Spells))]
+		pool.AddSpell(sp)
+		band.RemoveSpell(sp)
+		count--
 	}
 }
 
