@@ -73,12 +73,8 @@ func surveyLand(p *player.Player, w player.AIServices, magic data.MagicSetting) 
 		if p.ProtectedFrom(other) {
 			continue
 		}
-		for _, army := range other.Stacks {
-			s := p.ObserveEnemy(army)
-			if s == nil {
-				continue
-			}
-			if b := out.at(s.X(), s.Y(), s.Plane()); b != nil {
+		for s, z := range p.ObservedPositions(other) {
+			if b := out.at(s.X(), s.Y(), z); b != nil {
 				value := 0
 				for _, u := range s.Units() {
 					value += combat.FieldStrength(u)

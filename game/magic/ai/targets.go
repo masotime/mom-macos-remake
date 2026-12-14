@@ -74,12 +74,8 @@ func (f *fieldPlan) targets() []fieldTarget {
 	protected := map[data.PlanePoint]bool{}
 	var roaming []data.PlanePoint
 	for _, v := range enemies {
-		for _, army := range v.Stacks {
-			s := f.p.ObserveEnemy(army)
-			if s == nil {
-				continue
-			}
-			loc := square(at(s), s.Plane())
+		for s, z := range f.p.ObservedPositions(v) {
+			loc := square(at(s), z)
 			if !MayMarch(f.p, v, false) {
 				protected[loc] = true
 				continue

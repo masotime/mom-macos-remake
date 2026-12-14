@@ -1632,7 +1632,7 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
 
                         if !player.IsTileExplored(tileX, tileY, game.Model.Plane) { break }
                         stack := entityInfo.FindStack(tileX, tileY, game.Model.Plane)
-                        if player.FindStack(tileX, tileY, game.Model.Plane) != nil || player.ObserveEnemy(stack) != nil ||
+                        if player.FindStack(tileX, tileY, game.Model.Plane) != nil || player.ObserveEnemyOn(stack, game.Model.Plane) != nil ||
                            entityInfo.FindCity(tileX, tileY, game.Model.Plane) != nil ||
                            overworld.Map.GetMagicNode(tileX, tileY) != nil {
 

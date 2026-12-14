@@ -58,5 +58,18 @@ func defenseGroups(owner *player.Player, contacted *player.UnitStack) []*player.
 	if !owner.OwnsStack(contacted) {
 		return []*player.UnitStack{contacted}
 	}
-	return owner.FindAllStacks(contacted.X(), contacted.Y(), contacted.Plane())
+	x, y, z := contacted.X(), contacted.Y(), contacted.Plane()
+	// An arriving attacker already occupies the destination during
+	// resolution. Gather the defenders present before that temporary
+	// collision, even if one group had orders on the opposite plane.
+	if m, ok := owner.GlobalEnchantmentsProvider.(*GameModel); ok && m.openPassage(x, y) {
+		local := owner.RegisteredAt(x, y, z)
+		other := owner.RegisteredAt(x, y, z.Opposite())
+		all := append(local, other...)
+		if player.CombinedArmy(all).Size() <= data.MaxUnitsInStack {
+			return all
+		}
+		return local
+	}
+	return owner.FindAllStacks(x, y, z)
 }

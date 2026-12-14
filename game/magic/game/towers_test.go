@@ -2,10 +2,16 @@ package game
 
 import (
 	"encoding/json"
+	"image"
+
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -52,5 +58,127 @@ func TestTowerClaimSurvivesDeparture(t *testing.T) {
 	towerAt(m, 8)
 	if m.ArcanusMap.OpenTower(8, 4).Owner != nil || len(m.ArcanusMap.OpenTower(8, 4).Serialize()) != 0 {
 		t.Fatal("empty claim assigned default banner")
+	}
+}
+
+func TestTowerSightAndBlocks(t *testing.T) {
+	g, p, q, _ := turnWorld()
+	m := g.Model
+	towerAt(m, 3)
+	z := data.PlaneMyrror
+	u := armyMember(q, units.OrcSpearmen, 3)
+	s := q.FindStackByUnit(u)
+	q.UpdateFogVisibility()
+	if !q.IsVisible(4, 4, z) || q.FindStack(3, 4, z) != s || q.UnitCount() != 1 {
+		t.Fatal("shared tower did not scout both planes")
+	}
+	p.LiftFogSquare(3, 4, 0, z)
+	pt := image.Pt(3, 4)
+	seen := func() bool { return len(m.appendMapStacks(nil, q, z)) == 1 && m.routeBlockers(p, z, p.GetFog(z))[pt] }
+	if !seen() || p.ObserveEnemy(s) == nil || len(m.appendMapStacks(nil, q, z.Opposite())) != 0 {
+		t.Fatal("visible on wrong plane")
+	}
+	u.AddEnchantment(data.UnitEnchantmentInvisibility)
+	if seen() || !m.ComputeCityStackInfo().ContainsEnemy(3, 4, z, p) {
+		t.Fatal("invisible guard discovery or collision")
+	}
+	u.RemoveEnchantment(data.UnitEnchantmentInvisibility)
+	q.AddEnchantment(data.EnchantmentPlanarSeal)
+	if seen() || q.IsVisible(4, 4, z) || !q.IsExplored(4, 4, z) || q.FindStack(3, 4, z) != nil {
+		t.Fatal("seal left tower open")
+	}
+	p.AddEnchantment(data.EnchantmentPlanarSeal)
+	q.RemoveEnchantment(data.EnchantmentPlanarSeal)
+	if seen() {
+		t.Fatal("second seal ignored")
+	}
+	p.ClearEnchantments()
+	if !q.IsVisible(4, 4, z) || !seen() {
+		t.Fatal("lost tower connection")
+	}
+	p.AddEnchantment(data.EnchantmentPlanarSeal)
+	a := armyMember(p, units.OrcSpearmen, 4)
+	p.UpdateUnitLocation(a, 3, 4, z)
+	p.RemoveEnchantment(data.EnchantmentPlanarSeal)
+	if m.SharedTower(3, 4) || q.FindStack(3, 4, z) != nil || p.FindStack(3, 4, z.Opposite()) != nil {
+		t.Fatal("overlapping enemies")
+	}
+	p.UpdateUnitLocation(a, 4, 4, z)
+	if q.FindStack(3, 4, z) != s {
+		t.Fatal("tower did not become available again")
+	}
+}
+
+func TestTowerOrdersAndCapacity(t *testing.T) {
+	g, p, _, _ := turnWorld()
+	m := g.Model
+	towerAt(m, 3)
+	z := data.PlaneMyrror
+	a := armyMember(p, units.OrcSpearmen, 3)
+	b := armyMember(p, units.OrcSpearmen, 3)
+	s := p.FindStackByUnit(a)
+	p.SelectedStack = s
+	s.SetActive(b, false)
+	s.CurrentPath = pathfinding.Path{{2, 4}}
+	m.SwitchPlane()
+	p.UpdateFogVisibility()
+	g.orderMove(nil, p, image.Pt(4, 4), false)
+	stay := p.FindStackByUnit(b)
+	if a.GetPlane() != z || b.GetPlane() == z || len(stay.CurrentPath) != 1 || stay.CurrentPath[0].X != 2 || len(s.CurrentPath) != 1 || s.CurrentPath[0].X != 4 {
+		t.Fatal("damaged independent orders")
+	}
+	for range 7 {
+		armyMember(p, units.OrcSpearmen, 3)
+	}
+	for _, side := range []data.Plane{z, z.Opposite()} {
+		if p.ArmyAt(3, 4, side).Size() != 9 || len(p.GetUnits(3, 4, side)) != 9 {
+			t.Fatal("counted a guard twice or lost a group")
+		}
+	}
+	if err := g.PlaneShift(s, p); err != nil {
+		t.Fatal("tower counted itself against capacity", err)
+	}
+	if p.UnitCount() != 9 || a.GetPlane() == z || len(stay.CurrentPath) != 1 {
+		t.Fatal("unexpected merge")
+	}
+	c := armyMember(p, units.OrcSpearmen, 5)
+	p.UpdateUnitLocation(c, 4, 4, z)
+	if _, ok := m.FindPath(4, 4, 3, 4, p, p.FindStackByUnit(c), p.GetFog(z)); ok {
+		t.Fatal("tenth unit admitted")
+	}
+}
+
+type towerAttack struct {
+	quietFleet
+	guards int
+}
+
+func (h *towerAttack) DoCombat(_ *player.Player, _ *player.UnitStack, defender *player.Player, s *player.UnitStack, _ combat.ZoneType) combat.CombatState {
+	h.guards = player.CombinedArmy(defenseGroups(defender, s)).Size()
+	return combat.CombatStateAttackerFlee
+}
+
+func TestAttackTowerFromFarPlane(t *testing.T) {
+	g, h, p, _ := turnWorld()
+	m := g.Model
+	towerAt(m, 3)
+	armyMember(h, units.OrcSpearmen, 3)
+	b := armyMember(h, units.OrcSpearmen, 3)
+	h.UpdateUnitLocation(b, 3, 4, data.PlaneMyrror)
+	c := armyMember(p, units.OrcSpearmen, 2)
+	p.AIBehavior = ai.MakeEnemy2AI()
+	p.DeclareWar(h)
+	s := p.FindStackByUnit(c)
+	attack := &towerAttack{}
+	for _, want := range []int{2, 1} {
+		s.ResetMoves()
+		s.EnableMovers()
+		s.CurrentPath = pathfinding.Path{{3, 4}}
+		m.doAiMoveUnit(attack, p, s)
+		if attack.guards != want || c.GetX() != 2 {
+			t.Fatalf("defense %d wanted %d, attacker x %d", attack.guards, want, c.GetX())
+		}
+		h.UpdateUnitLocation(h.FindStack(3, 4, data.PlaneArcanus).Units()[0], 5, 4, data.PlaneArcanus)
+		attack.guards = 0
 	}
 }

@@ -225,10 +225,10 @@ func (model *GameModel) ComputeCityStackInfo() playerlib.CityStackInfo {
 
     for _, player := range model.Players {
         for _, stack := range player.Stacks {
-            switch stack.Plane() {
-                case data.PlaneArcanus: out.ArcanusStacks[image.Pt(stack.X(), stack.Y())] = stack
-                case data.PlaneMyrror: out.MyrrorStacks[image.Pt(stack.X(), stack.Y())] = stack
-            }
+            if stack.IsEmpty() { continue }
+            pt := image.Pt(stack.X(), stack.Y())
+            if player.PresentOn(stack, data.PlaneArcanus) { out.ArcanusStacks[pt] = stack }
+            if player.PresentOn(stack, data.PlaneMyrror) { out.MyrrorStacks[pt] = stack }
         }
 
         for _, city := range player.Cities {
@@ -802,6 +802,9 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
             }
         }
 
+        // Look up the defenders before moving. Entering an occupied
+        // tower briefly places two banners at the same coordinates.
+        defender, holder := model.FindStack(to.X, to.Y, stack.Plane())
         defer player.RefreshGarrison(oldX, oldY, stack.Plane())
         defer player.RefreshGarrison(mapUse.WrapX(to.X), to.Y, stack.Plane())
         stack.Move(to.X - stack.X(), to.Y - stack.Y(), terrainCost, model.GetNormalizeCoordinateFunc())
@@ -824,9 +827,8 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
         }
 
         for _, enemy := range model.GetEnemies(player) {
-            // FIXME: this should get all stacks at the given location and merge them into a single stack for combat
-            enemyStack := enemy.FindStack(stack.X(), stack.Y(), stack.Plane())
-            if enemyStack != nil {
+            if enemy == holder && defender != nil {
+                enemyStack := defender
                 city := enemy.FindCity(stack.X(), stack.Y(), stack.Plane())
                 zone := combat.ZoneType{
                     City: city,

@@ -692,6 +692,7 @@ func (player *Player) AddEnchantment(enchantment data.Enchantment) {
         defer player.preserveFigures()()
     }
     player.GlobalEnchantments.Insert(enchantment)
+    if enchantment == data.EnchantmentPlanarSeal { player.sealChanged() }
 }
 
 func (player *Player) RemoveEnchantment(enchantment data.Enchantment) {
@@ -699,12 +700,15 @@ func (player *Player) RemoveEnchantment(enchantment data.Enchantment) {
         defer player.preserveFigures()()
     }
     player.GlobalEnchantments.Remove(enchantment)
+    if enchantment == data.EnchantmentPlanarSeal { player.sealChanged() }
 }
 
 func (player *Player) ClearEnchantments() {
     player.RemoveEnchantment(data.EnchantmentCharmOfLife)
     player.RemoveEnchantment(data.EnchantmentCrusade)
+    sealed := player.HasEnchantment(data.EnchantmentPlanarSeal)
     player.GlobalEnchantments.Clear()
+    if sealed { player.sealChanged() }
 }
 
 func (player *Player) preserveFigures() func() {
@@ -1567,9 +1571,15 @@ func (player *Player) UpdateFogVisibility() {
     // make tiles visible
     for unit := range player.Units() {
         sight := unit.GetSightRange()
-        player.LiftFogSquare(unit.GetX(), unit.GetY(), sight, unit.GetPlane())
-        if unit.GetBusy() == units.BusyStatusPatrol && !unit.IsFlying() && !unit.HasAbility(data.AbilityWindWalking) {
-            player.scoutKnown(unit.GetX(), unit.GetY(), sight+1, unit.GetPlane())
+        scout := func(z data.Plane) {
+            player.LiftFogSquare(unit.GetX(), unit.GetY(), sight, z)
+            if unit.GetBusy() == units.BusyStatusPatrol && !unit.IsFlying() && !unit.HasAbility(data.AbilityWindWalking) {
+                player.scoutKnown(unit.GetX(), unit.GetY(), sight+1, z)
+            }
+        }
+        scout(unit.GetPlane())
+        if player.SharedTower(unit.GetX(), unit.GetY()) {
+            scout(unit.GetPlane().Opposite())
         }
     }
 
@@ -1590,24 +1600,22 @@ func (player *Player) FindStackByUnit(unit units.StackUnit) *UnitStack {
 
 // multiple stacks can be on the same tile
 func (player *Player) FindAllStacks(x int, y int, plane data.Plane) []*UnitStack {
-    var out []*UnitStack
-
-    for _, stack := range player.Stacks {
-        if stack.X() == x && stack.Y() == y && stack.Plane() == plane {
-            out = append(out, stack)
-        }
+    out := player.RegisteredAt(x, y, plane)
+    if player.SharedTower(x, y) {
+        out = append(out, player.RegisteredAt(x, y, plane.Opposite())...)
     }
-
     return out
 }
 
 func (player *Player) FindStack(x int, y int, plane data.Plane) *UnitStack {
+    var opposite *UnitStack
     for _, stack := range player.Stacks {
-        if stack.X() == x && stack.Y() == y && stack.Plane() == plane {
-            return stack
+        if !stack.IsEmpty() && stack.X() == x && stack.Y() == y {
+            if stack.Plane() == plane { return stack }
+            opposite = stack
         }
     }
-
+    if opposite != nil && player.SharedTower(x, y) { return opposite }
     return nil
 }
 

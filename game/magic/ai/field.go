@@ -61,10 +61,8 @@ type CampaignWorld interface {
 func newFieldPlan(ai *Enemy2AI, p *player.Player, w CampaignWorld, roll func(int) int) *fieldPlan {
 	f := &fieldPlan{ai: ai, p: p, w: w, roll: roll, land: surveyLand(p, w, w.WorldMagic()), assigned: make(map[units.StackUnit]bool), blocked: make(map[data.PlanePoint]bool), claimed: make(map[data.PlanePoint]bool)}
 	for _, other := range w.GetEnemies(p) {
-		for _, s := range other.Stacks {
-			if !s.IsEmpty() && p.ObserveEnemy(s) != nil {
-				f.blocked[square(at(s), s.Plane())] = true
-			}
+		for s, z := range p.ObservedPositions(other) {
+			f.blocked[square(at(s), z)] = true
 		}
 	}
 	for u := range p.Units() {

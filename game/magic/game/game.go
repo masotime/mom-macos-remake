@@ -3641,7 +3641,7 @@ func (game *Game) doPlayerUpdate(yield coroutine.YieldFunc, player *playerlib.Pl
     rightClick := inputmanager.RightClick()
 
     clickedMap := leftClick && game.InOverworldArea(mouseX, mouseY)
-    if player.SelectedStack != nil && player.SelectedStack.Plane() == game.Model.Plane {
+    if player.PresentOn(player.SelectedStack, game.Model.Plane) {
         stack := player.SelectedStack
         origin := image.Pt(stack.X(), stack.Y())
         dx, dy := inputmanager.CombineMoveDeltas(keys)
@@ -3714,7 +3714,7 @@ func (game *Game) doPlayerUpdate(yield coroutine.YieldFunc, player *playerlib.Pl
                                     game.doEnemyCityView(yield, city, player, otherPlayer)
                                 }
                             } else if player.IsVisible(tileX, tileY, game.Model.Plane) {
-                                enemyStack := player.ObserveEnemy(otherPlayer.ArmyAt(tileX, tileY, game.Model.Plane))
+                                enemyStack := player.ObserveEnemyOn(otherPlayer.ArmyAt(tileX, tileY, game.Model.Plane), game.Model.Plane)
                                 if enemyStack != nil {
                                     quit := false
                                     clicked := func(unit unitview.UnitView){
@@ -4602,7 +4602,11 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     }
     groups := defenseGroups(defender, defenderStack)
     defenderStack = playerlib.CombinedArmy(groups)
-    landscape := game.GetCombatLandscape(defenderStack.X(), defenderStack.Y(), defenderStack.Plane())
+    x, y, plane := defenderStack.X(), defenderStack.Y(), attackerStack.Plane()
+    if game.GetMap(plane).HasOpenTower(x, y) {
+        zone.Encounter = combat.ZoneTower
+    }
+    landscape := game.GetCombatLandscape(x, y, plane)
 
     // do graphic combat only if a human is involved
     useHuman := attacker.IsHuman() || defender.IsHuman()
@@ -4621,7 +4625,6 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
     events := make(chan combat.CombatEvent, 1000)
 
-    x, y, plane := defenderStack.X(), defenderStack.Y(), defenderStack.Plane()
     zone.Node = game.Model.GetMap(plane).GetMagicNode(x, y)
     zone.Site = combatSite(game.GetMap(plane), x, y)
     combatModel := combat.MakeCombatModel(game.AllSpells(), defendingArmy, attackingArmy, landscape, plane, zone, game.GetInfluenceMagic(x, y, plane), x, y, events, nil)

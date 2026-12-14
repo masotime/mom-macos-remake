@@ -27,7 +27,7 @@ func (m *GameModel) FindPath(oldX, oldY, newX, newY int, owner *player.Player, s
 	occupied := m.routeBlockers(owner, plane, fog)
 	friendly := make(map[image.Point]player.TravelMode)
 	for _, s := range owner.Stacks {
-		if s.IsEmpty() || s.Plane() != plane {
+		if !owner.PresentOn(s, plane) {
 			continue
 		}
 		pt := image.Pt(s.X(), s.Y())
@@ -143,7 +143,7 @@ func (m *GameModel) routeBlockers(owner *player.Player, plane data.Plane, fog da
 			continue
 		}
 		for _, s := range enemy.Stacks {
-			if s.IsEmpty() || s.Plane() != plane {
+			if !enemy.PresentOn(s, plane) {
 				continue
 			}
 			pt := image.Pt(s.X(), s.Y())
@@ -167,11 +167,11 @@ func (m *GameModel) routeBlockers(owner *player.Player, plane data.Plane, fog da
 func (m *GameModel) appendMapStacks(out []*player.UnitStack, owner *player.Player, plane data.Plane) []*player.UnitStack {
 	viewer := m.GetHumanPlayer()
 	for _, s := range owner.Stacks {
-		if s.IsEmpty() || s.Plane() != plane {
+		if !owner.PresentOn(s, plane) {
 			continue
 		}
 		if owner != viewer {
-			s = viewer.ObserveEnemy(s)
+			s = viewer.ObserveEnemyOn(s, plane)
 		}
 		if s != nil {
 			out = append(out, s)

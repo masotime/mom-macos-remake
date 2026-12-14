@@ -28,7 +28,7 @@ func (game *Game) checkPlaneShift(party *player.UnitStack, owner *player.Player)
 	if !tile.Valid() || tile.Tile.IsWater() && len(party.Stranded()) > 0 || tile.Tile.IsLand() && travel.Sailing && !travel.Flying {
 		return blocked
 	}
-	if other := owner.ArmyAt(x, y, dst); other != nil && !travel.CanMerge(other.Travel()) {
+	if other := player.CombinedArmy(owner.RegisteredAt(x, y, dst)); other != nil && !travel.CanMerge(other.Travel()) {
 		return errors.New("There is no room for the whole army on the other plane.")
 	}
 	if c := owner.FindCity(x, y, dst); c != nil {

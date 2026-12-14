@@ -28,9 +28,21 @@ func movingParty(stack *player.UnitStack) (*player.UnitStack, bool) {
 	return party, len(active) > 0
 }
 
+// Preview a departure through a tower without moving the actual troops
+// or changing their existing orders until the route is accepted.
+type departingParty struct {
+	*player.UnitStack
+	plane data.Plane
+}
+
+func (p departingParty) Plane() data.Plane { return p.plane }
+
 func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, target image.Point, ask bool) {
 	stack := owner.SelectedStack
-	plane := stack.Plane()
+	plane := game.Model.Plane
+	if !owner.PresentOn(stack, plane) {
+		return
+	}
 	if target.Y < 0 || target.Y >= game.GetMap(plane).Height() {
 		return
 	}
@@ -53,13 +65,13 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 		}
 	} else {
 		var ok bool
-		path, ok = game.Model.FindPath(stack.X(), stack.Y(), target.X, target.Y, owner, party, owner.GetFog(plane))
+		path, ok = game.Model.FindPath(stack.X(), stack.Y(), target.X, target.Y, owner, departingParty{party, plane}, owner.GetFog(plane))
 		if !ok {
 			game.blinkRed(yield)
 			return
 		}
 		if ask && len(path) > 0 {
-			order := game.Model.travelPlan(owner, party, path, now)
+			order := game.Model.travelPlanOn(owner, party, path, now, plane)
 			// A road or fast unit can cross many squares in one turn. Only
 			// a single step that can happen immediately skips confirmation.
 			if (len(path) > 1 || order.today == 0) && !game.confirmRoute(yield, order) {
@@ -81,6 +93,9 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 			left.CurrentPath = stack.CurrentPath
 			game.RefreshUI()
 		}
+	}
+	if stack.Plane() != plane {
+		stack.SetPlane(plane)
 	}
 	stack.SetBuildRoadPath(nil)
 	if gate {
@@ -119,9 +134,13 @@ type travelOrder struct {
 // Movement checks for points before each step, so even half a point
 // suffices to enter a mountain as the last step of the turn.
 func (model *GameModel) travelPlan(owner *player.Player, party *player.UnitStack, path pathfinding.Path, now bool) travelOrder {
+	return model.travelPlanOn(owner, party, path, now, party.Plane())
+}
+
+func (model *GameModel) travelPlanOn(owner *player.Player, party *player.UnitStack, path pathfinding.Path, now bool, plane data.Plane) travelOrder {
 	order := travelOrder{path: path, turns: 1}
-	m := model.GetMap(party.Plane())
-	fog := owner.GetFog(party.Plane())
+	m := model.GetMap(plane)
+	fog := owner.GetFog(plane)
 	here := image.Pt(party.X(), party.Y())
 	remaining := party.GetRemainingMoves()
 	if !now || party.AnyOutOfMoves() {
@@ -129,7 +148,7 @@ func (model *GameModel) travelPlan(owner *player.Player, party *player.UnitStack
 	}
 	speed := party.TravelSpeed()
 	getStack := func(x, y int) (player.PathStack, bool) {
-		s := owner.ArmyAt(m.WrapX(x), y, party.Plane())
+		s := owner.ArmyAt(m.WrapX(x), y, plane)
 		return s, s != nil
 	}
 	for i, next := range path {
