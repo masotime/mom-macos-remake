@@ -63,6 +63,7 @@ const (
 )
 
 type ZoneType struct {
+    Site *BattleSite
     Node *maplib.ExtraMagicNode
     // fighting in a city
     City *citylib.City
@@ -1408,6 +1409,7 @@ func (unit *ArmyUnit) VisibleFigures() int {
 }
 
 type Army struct {
+    Island bool
     Player ArmyPlayer
     ManaPool int
     Range fraction.Fraction
@@ -1783,8 +1785,14 @@ func MakeCombatModel(allSpells spellbook.Spells, defendingArmy *Army, attackingA
         Remote: remote,
     }
 
-    model.AttackingArmy.LayoutUnits(TeamAttacker, model)
-    model.DefendingArmy.LayoutUnits(TeamDefender, model)
+    if zone.Site != nil {
+        model.prepareSite(overworldX, overworldY)
+        model.deploy(TeamAttacker)
+        model.deploy(TeamDefender)
+    } else {
+        model.AttackingArmy.LayoutUnits(TeamAttacker, model)
+        model.DefendingArmy.LayoutUnits(TeamDefender, model)
+    }
 
     model.Initialize(allSpells, overworldX, overworldY)
 
@@ -1832,13 +1840,7 @@ func (model *CombatModel) IsLegalLocation(x int, y int) bool {
         return false
     }
 
-    if model.Zone.City != nil || model.Zone.Encounter != ZoneNone {
-        if x == TownCenterX && y == TownCenterY {
-            return false
-        }
-    }
-
-    return true
+    return !model.structureAt(x, y) && !(model.Zone.City != nil && x == TownCenterX && y == TownCenterY)
 }
 
 // do N rolls (n=strength) where each roll has 'chance' success. return number of successful rolls
@@ -1885,7 +1887,7 @@ func computeRangeToFortress(plane data.Plane, x int, y int, player ArmyPlayer) f
 }
 
 func (model *CombatModel) IsInsideMap(x int, y int) bool {
-    return x >= 0 && y >= 0 && y < model.MaxHeight() && x < model.MaxWidth()
+    return x >= 0 && y >= 0 && y < model.MaxHeight() && x < model.MaxWidth() && (model.Zone.Site == nil || inBattle(x, y))
 }
 
 func (model *CombatModel) MaxWidth() int {
@@ -2074,8 +2076,7 @@ func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, unit *Army
                 x := cx + dx
                 y := cy + dy
 
-                if x >= 0 && y >= 0 && y < len(model.Tiles) && x < len(model.Tiles[y]) {
-
+                if model.IsInsideMap(x, y) {
                     canMove := tileEmpty(x, y) && v.terrain(&model.Tiles[y][x]) > 0
 
                     // towers are impassable to all units
@@ -2348,10 +2349,12 @@ func (model *CombatModel) GetSideForPlayer(player ArmyPlayer) MapSide {
 
 // returns true if the given coordinates are on the given side
 func (model *CombatModel) IsOnSide(x int, y int, side MapSide) bool {
-    // FIXME: verify these coordinates
+    if !model.IsInsideMap(x, y) {
+        return false
+    }
     switch side {
-        case MapSideAttacker: return y >= 15
-        case MapSideDefender: return y <= 12
+        case MapSideAttacker: return y >= 14
+        case MapSideDefender: return y < 14
     }
 
     return true
@@ -2378,7 +2381,7 @@ func (model *CombatModel) FindEmptyTile(side MapSide) (int, int, error) {
         x := middleX + rand.N(distance) - distance/2
         y := middleY + rand.N(distance) - distance/2
 
-        if x >= 0 && x < len(model.Tiles[0]) && y >= 0 && y < len(model.Tiles) && model.GetUnit(x, y) == nil {
+        if model.IsOnSide(x, y, side) && model.canOccupy(x, y) {
             return x, y, nil
         }
 
@@ -3106,7 +3109,8 @@ func (model *CombatModel) DoTargetUnitSpell(army *Army, spell spellbook.Spell, t
     }
 }
 
-func (model *CombatModel) DoTargetTileSpell(army *Army, spell spellbook.Spell, canTarget func(int, int) bool, onTarget func(int, int)){
+func (model *CombatModel) DoTargetTileSpell(army *Army, spell spellbook.Spell, valid func(int, int) bool, onTarget func(int, int)){
+    canTarget := func(x, y int) bool { return model.IsInsideMap(x, y) && valid(x, y) }
     selecter := TeamAttacker
     if army == model.DefendingArmy {
         selecter = TeamDefender
@@ -3612,12 +3616,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             })
         case "Magic Vortex":
             // TODO: remote
-            // FIXME: should this also take walls into account?
-            unoccupied := func (x int, y int) bool {
-                return model.GetUnit(x, y) == nil && !model.ContainsMagicVortex(x, y)
-            }
-
-            model.DoTargetTileSpell(army, spell, unoccupied, func (x int, y int){
+            model.DoTargetTileSpell(army, spell, model.canOccupy, func (x int, y int){
                 vortex := spellSystem.CreateMagicVortex(model.GetTeamForArmy(army), x, y)
                 vortex.Moved = true
                 vortex.Id = model.NextMagicVortexId()
@@ -4204,10 +4203,9 @@ func (model *CombatModel) DoSummoningSpell(spellSystem SpellSystem, army *Army, 
     side := model.GetSideForPlayer(army.Player)
 
     allowed := func (x int, y int) bool {
-        return model.GetUnit(x, y) == nil && model.IsOnSide(x, y, side)
+        return model.IsOnSide(x, y, side) && model.canOccupy(x, y)
     }
 
-    // FIXME: pass in a canTarget function that only allows summoning on an empty tile on the casting wizards side of the battlefield
     model.DoTargetTileSpell(army, spell, allowed, func (x int, y int){
         model.AddProjectile(spellSystem.CreateSummoningCircle(x, y))
         model.RemoteSummoningCircle(x, y)
@@ -4278,26 +4276,13 @@ func (model *CombatModel) FinalState() CombatState {
     return CombatStateRunning
 }
 
-func (model *CombatModel) TileIsEmpty(x int, y int) bool {
+func (model *CombatModel) TileIsEmpty(x, y int) bool {
     unit := model.GetUnit(x, y)
-    if unit != nil && unit.GetHealth() > 0 {
-        return false
-    }
-    /*
-    for _, unit := range combat.DefendingArmy.Units {
-        if unit.Health > 0 && unit.X == x && unit.Y == y {
-            return false
-        }
-    }
+    return model.IsInsideMap(x, y) && (unit == nil || unit.GetHealth() <= 0)
+}
 
-    for _, unit := range combat.AttackingArmy.Units {
-        if unit.Health > 0 && unit.X == x && unit.Y == y {
-            return false
-        }
-    }
-    */
-
-    return true
+func (model *CombatModel) canOccupy(x, y int) bool {
+    return model.TileIsEmpty(x, y) && !model.structureAt(x, y) && !model.ContainsWallTower(x, y) && !model.ContainsMagicVortex(x, y)
 }
 
 type CombatActionsInterface interface {

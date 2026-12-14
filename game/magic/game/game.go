@@ -4671,21 +4671,10 @@ func (game *Game) GetCombatLandscape(x int, y int, plane data.Plane) combat.Comb
     tile := game.GetMap(plane).GetTile(x, y)
 
     switch tile.Tile.TerrainType() {
-        case terrain.Hill, terrain.Grass,
-             terrain.Forest, terrain.River, terrain.Shore,
-             terrain.Swamp: return combat.CombatLandscapeGrass
-
+        case terrain.Ocean, terrain.Lake, terrain.Shore: return combat.CombatLandscapeWater
         case terrain.Desert: return combat.CombatLandscapeDesert
-        case terrain.Mountain: return combat.CombatLandscapeMountain
+        case terrain.Mountain, terrain.Volcano, terrain.ChaosNode: return combat.CombatLandscapeMountain
         case terrain.Tundra: return combat.CombatLandscapeTundra
-
-        // FIXME: these cases are special
-        case terrain.Ocean: return combat.CombatLandscapeWater
-        case terrain.Volcano: return combat.CombatLandscapeGrass
-        case terrain.Lake: return combat.CombatLandscapeGrass
-        case terrain.NatureNode: return combat.CombatLandscapeGrass
-        case terrain.SorceryNode: return combat.CombatLandscapeGrass
-        case terrain.ChaosNode: return combat.CombatLandscapeMountain
     }
 
     return combat.CombatLandscapeGrass
@@ -4752,6 +4741,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
     x, y, plane := defenderStack.X(), defenderStack.Y(), defenderStack.Plane()
     zone.Node = game.Model.GetMap(plane).GetMagicNode(x, y)
+    zone.Site = combatSite(game.GetMap(plane), x, y)
     combatModel := combat.MakeCombatModel(game.AllSpells(), defendingArmy, attackingArmy, landscape, plane, zone, game.GetInfluenceMagic(x, y, plane), x, y, events, nil)
     combatModel.DispelOwner = game.Model.DispelOwner
     combatModel.CampaignDifficulty = &game.Model.Settings.Difficulty

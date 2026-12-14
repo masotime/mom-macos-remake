@@ -281,7 +281,7 @@ func (m *CombatModel) spellSquare(a *Army, s spellbook.Spell, eligible func(int,
 	best, bx, by := 0, 0, 0
 	for x := range m.Tiles[0] {
 		for y := range m.Tiles {
-			if eligible != nil && !eligible(x, y) {
+			if !m.IsInsideMap(x, y) || eligible != nil && !eligible(x, y) {
 				continue
 			}
 			v := 0
@@ -293,7 +293,7 @@ func (m *CombatModel) spellSquare(a *Army, s spellbook.Spell, eligible func(int,
 				// Prefer the approach on the attacking side of the town.
 				v = 100 - max(abs(cx-x), abs(cy-y))
 			case "Magic Vortex", "Earth to Mud":
-				if s.Name == "Magic Vortex" && (m.GetUnit(x, y) != nil || m.ContainsMagicVortex(x, y)) {
+				if s.Name == "Magic Vortex" && !m.canOccupy(x, y) {
 					continue
 				}
 				for _, u := range field {

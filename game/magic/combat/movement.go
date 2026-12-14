@@ -81,7 +81,7 @@ func (u *ArmyUnit) CanFollowPath(path pathfinding.Path, infiniteMovement bool) b
 }
 
 func (m *CombatModel) canTeleportTo(u *ArmyUnit, x, y int) bool {
-	if !m.IsInsideMap(x, y) || m.structureAt(x, y) || !m.TileIsEmpty(x, y) || m.ContainsMagicVortex(x, y) || m.ContainsWallTower(x, y) {
+	if !m.canOccupy(x, y) {
 		return false
 	}
 	if !u.IsFlying() && m.IsCloudTile(x, y) != m.IsCloudTile(u.X, u.Y) {
@@ -104,5 +104,8 @@ func (m *CombatModel) clearPaths() {
 }
 
 func (m *CombatModel) structureAt(x, y int) bool {
+	if m.Zone.Site != nil {
+		return image.Pt(x, y) == boardPoint(6, 11) && m.Zone.Encounter != ZoneNone
+	}
 	return x == TownCenterX && y == TownCenterY && m.Zone.Encounter != ZoneNone
 }

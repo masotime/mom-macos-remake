@@ -121,6 +121,11 @@ func (art *meadowArt) drawGround(screen *ebiten.Image, camera ebiten.GeoM, model
 	corners := meadowQuad(camera, size, art.field.Bounds().Size(), model.Plane)
 	screen.DrawTriangles(corners, []uint16{0, 1, 2, 2, 3, 0}, art.field, &ebiten.DrawTrianglesOptions{Filter: ebiten.FilterLinear})
 
+	if model.Zone.Site != nil {
+		drawSite(screen, camera, model)
+		return
+	}
+
 	var grid vector.Path
 	xy := func(x, y int) (float32, float32) {
 		px, py := camera.Apply(float64(x)-.5, float64(y)-.5)

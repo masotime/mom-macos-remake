@@ -262,6 +262,9 @@ func drawHDUnitInfo(dst *ebiten.Image, u *ArmyUnit) {
 // Project the exact four corners used for picking. A dark keyline keeps the
 // gold selection and the mint pointer readable over both grass and snow.
 func (combat *CombatScreen) drawHDHighlight(dst *ebiten.Image, camera ebiten.GeoM, x, y int, selected bool) {
+	if !combat.Model.IsInsideMap(x, y) {
+		return
+	}
 	ink := color.NRGBA{111, 252, 230, 43}
 	if selected {
 		ink = color.NRGBA{255, 214, 100, 78}

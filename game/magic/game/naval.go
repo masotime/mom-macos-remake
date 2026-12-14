@@ -22,6 +22,7 @@ func battleArmy(owner *player.Player, stack *player.UnitStack, landscape combat.
 			wind = wind || u.HasAbility(data.AbilityWindWalking)
 		}
 	}
+	army.Island = island
 	for _, u := range stack.Units() {
 		if floatingIsland(u) || !water && u.IsSailing() && !u.IsFlying() {
 			continue

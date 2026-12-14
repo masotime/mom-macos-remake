@@ -242,6 +242,7 @@ type CombatScreen struct {
     DeathAnimation DeathAnimationType
 
     CameraScale float64
+    initialCamera ebiten.GeoM
     ExtraControl bool
 
     ExtraHighlightedUnit *ArmyUnit
@@ -388,6 +389,7 @@ func MakeCombatScreen(cache *lbx.LbxCache, defendingArmy *Army, attackingArmy *A
         DrawClouds: zone.City != nil && zone.City.HasEnchantment(data.CityEnchantmentFlyingFortress),
         Fonts: fonts,
         Coordinates: coordinates,
+        initialCamera: coordinates,
         // ScreenToTile: screenToTile,
         WhitePixel: whitePixel,
         DeathAnimation: DeathColorFade,
@@ -395,6 +397,7 @@ func MakeCombatScreen(cache *lbx.LbxCache, defendingArmy *Army, attackingArmy *A
         Model: model,
     }
 
+    combat.resetCamera()
     combat.Drawer = combat.NormalDraw
     combat.TopDownOrder = combat.computeTopDownOrder()
 
@@ -2803,19 +2806,11 @@ func (combat *CombatScreen) ProcessInput() {
             case ebiten.KeyRight:
                 combat.Coordinates.Translate(-speed, 0)
             case ebiten.KeyEqual:
-                if combat.CameraScale < 3 {
-                    combat.CameraScale *= 1 + 0.01
-                    combat.Coordinates.Scale(1.01, 1.01)
-                }
+                combat.zoom(1.01, 160, 83)
             case ebiten.KeyMinus:
-                if combat.CameraScale > 0.5 {
-                    combat.CameraScale *= 1.0 - 0.01
-                    combat.Coordinates.Scale(0.99, 0.99)
-                }
+                combat.zoom(0.99, 160, 83)
             case ebiten.KeySpace:
-                normalized := 1 / combat.CameraScale
-                combat.CameraScale *= normalized
-                combat.Coordinates.Scale(normalized, normalized)
+                combat.resetCamera()
             case ebiten.KeyTab:
                 if combat.Model.SelectedUnit != nil && !combat.Model.IsAIControlled(combat.Model.SelectedUnit) {
                     combat.ExtraHighlightedUnit = combat.Model.SelectedUnit
@@ -2842,9 +2837,10 @@ func (combat *CombatScreen) ProcessInput() {
 
     _, wheelY := inputmanager.Wheel()
 
-    wheelScale := 1 + float64(wheelY) / 10
-    combat.CameraScale *= wheelScale
-    combat.Coordinates.Scale(wheelScale, wheelScale)
+    if wheelY != 0 {
+        x, y := inputmanager.MousePosition()
+        combat.zoom(1 + wheelY/10, float64(x)/scale.ScaleAmount, float64(y)/scale.ScaleAmount)
+    }
 }
 
 func (combat *CombatScreen) UpdateDamageIndicators() {

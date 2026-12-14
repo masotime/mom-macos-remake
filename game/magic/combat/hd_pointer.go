@@ -21,6 +21,7 @@ func (combat *CombatScreen) drawHDPointer(dst *ebiten.Image) {
 		if u == nil || m.IsAIControlled(u) || u.Moving || u.Attacking || combat.ButtonsDisabled || len(m.Projectiles) > 0 || m.RemoteProjectiles > 0 {
 			return
 		}
+		combat.groundHint(dst)
 	}
 	var icon *ebiten.Image
 	tint := skin.Positive

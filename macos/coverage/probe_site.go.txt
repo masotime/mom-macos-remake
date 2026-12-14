@@ -1,0 +1,46 @@
+package game
+
+import (
+	"fmt"
+
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/optional"
+)
+
+func init() { probes["ground"] = (*audit).battleGround }
+
+func (q *audit) battleGround() {
+	for i, land := range []combat.CombatLandscape{combat.CombatLandscapeGrass, combat.CombatLandscapeGrass, combat.CombatLandscapeMountain, combat.CombatLandscapeWater, combat.CombatLandscapeDesert, combat.CombatLandscapeTundra} {
+		home := q.army(true, units.Longbowmen, units.OrcSwordsmen, units.OrcShamans, units.HighMenSpearmen, units.HighMenCavalry, units.HighMenBowmen)
+		away := q.army(false, units.OrcSwordsmen, units.HellHounds, units.Warlocks)
+		if land == combat.CombatLandscapeWater {
+			home.Cleanup()
+			away.Cleanup()
+			home = q.army(true, units.OrcSpearmen, units.HighMenBowmen)
+			home.Island = true
+			for _, u := range home.GetUnits() {
+				u.OnFloatingIsland = true
+			}
+			away = q.army(false, units.Trireme)
+		}
+		site := &combat.BattleSite{Hills: i == 1, Roads: [9]bool{false, true, false, true, true, true, false, false, true}}
+		cfg := combat.ZoneType{Site: site}
+		m := combat.MakeCombatModel(q.AllSpells(), home, away, land, data.PlaneArcanus, cfg, data.MagicNone, 23, 18, make(chan combat.CombatEvent, 1000), nil)
+		c := combat.MakeCombatScreen(q.Cache, home, away, optional.Of[combat.ArmyPlayer](home.Player), land, data.PlaneArcanus, cfg, m)
+		if i == 1 {
+			m.CreateEarthToMud(13, 14)
+		}
+		c.Counter = 41
+		c.MouseTileX, c.MouseTileY = 12, 13
+		c.MouseState = combat.CombatNotOk
+		if m.CanMoveTo(m.SelectedUnit, 12, 13, false) {
+			c.MouseState = combat.CombatMoveOk
+		}
+		q.centered(fmt.Sprintf("BT%02d", i+1), c.Draw)
+		c.Cancel()
+		home.Cleanup()
+		away.Cleanup()
+	}
+}
