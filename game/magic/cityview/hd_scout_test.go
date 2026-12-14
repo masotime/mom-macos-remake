@@ -1,9 +1,12 @@
 package cityview
 
 import (
+	"fmt"
+	"testing"
+
+	citylib "github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
-	"testing"
 )
 
 func TestScoutRuler(t *testing.T) {
@@ -14,7 +17,7 @@ func TestScoutRuler(t *testing.T) {
 	}
 	owner.Wizard.Banner = data.BannerRed
 	owner.Wizard.Name = "Sera"
-	if scoutRuler(viewer, owner, true) != "Unknown wizard" || len(viewer.PlayerRelations) != 0 {
+	if scoutRuler(viewer, owner, true) != "Unknown wizard" || scoutRelation(viewer, owner, true) != nil || len(viewer.PlayerRelations) != 0 {
 		t.Fatal("premature introduction")
 	}
 	r := new(player.Relationship)
@@ -30,8 +33,44 @@ func TestScoutRuler(t *testing.T) {
 		if got := scoutRuler(viewer, owner, true); got != tc.want {
 			t.Errorf("got %q, want %q", got, tc.want)
 		}
-		if scoutRuler(viewer, owner, false) != "" {
+		if scoutRelation(viewer, owner, true) != r || scoutRelation(viewer, owner, false) != nil || scoutRuler(viewer, owner, false) != "" {
 			t.Fatal("revealed owner outside sight")
+		}
+	}
+}
+
+func TestScoutOutpostGrowth(t *testing.T) {
+	for _, race := range append(data.ArcanianRaces(), data.MyrranRaces()...) {
+		c := &citylib.City{Name: "Willow", Outpost: true, Race: race}
+		if c.String() != "Outpost of Willow" {
+			t.Fatal(c.String())
+		}
+		base := BuildingNormalHouse1
+		switch race.HouseType() {
+		case data.HouseTypeTree:
+			base = BuildingTreeHouse1
+		case data.HouseTypeHut:
+			base = BuildingHutHouse1
+		}
+		for n := 1; n <= 9; n++ {
+			c.Population = n * 100
+			if scoutPopulation(c, false) != "" || len(scoutBuildings(c, false)) != 0 {
+				t.Fatal("outpost growth outside sight")
+			}
+			houses := scoutBuildings(c, true)
+			if len(houses) != n || scoutPopulation(c, true) != fmt.Sprintf("%d / 1,000 residents", c.Population) {
+				t.Fatalf("%v at %d residents: %d dwellings", race, c.Population, len(houses))
+			}
+			for _, h := range houses {
+				if h.Building < base || h.Building > base+2 {
+					t.Fatalf("%v: house %d", race, h.Building)
+				}
+			}
+		}
+		c.Outpost = false
+		c.Population = 1000
+		if c.String() != "Hamlet of Willow" || scoutPopulation(c, true) != "Population  1000" {
+			t.Fatalf("growth into %s", c)
 		}
 	}
 }

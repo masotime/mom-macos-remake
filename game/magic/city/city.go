@@ -176,6 +176,7 @@ func (city *City) GetPlanePoint() data.PlanePoint {
 }
 
 func (city *City) String() string {
+    if city.Outpost { return "Outpost of " + city.Name }
     return fmt.Sprintf("%v of %v", city.GetSize(), city.Name)
 }
 

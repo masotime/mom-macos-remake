@@ -1681,7 +1681,10 @@ func drawCityScape(screen *ebiten.Image, city *citylib.City, buildings []Buildin
                 }
 
                 if building.Building == buildinglib.BuildingFortress {
-                    text = fmt.Sprintf("%v's Fortress", player.Wizard.Name)
+                    text = "Fortress"
+                    if player != nil {
+                        text = fmt.Sprintf("%v's Fortress", player.Wizard.Name)
+                    }
                 }
 
                 printX, printY := baseGeoM.Apply(float64(x + extent.X / 2) + roadX, float64(y + 1) + roadY)
@@ -2698,7 +2701,14 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
 
     quit := false
 
-    buildings := makeBuildingSlots(city)
+    visible := player.IsVisible(city.X, city.Y, city.Plane)
+    stack := player.ObserveEnemyOn(otherPlayer.ArmyAt(city.X, city.Y, city.Plane), city.Plane)
+    buildings := scoutBuildings(city, visible)
+    // A Fortress tooltip must obey the same contact and sight rules as the header.
+    var knownOwner *playerlib.Player
+    if scoutRelation(player, otherPlayer, visible) != nil {
+        knownOwner = otherPlayer
+    }
 
     var background *ebiten.Image
     panel := image.Rect(53, 0, 268, 200)
@@ -2725,8 +2735,7 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
             useOptions.ColorScale.ScaleAlpha(getAlpha())
 
             if scale.HD {
-                visible := player.IsVisible(city.X, city.Y, city.Plane)
-                drawScoutTown(screen, city, panel, currentUnitName, scoutRuler(player, otherPlayer, visible), visible, getAlpha())
+                drawScoutTown(screen, city, panel, currentUnitName, scoutRuler(player, otherPlayer, visible), visible, stack != nil, getAlpha())
                 ui.StandardDraw(screen)
                 return
             }
@@ -2735,7 +2744,7 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
             fontOptions := font.FontOptions{Options: &useOptions, Scale: scale.ScaleAmount}
 
             titleX, titleY := options.GeoM.Apply(float64(20), float64(3))
-            fonts.BigFont.PrintOptions(screen, titleX, titleY, fontOptions, fmt.Sprintf("%v of %s", city.GetSize(), city.Name))
+            fonts.BigFont.PrintOptions(screen, titleX, titleY, fontOptions, city.String())
             raceX, raceY := options.GeoM.Apply(float64(6), float64(19))
             fonts.DescriptionFont.PrintOptions(screen, raceX, raceY, fontOptions, fmt.Sprintf("%v", city.Race))
 
@@ -2759,7 +2768,7 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
         ui.AddGroup(group)
         x1, y1 := options.GeoM.Apply(5, 102)
 
-        cityScapeElement := makeCityScapeElement(cache, group, city, &help, &imageCache, func(buildinglib.Building){}, buildings, buildinglib.BuildingNone, int(x1), int(y1), fonts, otherPlayer, &getAlpha)
+        cityScapeElement := makeCityScapeElement(cache, group, city, &help, &imageCache, func(buildinglib.Building){}, buildings, buildinglib.BuildingNone, int(x1), int(y1), fonts, knownOwner, &getAlpha)
 
         group.AddElement(cityScapeElement)
 
@@ -2802,7 +2811,6 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
             },
         })
 
-        stack := player.ObserveEnemyOn(otherPlayer.ArmyAt(city.X, city.Y, city.Plane), city.Plane)
         if stack != nil {
             inside := 0
             for i, unit := range stack.Units() {

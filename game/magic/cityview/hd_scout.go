@@ -5,6 +5,7 @@ import (
 	"image"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
 	citylib "github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
@@ -15,6 +16,14 @@ import (
 
 // Do not disclose a recent capture outside sight, identify a wizard before
 // first contact or create a diplomatic relation just to draw the panel.
+func scoutRelation(viewer, owner *player.Player, visible bool) *player.Relationship {
+	if !visible || owner.IsNeutral() {
+		return nil
+	}
+	r, _ := viewer.GetDiplomaticRelation(owner)
+	return r
+}
+
 func scoutRuler(viewer, owner *player.Player, visible bool) string {
 	if !visible {
 		return ""
@@ -22,8 +31,8 @@ func scoutRuler(viewer, owner *player.Player, visible bool) string {
 	if owner.IsNeutral() {
 		return "Independent"
 	}
-	r, met := viewer.GetDiplomaticRelation(owner)
-	if !met || r == nil {
+	r := scoutRelation(viewer, owner, visible)
+	if r == nil {
 		return "Unknown wizard"
 	}
 	name := owner.Wizard.Name
@@ -41,26 +50,71 @@ func scoutRuler(viewer, owner *player.Player, visible bool) string {
 	return name + " · No treaty"
 }
 
+// Do not fill a new outpost with a mature town's random houses. Keep the
+// normal scenery, roads and shore. Add one dwelling per hundred residents.
+func scoutBuildings(c *citylib.City, visible bool) []BuildingSlot {
+	if !c.Outpost {
+		return makeBuildingSlots(c)
+	}
+	if !visible {
+		return nil
+	}
+	house := BuildingNormalHouse1
+	switch c.Race.HouseType() {
+	case data.HouseTypeTree:
+		house = BuildingTreeHouse1
+	case data.HouseTypeHut:
+		house = BuildingHutHouse1
+	}
+	// Draw from back to front. The first residents cluster near the center.
+	var slots []BuildingSlot
+	for _, plot := range []struct{ x, y, order int }{
+		{71, 24, 7}, {119, 25, 5}, {157, 25, 9},
+		{54, 42, 4}, {96, 42, 1}, {140, 42, 3},
+		{42, 64, 8}, {80, 64, 2}, {117, 64, 6},
+	} {
+		if plot.order <= c.GetOutpostHouses() {
+			kind := house + building.Building((plot.order-1)%3)
+			slots = append(slots, BuildingSlot{Building: kind, Point: image.Pt(plot.x, plot.y)})
+		}
+	}
+	return slots
+}
+
+func scoutPopulation(c *citylib.City, visible bool) string {
+	if c.Outpost {
+		if !visible {
+			return ""
+		}
+		return fmt.Sprintf("%d / 1,000 residents", c.Population)
+	}
+	return fmt.Sprintf("Population  %d", c.Citizens()*1000)
+}
+
 // Rival towns use a separate, read-only layout. Leave the garrison and
 // enchantment hit areas in their model positions, including during faders.
-func drawScoutTown(dst *ebiten.Image, city *citylib.City, box image.Rectangle, unit, ruler string, visible bool, a float32) {
+func drawScoutTown(dst *ebiten.Image, city *citylib.City, box image.Rectangle, unit, ruler string, visible, guarded bool, a float32) {
 	uilib.DrawHDPanel(dst, box, a)
 	at := func(l, t, r, b int) image.Rectangle { return image.Rect(l, t, r, b).Add(box.Min) }
 	w := box.Dx() - 6
-	skin.Center(dst, fmt.Sprintf("%v of %s", city.GetSize(), city.Name), at(9, 2, w-4, 17), 11, skin.Gold, a)
+	skin.Center(dst, city.String(), at(9, 2, w-4, 17), 11, skin.Gold, a)
 	skin.Text(dst, fmt.Sprintf("%v", city.Race), at(7, 16, 54, 26), 7.3, skin.Cream, a)
 	skin.Center(dst, ruler, at(55, 16, 139, 26), 6.7, skin.Gold, a)
-	skin.Text(dst, fmt.Sprintf("Population  %d", city.Population/1000*1000), at(141, 16, w, 26), 6.4, skin.Quiet, a)
+	skin.Text(dst, scoutPopulation(city, visible), at(141, 16, w, 26), 6.4, skin.Quiet, a)
 	skin.Inset(dst, at(5, 26, w, 42), false, a)
-	// Keep the three roles in order. Reduce spacing for large late-game cities.
-	counts := [...]int{city.Farmers, city.Workers, city.Rebels}
-	gap := min(10., float64(w-12)/float64(max(1, counts[0]+counts[1]+counts[2])))
-	col := 0
-	for role, n := range counts {
-		for range n {
-			l := 8 + int(float64(col)*gap)
-			skin.Image(dst, citizenArt(city.Race, role), at(l, 27, l+min(9, int(gap)), 40), a)
-			col++
+	if city.Outpost {
+		skin.Center(dst, "An outpost becomes a hamlet at 1,000 residents.", at(8, 27, w-3, 41), 6.8, skin.Cream, a)
+	} else {
+		// Keep the three roles in order. Reduce spacing for large late-game cities.
+		counts := [...]int{city.Farmers, city.Workers, city.Rebels}
+		gap := min(10., float64(w-12)/float64(max(1, counts[0]+counts[1]+counts[2])))
+		col := 0
+		for role, n := range counts {
+			for range n {
+				l := 8 + int(float64(col)*gap)
+				skin.Image(dst, citizenArt(city.Race, role), at(l, 27, l+min(9, int(gap)), 40), a)
+				col++
+			}
 		}
 	}
 	skin.Text(dst, "Garrison", at(6, 42, 47, 51), 6.8, skin.Gold, a)
@@ -69,9 +123,15 @@ func drawScoutTown(dst *ebiten.Image, city *citylib.City, box image.Rectangle, u
 	skin.Inset(dst, at(5, 51, 137, 91), false, a)
 	if !visible {
 		skin.Center(dst, "Outside scouting range", at(6, 51, 136, 91), 6, skin.Quiet, a)
+	} else if !guarded {
+		skin.Center(dst, "No visible garrison", at(6, 51, 136, 91), 6, skin.Quiet, a)
 	}
 	skin.Inset(dst, at(139, 51, w, 91), false, a)
-	skin.Text(dst, "Buildings", at(6, 91, w, 101), 7, skin.Gold, a)
+	if city.Outpost {
+		skin.Text(dst, "A successful attack destroys the outpost.", at(6, 91, w, 101), 6.5, skin.Gold, a)
+	} else {
+		skin.Text(dst, "Buildings", at(6, 91, w, 101), 7, skin.Gold, a)
+	}
 }
 
 // The ten ticks represent hundreds of inhabitants until town status.
@@ -79,7 +139,7 @@ func drawScoutTown(dst *ebiten.Image, city *citylib.City, box image.Rectangle, u
 func DrawOutpost(dst *ebiten.Image, box image.Rectangle, city *citylib.City, rename, guarded bool) {
 	uilib.DrawHDPanel(dst, box, 1)
 	at := func(l, t, r, b int) image.Rectangle { return image.Rect(l, t, r, b).Add(box.Min) }
-	name := "Outpost of " + city.Name
+	name := city.String()
 	if rename {
 		name = "New outpost founded"
 	}

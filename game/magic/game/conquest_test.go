@@ -2,6 +2,7 @@ package game
 
 import (
 	"image"
+	"strings"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
@@ -172,6 +173,32 @@ func TestConquestReserveLimitsAndResignation(t *testing.T) {
 		g.Model.resignInExile(winner, loser)
 		if !loser.Defeated || winner.Mana != min(balance+75, 30000) || winner.Gold != min(balance+150, 30000) || winner.Fame != 11 {
 			t.Errorf("final rewards %+v", []int{winner.Mana, winner.Gold, winner.Fame})
+		}
+	}
+}
+
+func TestOutpostLossNotice(t *testing.T) {
+	for _, defend := range []bool{false, true} {
+		g, a, b, _ := conquestFixture()
+		if defend {
+			a, b = b, a
+		}
+		a.Gold, a.Fame, b.Gold, b.Fame = 32, 6, 90, 7
+		home := conquestTown(b, 2, true)
+		post := conquestTown(b, 1, false)
+		post.Name, post.Outpost, post.Population = "Willow", true, 300
+		if g.resolveTown(nil, a, nil, b, post) != cityRazed || len(b.Cities) != 1 || b.Cities[home.GetPlanePoint()] != home || len(a.Cities) != 0 {
+			t.Fatal("outpost retained or occupied")
+		}
+		if a.Gold != 32 || a.Fame != 6 || b.Gold != 90 || b.Fame != 7 {
+			t.Fatal("outpost changed gold or Fame")
+		}
+		if len(g.Events) != 1 {
+			t.Fatalf("expected one notice, got %d", len(g.Events))
+		}
+		msg, ok := (<-g.Events).(*GameEventScroll)
+		if !ok || msg.Title != "Outpost destroyed" || !strings.Contains(msg.Text, "Willow on Arcanus (1, 1)") || strings.Contains(msg.Text, "no gold") == defend {
+			t.Fatalf("defending %v, got %#v", defend, msg)
 		}
 	}
 }

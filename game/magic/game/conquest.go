@@ -94,11 +94,20 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 			} else if attacker.IsNeutral() {
 				name = "Raiders"
 			}
+			title := "City " + verb
+			if town.Outpost {
+				title = "Outpost destroyed"
+			}
 			report := fmt.Sprintf("%s %s %s on %s (%d, %d).", name, verb, town.Name, town.Plane, town.X, town.Y)
 			if gold > 0 {
 				report += fmt.Sprintf(" Your treasury lost %d gold.", gold)
 			}
-			g.Events <- &GameEventScroll{Title: "City " + verb, Text: report}
+			g.Events <- &GameEventScroll{Title: title, Text: report}
+		} else if town.Outpost {
+			g.Events <- &GameEventScroll{
+				Title: "Outpost destroyed",
+				Text:  fmt.Sprintf("Your army destroyed %s on %s (%d, %d). Outposts cannot be occupied and yield no gold.", town.Name, town.Plane, town.X, town.Y),
+			}
 		} else if loot > 0 {
 			g.Events <- &GameEventScroll{Title: "City " + verb, Text: fmt.Sprintf("You took %d gold from %s.", loot, town.Name)}
 		}

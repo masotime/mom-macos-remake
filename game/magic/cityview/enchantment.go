@@ -50,7 +50,7 @@ func MakeNewBuildingView(cache *lbx.LbxCache, city *citylib.City, player *player
         },
         Draw: func(ui *uilib.UI, screen *ebiten.Image) {
             if scale.HD {
-                cityCastingFrame(screen, fmt.Sprintf("%v of %s", city.GetSize(), city.Name), "You cast " + name, getAlpha())
+                cityCastingFrame(screen, city.String(), "You cast " + name, getAlpha())
             } else {
                 var options ebiten.DrawImageOptions
 
@@ -61,7 +61,7 @@ func MakeNewBuildingView(cache *lbx.LbxCache, city *citylib.City, player *player
 
                 titleX, titleY := options.GeoM.Apply(float64(background.Bounds().Dx()) / 2, float64(7))
 
-                fonts.BigFont.PrintOptions(screen, titleX, titleY, font.FontOptions{Justify: font.FontJustifyCenter, Options: &options, Scale: scale.ScaleAmount}, fmt.Sprintf("%v of %s", city.GetSize(), city.Name))
+                fonts.BigFont.PrintOptions(screen, titleX, titleY, font.FontOptions{Justify: font.FontJustifyCenter, Options: &options, Scale: scale.ScaleAmount}, city.String())
 
                 descriptionX, descriptionY := options.GeoM.Apply(float64(background.Bounds().Dx()) / 2, float64(background.Bounds().Dy() - fonts.CastFont.Height() - 2))
                 fonts.CastFont.PrintOptions(screen, descriptionX, descriptionY, font.FontOptions{Justify: font.FontJustifyCenter, Scale: scale.ScaleAmount, Options: &options}, fmt.Sprintf("You cast %v", name))
@@ -138,7 +138,7 @@ func MakeEarthquakeView(cache *lbx.LbxCache, city *citylib.City, player *playerl
         },
         Draw: func(ui *uilib.UI, screen *ebiten.Image) {
             if scale.HD {
-                cityCastingFrame(screen, fmt.Sprintf("%v of %s", city.GetSize(), city.Name), "Earthquake!", getAlpha())
+                cityCastingFrame(screen, city.String(), "Earthquake!", getAlpha())
             } else {
                 var options ebiten.DrawImageOptions
 
@@ -149,7 +149,7 @@ func MakeEarthquakeView(cache *lbx.LbxCache, city *citylib.City, player *playerl
 
                 titleX, titleY := options.GeoM.Apply(float64(background.Bounds().Dx()) / 2, float64(7))
 
-                fonts.BigFont.PrintOptions(screen, titleX, titleY, font.FontOptions{Justify: font.FontJustifyCenter, Options: &options, Scale: scale.ScaleAmount}, fmt.Sprintf("%v of %s", city.GetSize(), city.Name))
+                fonts.BigFont.PrintOptions(screen, titleX, titleY, font.FontOptions{Justify: font.FontJustifyCenter, Options: &options, Scale: scale.ScaleAmount}, city.String())
 
                 descriptionX, descriptionY := options.GeoM.Apply(float64(background.Bounds().Dx()) / 2, float64(background.Bounds().Dy() - fonts.CastFont.Height() - 2))
                 fonts.CastFont.PrintOptions(screen, descriptionX, descriptionY, font.FontOptions{Justify: font.FontJustifyCenter, Scale: scale.ScaleAmount, Options: &options}, "Earthquake!")
