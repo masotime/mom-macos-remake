@@ -4485,8 +4485,7 @@ func (game *Game) confirmLairEncounter(yield coroutine.YieldFunc, encounter *map
 func (game *Game) doEncounter(yield coroutine.YieldFunc, player *playerlib.Player, stack *playerlib.UnitStack, encounter *maplib.ExtraEncounter, mapUse *maplib.Map, x int, y int) combat.CombatState {
     // there was nothing in the encounter, just give treasure
     if len(encounter.Units) == 0 {
-        mapUse.RemoveEncounter(x, y)
-        game.createTreasure(encounter.Type, encounter.Budget, data.PlanePoint{X: x, Y: y, Plane: mapUse.Plane}, player)
+        game.clearEncounter(player, stack, encounter, mapUse, x, y)
         yield()
         return combat.CombatStateNoCombat
     }
@@ -4523,18 +4522,7 @@ func (game *Game) doEncounter(yield coroutine.YieldFunc, player *playerlib.Playe
 
     result := game.doCombat(yield, player, stack, defender, playerlib.MakeUnitStackFromUnits(enemies), zone)
     if result == combat.CombatStateAttackerWin {
-        mapUse.RemoveEncounter(x, y)
-
-        game.createTreasure(encounter.Type, encounter.Budget, data.PlanePoint{X: x, Y: y, Plane: mapUse.Plane}, player)
-
-        // defeating a plane tower also removes the tower from the other plane
-        if encounter.Type == maplib.EncounterTypePlaneTower {
-            mapUse.SetPlaneTower(x, y)
-            otherMap := game.GetMap(mapUse.Plane.Opposite())
-            otherMap.RemoveEncounter(x, y)
-            otherMap.SetPlaneTower(x, y)
-        }
-
+        game.clearEncounter(player, stack, encounter, mapUse, x, y)
     } else {
         var remaining []units.Unit
         for index := range enemies {
@@ -4551,33 +4539,18 @@ func (game *Game) doEncounter(yield coroutine.YieldFunc, player *playerlib.Playe
     return result
 }
 
-func (game *Game) createTreasure(encounterType maplib.EncounterType, budget int, point data.PlanePoint, player *playerlib.Player){
-    allSpells, err := spellbook.ReadSpellsFromCache(game.Cache)
-    if err != nil {
-        log.Printf("Error: unable to read spells: %v", err)
-    } else {
-        var heroes []*herolib.Hero
-        for _, hero := range player.HeroPool {
-            // only include available heroes that are not champions
-            if hero.Status == herolib.StatusAvailable && !hero.IsChampion() {
-                heroes = append(heroes, hero)
-            }
-        }
-
-        makeArtifacts := func () []*artifact.Artifact {
-            return game.Model.ArtifactPool.AvailableArtifacts()
-        }
-
-        // cannot find the last spell in treasure
-        allSpells.RemoveSpell(allSpells.FindByName("Spell of Mastery"))
-
-        treasure := makeTreasure(game.Cache, encounterType, budget, point, player.Wizard, player.KnownSpells, allSpells, heroes, makeArtifacts)
-        // FIXME: show treasure ui for human, otherwise just apply treasure for AI
-        select {
-            case game.Events <- &GameEventTreasure{Treasure: treasure, Player: player}:
-            default:
-        }
+func (game *Game) clearEncounter(player *playerlib.Player, stack *playerlib.UnitStack, encounter *maplib.ExtraEncounter, mapUse *maplib.Map, x, y int) {
+    mapUse.RemoveEncounter(x, y)
+    if encounter.Type == maplib.EncounterTypePlaneTower {
+        mapUse.SetPlaneTower(x, y)
+        otherMap := game.GetMap(mapUse.Plane.Opposite())
+        otherMap.RemoveEncounter(x, y)
+        otherMap.SetPlaneTower(x, y)
     }
+
+    point := data.PlanePoint{X: x, Y: y, Plane: mapUse.Plane}
+    treasure := game.makeTreasure(encounter, point, player, stack.Size())
+    game.Events <- &GameEventTreasure{Treasure: treasure, Player: player}
 }
 
 type TreasureFonts struct {
@@ -4712,13 +4685,18 @@ func (game *Game) ApplyTreasure(yield coroutine.YieldFunc, player *playerlib.Pla
             case *TreasureSpellbook:
                 book := item.(*TreasureSpellbook)
                 for range book.Count {
+                    if player.Wizard.TotalBooks() >= setup.MaxBooks || !bookCompatible(player.Wizard, book.Magic) {
+                        break
+                    }
                     player.ResearchPoolSpells.AddBookResearch(game.Model.allSpells, player.KnownSpells, book.Magic, player.Wizard.MagicLevel(book.Magic))
                     player.Wizard.AddMagicLevel(book.Magic, 1)
                 }
                 player.UpdateResearchCandidates()
+                player.UpdateUnrest()
             case *TreasureRetort:
                 retort := item.(*TreasureRetort)
                 player.Wizard.EnableRetort(retort.Retort)
+                player.UpdateUnrest()
         }
     }
 }

@@ -390,8 +390,8 @@ func createMonsters(point image.Point, plane data.Plane, encounterType maplib.En
         added := false
         // find a random unit that can be created within the budget
         for _, i := range rand.Perm(len(allUnits)) {
-            if allUnits[i].CastingCost > 0 && allUnits[i].CastingCost <= budget {
-                budget -= allUnits[i].CastingCost
+            if allUnits[i].StrategicCost() > 0 && allUnits[i].StrategicCost() <= budget {
+                budget -= allUnits[i].StrategicCost()
                 decision := &playerlib.AICreateUnitDecision{
                     Unit: allUnits[i],
                     X: point.X,

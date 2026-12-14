@@ -11,7 +11,7 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/maplib"
     herolib "github.com/kazzmir/master-of-magic/game/magic/hero"
-    "github.com/kazzmir/master-of-magic/lib/lbx"
+    playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
 )
 
 type TreasureItem interface {
@@ -117,303 +117,164 @@ func (treasure Treasure) String() string {
     return "Inside you find " + combineAnd(treasure.Treasures)
 }
 
-// stolen from maplib/map.go
-func chooseValue[T comparable](choices map[T]int) T {
-    total := 0
-    for _, value := range choices {
-        total += value
-    }
+func bookCompatible(w setup.WizardCustom, realm data.MagicType) bool {
+    return !(realm == data.LifeMagic && w.MagicLevel(data.DeathMagic) > 0 ||
+        realm == data.DeathMagic && w.MagicLevel(data.LifeMagic) > 0)
+}
 
-    pick := rand.N(total)
-    for key, value := range choices {
-        if pick < value {
-            return key
+var lairRealms = [...]data.MagicType{data.NatureMagic, data.SorceryMagic, data.ChaosMagic, data.LifeMagic, data.DeathMagic}
+
+func treasureRealm(site maplib.EncounterType, roll func(int) int) data.MagicType {
+    switch site {
+        case maplib.EncounterTypeNatureNode: return data.NatureMagic
+        case maplib.EncounterTypeSorceryNode: return data.SorceryMagic
+        case maplib.EncounterTypeChaosNode: return data.ChaosMagic
+        case maplib.EncounterTypeDungeon, maplib.EncounterTypeAbandonedKeep, maplib.EncounterTypeRuins: return data.DeathMagic
+        case maplib.EncounterTypeAncientTemple, maplib.EncounterTypeFallenTemple: return data.LifeMagic
+    }
+    return lairRealms[roll(len(lairRealms))]
+}
+
+// Resolve both picks in sequence on a private copy. The popup must not change
+// the victor's books or grant the retort until ApplyTreasure runs.
+func specialTreasure(w setup.WizardCustom, site maplib.EncounterType, picks int, roll func(int) int) []TreasureItem {
+    w.Books = slices.Clone(w.Books)
+    w.Retorts = slices.Clone(w.Retorts)
+    var out []TreasureItem
+    for remaining := min(2, picks); remaining > 0; remaining-- {
+        fullBooks, fullRetorts := w.TotalBooks() >= setup.MaxBooks, len(w.Retorts) >= setup.MaxRetorts
+        if fullBooks && fullRetorts {
+            break
+        }
+        if fullRetorts || (!fullBooks && roll(100) < 74) {
+            realm := treasureRealm(site, roll)
+            if bookCompatible(w, realm) {
+                w.AddMagicLevel(realm, 1)
+                out = append(out, &TreasureSpellbook{Magic: realm, Count: 1})
+            }
+            continue // an incompatible book consumes this pick
         }
 
-        pick -= value
+        for range 100 {
+            retort := data.Retort(roll(int(data.RetortNone)))
+            if retort == data.RetortMyrran || w.RetortEnabled(retort) || retort.PickCost() > remaining {
+                continue
+            }
+            w.EnableRetort(retort)
+            out = append(out, &TreasureRetort{Retort: retort})
+            remaining -= retort.PickCost() - 1
+            break
+        }
     }
-
-    var out T
     return out
 }
 
-// given some budget, keep choosing a treasure type within the budget and add it to the treasure
-func makeTreasure(cache *lbx.LbxCache, encounterType maplib.EncounterType, budget int, point data.PlanePoint, wizard setup.WizardCustom, knownSpells spellbook.Spells, allSpells spellbook.Spells, heroes []*herolib.Hero, getPremadeArtifacts func() []*artifact.Artifact) Treasure {
-    type TreasureType int
-    const (
-        TreasureTypeGold TreasureType = iota
-        TreasureTypeMana
-        TreasureTypeMagicalItem
-        TreasureTypePrisonerHero
-        TreasureTypeCommonSpell
-        TreasureTypeUncommonSpell
-        TreasureTypeRareSpell
-        TreasureTypeVeryRareSpell
-        TreasureTypeSpellbook
-        TreasureTypeRetort
-    )
-
-    chooseRetort := func () (data.Retort, bool) {
-        choices := []data.Retort{
-            data.RetortAlchemy,
-            data.RetortWarlord,
-            data.RetortChanneler,
-            data.RetortArchmage,
-            data.RetortArtificer,
-            data.RetortConjurer,
-            data.RetortSageMaster,
-            data.RetortDivinePower,
-            data.RetortFamous,
-            data.RetortRunemaster,
-            data.RetortCharismatic,
-            data.RetortChaosMastery,
-            data.RetortNatureMastery,
-            data.RetortSorceryMastery,
-            data.RetortInfernalPower,
-            data.RetortManaFocusing,
-            data.RetortNodeMastery,
-        }
-
-        choices = slices.DeleteFunc(choices, func (ability data.Retort) bool {
-            return wizard.RetortEnabled(ability)
-        })
-
-        if len(choices) > 0 {
-            return choices[rand.N(len(choices))], true
-        }
-
-        return data.RetortNone, false
-    }
-
-    chooseSpell := func (rarity spellbook.SpellRarity) (spellbook.Spell, bool) {
-        spells := allSpells.GetSpellsByRarity(rarity)
-        spells.RemoveSpells(knownSpells)
-
-        var possible spellbook.Spells
-
-        for _, spell := range spells.Spells {
-            if wizard.CanAcquireSpell(spell) {
-                possible.AddSpell(spell)
-            }
-        }
-
-        if len(possible.Spells) > 0 {
-            spell := possible.Spells[rand.N(len(possible.Spells))]
-            return spell, true
-        }
-
-        return spellbook.Spell{}, false
-    }
-
-    // treasure cannot contain more than these values of each type
-    spellsRemaining := 1
-    // specials are spellbooks and retorts
-    specialsRemaining := 2
-    prisonerRemaining := 1
-    magicItemRemaining := 3
-
-    const prisonerSpend = 1000
-    const spellCommonSpend = 50
-    const spellUncommonSpend = 200
-    const spellRareSpend = 450
-    const spellVeryRareSpend = 800
-    const spellBookSpend = 1000
-    const retortSpend = 1000
-    const magicItemSpend = 400
-
-    var items []TreasureItem
-
-    for budget > 0 {
-        choices := make(map[TreasureType]int)
-        choices[TreasureTypeGold] = 2
-        choices[TreasureTypeMana] = 2
-        if spellsRemaining > 0 {
-            if budget >= spellCommonSpend {
-                choices[TreasureTypeCommonSpell] = 1
-            }
-            if budget >= spellUncommonSpend {
-                choices[TreasureTypeUncommonSpell] = 1
-            }
-            if budget >= spellRareSpend {
-                choices[TreasureTypeRareSpell] = 1
-            }
-            if budget >= spellVeryRareSpend {
-                choices[TreasureTypeVeryRareSpell] = 1
-            }
-        }
-        if specialsRemaining > 0 && budget >= spellBookSpend {
-            choices[TreasureTypeSpellbook] = 2
-        }
-        if specialsRemaining > 0 && budget >= retortSpend {
-            choices[TreasureTypeRetort] = 2
-        }
-        if prisonerRemaining > 0 && budget >= prisonerSpend && len(heroes) > 0 {
-            choices[TreasureTypePrisonerHero] = 1
-        }
-        if magicItemRemaining > 0 && budget >= magicItemSpend {
-            choices[TreasureTypeMagicalItem] = 5
-        }
-
-        choice := chooseValue(choices)
-
-        switch choice {
-            case TreasureTypeGold:
-                coins := rand.N(200) + 1
-                coins = min(coins, budget)
-
-                added := false
-                for _, item := range items {
-                    if gold, ok := item.(*TreasureGold); ok {
-                        coins += gold.Amount
-                        added = true
-                    }
-                }
-
-                if !added {
-                    items = append(items, &TreasureGold{Amount: coins})
-                }
-
-                budget -= coins
-            case TreasureTypeMana:
-                mana := rand.N(200) + 1
-                mana = min(mana, budget)
-
-                added := false
-                for _, item := range items {
-                    if manaItem, ok := item.(*TreasureMana); ok {
-                        mana += manaItem.Amount
-                        added = true
-                    }
-                }
-
-                if !added {
-                    items = append(items, &TreasureMana{Amount: mana})
-                }
-
-                budget -= mana
-            case TreasureTypeMagicalItem:
-                artifacts := getPremadeArtifacts()
-                if len(artifacts) > 0 {
-
-                    for _, choice := range rand.Perm(len(artifacts)) {
-                        use := artifacts[choice]
-                        if budget >= use.Cost && canUseArtifact(use, wizard) {
-                            magicItemRemaining -= 1
-                            budget -= use.Cost
-                            items = append(items, &TreasureMagicalItem{Artifact: use})
-                        }
-                    }
-                } else {
-                    randomArtifact := artifact.MakeRandomArtifact(cache)
-                    if budget >= randomArtifact.Cost && canUseArtifact(&randomArtifact, wizard) {
-                        magicItemRemaining -= 1
-                        budget -= randomArtifact.Cost
-                        items = append(items, &TreasureMagicalItem{Artifact: &randomArtifact})
-                    }
-                }
-            case TreasureTypePrisonerHero:
-                if len(heroes) > 0 {
-                    prisonerRemaining -= 1
-                    budget -= prisonerSpend
-                    hero := heroes[rand.N(len(heroes))]
-                    items = append(items, &TreasurePrisonerHero{Hero: hero})
-                }
-            case TreasureTypeCommonSpell:
-                spell, ok := chooseSpell(spellbook.SpellRarityCommon)
-
-                if ok {
-                    spellsRemaining -= 1
-                    items = append(items, &TreasureSpell{Spell: spell})
-                    budget -= spellCommonSpend
-                }
-            case TreasureTypeUncommonSpell:
-                spell, ok := chooseSpell(spellbook.SpellRarityUncommon)
-
-                if ok {
-                    spellsRemaining -= 1
-                    items = append(items, &TreasureSpell{Spell: spell})
-                    budget -= spellUncommonSpend
-                }
-            case TreasureTypeRareSpell:
-                spell, ok := chooseSpell(spellbook.SpellRarityRare)
-
-                if ok {
-                    spellsRemaining -= 1
-                    items = append(items, &TreasureSpell{Spell: spell})
-                    budget -= spellRareSpend
-                }
-            case TreasureTypeVeryRareSpell:
-                spell, ok := chooseSpell(spellbook.SpellRarityVeryRare)
-
-                if ok {
-                    spellsRemaining -= 1
-                    items = append(items, &TreasureSpell{Spell: spell})
-                    budget -= spellVeryRareSpend
-                }
-            case TreasureTypeSpellbook:
-
-                var books []data.MagicType
-                switch encounterType {
-                    case maplib.EncounterTypeLair, maplib.EncounterTypeCave, maplib.EncounterTypePlaneTower:
-                        books = []data.MagicType{data.LifeMagic, data.SorceryMagic, data.ChaosMagic, data.NatureMagic, data.DeathMagic}
-
-                    case maplib.EncounterTypeAncientTemple, maplib.EncounterTypeFallenTemple:
-                        books = []data.MagicType{data.LifeMagic}
-
-                    case maplib.EncounterTypeRuins, maplib.EncounterTypeAbandonedKeep, maplib.EncounterTypeDungeon:
-                        books = []data.MagicType{data.DeathMagic}
-
-                    case maplib.EncounterTypeChaosNode:
-                        books = []data.MagicType{data.ChaosMagic}
-
-                    case maplib.EncounterTypeNatureNode:
-                        books = []data.MagicType{data.NatureMagic}
-
-                    case maplib.EncounterTypeSorceryNode:
-                        books = []data.MagicType{data.SorceryMagic}
-                }
-
-                // a wizard with life cannot receive death, and vice versa
-                if wizard.MagicLevel(data.LifeMagic) > 0 {
-                    books = slices.DeleteFunc(books, func(magic data.MagicType) bool {
-                        return magic == data.DeathMagic
-                    })
-                } else if wizard.MagicLevel(data.DeathMagic) > 0 {
-                    books = slices.DeleteFunc(books, func(magic data.MagicType) bool {
-                        return magic == data.LifeMagic
-                    })
-                }
-
-                if len(books) > 0 {
-                    specialsRemaining -= 1
-
-                    budget -= spellBookSpend
-                    count := 1
-
-                    // update the existing spellbook so that there is only one spellbook item, not two
-                    added := false
-                    for _, item := range items {
-                        if spellbook, ok := item.(*TreasureSpellbook); ok {
-                            if spellbook.Magic == books[0] {
-                                spellbook.Count += 1
-                                added = true
-                            }
-                        }
-                    }
-
-                    if !added {
-                        items = append(items, &TreasureSpellbook{Magic: books[rand.N(len(books))], Count: count})
-                    }
-                }
-            case TreasureTypeRetort:
-                retort, ok := chooseRetort()
-                if ok {
-                    specialsRemaining -= 1
-                    items = append(items, &TreasureRetort{Retort: retort})
-                    budget -= retortSpend
-                }
+// The stored rank is a starting band. Walk the ten original slots from a
+// random offset, then cycle to another band, then try another owned realm.
+func treasureSpell(w setup.WizardCustom, known, all spellbook.Spells, rank int, roll func(int) int) spellbook.Spell {
+    var realms []data.MagicType
+    for _, realm := range lairRealms {
+        if w.MagicLevel(realm) > 0 {
+            realms = append(realms, realm)
         }
     }
+    // In 1.31 the sixth realm test reads the two flags after the five book counts.
+    if w.RetortEnabled(data.RetortAlchemy) || w.RetortEnabled(data.RetortWarlord) {
+        realms = append(realms, data.ArcaneMagic)
+    }
+    for len(realms) > 0 {
+        index := roll(len(realms))
+        realm := realms[index]
+        realms = slices.Delete(realms, index, index+1)
+        if realm == data.ArcaneMagic {
+            for range 40 {
+                s := all.FindById(201+roll(11))
+                if s.Valid() && !known.Contains(s) {
+                    return s
+                }
+            }
+            continue
+        }
+        bands := min(w.MagicLevel(realm)+1, 4)
+        base := 1 + 40*slices.Index(lairRealms[:], realm)
+        for step := range bands {
+            first := base + 10*((rank-1+step)%bands)
+            offset := roll(10)
+            for i := range 10 {
+                s := all.FindById(first+(offset+i)%10)
+                if s.Valid() && !known.Contains(s) {
+                    return s
+                }
+            }
+        }
+    }
+    return spellbook.Spell{}
+}
 
-    return Treasure{Treasures: items, Point: point}
+func (game *Game) makeTreasure(e *maplib.ExtraEncounter, point data.PlanePoint, p *playerlib.Player, armySize int) Treasure {
+    plan := e.RollLegacyTreasure()
+    t := Treasure{Point: point}
+    if plan.Picks > 0 {
+        t.Treasures = specialTreasure(p.Wizard, e.Type, plan.Picks, rand.IntN)
+        if len(t.Treasures) != 0 {
+            return t
+        }
+        // Replace a wholly failed special with one value-limited item.
+        plan = &maplib.TreasurePlan{Items: []int{1200}}
+    }
+    if plan.Gold > 0 {
+        t.Treasures = append(t.Treasures, &TreasureGold{Amount: plan.Gold})
+    }
+    if plan.Mana > 0 {
+        t.Treasures = append(t.Treasures, &TreasureMana{Amount: plan.Mana})
+    }
+    for range plan.Items {
+        limit := 0 // 1.31 spends the item budget but passes zero as the prefab cost limit
+        if e.Treasure.Picks > 0 {
+            limit = 1200
+        }
+        if item := game.findTreasureItem(p.Wizard, limit); item != nil {
+            t.Treasures = append(t.Treasures, &TreasureMagicalItem{Artifact: item})
+        } else {
+            t.Treasures = append(t.Treasures, &TreasureMana{Amount: 1000})
+        }
+    }
+    if plan.SpellRank >= 1 && plan.SpellRank <= 4 {
+        if s := treasureSpell(p.Wizard, p.KnownSpells, game.Model.allSpells, plan.SpellRank, rand.IntN); s.Valid() {
+            t.Treasures = append(t.Treasures, &TreasureSpell{Spell: s})
+        }
+    }
+    if plan.Prisoner && armySize < 9 && p.FreeHeroSlots() > 0 {
+        if h := summonedHero(p, false); h != nil {
+            t.Treasures = append(t.Treasures, &TreasurePrisonerHero{Hero: h})
+        }
+    }
+    return t
+}
+
+func (game *Game) findTreasureItem(w setup.WizardCustom, limit int) *artifact.Artifact {
+    pool := game.Model.ArtifactPool
+    if pool.Len() > 0 {
+        for range 50 {
+            index := rand.IntN(pool.Len())
+            a := pool.Slots[index]
+            if !pool.IsAvailable(index) || a == nil || limit > 0 && (a.Cost < limit/2 || a.Cost > limit) {
+                continue
+            }
+            if slices.ContainsFunc(a.Requirements, func(r artifact.Requirement) bool {
+                return w.MagicLevel(r.MagicType) < r.Amount
+            }) {
+                continue
+            }
+            pool.Award(a) // reserve the slot before the next draw or queued battle
+            return a
+        }
+    }
+    if game.Cache != nil {
+        item := artifact.MakeTreasureArtifact(game.Cache, limit)
+        if item.Name != "" {
+            return &item
+        }
+    }
+    return nil
 }

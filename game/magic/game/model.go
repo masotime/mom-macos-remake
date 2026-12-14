@@ -90,6 +90,7 @@ func MakeGameModel(terrainData *terrain.TerrainData, settings setup.NewGameSetti
 
     model.ArcanusMap = maplib.MakeMap(terrainData, settings.LandSize, settings.Magic, settings.Difficulty, data.PlaneArcanus, &model, planeTowers)
     model.MyrrorMap = maplib.MakeMap(terrainData, settings.LandSize, settings.Magic, settings.Difficulty, data.PlaneMyrror, &model, planeTowers)
+    maplib.MatchTowers(model.ArcanusMap, model.MyrrorMap)
     return &model
 }
 

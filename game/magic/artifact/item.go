@@ -387,6 +387,12 @@ func (artifact *Artifact) MovementBonus() int {
 
 // generate an artifact with random properties
 func MakeRandomArtifact(cache *lbx.LbxCache) Artifact {
+    return MakeTreasureArtifact(cache, 0)
+}
+
+// MakeTreasureArtifact is the fallback after fifty unsuccessful catalog draws.
+// Only basic bonuses qualify. Each stat can appear once.
+func MakeTreasureArtifact(cache *lbx.LbxCache, target int) Artifact {
 
     // random number between min and max inclusive
     randRange := func(min, max int) int {
@@ -415,6 +421,7 @@ func MakeRandomArtifact(cache *lbx.LbxCache) Artifact {
 
     artifact := Artifact{
         Type: types[rand.N(len(types))],
+        CatalogIndex: NotPremade,
     }
 
     _, costs, compatibilities, err := ReadPowers(cache)
@@ -422,25 +429,30 @@ func MakeRandomArtifact(cache *lbx.LbxCache) Artifact {
         return Artifact{}
     }
 
+    if target == 0 {
+        target = 800 + 100*rand.N(10)
+    }
+    maxPowers := 3
+    switch artifact.Type {
+        case ArtifactTypeSword, ArtifactTypeMace, ArtifactTypeStaff, ArtifactTypeWand:
+            maxPowers = 4
+    }
     var powers []Power
-
-    for power, types := range compatibilities {
-        // ignore spell charges for now
-        if power.Type == PowerTypeSpellCharges {
-            continue
-        }
-        if types.Contains(artifact.Type) {
+    for power, kinds := range compatibilities {
+        if power.Type >= PowerTypeAttack && power.Type <= PowerTypeResistance && kinds.Contains(artifact.Type) {
             powers = append(powers, power)
         }
     }
-
-    // it would be very bad if there are no powers
-    if len(powers) > 0 {
-        numPowers := min(rand.N(4) + 1, len(powers))
-
-        for _, index := range rand.Perm(len(powers))[:numPowers] {
-            artifact.Powers = append(artifact.Powers, powers[index])
+    for len(powers) > 0 && len(artifact.Powers) < maxPowers {
+        next := powers[rand.N(len(powers))]
+        artifact.AddPower(next)
+        if calculateCost(&artifact, costs) > target {
+            break
         }
+        powers = slices.DeleteFunc(powers, func(p Power) bool { return p.Type == next.Type })
+    }
+    if len(artifact.Powers) == 0 {
+        return Artifact{}
     }
 
     artifact.Image = chooseImage(artifact.Type)

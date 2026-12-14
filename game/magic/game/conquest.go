@@ -361,7 +361,7 @@ func battleFame(winner, loser *player.Player, army *player.UnitStack, killed int
 		}
 	}
 	for _, u := range army.Units() {
-		if u.GetHealth() <= 0 && u.GetRawUnit().CastingCost >= 600 {
+		if u.GetHealth() <= 0 && u.GetRawUnit().StrategicCost() >= 600 {
 			gain++
 			break
 		}

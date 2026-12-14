@@ -318,7 +318,8 @@ func randomEncounterType() EncounterType {
 type ExtraEncounter struct {
     Type EncounterType
     Units []units.Unit
-    Budget int // used for treasure
+    Budget int // loot budget, also used by legacy saves without a rolled plan
+    Treasure *TreasurePlan
     ExploredBy *set.Set[Wizard]
 }
 
@@ -343,76 +344,6 @@ func chooseValue[T comparable](choices map[T]int) T {
 
     var out T
     return out
-}
-
-func makeEncounter(encounterType EncounterType, difficulty data.DifficultySetting, weakStrength bool, plane data.Plane) *ExtraEncounter {
-    var guardians []units.Unit
-    var secondary []units.Unit
-
-    budget := 0
-    if weakStrength {
-        if plane == data.PlaneArcanus || encounterType == EncounterTypePlaneTower {
-            budget = (rand.N(20) + 1) * 30
-        } else {
-            budget = (rand.N(30) + 1) * 30
-        }
-    } else {
-        // Wider spread and a lower floor so strong lairs vary more
-        // (fewer uniformly-maxed high-end lairs), then scaled down ~25%.
-        if plane == data.PlaneArcanus || encounterType == EncounterTypePlaneTower {
-            budget = (rand.N(145) + 1) * 30 + 75
-        } else {
-            budget = (rand.N(160) + 1) * 30 + 75
-        }
-        budget = int(float64(budget) * 0.75)
-    }
-
-    bonus := float64(0)
-    switch difficulty {
-        case data.DifficultyIntro: bonus = -0.75
-        case data.DifficultyEasy: bonus = -0.5
-        case data.DifficultyAverage: bonus = -0.25
-        case data.DifficultyHard: bonus = 0
-        case data.DifficultyExtreme: bonus = 0.25
-        case data.DifficultyImpossible: bonus = 0.50
-    }
-
-    budget = int(float64(budget) * (1.0 + bonus))
-
-    chooseRealm := func() string {
-        switch encounterType {
-            case EncounterTypeLair: return chooseValue(map[string]int{"chaos": 40, "death": 40, "nature": 20})
-            case EncounterTypeCave: return chooseValue(map[string]int{"chaos": 40, "death": 40, "nature": 20})
-            case EncounterTypePlaneTower: return chooseValue(map[string]int{"chaos": 10, "death": 20, "nature": 10, "life": 10, "sorcery": 10})
-            case EncounterTypeAncientTemple: return chooseValue(map[string]int{"death": 75, "life": 25})
-            case EncounterTypeFallenTemple: return chooseValue(map[string]int{"death": 75, "life": 25})
-            case EncounterTypeRuins: return chooseValue(map[string]int{"death": 75, "life": 25})
-            case EncounterTypeAbandonedKeep: return chooseValue(map[string]int{"chaos": 40, "death": 40, "nature": 20})
-            case EncounterTypeDungeon: return chooseValue(map[string]int{"chaos": 40, "death": 40, "nature": 20})
-        }
-
-        return ""
-    }
-
-    switch chooseRealm() {
-        case "chaos":
-            guardians, secondary = computeChaosNodeEnemies(budget)
-        case "death":
-            guardians, secondary = computeDeathNodeEnemies(budget)
-        case "nature":
-            guardians, secondary = computeNatureNodeEnemies(budget)
-        case "life":
-            guardians, secondary = computeLifeNodeEnemies(budget)
-        case "sorcery":
-            guardians, secondary = computeSorceryNodeEnemies(budget)
-    }
-
-    return &ExtraEncounter{
-        Type: encounterType,
-        Budget: budget,
-        Units: append(guardians, secondary...),
-        ExploredBy: set.MakeSet[Wizard](),
-    }
 }
 
 func (extra *ExtraEncounter) DrawLayer1(screen *ebiten.Image, imageCache *util.ImageCache, options *ebiten.DrawImageOptions, counter uint64, tileWidth int, tileHeight int){

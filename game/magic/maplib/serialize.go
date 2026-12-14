@@ -83,6 +83,7 @@ func (encounter *ExtraEncounter) Serialize() map[string]any {
     return map[string]any{
         "type": encounter.Type.Name(),
         "budget": encounter.Budget,
+        "treasure": encounter.Treasure,
         "units": serializedUnits,
         "explored_by": exploredBy,
     }
@@ -120,7 +121,17 @@ func (encounter ExtraEncounter) Reconstruct(raw map[string]any, wizards []Wizard
         encounterUnits = append(encounterUnits, units.DeserializeUnit(unitData))
     }
 
+    var treasure *TreasurePlan
+    if value := raw["treasure"]; value != nil {
+        if encoded, err := json.Marshal(value); err == nil {
+            if json.Unmarshal(encoded, &treasure) != nil {
+                treasure = nil
+            }
+        }
+    }
+
     return &ExtraEncounter{
+        Treasure: treasure,
         Type: encounterByName(raw["type"].(string)),
         Budget: int(raw["budget"].(float64)),
         ExploredBy: exploredBy,

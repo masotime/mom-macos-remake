@@ -190,16 +190,27 @@ func (saveGame *SaveGame) ConvertMap(terrainData *terrain.TerrainData, plane dat
         unit1 := getUnitType(int(lair.Guard1_unit_type))
         for range lair.Guard1_unit_count & 0xf {
             guardians = append(guardians, unit1)
-            budget += unit1.CastingCost
+            budget += unit1.StrategicCost()
         }
 
         unit2 := getUnitType(int(lair.Guard2_unit_type))
         for range lair.Guard2_unit_count & 0xf {
             guardians = append(guardians, unit2)
-            budget += unit2.CastingCost
+            budget += unit2.StrategicCost()
+        }
+
+        reward := &maplib.TreasurePlan{Gold: int(lair.Gold), Mana: int(lair.Mana), Prisoner: lair.Flags&1 != 0}
+        for _, value := range []int16{lair.Item1, lair.Item2, lair.Item3}[:max(0, min(3, lair.ItemCount))] {
+            reward.Items = append(reward.Items, int(value))
+        }
+        if lair.SpellSpecial > 4 {
+            reward = &maplib.TreasurePlan{Picks: min(2, int(lair.SpellSpecial)-4)}
+        } else {
+            reward.SpellRank = int(lair.SpellSpecial)
         }
 
         map_.ExtraMap[point][maplib.ExtraKindEncounter] = &maplib.ExtraEncounter{
+            Treasure: reward,
             Type: encounterType,
             Budget: budget,
             Units: guardians,

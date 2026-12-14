@@ -1,0 +1,197 @@
+package maplib
+
+import (
+	"math/rand/v2"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/set"
+)
+
+// TreasurePlan is the part of a hoard fixed at world creation. The identities
+// of a spell, prisoner, item, or special also depend on the eventual victor.
+type TreasurePlan struct {
+	Gold, Mana int
+	Items      []int
+	Prisoner   bool
+	SpellRank  int // 1 through 4, or zero when absent
+	Picks      int
+}
+
+func makeEncounter(site EncounterType, difficulty data.DifficultySetting, weak bool, plane data.Plane) *ExtraEncounter {
+	var budget int
+	switch {
+	case site == EncounterTypePlaneTower:
+		budget = 700 + 50*rand.IntN(11)
+		plane = data.PlaneArcanus
+	case weak && plane == data.PlaneMyrror:
+		budget = 10 + 10*rand.IntN(20)
+	case weak:
+		budget = 10 + 10*rand.IntN(10)
+	case plane == data.PlaneMyrror:
+		budget = 200 + 100*rand.IntN(24)
+	default:
+		budget = 100 + 50*rand.IntN(29)
+	}
+	return populateEncounter(site, difficulty, plane, budget, rand.IntN)
+}
+
+func guardRealm(site EncounterType, roll func(int) int) data.MagicType {
+	switch site {
+	case EncounterTypeSorceryNode:
+		return data.SorceryMagic
+	case EncounterTypeNatureNode:
+		return data.NatureMagic
+	case EncounterTypeChaosNode:
+		return data.ChaosMagic
+	case EncounterTypePlaneTower:
+		return [...]data.MagicType{data.DeathMagic, data.DeathMagic, data.ChaosMagic, data.LifeMagic, data.NatureMagic, data.SorceryMagic}[roll(6)]
+	case EncounterTypeAncientTemple, EncounterTypeRuins, EncounterTypeFallenTemple:
+		if roll(4) == 3 {
+			return data.LifeMagic
+		}
+		return data.DeathMagic
+	default:
+		return [...]data.MagicType{data.DeathMagic, data.DeathMagic, data.ChaosMagic, data.ChaosMagic, data.NatureMagic}[roll(5)]
+	}
+}
+
+func pickGuard(candidates []units.Unit, budget, divisors int, exclude units.Unit, roll func(int) int) units.Unit {
+	for try := 0; try < 199; try++ {
+		limit := budget / (1 + roll(divisors))
+		best := units.UnitNone
+		cost := 0
+		for i := range candidates {
+			u := &candidates[i]
+			if v := u.StrategicCost(); v > cost && v < limit && !u.Equals(exclude) && !u.HasAbility(data.AbilityTransport) {
+				best, cost = *u, v
+			}
+		}
+		if !best.IsNone() || limit == budget {
+			return best
+		}
+	}
+	return units.UnitNone
+}
+
+func populateEncounter(site EncounterType, difficulty data.DifficultySetting, plane data.Plane, budget int, roll func(int) int) *ExtraEncounter {
+	e := &ExtraEncounter{Type: site, ExploredBy: set.MakeSet[Wizard]()}
+	// Extreme is an extra setting between Hard and Impossible in this engine.
+	factor := int(difficulty) + 1
+	if difficulty == data.DifficultyImpossible {
+		factor = 5
+	}
+	budget = budget * factor / 4
+	candidates := units.UnitsByRealm(guardRealm(site, roll))
+	primary := pickGuard(candidates, budget, 4, units.UnitNone, roll)
+	if !primary.IsNone() {
+		n := budget / primary.StrategicCost()
+		if n > 1 && roll(2) == 0 {
+			n--
+		}
+		n = min(n, 8)
+		for range n {
+			e.Units = append(e.Units, primary)
+		}
+		e.Budget = n * primary.StrategicCost()
+		left := budget - e.Budget
+		secondary := pickGuard(candidates, left, 10-n, primary, roll)
+		if !secondary.IsNone() {
+			count := min(9-n, left/secondary.StrategicCost())
+			for range count {
+				e.Units = append(e.Units, secondary)
+			}
+			e.Budget += count * secondary.StrategicCost() / 2
+		}
+	}
+	if difficulty != data.DifficultyImpossible {
+		e.Budget = e.Budget * 4 / factor
+	}
+	percent := 0
+	if plane == data.PlaneMyrror {
+		percent = 76 + roll(100)
+	} else {
+		percent = 50 + roll(76)
+	}
+	e.Budget = max(50, e.Budget*percent/100)
+	e.Treasure = rollTreasure(site, e.Budget, roll)
+	return e
+}
+
+// RollLegacyTreasure covers encounters from saves made before plans were stored.
+func (e *ExtraEncounter) RollLegacyTreasure() *TreasurePlan {
+	if e.Treasure == nil {
+		e.Treasure = rollTreasure(e.Type, max(e.Budget, 50), rand.IntN)
+	}
+	return e.Treasure
+}
+
+func rollTreasure(site EncounterType, budget int, roll func(int) int) *TreasurePlan {
+	p := &TreasurePlan{}
+	if site == EncounterTypePlaneTower {
+		p.SpellRank = 1 + roll(4)
+		budget += 100 - 50*p.SpellRank*p.SpellRank
+	}
+	for budget >= 50 {
+		// Each of the 15 faces has four outcomes for the spell rank.
+		// Remove unqualified outcomes instead of rerolling them indefinitely.
+		item, hero, ranks, special := 0, 0, 0, 0
+		if budget >= 300 && len(p.Items) < 3 {
+			item = 20
+		}
+		if budget >= 400 && !p.Prisoner {
+			hero = 4
+		}
+		if p.SpellRank < 4 && p.Picks == 0 {
+			for ranks < 4 && 50*(ranks+1)*(ranks+1) <= budget {
+				ranks++
+			}
+		}
+		if budget >= 1000 {
+			special = 8
+		}
+		choice := roll(16 + item + hero + 3*ranks + special)
+		switch {
+		case choice < 16:
+			amount := min(1+roll(20), budget/10) * 10
+			if choice < 8 {
+				p.Gold += amount
+			} else {
+				p.Mana += amount
+			}
+			budget -= 200
+		case choice < 16+item:
+			price := min(400+100*roll(27), budget/10*10)
+			p.Items = append(p.Items, price)
+			budget -= price
+		case choice < 16+item+hero:
+			p.Prisoner = true
+			budget -= 1000
+		case choice < 16+item+hero+3*ranks:
+			rank := 1 + (choice-16-item-hero)/3
+			p.SpellRank = min(4, p.SpellRank+rank)
+			budget -= 50 * rank * rank
+		default:
+			p.Picks = min(2, budget/1000)
+			budget -= 3000
+		}
+	}
+	if p.Picks != 0 {
+		return &TreasurePlan{Picks: p.Picks}
+	}
+	return p
+}
+
+// Both tower entrances start with identical guards and rewards. Each side
+// retains its own exploration history and survivors after an unsuccessful raid.
+func MatchTowers(arcanus, myrror *Map) {
+	for _, pt := range arcanus.GetEncounterLocations() {
+		e := arcanus.GetEncounter(pt.X, pt.Y)
+		if e != nil && e.Type == EncounterTypePlaneTower {
+			if twin := myrror.GetEncounter(pt.X, pt.Y); twin != nil && twin.Type == e.Type {
+				twin.Budget, twin.Treasure = e.Budget, e.Treasure
+				twin.Units = append([]units.Unit(nil), e.Units...)
+			}
+		}
+	}
+}

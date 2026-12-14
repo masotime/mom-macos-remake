@@ -40,3 +40,7 @@ See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismat
 ## Conquest
 
 [City transfers, fame, plunder, banishment, return and game endings](conquest.md).
+
+## Exploration
+
+[Encounter generation, combat rewards and save compatibility](encounters.md).

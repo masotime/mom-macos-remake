@@ -1,0 +1,90 @@
+package game
+
+import (
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+)
+
+func TestSpecialPicks(t *testing.T) {
+	w := setup.WizardCustom{}
+	w.AddMagicLevel(data.DeathMagic, 12)
+	low := func(int) int { return 0 }
+	if s := specialTreasure(w, maplib.EncounterTypeAncientTemple, 1, low); len(s) > 0 {
+		t.Fatal("Life after Death", s)
+	}
+	s := specialTreasure(w, maplib.EncounterTypeRuins, 2, low)
+	if len(s) != 2 || s[0].(*TreasureSpellbook).Magic != data.DeathMagic || s[1].(*TreasureRetort).Retort != data.RetortAlchemy || w.TotalBooks() != 12 {
+		t.Fatal("new book cap or preview mutated wizard", w, s)
+	}
+	w.AddMagicLevel(data.DeathMagic, 1)
+	w.Retorts = []data.Retort{data.RetortAlchemy, data.RetortRunemaster, data.RetortCharismatic, data.RetortNodeMastery, data.RetortArchmage}
+	for _, r := range []data.Retort{data.RetortFamous, data.RetortWarlord, data.RetortChanneler, data.RetortDivinePower, data.RetortInfernalPower} {
+		force := func(int) int { return int(r) }
+		if v := specialTreasure(w, maplib.EncounterTypeRuins, 1, force); len(v) != 0 {
+			t.Fatal("bought double with one", r)
+		}
+		if v := specialTreasure(w, maplib.EncounterTypeRuins, 2, force); len(v) != 1 || v[0].(*TreasureRetort).Retort != r {
+			t.Fatal("double without creation gates", v)
+		}
+	}
+	if v := specialTreasure(w, maplib.EncounterTypeRuins, 2, func(int) int { return int(data.RetortMyrran) }); len(v) != 0 {
+		t.Fatal("found Myrran")
+	}
+	w.EnableRetort(data.RetortFamous)
+	if v := specialTreasure(w, maplib.EncounterTypeRuins, 2, low); len(v) != 0 {
+		t.Fatal("full wizard", v)
+	}
+}
+
+func TestTreasureBands(t *testing.T) {
+	w := setup.WizardCustom{}
+	w.AddMagicLevel(data.NatureMagic, 1)
+	low := func(int) int { return 0 }
+	all := spellbook.SpellsFromArray([]spellbook.Spell{
+		{Name: "Common", Index: 9}, {Name: "Uncommon", Index: 11}, {Name: "Rare", Index: 23}, {Name: "Very Rare", Index: 32}, {Name: "A", Index: 201}, {Name: "B", Index: 212},
+	})
+	var known spellbook.Spells
+	for _, c := range []struct{ books, rank, id int }{{1, 4, 11}, {1, 3, 9}, {2, 4, 9}, {2, 3, 23}, {3, 4, 32}} {
+		w.SetMagicLevel(data.NatureMagic, c.books)
+		if s := treasureSpell(w, known, all, c.rank, low); s.Index != c.id {
+			t.Fatal("band wrap", c, s)
+		}
+	}
+	known.AddSpell(all.FindById(32))
+	if s := treasureSpell(w, known, all, 4, low); s.Index != 9 {
+		t.Fatal("wrapped to already-known spell", s)
+	}
+	w = setup.WizardCustom{}
+	if s := treasureSpell(w, known, all, 1, low); s.Valid() {
+		t.Fatal("Arcane without flags")
+	}
+	w.EnableRetort(data.RetortWarlord)
+	if s := treasureSpell(w, known, all, 1, low); s.Index != 201 {
+		t.Fatal("missing Arcane", s)
+	}
+}
+
+func TestFullPartyAndFailedSpecial(t *testing.T) {
+	game, p, _, _ := conquestFixture()
+	point := data.PlanePoint{}
+	e := &maplib.ExtraEncounter{Type: maplib.EncounterTypeRuins, Treasure: &maplib.TreasurePlan{Prisoner: true}}
+	if v := game.makeTreasure(e, point, p, 9); len(v.Treasures) != 0 {
+		t.Fatal("awarded prisoner to full army")
+	}
+	if v := game.makeTreasure(e, point, p, 8); len(v.Treasures) != 1 {
+		t.Fatal("missing prisoner")
+	}
+	p.Wizard.AddMagicLevel(data.NatureMagic, 13)
+	p.Wizard.Retorts = []data.Retort{data.RetortAlchemy, data.RetortArchmage, data.RetortSageMaster, data.RetortChanneler, data.RetortWarlord, data.RetortRunemaster}
+	game.Model.ArtifactPool = artifact.MakeCatalog([]artifact.Artifact{{Name: "Replacement", Cost: 800}})
+	e.Treasure = &maplib.TreasurePlan{Picks: 2}
+	v := game.makeTreasure(e, point, p, 8)
+	if len(v.Treasures) != 1 || v.Treasures[0].(*TreasureMagicalItem).Artifact.Name != "Replacement" || game.Model.ArtifactPool.IsAvailable(0) {
+		t.Fatal("failed special", v)
+	}
+}

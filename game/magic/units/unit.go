@@ -197,6 +197,15 @@ type Unit struct {
 
     // For fantastic units
     CastingCost int
+    // The strategic value can differ from the price of the summoning spell.
+    strategicValue int
+}
+
+func (unit Unit) StrategicCost() int {
+    if unit.strategicValue != 0 {
+        return unit.strategicValue
+    }
+    return max(unit.ProductionCost, unit.CastingCost)
 }
 
 // an object that can be used to uniquely identify a unit type, without needing to pass around the entire unit object
@@ -1292,6 +1301,7 @@ var FireGiant Unit = Unit{
 }
 
 var FireElemental Unit = Unit{
+    strategicValue: 100,
     LbxFile: "units2.lbx",
     Index: 38,
     Race: data.RaceFantastic,
@@ -1312,6 +1322,7 @@ var FireElemental Unit = Unit{
 }
 
 var ChaosSpawn Unit = Unit{
+    strategicValue: 400,
     LbxFile: "units2.lbx",
     Index: 39,
     Name: "Chaos Spawn",
@@ -1544,6 +1555,7 @@ var NightStalker Unit = Unit{
 }
 
 var WereWolf Unit = Unit{
+    strategicValue: 250,
     LbxFile: "units2.lbx",
     Index: 48,
     CombatLbxFile: "figure12.lbx",
@@ -1573,6 +1585,7 @@ var WereWolf Unit = Unit{
 }
 
 var Demon Unit = Unit{
+    strategicValue: 80,
     LbxFile: "units2.lbx",
     Index: 49,
     Name: "Demon",
@@ -1703,6 +1716,7 @@ var DeathKnights Unit = Unit{
 }
 
 var DemonLord Unit = Unit{
+    strategicValue: 900,
     LbxFile: "units2.lbx",
     Index: 53,
     CombatLbxFile: "figure12.lbx",
@@ -1741,6 +1755,7 @@ var DemonLord Unit = Unit{
 }
 
 var Zombie Unit = Unit{
+    strategicValue: 30,
     LbxFile: "units2.lbx",
     Index: 54,
     CombatLbxFile: "figure12.lbx",
@@ -1793,6 +1808,7 @@ var Unicorn Unit = Unit{
 }
 
 var GuardianSpirit Unit = Unit{
+    strategicValue: 50,
     LbxFile: "units2.lbx",
     Index: 56,
     CombatLbxFile: "figure12.lbx",
@@ -2050,6 +2066,7 @@ var Colossus Unit = Unit{
 }
 
 var Gorgon Unit = Unit{
+    strategicValue: 599,
     LbxFile: "units2.lbx",
     Index: 66,
     Name: "Gorgons",
@@ -2075,6 +2092,7 @@ var Gorgon Unit = Unit{
 }
 
 var EarthElemental Unit = Unit{
+    strategicValue: 160,
     LbxFile: "units2.lbx",
     Index: 67,
     Race: data.RaceFantastic,
@@ -2171,6 +2189,7 @@ var FloatingIsland Unit = Unit{
 }
 
 var PhantomBeast Unit = Unit{
+    strategicValue: 225,
     LbxFile: "units2.lbx",
     Index: 71,
     Race: data.RaceFantastic,
@@ -2198,6 +2217,7 @@ var PhantomBeast Unit = Unit{
 }
 
 var PhantomWarrior Unit = Unit{
+    strategicValue: 20,
     LbxFile: "units2.lbx",
     Index: 72,
     CombatLbxFile: "figure13.lbx",
@@ -2256,6 +2276,7 @@ var StormGiant Unit = Unit{
 }
 
 var AirElemental Unit = Unit{
+    strategicValue: 170,
     LbxFile: "units2.lbx",
     Index: 74,
     Name: "Air Elemental",
@@ -2342,6 +2363,7 @@ var SkyDrake Unit = Unit{
 }
 
 var Nagas Unit = Unit{
+    strategicValue: 120,
     LbxFile: "units2.lbx",
     Index: 77,
     Name: "Nagas",
