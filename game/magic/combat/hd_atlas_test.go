@@ -32,7 +32,7 @@ func TestRosterMetadata(t *testing.T) {
 		delete(roster, id)
 		want := "march"
 		switch {
-		case u.Sailing:
+		case u.Sailing && !u.Equals(units.FloatingIsland):
 			want = "sea"
 		case u.Flying:
 			want = "air"

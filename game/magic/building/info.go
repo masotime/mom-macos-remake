@@ -94,7 +94,7 @@ func (info BuildingInfos) TransitiveDependencies(building Building) []Building {
     var check func (dependency Building)
     check = func (building Building) {
         for _, dependency := range info.Dependencies(building) {
-            if !out.Contains(building) {
+            if !out.Contains(dependency) {
                 out.Insert(dependency)
                 check(dependency)
             }

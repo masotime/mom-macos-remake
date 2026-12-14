@@ -50,3 +50,7 @@ See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismat
 ## Economy
 
 [Growth, outposts, construction, trade, food, gold and difficulty](economy.md).
+
+## Units
+
+[Roster, racial restrictions and local comparison tests](units.md).

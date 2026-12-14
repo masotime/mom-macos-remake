@@ -443,7 +443,7 @@ var LizardSwordsmen Unit = Unit{
     MeleeAttackPower: 3,
     Defense: 3,
     Resistance: 4,
-    HitPoints: 4,
+    HitPoints: 2,
     Abilities: []data.Ability{data.MakeAbility(data.AbilityLargeShield)},
     Race: data.RaceLizard,
 }
@@ -798,7 +798,7 @@ var Griffin Unit = Unit{
     Resistance: 7,
     HitPoints: 10,
     Abilities: []data.Ability{data.MakeAbility(data.AbilityArmorPiercing), data.MakeAbility(data.AbilityFirstStrike)},
-    RequiredBuildings: []building.Building{building.BuildingFantasticStable},
+    RequiredBuildings: []building.Building{building.BuildingBarracks, building.BuildingFantasticStable},
     Race: data.RaceNomad,
 }
 
@@ -1040,7 +1040,7 @@ var WyvernRiders Unit = Unit{
     Resistance: 7,
     HitPoints: 10,
     Abilities: []data.Ability{data.MakeAbilityValue(data.AbilityPoisonTouch, 6)},
-    RequiredBuildings: []building.Building{building.BuildingFantasticStable},
+    RequiredBuildings: []building.Building{building.BuildingBarracks, building.BuildingFantasticStable},
     Race: data.RaceOrc,
 }
 
@@ -1599,7 +1599,7 @@ var Demon Unit = Unit{
     MovementSpeed: 2,
     Flying: true,
     MeleeAttackPower: 14,
-    Defense: 6,
+    Defense: 5,
     Resistance: 7,
     HitPoints: 12,
     Abilities: []data.Ability{
@@ -1918,7 +1918,7 @@ var Sprites Unit = Unit{
     Count: 4,
     UpkeepMana: 3,
     Realm: data.NatureMagic,
-    MeleeAttackPower: 4,
+    MeleeAttackPower: 2,
     RangedAttacks: 4,
     RangedAttackPower: 3,
     RangedAttackDamageType: DamageRangedMagical,
@@ -2073,7 +2073,7 @@ var Gorgon Unit = Unit{
     CombatLbxFile: "figure13.lbx",
     CombatIndex: 48,
     UpkeepMana: 15,
-    Count: 2,
+    Count: 4,
     MovementSpeed: 2,
     Realm: data.NatureMagic,
     Flying: true,
@@ -2174,6 +2174,7 @@ var FloatingIsland Unit = Unit{
     MovementSpeed: 2,
     Name: "Floating Island",
     Swimming: true,
+    Sailing: true,
     Defense: 0,
     Resistance: 10,
     HitPoints: 45,
@@ -2367,6 +2368,7 @@ var Nagas Unit = Unit{
     LbxFile: "units2.lbx",
     Index: 77,
     Name: "Nagas",
+    Swimming: true,
     CombatLbxFile: "figure14.lbx",
     CombatIndex: 16,
     UpkeepMana: 2,
@@ -2628,7 +2630,7 @@ var HeroGreyfairer Unit = Unit{
     RangedMagicalRealm: data.NatureMagic,
     Defense: 5,
     Resistance: 6,
-    HitPoints: 6,
+    HitPoints: 5,
     Abilities: []data.Ability{data.MakeAbilityValue(data.AbilityCaster, 7.5), data.MakeAbilityValue(data.AbilityScouting, 3), data.MakeAbility(data.AbilityPurify)},
     Race: data.RaceHero,
     Spells: []string{"Ice Bolt", "Petrify", "Web"},
@@ -3050,7 +3052,7 @@ var HeroRoland Unit = Unit{
     Resistance: 6,
     HitPoints: 8,
     Abilities: []data.Ability{
-        data.MakeAbility(data.AbilityMissileImmunity),
+        data.MakeAbility(data.AbilityMagicImmunity),
         data.MakeAbility(data.AbilityHealer),
         data.MakeAbility(data.AbilityFirstStrike),
         data.MakeAbility(data.AbilityArmorPiercing),
@@ -3335,7 +3337,7 @@ var Warship Unit = Unit{
     Resistance: 7,
     HitPoints: 30,
     Abilities: []data.Ability{data.MakeAbilityValue(data.AbilityTransport, 3), data.MakeAbility(data.AbilityLongRange)},
-    RequiredBuildings: []building.Building{building.BuildingMaritimeGuild},
+    RequiredBuildings: []building.Building{building.BuildingBarracks, building.BuildingMaritimeGuild},
     Race: data.RaceAll,
 }
 
@@ -4023,7 +4025,7 @@ var Nightmares Unit = Unit{
     Resistance: 8,
     HitPoints: 10,
     Abilities: []data.Ability{data.MakeAbilityValue(data.AbilityScouting, 2)},
-    RequiredBuildings: []building.Building{building.BuildingFantasticStable},
+    RequiredBuildings: []building.Building{building.BuildingBarracks, building.BuildingFantasticStable},
     Race: data.RaceDarkElf,
 }
 
@@ -4386,7 +4388,8 @@ var SteamCannon Unit = Unit{
     Defense: 2,
     Resistance: 9,
     HitPoints: 12,
-    RequiredBuildings: []building.Building{building.BuildingMinersGuild},
+    RequiredBuildings: []building.Building{building.BuildingBarracks, building.BuildingMinersGuild},
+    Abilities: []data.Ability{data.MakeAbility(data.AbilityMountaineer)},
     Race: data.RaceDwarf,
 }
 
@@ -4713,7 +4716,8 @@ var Slingers Unit = Unit{
     MeleeAttackPower: 1,
     RangedAttackPower: 2,
     RangedAttacks: 6,
-    RangedAttackDamageType: DamageRangedBoulder,
+    // The sling uses the rock graphic but belongs to the missile group.
+    RangedAttackDamageType: DamageRangedPhysical,
     Defense: 2,
     Resistance: 6,
     HitPoints: 1,
@@ -4860,7 +4864,7 @@ var HighElfSettlers Unit = Unit{
     ProductionCostReduction: true,
     MovementSpeed: 1,
     Resistance: 6,
-    MeleeAttackPower: 1,
+    MeleeAttackPower: 0,
     HitPoints: 10,
     Defense: 1,
     AttackSound: AttackSoundNormal,
@@ -4944,7 +4948,7 @@ var Pegasai Unit = Unit{
     Defense: 4,
     Resistance: 8,
     HitPoints: 5,
-    RequiredBuildings: []building.Building{building.BuildingFantasticStable},
+    RequiredBuildings: []building.Building{building.BuildingBarracks, building.BuildingFantasticStable},
     Race: data.RaceHighElf,
     Abilities: []data.Ability{data.MakeAbilityValue(data.AbilityScouting, 2), data.MakeAbilityValue(data.AbilityToHit, 10)},
 }
@@ -5297,7 +5301,7 @@ var KlackonSettlers Unit = Unit{
     MovementSpeed: 1,
     Defense: 1,
     Resistance: 5,
-    HitPoints: 20,
+    HitPoints: 10,
     AttackSound: AttackSoundNormal,
     MovementSound: MovementSoundShuffle,
     Abilities: []data.Ability{data.MakeAbility(data.AbilityCreateOutpost)},

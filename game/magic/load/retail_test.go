@@ -1,0 +1,237 @@
+package load
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/lbx"
+)
+
+// Optional read-only comparison with the player's own Classic installation.
+// Offsets are specific to this build. Never record or generate fixtures from it.
+func retail131(t *testing.T) ([]byte, *lbx.LbxCache) {
+	t.Helper()
+	path := os.Getenv("MOM_DATA")
+	if path == "" {
+		t.Skip("set MOM_DATA to the Classic DOS directory for retail comparisons")
+	}
+	exe, err := os.ReadFile(filepath.Join(path, "WIZARDS.EXE"))
+	if os.IsNotExist(err) {
+		t.Skip("Classic executable unavailable")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(exe)) != "83e273105b49ebb758b041c965298e45d491513e448e84ede2c6152232ad4e3d" {
+		t.Skip("unknown executable layout")
+	}
+	return exe, lbx.CacheFromPath(path)
+}
+
+func TestRetailRacialBuildings(t *testing.T) {
+	exe, cache := retail131(t)
+	info, err := building.ReadBuildingInfo(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for raceID := 0; raceID < 14; raceID++ {
+		race := fromRaceValue(raceID)
+		options := building.RacialBuildings(race)
+		row := exe[0x2b226+raceID*24:][:24]
+		var excluded []int
+		for n := range int(binary.LittleEndian.Uint16(row[2:])) {
+			excluded = append(excluded, int(binary.LittleEndian.Uint16(row[4+2*n:])))
+		}
+		for _, b := range building.Buildings() {
+			if b == building.BuildingHousing || b == building.BuildingTradeGoods {
+				continue
+			}
+			allowed := true
+			for _, dependency := range info.TransitiveDependencies(b) {
+				if slices.Contains(excluded, info.GetBuildingIndex(dependency)) {
+					allowed = false
+				}
+			}
+			if options.Contains(b) != allowed {
+				t.Errorf("%s %s: expected availability %t", race, info.Name(b), allowed)
+			}
+		}
+	}
+}
+
+func TestRetailUnits(t *testing.T) {
+	exe, _ := retail131(t)
+	var info building.BuildingInfos
+	heroes := map[units.UnitId]hero.HeroType{}
+	for _, h := range hero.AllHeroTypes() {
+		heroes[h.GetUnit().GetId()] = h
+	}
+	// These temporary combat creatures have no monthly upkeep in a campaign.
+	temporary := []units.UnitId{units.Demon.GetId(), units.PhantomBeast.GetId(), units.PhantomWarrior.GetId(), units.FireElemental.GetId(), units.AirElemental.GetId(), units.EarthElemental.GetId()}
+	roster := map[units.UnitId]bool{}
+	for _, u := range units.AllUnits {
+		if roster[u.GetId()] {
+			t.Errorf("duplicate %v", u.GetId())
+		}
+		roster[u.GetId()] = true
+	}
+	for i := range 198 {
+		r := exe[0x2963c+36*i:][:36]
+		u := getUnitType(i)
+		race := fromRaceValue(int(r[13]))
+		if i == 72 || i == 131 {
+			// Unreachable Engineer and Magician slots. Neither race can meet
+			// all of the training prerequisites.
+			if !u.IsNone() {
+				t.Errorf("inactive slot %d present", i)
+			}
+			allowed := building.RacialBuildings(race)
+			possible := true
+			for _, b := range building.Buildings() {
+				if slices.Contains(r[14:16], byte(info.GetBuildingIndex(b))) && !allowed.Contains(b) {
+					possible = false
+				}
+			}
+			if possible {
+				t.Errorf("inactive slot %d has no excluded prerequisite", i)
+			}
+			continue
+		}
+		id := units.UnitId{LbxFile: fmt.Sprintf("units%d.lbx", 1+i/120), Index: i % 120}
+		if u.GetId() != id || !roster[id] {
+			t.Errorf("slot %d: missing %v or invalid save mapping %v", i, id, u.GetId())
+			continue
+		}
+		delete(roster, id)
+		check := func(field string, got, want any) {
+			if got != want {
+				t.Errorf("%d %s %s = %v, want %v", i, u.Name, field, got, want)
+			}
+		}
+		cost := int(binary.LittleEndian.Uint16(r[10:]))
+		if i < 35 {
+			check("race", u.Race, data.RaceHero)
+			if i != 34 {
+				h, ok := heroes[id]
+				if !ok {
+					t.Errorf("missing hero %s", u.Name)
+				}
+				check("hire fee", hero.MakeHeroSimple(h).BaseHireFee(), cost)
+			}
+		} else {
+			check("value", u.StrategicCost(), cost)
+			if i < 154 {
+				if r[13] == 14 {
+					race = data.RaceAll
+				}
+				check("race", u.Race, race)
+				check("cost", u.ProductionCost, cost)
+				check("discountable", u.ProductionCostReduction, r[31]&64 == 0 && r[20] == 0 && r[28]&6 == 0)
+				var got, want []int
+				for _, b := range u.RequiredBuildings {
+					got = append(got, info.GetBuildingIndex(b))
+				}
+				for _, b := range r[14:16] {
+					if b != 0 {
+						want = append(want, int(b))
+					}
+				}
+				slices.Sort(got)
+				slices.Sort(want)
+				if !slices.Equal(got, want) {
+					t.Errorf("slot %d %s requirements %v, want %v", i, u.Name, got, want)
+				}
+			} else {
+				check("race", u.Race, data.RaceFantastic)
+				realms := []data.MagicType{data.ArcaneMagic, data.NatureMagic, data.SorceryMagic, data.ChaosMagic, data.LifeMagic, data.DeathMagic}
+				check("realm", u.Realm, realms[r[13]-15])
+			}
+		}
+		gold, food, mana := 0, 0, 0
+		switch {
+		case i == 34:
+			mana = (cost + 49) / 50 // summoned champion
+		case i < 154:
+			if i >= 35 {
+				food = 1
+			}
+			// NEXTTURN patches the on-disk wages before play.
+			if u.Name != "Spearmen" && !(race == data.RaceDwarf && u.Name == "Swordsmen") && !u.HasAbility(data.AbilityNoble) {
+				gold = (cost + 49) / 50
+			}
+		case !slices.Contains(temporary, id):
+			mana = int(r[12])
+		}
+		check("gold", u.UpkeepGold, gold)
+		check("food", u.UpkeepFood, food)
+		check("mana", u.UpkeepMana, mana)
+		checkRetailStats(u, r, check)
+	}
+	if len(roster) > 0 {
+		t.Errorf("unmapped units %v", roster)
+	}
+}
+
+func checkRetailStats(u units.Unit, r []byte, check func(string, any, any)) {
+	check("melee", u.MeleeAttackPower, int(r[2]))
+	check("ammo", u.RangedAttacks, int(r[5]))
+	check("defense", u.Defense, int(r[7]))
+	check("resistance", u.Resistance, int(r[8]))
+	check("moves", 2*u.MovementSpeed, int(r[9]))
+	check("health", u.HitPoints, int(r[18]))
+	check("figures", u.Count, int(r[21]))
+	check("sailing", u.Sailing, r[24]&2 != 0)
+	check("flight", u.Flying, r[24]&8 != 0)
+	check("swimming", u.Swimming && !u.Sailing && !u.HasAbility(data.AbilityNonCorporeal), r[24]&4 != 0)
+	check("construction", u.HasAbility(data.AbilityConstruction), r[22] != 0)
+	check("transport", int(u.GetAbilityValue(data.AbilityTransport)), int(r[20]))
+	check("to hit", int(u.GetAbilityValue(data.AbilityToHit)), 10*int(r[6]))
+	check("scout", max(1, int(u.GetAbilityValue(data.AbilityScouting))), max(1, int(r[19])))
+	switch kind := r[4]; {
+	case kind < 100:
+		check("ranged", u.RangedAttackPower, int(r[3]))
+		groups := map[byte]units.Damage{1: units.DamageRangedBoulder, 2: units.DamageRangedPhysical, 3: units.DamageRangedMagical}
+		check("damage group", u.RangedAttackDamageType, groups[kind/10])
+	case kind <= 102:
+		specials := []data.AbilityType{data.AbilityThrown, data.AbilityFireBreath, data.AbilityLightningBreath}
+		check("special", int(u.GetAbilityValue(specials[kind-100])), int(r[3]))
+	case kind <= 105:
+		check("stoning gaze", u.HasAbility(data.AbilityStoningGaze), kind != 105)
+		check("death gaze", u.HasAbility(data.AbilityDeathGaze), kind != 103)
+		check("doom gaze", u.HasAbility(data.AbilityDoomGaze), kind == 104)
+	default:
+		check("ranged", u.RangedAttackPower, 0)
+	}
+	for offset, abilities := range map[int][]data.AbilityType{
+		24: {0, 0, 0, 0, data.AbilityTeleporting, data.AbilityForester, data.AbilityMountaineer, data.AbilityMerging},
+		26: {data.AbilityFireImmunity, data.AbilityStoningImmunity, data.AbilityMissileImmunity, data.AbilityIllusionsImmunity, data.AbilityColdImmunity, data.AbilityMagicImmunity, data.AbilityDeathImmunity, data.AbilityPoisonImmunity, data.AbilityWeaponImmunity, 0, data.AbilityLucky},
+		28: {data.AbilityHealingSpell, data.AbilityFireballSpell, data.AbilityDoomBoltSpell, data.AbilityImmolation, data.AbilityWebSpell, data.AbilityCauseFear, data.AbilityResistanceToAll, data.AbilityHolyBonus},
+		30: {0, data.AbilityLargeShield, data.AbilityPlaneShift, data.AbilityWallCrusher, data.AbilityHealer, data.AbilityCreateOutpost, data.AbilityInvisibility, data.AbilityCreateUndead, data.AbilityLongRange, 0, data.AbilityMeld, data.AbilityNonCorporeal, data.AbilityWindWalking, data.AbilityRegeneration, data.AbilityPurify, data.AbilityNegateFirstStrike},
+		32: {data.AbilityArmorPiercing, data.AbilityFirstStrike, data.AbilityPoisonTouch, data.AbilityLifeSteal, 0, 0, data.AbilityIllusion, data.AbilityStoningTouch, 0, data.AbilityDeathTouch, 0, data.AbilityDispelEvil},
+	} {
+		flags := binary.LittleEndian.Uint16(r[offset:])
+		for bit, a := range abilities {
+			if a == data.AbilityNone {
+				continue
+			}
+			has := u.HasAbility(a)
+			if a == data.AbilityMountaineer || a == data.AbilityForester {
+				has = has || u.HasAbility(data.AbilityPathfinding)
+			}
+			check(fmt.Sprintf("ability %d.%d", offset, bit), has, flags&(1<<bit) != 0)
+		}
+	}
+	check("summons", int(u.GetAbilityValue(data.AbilitySummonDemons)), int(r[27]>>3)&3)
+	if u.Race == data.RaceFantastic {
+		check("caster", int(u.GetAbilityValue(data.AbilityCaster)), 20*(int(r[27]>>5)&3))
+	}
+}
