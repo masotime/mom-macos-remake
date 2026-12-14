@@ -7082,6 +7082,9 @@ func (game *Game) advanceCities(player *playerlib.Player) {
                 }
             case *citylib.CityEventNewBuilding:
                 newBuilding := event.(*citylib.CityEventNewBuilding)
+                if player.GetBanner() == data.BannerBrown {
+                    city.ProducingBuilding = buildinglib.BuildingNone // choose a fresh project this month
+                }
                 if newBuilding.Building == buildinglib.BuildingOracle {
                     player.ExploreFogSquare(city.X, city.Y, 6, city.Plane)
                 }

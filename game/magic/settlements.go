@@ -203,7 +203,7 @@ func initializeNeutralPlayer(g *game.Game, arcanus, myrror game.CityValidArea) *
 				pop = 2 + rand.IntN(10)
 			}
 			town.Population = 1000 * pop
-			town.ProducingBuilding = building.BuildingHousing
+			town.ProducingBuilding = building.BuildingNone // neutral governor assigns the opening project
 			town.ProducingUnit = units.UnitNone
 			townBuildings(town)
 			town.Farmers = town.Citizens()

@@ -533,7 +533,7 @@ func initializeGame(magic *MagicGame, settings setup.NewGameSettings, humanWizar
     }
 
     var neutral *playerlib.Player
-    if magic.Config.Raiders {
+    if magic.Config.Raiders && !settings.DisableRaiders {
         neutral = initializeNeutralPlayer(game, arcanusCityArea, myrrorCityArea)
         log.Printf("Created %v neutral towns", len(neutral.Cities))
     }

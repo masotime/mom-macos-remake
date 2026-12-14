@@ -86,13 +86,19 @@ type SerializedGame struct {
     CurrentPlayer int `json:"current-player"`
     Turn uint64 `json:"turn"`
     LastEventTurn uint64 `json:"last-event-turn"`
+    NeutralActivity *ai.RaidSchedule `json:"neutral-activity,omitempty"`
     Players []playerlib.SerializedPlayer `json:"players"`
     Events []SerializedRandomEvent `json:"events"`
 }
 
 func SerializeModel(model *GameModel, saveName string, prefs *settingslib.Settings) SerializedGame {
     var players []playerlib.SerializedPlayer
+    var activity *ai.RaidSchedule
     for _, player := range model.Players {
+        if neutral, ok := player.AIBehavior.(*ai.RaiderAI); ok {
+            snapshot := neutral.Schedule
+            activity = &snapshot
+        }
         players = append(players, playerlib.SerializePlayer(player))
     }
 
@@ -113,6 +119,7 @@ func SerializeModel(model *GameModel, saveName string, prefs *settingslib.Settin
         CurrentPlayer: model.CurrentPlayer,
         Turn: model.TurnNumber,
         LastEventTurn: model.LastEventTurn,
+        NeutralActivity: activity,
         Players: players,
         Events: serializeRandomEvents(model.RandomEvents),
     }
@@ -199,7 +206,11 @@ func MakeModelFromSerialized(
 
         if !player.Human {
             if player.GetBanner() == data.BannerBrown {
-                player.AIBehavior = ai.MakeRaiderAI()
+                neutral := ai.MakeRaiderAI()
+                if serializedGame.NeutralActivity != nil {
+                    neutral.Schedule = *serializedGame.NeutralActivity
+                }
+                player.AIBehavior = neutral
             } else {
                 // use the same active wizard AI as a freshly-started game
                 // (model.go AddPlayer) so loading a save doesn't silently drop
