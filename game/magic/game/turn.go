@@ -1,0 +1,254 @@
+package game
+
+import (
+	"strings"
+
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+)
+
+func (m *GameModel) stoppedBy() *player.Player {
+	for _, p := range m.Players {
+		if !p.Defeated && p.HasEnchantment(data.EnchantmentTimeStop) {
+			return p
+		}
+	}
+	return nil
+}
+
+func (g *Game) fundMagic(p *player.Player) {
+	power := g.Model.ComputePower(p)
+	collectIncome(p, power)
+	p.CastingSkillPower += p.CastingSkillPerTurn(power)
+	if p.MagicSuspended() {
+		return
+	}
+	spell := p.ResearchingSpell
+	if spell.Valid() {
+		p.ResearchProgress += p.ComputeEffectiveResearchPerTurn(p.SpellResearchPerTurn(power), spell)
+		if p.ResearchProgress < spell.ResearchCost {
+			return
+		}
+		if p.IsHuman() {
+			g.Events <- &GameEventLearnedSpell{Player: p, Spell: spell}
+		}
+		p.LearnSpell(spell)
+	}
+	if p.IsHuman() && !(g.Sample && g.Model.TurnNumber == 0) && len(p.ResearchCandidateSpells.Spells) > 0 {
+		g.Events <- &GameEventResearchSpell{Player: p}
+	}
+}
+
+func (g *Game) payBills(p *player.Player) {
+	lost := g.payUpkeep(p, dice.IntN)
+	if p.IsHuman() && len(lost) > 0 {
+		g.Events <- &GameEventScroll{Text: strings.Join(lost, "\n")}
+	}
+}
+
+func (g *Game) makeOffers(p *player.Player) {
+	if !p.Defeated && !p.Banished && !p.IsNeutral() && p.FindFortressCity() != nil {
+		g.maybeBuyFromMerchant(p)
+		g.maybeHireMercenaries(p)
+		g.maybeHireHero(p)
+	}
+}
+
+// Economic settlement belongs to the world clock. Every ruler receives
+// income before the event roll. Nobody can move between that roll and
+// the last town finishing its project.
+func (g *Game) settleMonth() {
+	m := g.Model
+	active := func(p *player.Player) bool { return !p.Skip && !p.Defeated }
+	for _, p := range m.Players {
+		if active(p) && !p.IsNeutral() {
+			g.fundMagic(p)
+		}
+	}
+	g.advanceEvents(g.Settings != nil && g.Settings.RandomEvents, dice.IntN)
+	for _, p := range m.Players {
+		if active(p) && !p.IsNeutral() {
+			g.payBills(p)
+		}
+	}
+	for _, p := range m.Players {
+		if active(p) {
+			g.advanceCities(p)
+		}
+	}
+	g.worldEnchantments()
+	for _, p := range m.Players {
+		if active(p) {
+			g.makeOffers(p)
+		}
+	}
+	m.AdvanceDiplomacy()
+	m.coolVolcanoes(dice.IntN)
+}
+
+func (g *Game) EndOfTurn() {
+	m := g.Model
+	caster := m.stoppedBy()
+	for _, p := range m.Players {
+		if !p.Skip && !p.Defeated && (caster == nil || p == caster) {
+			m.DoPurify(p)
+			m.DoBuildRoads(p)
+		}
+	}
+	if caster == nil {
+		g.settleMonth()
+	} else {
+		caster.Mana -= data.EnchantmentTimeStop.UpkeepMana()
+		if caster.Mana < 0 {
+			caster.Mana = 0
+			caster.RemoveEnchantment(data.EnchantmentTimeStop)
+			if caster.IsHuman() {
+				g.Events <- &GameEventNotice{Message: "Time Stop has ended. There was not enough mana to sustain it."}
+			}
+			// Cancellation precedes spell payments and recovery in the same month.
+			caster = nil
+		}
+	}
+	for _, p := range m.Players {
+		if p.Skip || p.Defeated {
+			continue
+		}
+		if caster == nil || p == caster {
+			if !p.IsNeutral() {
+				p.AdvanceCasting()
+			}
+			g.advanceTroops(p, dice.IntN)
+		} else {
+			refreshMoves(p)
+		}
+		p.Gold = min(player.ReserveLimit, p.Gold)
+		p.Mana = min(player.ReserveLimit, p.Mana)
+	}
+	m.recordHistory()
+	m.TurnNumber++
+	for _, p := range m.Players {
+		if !p.Skip && !p.Defeated && !p.IsNeutral() {
+			p.UpdateFogVisibility()
+			if p.HasEnchantment(data.EnchantmentAwareness) {
+				g.doExploreFogForAwareness(p)
+			}
+		}
+	}
+	g.discoverWizards(nil)
+	g.logTurn()
+}
+
+// A paid spell waits for its owner's action phase. For example, the
+// human can blast an AI order after payment but before it takes effect.
+func (g *Game) resolvePaidOrder(p *player.Player) {
+	spell := p.CastingSpell
+	if !spell.Valid() || p.RemainingSpellCost() != 0 {
+		return
+	}
+	g.doCastSpell(p, spell)
+	p.InterruptCastingSpell()
+	if p.Banished && spell.Name == "Spell of Return" {
+		p.OrderSpell(spell)
+	}
+}
+
+func (g *Game) StartPlayerTurn(p *player.Player) {
+	if p.IsHuman() {
+		g.Model.ScrollEvents = nil
+	}
+	if p.Skip || p.Defeated {
+		return
+	}
+	p.MovedStacksThisTurn = 0
+	p.SuppressAutoNextTurn = false
+	// The training scenario gives its first company one free month.
+	// Campaigns begin in January with exactly the setup reserves.
+	if g.Sample && g.Model.TurnNumber == 0 {
+		g.fundMagic(p)
+		g.payBills(p)
+		g.advanceCities(p)
+		p.AdvanceCasting()
+		g.advanceTroops(p, dice.IntN)
+		g.makeOffers(p)
+		p.UpdateFogVisibility()
+	}
+	g.resolvePaidOrder(p)
+	g.selectTurnStack(p)
+}
+
+// The rival planning loop precedes the movement loop. A newly completed
+// Time Stop can suspend even a wizard who has already given orders.
+func (g *Game) prepareRivals() {
+	m := g.Model
+	for _, p := range m.Players[1:] {
+		if p.Skip || p.Defeated || p.IsNeutral() {
+			continue
+		}
+		if stop := m.stoppedBy(); stop != nil && stop != p {
+			continue
+		}
+		if p.AIBehavior != nil {
+			p.AIBehavior.PreTurn(p)
+		}
+		hadOrder := p.CastingSpell.Valid()
+		g.StartPlayerTurn(p)
+		if p.AIBehavior != nil {
+			p.AIBehavior.NewTurn(p)
+		}
+		if governor, ok := p.AIBehavior.(*ai.Enemy2AI); ok {
+			if !m.GetAggressiveAI() {
+				g.planRivalMagic(p, hadOrder)
+			}
+			governor.ManageRealm(p, m)
+		}
+	}
+}
+
+func (g *Game) DoNextTurn() {
+	if g.TurnHook != nil {
+		g.TurnHook()
+	}
+	m := g.Model
+	if len(m.Players) == 0 {
+		return
+	}
+	if m.CurrentPlayer < 0 {
+		m.CurrentPlayer = 0
+		g.StartPlayerTurn(m.Players[0])
+		return
+	}
+	if m.CurrentPlayer == 0 {
+		g.prepareRivals()
+	}
+	for i := m.CurrentPlayer + 1; i < len(m.Players); i++ {
+		p := m.Players[i]
+		if p.Defeated || p.Skip {
+			continue
+		}
+		if stop := m.stoppedBy(); stop != nil && stop != p && !p.IsNeutral() {
+			continue
+		}
+		m.CurrentPlayer = i
+		if p.IsNeutral() && p.AIBehavior != nil {
+			p.AIBehavior.PreTurn(p)
+			p.AIBehavior.NewTurn(p)
+		}
+		return
+	}
+	g.EndOfTurn()
+	m.CurrentPlayer = 0
+	if stop := m.stoppedBy(); stop != nil && stop != m.Players[0] {
+		// Slot zero is bypassed while a rival owns Time Stop.
+		g.prepareRivals()
+		for i, p := range m.Players {
+			if p == stop {
+				m.CurrentPlayer = i
+				break
+			}
+		}
+		return
+	}
+	g.StartPlayerTurn(m.Players[0])
+}

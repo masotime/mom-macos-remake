@@ -50,8 +50,7 @@ func TestCampaignScore(t *testing.T) {
 	}
 	q.Defeated = false
 	c := n.GetCities()[0]
-	n.RemoveCity(c)
-	q.AddCity(c)
+	ChangeCityOwner(c, n, q, ChangeCityRemoveOwnerEnchantments)
 	c.AddBuilding(building.BuildingFortress)
 	if got := m.campaignScore(p); got.Banished != 1 {
 		t.Fatal("mastery misses active rival", got)

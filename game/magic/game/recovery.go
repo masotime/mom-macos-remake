@@ -95,8 +95,16 @@ func (game *Game) advanceTroops(p *player.Player, roll func(int) int) {
 			divisor = 1
 		}
 		recoverHits(u, divisor, hasHealer, roll)
-		u.ResetMoves()
 		advanceStasis(u, roll)
+	}
+	refreshMoves(p)
+}
+
+func refreshMoves(p *player.Player) {
+	for u := range p.Units() {
+		if u.GetBusy() != units.BusyStatusStasis {
+			u.ResetMoves()
+		}
 	}
 	for _, s := range p.Stacks {
 		s.EnableMovers()

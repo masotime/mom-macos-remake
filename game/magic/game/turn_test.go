@@ -1,0 +1,128 @@
+package game
+
+import (
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+func turnWorld() (*Game, *player.Player, *player.Player, *player.Player) {
+	m, n, _ := raidWorld()
+	m.Events = make(chan GameEvent, 1000)
+	m.TurnNumber = 0
+	p := m.GetHumanPlayer()
+	q := player.MakePlayer(setup.WizardCustom{Name: "Rival", Banner: data.BannerRed, Race: data.RaceOrc}, false, 14, 10, nil, m)
+	c := n.GetCities()[0]
+	ChangeCityOwner(c, n, q, ChangeCityRemoveOwnerEnchantments)
+	m.Players = []*player.Player{p, q, n}
+	g := &Game{Model: m, Events: m.Events}
+	for _, w := range []*player.Player{p, q} {
+		c := w.GetCities()[0]
+		c.ProducingBuilding = building.BuildingNone
+		c.ProducingUnit = units.OrcSpearmen
+		c.Production = 100
+		c.Farmers = 6
+		c.ResetCitizens()
+		w.Gold = 200
+		w.Mana = 100
+	}
+	return g, p, q, n
+}
+
+func TestSharedMonth(t *testing.T) {
+	g, p, q, n := turnWorld()
+	m := g.Model
+	g.DoNextTurn()
+	if m.CurrentPlayer != 1 || q.UnitCount() != 0 || p.UnitCount() != 0 {
+		t.Fatal("early production")
+	}
+	g.DoNextTurn()
+	if m.Players[m.CurrentPlayer] != n || q.UnitCount() != 0 || p.UnitCount() != 0 {
+		t.Fatal("monthly settlement ran before neutral movement")
+	}
+	g.DoNextTurn()
+	if m.TurnNumber != 1 || m.CurrentPlayer != 0 {
+		t.Fatal("wrong month or player")
+	}
+	for _, w := range []*player.Player{p, q} {
+		if w.UnitCount() != 1 || w.Stacks[0].Units()[0].GetExperience() != 1 {
+			t.Fatal("both empires must have trained and received experience", w.GetBanner(), w.UnitCount())
+		}
+	}
+	gold, mana := q.Gold, q.Mana
+	g.DoNextTurn()
+	if q.UnitCount() != 1 || q.Gold != gold || q.Mana != mana {
+		t.Fatal("rival collected twice")
+	}
+}
+
+func TestPaidSpellAwaitsAction(t *testing.T) {
+	g, p, q, _ := turnWorld()
+	spell := spellbook.Spell{Name: "Awareness", CastCost: 20, Magic: data.ArcaneMagic, Eligibility: spellbook.EligibilityOverlandOnly}
+	q.RemainingCastingSkill = 25
+	q.OrderSpell(spell)
+	g.EndOfTurn()
+	if !q.CastingSpell.Valid() || q.RemainingSpellCost() != 0 || q.HasEnchantment(data.EnchantmentAwareness) {
+		t.Fatal("paid rival order fired before the human could respond", q.CastingSpell)
+	}
+	mana := p.Mana
+	ok, _ := attackWizard(p, q, "Spell Blast", nil)
+	g.DoNextTurn()
+	if !ok || p.Mana != mana-20 || q.CastingSpell.Valid() || q.HasEnchantment(data.EnchantmentAwareness) {
+		t.Fatal("paid spell couldn't be interrupted", p.Mana, mana)
+	}
+}
+
+func TestTimeStopPhases(t *testing.T) {
+	g, p, q, n := turnWorld()
+	m := g.Model
+	p.AddEnchantment(data.EnchantmentTimeStop)
+	p.Mana = 200
+	u := armyMember(p, units.OrcSpearmen, 6)
+	v := armyMember(q, units.OrcSpearmen, 0)
+	for i := range 2 {
+		g.DoNextTurn()
+		if m.Players[m.CurrentPlayer] != n {
+			t.Fatal("neutral did not get its raid phase")
+		}
+		g.DoNextTurn()
+		if m.CurrentPlayer != 0 || p.UnitCount() != 1 || q.UnitCount() != 1 || p.Gold != 200 || q.Gold != 200 || p.Mana != 0 || p.HasEnchantment(data.EnchantmentTimeStop) != (i == 0) {
+			t.Fatal("stopped economy or 200 mana threshold", i, p.Mana, p.Gold, q.Gold)
+		}
+		if u.GetExperience() != i+1 || v.GetExperience() != i {
+			t.Fatal("XP recovery after cancellation", u.GetExperience(), v.GetExperience())
+		}
+	}
+	g.DoNextTurn()
+	if m.CurrentPlayer != 1 {
+		t.Fatal("rivals did not resume")
+	}
+}
+
+func TestComputerTimeStop(t *testing.T) {
+	g, p, q, n := turnWorld()
+	m := g.Model
+	q.AddEnchantment(data.EnchantmentTimeStop)
+	q.Mana = 200
+	g.DoNextTurn()
+	g.DoNextTurn()
+	if m.Players[m.CurrentPlayer] != n {
+		t.Fatal("neutral phase missing")
+	}
+	g.DoNextTurn()
+	if m.Players[m.CurrentPlayer] != q || q.Mana != 0 || !q.HasEnchantment(data.EnchantmentTimeStop) {
+		t.Fatal("human got a frozen turn")
+	}
+	ai.ReviewGlobals(q)
+	g.DoNextTurn()
+	g.DoNextTurn()
+	if m.Players[m.CurrentPlayer] != p || q.HasEnchantment(data.EnchantmentTimeStop) || p.Gold != 200 || m.TurnNumber != 2 {
+		t.Fatal("wrong recovery", m.TurnNumber, p.Gold)
+	}
+}

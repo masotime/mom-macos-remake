@@ -701,7 +701,9 @@ func ReviewGlobals(p *player.Player) bool {
 	has := func(r data.MagicType) bool { return first == r || second == r }
 	changed := false
 	for _, e := range p.GlobalEnchantments.Values() {
-		remove := p.Mana == 0
+		// The 1.31 time lock survives the AI review until the 200 mana
+		// check, even if the wizard just spent its last crystal.
+		remove := p.Mana == 0 && e != data.EnchantmentTimeStop
 		switch e {
 		case data.EnchantmentEternalNight:
 			remove = remove || !has(data.DeathMagic)

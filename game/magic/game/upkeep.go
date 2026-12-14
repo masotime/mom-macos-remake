@@ -49,12 +49,13 @@ func recruitmentList(p *player.Player) []units.StackUnit {
 
 // Freeze production and food sales before removing anything. The two
 // reserve counters temporarily allow 32,000 until after this month's debits.
-func (g *Game) settleUpkeep(p *player.Player, power int, roll func(int) int) []string {
-	if p.HasEnchantment(data.EnchantmentTimeStop) {
-		return nil
-	}
+func collectIncome(p *player.Player, power int) {
 	p.Gold = max(0, min(32000, p.Gold+p.GoldIncome()))
 	p.Mana = min(32000, p.Mana+p.ManaFromPower(power))
+}
+
+// Random events intervene between collection and maintenance.
+func (g *Game) payUpkeep(p *player.Player, roll func(int) int) []string {
 	var notices []string
 	if p.IsHuman() {
 		shortage := -p.FoodPerTurn()
@@ -83,7 +84,7 @@ func (g *Game) settleUpkeep(p *player.Player, power int, roll func(int) int) []s
 			}
 		}
 	}
-	p.Gold = min(player.ReserveLimit, max(0, p.Gold-p.TotalUnitUpkeepGold()))
+	p.Gold = max(0, p.Gold-p.TotalUnitUpkeepGold())
 	if p.IsHuman() && p.Mana < manaBill(p, g.Model) {
 		notices = append(notices, g.loseMagic(p, roll)...)
 	}

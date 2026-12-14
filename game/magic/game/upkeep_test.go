@@ -39,6 +39,12 @@ func recruit(p *player.Player, u units.Unit, x int) units.StackUnit {
 	return p.AddUnit(units.MakeOverworldUnitFromUnit(u, x, 1, data.PlaneArcanus, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
 }
 
+// Most fixtures exercise both ledger phases without a random event.
+func (g *Game) settleUpkeep(p *player.Player, power int, roll func(int) int) []string {
+	collectIncome(p, power)
+	return g.payUpkeep(p, roll)
+}
+
 func TestFoodSalesAndShortage(t *testing.T) {
 	g, p, _ := supplyFixture()
 	a := suppliedTown(g, p, 3, 3, 2)

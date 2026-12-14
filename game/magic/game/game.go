@@ -6573,7 +6573,7 @@ func (game *Game) DoNextUnit(player *playerlib.Player){
 func (game *Game) advanceCities(player *playerlib.Player) {
     var removeCities []*citylib.City
 
-    for _, city := range player.Cities {
+    for _, city := range player.GetCities() {
         cityEvents := city.DoNextTurn(game.GetMap(city.Plane))
         for _, event := range cityEvents {
             switch event.(type) {
@@ -6677,125 +6677,6 @@ func (game *Game) advanceCities(player *playerlib.Player) {
     game.chaosRifts(player, dice.IntN)
 }
 
-func (game *Game) StartPlayerTurn(player *playerlib.Player) {
-    if player.IsHuman() {
-        game.Model.ScrollEvents = nil
-    }
-
-    if player.Skip {
-        return
-    }
-
-    player.MovedStacksThisTurn = 0
-    player.SuppressAutoNextTurn = false
-
-    // January 1400 opens with the reserves and troops from setup. The
-    // first monthly settlement is due only after everyone has acted.
-    if game.Model.TurnNumber == 0 && !game.Sample {
-        game.selectTurnStack(player)
-        return
-    }
-
-    power := game.Model.ComputePower(player)
-    disbandedMessages := game.settleUpkeep(player, power, rand.IntN)
-
-    if player.IsHuman() && len(disbandedMessages) > 0 {
-        select {
-            case game.Events<- &GameEventScroll{Title: "", Text: strings.Join(disbandedMessages, "\n")}:
-            default:
-        }
-    }
-
-    timeStop := player.HasEnchantment(data.EnchantmentTimeStop)
-    if timeStop {
-        player.Mana -= data.EnchantmentTimeStop.UpkeepMana()
-        if player.Mana < 0 {
-            player.RemoveEnchantment(data.EnchantmentTimeStop)
-            if player.IsHuman() {
-                game.Events <- &GameEventNotice{Message: "Time Stop has ended. There was not enough mana to sustain it."}
-            }
-        }
-    }
-    player.Mana = max(0, min(32767, player.Mana))
-
-    if player.ResearchingSpell.Valid() {
-        if !timeStop && !player.MagicSuspended() {
-            // log.Printf("wizard %v power=%v researching=%v progress=%v/%v perturn=%v", player.Wizard.Name, power, player.ResearchingSpell.Name, player.ResearchProgress, player.ResearchingSpell.ResearchCost, player.SpellResearchPerTurn(power))
-            player.ResearchProgress += player.ComputeEffectiveResearchPerTurn(player.SpellResearchPerTurn(power), player.ResearchingSpell)
-            if player.ResearchProgress >= player.ResearchingSpell.ResearchCost {
-
-                if player.IsHuman() {
-                    select {
-                        case game.Events<- &GameEventLearnedSpell{Player: player, Spell: player.ResearchingSpell}:
-                        default:
-                    }
-                }
-
-                log.Printf("wizard %v learned %v", player.Wizard.Name, player.ResearchingSpell.Name)
-
-                player.LearnSpell(player.ResearchingSpell)
-
-                if player.IsHuman() {
-                    select {
-                        case game.Events<- &GameEventResearchSpell{Player: player}:
-                        default:
-                    }
-                }
-            }
-        }
-    } else if game.Model.TurnNumber > 0 && !timeStop && !player.MagicSuspended() {
-        if player.IsHuman() {
-            select {
-                case game.Events<- &GameEventResearchSpell{Player: player}:
-                default:
-            }
-        }
-    }
-
-    if !timeStop {
-        player.CastingSkillPower += player.CastingSkillPerTurn(power)
-    }
-
-    if !timeStop {
-        game.advanceCities(player)
-    }
-
-    if player.AdvanceCasting() {
-        spell := player.CastingSpell
-        game.doCastSpell(player, spell)
-        player.InterruptCastingSpell()
-        // Keep a return order until the mandatory capital selection
-        // succeeds. A dispel costs the investment but allows another try.
-        if player.Banished && spell.Name == "Spell of Return" {
-            player.OrderSpell(spell)
-        }
-    }
-    player.Mana = min(player.Mana, playerlib.ReserveLimit)
-
-    if !timeStop {
-        game.Model.DoBuildRoads(player)
-        game.Model.DoPurify(player)
-    }
-
-    game.advanceTroops(player, rand.IntN)
-
-    if !timeStop && !player.Defeated && !player.Banished && player.FindFortressCity() != nil {
-        game.maybeBuyFromMerchant(player)
-        game.maybeHireMercenaries(player)
-        game.maybeHireHero(player)
-    }
-
-    player.UpdateFogVisibility()
-
-    if player.GlobalEnchantments.Contains(data.EnchantmentAwareness) {
-        game.doExploreFogForAwareness(player)
-    }
-
-    game.discoverWizards(nil)
-
-    game.selectTurnStack(player)
-}
-
 func (game *Game) selectTurnStack(player *playerlib.Player) {
     game.DoNextUnit(player)
     if player.IsHuman() {
@@ -6870,20 +6751,7 @@ func computeUnitPower(unit units.StackUnit) int {
     return power
 }
 
-func (game *Game) EndOfTurn() {
-    if game.Model.HasEnchantment(data.EnchantmentTimeStop) {
-        game.Model.recordHistory()
-        game.Model.TurnNumber++
-        return
-    }
-    game.worldEnchantments()
-
-    game.advanceEvents(game.Settings.RandomEvents, dice.IntN)
-    game.Model.TurnNumber++
-    game.Model.AdvanceDiplomacy()
-    game.Model.coolVolcanoes(dice.IntN)
-    game.Model.recordHistory()
-
+func (game *Game) logTurn() {
     if game.WatchMode {
         log.Printf("---- End of Year %v Summary ----", game.Model.TurnNumber - 1)
         for _, player := range game.Model.Players {
@@ -6897,57 +6765,6 @@ func (game *Game) EndOfTurn() {
         }
     }
 
-}
-
-func (game *Game) DoNextTurn(){
-    if game.TurnHook != nil {
-        game.TurnHook()
-    }
-
-    // if time stop is enabled then don't move to the other players, just keep doing the current player
-    if game.Model.CurrentPlayer >= 0 && game.Model.Players[game.Model.CurrentPlayer].HasEnchantment(data.EnchantmentTimeStop) {
-        game.EndOfTurn()
-    } else {
-        game.Model.CurrentPlayer += 1
-        if game.Model.CurrentPlayer >= len(game.Model.Players) {
-            // all players did their turn, so the next global turn starts
-            game.EndOfTurn()
-            game.Model.CurrentPlayer = 0
-        }
-    }
-
-    if len(game.Model.Players) > 0 {
-        player := game.Model.Players[game.Model.CurrentPlayer]
-        if player.Defeated { return }
-        aiPlayer := game.Model.Players[game.Model.CurrentPlayer]
-
-        if aiPlayer.AIBehavior != nil {
-            aiPlayer.AIBehavior.PreTurn(aiPlayer)
-        }
-
-        finishingOrder := player.CastingSpell.Valid()
-        if player.Wizard.Banner != data.BannerBrown {
-            game.StartPlayerTurn(player)
-        } else {
-            if game.Model.TurnNumber > 0 && !game.Model.HasEnchantment(data.EnchantmentTimeStop) {
-                game.advanceCities(player)
-            }
-            // neutral enemies should reset their moves each turn
-            if game.Model.TurnNumber > 0 {
-                game.advanceTroops(player, rand.IntN)
-            }
-        }
-
-        if aiPlayer.AIBehavior != nil {
-            aiPlayer.AIBehavior.NewTurn(aiPlayer)
-            if governor, ok := aiPlayer.AIBehavior.(*ai.Enemy2AI); ok {
-                if !game.Model.GetAggressiveAI() && !player.Skip {
-                    game.planRivalMagic(aiPlayer, finishingOrder)
-                }
-                governor.ManageRealm(aiPlayer, game.Model)
-            }
-        }
-    }
 }
 
 func (overworld *Overworld) DrawFog(screen *ebiten.Image, geom ebiten.GeoM){
