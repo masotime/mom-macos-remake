@@ -1,0 +1,132 @@
+package game
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/settings"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+)
+
+func TestWorldMagicAlwaysAnnounced(t *testing.T) {
+	g, _, p, _ := conquestFixture()
+	g.Settings = settings.MakeSettings(nil)
+	g.Settings.EnemySpells = false
+	old := scale.HD
+	scale.HD = true
+	defer func() { scale.HD = old }()
+	frames, effects := 0, 0
+	g.Events <- &GameEventCastGlobalEnchantment{Player: p, Enchantment: data.DeathWish, After: func() { effects++ }}
+	g.ProcessEvents(func() error { frames++; return errors.New("stop after first frame") })
+	if frames != 1 || effects != 1 || len(g.Drawers) != 0 || len(g.hd.layers) != 0 {
+		t.Fatal(frames, effects, len(g.Drawers), len(g.hd.layers))
+	}
+}
+
+func TestDetectTownAndSummon(t *testing.T) {
+	for _, tc := range []struct {
+		vision, contact, detect, enabled, town, summon bool
+	}{
+		{true, false, true, true, true, false},
+		{false, true, true, true, false, true},
+		{true, true, false, true, false, false},
+		{true, true, true, false, false, false},
+		{true, true, true, true, true, true},
+	} {
+		g, h, p, _ := conquestFixture()
+		g.Settings = settings.MakeSettings(nil)
+		g.Settings.EnemySpells = tc.enabled
+		p.Wizard.Name = "Sol"
+		c := conquestTown(p, 2, true)
+		c.Plane = data.PlaneMyrror
+		if tc.vision {
+			h.ExploreFogSquare(c.X, c.Y, 0, c.Plane)
+		} else {
+			h.LiftFogAll(data.PlaneArcanus)
+		}
+		if tc.contact {
+			h.AwarePlayer(p)
+		}
+		if tc.detect {
+			h.AddEnchantment(data.EnchantmentDetectMagic)
+		}
+		for _, name := range []string{"Wall of Stone", "Prosperity"} {
+			g.doCastSpell(p, spellbook.Spell{Name: name})
+			if (len(g.Events) == 1) != tc.town {
+				t.Fatal(name, tc, len(g.Events))
+			}
+			if tc.town {
+				e, ok := (<-g.Events).(*GameEventScroll)
+				if !ok || !strings.Contains(e.Text, name) || !strings.Contains(e.Text, c.Name) || strings.Contains(e.Text, p.Wizard.Name) != tc.contact {
+					t.Fatal(tc, e)
+				}
+			}
+		}
+		if !c.HasEnchantment(data.CityEnchantmentProsperity) || g.CastingDetectableByHuman(p) != tc.summon || h.IsVisible(c.X, c.Y, c.Plane) || h.IsAwareOf(p) != tc.contact || g.Model.Plane != data.PlaneArcanus {
+			t.Fatal(tc)
+		}
+	}
+}
+
+func TestReportsRespectSight(t *testing.T) {
+	g, h, p, _ := conquestFixture()
+	g.Settings = settings.MakeSettings(nil)
+	pos := data.PlanePoint{X: 2, Y: 1, Plane: data.PlaneMyrror}
+	test := func(name string, want bool) {
+		t.Helper()
+		g.reportMapSpell(p, spellbook.Spell{Name: name}, pos)
+		if (len(g.Events) > 0) != want {
+			t.Fatal(name, want)
+		}
+		if want {
+			<-g.Events
+		}
+	}
+	test("Raise Volcano", false)
+	h.ExploreFogSquare(pos.X, pos.Y, 0, pos.Plane)
+	test("Transmute", false)
+	test("Enchant Road", true)
+	test("Raise Volcano", true)
+	h.AddEnchantment(data.EnchantmentDetectMagic)
+	test("Transmute", true)
+	test("Ice Storm", false)
+	test("Black Wind", false)
+	h.LiftFogSquare(pos.X, pos.Y, 0, pos.Plane)
+	test("Ice Storm", true)
+	test("Black Wind", true)
+	test("Earth Lore", false)
+	g.Settings.EnemySpells = false
+	test("Ice Storm", false)
+	test("Corruption", false)
+	test("Black Wind", true)
+}
+
+func TestTownRadiusSpellReport(t *testing.T) {
+	m, p, _ := raidWorld()
+	p.Wizard.Banner = data.BannerGreen
+	g := &Game{Model: m, Events: make(chan GameEvent, 4), Settings: settings.MakeSettings(nil)}
+	g.Settings.EnemySpells = false
+	h := m.GetHumanPlayer()
+	c := h.GetCities()[0]
+	c.X = 0
+	h.AwarePlayer(p)
+	for _, x := range []int{11, 12} {
+		pos := data.PlanePoint{X: x, Y: c.Y + 2, Plane: c.Plane}
+		g.reportMapSpell(p, spellbook.Spell{Name: "Corruption"}, pos)
+		if x == 11 && len(g.Events) != 0 {
+			t.Fatal("reported distant attack")
+		}
+		pos.Plane = pos.Plane.Opposite()
+		g.reportMapSpell(p, spellbook.Spell{Name: "Corruption"}, pos)
+	}
+	if len(g.Events) != 1 {
+		t.Fatal(len(g.Events))
+	}
+	event := (<-g.Events).(*GameEventScroll)
+	if !strings.Contains(event.Text, c.Name) || !strings.Contains(event.Text, "(12, 6)") || h.IsTileExplored(12, 6, c.Plane) {
+		t.Fatal(event)
+	}
+}

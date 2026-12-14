@@ -13,8 +13,8 @@ type Settings struct {
     EndOfTurnWait bool
     StrategicCombatOnly bool
     RandomEvents bool
-    // AggressiveAI is session-only (same as RandomEvents). When on, Enemy2
-    // uses the meaner expansion/offense knobs; default off is Classic pacing.
+    EnemySpells bool
+    // AggressiveAI enables the more aggressive expansion and attack settings.
     AggressiveAI bool
     Keybindings *keybinds.Keybindings
 }
@@ -24,6 +24,7 @@ func MakeSettings(cache *lbx.LbxCache) *Settings {
         EndOfTurnWait: true,
         StrategicCombatOnly: false,
         RandomEvents: true,
+        EnemySpells: true,
         AggressiveAI: false,
         Keybindings: keybinds.MakeKeybindings(),
     }

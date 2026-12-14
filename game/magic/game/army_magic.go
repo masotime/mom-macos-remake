@@ -178,6 +178,9 @@ func (g *Game) castArmy(p *player.Player, s spellbook.Spell, blocked func(*city.
 			index := map[string]int{"Nature's Cures": 0, "Fire Storm": 6, "Ice Storm": 10, "Black Wind": 14, "Stasis": 53}[s.Name]
 			g.doCastOnMap(yield, x, y, index, s.Sound, s.Name, func(int, int, int) {})
 		}
+		if p.IsAI() && !owner.IsHuman() {
+			g.reportMapSpell(p, s, data.PlanePoint{X: x, Y: y, Plane: plane})
+		}
 		formations := owner.FindAllStacks(x, y, plane)
 		army := player.CombinedArmy(formations)
 		var observed armyObservation

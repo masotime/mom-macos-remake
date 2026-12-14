@@ -224,7 +224,10 @@ func MakeSettingsUI(yield coroutine.YieldFunc, parentUI *uilib.UI, cache *lbx.Lb
         func(value bool) { settings.RandomEvents = value },
     )
 
-    // session-only, same as Random Events. Enemy2 reads this via AIServices.
+    addCheckbox(group, fonts, &getAlpha, 175, 128, "Enemy Spells",
+        func() bool { return settings.EnemySpells },
+        func(value bool) { settings.EnemySpells = value },
+    )
     addCheckbox(group, fonts, &getAlpha, 175, 150, "Aggressive AI",
         func() bool { return settings.AggressiveAI },
         func(value bool) { settings.AggressiveAI = value },

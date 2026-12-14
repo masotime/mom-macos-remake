@@ -54,6 +54,9 @@ func (g *Game) castTerrain(p *player.Player, s spellbook.Spell, blocked func(*ci
 				return
 			}
 		}
+		if p.IsAI() {
+			g.reportMapSpell(p, s, pos)
+		}
 		applied := false
 		if yield != nil {
 			g.doCastOnMap(yield, pos.X, pos.Y, ritual.animation, s.Sound, s.Name, func(_, _, frame int) {
@@ -130,8 +133,10 @@ func (g *Game) applyTerrainMagic(p *player.Player, s spellbook.Spell, pos data.P
 	case "Raise Volcano", "Corruption":
 		if s.Name == "Raise Volcano" {
 			m.SetVolcano(x, y, p)
-			if c, _ := g.Model.FindCity(x, y, plane); c != nil {
-				c.DamageBuildings(15, dice.IntN)
+			if c, owner := g.Model.FindCity(x, y, plane); c != nil {
+				var lost []string
+				g.stormBuildings(c, 15, dice.IntN, owner.IsHuman(), &lost)
+				g.reportSpellEvents(s.DisplayName(), lost)
 			}
 		} else {
 			m.SetCorruption(x, y)

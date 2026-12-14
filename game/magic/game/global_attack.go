@@ -58,7 +58,7 @@ func (g *Game) globalAttack(caster *player.Player, s spellbook.Spell, blocked fu
 			}
 		}
 	}
-	g.stormLosses(s.DisplayName(), lost)
+	g.reportSpellEvents(s.DisplayName(), lost)
 	g.completedMagic(caster, s)
 	g.RefreshUI()
 }
@@ -102,6 +102,6 @@ func (g *Game) naturesWrath(p *player.Player, roll func(int) int) {
 		if len(lost) == 0 {
 			lost = append(lost, "Your towns escaped harm.")
 		}
-		g.stormLosses("Nature's Wrath", lost)
+		g.reportSpellEvents("Nature's Wrath", lost)
 	}
 }

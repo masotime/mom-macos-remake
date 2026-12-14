@@ -13,6 +13,7 @@ func TestSerializeSettingsRoundTrip(test *testing.T) {
     original.EndOfTurnWait = false
     original.StrategicCombatOnly = true
     original.RandomEvents = false
+    original.EnemySpells = false
     original.AggressiveAI = true
     original.Keybindings.Set(keybinds.ActionNextTurn, ebiten.KeySpace)
 
@@ -28,6 +29,9 @@ func TestSerializeSettingsRoundTrip(test *testing.T) {
     if restored.RandomEvents {
         test.Errorf("RandomEvents should restore false")
     }
+    if restored.EnemySpells {
+        test.Errorf("EnemySpells should restore false")
+    }
     if !restored.AggressiveAI {
         test.Errorf("AggressiveAI should restore true")
     }
@@ -40,6 +44,9 @@ func TestApplyNilLeavesDefaults(test *testing.T) {
     settings := MakeSettings(nil)
     var serialized *SerializedSettings
     serialized.Apply(settings)
+    if !settings.EnemySpells {
+        test.Error("old saves should retain the default Enemy Spells setting")
+    }
 
     if !settings.EndOfTurnWait || settings.StrategicCombatOnly || !settings.RandomEvents {
         test.Errorf("nil preferences should leave defaults, got %+v", *settings)
@@ -62,6 +69,9 @@ func TestOldSaveJSONDoesNotZeroBools(test *testing.T) {
     if settings.StrategicCombatOnly {
         test.Errorf("missing strategic-combat-only should stay default false")
     }
+    if !settings.EnemySpells {
+        test.Error("missing enemy-spells must retain its default")
+    }
     if !settings.RandomEvents {
         test.Errorf("missing random-events must not become false")
     }
@@ -78,7 +88,7 @@ func TestSerializeSettingsJSONKeys(test *testing.T) {
         test.Fatalf("unmarshal: %v", err)
     }
 
-    for _, key := range []string{"end-of-turn-wait", "strategic-combat-only", "random-events", "aggressive-ai", "keybindings"} {
+    for _, key := range []string{"end-of-turn-wait", "strategic-combat-only", "random-events", "enemy-spells", "aggressive-ai", "keybindings"} {
         if _, ok := payload[key]; !ok {
             test.Errorf("expected %q in preferences JSON", key)
         }

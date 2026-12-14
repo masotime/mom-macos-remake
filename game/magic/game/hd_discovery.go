@@ -54,12 +54,12 @@ func drawAugury(dst *ebiten.Image, wizard setup.WizardCustom, human bool, spell 
 	}
 	picture := skin.Wizard(int(wizard.Base))
 	if phase == 1 {
-		label = spell.String()
 		picture = skin.Vision(spell)
 	}
 	skin.Fill(dst, image.Rect(0, 0, dst.Bounds().Dx()/scale.Scale(1)+1, dst.Bounds().Dy()/scale.Scale(1)+1), color.NRGBA{2, 7, 16, 124}, 1)
 	skin.Orb(dst, picture, image.Pt(cx, 86), 48, tick, a)
 	skin.Motes(dst, image.Pt(scale.Scale(cx), scale.Scale(137)), scale.Scale(143), scale.Scale(92), float64(tick), skin.Gold, a)
-	uilib.DrawHDPanel(dst, image.Rect(cx-91, 144, cx+91, 171), 1)
-	skin.Center(dst, label, image.Rect(cx-82, 147, cx+82, 168), 13, skin.Cream, a)
+	uilib.DrawHDPanel(dst, image.Rect(cx-91, 142, cx+91, 181), 1)
+	skin.Center(dst, label, image.Rect(cx-82, 146, cx+82, 158), 9, skin.Cream, 1)
+	skin.Center(dst, spell.String(), image.Rect(cx-82, 158, cx+82, 177), 13, skin.Gold, 1)
 }

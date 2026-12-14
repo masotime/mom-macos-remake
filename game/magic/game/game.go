@@ -2599,19 +2599,9 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         invokeRoutine := event.(*GameEventInvokeRoutine)
                         invokeRoutine.Routine(yield)
                     case *GameEventCastGlobalEnchantment:
+                        // Global magic is announced independently of Detect Magic.
                         castGlobal := event.(*GameEventCastGlobalEnchantment)
-                        player := castGlobal.Player
-
-                        if player.IsHuman() || game.CastingDetectableByHuman(player) {
-                            after := castGlobal.After
-                            if after == nil {
-                                after = func(){}
-                            }
-                            game.doCastGlobalEnchantment(yield, player, castGlobal.Enchantment, after)
-                        } else if castGlobal.After != nil {
-                            // Detect Magic controls the animation. Hidden casts still take effect.
-                            castGlobal.After()
-                        }
+                        game.doCastGlobalEnchantment(yield, castGlobal.Player, castGlobal.Enchantment, castGlobal.After)
                     case *GameEventSelectLocationForSpell:
                         selectLocation := event.(*GameEventSelectLocationForSpell)
                         if selectLocation.Player.IsHuman() {
@@ -7160,21 +7150,6 @@ func (game *Game) GetMinimapRect() image.Rectangle {
     miniWidth := scale.Scale(60)
     miniHeight := scale.Scale(31)
     return image.Rect(int(mx), int(my), int(mx) + miniWidth, int(my) + miniHeight)
-}
-
-func (game *Game) CastingDetectableByHuman(caster *playerlib.Player) bool {
-    for _, player := range game.Model.Players {
-        if player.IsHuman() {
-            if player.GlobalEnchantments.Contains(data.EnchantmentDetectMagic) {
-                for _, enemy := range player.GetKnownPlayers() {
-                    if enemy == caster {
-                        return true
-                    }
-                }
-            }
-        }
-    }
-    return false
 }
 
 func (game *Game) RelocateUnit(player *playerlib.Player, unit units.StackUnit) {

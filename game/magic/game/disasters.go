@@ -96,19 +96,6 @@ func (m *GameModel) coolVolcanoes(roll func(int) int) {
 	}
 }
 
-func (g *Game) stormLosses(title string, lost []string) {
-	if len(lost) == 0 {
-		return
-	}
-	// Keep each scroll readable even when several cities or stacks suffer.
-	for group := range slices.Chunk(lost, 5) {
-		select {
-		case g.Events <- &GameEventScroll{Title: title, Text: strings.Join(group, "\n")}:
-		default:
-		}
-	}
-}
-
 func (g *Game) stormBuildings(c *city.City, percent int, roll func(int) int, human bool, lost *[]string) {
 	for _, b := range c.DamageBuildings(percent, roll) {
 		if human {
@@ -140,7 +127,7 @@ func (g *Game) chaosRifts(p *player.Player, roll func(int) int) {
 		}
 		g.stormBuildings(c, 5, roll, p.IsHuman(), &lost)
 	}
-	g.stormLosses("Chaos Rift", lost)
+	g.reportSpellEvents("Chaos Rift", lost)
 }
 
 func (g *Game) meteorStorm(caster *player.Player, roll func(int) int) {
@@ -200,7 +187,7 @@ func (g *Game) meteorStorm(caster *player.Player, roll func(int) int) {
 			}
 		}
 	}
-	g.stormLosses(spell.Name, lost)
+	g.reportSpellEvents(spell.Name, lost)
 }
 
 // Both casters use the same resolution. Natural disasters have their own
@@ -229,6 +216,9 @@ func (g *Game) strikeTown(caster, owner *player.Player, town *city.City, spell s
 		citizens, troops, lost = g.Model.doCallTheVoid(town, owner)
 	default:
 		return nil
+	}
+	if !owner.IsHuman() && !caster.IsHuman() {
+		g.reportTownSpell(caster, spell, town)
 	}
 	if !g.WatchMode && (owner.IsHuman() || caster.IsHuman()) {
 		title := spell.DisplayName() + " · " + town.Name

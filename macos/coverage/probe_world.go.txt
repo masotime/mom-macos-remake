@@ -135,7 +135,9 @@ func (q *audit) rituals() {
 
 func (q *audit) globals() {
 	p := q.Model.GetHumanPlayer()
+	tick := 213
+	if afterAudit() { tick = 123 }
 	for e := data.EnchantmentAwareness; e <= data.DeathWish; e++ {
-		q.inspect(fmt.Sprintf("G%02d", e), 213, func(y coroutine.YieldFunc) { q.doCastGlobalEnchantment(y, p, e, func() {}) })
+		q.inspect(fmt.Sprintf("G%02d", e), tick, func(y coroutine.YieldFunc) { q.doCastGlobalEnchantment(y, p, e, func() {}) })
 	}
 }

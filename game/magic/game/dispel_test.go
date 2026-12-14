@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func TestCounterOrderAndHiddenGlobal(t *testing.T) {
+func TestCounterOrderAndSpectatorGlobal(t *testing.T) {
 	g, p, q, r := conquestFixture()
 	p.Wizard.Retorts = []data.Retort{data.RetortArchmage, data.RetortChaosMastery}
 	p.AddEnchantment(data.EnchantmentSuppressMagic)
@@ -33,11 +33,12 @@ func TestCounterOrderAndHiddenGlobal(t *testing.T) {
 			t.Fatal(i, calls, why)
 		}
 	}
+	g.WatchMode = true
 	ran := 0
 	g.Events <- &GameEventCastGlobalEnchantment{Player: q, Enchantment: data.DeathWish, After: func() { ran++ }}
-	g.ProcessEvents(func() error { t.Fatal("undetected cast animated"); return nil })
+	g.ProcessEvents(func() error { t.Fatal("spectator cast animated"); return nil })
 	if ran != 1 {
-		t.Fatal("undetected global lost its effect")
+		t.Fatal("spectator global lost its effect")
 	}
 }
 

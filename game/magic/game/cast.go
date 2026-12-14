@@ -151,6 +151,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
         case "Floating Island":
             if player.IsAI() {
                 if pos, ok := ai.TileTarget(player, game.Model, spell, dice.IntN); ok {
+                    game.reportMapSpell(player, spell, pos)
                     game.summonIsland(player, pos.X, pos.Y, pos.Plane)
                 }
                 return
@@ -363,7 +364,10 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
         case "Plane Shift":
             if player.IsAI() {
                 if stack := ai.ShiftTarget(player, game.Model); stack != nil {
-                    _ = game.PlaneShift(stack, player)
+                    pos := data.PlanePoint{X: stack.X(), Y: stack.Y(), Plane: stack.Plane()}
+                    if game.PlaneShift(stack, player) == nil {
+                        game.reportMapSpell(player, spell, pos)
+                    }
                 }
                 return
             }
@@ -1128,6 +1132,7 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
             target = ai.UnitTarget(player, spell)
         }
         if target != nil && before(target) {
+            game.reportMapSpell(player, spell, data.PlanePoint{X: target.GetX(), Y: target.GetY(), Plane: target.GetPlane()})
             if after(target) { game.completedMagic(player, spell) }
             player.UpdateUnrest()
         }
@@ -1720,9 +1725,11 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
         town.AddEnchantment(enchantment, player.GetBanner())
         if after(town) { game.completedMagic(player, spell) }
         town.UpdateUnrest()
-        if town.GetBanner() == game.Model.GetHumanPlayer().GetBanner() {
+        if h := game.spellObserver(); h != nil && town.GetBanner() == h.GetBanner() {
             game.Events <- &GameEventNotice{Message: fmt.Sprintf("%s cast %s on %s.", player.Wizard.Name, spell.DisplayName(), town.Name)}
             game.RefreshUI()
+        } else {
+            game.reportTownSpell(player, spell, town)
         }
         return
     }
@@ -1761,6 +1768,7 @@ func (game *Game) doCastNewCityBuilding(spell spellbook.Spell, player *playerlib
         town.AddBuilding(newBuilding)
         after(town)
         town.UpdateUnrest()
+        game.reportTownSpell(player, spell, town)
         return
     }
     var selected func (yield coroutine.YieldFunc, tileX int, tileY int)
@@ -1914,6 +1922,10 @@ func MakeGlobalEnchantmentFonts(cache *lbx.LbxCache) *GlobalEnchantmentFonts {
 }
 
 func (game *Game) doCastGlobalEnchantment(yield coroutine.YieldFunc, player *playerlib.Player, enchantment data.Enchantment, after func()) {
+    // A skipped announcement must resolve the same effect exactly once.
+    if after != nil { defer after() }
+    if game.WatchMode && !player.IsHuman() { return }
+
 
     song := music.SongNone
 
@@ -1946,7 +1958,7 @@ func (game *Game) doCastGlobalEnchantment(yield coroutine.YieldFunc, player *pla
         case data.DeathWish: song = music.SongDeathWish
     }
 
-    if song != music.SongNone {
+    if song != music.SongNone && game.Music != nil {
         game.Music.PushSong(song)
         defer game.Music.PopSong()
     }
@@ -2053,59 +2065,24 @@ func (game *Game) doCastGlobalEnchantment(yield coroutine.YieldFunc, player *pla
     })
     defer game.PopDrawer()
 
-    delay := uint64(3 * 60)
-
-    deadline := game.Counter + delay
-
-    quit := false
-    for !quit && game.Counter < deadline {
-        game.Counter += 1
-        leftClick := inputmanager.LeftClick()
-        if leftClick {
-            quit = true
+    for phase := range 2 {
+        doDraw = phase
+        fader = util.MakeFadeIn(uint64(fadeSpeed), &game.Counter)
+        for range 90 {
+            game.Counter++
+            if yield() != nil || inputmanager.DismissNotice() {
+                return
+            }
         }
 
-        if yield() != nil {
-            return
+        fader = util.MakeFadeOut(uint64(fadeSpeed), &game.Counter)
+        for range fadeSpeed {
+            game.Counter++
+            if yield() != nil || inputmanager.DismissNotice() {
+                return
+            }
         }
     }
-
-    fader = util.MakeFadeOut(uint64(fadeSpeed), &game.Counter)
-
-    for range fadeSpeed {
-        game.Counter += 1
-        yield()
-    }
-
-    yield()
-
-    doDraw = 1
-
-    fader = util.MakeFadeIn(uint64(fadeSpeed), &game.Counter)
-
-    deadline = game.Counter + delay
-
-    quit = false
-    for !quit && game.Counter < deadline {
-        game.Counter += 1
-        leftClick := inputmanager.LeftClick()
-        if leftClick {
-            quit = true
-        }
-        if yield() != nil {
-            return
-        }
-    }
-
-    fader = util.MakeFadeOut(uint64(fadeSpeed), &game.Counter)
-    for range fadeSpeed {
-        game.Counter += 1
-        yield()
-    }
-
-    yield()
-
-    after()
 }
 
 func (game *Game) summonIsland(p *playerlib.Player, x, y int, plane data.Plane) {
