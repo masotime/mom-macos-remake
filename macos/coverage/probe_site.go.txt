@@ -25,12 +25,20 @@ func (q *audit) battleGround() {
 			}
 			away = q.army(false, units.Trireme)
 		}
-		site := &combat.BattleSite{Hills: i == 1, Roads: [9]bool{false, true, false, true, true, true, false, false, true}}
+		site := &combat.BattleSite{Location: "Arcanus  (23, 18)", Hills: i == 1, Roads: [9]bool{false, true, false, true, true, true, false, false, true}}
 		cfg := combat.ZoneType{Site: site}
 		m := combat.MakeCombatModel(q.AllSpells(), home, away, land, data.PlaneArcanus, cfg, data.MagicNone, 23, 18, make(chan combat.CombatEvent, 1000), nil)
 		c := combat.MakeCombatScreen(q.Cache, home, away, optional.Of[combat.ArmyPlayer](home.Player), land, data.PlaneArcanus, cfg, m)
 		if i == 1 {
 			m.CreateEarthToMud(13, 14)
+			// Exercise a full row of wards under the location caption.
+			for _, e := range []data.CombatEnchantment{
+				data.CombatEnchantmentPrayer, data.CombatEnchantmentTrueLight,
+				data.CombatEnchantmentBlur, data.CombatEnchantmentMetalFires,
+				data.CombatEnchantmentEntangle, data.CombatEnchantmentCallLightning,
+			} {
+				home.AddEnchantment(e)
+			}
 		}
 		c.Counter = 41
 		c.MouseTileX, c.MouseTileY = 12, 13

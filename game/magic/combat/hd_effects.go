@@ -201,13 +201,22 @@ func (end *CombatEndScreen) drawHDBattleEnd(dst *ebiten.Image, detail, lost stri
 		top, bottom = 10, 190
 	}
 	uilib.DrawHDPanel(dst, image.Rect(44, top, 276, bottom), a)
-	skin.Icon(dst, emblem, 138, top+6, 44, a)
+	if end.Location == "" {
+		skin.Icon(dst, emblem, 138, top+6, 44, a)
+	} else {
+		skin.Icon(dst, emblem, 144, top+5, 32, a)
+		skin.Center(dst, end.Location, image.Rect(52, top+37, 268, top+51), 9, skin.Cream, a)
+	}
 	skin.Center(dst, title, image.Rect(49, top+51, 271, top+72), 13, skin.Gold, a)
 	skin.Line(dst, 70, top+74, 180, a)
 	skin.Center(dst, detail, image.Rect(52, top+77, 268, top+90), 8, skin.Cream, a)
 	skin.Center(dst, lost, image.Rect(52, top+91, 268, top+102), 7.2, skin.Cream, a)
 	if len(fallen) > 0 {
-		skin.Center(dst, "Fallen in battle", image.Rect(52, top+104, 268, top+117), 8.7, skin.Gold, a)
+		heading := "Fallen in battle"
+		if result == CombatEndScreenResultRetreat {
+			heading = "Your losses"
+		}
+		skin.Center(dst, heading, image.Rect(52, top+104, 268, top+117), 8.7, skin.Gold, a)
 		drawCasualties(dst, fallen, top+119, a)
 	}
 	skin.Center(dst, "Click or Esc to continue", image.Rect(50, bottom-18, 270, bottom-6), 6.7, skin.Quiet, a)

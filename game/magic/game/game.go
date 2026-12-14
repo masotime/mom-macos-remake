@@ -4770,6 +4770,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
             // removals. Temporary summons never enter the overworld stack.
             endScreen.ReportCompany(humanCompany, fame, raised)
             endScreen.Items = items.report()
+            endScreen.Location = zone.Location()
         }
 
         lastDrawer := game.LastDrawer()

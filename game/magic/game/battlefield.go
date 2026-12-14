@@ -1,6 +1,8 @@
 package game
 
 import (
+	"fmt"
+
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
@@ -8,6 +10,16 @@ import (
 
 func combatSite(world *maplib.Map, x, y int) *combat.BattleSite {
 	site := &combat.BattleSite{Hills: world.GetTile(x, y).Tile.TerrainType() == terrain.Hill}
+	switch {
+	case world.HasOpenTower(x, y):
+		site.Location = "Tower"
+	case world.GetEncounter(x, y) != nil:
+		site.Location = world.GetEncounter(x, y).Type.Name()
+	case world.HasMagicNode(x, y):
+		site.Location = world.GetMagicNode(x, y).Kind.MagicType().String() + " Node"
+	default:
+		site.Location = fmt.Sprintf("%s  (%d, %d)", world.Plane, x, y)
+	}
 	for i := range site.Roads {
 		// The 1.31 road sampler stops at both edges of the map.
 		tx, ty := x+i%3-1, y+i/3-1

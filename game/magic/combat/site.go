@@ -11,8 +11,21 @@ import (
 // Campaign battles get a battlefield tied to a world square. Editor and
 // multiplayer scenarios can still lay out custom maps on the full canvas.
 type BattleSite struct {
-	Hills bool
-	Roads [9]bool // NW through SE, centered on the combat square
+	Hills    bool
+	Location string
+	Roads    [9]bool // NW through SE, centered on the combat square
+}
+
+// Retain the settlement name even if the outcome destroys it. Standalone
+// battle scenarios need not supply a campaign location.
+func (z ZoneType) Location() string {
+	if z.City != nil && z.City.Name != "" {
+		return z.City.Name
+	}
+	if z.Site != nil {
+		return z.Site.Location
+	}
+	return ""
 }
 
 // Rotate the original battle grid to the HD camera. (8, 12) is the gate.

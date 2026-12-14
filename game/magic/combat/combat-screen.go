@@ -1670,14 +1670,16 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
     // flee
     elements = append(elements, makeButton(21, 27, 0, 2, func(){
 
-        doFlee := func() {
-            if combat.Model.AttackingArmy.Player == player {
-                combat.Model.AttackingArmy.Fled = true
-            } else {
-                combat.Model.DefendingArmy.Fled = true
-            }
+        if !combat.Model.InControl(player) {
+            return
         }
-
+        army := combat.Model.GetArmyForPlayer(player)
+        doFlee := func() { army.Fled = true }
+        if scale.HD {
+            ui.AddElements(uilib.MakeHDDecision(ui, 1, combat.Model.retreatPrompt(army), false, nil,
+                uilib.Selection{Name: "Stay", Cancel: true}, uilib.Selection{Name: "Flee", Action: doFlee}))
+            return
+        }
         confirm := uilib.MakeConfirmDialog(ui, combat.Cache, &combat.ImageCache, "Do you wish to flee?", false, doFlee, func(){})
         ui.AddElements(confirm)
     }))

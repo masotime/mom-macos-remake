@@ -1,8 +1,12 @@
 package game
 
 import (
+	"image"
+
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"testing"
 )
@@ -33,5 +37,29 @@ func TestCombatLandscape(t *testing.T) {
 	site := combatSite(world, 0, 1)
 	if site.Roads[3] || !site.Roads[4] || !site.Roads[5] || !combatSite(world, 1, 1).Hills {
 		t.Fatalf("wrong approach %+v", site)
+	}
+}
+
+func TestBattleLocation(t *testing.T) {
+	m, _, _ := raidWorld()
+	world := m.ArcanusMap
+	z := combat.ZoneType{}
+	if z.Location() != "" {
+		t.Fatal("invented a location for an arena match")
+	}
+	z.Site = combatSite(world, 3, 5)
+	if z.Location() != "Arcanus  (3, 5)" {
+		t.Fatal(z.Location())
+	}
+	world.ExtraMap[image.Pt(3, 5)] = map[maplib.ExtraKind]maplib.ExtraTile{
+		maplib.ExtraKindEncounter: &maplib.ExtraEncounter{Type: maplib.EncounterTypeAncientTemple},
+	}
+	z.Site = combatSite(world, 3, 5)
+	if z.Location() != "Ancient Temple" {
+		t.Fatal(z.Location())
+	}
+	z.City = &city.City{Name: "North Harbor"}
+	if z.Location() != "North Harbor" {
+		t.Fatal(z.Location())
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"strings"
 	"testing"
 )
 
@@ -77,5 +78,37 @@ func TestRetreatPolicyAndTimeLimit(t *testing.T) {
 	m.checkRetreat()
 	if m.DefendingArmy.Fled {
 		t.Fatal("ordinary garrison fled")
+	}
+}
+
+func TestRetreatPrompt(t *testing.T) {
+	m := strategicFixture(true, units.HighMenSpearmen, units.WarBear)
+	d := data.DifficultyAverage
+	m.CampaignDifficulty = &d
+	army := m.AttackingArmy
+	u := army.units[0]
+	h := army.AddUnit(hero.MakeHeroSimple(hero.HeroTorin))
+	h.Model = m
+	msg := m.retreatPrompt(army)
+	if !strings.Contains(msg, "25%") || !strings.Contains(msg, "50%") || strings.Contains(msg, "nearby") {
+		t.Fatal(msg)
+	}
+	if msg := m.retreatPrompt(m.DefendingArmy); !strings.Contains(msg, "nearby") || strings.Contains(msg, "25%") {
+		t.Fatal(msg)
+	}
+	m.ApplyCurse(u, data.UnitCurseWeb)
+	msg = m.retreatPrompt(army)
+	if !strings.Contains(msg, u.Unit.GetName()) || !strings.Contains(msg, "25%") || strings.Contains(msg, "50%") {
+		t.Fatal(msg)
+	}
+	d = data.DifficultyEasy
+	msg = m.retreatPrompt(army)
+	if !strings.Contains(msg, "will die") || !strings.Contains(msg, "prevents random") || strings.Contains(msg, "%") {
+		t.Fatal(msg)
+	}
+	m.ApplyCurse(h, data.UnitCurseBlackSleep)
+	msg = m.retreatPrompt(army)
+	if !strings.Contains(msg, "2 trapped") || strings.Contains(msg, "random") || army.Fled || m.DiedWhileFleeing != 0 {
+		t.Fatal(msg)
 	}
 }

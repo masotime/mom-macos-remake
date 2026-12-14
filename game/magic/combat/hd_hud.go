@@ -126,18 +126,25 @@ func (combat *CombatScreen) drawHDArmy(dst *ebiten.Image, player ArmyPlayer, arm
 		vector.FillPath(dst, &path, nil, &op)
 	}
 	hudImage(dst, skin.Emblem(0), image.Rect(crest-54, 1202, crest+54, 1310))
-	y := 1267
+	y, iconY, size := 1267, 1291, 54
 	if len(army.Enchantments) > 0 {
 		y -= 44
 	}
+	if place := combat.Model.Zone.Location(); defending && place != "" {
+		y -= 22
+		if len(army.Enchantments) > 0 {
+			y, iconY, size = 1222, 1312, 43
+		}
+		hudLabel(dst, place, x, y+67, 34, 330, hudIvory)
+	}
 	hudLabel(dst, title, x, y-30, 33, 316, hudMint)
-	hudLabel(dst, wizard.Name, x, y+24, 54, 330, tint)
+	hudLabel(dst, wizard.Name, x, y+20, size, 330, tint)
 	if n := len(army.Enchantments); n > 0 {
 		// Preserve every enchantment icon even if the list is unusually long.
-		side := min(78, 340/n)
+		side := min(1370-iconY, 340/n)
 		left := x - side*n/2
 		for i, spell := range army.Enchantments {
-			hudImage(dst, skin.Symbol(spell.Name()), image.Rect(left+i*side, 1291, left+(i+1)*side, 1291+side))
+			hudImage(dst, skin.Symbol(spell.Name()), image.Rect(left+i*side, iconY, left+(i+1)*side, iconY+side))
 		}
 	}
 }

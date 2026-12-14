@@ -1,29 +1,80 @@
 package combat
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 )
 
-// On Intro and Easy the human avoids the random losses. Even then a
-// unit under magical restraint cannot leave the battlefield.
-func canEscape(u *ArmyUnit, protected bool, roll func(int) int) bool {
+func (m *CombatModel) protectedRetreat(army *Army) bool {
+	return m.CampaignDifficulty != nil && *m.CampaignDifficulty <= data.DifficultyEasy && army.Player.IsHuman()
+}
+
+// One losing face on a die of this size. Zero skips the roll entirely.
+func escapeDie(u *ArmyUnit, protected bool) int {
 	if u.IsWebbed() || u.IsAsleep() || u.HasCurse(data.UnitCurseConfusion) {
-		return false
+		return 1
 	}
 	if protected {
-		return true
+		return 0
 	}
 	if u.Unit.IsHero() {
-		return roll(4) != 0
+		return 4
 	}
-	return roll(2) != 0
+	return 2
+}
+
+func canEscape(u *ArmyUnit, protected bool, roll func(int) int) bool {
+	die := escapeDie(u, protected)
+	return die == 0 || die > 1 && roll(die) != 0
+}
+
+// Preview the very same risks without consuming any rolls. A defending
+// army must also find space on the overland map after combat.
+func (m *CombatModel) retreatPrompt(army *Army) string {
+	message := "Flee the battle?"
+	protected := m.protectedRetreat(army)
+	var trapped, heroes, troops int
+	var name string
+	for _, u := range army.units {
+		switch die := escapeDie(u, protected); die {
+		case 0:
+			continue
+		case 1:
+			trapped++
+			name = u.Unit.GetName()
+		default:
+			if u.Unit.IsHero() {
+				heroes = 100 / die
+			} else {
+				troops = 100 / die
+			}
+		}
+	}
+	if trapped == 1 {
+		message += fmt.Sprintf(" The trapped unit (%s) will die.", name)
+	} else if trapped > 1 {
+		message += fmt.Sprintf(" %d trapped units will die.", trapped)
+	}
+	if heroes > 0 {
+		message += fmt.Sprintf(" Each fleeing hero has a %d%% chance of dying.", heroes)
+	}
+	if troops > 0 {
+		message += fmt.Sprintf(" Each fleeing non-hero unit has a %d%% chance of dying.", troops)
+	}
+	if protected && trapped < len(army.units) {
+		message += " Your difficulty prevents random losses."
+	}
+	if army == m.DefendingArmy && m.CampaignDifficulty != nil && trapped < len(army.units) {
+		message += " Defenders also need a safe nearby tile to survive."
+	}
+	return message
 }
 
 func (m *CombatModel) flee(army *Army) {
-	protected := m.CampaignDifficulty != nil && *m.CampaignDifficulty <= data.DifficultyEasy && army.Player.IsHuman()
+	protected := m.protectedRetreat(army)
 	for _, u := range slices.Clone(army.units) {
 		if !canEscape(u, protected, dice.IntN) {
 			u.TakeDamage(u.GetHealth(), DamageNormal)
