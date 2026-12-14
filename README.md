@@ -8,7 +8,7 @@ See the [Classic 1.31 rules audit](docs/rules/README.md) for gameplay comparison
 
 ## What you need
 
-**Bring your own English Classic game data.** This project was tested with the GOG release of Classic 1.31. The Mac packager reads the 101 `.LBX` archives in the original DOS directory. The engine uses them for content including spell definitions, strings, music, sounds and the opening cinematic. The game runs without DOSBox or the original executable.
+**Bring your own English Classic game data.** This project was tested with the GOG release of Classic 1.31. The Mac packager reads the 101 `.LBX` archives in the original DOS directory. The engine uses them for content including spell definitions, strings, music, sounds and the opening cinematic. The game runs natively. If the English 1.31 `MAGIC.EXE` is present at build time, the packager reads the verified starting spell order into the private app bundle. The game never executes DOS code. With just the archives it uses random legal defaults for unfilled picks.
 
 The repository includes the code, HD artwork, fonts, shaders, all 2,352 unit animation sheets, 196 editable unit scenes, the ramparts scene, Blender scripts and the opening restoration tools. Ordinary Git retrieves them all. The commercial archives, installers, movie frames, packaged apps, player profiles, saves and local screenshot galleries stay outside Git. The text placeholder `data/data/data.zip` contains no game data.
 

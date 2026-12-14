@@ -233,6 +233,9 @@ def skip(s, button):
 
 def start(s, name):
     s("options",57,131,"left",6,"options")
+    s("options",248,46,"left",4)
+    chosen=s("options",248,93,"left",4,"average")
+    check(chosen["settings"]["Difficulty"]==2,"Custom requires Easy or higher")
     s("select wizard",266,177,"left",6,"wizards")
     s("custom picture",167,185,"left",6,"portraits")
     s("custom name",265,78,"left",6,"default-name")
@@ -487,6 +490,8 @@ def preset(out):
         skip(s,"key=Space")
         s("options",57,131,"left",6,"options")
         s("select wizard",263,175,"left",7,"presets")
+        s("select wizard",167,185,"left",5,"intro-no-custom")
+        s("select wizard",261,185,"left",5,"intro-no-presets")
         s("custom name",165,35,"left",6,"merlin")
         s("select race",216,146,"left",6,"race")
         s("select banner",165,116,"left",6,"banner")

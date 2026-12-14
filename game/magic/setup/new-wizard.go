@@ -543,6 +543,8 @@ type UIFunc func() (NewWizardScreenState, *uilib.UI)
 
 type NewWizardScreen struct {
     LbxCache *lbx.LbxCache
+    order StartingOrder
+    stockOnly bool
 
     LbxFonts []*font.LbxFont
     Fonts NewWizardFonts
@@ -798,6 +800,14 @@ func (screen *NewWizardScreen) MakeWizardUIElements(clickFunc func(wizard int), 
     return elements
 }
 
+// SelectWizard rebuilds the same picker when returning from Game Options.
+func (screen *NewWizardScreen) SelectWizard(difficulty data.DifficultySetting) {
+    screen.stockOnly = difficulty == data.DifficultyIntro
+    screen.State = NewWizardScreenStateSelectWizard
+    screen.CurrentWizard = 0
+    screen.UI = screen.MakeSelectWizardUI()
+}
+
 func (screen *NewWizardScreen) MakeSelectWizardUI() *uilib.UI {
     top := 28
     space := 22
@@ -816,7 +826,7 @@ func (screen *NewWizardScreen) MakeSelectWizardUI() *uilib.UI {
         }
 
         screen.CustomWizard.StartingResearch = spellbook.Spells{}
-        screen.CustomWizard.StartingSpells = GetStartingSpells(&screen.CustomWizard, screen.Spells)
+        screen.CustomWizard.StartingSpells = screen.order.StartingSpells(&screen.CustomWizard, screen.Spells)
 
         screen.State = NewWizardScreenStateCustomName
         screen.UI = screen.MakeCustomNameUI(func () (NewWizardScreenState, *uilib.UI) {
@@ -831,33 +841,35 @@ func (screen *NewWizardScreen) MakeSelectWizardUI() *uilib.UI {
     elements := screen.MakeWizardUIElements(clickFunc, insideFunc)
 
     // custom element
-    elements = append(elements, (func () *uilib.UIElement {
-        background, _ := screen.ImageCache.GetImage("newgame.lbx", screen.WizardSlots[len(elements)].Background, 0)
-        x1 := left + columnSpace
-        y1 := top + 7 * space
-        x2 := x1 + background.Bounds().Dx()
-        y2 := y1 + background.Bounds().Dy()
+    if !screen.stockOnly {
+        elements = append(elements, (func () *uilib.UIElement {
+            background, _ := screen.ImageCache.GetImage("newgame.lbx", screen.WizardSlots[len(elements)].Background, 0)
+            x1 := left + columnSpace
+            y1 := top + 7 * space
+            x2 := x1 + background.Bounds().Dx()
+            y2 := y1 + background.Bounds().Dy()
 
-        return &uilib.UIElement{
-            Rect: image.Rect(x1, y1, x2, y2),
-            IsOffsetWhenPressed: true,
-            LeftClickRelease: func(this *uilib.UIElement){
-                if scale.HD && !setupRelease().In(this.Rect) { return }
-                screen.startCustomWizard()
-            },
-            Inside: func(this *uilib.UIElement, x int, y int){
-                if screen.State == NewWizardScreenStateSelectWizard {
-                    screen.CurrentWizard = -1
-                }
-            },
-            Draw: func(this *uilib.UIElement, window *ebiten.Image){
-                var options ebiten.DrawImageOptions
-                options.GeoM.Translate(float64(this.Rect.Min.X), float64(this.Rect.Min.Y))
-                window.DrawImage(background, scale.ScaleOptions(options))
-                screen.Fonts.Font.PrintOptions(window, float64(this.Rect.Min.X) + float64(background.Bounds().Dx()) / 2, float64(this.Rect.Min.Y + 3), font.FontOptions{Justify: font.FontJustifyCenter, Scale: scale.ScaleAmount}, "Custom")
-            },
-        }
-    })())
+            return &uilib.UIElement{
+                Rect: image.Rect(x1, y1, x2, y2),
+                IsOffsetWhenPressed: true,
+                LeftClickRelease: func(this *uilib.UIElement){
+                    if scale.HD && !setupRelease().In(this.Rect) { return }
+                    screen.startCustomWizard()
+                },
+                Inside: func(this *uilib.UIElement, x int, y int){
+                    if screen.State == NewWizardScreenStateSelectWizard {
+                        screen.CurrentWizard = -1
+                    }
+                },
+                Draw: func(this *uilib.UIElement, window *ebiten.Image){
+                    var options ebiten.DrawImageOptions
+                    options.GeoM.Translate(float64(this.Rect.Min.X), float64(this.Rect.Min.Y))
+                    window.DrawImage(background, scale.ScaleOptions(options))
+                    screen.Fonts.Font.PrintOptions(window, float64(this.Rect.Min.X) + float64(background.Bounds().Dx()) / 2, float64(this.Rect.Min.Y + 3), font.FontOptions{Justify: font.FontJustifyCenter, Scale: scale.ScaleAmount}, "Custom")
+                },
+            }
+        })())
+    }
 
     ui := &uilib.UI{
         Draw: func(this *uilib.UI, window *ebiten.Image){
@@ -1435,6 +1447,7 @@ func (screen *NewWizardScreen) MakeCustomWizardBooksUI(previousUI UIFunc) *uilib
 
 // a struct that stores how many spells the user can choose from each rarity
 type ChooseSpellInfo struct {
+    order StartingOrder
     CommonMax int
     UncommonMax int
     RareMax int
@@ -1497,33 +1510,7 @@ func MakeChooseSpellInfo(allSpells spellbook.Spells, magic data.MagicType, books
 }
 
 func GetStartingSpells(wizard *WizardCustom, allSpells spellbook.Spells) spellbook.Spells {
-    var spellsOut spellbook.Spells
-    magicOrder := []data.MagicType{data.LifeMagic, data.DeathMagic, data.ChaosMagic, data.NatureMagic, data.SorceryMagic}
-
-    for _, magic := range magicOrder {
-        spellInfo := MakeChooseSpellInfo(allSpells, magic, wizard.MagicLevel(magic))
-
-        if wizard.MagicLevel(magic) == 11 {
-            spellsOut.AddAllSpells(spellInfo.CommonSpells)
-        }
-
-        // assign common spells
-        for _, index := range rand.Perm(len(spellInfo.CommonSpells.Spells))[0:spellInfo.CommonMax] {
-            spellsOut.AddSpell(spellInfo.CommonSpells.Spells[index])
-        }
-
-        // assign uncommon spells
-        for _, index := range rand.Perm(len(spellInfo.UncommonSpells.Spells))[0:spellInfo.UncommonMax] {
-            spellsOut.AddSpell(spellInfo.UncommonSpells.Spells[index])
-        }
-
-        // assign rare spells
-        for _, index := range rand.Perm(len(spellInfo.RareSpells.Spells))[0:spellInfo.RareMax] {
-            spellsOut.AddSpell(spellInfo.RareSpells.Spells[index])
-        }
-    }
-
-    return spellsOut
+    return StartingOrder(nil).StartingSpells(wizard, allSpells)
 }
 
 func (screen *NewWizardScreen) MakeSelectSpellsUI(previousUI UIFunc) *uilib.UI {
@@ -1578,36 +1565,8 @@ func (screen *NewWizardScreen) MakeSelectSpellsUI(previousUI UIFunc) *uilib.UI {
         spellInfo := MakeChooseSpellInfo(screen.Spells, magic, screen.CustomWizard.MagicLevel(magic))
 
         var commonPicks, uncommonPicks, rarePicks int
-        if scale.HD {
-            screen.CustomWizard.hdSchoolDefaults(magic, spellInfo)
-        } else {
-            commonPicks, uncommonPicks, rarePicks = spellInfo.CommonMax, spellInfo.UncommonMax, spellInfo.RareMax
-            // reset starting spells
-            screen.CustomWizard.StartingSpells.RemoveSpellsByMagic(magic)
-
-            // if the wizard has all 11 books then they start with knowing all common spells
-            if screen.CustomWizard.MagicLevel(magic) == 11 {
-                screen.CustomWizard.StartingSpells.AddAllSpells(spellInfo.CommonSpells)
-            }
-
-            // assign common spells
-            for _, index := range rand.Perm(len(spellInfo.CommonSpells.Spells))[0:spellInfo.CommonMax] {
-                screen.CustomWizard.StartingSpells.AddSpell(spellInfo.CommonSpells.Spells[index])
-                commonPicks -= 1
-            }
-
-            // assign uncommon spells
-            for _, index := range rand.Perm(len(spellInfo.UncommonSpells.Spells))[0:spellInfo.UncommonMax] {
-                screen.CustomWizard.StartingSpells.AddSpell(spellInfo.UncommonSpells.Spells[index])
-                uncommonPicks -= 1
-            }
-
-            // assign rare spells
-            for _, index := range rand.Perm(len(spellInfo.RareSpells.Spells))[0:spellInfo.RareMax] {
-                screen.CustomWizard.StartingSpells.AddSpell(spellInfo.RareSpells.Spells[index])
-                rarePicks -= 1
-            }
-        }
+        spellInfo.order = screen.order
+        screen.CustomWizard.hdSchoolDefaults(magic, spellInfo)
 
         picksLeft := func() int {
             return commonPicks + uncommonPicks + rarePicks
@@ -2156,6 +2115,7 @@ func (screen *NewWizardScreen) Draw(window *ebiten.Image) {
 func MakeNewWizardScreen(cache *lbx.LbxCache) *NewWizardScreen {
     out := &NewWizardScreen{
         LbxCache: cache,
+        order: ReadStartingOrder(cache),
         ImageCache: util.MakeImageCache(cache),
         CurrentWizard: 0,
         State: NewWizardScreenStateSelectWizard,

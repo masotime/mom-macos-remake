@@ -88,6 +88,16 @@ def package(binary, source, classic=False, hd=False):
         data.mkdir(parents=True)
         for filename, original in files.items():
             shutil.copyfile(original, data/filename)
+        # The original starting picks are stored outside SPELLDAT.LBX.
+        # Include only a verified local table, never an executable.
+        if not classic:
+            original = next((p for p in source.iterdir() if p.name.upper() == 'MAGIC.EXE'), None)
+            if original:
+                with original.open('rb') as game:
+                    game.seek(0x2717a)
+                    order = game.read(130)
+                if hashlib.sha256(order).hexdigest() == 'fa1f97d68d8fb9fc4f60511624e709661173ee937c3e8a37a3767b27e2eb21f6':
+                    (data / 'START131.DAT').write_bytes(order)
         if hd:
             include_opening(data)
         executable = mac/name

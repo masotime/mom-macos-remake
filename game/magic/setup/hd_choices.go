@@ -97,14 +97,22 @@ func spellTitle(dst *ebiten.Image, m data.MagicType, info ChooseSpellInfo, commo
 	heading("Rare", info.RareMax, rare, 98)
 }
 
-// Back opens the same school again. Retain eligible choices and randomize
-// only unfilled slots when the number of books increases.
-func keepSpells(out *spellbook.Spells, previous, choices spellbook.Spells, count int) {
+// Keep choices made by hand. Fill vacancies from the realm defaults,
+// with a random fallback when no original preference is available.
+func (order StartingOrder) keepSpells(out *spellbook.Spells, previous, choices spellbook.Spells, count int) {
 	if count <= 0 {
 		return
 	}
 	for _, spell := range choices.Spells {
 		if previous.HasSpell(spell) && out.AddSpell(spell) {
+			count--
+			if count == 0 {
+				return
+			}
+		}
+	}
+	for _, id := range order {
+		if out.AddSpell(choices.FindById(id)) {
 			count--
 			if count == 0 {
 				return
@@ -127,7 +135,7 @@ func (w *WizardCustom) hdSchoolDefaults(m data.MagicType, info ChooseSpellInfo) 
 	if w.MagicLevel(m) == MaxPicks {
 		w.StartingSpells.AddAllSpells(info.CommonSpells)
 	}
-	keepSpells(&w.StartingSpells, previous, info.CommonSpells, info.CommonMax)
-	keepSpells(&w.StartingSpells, previous, info.UncommonSpells, info.UncommonMax)
-	keepSpells(&w.StartingSpells, previous, info.RareSpells, info.RareMax)
+	info.order.keepSpells(&w.StartingSpells, previous, info.CommonSpells, info.CommonMax)
+	info.order.keepSpells(&w.StartingSpells, previous, info.UncommonSpells, info.UncommonMax)
+	info.order.keepSpells(&w.StartingSpells, previous, info.RareSpells, info.RareMax)
 }

@@ -156,6 +156,9 @@ func (s *NewWizardScreen) hdPicker(ui *uilib.UI, buttons []*uilib.UIElement, cus
 			preview = nil
 			wizardCard(dst, nil)
 		}
+		if !custom && s.stockOnly {
+			skin.Center(dst, "Custom wizards and presets require Easy or higher.", image.Rect(122, 178, 308, 193), 7.7, skin.Cream, 1)
+		}
 		u.StandardDraw(dst)
 	}
 	for i, e := range buttons {
@@ -182,7 +185,7 @@ func (s *NewWizardScreen) hdPicker(ui *uilib.UI, buttons []*uilib.UIElement, cus
 			skin.Center(dst, name, r, 9.7, skin.Cream, 1)
 		}
 	}
-	if !custom {
+	if !custom && !s.stockOnly {
 		ui.AddElement(presetButton(image.Rect(217, 178, 308, 193), "Saved Presets", s.openPresets))
 	}
 	backButton(ui)

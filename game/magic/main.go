@@ -189,10 +189,8 @@ func runNewGame(yield coroutine.YieldFunc, game *MagicGame) (*gamelib.Game, erro
             newWizard = setup.MakeNewWizardScreen(game.Cache)
             if newWizard == nil { return nil, fmt.Errorf("could not load wizard creation") }
             if scale.HD { newWizard.UseWizardPresets(preferences) }
-        } else {
-            newWizard.State = setup.NewWizardScreenStateSelectWizard
-            newWizard.UI = newWizard.MakeSelectWizardUI()
         }
+        newWizard.SelectWizard(newGame.Settings.Difficulty)
         game.Drawer = newWizard.Draw
         for newWizard.State != setup.NewWizardScreenStateFinished && newWizard.State != setup.NewWizardScreenStateCanceled {
             if err := yield(); err != nil { return nil, err }

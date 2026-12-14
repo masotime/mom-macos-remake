@@ -18,6 +18,9 @@
 **/setup_master_of_magic*.bin
 **/CONFIG.MOM
 **/MAGIC.SET
+**/[Ss][Tt][Aa][Rr][Tt]131.[Dd][Aa][Tt]
+**/[Mm][Aa][Gg][Ii][Cc].[Ee][Xx][Ee]
+**/[Ww][Ii][Zz][Aa][Rr][Dd][Ss].[Ee][Xx][Ee]
 .env
 .env.*
 macos/**/__pycache__/
