@@ -1,0 +1,233 @@
+package combat
+
+import (
+	"cmp"
+	"math/rand/v2"
+	"slices"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+)
+
+// A new summon consumes a deployment slot permanently. A revival reuses
+// an old one. In both cases only nine active units fit on a side.
+func (m *CombatModel) summonRoom(a *Army, revive bool) bool {
+	return len(a.units) < data.MaxUnitsInStack && (revive || len(m.AttackingArmy.deployed)+len(m.DefendingArmy.deployed) < 36)
+}
+
+func (m *CombatModel) deadTargets(a *Army, animate bool) []*ArmyUnit {
+	var out []*ArmyUnit
+	for _, team := range []*Army{m.AttackingArmy, m.DefendingArmy} {
+		if team != a && !animate {
+			continue
+		}
+		for _, u := range team.KilledUnits {
+			if u.Summoned || u.GetHealth() > 0 {
+				continue
+			}
+			if animate {
+				if u.Unit.IsHero() || u.GetRealm() == data.DeathMagic || (team != a && u.HasAbility(data.AbilityMagicImmunity)) {
+					continue
+				}
+			} else if u.GetRace() == data.RaceFantastic {
+				continue
+			}
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+func (m *CombatModel) castingTarget(a *Army, s spellbook.Spell) (*ArmyUnit, bool) {
+	if !s.Valid() {
+		return nil, false
+	}
+	team := m.GetTeamForArmy(a)
+	side := oppositeTeam(team)
+	switch s.Name {
+	case "Summon Demons", "Summon Demon", "Earth Elemental", "Phantom Warriors", "Phantom Beast", "Air Elemental", "Fire Elemental":
+		if m.Landscape == CombatLandscapeWater && (s.Name == "Earth Elemental" || s.Name == "Fire Elemental" || s.Name == "Phantom Warriors") {
+			return nil, false
+		}
+		return nil, m.summonAllowed(a, s)
+	case "Raise Dead", "Animate Dead":
+		return nil, m.summonAllowed(a, s) && len(m.deadTargets(a, s.Name == "Animate Dead")) > 0
+	case "Dispel Magic True", "Dispel Magic":
+		side = TeamEither
+	case "Healing", "Mass Healing":
+		side = team
+	case "Word of Recall", "Recall Hero":
+		if a.Player.IsHuman() || a.Player.FindFortressCity() == nil {
+			return nil, false
+		}
+		side = team
+	case "Magic Vortex", "Earth to Mud":
+		_, _, ok := m.spellSquare(a, s, nil)
+		return nil, ok
+	case "Wall of Fire", "Wall of Darkness", "Disrupt":
+		if len(m.Tiles) == 0 {
+			return nil, false
+		}
+		if s.Name == "Disrupt" {
+			_, _, ok := m.spellSquare(a, s, nil)
+			return nil, team == TeamAttacker && ok
+		}
+		return nil, team == TeamDefender && m.Zone.City != nil && !m.AnyTile(func(t *Tile) bool {
+			if s.Name == "Wall of Darkness" {
+				return t.Darkness != nil
+			}
+			return t.Fire != nil
+		})
+	case "Cracks Call":
+		if m.Landscape == CombatLandscapeWater {
+			return nil, false
+		}
+	default:
+		switch s.SpellType {
+		case 1, 15:
+			side = team
+		case 10, 21:
+			for e := data.CombatEnchantmentHighPrayer; e <= data.CombatEnchantmentWrack; e++ {
+				if e.Name() == s.Name && m.IsEnchantmentActive(e, team) {
+					return nil, false
+				}
+			}
+			return nil, true
+		case 19:
+			return nil, true
+		}
+	}
+	target := m.magicTarget(a, s, side, nil)
+	return target, target != nil
+}
+
+func (m *CombatModel) planCast(a *Army, u *ArmyUnit, roll func(int) int) spellbook.Spell {
+	var best spellbook.Spell
+	city := m.Zone.City != nil && a == m.DefendingArmy
+	if u != nil {
+		// Innate powers and item charges precede the mana-backed spell list.
+		priority := []string{"Summon Demons", "Doom Bolt", "Fireball", "Healing", "Web"}
+		rank := len(priority) + 1
+		for s, n := range u.SpellCharges {
+			if n <= 0 {
+				continue
+			}
+			if _, ok := m.castingTarget(a, s); !ok {
+				continue
+			}
+			r := slices.Index(priority, s.Name)
+			if r < 0 {
+				r = len(priority)
+			}
+			if r < rank || r == rank && s.Index < best.Index {
+				best, rank = s, r
+			}
+		}
+		if best.Valid() || u.CastingSkill < 3 || u.GetRangedAttackPower()-5 > roll(15)+1 {
+			return best
+		}
+	}
+	available := a.availableSkill()
+	known := a.Player.GetKnownSpells()
+	if u != nil {
+		available = int(u.CastingSkill)
+		known = u.Spells
+	}
+	if available <= 0 || len(known.Spells) == 0 {
+		return best
+	}
+	b := m.assess(a)
+	if b.enemies == 0 {
+		return best
+	}
+	high := 0
+	list := slices.Clone(known.Spells)
+	slices.SortStableFunc(list, func(x, y spellbook.Spell) int { return cmp.Compare(x.Index, y.Index) })
+	for _, s := range list {
+		if !s.Eligibility.CanCastInCombat(city) {
+			continue
+		}
+		cost := s.BaseCost(false)
+		if u == nil {
+			cost = a.Player.ComputeEffectiveSpellCost(s, false)
+		}
+		if cost > available {
+			continue
+		}
+		target, ok := m.castingTarget(a, s)
+		if !ok {
+			continue
+		}
+		score := b.weight(s.Name, target, m.CurrentTurn) + spellbook.SpellBonus(a.Player.GetWizard(), s)/2 + roll(20) + 1
+		if score > high {
+			best, high = s, score
+		}
+	}
+	if !best.Valid() {
+		return best
+	}
+	return infuse(best, available, roll)
+}
+
+func (m *CombatModel) doAiCast(system SpellSystem, a *Army) bool {
+	if a.Casted || a.considered || !a.IsAI() {
+		return false
+	}
+	a.considered = true
+	s := m.planCast(a, nil, rand.IntN)
+	if !s.Valid() {
+		return false
+	}
+	m.InvokeSpell(system, a, nil, s, func(ok bool) {
+		if ok {
+			system.PlaySound(s)
+		}
+	})
+	return a.Casted
+}
+
+func (m *CombatModel) castUnitSpell(system SpellSystem, u *ArmyUnit) bool {
+	if !u.CanCast() || !m.GetArmy(u).IsAI() {
+		return false
+	}
+	a := m.GetArmy(u)
+	s := m.planCast(a, u, rand.IntN)
+	if !s.Valid() {
+		return false
+	}
+	m.InvokeSpell(system, a, u, s, func(ok bool) {
+		m.RemoteUnitCastSpell(u, s)
+		m.doUnitCast(u, s)
+		if ok {
+			system.PlaySound(s)
+		}
+	})
+	return u.Casted
+}
+
+func (m *CombatModel) summonAllowed(a *Army, s spellbook.Spell) bool {
+	switch s.Name {
+	case "Raise Dead", "Animate Dead":
+		return m.summonRoom(a, true)
+	case "Summon Demons", "Summon Demon", "Earth Elemental", "Phantom Warriors", "Phantom Beast", "Air Elemental", "Fire Elemental":
+		return m.summonRoom(a, false)
+	}
+	return true
+}
+
+func (m *CombatModel) chooseRevival(a *Army, targets []*ArmyUnit, action string, selectTarget func(*ArmyUnit)) {
+	switch {
+	case len(targets) == 0:
+		if !a.IsAI() {
+			m.Events <- &CombatEventMessage{Message: "There are no eligible units to revive."}
+		}
+	case len(targets) == 1:
+		selectTarget(targets[0])
+	case a.IsAI():
+		selectTarget(slices.MaxFunc(targets, func(x, y *ArmyUnit) int {
+			return cmp.Compare(x.GetMaxHealth()+x.GetMeleeAttackPower()+x.GetRangedAttackPower(), y.GetMaxHealth()+y.GetMeleeAttackPower()+y.GetRangedAttackPower())
+		}))
+	default:
+		m.Events <- &CombatSelectTargets{Title: "Select a unit to " + action, Targets: targets, Select: selectTarget, Army: a}
+	}
+}

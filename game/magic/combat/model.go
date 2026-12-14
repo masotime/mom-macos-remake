@@ -12,7 +12,6 @@ import (
     "github.com/kazzmir/master-of-magic/lib/fraction"
     "github.com/kazzmir/master-of-magic/lib/set"
     "github.com/kazzmir/master-of-magic/lib/log"
-    "github.com/kazzmir/master-of-magic/lib/functional"
     "github.com/kazzmir/master-of-magic/lib/optional"
     "github.com/kazzmir/master-of-magic/game/magic/pathfinding"
     "github.com/kazzmir/master-of-magic/game/magic/data"
@@ -1389,7 +1388,9 @@ func (unit *ArmyUnit) InitializeSpells(allSpells spellbook.Spells, player ArmyPl
 
     if unit.Unit.IsHero() {
         unit.Spells.AddAllSpells(player.GetKnownSpells().CombatSpells(defendingCity))
-        unit.SpellCharges = unit.Unit.GetSpellChargeSpells()
+        for spell, charges := range unit.Unit.GetSpellChargeSpells() {
+            unit.SpellCharges[spell] += charges
+        }
     } else {
         if unit.GetRealm() != data.MagicNone {
             unit.Spells.AddAllSpells(allSpells.GetSpellsByMagic(unit.GetRealm()).CombatSpells(defendingCity))
@@ -1470,6 +1471,7 @@ type Army struct {
     Reserved int // Overland berths occupied by noncombatants
     KilledUnits []*ArmyUnit
     RegeneratedUnits []*ArmyUnit
+    considered bool
     Auto bool
     Fled bool
     Casted bool
@@ -1734,6 +1736,7 @@ type CombatLogEvent struct {
 }
 
 type CombatModel struct {
+    Landscape CombatLandscape
     bonuses [2]armyBonuses
     bonusesReady bool
     SelectedUnit *ArmyUnit
@@ -1818,6 +1821,7 @@ func MakeCombatModel(allSpells spellbook.Spells, defendingArmy *Army, attackingA
         Turn: TeamDefender,
         Plane: plane,
         SelectedUnit: nil,
+        Landscape: landscape,
         Tiles: makeTiles(30, 30, landscape, plane, zone),
         TurnAttacker: 0,
         TurnDefender: 0,
@@ -3192,65 +3196,6 @@ func (model *CombatModel) DoTargetUnitSpell(army *Army, spell spellbook.Spell, t
     }
 }
 
-func (model *CombatModel) DoAITargetUnitSpell(player ArmyPlayer, spell spellbook.Spell, selecter Team, selectTeam Team, canTarget func(*ArmyUnit) bool, onTarget func(*ArmyUnit)){
-    var units []*ArmyUnit
-    if selectTeam == TeamAttacker {
-        units = model.AttackingArmy.units
-    } else if selectTeam == TeamDefender {
-        units = model.DefendingArmy.units
-    } else if selectTeam == TeamEither {
-        units = append(units, model.AttackingArmy.units...)
-        units = append(units, model.DefendingArmy.units...)
-    }
-
-    // only have to check this once
-    canSeeInvisible := functional.Memoize0(func() bool {
-        army := model.GetArmyForPlayer(player)
-
-        for _, unit := range army.units {
-            if unit.HasAbility(data.AbilityIllusionsImmunity) {
-                return true
-            }
-        }
-
-        return false
-    })
-
-    canSee := func(unit *ArmyUnit) bool {
-        if !unit.IsInvisible() {
-            return true
-        }
-
-        // check if any unit can see invisible units
-        return canSeeInvisible()
-    }
-
-    for _, i := range rand.Perm(len(units)) {
-        unit := units[i]
-        if shouldAITargetUnit(unit, spell) && canTarget(unit) && canSee(unit) {
-            onTarget(unit)
-            return
-        }
-    }
-}
-
-func (model *CombatModel) DoAITargetTileSpell(player ArmyPlayer, spell spellbook.Spell, selecter Team, canTarget func(int, int) bool, onTarget func(int, int)){
-    x, y := StartingLocation(selecter)
-    for _, dx := range rand.Perm(10) {
-        for _, dy := range rand.Perm(10) {
-            tx := x + dx - 5
-            ty := y + dy - 5
-
-            if tx >= 0 && tx < model.MaxWidth() && ty >= 0 && ty < model.MaxHeight() {
-                if canTarget(tx, ty) {
-                    onTarget(tx, ty)
-                    return
-                }
-            }
-        }
-    }
-}
-
 func (model *CombatModel) DoTargetTileSpell(army *Army, spell spellbook.Spell, canTarget func(int, int) bool, onTarget func(int, int)){
     selecter := TeamAttacker
     if army == model.DefendingArmy {
@@ -3551,6 +3496,13 @@ func (model *CombatModel) doAnimateDeadUnit(army *Army, killedUnit *ArmyUnit, x 
 // Only a completed cast or a counter consumes resources. Cancelling target selection is free.
 func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitCaster *ArmyUnit, spell spellbook.Spell, castedCallback func(bool)){
 
+    if !model.summonAllowed(army, spell) {
+        if !army.IsAI() {
+            model.Events <- &CombatEventMessage{Message: "There is no room for another unit."}
+        }
+        return
+    }
+
     result := model.counterSpell(spell, army, unitCaster, rand.N[int])
     if unitCaster == nil {
         done := castedCallback
@@ -3707,7 +3659,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             })
         case "Web":
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, func (target *ArmyUnit) bool {
-                return !target.HasAbility(data.AbilityNonCorporeal)
+                return !target.IsWebbed() && !target.HasAbility(data.AbilityNonCorporeal)
             })
         case "Banish":
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, targetFantastic)
@@ -3889,8 +3841,6 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
 
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, selectable)
 
-        case "Bless":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, targetAny)
         case "Weakness":
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, func (target *ArmyUnit) bool {
                 if target.HasCurse(data.UnitCurseWeakness) {
@@ -4049,79 +3999,19 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
 
             castedCallback(true)
         case "Raise Dead":
-            failed := true
-
-            doRaiseDead := func (killedUnit *ArmyUnit){
+            targets := model.deadTargets(army, false)
+            model.chooseRevival(army, targets, "Revive", func(killedUnit *ArmyUnit){
                 model.DoSummoningSpell(spellSystem, army, spell, func(x int, y int){
-                    // shouldn't really be necessary because the model should already be set, but just in case
                     killedUnit.Model = model
                     army.RaiseDeadUnit(killedUnit, x, y)
                     model.RemoteRaiseDeadUnit(army, killedUnit, x, y)
                     model.setTileUnit(x, y, killedUnit)
                     castedCallback(true)
                 })
-
-            }
-
-            if len(army.KilledUnits) > 0 {
-                if len(army.KilledUnits) == 1 {
-
-                    killedUnit := army.KilledUnits[0]
-
-                    if killedUnit.GetRace() != data.RaceFantastic {
-                        failed = false
-                        doRaiseDead(killedUnit)
-                    }
-                } else {
-                    // show selection box to choose a dead unit
-
-                    var targets []*ArmyUnit
-                    for _, killedUnit := range army.KilledUnits {
-                        if killedUnit.GetRace() != data.RaceFantastic {
-                            targets = append(targets, killedUnit)
-                        }
-                    }
-
-                    if len(targets) > 0 {
-                        failed = false
-                        model.Events <- &CombatSelectTargets{
-                            Title: "Select a unit to Revive",
-                            Targets: targets,
-                            Select: func (target *ArmyUnit){
-                                doRaiseDead(target)
-                            },
-                            Army: army,
-                        }
-                    }
-                }
-            }
-
-            if failed {
-                if !army.IsAI() {
-                    model.Events <- &CombatEventMessage{
-                        Message: "There are no available units to revive.",
-                    }
-                }
-            }
-        case "Animate Dead":
-            // first filter possible candidates to revive
-            allKilledUnits := slices.DeleteFunc(slices.Concat(model.AttackingArmy.KilledUnits, model.DefendingArmy.KilledUnits), func (unit *ArmyUnit) bool {
-                if unit.Unit.IsHero() {
-                    return true
-                }
-
-                if unit.GetRealm() == data.DeathMagic {
-                    return true
-                }
-
-                return unit.Summoned || (model.GetArmy(unit) != army && unit.HasAbility(data.AbilityMagicImmunity))
             })
-
-            // remove unit from the army's killed units list
-            // add unit to caster's army
-            // make unit undead
-            // restore health
-            doAnimateDead := func (killedUnit *ArmyUnit){
+        case "Animate Dead":
+            targets := model.deadTargets(army, true)
+            model.chooseRevival(army, targets, "Animate", func(killedUnit *ArmyUnit){
                 x, y, err := model.FindEmptyTile(model.GetSideForPlayer(army.Player))
                 if err != nil {
                     log.Warn("Unable to find empty tile to animate unit")
@@ -4129,313 +4019,18 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
                 }
                 model.AddProjectile(spellSystem.CreateSummoningCircle(x, y))
                 model.RemoteSummoningCircle(x, y)
-
                 model.doAnimateDeadUnit(army, killedUnit, x, y)
                 model.RemoteAnimateDeadUnit(army, killedUnit, x, y)
-            }
-
-            if len(allKilledUnits) > 0 {
-                if len(allKilledUnits) == 1 {
-                    raised := allKilledUnits[0]
-                    doAnimateDead(raised)
-                    castedCallback(true)
-                } else {
-                    model.Events <- &CombatSelectTargets{
-                        Title: "Select a unit to Animate",
-                        Targets: allKilledUnits,
-                        Select: func (target *ArmyUnit){
-                            doAnimateDead(target)
-                            castedCallback(true)
-                        },
-                        Army: army,
-                    }
-                }
-            } else {
-                if !army.IsAI() {
-                    model.Events <- &CombatEventMessage{
-                        Message: "There are no available units to raise.",
-                    }
-                }
-            }
-
-        case "Heroism":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.GetRace() == data.RaceFantastic {
-                    return false
-                }
-
-                if target.GetRealm() == data.DeathMagic {
-                    return false
-                }
-
-                // elite level for both units and heroes is 3
-                if target.GetExperienceData().ToInt() >= 3 {
-                    return false
-                }
-
-                if target.HasEnchantment(data.UnitEnchantmentHeroism) {
-                    return false
-                }
-
-                return true
-            })
-        case "Holy Armor":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.GetRace() == data.RaceFantastic {
-                    return false
-                }
-
-                if target.GetRealm() == data.DeathMagic {
-                    return false
-                }
-
-                if target.HasEnchantment(data.UnitEnchantmentHolyArmor) {
-                    return false
-                }
-
-                return true
-            })
-        case "Holy Weapon":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.GetRace() == data.RaceFantastic {
-                    return false
-                }
-
-                if target.GetRealm() == data.DeathMagic {
-                    return false
-                }
-
-                if target.HasEnchantment(data.UnitEnchantmentHolyWeapon) {
-                    return false
-                }
-
-                return true
-            })
-        case "Invulnerability":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.GetRealm() == data.DeathMagic {
-                    return false
-                }
-
-                if target.HasEnchantment(data.UnitEnchantmentInvulnerability) {
-                    return false
-                }
-
-                return true
-            })
-        case "Lionheart":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.GetRealm() == data.DeathMagic {
-                    return false
-                }
-
-                if target.HasEnchantment(data.UnitEnchantmentLionHeart) {
-                    return false
-                }
-
-                return true
-            })
-        case "Righteousness":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.GetRealm() == data.DeathMagic {
-                    return false
-                }
-
-                if target.HasEnchantment(data.UnitEnchantmentRighteousness) {
-                    return false
-                }
-
-                return true
-            })
-        case "True Sight":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.GetRealm() == data.DeathMagic {
-                    return false
-                }
-
-                if target.HasEnchantment(data.UnitEnchantmentTrueSight) {
-                    return false
-                }
-
-                return true
-            })
-        case "Elemental Armor":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasEnchantment(data.UnitEnchantmentElementalArmor) {
-                    return false
-                }
-
-                return true
-            })
-        case "Giant Strength":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasEnchantment(data.UnitEnchantmentGiantStrength) {
-                    return false
-                }
-
-                return true
-            })
-        case "Iron Skin":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                // if a target has stone skin they cannot also have iron skin
-                if target.HasEnchantment(data.UnitEnchantmentIronSkin) || target.HasEnchantment(data.UnitEnchantmentStoneSkin) {
-                    return false
-                }
-
-                return true
-            })
-        case "Regeneration":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasAbility(data.AbilityRegeneration){
-                    return false
-                }
-
-                return true
-            })
-        case "Resist Elements":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasEnchantment(data.UnitEnchantmentResistElements) {
-                    return false
-                }
-
-                return true
-            })
-        case "Stone Skin":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                // if a target has iron skin they cannot also have stone skin
-                if target.HasEnchantment(data.UnitEnchantmentIronSkin) || target.HasEnchantment(data.UnitEnchantmentStoneSkin) {
-                    return false
-                }
-
-                return true
-            })
-        case "Flight":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                // we could check if the unit has the flight ability, but the Flight spell also grants
-                // 3 movement, so its still worthwhile to cast Flight on a unit that has less than 3 movement speed
-                if target.HasEnchantment(data.UnitEnchantmentFlight) {
-                    return false
-                }
-
-                return true
-            })
-        case "Guardian Wind":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasEnchantment(data.UnitEnchantmentGuardianWind) {
-                    return false
-                }
-
-                return true
-            })
-        case "Haste":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasEnchantment(data.UnitEnchantmentHaste) {
-                    return false
-                }
-
-                return true
-            })
-        case "Invisiblity":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasEnchantment(data.UnitEnchantmentInvisibility) {
-                    return false
-                }
-
-                return true
-            })
-        case "Magic Immunity":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasAbility(data.AbilityMagicImmunity) {
-                    return false
-                }
-
-                return true
-            })
-        case "Resist Magic":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasEnchantment(data.UnitEnchantmentResistMagic) {
-                    return false
-                }
-
-                return true
-            })
-        case "Spell Lock":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasEnchantment(data.UnitEnchantmentSpellLock) {
-                    return false
-                }
-
-                return true
-            })
-        case "Eldritch Weapon":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.GetRace() == data.RaceFantastic {
-                    return false
-                }
-
-                if target.HasEnchantment(data.UnitEnchantmentEldritchWeapon) {
-                    return false
-                }
-
-                return true
-            })
-        case "Flame Blade":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.GetRace() == data.RaceFantastic {
-                    return false
-                }
-
-                if target.HasEnchantment(data.UnitEnchantmentFlameBlade) {
-                    return false
-                }
-
-                return true
-            })
-        case "Immolation":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasAbility(data.AbilityImmolation) {
-                    return false
-                }
-
-                return true
-            })
-        case "Berserk":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasEnchantment(data.UnitEnchantmentBerserk) {
-                    return false
-                }
-
-                if target.GetRealm() == data.LifeMagic {
-                    return false
-                }
-
-                return true
-            })
-        case "Cloak of Fear":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasEnchantment(data.UnitEnchantmentCloakOfFear) {
-                    return false
-                }
-
-                if target.GetRealm() == data.LifeMagic {
-                    return false
-                }
-
-                return true
-            })
-        case "Wraith Form":
-            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.HasEnchantment(data.UnitEnchantmentWraithForm) {
-                    return false
-                }
-
-                if target.GetRealm() == data.LifeMagic {
-                    return false
-                }
-
-                return true
+                castedCallback(true)
             })
 
+        case "Bless", "Heroism", "Holy Armor", "Holy Weapon", "Invulnerability", "Lionheart", "Righteousness",
+             "True Sight", "Elemental Armor", "Giant Strength", "Iron Skin", "Regeneration", "Resist Elements", "Stone Skin",
+             "Flight", "Guardian Wind", "Haste", "Invisiblity", "Magic Immunity", "Resist Magic", "Spell Lock",
+             "Eldritch Weapon", "Flame Blade", "Immolation", "Berserk", "Cloak of Fear", "Wraith Form":
+            model.DoTargetUnitSpell(army, spell, TargetFriend, standardUnitTarget, func(target *ArmyUnit) bool {
+                return target.canReceive(spell)
+            })
         case "Wall of Fire":
             model.Events <- &CombatCreateWallOfFire{
             }
@@ -4628,15 +4223,11 @@ func (model *CombatModel) RemoteUnitTargetSpell(target *ArmyUnit, spell spellboo
 func shouldAITargetUnit(unit *ArmyUnit, spell spellbook.Spell) bool {
     switch spell.Name {
         case "Healing":
-            return unit.GetHealth() > 0 && float64(unit.GetHealth()) < float64(unit.GetMaxHealth()) * 4 / 5
-        case "Word of Recall":
-            // FIXME: figure out when its a good idea for AI to cast this
-            return false
+            return unit.GetHealth() > 0 && unit.GetDamage() > 2
         case "Chaos Channels":
             return true
         case "Web":
-            // its always ok to re-web a unit
-            return true
+            return !unit.IsWebbed()
         case "Flight":
             if unit.IsFlying() {
                 return false
@@ -4695,111 +4286,6 @@ func (model *CombatModel) AnyTile(predicate func(*Tile) bool) bool {
     }
 
     return false
-}
-
-// take the current situation into consideration when deciding whether to cast a spell
-func (model *CombatModel) shouldAICastSpell(army *Army, spell spellbook.Spell) bool {
-    switch spell.Name {
-        // for now ai never tries to recall a hero
-        case "Recall Hero":
-            return false
-        case "Wall of Fire":
-            // don't cast if we are attacking, because only the defender has a town
-            if model.IsAttackingArmy(army) {
-                return false
-            }
-
-            if model.AnyTile(func (tile *Tile) bool {
-                return tile.Fire != nil
-            }) {
-                return false
-            }
-        case "Wall of Darkness":
-            // don't cast if we are attacking, because only the defender has a town
-            if model.IsAttackingArmy(army) {
-                return false
-            }
-
-            if model.AnyTile(func (tile *Tile) bool {
-                return tile.Darkness != nil
-            }) {
-                return false
-            }
-
-        case "Wall of Stone":
-            // don't cast if we are attacking, because only the defender has a town
-            if model.IsAttackingArmy(army) {
-                return false
-            }
-
-            if model.AnyTile(func (tile *Tile) bool {
-                return tile.Wall != nil
-            }) {
-                return false
-            }
-
-        case "Mass Healing":
-            for _, unit := range army.units {
-                if unit.GetHealth() > 0 && float64(unit.GetHealth()) < float64(unit.GetMaxHealth()) * 4 / 5 {
-                    return true
-                }
-            }
-
-            return false
-    }
-
-    return true
-}
-
-func (model *CombatModel) doAiCast(spellSystem SpellSystem, army *Army) bool {
-    if army.Casted {
-        return false
-    }
-
-    tryCast := 40
-
-    // if casting in a magic zone, decrease the chance of casting a spell because
-    // most likely we will just waste mana
-    if model.Zone.GetMagic() != data.MagicNone {
-        tryCast = 10
-    }
-
-    if rand.N(100) > tryCast {
-        return false
-    }
-
-    casted := false
-
-    defendingCity := model.Zone.City != nil && model.GetTeamForArmy(army) == TeamDefender
-
-    knownSpells := army.Player.GetKnownSpells()
-    for _, i := range rand.Perm(len(knownSpells.Spells)) {
-        spell := knownSpells.Spells[i]
-
-        if !spell.Eligibility.CanCastInCombat(defendingCity) {
-            continue
-        }
-
-        if army.availableSkill() >= army.Player.ComputeEffectiveSpellCost(spell, false) {
-            if model.shouldAICastSpell(army, spell) {
-                spell = army.infuseSpell(spell, rand.N[int])
-                model.InvokeSpell(spellSystem, army, nil, spell, func(success bool){
-                    casted = true
-
-                    if success {
-                        log.Info("AI cast %v with strength %v", spell.Name, spell.Cost(false))
-                        spellSystem.PlaySound(spell)
-                    }
-                })
-            }
-
-            if army.Casted {
-                break
-            }
-        }
-    }
-
-    return casted
 }
 
 func (model *CombatModel) DoSummoningSpell(spellSystem SpellSystem, army *Army, spell spellbook.Spell, onTarget func(int, int)){
@@ -5153,6 +4639,9 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
             unit := model.GetUnitById(event.Id)
             if unit != nil {
                 spell := model.AllSpells.FindByName(event.Spell)
+                if event.Spell == "Summon Demons" {
+                    spell = makeSummonDemonSpell()
+                }
                 if spell.Valid() {
                     spell.OverrideCost = event.OverrideCost
                     model.doUnitCast(unit, spell)

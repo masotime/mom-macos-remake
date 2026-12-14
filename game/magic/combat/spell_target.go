@@ -1,0 +1,339 @@
+package combat
+
+import (
+	"slices"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+func (u *ArmyUnit) battleValue() int {
+	n := effectiveHits(u.GetHealth(), u.GetDefense()) + u.strategicStrength(false)
+	if u.CanRangeAttack() {
+		n += u.strategicStrength(true)
+	}
+	return n
+}
+
+// The spell planner estimates direct effects at strength 25, even when
+// the spell's eventual cost or fixed power is different.
+func estimateHit(s spellbook.Spell, u *ArmyUnit) int {
+	i := impact{realm: s.Magic, kind: units.DamageRangedMagical, strength: 25}
+	switch s.Name {
+	case "Fire Bolt", "Fireball":
+		i = fire(25, s.Name == "Fireball")
+	case "Ice Bolt":
+		i.kind = units.DamageCold
+	case "Lightning Bolt", "Warp Lightning":
+		i.piercing = true
+		i.warp = s.Name == "Warp Lightning"
+	case "Doom Bolt":
+		i.doom = true
+	case "Life Drain":
+		return max(0, 13-GetResistanceFor(u, data.DeathMagic))
+	case "Psionic Blast":
+		i.illusion = true
+	}
+	return i.damage(u, ComputeRoll)
+}
+
+func (u *ArmyUnit) dispelValue(friendly bool) int {
+	v := 0
+	if friendly {
+		for _, curse := range u.GetCurses() {
+			if curse != data.UnitCurseCreatureBinding && curse != data.UnitCursePossession {
+				v += 10
+			}
+		}
+	} else {
+		v = 10 * (len(u.Enchantments) + len(u.Unit.GetUpkeepEnchantments()))
+		if u.HasCurse(data.UnitCursePossession) || u.HasCurse(data.UnitCurseCreatureBinding) {
+			v += 70
+		}
+	}
+	if v == 0 {
+		return -1
+	}
+	return v
+}
+
+// Return a negative rating for an unsuitable target. The live spell's
+// predicate also applies, including restrictions unique to particular spells.
+func (u *ArmyUnit) targetRating(s spellbook.Spell, friendly bool) int {
+	if u.GetHealth() <= 0 || !shouldAITargetUnit(u, s) {
+		return -1
+	}
+	fantastic := u.GetRace() == data.RaceFantastic
+	if s.Name == "Dispel Magic" || s.Name == "Dispel Magic True" {
+		return u.dispelValue(friendly)
+	}
+	if friendly {
+		switch s.Name {
+		case "Healing", "Mass Healing":
+			if u.GetRealm() == data.DeathMagic || u.GetDamage() <= 2 {
+				return -1
+			}
+			return u.GetDamage() * (u.GetMeleeAttackPower() + u.GetRangedAttackPower())
+		case "Word of Recall", "Recall Hero":
+			if u.Summoned || s.Name == "Recall Hero" && !u.Unit.IsHero() || s.Name == "Word of Recall" && u.Unit.GetRawUnit().StrategicCost() < 200 {
+				return -1
+			}
+			return u.battleValue() * u.GetMaxHealth() / max(1, u.GetHealth())
+		case "Berserk":
+			if u.Unit.IsHero() {
+				return -1
+			}
+		case "Heroism":
+			if u.GetExperienceData().ToInt() > 2 {
+				return -1
+			}
+		case "Stone Skin":
+			if u.HasEnchantment(data.UnitEnchantmentIronSkin) {
+				return -1
+			}
+		case "Resist Elements":
+			if u.HasEnchantment(data.UnitEnchantmentElementalArmor) {
+				return -1
+			}
+		case "Resist Magic":
+			if u.HasEnchantment(data.UnitEnchantmentWraithForm) {
+				return -1
+			}
+		}
+		if !u.canReceive(s) {
+			return -1
+		}
+		return 10*u.Figures() + u.GetMeleeAttackPower()
+	}
+	if s.Name == "Cracks Call" {
+		if u.IsFlying() || u.HasAbility(data.AbilityNonCorporeal) || u.HasAbility(data.AbilityMerging) {
+			return -1
+		}
+		return u.battleValue()
+	}
+	if s.Name == "Web" {
+		if u.HasAbility(data.AbilityNonCorporeal) || u.IsWebbed() {
+			return -1
+		}
+		v := u.battleValue()
+		if u.IsFlying() {
+			v += 2000
+		}
+		return v
+	}
+	if u.IsMagicImmune(s.Magic) {
+		return -1
+	}
+	switch s.Name {
+	case "Star Fires", "Dispel Evil":
+		if u.GetRealm() != data.DeathMagic && u.GetRealm() != data.ChaosMagic {
+			return -1
+		}
+	case "Petrify":
+		if u.HasAbility(data.AbilityStoningImmunity) {
+			return -1
+		}
+	case "Weakness", "Black Sleep":
+		if u.HasAbility(data.AbilityCharmed) {
+			return -1
+		}
+	case "Shatter":
+		if u.GetMeleeAttackPower() <= 1 || fantastic {
+			return -1
+		}
+	case "Banish":
+		if !fantastic {
+			return -1
+		}
+	case "Possession":
+		if fantastic || u.Unit.IsHero() {
+			return -1
+		}
+	case "Warp Wood":
+		if u.GetRangedAttackDamageType() != units.DamageRangedPhysical || u.GetRangedAttacks() <= 0 {
+			return -1
+		}
+		return u.GetRangedAttackPower() * u.GetRangedAttacks() * u.Figures()
+	case "Warp Creature":
+		if fantastic || u.HasCurse(data.UnitCurseWarpCreatureMelee) || u.HasCurse(data.UnitCurseWarpCreatureResistance) || u.HasCurse(data.UnitCurseWarpCreatureDefense) {
+			return -1
+		}
+	case "Creature Binding":
+		if !fantastic {
+			return -1
+		}
+	case "Life Drain":
+		if u.GetRealm() == data.DeathMagic {
+			return -1
+		}
+	}
+	if u.HasAbility(data.AbilityIllusionsImmunity) {
+		switch s.Name {
+		case "Psionic Blast", "Confusion", "Vertigo", "Mind Storm", "Creature Binding":
+			return -1
+		}
+	}
+	if s.SpellType == 4 || s.SpellType == 22 {
+		return 100 - u.GetHealth() + estimateHit(s, u)
+	}
+	if s.Name == "Mind Storm" {
+		return u.battleValue()
+	}
+	if s.SpellType == 12 || s.SpellType == 13 || s.SpellType == 16 || s.SpellType == 23 || s.Name == "Warp Creature" {
+		penalty := 0
+		switch s.Name {
+		case "Confusion", "Dispel Evil":
+			penalty = 4
+		case "Banish":
+			penalty = 3
+		case "Word of Death":
+			penalty = 5
+		case "Black Sleep", "Weakness", "Creature Binding":
+			penalty = 2
+		}
+		chance := 10 - GetResistanceFor(u, s.Magic) + penalty
+		if chance <= 0 {
+			return -1
+		}
+		if s.Name == "Disintegrate" {
+			return u.battleValue()
+		}
+		v := u.battleValue()
+		if s.Name == "Warp Creature" {
+			v = (u.GetMeleeAttackPower() + u.GetRangedAttackPower()) * u.Figures()
+		}
+		return (v*chance + 9) / 10
+	}
+	return u.battleValue()
+}
+
+func (m *CombatModel) magicTarget(army *Army, s spellbook.Spell, team Team, eligible func(*ArmyUnit) bool) *ArmyUnit {
+	best := -1
+	var chosen *ArmyUnit
+	for _, a := range []*Army{m.AttackingArmy, m.DefendingArmy} {
+		if team != TeamEither && m.GetTeamForArmy(a) != team {
+			continue
+		}
+		for _, u := range a.units {
+			if eligible != nil && !eligible(u) {
+				continue
+			}
+			if a != army && !army.sees(u) {
+				continue
+			}
+			if v := u.targetRating(s, a == army); v > best {
+				best, chosen = v, u
+			}
+		}
+	}
+	return chosen
+}
+
+func (m *CombatModel) DoAITargetUnitSpell(p ArmyPlayer, s spellbook.Spell, _ Team, team Team, eligible func(*ArmyUnit) bool, apply func(*ArmyUnit)) {
+	if target := m.magicTarget(m.GetArmyForPlayer(p), s, team, eligible); target != nil {
+		apply(target)
+	}
+}
+
+// Use the same area check when considering a spell and when choosing
+// its destination. Disrupt must reach the actual fortifications even
+// when the attacking formation is far outside the walls.
+func (m *CombatModel) spellSquare(a *Army, s spellbook.Spell, eligible func(int, int) bool) (int, int, bool) {
+	if len(m.Tiles) == 0 || (s.Name == "Earth to Mud" && m.Landscape == CombatLandscapeWater) {
+		return 0, 0, false
+	}
+	type influence struct{ x, y, sign int }
+	var field []influence
+	if s.Name == "Magic Vortex" || s.Name == "Earth to Mud" {
+		for _, team := range []*Army{m.AttackingArmy, m.DefendingArmy} {
+			sign := -1
+			if team != a {
+				sign = 1
+			}
+			for _, u := range team.units {
+				if team != a && !a.sees(u) {
+					continue
+				}
+				if s.Name == "Earth to Mud" && (u.IsFlying() || u.CanTeleport() || u.HasAbility(data.AbilityMerging) || u.HasAbility(data.AbilityNonCorporeal)) {
+					continue
+				}
+				field = append(field, influence{u.X, u.Y, sign})
+			}
+		}
+		if len(field) == 0 {
+			return 0, 0, false
+		}
+	}
+	cx, cy := StartingLocation(m.GetTeamForArmy(a))
+	best, bx, by := 0, 0, 0
+	for x := range m.Tiles[0] {
+		for y := range m.Tiles {
+			if eligible != nil && !eligible(x, y) {
+				continue
+			}
+			v := 0
+			switch s.Name {
+			case "Disrupt":
+				if !m.ContainsWall(x, y) {
+					continue
+				}
+				// Prefer the approach on the attacking side of the town.
+				v = 100 - max(abs(cx-x), abs(cy-y))
+			case "Magic Vortex", "Earth to Mud":
+				if s.Name == "Magic Vortex" && (m.GetUnit(x, y) != nil || m.ContainsMagicVortex(x, y)) {
+					continue
+				}
+				for _, u := range field {
+					v += u.sign * max(0, 3-max(abs(x-u.x), abs(y-u.y)))
+				}
+			default:
+				v = 100 - max(abs(cx-x), abs(cy-y))
+			}
+			if v > best {
+				best, bx, by = v, x, y
+			}
+		}
+	}
+	return bx, by, best > 0
+}
+
+func (a *Army) sees(u *ArmyUnit) bool {
+	return !u.IsInvisible() || slices.ContainsFunc(a.units, func(v *ArmyUnit) bool { return v.CanSee(u) })
+}
+
+func (m *CombatModel) DoAITargetTileSpell(p ArmyPlayer, s spellbook.Spell, _ Team, eligible func(int, int) bool, apply func(int, int)) {
+	if x, y, ok := m.spellSquare(m.GetArmyForPlayer(p), s, eligible); ok {
+		apply(x, y)
+	}
+}
+
+// Use the battle race (including mutations) and active abilities when
+// checking a friendly enchantment, irrespective of who controls the army.
+func (u *ArmyUnit) canReceive(s spellbook.Spell) bool {
+	if u == nil || u.GetHealth() <= 0 {
+		return false
+	}
+	if e := s.GetUnitEnchantment(); e != data.UnitEnchantmentNone && u.HasEnchantment(e) {
+		return false
+	}
+	switch s.Name {
+	case "Eldritch Weapon", "Flame Blade", "Holy Weapon", "Holy Armor", "Heroism":
+		return u.GetRace() != data.RaceFantastic
+	case "Immolation":
+		return !u.HasAbility(data.AbilityImmolation)
+	case "Cloak of Fear":
+		return !u.HasAbility(data.AbilityCauseFear)
+	case "True Sight":
+		return !u.HasAbility(data.AbilityIllusionsImmunity)
+	case "Magic Immunity":
+		return !u.HasAbility(data.AbilityMagicImmunity)
+	case "Invisiblity", "Invisibility":
+		return !u.HasAbility(data.AbilityInvisibility)
+	case "Wraith Form":
+		return !u.HasAbility(data.AbilityNonCorporeal)
+	case "Regeneration":
+		return !u.HasAbility(data.AbilityRegeneration)
+	}
+	return s.SpellType != 15 || u.GetRace() != data.RaceFantastic
+}

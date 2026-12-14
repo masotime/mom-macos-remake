@@ -9,7 +9,6 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/pathfinding"
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/lib/fraction"
-    "github.com/kazzmir/master-of-magic/lib/log"
 )
 
 type AIUnitActionsInterface interface {
@@ -24,7 +23,6 @@ type AIUnitActionsInterface interface {
 
 func doAI(model *CombatModel, spellSystem SpellSystem, aiActions AIUnitActionsInterface, aiUnit *ArmyUnit) {
     // aiArmy := combat.GetArmy(combat.SelectedUnit)
-    army := model.GetArmy(aiUnit)
     otherArmy := model.GetOtherArmy(aiUnit)
 
     isConfused := false
@@ -34,37 +32,9 @@ func doAI(model *CombatModel, spellSystem SpellSystem, aiActions AIUnitActionsIn
     }
 
     // for now, disallow confused enemies from casting spells
-    if !isConfused && aiUnit.CanCast() && rand.N(100) < 20 {
-        for spell, charges := range aiUnit.SpellCharges {
-            if charges > 0 {
-                casted := false
-                // try to cast this spell
-                // FIXME: what to do if the unit is confused?
-                // TODO: explain why nil is passed as the caster if the aiUnit is casting the spell
-                model.InvokeSpell(spellSystem, army, aiUnit, spell, func(success bool){
-                    model.RemoteUnitCastSpell(aiUnit, spell)
-                    casted = true
-
-                    aiUnit.SpellCharges[spell] -= 1
-
-                    if success {
-                        log.Debug("AI unit %v cast %v with strength %v", aiUnit.Unit.GetName(), spell.Name, spell.Cost(false))
-                        spellSystem.PlaySound(spell)
-                    }
-                })
-
-                if casted {
-                    aiUnit.MovesLeft = fraction.FromInt(0)
-                    model.RemoteUnitMovesLeft(aiUnit, aiUnit.MovesLeft)
-                    aiActions.DoProjectiles()
-                    return
-                }
-            }
-        }
-
-        // FIXME: cast a spell if the unit has mana (caster ability)
-        // this can be a little tricky because typically the unit has a choice between a ranged magical attack
-        // and casting a spell, but sometimes the spells might not be as good
+    if !isConfused && model.castUnitSpell(spellSystem, aiUnit) {
+        aiActions.DoProjectiles()
+        return
     }
 
     // if the selected unit has ranged attacks, then try to use that

@@ -246,7 +246,7 @@ type Wizard interface {
 
 // Book, realm and summoning modifiers add before rounding. Arcane has
 // no books. Sage Master only affects research and Artificer only casting.
-func spellBonus(wizard Wizard, spell Spell) int {
+func SpellBonus(wizard Wizard, spell Spell) int {
     bonus := 0
     if spell.Magic == data.ArcaneMagic {
         if wizard.RetortEnabled(data.RetortRunemaster) {
@@ -269,7 +269,7 @@ func ComputeSpellCost(wizard Wizard, spell Spell, overland bool, hasEvilOmens bo
     if cost == 0 {
         cost = spell.baseCost(overland, hasEvilOmens)
     }
-    bonus := spellBonus(wizard, spell)
+    bonus := SpellBonus(wizard, spell)
     if wizard.RetortEnabled(data.RetortArtificer) && (spell.Name == "Enchant Item" || spell.Name == "Create Artifact") {
         bonus += 50
     }
@@ -278,7 +278,7 @@ func ComputeSpellCost(wizard Wizard, spell Spell, overland bool, hasEvilOmens bo
 }
 
 func ResearchIncome(wizard Wizard, spell Spell, points int) int {
-    bonus := spellBonus(wizard, spell)
+    bonus := SpellBonus(wizard, spell)
     if wizard.RetortEnabled(data.RetortSageMaster) {
         bonus += 25
     }

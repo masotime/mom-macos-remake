@@ -25,11 +25,14 @@ func (army *Army) availableSkill() int {
 // Pick strength before applying discounts. The classic AI spends full strength
 // on bolts and uses a random number of five-point increments on three spells.
 func (army *Army) infuseSpell(spell spellbook.Spell, roll func(int) int) spellbook.Spell {
+	return infuse(spell, army.availableSkill(), roll)
+}
+
+func infuse(spell spellbook.Spell, limit int, roll func(int) int) spellbook.Spell {
 	base := spell.BaseCost(false)
 	if !spell.IsVariableCost() || base <= 0 {
 		return spell
 	}
-	limit := army.availableSkill()
 	extra := min(4*base, max(0, limit-base))
 	switch spell.Name {
 	case "Life Drain", "Banish", "Counter Magic":
