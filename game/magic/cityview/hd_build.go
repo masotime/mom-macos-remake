@@ -129,7 +129,7 @@ func (b *BuildScreen) makeProductionUI(descriptions *building.BuildingDescriptio
 			duration = "Continuous"
 		default:
 			duration = "No production"
-			if preview.WorkProductionRate() > 0 {
+			if preview.WorkRemaining() == 0 || preview.WorkProductionRate() > 0 {
 				n := max(1, preview.ProducingTurnsLeft())
 				duration = fmt.Sprintf("%d turns", n)
 				if n == 1 {

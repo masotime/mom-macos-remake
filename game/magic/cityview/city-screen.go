@@ -452,19 +452,6 @@ func canSellBuilding(city *citylib.City, building buildinglib.Building) bool {
     return city.BuildingInfo.ProductionCost(building) > 0
 }
 
-func sellAmount(city *citylib.City, building buildinglib.Building) int {
-    cost := city.BuildingInfo.ProductionCost(building) / 3
-    if building == buildinglib.BuildingCityWalls {
-        cost /= 2
-    }
-
-    if cost < 1 {
-        cost = 1
-    }
-
-    return cost
-}
-
 func wasBuildingReplaced(building buildinglib.Building, city *citylib.City) bool {
     if building == buildinglib.BuildingNone {
         return false
@@ -475,15 +462,10 @@ func wasBuildingReplaced(building buildinglib.Building, city *citylib.City) bool
 }
 
 func (cityScreen *CityScreen) SellBuilding(building buildinglib.Building) {
-    // convert the building pic to one of the rubble ones
-    // give player back the gold for the building
-    // remove building from the city
-
-    cityScreen.City.SoldBuilding = true
-
-    cityScreen.Player.Gold += sellAmount(cityScreen.City, building)
-
-    cityScreen.City.Buildings.Remove(building)
+    refund := cityScreen.City.SellBuilding(building)
+    if refund == 0 { return }
+    cityScreen.Player.Gold += refund
+    cityScreen.Player.UpdateFogVisibility()
 
     for i, _ := range cityScreen.Buildings {
         if cityScreen.Buildings[i].Building == building {
@@ -814,9 +796,14 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
 
     sellBuilding := func (toSell buildinglib.Building) {
         // FIXME: Check if building is needed for other building
+        sale := cityScreen.City.QuoteSale(toSell)
         if cityScreen.City.SoldBuilding {
             ui.AddElement(uilib.MakeErrorElement(ui, cityScreen.LbxCache, &cityScreen.ImageCache, "You can only sell back one building per turn.", func(){}))
-        } else {
+        } else if sale.RequiredBy != buildinglib.BuildingNone {
+            info := cityScreen.City.BuildingInfo
+            message := fmt.Sprintf("You cannot sell the %s. The %s needs it.", info.Name(toSell), info.Name(sale.RequiredBy))
+            ui.AddElement(uilib.MakeErrorElement(ui, cityScreen.LbxCache, &cityScreen.ImageCache, message, func(){}))
+        } else if sale.Gold > 0 {
             group := uilib.MakeGroup()
             var confirmElements []*uilib.UIElement
 
@@ -831,7 +818,11 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
                 ui.RemoveGroup(group)
             }
 
-            confirmElements = uilib.MakeConfirmDialog(group, cityScreen.LbxCache, &cityScreen.ImageCache, fmt.Sprintf("Are you sure you want to sell back the %v for %v gold?", cityScreen.City.BuildingInfo.Name(toSell), sellAmount(cityScreen.City, toSell)), true, yes, no)
+            message := fmt.Sprintf("Sell the %s for %d gold?", cityScreen.City.BuildingInfo.Name(toSell), sale.Gold)
+            if sale.StopsProduction {
+                message += fmt.Sprintf(" This will stop production of %s and switch to Housing.", cityScreen.City.ProducingString())
+            }
+            confirmElements = uilib.MakeConfirmDialog(group, cityScreen.LbxCache, &cityScreen.ImageCache, message, true, yes, no)
             group.AddElements(confirmElements)
             ui.AddGroup(group)
         }
@@ -841,45 +832,8 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
 
     group.AddElement(makeCityScapeElement(cityScreen.LbxCache, group, cityScreen.City, &help, &cityScreen.ImageCache, sellBuilding, cityScreen.Buildings, newBuilding, 4, 101, cityScreen.Fonts, cityScreen.Player, &getAlpha))
 
-    // returns the amount of gold and the amount of production that will be used to buy a building
-    computeBuyAmount := func(cost int) (int, float32) {
-        // FIXME: take terrain/race/buildings into effect, such as the miners guild for dwarves
-
-        remaining := float32(cost) - cityScreen.City.Production
-        if remaining > 0 {
-            modifier := float32(4)
-            if cityScreen.City.Production == 0 {
-                modifier = 4
-            } else if cityScreen.City.Production / float32(cost) < 1.0/3 {
-                modifier = 3
-            } else {
-                modifier = 2
-            }
-
-            buyAmount := int(remaining * modifier)
-            buyProduction := remaining
-
-            return buyAmount, buyProduction
-        }
-
-        return 0, 0
-    }
-
-    buyAmount := 0
-    buyProduction := float32(0)
-
-    if cityScreen.City.ProducingBuilding != buildinglib.BuildingNone && cityScreen.City.ProducingBuilding != buildinglib.BuildingTradeGoods && cityScreen.City.ProducingBuilding != buildinglib.BuildingHousing {
-        cost := float32(cityScreen.City.BuildingInfo.ProductionCost(cityScreen.City.ProducingBuilding))
-        buyAmount, buyProduction = computeBuyAmount(int(cost))
-    }
-
-    if !cityScreen.City.ProducingUnit.IsNone() {
-        buyAmount, buyProduction = computeBuyAmount(cityScreen.City.UnitProductionCost(&cityScreen.City.ProducingUnit))
-    }
-
-    // true if there is something to buy
-    canBuy := buyProduction > 0 && buyAmount <= cityScreen.Player.Gold
-
+    buyAmount := cityScreen.City.RushCost()
+    canBuy := buyAmount > 0 && buyAmount <= cityScreen.Player.Gold
     buyButtons, _ := cityScreen.ImageCache.GetImages("backgrnd.lbx", 7)
     if !canBuy {
         buyButtons, _ = cityScreen.ImageCache.GetImages("backgrnd.lbx", 14)
@@ -908,8 +862,7 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
             group := uilib.MakeGroup()
 
             yes := func(){
-                cityScreen.City.Production += buyProduction
-                cityScreen.Player.Gold -= buyAmount
+                cityScreen.City.BuyProduction(&cityScreen.Player.Gold)
                 cityScreen.UI = cityScreen.MakeUI(buildinglib.BuildingNone)
                 ui.RemoveGroup(group)
             }
@@ -2629,12 +2582,12 @@ func (cityScreen *CityScreen) Draw(screen *ebiten.Image, mapView func (screen *e
     }
 
     if showWork {
-        turn := ""
-        turns := (float64(workRequired) - float64(cityScreen.City.Production)) / float64(cityScreen.City.WorkProductionRate())
-        if turns <= 0 {
+        turns := cityScreen.City.ProducingTurnsLeft()
+        turn := fmt.Sprintf("%v Turns", turns)
+        if turns == 1 {
             turn = "1 Turn"
-        } else {
-            turn = fmt.Sprintf("%v Turns", int(math.Ceil(turns)))
+        } else if cityScreen.City.WorkProductionRate() <= 0 {
+            turn = "No production"
         }
 
         cityScreen.Fonts.DescriptionFont.PrintOptions(screen, 318, 140, font.FontOptions{Justify: font.FontJustifyRight, Scale: scale.ScaleAmount}, turn)

@@ -59,6 +59,8 @@ func drawHDRow(dst *ebiten.Image, r image.Rectangle, city *citylib.City, selecte
 	turns := fmt.Sprint(max(1, city.ProducingTurnsLeft()))
 	if city.ProducingBuilding == building.BuildingHousing || city.ProducingBuilding == building.BuildingTradeGoods {
 		turns = "–"
+	} else if city.WorkRemaining() > 0 && city.WorkProductionRate() <= 0 {
+		turns = "Stalled"
 	}
 	drawColumns(dst, [7]string{city.Name, city.Race.String(), cityview.PopulationText(city.Population), fmt.Sprint(surplus), fmt.Sprint(int(city.WorkProductionRate())), city.ProducingString(), turns}, r.Min.Y, r.Max.Y, cream)
 }

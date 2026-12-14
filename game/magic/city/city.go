@@ -242,6 +242,7 @@ func (city *City) GetBuildableBuildings() *set.Set[buildinglib.Building] {
     minersGuildOk := false
 
     for _, tile := range city.GetCatchmentArea() {
+        if tile.Corrupted() { continue }
         switch tile.Tile.TerrainType() {
             case terrain.Forest, terrain.NatureNode: hasForest = true
             case terrain.Mountain, terrain.Volcano, terrain.Hill, terrain.ChaosNode:
@@ -426,32 +427,6 @@ func (city *City) HasWallOfFire() bool {
 
 func (city *City) HasWallOfDarkness() bool {
     return city.HasEnchantment(data.CityEnchantmentWallOfDarkness)
-}
-
-func (city *City) ProducingTurnsLeft() int {
-    if city.ProducingBuilding != buildinglib.BuildingNone {
-        switch city.ProducingBuilding {
-            case buildinglib.BuildingHousing, buildinglib.BuildingTradeGoods: return 1
-        }
-
-        cost := city.BuildingInfo.ProductionCost(city.ProducingBuilding) - int(city.Production)
-        if cost < 0 {
-            cost = 0
-        }
-
-        return int(math.Ceil(float64(cost) / float64(city.WorkProductionRate())))
-    }
-
-    if !city.ProducingUnit.Equals(units.UnitNone) {
-        cost := city.UnitProductionCost(&city.ProducingUnit) - int(city.Production)
-        if cost < 0 {
-            cost = 0
-        }
-
-        return int(math.Ceil(float64(cost) / float64(city.WorkProductionRate())))
-    }
-
-    return 0
 }
 
 func (city *City) GetSize() CitySize {
