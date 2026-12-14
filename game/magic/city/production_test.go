@@ -108,3 +108,35 @@ func TestCorruptionBlocksLocalBuildingSites(t *testing.T) {
 		}
 	}
 }
+
+func TestDamagePreservesActiveDependencies(t *testing.T) {
+	c, _, _ := economyTown()
+	add := func(b, requires building.Building) {
+		c.AddBuilding(b)
+		c.BuildingInfo[c.BuildingInfo.GetBuildingIndex(b)].BuildingDependency1 = c.BuildingInfo.GetBuildingIndex(requires)
+	}
+	c.AddBuilding(building.BuildingFortress)
+	c.AddBuilding(building.BuildingSummoningCircle)
+	c.AddBuilding(building.BuildingLibrary)
+	c.AddBuilding(building.BuildingBarracks)
+	add(building.BuildingSagesGuild, building.BuildingLibrary)
+	add(building.BuildingUniversity, building.BuildingSagesGuild)
+	c.ProducingBuilding = building.BuildingNone
+	c.ProducingUnit = units.OrcSwordsmen
+	c.ProducingUnit.RequiredBuildings = []building.Building{building.BuildingBarracks}
+	c.Production = 17
+	hit := func(int) int { return 0 }
+	c.DamageBuildings(100, hit)
+	for _, b := range []building.Building{building.BuildingFortress, building.BuildingSummoningCircle, building.BuildingLibrary, building.BuildingSagesGuild} {
+		if !c.Buildings.Contains(b) {
+			t.Fatalf("lost protected building %v", b)
+		}
+	}
+	if c.Buildings.Contains(building.BuildingUniversity) || c.Buildings.Contains(building.BuildingBarracks) || c.Production != 17 || !c.ProducingUnit.IsNone() || c.ProducingBuilding != building.BuildingHousing || c.SoldBuilding {
+		t.Fatal("lost work or left an illegal order")
+	}
+	c.DamageBuildings(100, hit)
+	if c.Buildings.Contains(building.BuildingSagesGuild) || !c.Buildings.Contains(building.BuildingLibrary) {
+		t.Fatal("next hit should remove the next tier only")
+	}
+}

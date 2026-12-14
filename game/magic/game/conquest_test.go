@@ -56,7 +56,7 @@ func TestFortressLoss(t *testing.T) {
 		b.Fame = 5
 		b.OrderSpell(spellbook.Spell{Name: "Old", OverrideCost: 700})
 		b.CastingSpellProgress = 600
-		g.takeCity(a, b, target, false)
+		g.takeCity(a, b, target, cityCaptured)
 		if b.Banished != tc.returning || b.Defeated == tc.returning || a.Mana != tc.mana/2 || a.Fame != 6 || b.Fame != 2 || !a.OwnsCity(target) || target.HasFortress() || n.Defeated {
 			t.Fatalf("%+v banished %t, defeated %t, gold %d, fame %d, mana %d", tc, b.Banished, b.Defeated, a.Gold, a.Fame, a.Mana)
 		}
@@ -103,7 +103,7 @@ func TestConquestCleanupAndLoot(t *testing.T) {
 		b.KnownSpells.AddSpell(spellbook.Spell{Name: name, Magic: data.ArcaneMagic, ResearchCost: 20})
 	}
 	b.KnownSpells.AddSpell(spellbook.Spell{Name: "Off realm", Magic: data.ChaosMagic})
-	g.takeCity(a, b, target, true)
+	g.takeCity(a, b, target, cityRazed)
 	if len(a.KnownSpells.Spells) != 2 || a.KnownSpells.FindByName("Off realm").Valid() || a.Gold != 15 || a.OwnsCity(target) {
 		t.Fatal("raze loot")
 	}
@@ -116,7 +116,7 @@ func TestConquestCleanupAndLoot(t *testing.T) {
 			t.Fatal(got)
 		}
 	}
-	g.takeCity(a, n, c, false)
+	g.takeCity(a, n, c, cityCaptured)
 	if n.Defeated || n.Gold != 0 {
 		t.Fatal("neutral player treated as wizard")
 	}
@@ -129,14 +129,14 @@ func TestCircleAndLastTown(t *testing.T) {
 	c.AddBuilding(building.BuildingSummoningCircle)
 	c.ProducingUnit = units.HighMenSpearmen
 	c.Production = 30
-	g.takeCity(b, a, c, false)
+	g.takeCity(b, a, c, cityCaptured)
 	if a.FindSummoningCity() != home || c.Production != 0 || !c.ProducingUnit.Equals(units.UnitNone) || c.ProducingBuilding != building.BuildingTradeGoods {
 		t.Fatal("relocation or capture production")
 	}
 	if g.Model.conquestOver() {
 		t.Fatal("premature defeat")
 	}
-	g.takeCity(b, a, home, true)
+	g.takeCity(b, a, home, cityRazed)
 	if !g.Model.conquestOver() || !a.Defeated || a.Banished {
 		t.Fatal("no final defeat")
 	}

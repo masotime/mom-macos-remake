@@ -1550,16 +1550,6 @@ func (model *GameModel) RefreshUI() {
     }
 }
 
-// only normal town buildings can be destroyed in an earthequake
-func earthquakeBuildingProtected(building buildinglib.Building, intact *set.Set[buildinglib.Building]) bool {
-    if !building.IsTownBuilding() {
-        return true
-    }
-
-    replacement := building.ReplacedBy()
-    return replacement != buildinglib.BuildingNone && intact.Contains(replacement)
-}
-
 // create a vault event for all items the hero owned, and return vault events for each item
 func (model *GameModel) distributeEquipment(player *playerlib.Player, hero *herolib.Hero) []*GameEventVault {
     var events []*GameEventVault
@@ -1628,20 +1618,7 @@ func (model *GameModel) DoEarthquake(city *citylib.City, player *playerlib.Playe
         player.RemoveUnit(unit)
     }
 
-    intact := set.NewSet(city.Buildings.Values()...)
-    var destroyedBuildings []buildinglib.Building
-    for _, building := range intact.Values() {
-        if earthquakeBuildingProtected(building, intact) {
-            continue
-        }
-
-        roll := rand.N(100)
-        if roll < 15 {
-            destroyedBuildings = append(destroyedBuildings, building)
-            city.Buildings.Remove(building)
-        }
-    }
-
+    destroyedBuildings := city.DamageBuildings(15, rand.IntN)
     return people, len(killedUnits), destroyedBuildings
 }
 
@@ -1649,14 +1626,7 @@ func (model *GameModel) DoEarthquake(city *citylib.City, player *playerlib.Playe
 func (model *GameModel) doCallTheVoid(city *citylib.City, player *playerlib.Player) (int, int, int) {
     // https://masterofmagic.fandom.com/wiki/Call_the_Void
 
-    var destroyedBuildings []buildinglib.Building
-
-    for _, building := range city.Buildings.Values() {
-        if rand.N(2) == 0 {
-            destroyedBuildings = append(destroyedBuildings, building)
-            city.Buildings.Remove(building)
-        }
-    }
+    destroyedBuildings := city.DamageBuildings(50, rand.IntN)
 
     killedCitizens := 0
     for range city.Citizens() - 1 {

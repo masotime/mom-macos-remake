@@ -2470,11 +2470,7 @@ func (game *Game) doCastRaiseVolcano(yield coroutine.YieldFunc, tileX int, tileY
     for _, player := range game.Model.Players {
         city := player.FindCity(tileX, tileY, mapObject.Plane)
         if city != nil {
-            for _, building := range city.Buildings.Values() {
-                if rand.N(100) < 15 {
-                    city.Buildings.Remove(building)
-                }
-            }
+            city.DamageBuildings(15, rand.IntN)
         }
     }
 

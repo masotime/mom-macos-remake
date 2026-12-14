@@ -17,15 +17,28 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
+type cityResult int
+
+const (
+	cityHeld cityResult = iota
+	cityCaptured
+	cityRazed
+	cityPillaged
+	cityRuins
+)
+
+func (r cityResult) rampage() bool { return r == cityPillaged || r == cityRuins }
+
 // Resolve both an empty city and a battle through this same transaction.
 // Size, loot, fortress casters and the original summoning circle must all
 // be evaluated before ownership changes or anyone leaves the garrison.
-func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, raze bool) {
+func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, result cityResult) {
+	raze := result == cityRazed || result == cityRuins
 	capital, circle := town.HasFortress(), town.HasSummoningCircle()
 	skill := defender.ComputeOverworldCastingSkill()
 	gold := defender.ComputePlunderedGold(town)
 	loot := gold
-	if raze {
+	if raze && !attacker.IsNeutral() {
 		for _, b := range town.Buildings.Values() {
 			if i := town.BuildingInfo.GetBuildingIndex(b); i >= 3 && i < len(town.BuildingInfo) {
 				loot += town.BuildingInfo[i].ConstructionCost / 10
@@ -35,6 +48,12 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, raze
 	if !defender.IsNeutral() {
 		defender.Gold = max(0, defender.Gold-gold)
 		defender.Fame = max(0, defender.Fame+town.FameForCaptureOrRaze(false))
+	}
+	if result == cityPillaged {
+		if !g.WatchMode && defender.IsHuman() {
+			g.Events <- &GameEventScroll{Title: "Town pillaged", Text: fmt.Sprintf("Rampaging monsters pillaged %s and took %d gold. The town remains yours.", town.Name, gold)}
+		}
+		return
 	}
 	if !attacker.IsNeutral() {
 		attacker.Gold += loot
@@ -46,6 +65,9 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, raze
 	}
 	if raze {
 		defender.RemoveCity(town)
+		if world := g.Model.GetMap(town.Plane); world != nil {
+			world.RemoveRoad(town.X, town.Y)
+		}
 	} else {
 		ChangeCityOwner(town, defender, attacker, ChangeCityRemoveOwnerEnchantments)
 		if attacker.IsHuman() && g.Model.GetMap(town.Plane) != nil {
@@ -66,7 +88,9 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, raze
 		}
 		if defender.IsHuman() {
 			name := attacker.Wizard.Name
-			if attacker.IsNeutral() {
+			if result == cityRuins {
+				name, verb = "Rampaging monsters", "destroyed"
+			} else if attacker.IsNeutral() {
 				name = "Raiders"
 			}
 			report := fmt.Sprintf("%s %s %s on %s (%d, %d).", name, verb, town.Name, town.Plane, town.X, town.Y)

@@ -84,26 +84,64 @@ func (c *City) QuoteSale(b building.Building) BuildingSale {
 	if cost <= 0 {
 		return BuildingSale{}
 	}
-	for _, dep := range c.BuildingInfo.Allows(b) {
-		if c.Buildings.Contains(dep) {
-			// A lower tier can be hidden by an upgrade on the cityscape.
-			for next := dep.ReplacedBy(); next != building.BuildingNone && c.Buildings.Contains(next); next = dep.ReplacedBy() {
-				dep = next
-			}
-			return BuildingSale{RequiredBy: dep}
-		}
+	if dep := c.RequiredBy(b); dep != building.BuildingNone {
+		return BuildingSale{RequiredBy: dep}
 	}
 	price := cost / 3
 	if b == building.BuildingCityWalls {
 		price /= 2
 	}
-	var stops bool
-	if c.ProducingBuilding != building.BuildingNone {
-		stops = slices.Contains(c.BuildingInfo.Dependencies(c.ProducingBuilding), b)
-	} else {
-		stops = slices.Contains(c.ProducingUnit.RequiredBuildings, b)
-	}
+	stops := c.orderRequires(b)
 	return BuildingSale{Gold: max(1, price), StopsProduction: stops}
+}
+
+// RequiredBy includes replaced buildings, even if the cityscape hides them.
+func (c *City) RequiredBy(b building.Building) building.Building {
+	for _, dep := range c.BuildingInfo.Allows(b) {
+		if c.Buildings.Contains(dep) {
+			for next := dep.ReplacedBy(); next != building.BuildingNone && c.Buildings.Contains(next); next = dep.ReplacedBy() {
+				dep = next
+			}
+			return dep
+		}
+	}
+	// Test and editor cities may not have the building database loaded.
+	if len(c.BuildingInfo) == 0 {
+		if next := b.ReplacedBy(); next != building.BuildingNone && c.Buildings.Contains(next) {
+			return next
+		}
+	}
+	return building.BuildingNone
+}
+
+func (c *City) orderRequires(b building.Building) bool {
+	if c.ProducingBuilding == building.BuildingNone {
+		return slices.Contains(c.ProducingUnit.RequiredBuildings, b)
+	}
+	return slices.Contains(c.BuildingInfo.Dependencies(c.ProducingBuilding), b)
+}
+
+// DamageBuildings resolves one pass in building index order, checking
+// prerequisites at the time of each hit. A cancelled order keeps its work.
+func (c *City) DamageBuildings(percent int, roll func(int) int) []building.Building {
+	var destroyed []building.Building
+	if percent <= 0 {
+		return nil
+	}
+	for _, b := range building.Buildings() {
+		if !b.IsTownBuilding() || !c.Buildings.Contains(b) || roll(100) >= percent || c.RequiredBy(b) != building.BuildingNone {
+			continue
+		}
+		destroyed = append(destroyed, b)
+		c.RemoveBuilding(b)
+		if c.orderRequires(b) {
+			c.ProducingBuilding, c.ProducingUnit = building.BuildingHousing, units.UnitNone
+		}
+	}
+	if len(destroyed) > 0 && c.Citizens() > 0 {
+		c.ResetCitizens()
+	}
+	return destroyed
 }
 
 func (c *City) SellBuilding(b building.Building) int {

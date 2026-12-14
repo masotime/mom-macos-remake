@@ -14,7 +14,8 @@ import (
 
 func TestEarthquakeBuildingProtected(test *testing.T) {
     expect := func(name string, building buildinglib.Building, intact *set.Set[buildinglib.Building], want bool) {
-        got := earthquakeBuildingProtected(building, intact)
+        c := citylib.City{Buildings: intact}
+        got := !building.IsTownBuilding() || c.RequiredBy(building) != buildinglib.BuildingNone
         if got != want {
             test.Errorf("%s: protected=%v, want %v", name, got, want)
         }

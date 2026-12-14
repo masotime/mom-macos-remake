@@ -3499,17 +3499,10 @@ func (game *Game) ResolveStackAt(x int, y int, plane data.Plane) {
     }
 }
 
-// returns true if the city was razed, and the amount of gold plundered from the city
+// An unguarded town has no tactical combat or collateral damage phase.
 func (game *Game) defeatCity(yield coroutine.YieldFunc, attacker *playerlib.Player, stack *playerlib.UnitStack, defender *playerlib.Player, city *citylib.City) {
-    raze := city.Outpost
-    if !raze {
-        switch {
-            case attacker.IsHuman(): raze = game.confirmRazeTown(yield, city)
-            case attacker.IsNeutral(): raze = len(stack.Units()) > 0 && stack.Units()[0].GetRace() == data.RaceFantastic
-            default: raze = game.Model.computerRazes(attacker, defender, stack, city)
-        }
-    }
-    game.takeCity(attacker, defender, city, raze)
+    result := game.resolveTown(yield, attacker, stack, defender, city)
+    if result.rampage() { removeRampage(attacker, stack) }
 }
 
 func (game *Game) doBanish(yield coroutine.YieldFunc, attacker *playerlib.Player, defender *playerlib.Player) {
@@ -4738,18 +4731,7 @@ func (game *Game) GetInfluenceMagic(x int, y int, plane data.Plane) data.MagicTy
 func (game *Game) maybeDoNaturesWrath(caster *playerlib.Player) {
     if game.Model.HasRivalEnchantment(caster, data.EnchantmentNaturesWrath) {
         for _, city := range caster.Cities {
-            var toRemove []buildinglib.Building
-            for _, building := range city.Buildings.Values() {
-                if rand.N(100) < 5 {
-                    toRemove = append(toRemove, building)
-                }
-            }
-
-            // FIXME: emit a message for each building that was destroyed
-            for _, building := range toRemove {
-                log.Printf("Natures wrath: destroy building %v", building)
-                city.RemoveBuilding(building)
-            }
+            city.DamageBuildings(5, rand.IntN)
 
             stack := caster.FindStack(city.X, city.Y, city.Plane)
             var removeUnits []units.StackUnit
@@ -4896,13 +4878,14 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     previousAttackerFame, previousDefenderFame := attacker.Fame, defender.Fame
     attackerFame := fallenHeroFame(attackerStack)
     defenderFame := fallenHeroFame(defenderStack)
-    wonCity := false
+    result := cityHeld
 
     if state == combat.CombatStateAttackerWin || state == combat.CombatStateDefenderFlee {
         winner, loser := battleFame(attacker, defender, defenderStack, defeatedDefenders)
         if zone.City != nil {
-            game.defeatCity(yield, attacker, attackerStack, defender, zone.City)
-            wonCity = attacker.OwnsCity(zone.City)
+            result = game.resolveTown(yield, attacker, attackerStack, defender, zone.City)
+            // Leave the combatants available for control changes and casualty accounting.
+            if result.rampage() { defer removeRampage(attacker, attackerStack) }
         }
         attackerFame += winner
         defenderFame += loser
@@ -4941,37 +4924,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     cityPopulationLoss := 0
     var cityBuildingLoss []buildinglib.Building
 
-    if zone.City != nil && (wonCity || defender.OwnsCity(zone.City)) && !zone.City.Outpost {
-        bonus := 0
-        if wonCity && !attacker.IsNeutral() { bonus = 10 }
-        chance := min(50, bonus + combatModel.CollateralDamage * 2)
-        for range zone.City.Citizens() - 1 {
-            if rand.N(100) < chance {
-                cityPopulationLoss += 1
-            }
-        }
-
-        minBuildingChance := bonus
-        if wonCity && attacker.IsNeutral() {
-            minBuildingChance = 50
-        }
-
-        chance = min(75, minBuildingChance + combatModel.CollateralDamage)
-        for _, building := range zone.City.Buildings.Values() {
-            if building == buildinglib.BuildingFortress || building == buildinglib.BuildingSummoningCircle {
-                continue
-            }
-
-            if rand.N(100) < chance {
-                cityBuildingLoss = append(cityBuildingLoss, building)
-            }
-        }
-
-        zone.City.Population -= cityPopulationLoss * 1000
-        for _, building := range cityBuildingLoss {
-            zone.City.Buildings.Remove(building)
-        }
-        zone.City.ResetCitizens()
+    if zone.City != nil && result != cityRuins && result != cityRazed && !zone.City.Outpost {
+        cityPopulationLoss, cityBuildingLoss = damageTown(zone.City, result, attacker.IsNeutral(), combatModel.CollateralDamage, rand.IntN)
     }
 
     // Show end screen
@@ -7488,20 +7442,7 @@ func (game *Game) doChaosRift() {
                 }
             }
 
-            // each building has a 5% chance of being destroyed
-            var destroyedBuildings []buildinglib.Building
-            for _, building := range city.Buildings.Values() {
-                if game.Model.BuildingInfo.ProductionCost(building) != 0 {
-                    if rand.N(100) < 5 {
-                        destroyedBuildings = append(destroyedBuildings, building)
-                    }
-                }
-            }
-
-            for _, building := range destroyedBuildings {
-                // emit a notice?
-                city.Buildings.Remove(building)
-            }
+            city.DamageBuildings(5, rand.IntN)
         }
     }
 }
@@ -7570,19 +7511,7 @@ func (game *Game) doMeteorStorm() {
                     continue
                 }
 
-                // buildings hae a 1% chance of being destroyed
-                var destroyedBuildings []buildinglib.Building
-                for _, building := range city.Buildings.Values() {
-                    if rand.N(100) == 0 {
-                        // FIXME: include nightshade protection
-                        destroyedBuildings = append(destroyedBuildings, building)
-                    }
-                }
-
-                for _, building := range destroyedBuildings {
-                    city.Buildings.Remove(building)
-                }
-
+                city.DamageBuildings(1, rand.IntN)
             }
 
             for _, city := range removeCities {
