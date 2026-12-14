@@ -57,7 +57,7 @@ func (g *Game) ResolveStackAt(x, y int, plane data.Plane) {
 					continue
 				}
 			}
-			p.RemoveUnit(u)
+			p.DismissUnit(u)
 			if p.IsHuman() && g.Events != nil {
 				g.Events <- &GameEventNotice{Message: u.GetName() + " was dismissed. The garrison was full and no nearby square was available."}
 			}

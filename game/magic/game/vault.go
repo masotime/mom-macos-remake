@@ -226,6 +226,7 @@ func (game *Game) vaultWithItem(selectedItem carriedItem, player *playerlib.Play
     var sameLocationOptions ebiten.DrawImageOptions
     sameLocationOptions.ColorScale.ScaleWithColor(color.RGBA{R: 0x5f, G: 0xab, B: 0xdc, A: 255})
 
+    var refreshHeroes func()
     // returns elements for the hero portrait and the 3 item slots
     makeHero := func(index int, hero *herolib.Hero) []*uilib.UIElement {
         // 3 on left, 3 on right
@@ -251,7 +252,7 @@ func (game *Game) vaultWithItem(selectedItem carriedItem, player *playerlib.Play
 
         disband := func(){
             ui.RemoveElements(elements)
-            player.RemoveUnit(hero)
+            player.DismissUnit(hero)
         }
 
         isSameLocation := func() bool {
@@ -265,7 +266,7 @@ func (game *Game) vaultWithItem(selectedItem carriedItem, player *playerlib.Play
         elements = append(elements, &uilib.UIElement{
             Rect: rect,
             RightClick: func(element *uilib.UIElement){
-                ui.AddGroup(unitview.MakeUnitContextMenu(game.Cache, ui, hero, disband))
+                ui.AddGroup(unitview.MakeUnitContextMenu(game.Cache, ui, hero, disband, game.passengerSafety(hero, refreshHeroes)))
             },
             Draw: func(element *uilib.UIElement, screen *ebiten.Image){
                 if scale.HD {
@@ -360,11 +361,18 @@ func (game *Game) vaultWithItem(selectedItem carriedItem, player *playerlib.Play
         return elements
     }
 
-    for i, hero := range player.Heroes {
-        if hero != nil && hero.Status == herolib.StatusEmployed {
-            ui.AddElements(makeHero(i, hero))
+    var portraits []*uilib.UIElement
+    refreshHeroes = func(){
+        ui.RemoveElements(portraits)
+        portraits = nil
+        for i, hero := range player.Heroes {
+            if hero != nil && hero.Status == herolib.StatusEmployed {
+                portraits = append(portraits, makeHero(i, hero)...)
+            }
         }
+        ui.AddElements(portraits)
     }
+    refreshHeroes()
 
     quit := false
 

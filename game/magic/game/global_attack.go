@@ -42,6 +42,7 @@ func (g *Game) globalAttack(caster *player.Player, s spellbook.Spell, blocked fu
 			if stack.IsEmpty() || protected[info.FindCity(stack.X(), stack.Y(), stack.Plane())] {
 				continue
 			}
+			x, y, z := stack.X(), stack.Y(), stack.Plane()
 			for _, u := range slices.Clone(stack.Units()) {
 				if globalVictim(u, wish, roll) {
 					if p.IsHuman() {
@@ -50,7 +51,11 @@ func (g *Game) globalAttack(caster *player.Player, s spellbook.Spell, blocked fu
 					g.Model.spellCasualty(p, u)
 				}
 			}
-			g.Model.checkPassengers(p, stack)
+			for _, u := range g.Model.drown(p, x, y, z) {
+				if p.IsHuman() {
+					lost = append(lost, u.GetName()+" was stranded at sea.")
+				}
+			}
 		}
 	}
 	g.stormLosses(s.DisplayName(), lost)

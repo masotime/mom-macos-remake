@@ -35,15 +35,22 @@ func (m *GameModel) spellCasualty(p *player.Player, u units.StackUnit) {
 	p.RemoveUnit(u)
 }
 
-func (m *GameModel) checkPassengers(p *player.Player, s *player.UnitStack) {
-	if s.IsEmpty() {
-		return
+// Separate orders on one ocean square share all surviving carriers. Keep
+// the square, as the destroyed carrier may have been its group's last unit.
+func (m *GameModel) drown(p *player.Player, x, y int, z data.Plane) []units.StackUnit {
+	w := m.GetMap(z)
+	if w == nil || w.Data == nil || !w.IsWater(x, y) {
+		return nil
 	}
-	if world := m.GetMap(s.Plane()); world != nil && world.Data != nil && world.IsWater(s.X(), s.Y()) {
-		for _, u := range s.Stranded() {
-			m.spellCasualty(p, u)
-		}
+	army := p.ArmyAt(x, y, z)
+	if army == nil {
+		return nil
 	}
+	lost := army.Stranded()
+	for _, u := range lost {
+		m.spellCasualty(p, u)
+	}
+	return lost
 }
 
 func strikeUnit(u units.StackUnit, name string, roll func(int) int) {
@@ -73,7 +80,7 @@ func strikeUnit(u units.StackUnit, name string, roll func(int) int) {
 }
 
 func (m *GameModel) strikeArmy(p *player.Player, stack *player.UnitStack, name string, roll func(int) int) int {
-	if stack == nil {
+	if stack == nil || stack.IsEmpty() {
 		return 0
 	}
 	if name == "Stasis" {
@@ -84,15 +91,16 @@ func (m *GameModel) strikeArmy(p *player.Player, stack *player.UnitStack, name s
 		stack.NaturalHeal(1)
 		return 0
 	}
-	before := len(stack.Units())
+	x, y, z := stack.X(), stack.Y(), stack.Plane()
+	before := len(p.GetUnits(x, y, z))
 	for _, u := range slices.Clone(stack.Units()) {
 		strikeUnit(u, name, roll)
 		if u.GetHealth() <= 0 {
 			m.spellCasualty(p, u)
 		}
 	}
-	m.checkPassengers(p, stack)
-	return before - len(stack.Units())
+	m.drown(p, x, y, z)
+	return before - len(p.GetUnits(x, y, z))
 }
 
 func (g *Game) castArmy(p *player.Player, s spellbook.Spell, blocked func(*city.City) bool) {

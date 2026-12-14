@@ -935,6 +935,7 @@ func (game *Game) doArmyView(yield coroutine.YieldFunc) {
     }
 
     army := armyview.MakeArmyScreen(game.Cache, game.Model.GetHumanPlayer(), drawMinimap, showVault)
+    army.PassengerSafety = game.passengerSafety
 
     game.PushDrawer(func (screen *ebiten.Image){
         army.Draw(screen)
@@ -5800,7 +5801,7 @@ func (game *Game) MakeHudUI() *uilib.UI {
                 // show a unit element for each unit in the stack
                 // image index increases by 1 for each unit, indexes 24-32
                 disband := func(){
-                    player.RemoveUnit(unit)
+                    player.DismissUnit(unit)
                     game.RefreshUI()
                     if player.SelectedStack == nil {
                         game.DoNextUnit(player)
@@ -5834,7 +5835,7 @@ func (game *Game) MakeHudUI() *uilib.UI {
                         game.RefreshUI()
                     },
                     RightClick: func(this *uilib.UIElement){
-                        ui.AddGroup(unitview.MakeUnitContextMenu(game.Cache, ui, unit, disband))
+                        ui.AddGroup(unitview.MakeUnitContextMenu(game.Cache, ui, unit, disband, game.passengerSafety(unit, game.RefreshUI)))
                     },
                     Draw: func(element *uilib.UIElement, screen *ebiten.Image){
                         var options ebiten.DrawImageOptions

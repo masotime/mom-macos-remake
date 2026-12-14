@@ -31,6 +31,7 @@ const (
 )
 
 type ArmyScreen struct {
+    PassengerSafety func(units.StackUnit, func()) unitview.CardSafety
     Cache *lbx.LbxCache
     ImageCache util.ImageCache
     Player *playerlib.Player
@@ -271,6 +272,10 @@ func (view *ArmyScreen) MakeUI() *uilib.UI {
     highlightColor := util.PremultiplyAlpha(color.RGBA{R: 255, G: 255, B: 255, A: 90})
 
     var unitElements []*uilib.UIElement
+    safety := func(u units.StackUnit) unitview.CardSafety {
+        if view.PassengerSafety != nil { return view.PassengerSafety(u, resetUnits) }
+        return unitview.CardSafety{}
+    }
     resetUnits = func(){
         ui.RemoveElements(unitElements)
         unitElements = nil
@@ -305,7 +310,7 @@ func (view *ArmyScreen) MakeUI() *uilib.UI {
             heroElement := &uilib.UIElement{
                 Rect: rect,
                 RightClick: func (this *uilib.UIElement){
-                    ui.AddGroup(unitview.MakeUnitContextMenu(view.Cache, ui, hero, disband))
+                    ui.AddGroup(unitview.MakeUnitContextMenu(view.Cache, ui, hero, disband, safety(hero)))
                 },
                 LeftClick: func (this *uilib.UIElement){
                     stack := view.Player.FindStackByUnit(hero)
@@ -340,7 +345,7 @@ func (view *ArmyScreen) MakeUI() *uilib.UI {
 
             disband = func(){
                 ui.RemoveElement(heroElement)
-                view.Player.RemoveUnit(hero)
+                view.Player.DismissUnit(hero)
                 resetUnits()
             }
 
@@ -390,10 +395,10 @@ func (view *ArmyScreen) MakeUI() *uilib.UI {
                     },
                     RightClick: func (this *uilib.UIElement){
                         disband := func(){
-                            view.Player.RemoveUnit(unit)
+                            view.Player.DismissUnit(unit)
                             resetUnits()
                         }
-                        ui.AddGroup(unitview.MakeUnitContextMenu(view.Cache, ui, unit, disband))
+                        ui.AddGroup(unitview.MakeUnitContextMenu(view.Cache, ui, unit, disband, safety(unit)))
                     },
                     Inside: func (this *uilib.UIElement, x, y int){
                         highlightedUnit = unit

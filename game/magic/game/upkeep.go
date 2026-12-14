@@ -188,12 +188,7 @@ func (g *Game) lostTransport(p *player.Player) []string {
 		if s.IsEmpty() {
 			continue
 		}
-		m := g.GetMap(s.Plane())
-		if m == nil || m.Data == nil || !m.GetTile(s.X(), s.Y()).Tile.IsWater() {
-			continue
-		}
-		for _, u := range s.Stranded() {
-			p.RemoveUnit(u)
+		for _, u := range g.Model.drown(p, s.X(), s.Y(), s.Plane()) {
 			notices = append(notices, u.GetName()+" was stranded at sea.")
 		}
 	}

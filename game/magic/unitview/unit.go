@@ -615,7 +615,8 @@ func createUnitAbilitiesElements(cache *lbx.LbxCache, imageCache *util.ImageCach
                 },
                 LeftClick: func(element *uilib.UIElement){
                     if allowDismiss {
-                        message := fmt.Sprintf("Do you wish to turn off the %v spell?", enchantment.Name())
+                        message := cancelPrompt(unit, enchantment, enchantment.Name())
+                        if message == "" { return }
                         confirm := func(){
                             unit.RemoveEnchantment(enchantment)
                             updateAbilities()

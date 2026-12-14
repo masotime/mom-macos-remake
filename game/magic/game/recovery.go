@@ -152,7 +152,7 @@ func (m *GameModel) releaseFrozenRivals() {
 			}
 			if s := p.FindStackByUnit(u); s != nil {
 				m.spellCasualty(p, u)
-				m.checkPassengers(p, s)
+				m.drown(p, u.GetX(), u.GetY(), u.GetPlane())
 			}
 		}
 	}

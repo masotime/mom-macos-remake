@@ -90,6 +90,7 @@ func (m *GameModel) disenchant(caster *player.Player, spell spellbook.Spell, x, 
 		}
 	}
 	for _, p := range m.Players {
+		previous := removed
 		for _, stack := range p.FindAllStacks(x, y, plane) {
 			for _, u := range stack.Units() {
 				if p == caster {
@@ -117,6 +118,9 @@ func (m *GameModel) disenchant(caster *player.Player, spell spellbook.Spell, x, 
 					}
 				}
 			}
+		}
+		if removed > previous {
+			m.drown(p, x, y, plane)
 		}
 	}
 	if town != nil && removed > 0 {

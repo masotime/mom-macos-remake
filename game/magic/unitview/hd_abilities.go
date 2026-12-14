@@ -104,7 +104,10 @@ func hdAbilities(group *ui.UIElementGroup, cache *lbx.LbxCache, images *util.Ima
 				if !allowDismiss || row == nil || row.effect == data.UnitEnchantmentNone {
 					return
 				}
-				message := fmt.Sprintf("Do you wish to turn off the %v spell?", row.name)
+				message := cancelPrompt(unit, row.effect, row.name)
+				if message == "" {
+					return
+				}
 				group.AddElements(ui.MakeConfirmDialogWithLayer(group, cache, images, layer+1, message, false, func() {
 					unit.RemoveEnchantment(row.effect)
 					rows = cardEntries(unit, abilitiesOnly, &book)

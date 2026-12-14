@@ -1229,17 +1229,13 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
     var garrisonUnits []*uilib.UIElement
     resetUnits = func(){
         ui.RemoveElements(garrisonUnits)
+        garrisonUnits = nil
         garrisonX := 216
         garrisonY := 103
 
         garrisonRow := 0
 
-        var garrison []units.StackUnit
-
-        cityStack := cityScreen.Player.FindStack(cityScreen.City.X, cityScreen.City.Y, cityScreen.City.Plane)
-        if cityStack != nil {
-            garrison = cityStack.Units()
-        }
+        garrison := cityScreen.Player.GetUnits(cityScreen.City.X, cityScreen.City.Y, cityScreen.City.Plane)
 
         for _, unit := range garrison {
             func (){
@@ -1261,7 +1257,7 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
                 useUnit := unit
 
                 disband := func(){
-                    cityScreen.Player.RemoveUnit(unit)
+                    cityScreen.Player.DismissUnit(unit)
                     resetUnits()
                     if scale.HD { resetResourceIcons() }
                 }
@@ -2803,7 +2799,7 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
             },
         })
 
-        stack := player.ObserveEnemy(otherPlayer.FindStack(city.X, city.Y, city.Plane))
+        stack := player.ObserveEnemy(otherPlayer.ArmyAt(city.X, city.Y, city.Plane))
         if stack != nil {
             inside := 0
             for i, unit := range stack.Units() {

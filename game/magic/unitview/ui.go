@@ -90,17 +90,18 @@ func UnitDisbandMessage(unit UnitView) string {
     return fmt.Sprintf("Do you wish to disband the unit of %v?", unit.GetName())
 }
 
-func MakeUnitContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, doDisband func()) *uilib.UIElementGroup {
-    maybeHero, ok := unit.(*herolib.Hero)
-    if ok {
-        return makeHeroContextMenu(cache, ui, maybeHero, doDisband)
+func MakeUnitContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, doDisband func(), checks ...CardSafety) *uilib.UIElementGroup {
+    message := UnitDisbandMessage(unit)
+    if h, ok := unit.(*herolib.Hero); ok {
+        message = fmt.Sprintf("Do you wish to dismiss %v?", h.GetName())
+        for _, item := range h.Equipment {
+            if item != nil {
+                message += " Equipped artifacts will be lost."
+                break
+            }
+        }
     }
-
-    return MakeGenericContextMenu(cache, ui, unit, UnitDisbandMessage(unit), doDisband)
-}
-
-func makeHeroContextMenu(cache *lbx.LbxCache, ui *uilib.UI, hero *herolib.Hero, doDisband func()) *uilib.UIElementGroup {
-    return MakeGenericContextMenu(cache, ui, hero, fmt.Sprintf("Do you wish to dismiss %v?", hero.GetName()), doDisband)
+    return MakeGenericContextMenu(cache, ui, unit, message, doDisband, checks...)
 }
 
 type UIFonts struct {
@@ -125,7 +126,7 @@ func MakeUIFonts(cache *lbx.LbxCache) UIFonts {
     }
 }
 
-func MakeGenericContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, disbandMessage string, doDisband func()) *uilib.UIElementGroup {
+func MakeGenericContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, disbandMessage string, doDisband func(), checks ...CardSafety) *uilib.UIElementGroup {
     imageCache := util.MakeImageCache(cache)
     fonts := MakeUIFonts(cache)
 
@@ -195,7 +196,10 @@ func MakeGenericContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, di
 
     uiGroup.AddElements(CreateUnitInfoStatsElements(&imageCache, unit, 15, fonts.Description, fonts.Small, defaultOptions, &getAlpha, background, 1))
 
-    uiGroup.AddElements(MakeUnitAbilitiesElements(uiGroup, cache, &imageCache, unit, fonts.Medium, 40, 114, &ui.Counter, 1, &getAlpha, false, 0, true))
+    var safety CardSafety
+    if len(checks) > 0 { safety = checks[0] }
+    card := cardAbilities{UnitView: unit, safety: safety, close: func() { ui.RemoveGroup(uiGroup) }}
+    uiGroup.AddElements(MakeUnitAbilitiesElements(uiGroup, cache, &imageCache, card, fonts.Medium, 40, 114, &ui.Counter, 1, &getAlpha, false, 0, true))
 
     uiGroup.AddElement(&uilib.UIElement{
         Layer: 1,
@@ -227,13 +231,15 @@ func MakeGenericContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, di
             var confirmElements []*uilib.UIElement
 
             yes := func(){
+                card.close()
                 doDisband()
+                if safety.Resolve != nil { safety.Resolve() }
             }
 
             no := func(){
             }
 
-            confirmElements = uilib.MakeConfirmDialogWithLayer(uiGroup, cache, &imageCache, 2, disbandMessage, true, yes, no)
+            confirmElements = uilib.MakeConfirmDialogWithLayer(uiGroup, cache, &imageCache, 2, safety.warn(disbandMessage, data.UnitEnchantmentNone), true, yes, no)
 
             uiGroup.AddElements(confirmElements)
         },
