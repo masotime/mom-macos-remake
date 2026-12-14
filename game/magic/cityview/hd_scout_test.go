@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/building"
 	citylib "github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/lib/set"
 )
 
 func TestScoutRuler(t *testing.T) {
@@ -72,5 +74,21 @@ func TestScoutOutpostGrowth(t *testing.T) {
 		if c.String() != "Hamlet of Willow" || scoutPopulation(c, true) != "Population  1000" {
 			t.Fatalf("growth into %s", c)
 		}
+	}
+}
+
+func TestScoutSeat(t *testing.T) {
+	c := &citylib.City{Name: "West", Population: 3000, Buildings: set.NewSet(building.BuildingFortress)}
+	if scoutTitle(c, true) != "Hamlet of West  ·  Fortress" || scoutTitle(c, false) != "Hamlet of West" {
+		t.Fatal("unseen or small fortress")
+	}
+	c.Buildings.Insert(building.BuildingSummoningCircle)
+	if scoutTitle(c, true) != "Hamlet of West  ·  Fortress  ·  Summoning Circle" {
+		t.Fatal("co-located circle and fortress")
+	}
+	c.Population = 17000
+	c.Buildings.Remove(building.BuildingFortress)
+	if scoutTitle(c, true) != "Capital of West  ·  Summoning Circle" || scoutTitle(c, false) != "Capital of West" {
+		t.Fatal("a large city, only a circle")
 	}
 }

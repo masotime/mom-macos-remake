@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/camera"
 	citylib "github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -73,7 +74,7 @@ func TestAtlasExploration(t *testing.T) {
 	p.ArcanusFog = world.Fog
 	rival := &playerlib.Player{}
 	g.Model.Players = append(g.Model.Players, rival)
-	town := &citylib.City{X: 0, Y: 4, Name: "West", Plane: m.Plane, ReignProvider: rival}
+	town := &citylib.City{X: 0, Y: 4, Name: "West", Plane: m.Plane, ReignProvider: rival, Buildings: set.NewSet(building.BuildingFortress)}
 	rival.Cities = map[data.PlanePoint]*citylib.City{town.GetPlanePoint(): town}
 	for x, unit := range []units.Unit{units.HighMenSpearmen, units.HighMenSpearmen, units.Nightblades} {
 		u := units.MakeOverworldUnit(unit, x, 4, m.Plane)
@@ -94,7 +95,7 @@ func TestAtlasExploration(t *testing.T) {
 		world.Fog[x][4] = data.FogTypeExplored
 	}
 	entries, n := g.atlasEntries(m.Plane, world)
-	if n != 6 || len(entries) != 4 || entries[image.Pt(0, 4)].name != "West" || entries[image.Pt(3, 4)].name != "Ruins" ||
+	if n != 6 || len(entries) != 4 || entries[image.Pt(0, 4)].mark != atlasTown || entries[image.Pt(0, 4)].name != "West" || entries[image.Pt(3, 4)].name != "Ruins" ||
 		entries[image.Pt(4, 4)].mark != atlasTower || entries[image.Pt(5, 4)].name != "Nature Node" {
 		t.Fatalf("explored towns and sites %v", entries)
 	}
@@ -102,8 +103,14 @@ func TestAtlasExploration(t *testing.T) {
 		world.Fog[x][4] = data.FogTypeVisible
 	}
 	entries, _ = g.atlasEntries(m.Plane, world)
-	if len(entries) != 5 || entries[image.Pt(0, 4)].mark != atlasTown || entries[image.Pt(1, 4)].mark != atlasArmy || entries[image.Pt(2, 4)].mark != atlasGround {
+	if len(entries) != 5 || entries[image.Pt(0, 4)].mark != atlasFortress || entries[image.Pt(1, 4)].mark != atlasArmy || entries[image.Pt(2, 4)].mark != atlasGround {
 		t.Fatalf("visible armies, garrisons and invisible units %v", entries)
+	}
+	town.Buildings.Remove(building.BuildingFortress)
+	town.Population = 25000
+	entries, _ = g.atlasEntries(m.Plane, world)
+	if entries[image.Pt(0, 4)].mark != atlasTown {
+		t.Fatal("a population capital alone does not mark a fortress")
 	}
 }
 

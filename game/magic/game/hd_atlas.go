@@ -20,6 +20,7 @@ const (
 	atlasTower
 	atlasArmy
 	atlasTown
+	atlasFortress
 )
 
 // Collect the marks once per plane when the player opens the map. A
@@ -79,7 +80,13 @@ func (game *Game) atlasEntries(plane data.Plane, world *Overworld) (map[image.Po
 	}
 	for _, c := range game.Model.AllCities() {
 		if c.Plane == plane && world.knowsCity(c) {
-			entries[image.Pt(c.X, c.Y)] = atlasEntry{atlasTown, c.GetBanner(), c.Name}
+			// Size alone never identifies the seat of a wizard. A rival
+			// can change fortresses after our scouts leave the tile.
+			mark := atlasTown
+			if world.Fog.GetFog(c.X, c.Y) == data.FogTypeVisible && c.HasFortress() {
+				mark = atlasFortress
+			}
+			entries[image.Pt(c.X, c.Y)] = atlasEntry{mark, c.GetBanner(), c.Name}
 		}
 	}
 	return entries, explored
@@ -91,6 +98,20 @@ func atlasGlyph(dst *ebiten.Image, r image.Rectangle, mark atlasMark, banner col
 	x, y := float32(p.X), float32(p.Y)
 	radius := float32(d) * .35
 	switch mark {
+	case atlasFortress:
+		// Three gold battlements above a larger banner. Stay inside
+		// the cell even on the first and last rows.
+		w := d / 2
+		top := p.Y - w
+		box := image.Rect(p.X-w, top+d/6, p.X+w, p.Y+w)
+		fill(dst, box, ink)
+		fill(dst, box.Inset(2), gold)
+		fill(dst, box.Inset(4), banner)
+		for _, x := range []int{box.Min.X, p.X - d/8, box.Max.X - d/4} {
+			r := image.Rect(x, top, x+d/4, box.Min.Y+3)
+			fill(dst, r, ink)
+			fill(dst, r.Inset(1).Add(image.Pt(0, 1)), gold)
+		}
 	case atlasTown:
 		edge := d * 2 / 5
 		box := image.Rect(p.X-edge, p.Y-edge, p.X+edge, p.Y+edge)
@@ -119,9 +140,13 @@ func atlasLegend(dst *ebiten.Image) {
 	for i, item := range []struct {
 		mark atlasMark
 		name string
-	}{{atlasTown, "City"}, {atlasArmy, "Army"}, {atlasSite, "Site"}, {atlasTower, "Tower"}} {
-		x, y := 245+i%2*32, 100+i/2*10
-		atlasGlyph(dst, scale.ScaleRect(image.Rect(x, y+2, x+5, y+7)), item.mark, gold)
-		skin.Text(dst, item.name, image.Rect(x+7, y, x+31, y+9), 6.8, skin.Cream, 1)
+	}{{atlasTown, "City"}, {atlasArmy, "Army"}, {atlasSite, "Site"}, {atlasTower, "Tower"}, {atlasFortress, "Fortress"}} {
+		x, y := 245+i%2*32, 99+i/2*9
+		tone, width := color.Color(gold), 31
+		if item.mark == atlasFortress {
+			tone, width = chartColor(data.BannerBlue), 63
+		}
+		atlasGlyph(dst, scale.ScaleRect(image.Rect(x, y+2, x+5, y+7)), item.mark, tone)
+		skin.Text(dst, item.name, image.Rect(x+7, y, x+width, y+9), 6.8, skin.Cream, 1)
 	}
 }

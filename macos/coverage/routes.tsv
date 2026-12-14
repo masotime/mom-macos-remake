@@ -103,7 +103,7 @@ game/magic/cityview/hd_resources.go	resourceReport	2	HD art 1 / composition 1	9b
 game/magic/cityview/hd_resources.go	resourceSymbol	4	HD art 4	3664283a282ca8de2dead7e7
 game/magic/cityview/hd_scout.go	DrawOutpost	13	HD art 12 / composition 1	96cdde8d7fb9afca5ff06fb6
 game/magic/cityview/hd_scout.go	DrawOutpostGuard	1	composition 1	f357dc6c84718a5b398f1e1d
-game/magic/cityview/hd_scout.go	drawScoutTown	17	HD art 17	63235e5b1a7dde56f9b6305f
+game/magic/cityview/hd_scout.go	drawScoutTown	17	HD art 17	315caf8ac33163dededeee31
 game/magic/cityview/hd_sky.go	drawDaybreak	3	composition 3	88f6418fee14b6f8a72946b4
 game/magic/cityview/hd_sky.go	init	1	native 1	9a832d94a5878d966a9a44f5
 game/magic/cityview/hd_unrest.go	CityScreen.unrestButton	15	HD art 15	c095e5e5d65456841b4a4d55
@@ -328,7 +328,7 @@ game/magic/game/game.go	Overworld.DrawMinimap	1	upstream 1	5fb540c3cd3f008099ba0
 game/magic/game/game.go	Overworld.DrawOverworld	19	HD art 3 / composition 3 / guarded 11 / native 2	df2d02f196558a6fed7be3f1
 game/magic/game/hd_advisors.go	Game.decorateAdvisors	1	HD art 1	8a894addc19201f1e2e302fc
 game/magic/game/hd_advisors.go	Game.hdAdvisor	7	HD art 5 / canvas 1 / native 1	ca50d636608edc42e3acdb3b
-game/magic/game/hd_advisors.go	Game.hdAtlas	17	HD art 15 / canvas 1 / composition 1	302b5818cb40d5b9ee738345
+game/magic/game/hd_advisors.go	Game.hdAtlas	17	HD art 15 / canvas 1 / composition 1	f14f3fb1c2c614d9e2f2e773
 game/magic/game/hd_advisors.go	decorateRates	1	HD art 1	4721c24d75e6febb44d9f885
 game/magic/game/hd_advisors.go	historyPlot	9	HD art 7 / vector 2	4e619ccc0ed83d7f44928ce5
 game/magic/game/hd_advisors.go	powerBars	7	HD art 7	602574c69fdd30b53955b733
@@ -344,7 +344,7 @@ game/magic/game/hd_art.go	label	2	metrics/vector 2	8ef87fa7636e7bed095a59d7
 game/magic/game/hd_art.go	mapBadge	3	HD art 2 / composition 1	e7ebed83217185cc399a4283
 game/magic/game/hd_art.go	paint	1	native 1	16f1d472481be0ce1d819288
 game/magic/game/hd_atlas.go	atlasGlyph	4	vector 4	31f94ae784227524314a37e0
-game/magic/game/hd_atlas.go	atlasLegend	1	HD art 1	7364712724b34fe57f012018
+game/magic/game/hd_atlas.go	atlasLegend	1	HD art 1	db8cf1ca79767de440e15c8c
 game/magic/game/hd_discovery.go	Game.discovery	9	HD art 9	bcb21bf0b156775453e5d562
 game/magic/game/hd_discovery.go	drawAugury	7	HD art 7	03dd7a245433ef8103a5d0b5
 game/magic/game/hd_events.go	Game.drawActiveEvent	2	HD art 2	252c64ea124246e3f9436347

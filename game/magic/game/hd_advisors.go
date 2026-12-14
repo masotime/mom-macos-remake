@@ -263,8 +263,12 @@ func (game *Game) hdAtlas(yield coroutine.YieldFunc) {
 					name = e.name
 				}
 			}
-			skin.Center(dst, name, image.Rect(244, 120, 309, 132), 8.7, skin.Gold, 1)
-			skin.Center(dst, fmt.Sprintf("%d, %d", pt.X, pt.Y), image.Rect(245, 132, 308, 142), 7.2, skin.Quiet, 1)
+			location := fmt.Sprintf("%d, %d", pt.X, pt.Y)
+			if entries[pt].mark == atlasFortress {
+				location = "Fortress · " + location
+			}
+			skin.Center(dst, name, image.Rect(244, 125, 309, 135), 8.2, skin.Gold, 1)
+			skin.Center(dst, location, image.Rect(245, 135, 308, 143), 6.8, skin.Quiet, 1)
 		}
 		uilib.DrawHDButton(dst, atlasSwitch, plane.Opposite().String(), false, 1)
 		uilib.DrawHDButton(dst, atlasClose, "Close", false, 1)

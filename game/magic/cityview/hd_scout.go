@@ -91,13 +91,26 @@ func scoutPopulation(c *citylib.City, visible bool) string {
 	return fmt.Sprintf("Population  %d", c.Citizens()*1000)
 }
 
+func scoutTitle(c *citylib.City, visible bool) string {
+	title := c.String()
+	if visible && !c.Outpost {
+		if c.HasFortress() {
+			title += "  ·  Fortress"
+		}
+		if c.HasSummoningCircle() {
+			title += "  ·  Summoning Circle"
+		}
+	}
+	return title
+}
+
 // Rival towns use a separate, read-only layout. Leave the garrison and
 // enchantment hit areas in their model positions, including during faders.
 func drawScoutTown(dst *ebiten.Image, city *citylib.City, box image.Rectangle, unit, ruler string, visible, guarded bool, a float32) {
 	uilib.DrawHDPanel(dst, box, a)
 	at := func(l, t, r, b int) image.Rectangle { return image.Rect(l, t, r, b).Add(box.Min) }
 	w := box.Dx() - 6
-	skin.Center(dst, city.String(), at(9, 2, w-4, 17), 11, skin.Gold, a)
+	skin.Center(dst, scoutTitle(city, visible), at(9, 2, w-4, 17), 11, skin.Gold, a)
 	skin.Text(dst, fmt.Sprintf("%v", city.Race), at(7, 16, 54, 26), 7.3, skin.Cream, a)
 	skin.Center(dst, ruler, at(55, 16, 139, 26), 6.7, skin.Gold, a)
 	skin.Text(dst, scoutPopulation(city, visible), at(141, 16, w, 26), 6.4, skin.Quiet, a)
