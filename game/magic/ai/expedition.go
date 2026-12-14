@@ -210,13 +210,8 @@ func (e *expedition) rendezvous(drafts []force) (image.Point, bool) {
 func (e *expedition) deploy(n *crossingPlan) {
 	var drafts []force
 	total := 0
-	home := e.p.FindFortressCity()
 	for _, a := range e.forces {
 		if !a.garrison {
-			if home != nil && home.Plane == e.z && e.m.HasOpenTower(a.s.X(), a.s.Y()) && !e.w.HasEnchantment(data.EnchantmentPlanarSeal) && !e.blocked[square(at(a.s), e.z.Opposite())] {
-				e.order(a.s, a.party, EnterTower, at(a.s), nil, "Cross tower")
-				continue
-			}
 			if len(a.party) >= 2 && e.attack(a.s, a.party, e.targets) {
 				continue
 			}

@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
@@ -180,5 +182,107 @@ func TestAttackTowerFromFarPlane(t *testing.T) {
 		}
 		h.UpdateUnitLocation(h.FindStack(3, 4, data.PlaneArcanus).Units()[0], 5, 4, data.PlaneArcanus)
 		attack.guards = 0
+	}
+}
+
+func TestRivalPortalOrder(t *testing.T) {
+	g, h, p, _ := turnWorld()
+	m := g.Model
+	towerAt(m, 3)
+	c := p.GetCities()[0]
+	c.AddBuilding(building.BuildingFortress)
+	c.AddEnchantment(data.CityEnchantmentAstralGate, p.GetBanner())
+	v := armyMember(p, units.OrcSpearmen, 0)
+	u := armyMember(p, units.OrcSettlers, 3)
+	speed := u.GetMovesLeft(true)
+	for range 8 {
+		armyMember(p, units.OrcSwordsmen, 3)
+	}
+	z := data.PlaneArcanus
+	h.AddEnchantment(data.EnchantmentPlanarSeal)
+	g.shiftRivalArmies(p)
+	if v.GetPlane() != z || u.GetPlane() != z {
+		t.Fatal("seal ignored")
+	}
+	h.RemoveEnchantment(data.EnchantmentPlanarSeal)
+	g.shiftRivalArmies(p)
+	if v.GetPlane() == z || u.GetPlane() != z {
+		t.Fatal("expected gate and nine-unit limit")
+	}
+	s := p.FindStackByUnit(u)
+	p.UpdateUnitLocation(s.Units()[1], 3, 4, z.Opposite())
+	p.SplitStack(s, []units.StackUnit{u})
+	g.shiftRivalArmies(p)
+	if u.GetPlane() == z || p.FindStackByUnit(u).Size() != 9 || !u.GetMovesLeft(true).Equals(speed) || !p.IsVisible(3, 4, z.Opposite()) {
+		t.Fatal("specialist or merge lost")
+	}
+	g.shiftRivalArmies(p)
+	if u.GetPlane() == z || v.GetPlane() == z {
+		t.Fatal("shifted back home")
+	}
+}
+
+func TestRivalGateLanding(t *testing.T) {
+	g, h, p, _ := turnWorld()
+	c := p.GetCities()[0]
+	c.AddBuilding(building.BuildingFortress)
+	c.AddEnchantment(data.CityEnchantmentAstralGate, p.GetBanner())
+	v := armyMember(p, units.OrcSpearmen, 0)
+	z := data.PlaneMyrror
+	w := g.Model.MyrrorMap
+	other := armyMember(h, units.OrcSpearmen, 4)
+	h.UpdateUnitLocation(other, 0, 4, z)
+	g.shiftRivalArmies(p)
+	if v.GetPlane() == z || other.GetPlane() != z {
+		t.Fatal("invaded or relocated foreign defenders")
+	}
+	h.UpdateUnitLocation(other, 4, 4, z)
+	w.Map.Terrain[0][4] = 0
+	g.shiftRivalArmies(p)
+	if v.GetPlane() == z {
+		t.Fatal("shifted onto water")
+	}
+	v.AddEnchantment(data.UnitEnchantmentWaterWalking)
+	v.SetBusy(units.BusyStatusStasis)
+	g.shiftRivalArmies(p)
+	if v.GetPlane() == z {
+		t.Fatal("escaped Stasis")
+	}
+	v.SetBusy(units.BusyStatusNone)
+	g.shiftRivalArmies(p)
+	if v.GetPlane() != z {
+		t.Fatal("water walking did not permit landing")
+	}
+}
+
+func TestRivalReusesEmptyTower(t *testing.T) {
+	g, h, p, n := turnWorld()
+	m := g.Model
+	towerAt(m, 3)
+	p.GetCities()[0].AddBuilding(building.BuildingFortress)
+	p.LiftFogAll(data.PlaneArcanus)
+	army := armyMember(p, units.OrcSwordsmen, 3)
+	m.visitTower(p, p.FindStackByUnit(army))
+	p.UpdateUnitLocation(army, 2, 4, data.PlaneArcanus)
+	armyMember(p, units.OrcSwordsmen, 2)
+	plan := ai.MakeEnemy2AI()
+	p.AIBehavior = plan
+	attacks := func() bool {
+		o := orderFor(t, plan.Update(p, m), army)
+		return o != nil && o.Target == image.Pt(3, 4) && o.Action == ai.March
+	}
+	if attacks() {
+		t.Fatal("no city target through the tower")
+	}
+	town := city.MakeCity("Outpost", 7, 4, data.RaceOrc, m.BuildingInfo, m.MyrrorMap, m, n)
+	town.Plane = data.PlaneMyrror
+	town.Population = 3000
+	n.AddCity(town)
+	if !attacks() {
+		t.Fatal("no return to an unstaffed passage with a neutral town beyond it")
+	}
+	h.AddEnchantment(data.EnchantmentPlanarSeal)
+	if attacks() {
+		t.Fatal("marched to a sealed passage")
 	}
 }

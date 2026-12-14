@@ -98,8 +98,7 @@ func (f *fieldPlan) settle(s *player.UnitStack, u units.StackUnit) {
 				continue
 			}
 			if here == pt {
-				f.order(s, party, EnterTower, pt, nil, "Cross tower")
-				return
+				continue
 			}
 			if f.send(s, party, pt, "Reach tower") {
 				return

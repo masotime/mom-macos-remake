@@ -218,6 +218,9 @@ func (g *Game) prepareRivals() {
 			for _, u := range ai.ReviewForces(p, m, m.Settings.Magic) {
 				m.spellCasualty(p, u)
 			}
+			if !m.GetAggressiveAI() {
+				g.shiftRivalArmies(p)
+			}
 		}
 	}
 }

@@ -131,6 +131,10 @@ func (f *fieldPlan) targets() []fieldTarget {
 			continue
 		}
 		sites := append(m.GetEncounterLocations(), m.GetMagicNodeLocations()...)
+		fromHome := home != nil && home.Plane == z && !f.w.HasEnchantment(data.EnchantmentPlanarSeal)
+		if fromHome {
+			sites = append(sites, m.GetOpenTowerLocations()...)
+		}
 		slices.SortFunc(sites, func(a, b image.Point) int { return cmp.Or(cmp.Compare(a.Y, b.Y), cmp.Compare(a.X, b.X)) })
 		for _, pt := range slices.Compact(sites) {
 			if !f.p.IsExplored(pt.X, pt.Y, z) {
@@ -140,8 +144,18 @@ func (f *fieldPlan) targets() []fieldTarget {
 			if e := m.GetEncounter(pt.X, pt.Y); e != nil {
 				defense += defenderRating(e)
 				value = 50
-				if e.Type == maplib.EncounterTypePlaneTower && home != nil && home.Plane == z && !f.w.HasEnchantment(data.EnchantmentPlanarSeal) {
+				if e.Type == maplib.EncounterTypePlaneTower && fromHome && f.towerDestination(pt, z.Opposite(), enemies) {
 					value = 150
+				}
+			} else if tower := m.OpenTower(pt.X, pt.Y); tower != nil && fromHome && f.towerDestination(pt, z.Opposite(), enemies) {
+				if f.p.ControlsTower(m, pt.X, pt.Y) {
+					value = 1
+				} else if tower.Owner != nil {
+					for _, v := range enemies {
+						if v.GetBanner() == *tower.Owner && MayMarch(f.p, v, true) {
+							value = 10
+						}
+					}
 				}
 			}
 			if n := m.GetMagicNode(pt.X, pt.Y); n != nil {
@@ -158,6 +172,48 @@ func (f *fieldPlan) targets() []fieldTarget {
 		}
 	}
 	return out
+}
+
+// AI_Tower_Target_Worthwhile looks for enemy cities on the far
+// continent or room to reinforce a substantial friendly island.
+func (f *fieldPlan) towerDestination(pt image.Point, dst data.Plane, enemies []*player.Player) bool {
+	land := f.land.at(pt.X, pt.Y, dst)
+	if land == nil {
+		return false
+	}
+	own, ally, rival := false, false, false
+	for _, c := range f.p.Cities {
+		if f.land.at(c.X, c.Y, c.Plane) == land {
+			own = true
+			break
+		}
+	}
+	for _, v := range enemies {
+		for _, c := range v.Cities {
+			if f.land.at(c.X, c.Y, c.Plane) != land {
+				continue
+			}
+			if r := f.p.PlayerRelations[v]; r != nil && r.Treaty == data.TreatyAlliance {
+				ally = true
+			}
+			rival = rival || MayMarch(f.p, v, false)
+		}
+	}
+	if rival && (own || !ally) {
+		return true
+	}
+	if own || ally {
+		size := 0
+		for _, l := range f.land {
+			if l == land {
+				size++
+			}
+			if size > 10 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (f *fieldPlan) attack(s *player.UnitStack, party []units.StackUnit, choices []fieldTarget) bool {

@@ -24,7 +24,6 @@ const (
 	ClaimNode
 	Cleanse
 	LayRoad
-	EnterTower
 	Disembark
 )
 

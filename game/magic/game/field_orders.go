@@ -106,10 +106,6 @@ func (g *Game) applyFieldOrder(p *player.Player, o *ai.FieldOrder) {
 				return
 			}
 		}
-	case ai.EnterTower:
-		if !m.HasOpenTower(x, y) {
-			return
-		}
 	default:
 		return
 	}
@@ -145,7 +141,5 @@ func (g *Game) applyFieldOrder(p *player.Player, o *ai.FieldOrder) {
 			party.SetBuildRoadPath(path)
 			g.MaybeBuildRoads(party, p)
 		}
-	case ai.EnterTower:
-		_ = g.PlaneShift(party, p)
 	}
 }
