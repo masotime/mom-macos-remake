@@ -1,0 +1,146 @@
+package combat
+
+import (
+	"math/rand/v2"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+)
+
+func initialSkill(p ArmyPlayer) int {
+	// Standalone arena players have no overland banishment state.
+	if caster, ok := p.(interface{ ComputeCombatCastingSkill() int }); ok {
+		return caster.ComputeCombatCastingSkill()
+	}
+	return p.ComputeCastingSkill()
+}
+
+func (army *Army) availableSkill() int {
+	if army.Range.Numerator <= 0 {
+		return 0
+	}
+	return max(0, min(army.ManaPool, army.Player.GetMana()*army.Range.Denominator/army.Range.Numerator))
+}
+
+// Pick strength before applying discounts. The classic AI spends full strength
+// on bolts and uses a random number of five-point increments on three spells.
+func (army *Army) infuseSpell(spell spellbook.Spell, roll func(int) int) spellbook.Spell {
+	base := spell.BaseCost(false)
+	if !spell.IsVariableCost() || base <= 0 {
+		return spell
+	}
+	limit := army.availableSkill()
+	extra := min(4*base, max(0, limit-base))
+	switch spell.Name {
+	case "Life Drain", "Banish", "Counter Magic":
+		extra = 5 * roll(extra/5+1)
+	}
+	spell.OverrideCost = base + extra
+	return spell
+}
+
+type counterResult int
+
+const (
+	unopposed counterResult = iota
+	counteredByArmy
+	counteredByNode
+)
+
+func (model *CombatModel) payWizard(army *Army, spell spellbook.Spell, result counterResult) {
+	cost := army.Player.ComputeEffectiveSpellCost(spell, false)
+	if result == counteredByNode && spell.IsVariableCost() {
+		// The node failure branch uses the infused total before discounts.
+		cost = spell.Cost(false)
+	}
+	mana := int(float64(cost) * army.Range.ToFloat())
+	army.ManaPool = max(0, army.ManaPool-cost)
+	army.Player.UseMana(mana)
+	army.Casted = true
+	model.RemoteUseMana(army, cost, mana)
+}
+
+func (model *CombatModel) weakenCounter(army *Army) {
+	if army.CounterMagic <= 0 {
+		return
+	}
+	army.CounterMagic = max(0, army.CounterMagic-5)
+	model.RemoteCounterMagic(army, army.CounterMagic)
+	if army.CounterMagic == 0 {
+		army.RemoveEnchantment(data.CombatEnchantmentCounterMagic)
+		model.RemoteRemoveEnchantmentArmy(army, data.CombatEnchantmentCounterMagic)
+	}
+}
+
+// DOS 1.31 reuses the counter slot variable for the wizard's range multiplier
+// after a successful counter. Model just the valid slots of that 30-byte array.
+func (model *CombatModel) weakenAtRange(army *Army) {
+	var target *Army
+	var enchantment data.CombatEnchantment
+	switch int(army.Range.ToFloat() * 10) {
+	case 5:
+		target, enchantment = model.DefendingArmy, data.CombatEnchantmentWarpReality
+	case 10:
+		target, enchantment = model.AttackingArmy, data.CombatEnchantmentMetalFires
+	case 15:
+		target, enchantment = model.DefendingArmy, data.CombatEnchantmentHighPrayer
+	case 20:
+		model.weakenCounter(model.AttackingArmy)
+		return
+	case 25:
+		target, enchantment = model.DefendingArmy, data.CombatEnchantmentEntangle
+	default:
+		return
+	}
+	if target.HasEnchantment(enchantment) {
+		target.RemoveEnchantment(enchantment)
+		model.RemoteRemoveEnchantmentArmy(target, enchantment)
+	}
+}
+
+func (model *CombatModel) counterSpell(spell spellbook.Spell, army *Army, unit *ArmyUnit, roll func(int) int) counterResult {
+	if unit != nil && spell.Name == "Web" && unit.SpellCharges[spell] > 0 && unit.Unit.HasAbility(data.AbilityWebSpell) {
+		return unopposed
+	}
+	wizard := army.Player.GetWizard()
+	cost := spell.Cost(false)
+	if unit == nil && !spell.IsVariableCost() {
+		cost = army.Player.ComputeEffectiveSpellCost(spell, false)
+	}
+	succeeds := func(strength int) bool {
+		return roll(250) < spellbook.ComputeDispelChance(strength, cost, spell.Magic, wizard)
+	}
+	opponent := model.GetOppositeArmyForPlayer(army.Player)
+	if opponent.CounterMagic > 0 {
+		blocked := succeeds(opponent.CounterMagic)
+		if blocked && unit == nil {
+			model.weakenAtRange(army)
+		} else {
+			model.weakenCounter(opponent)
+		}
+		if blocked {
+			return counteredByArmy
+		}
+	}
+	if node := model.Zone.GetMagic(); node != data.MagicNone && node != spell.Magic &&
+		!wizard.RetortEnabled(data.RetortNodeMastery) && succeeds(50) {
+		return counteredByNode
+	}
+	return unopposed
+}
+
+// CheckDispel is the wizard-only check used by standalone combat clients.
+func (model *CombatModel) CheckDispel(spell spellbook.Spell, caster ArmyPlayer) bool {
+	return model.counterSpell(spell, model.GetArmyForPlayer(caster), nil, rand.N[int]) != unopposed
+}
+
+func combatDispelStrength(spell spellbook.Spell, army *Army, unit *ArmyUnit) int {
+	strength := spell.Cost(false)
+	if spell.Name == "Disenchant True" || spell.Name == "Dispel Magic True" {
+		strength *= 3
+	}
+	if unit == nil && army.Player.GetWizard().RetortEnabled(data.RetortRunemaster) {
+		strength *= 2
+	}
+	return strength
+}

@@ -1522,18 +1522,12 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
             }
 
             // the lower of the mana pool (casting skill) or the wizard's mana divided by the range
-            minimumMana := min(army.ManaPool, int(float64(army.Player.GetMana()) / army.Range.ToFloat()))
+            minimumMana := army.availableSkill()
 
             spellUI := spellbook.MakeSpellBookCastUI(ui, combat.Cache, player.GetKnownSpells().CombatSpells(defendingCity), make(map[spellbook.Spell]int), minimumMana, spellbook.Spell{}, 0, false, player, &spellPage, func (spell spellbook.Spell, picked bool){
                 if picked {
                     // player mana and skill should go down accordingly
                     combat.Model.InvokeSpell(combat, army, nil, spell, func(success bool){
-                        spellCost := player.ComputeEffectiveSpellCost(spell, false)
-                        army.Casted = true
-                        army.ManaPool -= spellCost
-                        mana := int(float64(spellCost) * army.Range.ToFloat())
-                        player.UseMana(mana)
-                        combat.Model.RemoteUseMana(army, spellCost, mana)
                         if success {
                             combat.Model.AddLogEvent(fmt.Sprintf("%v casts %v", player.GetWizard().Name, spell.Name))
                             combat.PlaySound(spell)

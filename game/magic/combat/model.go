@@ -2112,9 +2112,12 @@ func (army *Army) HasEnchantment(enchantment data.CombatEnchantment) bool {
     })
 }
 
-func (army *Army) RemoveEnchantment(enchamtent data.CombatEnchantment) {
+func (army *Army) RemoveEnchantment(enchantment data.CombatEnchantment) {
+    if enchantment == data.CombatEnchantmentCounterMagic {
+        army.CounterMagic = 0
+    }
     army.Enchantments = slices.DeleteFunc(army.Enchantments, func(check data.CombatEnchantment) bool {
-        return check == enchamtent
+        return check == enchantment
     })
 }
 
@@ -2522,7 +2525,7 @@ func computeRangeToFortress(plane data.Plane, x int, y int, player ArmyPlayer) f
         return fraction.FromInt(3).Min(minRange)
     }
 
-    distance := fortressCity.TileDistance(x, y)
+    distance := max(fortressCity.TileDistance(x, fortressCity.Y), fortressCity.Y - y, y - fortressCity.Y)
     switch {
         case distance == 0: return fraction.Make(1, 2)
         case distance <= 5: return fraction.FromInt(1)
@@ -2563,8 +2566,8 @@ func (model *CombatModel) setTileUnit(x int, y int, unit *ArmyUnit) {
 
 func (model *CombatModel) Initialize(allSpells spellbook.Spells, overworldX int, overworldY int) {
     model.AllSpells = allSpells
-    model.AttackingArmy.ManaPool = min(model.AttackingArmy.Player.GetMana(), model.AttackingArmy.Player.ComputeCastingSkill())
-    model.DefendingArmy.ManaPool = min(model.DefendingArmy.Player.GetMana(), model.DefendingArmy.Player.ComputeCastingSkill())
+    model.AttackingArmy.ManaPool = initialSkill(model.AttackingArmy.Player)
+    model.DefendingArmy.ManaPool = initialSkill(model.DefendingArmy.Player)
 
     model.AttackingArmy.Id = 0
     model.DefendingArmy.Id = 1
@@ -4753,38 +4756,6 @@ func (model *CombatModel) InsideMagicNode() bool {
     return model.Zone.GetMagic() != data.MagicNone
 }
 
-// returns true if the spell should be dispelled (due to counter magic, magic nodes, etc)
-func (model *CombatModel) CheckDispel(spell spellbook.Spell, caster ArmyPlayer) bool {
-    // FIXME: what should come first, counter magic or node dispel?
-    if model.InsideMagicNode() && !caster.GetWizard().RetortEnabled(data.RetortNodeMastery) {
-        nodeMagic := model.Zone.GetMagic()
-        if spell.Magic != nodeMagic {
-            chance := spellbook.ComputeDispelChance(50, spell.Cost(false), spell.Magic, caster.GetWizard())
-            if spellbook.RollDispelChance(chance) {
-                return true
-            }
-        }
-    }
-
-    opposite := model.GetOppositeArmyForPlayer(caster)
-    if opposite.CounterMagic > 0 {
-        // FIXME: should runemaster add to the counter magic dispel strength?
-        chance := spellbook.ComputeDispelChance(opposite.CounterMagic, spell.Cost(false), spell.Magic, caster.GetWizard())
-        opposite.CounterMagic = max(0, opposite.CounterMagic - 5)
-
-        model.RemoteCounterMagic(opposite, opposite.CounterMagic)
-
-        if opposite.CounterMagic == 0 {
-            opposite.RemoveEnchantment(data.CombatEnchantmentCounterMagic)
-            model.RemoteRemoveEnchantmentArmy(opposite, data.CombatEnchantmentCounterMagic)
-        }
-
-        return spellbook.RollDispelChance(chance)
-    }
-
-    return false
-}
-
 func (model *CombatModel) SwitchTeams(target *ArmyUnit) {
     newArmy := model.GetOtherArmy(target)
     oldArmy := model.GetArmy(target)
@@ -5072,22 +5043,8 @@ func (model *CombatModel) doUnitTargetSpell(spellSystem SpellSystem, target *Arm
             model.AddProjectile(spellSystem.CreateWebProjectile(target))
         case "Banish":
             model.AddProjectile(spellSystem.CreateBanishProjectile(target, spell.SpentAdditionalCost(false) / 15 + getSpellSave(unitCaster)))
-        case "Dispel Magic True":
-            disenchantStrength := spell.Cost(false) * 3
-
-            if army.Player.GetWizard().RetortEnabled(data.RetortRunemaster) {
-                disenchantStrength *= 2
-            }
-
-            model.AddProjectile(spellSystem.CreateDispelMagicProjectile(target, army.Player, disenchantStrength))
-        case "Dispel Magic":
-            disenchantStrength := spell.Cost(false)
-
-            if army.Player.GetWizard().RetortEnabled(data.RetortRunemaster) {
-                disenchantStrength *= 2
-            }
-
-            model.AddProjectile(spellSystem.CreateDispelMagicProjectile(target, army.Player, disenchantStrength))
+        case "Dispel Magic True", "Dispel Magic":
+            model.AddProjectile(spellSystem.CreateDispelMagicProjectile(target, army.Player, combatDispelStrength(spell, army, unitCaster)))
         case "Disintegrate":
             model.AddProjectile(spellSystem.CreateDisintegrateProjectile(target, getSpellSave(unitCaster)))
         case "Warp Wood":
@@ -5222,10 +5179,18 @@ func (model *CombatModel) doAnimateDeadUnit(army *Army, killedUnit *ArmyUnit, x 
     model.setTileUnit(x, y, killedUnit)
 }
 
-// playerCasted is true if the player cast the spell, or false if a unit cast the spell
+// Only a completed cast or a counter consumes resources. Cancelling target selection is free.
 func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitCaster *ArmyUnit, spell spellbook.Spell, castedCallback func(bool)){
 
-    if model.CheckDispel(spell, army.Player) {
+    result := model.counterSpell(spell, army, unitCaster, rand.N[int])
+    if unitCaster == nil {
+        done := castedCallback
+        castedCallback = func(success bool) {
+            model.payWizard(army, spell, result)
+            done(success)
+        }
+    }
+    if result != unopposed {
         if !army.IsAI() {
             model.Events <- &CombatEventMessage{
                 Message: fmt.Sprintf("%v fizzled", spell.Name),
@@ -5465,18 +5430,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
 
             model.RemoteGlobalSpell(army, spell.Magic, spell.Name)
 
-            disenchantStrength := spell.Cost(false)
-            if spell.Name == "Disenchant True" {
-                // strength is 3x mana spent
-                disenchantStrength = spell.Cost(false) * 3
-            }
-
-            if army.Player.GetWizard().RetortEnabled(data.RetortRunemaster) {
-                disenchantStrength *= 2
-            }
-
-            model.DoDisenchantArea(model.AllSpells, army.Player, disenchantStrength)
-
+            model.DoDisenchantArea(model.AllSpells, army.Player, combatDispelStrength(spell, army, unitCaster))
             castedCallback(true)
 
         case "High Prayer":
@@ -5492,11 +5446,13 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
         case "Blur":
             model.CastEnchantment(army, data.CombatEnchantmentBlur, castedCallback)
         case "Counter Magic":
-            model.CastEnchantment(army, data.CombatEnchantmentCounterMagic, castedCallback)
-            // set counter magic counter for the player to be the spell strength
-            army.CounterMagic = spell.Cost(false)
-            model.RemoteCounterMagic(army, army.CounterMagic)
-
+            model.CastEnchantment(army, data.CombatEnchantmentCounterMagic, func(success bool) {
+                if success {
+                    army.CounterMagic = spell.Cost(false)
+                    model.RemoteCounterMagic(army, army.CounterMagic)
+                }
+                castedCallback(success)
+            })
         case "Mass Invisibility":
             model.CastEnchantment(army, data.CombatEnchantmentMassInvisibility, castedCallback)
         case "Metal Fires":
@@ -6447,38 +6403,10 @@ func (model *CombatModel) doAiCast(spellSystem SpellSystem, army *Army) bool {
             continue
         }
 
-        // FIXME: if the spell allows the caster to add mana to it (e.g. fireball) then
-        // add some random amount of mana to the spell here
-
-        spellCost := army.Player.ComputeEffectiveSpellCost(spell, false)
-
-        minimumMana := min(army.ManaPool, int(float64(army.Player.GetMana()) / army.Range.ToFloat()))
-        if minimumMana >= spellCost {
-
+        if army.availableSkill() >= army.Player.ComputeEffectiveSpellCost(spell, false) {
             if model.shouldAICastSpell(army, spell) {
-
-                if spell.IsVariableCost() {
-                    extraStrength := spell.Cost(false) * 4
-                    for spellCost + extraStrength > minimumMana {
-                        extraStrength -= 1
-                    }
-
-                    if extraStrength > 0 {
-                        use := rand.N(extraStrength + 1)
-                        spellCost += use
-                        spell.OverrideCost = use
-                    }
-                }
-
-                // try to cast this spell
+                spell = army.infuseSpell(spell, rand.N[int])
                 model.InvokeSpell(spellSystem, army, nil, spell, func(success bool){
-                    mana := int(float64(spellCost) * army.Range.ToFloat())
-                    army.ManaPool -= spellCost
-                    army.Player.UseMana(mana)
-                    army.Casted = true
-
-                    model.RemoteUseMana(army, spellCost, mana)
-
                     casted = true
 
                     if success {
@@ -7569,7 +7497,7 @@ func (model *CombatModel) RemoteUseMana(army *Army, skill int, mana int) error {
         event := RemoteUseManaEvent{
             Type: RemoteUseManaType,
             ArmyId: army.Id,
-            Skill: mana,
+            Skill: skill,
             Mana: mana,
         }
 
@@ -8448,7 +8376,7 @@ func (model *CombatModel) CreateDispelMagicProjectileEffect(caster ArmyPlayer, d
         unitArmy := model.GetArmy(unit)
 
         if playerArmy == unitArmy {
-            model.DoDisenchantUnitCurses(model.AllSpells, unit, unitArmy.Player, dispelStrength)
+            model.DoDisenchantUnitCurses(model.AllSpells, unit, model.GetOppositeArmyForPlayer(caster).Player, dispelStrength)
         } else {
             model.DoDisenchantUnit(model.AllSpells, unit, unitArmy.Player, dispelStrength)
         }

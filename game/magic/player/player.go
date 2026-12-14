@@ -1054,6 +1054,14 @@ func (player *Player) ComputeCastingSkill() int {
     return skill
 }
 
+// Combat spends nominal skill independently of the overland casting pool.
+func (player *Player) ComputeCombatCastingSkill() int {
+    if player.IsNeutral() || player.Banished || player.CastingSpell.Name == "Spell of Return" {
+        return 0
+    }
+    return player.ComputeCastingSkill()
+}
+
 // Cruel Unminding resets progress to the threshold for the reduced skill.
 // The ten free Archmage points are independent of skill investment.
 func (player *Player) ReduceCastingSkill(reduceBy int) int {

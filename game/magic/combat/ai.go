@@ -41,7 +41,7 @@ func doAI(model *CombatModel, spellSystem SpellSystem, aiActions AIUnitActionsIn
                 // try to cast this spell
                 // FIXME: what to do if the unit is confused?
                 // TODO: explain why nil is passed as the caster if the aiUnit is casting the spell
-                model.InvokeSpell(spellSystem, army, nil, spell, func(success bool){
+                model.InvokeSpell(spellSystem, army, aiUnit, spell, func(success bool){
                     model.RemoteUnitCastSpell(aiUnit, spell)
                     casted = true
 
