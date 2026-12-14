@@ -1374,7 +1374,7 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
             // it could be the cast that the spell was granted by a charge, so the spellbook doesn't have it
             if !spells.Contains(spell) { return false }
             if book, ok := caster.(BattleBook); ok {
-                return book.required(spell) <= book.AvailableSkill()
+                return book.CanAfford(spell)
             }
             return caster.ComputeEffectiveSpellCost(spell, false) <= castingSkill
 

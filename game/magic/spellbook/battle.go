@@ -38,6 +38,11 @@ func (b BattleBook) AvailableSkill() int {
 	return AvailableCombatSkill(b.Skill, b.Reserve, b.Range)
 }
 
+// CanAfford uses the same range and entry cost as the tactical spellbook.
+func (b BattleBook) CanAfford(s Spell) bool {
+	return b.required(s) <= b.AvailableSkill()
+}
+
 // Classic checks the base price with Evil Omens when entering the
 // power picker. Its actual infused price then skips the surcharge.
 func (b BattleBook) required(s Spell) int {

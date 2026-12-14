@@ -74,7 +74,7 @@ func drawHDAuto(dst *ebiten.Image) {
 
 // Keep all six original hitboxes. The single-step Auto command is available
 // via the game's existing keyboard modifier and gets its own visual state.
-func (combat *CombatScreen) drawHDCommand(dst *ebiten.Image, rect image.Rectangle, name string, pressed bool) {
+func (combat *CombatScreen) drawHDCommand(dst *ebiten.Image, rect image.Rectangle, name string, pressed, spent bool) {
 	r := scale.ScaleRect(rect)
 	lit := image.Pt(inputmanager.MousePosition()).In(r)
 	bg, border, ink := color.RGBA{19, 47, 51, 255}, hudBrass, hudIvory
@@ -90,7 +90,10 @@ func (combat *CombatScreen) drawHDCommand(dst *ebiten.Image, rect image.Rectangl
 	if pressed {
 		bg, ink = hudDark, hudGold
 	}
-	if combat.ButtonsDisabled && name != "Cancel" {
+	if spent {
+		name = "Cast used"
+	}
+	if spent || combat.ButtonsDisabled && name != "Cancel" {
 		bg, border, ink = hudDark, color.RGBA{83, 86, 69, 255}, color.RGBA{115, 129, 125, 255}
 	}
 	r = r.Inset(3)

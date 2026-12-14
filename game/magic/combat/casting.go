@@ -26,6 +26,23 @@ func (army *Army) battleBook() spellbook.BattleBook {
 	return book
 }
 
+// Wizard spells and unit charges have independent once-per-round limits.
+// Keep the wizard book browsable when there is no unit choice. A caster
+// with no affordable spell must not obstruct a unit that can still act.
+func (army *Army) spellOptions(selected *ArmyUnit, defendingCity bool) (wizard, unit bool) {
+	unit = selected != nil && selected.CanCast()
+	if army.Casted || !unit {
+		return !army.Casted, unit
+	}
+	book := army.battleBook()
+	for _, sp := range army.Player.GetKnownSpells().CombatSpells(defendingCity).Spells {
+		if book.CanAfford(sp) {
+			return true, true
+		}
+	}
+	return false, true
+}
+
 func (army *Army) availableSkill() int {
 	return spellbook.AvailableCombatSkill(army.ManaPool, army.Player.GetMana(), army.Range)
 }

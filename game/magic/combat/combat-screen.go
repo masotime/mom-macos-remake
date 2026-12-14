@@ -1478,32 +1478,36 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
         var options colorm.DrawImageOptions
         options.GeoM.Translate(float64(rect.Min.X), float64(rect.Min.Y))
         options.GeoM = scale.ScaleGeom(options.GeoM)
+        spent := func() bool {
+            if lbxIndex != 1 { return false }
+            a, u := combat.Model.GetArmyForPlayer(player), combat.Model.SelectedUnit
+            return a.Casted && (u == nil || !u.CanCast())
+        }
         return &uilib.UIElement{
             Rect: rect,
             LeftClick: func(element *uilib.UIElement){
-                if combat.ButtonsDisabled {
+                if combat.ButtonsDisabled || spent() {
                     return
                 }
 
                 index = 1
             },
             LeftClickRelease: func(element *uilib.UIElement){
-                if combat.ButtonsDisabled {
+                index = 0
+                if combat.ButtonsDisabled || spent() {
                     return
                 }
-
                 action()
-                index = 0
             },
             Draw: func(element *uilib.UIElement, screen *ebiten.Image){
                 if scale.HD {
                     labels := [3][2]string{{"Spell", "Wait"}, {"Info", "Auto"}, {"Flee", "Done"}}
-                    combat.drawHDCommand(screen, rect, labels[y][x], index != 0)
+                    combat.drawHDCommand(screen, rect, labels[y][x], index != 0, spent())
                     return
                 }
                 var extraColor colorm.ColorM
                 alterColor(&extraColor)
-                if combat.ButtonsDisabled {
+                if combat.ButtonsDisabled || spent() {
                     colorm.DrawImage(screen, buttonDisabled, extraColor, &options)
                 } else {
                     colorm.DrawImage(screen, buttons[index], extraColor, &options)
@@ -1533,11 +1537,6 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
         defendingCity := combat.Model.Zone.City != nil && army == combat.Model.DefendingArmy
 
         doPlayerSpell := func(){
-            // FIXME: this check should be done earlier so that we don't even let the player pick a spell
-            if army.Casted {
-                return
-            }
-
             book := army.battleBook()
 
             spellUI := spellbook.MakeSpellBookCastUI(ui, combat.Cache, player.GetKnownSpells().CombatSpells(defendingCity), make(map[spellbook.Spell]int), book.AvailableSkill(), spellbook.Spell{}, 0, false, book, &spellPage, func (spell spellbook.Spell, picked bool){
@@ -1554,73 +1553,57 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
             ui.AddElements(spellUI)
         }
 
-        playerOnly := true
-        if combat.Model.SelectedUnit != nil {
-            // FIXME: if player is out of mana then just select unit spell?
+        caster := combat.Model.SelectedUnit
+        wizard, unit := army.spellOptions(caster, defendingCity)
+        if !unit {
+            if wizard { doPlayerSpell() }
+            return
+        }
+        doUnitSpell := func(){
+            doCast := func(spell spellbook.Spell){
+                combat.Model.InvokeSpell(combat, army, caster, spell, func(success bool){
+                    combat.Model.RemoteUnitCastSpell(caster, spell)
 
-            if combat.Model.SelectedUnit.CanCast() {
-                playerOnly = false
-                selections := []uilib.Selection{
-                    uilib.Selection{
-                        Name: player.GetWizard().Name,
-                        Action: doPlayerSpell,
-                    },
-                    uilib.Selection{
-                        Name: combat.Model.SelectedUnit.Unit.GetName(),
-                        Action: func(){
-                            unitSpells := combat.Model.SelectedUnit.Spells
-                            caster := combat.Model.SelectedUnit
+                    if success {
+                        combat.Model.AddLogEvent(fmt.Sprintf("%v casts %v", caster.Unit.GetName(), spell.Name))
+                        combat.PlaySound(spell)
+                    } else {
+                        combat.Model.RemoteSpellFailed(spell)
+                    }
 
-                            // spell casting range for a unit is always 1
-
-                            doCast := func(spell spellbook.Spell){
-                                combat.Model.InvokeSpell(combat, combat.Model.GetArmyForPlayer(player), caster, spell, func(success bool){
-                                    combat.Model.RemoteUnitCastSpell(caster, spell)
-
-                                    if success {
-                                        combat.Model.AddLogEvent(fmt.Sprintf("%v casts %v", caster.Unit.GetName(), spell.Name))
-                                        combat.PlaySound(spell)
-                                    } else {
-                                        combat.Model.RemoteSpellFailed(spell)
-                                    }
-
-                                    combat.Model.doUnitCast(caster, spell)
-                                })
-                            }
-
-                            // A single known spell doesn't rule out an item with
-                            // another spell, or the option to boost a variable cast.
-                            if spell, ok := caster.singleCast(); ok {
-                                doCast(spell)
-                                return
-                            }
-
-                            spellUI := spellbook.MakeSpellBookCastUI(ui, combat.Cache, unitSpells.CombatSpells(defendingCity), caster.SpellCharges, int(caster.CastingSkill), spellbook.Spell{}, 0, false, &UnitCaster{}, &spellPage, func (spell spellbook.Spell, picked bool){
-                                if picked {
-                                    doCast(spell)
-                                }
-                            })
-                            ui.AddElements(spellUI)
-                        },
-                    },
-                    uilib.Selection{
-                        Name: "Cancel",
-                        Action: func(){
-                        },
-                    },
-                }
-
-                if scale.HD {
-                    selections[0].Icon = skin.Wizard(int(player.GetWizard().Base))
-                    selections[1].Icon = skin.UnitPortrait(combat.Model.SelectedUnit.Unit)
-                }
-                ui.AddElements(uilib.MakeSelectionUI(ui, combat.Cache, &combat.ImageCache, 100, 50, "Who Will Cast", selections, true))
+                    combat.Model.doUnitCast(caster, spell)
+                })
             }
+
+            // A single known spell doesn't rule out an item with
+            // another spell, or the option to boost a variable cast.
+            if spell, ok := caster.singleCast(); ok {
+                doCast(spell)
+                return
+            }
+
+            spellUI := spellbook.MakeSpellBookCastUI(ui, combat.Cache, caster.Spells.CombatSpells(defendingCity), caster.SpellCharges, int(caster.CastingSkill), spellbook.Spell{}, 0, false, &UnitCaster{}, &spellPage, func (spell spellbook.Spell, picked bool){
+                if picked {
+                    doCast(spell)
+                }
+            })
+            ui.AddElements(spellUI)
+        }
+        if !wizard {
+            doUnitSpell()
+            return
         }
 
-        if playerOnly {
-            doPlayerSpell()
+        selections := []uilib.Selection{
+            {Name: player.GetWizard().Name, Action: doPlayerSpell},
+            {Name: caster.Unit.GetName(), Action: doUnitSpell},
+            {Name: "Cancel", Action: func(){}},
         }
+        if scale.HD {
+            selections[0].Icon = skin.Wizard(int(player.GetWizard().Base))
+            selections[1].Icon = skin.UnitPortrait(caster.Unit)
+        }
+        ui.AddElements(uilib.MakeSelectionUI(ui, combat.Cache, &combat.ImageCache, 100, 50, "Who Will Cast", selections, true))
     }))
 
     // wait
@@ -2013,7 +1996,7 @@ func (combat *CombatScreen) doSelectTile(yield coroutine.YieldFunc, selecter Tea
         },
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
-                combat.drawHDCommand(screen, cancelRect, "Cancel", cancelIndex != 0)
+                combat.drawHDCommand(screen, cancelRect, "Cancel", cancelIndex != 0, false)
                 return
             }
             var options ebiten.DrawImageOptions
@@ -2129,7 +2112,7 @@ func (combat *CombatScreen) doSelectUnit(yield coroutine.YieldFunc, selecter Tea
         },
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
-                combat.drawHDCommand(screen, cancelRect, "Cancel", cancelIndex != 0)
+                combat.drawHDCommand(screen, cancelRect, "Cancel", cancelIndex != 0, false)
                 return
             }
             var options ebiten.DrawImageOptions

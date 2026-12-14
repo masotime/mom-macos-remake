@@ -149,3 +149,34 @@ func TestClassicCounterRangeSlots(t *testing.T) {
 		}
 	}
 }
+
+func TestBattleCasterAvailability(t *testing.T) {
+	p := makeTestCombatPlayer(true)
+	p.Wizard.Books = []data.WizardBook{{Magic: data.NatureMagic, Count: 10}}
+	p.Wizard.Retorts = []data.Retort{data.RetortNatureMastery}
+	p.KnownSpells.AddSpell(spellbook.Spell{Name: "Green", Magic: data.NatureMagic, Eligibility: spellbook.EligibilityCombatOnly, SpellType: 1, CastCost: 10})
+	p.KnownSpells.AddSpell(spellbook.Spell{Name: "Ward", Magic: data.ArcaneMagic, Eligibility: spellbook.EligibilityBothFriendlyCity, SpellType: 1, CastCost: 2})
+	a := &Army{Player: p, ManaPool: 6, Range: fraction.Make(3, 2)}
+	u := &ArmyUnit{SpellCharges: map[spellbook.Spell]int{{Name: "Fireball"}: 1}}
+	check := func(city, wantWizard, wantUnit bool) {
+		t.Helper()
+		if wizard, unit := a.spellOptions(u, city); wizard != wantWizard || unit != wantUnit {
+			t.Fatalf("wizard %v, unit %v, want %v/%v", wizard, unit, wantWizard, wantUnit)
+		}
+	}
+	p.Mana = 9
+	check(false, true, true) // Six after mastery and book discounts, nine at range.
+	p.Mana = 8
+	check(false, false, true)
+	check(true, true, true)
+	a.Casted = true
+	check(true, false, true)
+	u.Casted = true
+	check(true, false, false)
+	a.Casted = false
+	check(true, true, false)
+	p.Mana = 0
+	check(false, true, false) // May still review costs.
+	u.Casted = false
+	check(true, false, true)
+}
