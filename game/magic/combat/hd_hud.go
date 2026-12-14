@@ -283,6 +283,15 @@ func (combat *CombatScreen) drawHDBar(dst *ebiten.Image, player ArmyPlayer) {
 		hudLabel(dst, fieldResult(state), 1120, 1304, 52, 920, hudGold)
 		return
 	}
+	if combat.directingVortex {
+		defender, attacker := combat.Model.DefendingArmy, combat.Model.AttackingArmy
+		combat.drawHDArmy(dst, player, defender, true, player == defender.Player)
+		combat.drawHDArmy(dst, player, attacker, false, player == attacker.Player)
+		hudLabel(dst, "Direct Magic Vortex", 1120, 1212, 47, 1020, hudGold)
+		hudLabel(dst, "Choose a highlighted tile", 1120, 1276, 41, 1020, hudIvory)
+		hudLabel(dst, "The vortex and its lightning can hit either army.", 1120, 1337, 33, 1020, hudMint)
+		return
+	}
 	for _, x := range []int{548, 994, 1387, 1692} {
 		hudFill(dst, image.Rect(x, 1186, x+2, 1364), hudBrass)
 	}
@@ -332,6 +341,23 @@ func drawHDUnitInfo(dst *ebiten.Image, u *ArmyUnit) {
 	}
 	hudLabel(dst, detail, 1990, 237, 34, 395, hudMint)
 	hudHealth(dst, u, image.Rect(1792, 282, 2097, 296))
+}
+
+// Draw under the troops so a potential target remains readable.
+func (combat *CombatScreen) drawHDVortexTargets(dst *ebiten.Image, camera ebiten.GeoM) {
+	for _, v := range combat.Model.MagicVortexes {
+		if !v.Selected {
+			continue
+		}
+		for y := v.Y - 1; y <= v.Y+1; y++ {
+			for x := v.X - 1; x <= v.X+1; x++ {
+				if combat.Model.vortexStepAllowed(v, x, y) {
+					hover := combat.MouseState == CombatMoveOk && combat.MouseTileX == x && combat.MouseTileY == y
+					combat.drawHDHighlight(dst, camera, x, y, hover)
+				}
+			}
+		}
+	}
 }
 
 // Project the exact four corners used for picking. A dark keyline keeps the

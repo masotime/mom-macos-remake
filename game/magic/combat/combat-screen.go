@@ -1350,6 +1350,7 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
         Draw: func(ui *uilib.UI, screen *ebiten.Image){
             if scale.HD {
                 combat.drawHDBar(screen, player)
+                if combat.directingVortex { return }
                 if combat.canStopAuto() {
                     drawHDAuto(screen)
                     return
@@ -2163,8 +2164,6 @@ func (combat *CombatScreen) doSelectUnit(yield coroutine.YieldFunc, selecter Tea
         if mouseY >= scale.Scale(hudY) {
             combat.MouseState = CombatClickHud
         } else {
-            // FIXME: in theory dispel magic and disenchant area can target magic vortexes
-
             unit := combat.Model.GetUnit(combat.MouseTileX, combat.MouseTileY)
             if unit == nil || (selectTeam != TeamEither && unit.Team != selectTeam) || !canTargetMemo(unit){
                 combat.MouseState = CombatNotOk
@@ -2907,6 +2906,7 @@ func abs(a int) int {
 func (combat *CombatScreen) GetMagicVortexMoveTile(yield coroutine.YieldFunc, vortex *MagicVortex) (int, int) {
     vortex.Selected = true
     combat.directingVortex = true
+    combat.Model.HighlightedUnit = nil
     defer func(){
         combat.directingVortex = false
         if scale.HD { combat.MouseState = CombatClickHud }
@@ -2960,9 +2960,7 @@ func (combat *CombatScreen) UpdateMagicVortexes(yield coroutine.YieldFunc, actio
 
                 army := combat.Model.GetArmyForTeam(vortex.Team)
 
-                // FIXME: consider letting AI direct the magic vortex towards an enemy
-                // only prompt for manual movement if this army is human-controlled; AI
-                // (including watch mode, where the player's army is AI) moves randomly.
+                // The fourth step belongs only to a manual player in 1.31.
                 if !army.IsAI() {
                     x, y := combat.GetMagicVortexMoveTile(yield, vortex)
                     combat.Model.MoveMagicVortex(vortex, actions, combat, true, x, y)
@@ -4004,7 +4002,11 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
 
     if combat.Model.FinishState == CombatStateRunning {
         if scale.HD {
-            combat.drawHDHighlight(screen, useMatrix, combat.MouseTileX, combat.MouseTileY, false)
+            if combat.directingVortex {
+                combat.drawHDVortexTargets(screen, useMatrix)
+            } else {
+                combat.drawHDHighlight(screen, useMatrix, combat.MouseTileX, combat.MouseTileY, false)
+            }
         } else {
             combat.DrawHighlightedTile(screen, combat.MouseTileX, combat.MouseTileY, &useMatrix, color.NRGBA{R: 0, G: 0x67, B: 0x78, A: 255}, color.NRGBA{R: 0, G: 0xef, B: 0xff, A: 255})
         }
@@ -4376,7 +4378,6 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
 
         if vortex.Selected {
             if scale.HD {
-                // The vortex and the acting unit remain selected at the same time.
                 combat.highlightCell(screen, useMatrix, vortex.X, vortex.Y, color.NRGBA{255, 97, 116, 93})
             } else {
                 minColor := color.NRGBA{R: 32, G: 0, B: 0, A: 255}

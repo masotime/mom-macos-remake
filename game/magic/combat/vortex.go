@@ -21,7 +21,9 @@ func (m *CombatModel) resumeAfterVortex(u *ArmyUnit) {
 }
 
 func (m *CombatModel) vortexStepAllowed(v *MagicVortex, x, y int) bool {
-	return max(abs(v.X-x), abs(v.Y-y)) == 1 && m.IsInsideMap(x, y)
+	// Vortices can cross occupied tiles and walls. The central lair,
+	// tower or node is still impassable on the teleport movement map.
+	return max(abs(v.X-x), abs(v.Y-y)) == 1 && m.IsInsideMap(x, y) && !m.structureAt(x, y)
 }
 
 // Roll both coordinates independently. The random part avoids a square

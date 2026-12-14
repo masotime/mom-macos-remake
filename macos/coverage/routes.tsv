@@ -182,7 +182,7 @@ game/magic/combat/combat-screen.go	CombatScreen.DrawHighlightedTile	2	layout 1 /
 game/magic/combat/combat-screen.go	CombatScreen.DrawWall	8	composition 3 / upstream 5	4c440b9f49e0c0b3a633b6f2
 game/magic/combat/combat-screen.go	CombatScreen.MakeInfoUI	18	guarded 18	92ce75951813b50be97a2689
 game/magic/combat/combat-screen.go	CombatScreen.MakeUI	45	HD art 2 / composition 4 / guarded 37 / layout 2	d8ac0f20c18f15a753f0f450
-game/magic/combat/combat-screen.go	CombatScreen.NormalDraw	62	HD art 2 / composition 22 / guarded 32 / layout 3 / metrics/vector 1 / upstream 2	b59c638ef7841c29e44a086b
+game/magic/combat/combat-screen.go	CombatScreen.NormalDraw	63	HD art 2 / composition 23 / guarded 32 / layout 3 / metrics/vector 1 / upstream 2	797e8e25e2b91aba49d52f12
 game/magic/combat/combat-screen.go	CombatScreen.ShowCombatInfo	13	composition 1 / guarded 12	12e652669bed6f33b41b78e2
 game/magic/combat/combat-screen.go	CombatScreen.ShowExtraHighlight	3	guarded 3	704f0f21a33d7d8e5c0aa931
 game/magic/combat/combat-screen.go	CombatScreen.ShowUnitInfo	32	composition 1 / guarded 31	456498213f909763de114a23
@@ -218,10 +218,11 @@ game/magic/combat/hd_flare.go	init	1	shader 1	49c7f28e95d02a53e509292d
 game/magic/combat/hd_flare.go	radiance.flare	1	native 1	8236e3c85ddfc93788234175
 game/magic/combat/hd_flare.go	radiance.sigil	2	HD art 2	7153ff50c22b20de7fe43764
 game/magic/combat/hd_hud.go	CombatScreen.drawHDArmy	5	HD art 4 / vector 1	8c5e7e73585b72b356f5c252
-game/magic/combat/hd_hud.go	CombatScreen.drawHDBar	10	HD art 4 / composition 5 / native 1	e597b634cf69a8a31e5d8e24
+game/magic/combat/hd_hud.go	CombatScreen.drawHDBar	12	HD art 4 / composition 7 / native 1	124f3d01b1cc3212e7ba170c
 game/magic/combat/hd_hud.go	CombatScreen.drawHDOverview	15	HD art 15	8e3916498489b11dcbe724e5
 game/magic/combat/hd_hud.go	CombatScreen.drawHDSelected	3	HD art 3	4361287c7bea299f0c5660d8
 game/magic/combat/hd_hud.go	CombatScreen.drawHDTarget	2	HD art 2	6193bf0f81577de5ddc667c3
+game/magic/combat/hd_hud.go	CombatScreen.drawHDVortexTargets	1	composition 1	880c19f5f154a9e9fbdf9954
 game/magic/combat/hd_hud.go	CombatScreen.highlightCell	3	vector 3	f435adeb05df62f2198e78b6
 game/magic/combat/hd_hud.go	drawCastingRibbon	5	HD art 5	4ad3064744217448ba5e3b0d
 game/magic/combat/hd_hud.go	drawHDPathStep	2	HD art 1 / native 1	83d0bb65ab450a6a8a8efb3f

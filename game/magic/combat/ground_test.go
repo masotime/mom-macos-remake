@@ -95,3 +95,43 @@ func TestVortexImpactsAndSelection(t *testing.T) {
 		t.Fatal("dead unit reselected")
 	}
 }
+
+func TestVortexCannotCrossEncounterStructure(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	m.Zone = ZoneType{Site: &BattleSite{}, Encounter: ZoneTower}
+	blocked := boardPoint(6, 11)
+	v := &MagicVortex{X: blocked.X - 1, Y: blocked.Y + 1}
+	actions := &ProxyActions{Model: m}
+	// A roll of (2,0) repeatedly picks the blocked diagonal.
+	attempt := 0
+	next := m.vortexStep(v, func(n int) int {
+		attempt++
+		if attempt%2 == 1 {
+			return 2
+		}
+		return 0
+	})
+	if next == blocked || !m.vortexStepAllowed(v, next.X, next.Y) {
+		t.Fatalf("random move %v through the structure", next)
+	}
+	m.MoveMagicVortex(v, actions, &FakeDamageIndicators{}, true, blocked.X, blocked.Y)
+	if v.X != blocked.X-1 || v.Y != blocked.Y+1 || v.hasPrevious {
+		t.Fatal("directed move entered a tower")
+	}
+	m.Zone.Encounter = ZoneNone
+	m.MoveMagicVortex(v, actions, &FakeDamageIndicators{}, true, blocked.X, blocked.Y)
+	if v.X != blocked.X || v.Y != blocked.Y || !v.hasPrevious {
+		t.Fatal("blocked an ordinary battlefield square")
+	}
+}
+
+func TestVortexDirectedHit(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	u := m.SelectedUnit
+	v := &MagicVortex{X: u.X + 1, Y: u.Y}
+	start := image.Pt(v.X, v.Y)
+	m.MoveMagicVortex(v, &ProxyActions{Model: m}, &FakeDamageIndicators{}, true, u.X, u.Y)
+	if v.previous != start || u.GetDamage() != 5 || u.NormalDamage != 5 {
+		t.Fatalf("missed central hit, previous %v, damage %d", v.previous, u.GetDamage())
+	}
+}
