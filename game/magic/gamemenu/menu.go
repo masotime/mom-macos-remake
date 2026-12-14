@@ -42,6 +42,7 @@ type GameSaver interface {
 }
 
 const slotCount = 8
+const RecoveryFile = "autosave.magic-save"
 
 func saveFileName(index int) string {
     return fmt.Sprintf("file%d.magic-save", index)
@@ -49,18 +50,26 @@ func saveFileName(index int) string {
 
 // Use the in-game timestamp so copying a file doesn't change the resume point.
 func LatestSave(loader GameLoader) string {
+    file, _ := LatestSaveInfo(loader)
+    return file
+}
+
+func LatestSaveInfo(loader GameLoader) (string, serialize.SaveMetadata) {
+    var latest serialize.SaveMetadata
     if loader == nil {
-        return ""
+        return "", latest
     }
-    var latest time.Time
     path := ""
     for slot := 1; slot <= slotCount; slot++ {
         candidate := saveFileName(slot)
-        if meta, ok := loader.LoadMetadata(candidate); ok && meta.Date.After(latest) {
-            path, latest = candidate, meta.Date
+        if meta, ok := loader.LoadMetadata(candidate); ok && meta.Date.After(latest.Date) {
+            path, latest = candidate, meta
         }
     }
-    return path
+    if meta, ok := loader.LoadMetadata(RecoveryFile); ok && meta.Date.After(latest.Date) {
+        return RecoveryFile, meta
+    }
+    return path, latest
 }
 
 func MakeGameMenuUI(cache *lbx.LbxCache, gameLoader GameLoader, saver GameSaver, settingsUI SettingsUI, doQuit func()) (*uilib.UIElementGroup, context.Context) {

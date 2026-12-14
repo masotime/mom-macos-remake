@@ -2,7 +2,11 @@ package game
 
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/gamemenu"
+	"github.com/kazzmir/master-of-magic/game/magic/mainview"
 	"github.com/kazzmir/master-of-magic/game/magic/score"
+	"github.com/kazzmir/master-of-magic/game/magic/serialize"
+	"time"
 )
 
 func init() { probes["score"] = (*audit).scores }
@@ -32,4 +36,11 @@ func (q *audit) scores() {
 		pages.Entries = append(pages.Entries, e)
 	}
 	q.centered("SC04", pages.Draw)
+	defer panelSession()()
+	files := &testSlots{slots: map[string]serialize.SaveMetadata{gamemenu.RecoveryFile: {Name: "Aldwyn the Wise · September 1423", Date: time.Date(2026, 12, 12, 8, 0, 0, 0, time.Local)}}}
+	title := mainview.MakeMainScreen(q.Cache, files, q.Music, q.Settings)
+	title.UI.Counter = 64
+	panelPoint(57, 114, "")
+	title.UI.StandardUpdate()
+	q.centered("SC05", title.Draw)
 }

@@ -1,61 +1,53 @@
 package serialize
 
 import (
-    // "log"
-    "io/fs"
-    "time"
-    "bufio"
-    "compress/gzip"
-    "encoding/json"
+	"bufio"
+	"compress/gzip"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"time"
 )
 
 type SaveMetadata struct {
-    Version int `json:"version"`
-    Date time.Time `json:"date"`
-    Name string `json:"name"`
+	Version int       `json:"version"`
+	Date    time.Time `json:"date"`
+	Name    string    `json:"name"`
+}
+
+// Read through EOF. The JSON decoder can return a complete campaign
+// before gzip has verified the final block or the checksum.
+func Decode(src io.Reader, dst any) error {
+	r, err := gzip.NewReader(bufio.NewReader(src))
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	decoder := json.NewDecoder(r)
+	if err = decoder.Decode(dst); err != nil {
+		return err
+	}
+	if err = decoder.Decode(new(json.RawMessage)); err == nil {
+		return errors.New("extra data after campaign")
+	}
+	if err != io.EOF {
+		return err
+	}
+	return nil
 }
 
 func LoadMetadata(where fs.FS, path string) (SaveMetadata, bool) {
-    file, err := where.Open(path)
-    if err != nil {
-        // log.Printf("Unable to open %s: %v", path, err)
-        return SaveMetadata{}, false
-    }
-    defer file.Close()
-
-    reader := bufio.NewReader(file)
-    gzipReader, err := gzip.NewReader(reader)
-    if err != nil {
-        return SaveMetadata{}, false
-    }
-    defer gzipReader.Close()
-
-    var data map[string]any
-    decoder := json.NewDecoder(gzipReader)
-    err = decoder.Decode(&data)
-    if err != nil {
-        return SaveMetadata{}, false
-    }
-
-    metadata, found := data["metadata"]
-    if found {
-        metadataMap, ok := metadata.(map[string]any)
-        if ok {
-            raw, err := json.Marshal(metadataMap)
-            if err != nil {
-                return SaveMetadata{}, false
-            }
-
-            var meta SaveMetadata
-            err = json.Unmarshal(raw, &meta)
-            if err != nil {
-                return SaveMetadata{}, false
-            }
-
-            return meta, true
-        }
-    }
-
-    return SaveMetadata{}, false
+	file, err := where.Open(path)
+	if err != nil {
+		return SaveMetadata{}, false
+	}
+	defer file.Close()
+	var header struct {
+		Metadata *SaveMetadata `json:"metadata"`
+	}
+	if err := Decode(file, &header); err != nil || header.Metadata == nil {
+		return SaveMetadata{}, false
+	}
+	return *header.Metadata, true
 }
-

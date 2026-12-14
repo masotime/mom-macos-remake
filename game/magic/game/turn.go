@@ -128,6 +128,9 @@ func (g *Game) EndOfTurn() {
 	}
 	m.recordHistory()
 	m.TurnNumber++
+	if m.TurnNumber%4 == 0 {
+		g.recoveryDue = true
+	}
 	for _, p := range m.Players {
 		if !p.Skip && !p.Defeated && !p.IsNeutral() {
 			p.UpdateFogVisibility()

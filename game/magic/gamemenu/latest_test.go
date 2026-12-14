@@ -27,6 +27,8 @@ func TestLatestSave(t *testing.T) {
     if got := LatestSave(loader); got != "file8.magic-save" {
         t.Fatalf("unexpected slot %q", got)
     }
+    loader.slots[RecoveryFile] = serialize.SaveMetadata{Date: time.Unix(250, 0)}
+    if got := LatestSave(loader); got != RecoveryFile { t.Fatalf("expected recovery, got %q", got) }
     loader.slots["file1.magic-save"] = serialize.SaveMetadata{Date: time.Unix(300, 0)}
     if got := LatestSave(loader); got != "file1.magic-save" {
         t.Fatalf("unexpected slot after saving again: %q", got)

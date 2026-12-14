@@ -5,6 +5,7 @@ import (
     "io"
     "io/fs"
     "os"
+    "path/filepath"
 )
 
 type StandardFS struct {
@@ -12,6 +13,19 @@ type StandardFS struct {
 
 func (standard *StandardFS) Create(name string) (io.WriteCloser, error) {
     return os.Create(name)
+}
+
+// SaveAtomic preserves the old campaign until all compressed blocks have
+// reached disk. Keep the temporary file beside its destination.
+func (standard *StandardFS) SaveAtomic(name string, encode func(io.Writer) error) error {
+    file, err := os.CreateTemp(filepath.Dir(name), ".saving-*.magic-save")
+    if err != nil { return err }
+    defer os.Remove(file.Name())
+    if err = encode(file); err == nil { err = file.Sync() }
+    closeErr := file.Close()
+    if err != nil { return err }
+    if closeErr != nil { return closeErr }
+    return os.Rename(file.Name(), name)
 }
 
 func (standard *StandardFS) Open(name string) (fs.File, error) {

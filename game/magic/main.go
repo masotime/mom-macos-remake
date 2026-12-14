@@ -10,9 +10,6 @@ import (
     "os"
     "runtime"
     "time"
-    "bufio"
-    "compress/gzip"
-    "encoding/json"
     "image"
     // "image/color"
 
@@ -366,19 +363,8 @@ func (loader *OriginalGameLoader) GetFS() system.WriteableFS {
 
 // we assume the reader is still compressed
 func (loader *OriginalGameLoader) LoadNewReader(readerOriginal io.Reader) error {
-    reader := bufio.NewReader(readerOriginal)
-    gzipReader, err := gzip.NewReader(reader)
-    if err != nil {
-        log.Printf("Error: unable to create gzip reader for save game: %v", err)
-        return fmt.Errorf("Could not load")
-    }
-    defer gzipReader.Close()
-
-    decoder := json.NewDecoder(gzipReader)
-
     var serializedGame gamelib.SerializedGame
-    err = decoder.Decode(&serializedGame)
-    if err != nil {
+    if err := serialize.Decode(readerOriginal, &serializedGame); err != nil {
         log.Printf("Error: unable to decode save game: %v", err)
         return fmt.Errorf("Could not load")
     }

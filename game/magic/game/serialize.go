@@ -68,6 +68,7 @@ func serializeRandomEvents(events []*RandomEvent) []SerializedRandomEvent {
 }
 
 type SerializedGame struct {
+    Sample bool `json:"training-scenario,omitempty"`
     Overworld *SavedMapView `json:"overworld-view,omitempty"`
     Metadata serialize.SaveMetadata `json:"metadata"`
     Arcanus maplib.SerializedMap `json:"arcanus"`

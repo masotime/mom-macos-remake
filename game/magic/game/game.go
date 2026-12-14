@@ -386,6 +386,8 @@ type Game struct {
 
     // a function that is invoked at each new turn, useful for tests
     TurnHook func()
+    recoveryDue bool
+    recoveryWarning bool
 }
 
 func (game *Game) GetFogImage() *ebiten.Image {
@@ -539,8 +541,9 @@ func MakeGameFromSerialized(lbxCache *lbx.LbxCache, music *musiclib.Music, gameS
     game := MakeGameWithModel(lbxCache, music, gameSettings, func (lbxCache *lbx.LbxCache, events chan GameEvent) *GameModel {
         return MakeModelFromSerialized(serializedGame, events, heroNames, allSpells, createArtifactPool(lbxCache), buildingInfo, terrainData)
     })
-    if game != nil && scale.HD {
-        game.restoreMapView(serializedGame.Overworld)
+    if game != nil {
+        game.Sample = serializedGame.Sample
+        if scale.HD { game.restoreMapView(serializedGame.Overworld) }
     }
     return game
 }
@@ -1709,6 +1712,11 @@ type GameSaver struct {
 }
 
 func (saver *GameSaver) SaveToPath(path string, saveName string) error {
+    if disk, ok := saver.FS.(atomicStorage); ok {
+        return disk.SaveAtomic(path, func(w io.Writer) error {
+            return compressSave(w, func(w io.Writer) error { return saver.Save(w, saveName) })
+        })
+    }
     saveFile, err := saver.FS.Create(path)
     if err != nil {
         log.Printf("Error creating save file: %v", err)
@@ -1731,10 +1739,16 @@ func (saver *GameSaver) SaveToPath(path string, saveName string) error {
 // An out-of-space error can occur after serialization, when the final
 // compressed block is flushed. Report the first failure to the slot UI.
 func writeSaveStream(file io.WriteCloser, encode func(io.Writer) error) (err error) {
+    defer func() {
+        if e := file.Close(); err == nil { err = e }
+    }()
+    return compressSave(file, encode)
+}
+
+func compressSave(file io.Writer, encode func(io.Writer) error) (err error) {
     finish := func(close func() error) {
         if e := close(); err == nil { err = e }
     }
-    defer finish(file.Close)
     buffered := bufio.NewWriter(file)
     defer finish(buffered.Flush)
     compressed := gzip.NewWriter(buffered)
@@ -1744,6 +1758,7 @@ func writeSaveStream(file io.WriteCloser, encode func(io.Writer) error) (err err
 
 func (saver *GameSaver) Save(writer io.Writer, saveName string) error {
     data := SerializeModel(saver.Game.Model, saveName, saver.Game.Settings)
+    data.Sample = saver.Game.Sample
     if scale.HD {
         data.Overworld = saver.Game.saveMapView()
     }
@@ -3886,6 +3901,7 @@ func (game *Game) Update(yield coroutine.YieldFunc) GameState {
     */
 
     game.ProcessEvents(yield)
+    game.saveRecovery()
 
     switch game.State {
         case GameStateRunning:

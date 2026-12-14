@@ -261,11 +261,14 @@ func (main *MainScreen) MakeUI() *uilib.UI {
         makeCreditsSection("Special thanks", "Jenna Cowlishaw"),
     )
 
+    latest, saved := gamemenu.LatestSaveInfo(main.GameLoader)
+    resume := [3]string{"Manual save", saved.Name, saved.Date.Local().Format("Jan 2, 2006 · 3:04 PM")}
+    if latest == gamemenu.RecoveryFile { resume[0] = "Autosave" }
     creditsRect := image.Rect(60, 35, 270, 130)
     elements = append(elements, &uilib.UIElement{
         Draw: func(element *uilib.UIElement, screen *ebiten.Image) {
             if scale.HD {
-                drawHDPanel(screen, ui.Counter, credits, hovered, getAlpha())
+                drawHDPanel(screen, ui.Counter, credits, hovered, resume, getAlpha())
                 return
             }
             sub := screen.SubImage(scale.ScaleRect(creditsRect)).(*ebiten.Image)
@@ -308,7 +311,6 @@ func (main *MainScreen) MakeUI() *uilib.UI {
         },
     })
 
-    latest := gamemenu.LatestSave(main.GameLoader)
 
     centerX := data.ScreenWidth / 2
     yBase := 154

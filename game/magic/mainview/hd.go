@@ -48,11 +48,14 @@ func DrawClosing(dst *ebiten.Image) {
 
 // Explain the choice between a custom and a random campaign in the
 // space normally used for the credits, without extra clicks or popups.
-func drawHDPanel(dst *ebiten.Image, tick uint64, lines []creditsLine, hovered string, a float32) {
+func drawHDPanel(dst *ebiten.Image, tick uint64, lines []creditsLine, hovered string, resume [3]string, a float32) {
 	box := image.Rect(115, 107, 306, 172)
 	skin.Fill(dst, box, color.NRGBA{3, 13, 25, 179}, a)
 	skin.Outline(dst, box, skin.Brass, a)
 	switch hovered {
+	case "Continue":
+		drawMenuHint(dst, 6, "Resume campaign", resume, a)
+		return
 	case "New Game":
 		drawMenuHint(dst, 4, "Create a wizard", [3]string{"Set the rules for your world.", "Pick a wizard or choose Custom", "to select books and abilities."}, a)
 		return
