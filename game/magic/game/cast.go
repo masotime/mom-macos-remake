@@ -581,61 +581,14 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             game.Events <- &GameEventSummonArtifact{Player: player, Item: player.CreateArtifact}
             game.Events <- &GameEventVault{CreatedArtifact: player.CreateArtifact, Player: player}
             player.CreateArtifact = nil
-        case "Earth Lore":
-            selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                game.doCastEarthLore(yield, tileX, tileY, player, spell.Sound)
-            }
-
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeAny, SelectedFunc: selected}
-        case "Change Terrain":
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeChangeTerrain, SelectedFunc: game.doCastChangeTerrain}
         case "Cruel Unminding":
             game.doCastCruelUnminding(player, spell)
         case "Drain Power":
             game.doCastDrainPower(player, spell)
-        case "Transmute":
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeTransmute, SelectedFunc: game.doCastTransmute}
-        case "Raise Volcano":
-            selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                chosenCity, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
-
-                // unclear if chaos ward makes the spell fizzle or if this tile just can't be selected
-                if blocked(chosenCity) {
-                    game.ShowFizzleSpell(spell, player)
-                    return
-                }
-                game.doCastRaiseVolcano(yield, tileX, tileY, player)
-            }
-
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeRaiseVolcano, SelectedFunc: selected}
         case "Spell Blast":
             game.doCastSpellBlast(player)
-        case "Enchant Road":
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeAny, SelectedFunc: game.doCastEnchantRoad}
-        case "Corruption":
-            selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                chosenCity, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
-
-                // FIXME: it's not obvious if Chaos Ward prevents Corruption from being cast on city center. Left it here because it sounds logical
-                if blocked(chosenCity) {
-                    game.ShowFizzleSpell(spell, player)
-                    return
-                }
-                game.doCastCorruption(yield, tileX, tileY)
-            }
-
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeLand, SelectedFunc: selected}
-        case "Warp Node":
-            selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                game.doCastWarpNode(yield, tileX, tileY, player, spell.Sound)
-            }
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeEnemyMeldedNode, SelectedFunc: selected}
-        case "Disenchant Area", "Disenchant True":
-            selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                game.doCastOnMap(yield, tileX, tileY, 9, spell.Sound, spell.Name, func (x int, y int, animationFrame int){})
-                game.cancelArea(player, spell, tileX, tileY, game.Model.Plane)
-            }
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeDisenchant, SelectedFunc: selected}
+        case "Earth Lore", "Change Terrain", "Transmute", "Raise Volcano", "Enchant Road", "Corruption", "Warp Node", "Disenchant Area", "Disenchant True":
+            game.castTerrain(player, spell, blocked)
         case "Wall of Stone":
             after := func (city *citylib.City) bool {
                 if city.ProducingBuilding == building.BuildingCityWalls {
@@ -1634,6 +1587,9 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
         default:
             selectMessage = fmt.Sprintf("unhandled location type %v", locationType)
     }
+    if spell.Name == "Earth Lore" {
+        selectMessage = "Right-click to center the map. Click to reveal terrain in the 14 × 12 area."
+    }
 
     ui := &uilib.UI{
         Draw: func(ui *uilib.UI, screen *ebiten.Image){
@@ -1733,7 +1689,7 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
     })
 
     game.pushTask(&overworld, ui, hdMapTask{
-            title: "Casting", plane: true,
+            title: "Casting", plane: true, earthLore: spell.Name == "Earth Lore",
             details: func(dst *ebiten.Image){ game.hd.taskText(dst, selectMessage) },
     })
     defer game.PopDrawer()
@@ -1764,12 +1720,17 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                 }
                 tileX = overworld.Map.WrapX(tileX)
                 switch locationType {
-                    case LocationTypeAny: return tileX, tileY, false
+                    case LocationTypeAny:
+                        if spell.Name == "Earth Lore" {
+                            return overworld.Map.WrapX(game.Camera.X), earthLoreY(game.Camera.Y, overworld.Map.Height()), false
+                        }
+                        return tileX, tileY, false
                     case LocationTypeLand:
                         if tileY >= 0 && tileY < overworld.Map.Height() {
                             tileX = overworld.Map.WrapX(tileX)
                             if player.IsTileExplored(tileX, tileY, game.Model.Plane) {
-                                if overworld.Map.GetTile(tileX, tileY).Tile.IsLand() {
+                                tile := overworld.Map.GetTile(tileX, tileY)
+                                if tile.Tile.IsLand() && overworld.Map.GetMagicNode(tileX, tileY) == nil && !tile.Corrupted() {
                                     return tileX, tileY, false
                                 }
                             }
@@ -1843,7 +1804,7 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
 
                             if player.IsTileExplored(tileX, tileY, game.Model.Plane) {
                                 node := overworld.Map.GetMagicNode(tileX, tileY)
-                                if node != nil && node.MeldingWizard != player {
+                                if node != nil && node.MeldingWizard != nil && node.MeldingWizard != player && !node.Warped {
                                     return tileX, tileY, false
                                 }
                             }
@@ -2073,118 +2034,6 @@ func (game *Game) doCastOnMap(yield coroutine.YieldFunc, tileX int, tileY int, a
     }
 }
 
-func (game *Game) doCastEnchantRoad(yield coroutine.YieldFunc, tileX int, tileY int) {
-    update := func (x int, y int, frame int) {}
-
-    game.doCastOnMap(yield, tileX, tileY, 46, 86, "Enchant Road", update)
-
-    useMap := game.Model.CurrentMap()
-
-    // all roads in a 5x5 square around the target tile should become enchanted
-    for dx := -2; dx <= 2; dx++ {
-        for dy := -2; dy <= 2; dy++ {
-            cx := useMap.WrapX(tileX + dx)
-            cy := tileY + dy
-            if cy < 0 || cy >= useMap.Height() {
-                continue
-            }
-
-            if useMap.ContainsRoad(cx, cy) {
-                useMap.SetRoad(cx, cy, true)
-            }
-        }
-    }
-}
-
-func (game *Game) doCastEarthLore(yield coroutine.YieldFunc, tileX int, tileY int, player *playerlib.Player, soundIndex int) {
-    update := func (x int, y int, frame int) {}
-
-    game.doCastOnMap(yield, tileX, tileY, 45, soundIndex, "Earth Lore", update)
-
-    player.LiftFogSquare(tileX, tileY, 5, game.Model.Plane)
-    game.discoverWizards(yield)
-}
-
-func (game *Game) doCastChangeTerrain(yield coroutine.YieldFunc, tileX int, tileY int) {
-    update := func (x int, y int, frame int) {
-        if frame == 7 {
-            mapObject := game.Model.CurrentMap()
-            switch mapObject.GetTile(x, y).Tile.TerrainType() {
-                case terrain.Desert, terrain.Forest, terrain.Hill, terrain.Swamp:
-                    mapObject.Map.SetTerrainAt(x, y, terrain.Grass, mapObject.Data, mapObject.Plane)
-                case terrain.Grass:
-                    mapObject.Map.SetTerrainAt(x, y, terrain.Forest, mapObject.Data, mapObject.Plane)
-                case terrain.Volcano:
-                    mapObject.RemoveVolcano(x, y)
-                case terrain.Mountain:
-                    mapObject.Map.SetTerrainAt(x, y, terrain.Hill, mapObject.Data, mapObject.Plane)
-            }
-        }
-    }
-
-    game.doCastOnMap(yield, tileX, tileY, 8, 28, "Change Terrain", update)
-    game.RefreshUI()
-}
-
-func (game *Game) doCastTransmute(yield coroutine.YieldFunc, tileX int, tileY int) {
-    update := func (x int, y int, frame int) {
-        if frame == 6 {
-            mapObject := game.Model.CurrentMap()
-            switch mapObject.GetBonusTile(x, y) {
-                case data.BonusCoal: mapObject.SetBonus(x, y, data.BonusGem)
-                case data.BonusGem: mapObject.SetBonus(x, y, data.BonusCoal)
-                case data.BonusIronOre: mapObject.SetBonus(x, y, data.BonusGoldOre)
-                case data.BonusGoldOre: mapObject.SetBonus(x, y, data.BonusIronOre)
-                case data.BonusSilverOre: mapObject.SetBonus(x, y, data.BonusMithrilOre)
-                case data.BonusMithrilOre: mapObject.SetBonus(x, y, data.BonusSilverOre)
-            }
-        }
-    }
-
-    game.doCastOnMap(yield, tileX, tileY, 0, 28, "Transmute", update)
-    game.RefreshUI()
-}
-
-func (game *Game) doCastRaiseVolcano(yield coroutine.YieldFunc, tileX int, tileY int, player *playerlib.Player) {
-    update := func (x int, y int, frame int) {
-        if frame == 8 {
-            mapObject := game.Model.CurrentMap()
-            mapObject.Map.SetTerrainAt(x, y, terrain.Grass, mapObject.Data, mapObject.Plane)
-            mapObject.SetBonus(tileX, tileY, data.BonusNone)
-        }
-    }
-
-    game.doCastOnMap(yield, tileX, tileY, 11, 98, "Raise Volcano", update)
-
-    mapObject := game.Model.CurrentMap()
-    mapObject.SetVolcano(tileX, tileY, player)
-
-    // volcanoes may destroy buildings if cast in a city
-    for _, player := range game.Model.Players {
-        city := player.FindCity(tileX, tileY, mapObject.Plane)
-        if city != nil {
-            city.DamageBuildings(15, rand.IntN)
-        }
-    }
-
-    game.RefreshUI()
-}
-
-func (game *Game) doCastCorruption(yield coroutine.YieldFunc, tileX int, tileY int) {
-    update := func (x int, y int, frame int) {
-        if frame == 6 {
-            mapObject := game.Model.CurrentMap()
-            if y >= 0 || y < mapObject.Map.Rows() {
-                x = mapObject.WrapX(x)
-                mapObject.SetCorruption(x, y)
-            }
-        }
-    }
-
-    game.doCastOnMap(yield, tileX, tileY, 7, 103, "Corruption", update)
-    game.RefreshUI()
-}
-
 func (game *Game) doCastSpellBlast(player *playerlib.Player) {
     var wizSelectionUiGroup *uilib.UIElementGroup
     onTargetSelectCallback := func(targetPlayer *playerlib.Player) bool {
@@ -2226,18 +2075,6 @@ func (game *Game) doCastDrainPower(player *playerlib.Player, spell spellbook.Spe
     game.Events <- &GameEventRunUI{
         Group: wizSelectionUiGroup,
         Quit: quit,
-    }
-}
-
-func (game *Game) doCastWarpNode(yield coroutine.YieldFunc, tileX int, tileY int, caster *playerlib.Player, soundIndex int) {
-    update := func (x int, y int, frame int) {}
-
-    game.doCastOnMap(yield, tileX, tileY, 13, soundIndex, "Warp Node", update)
-
-    node := game.Model.CurrentMap().GetMagicNode(tileX, tileY)
-    if node != nil {
-        node.Warped = true
-        node.WarpedOwner = caster
     }
 }
 

@@ -1358,6 +1358,7 @@ func (mapObject* Map) GetMagicInfluence(x int, y int) *ExtraMagicNode {
 }
 
 func (mapObject *Map) SetVolcano(x int, y int, caster Wizard) {
+    mapObject.RemoveBonus(x, y)
     mapObject.ensureExtras(x, y)[ExtraKindVolcano] = &ExtraVolcano{CastingWizard: caster}
     mapObject.Map.SetTerrainAt(x, y, terrain.Volcano, mapObject.Data, mapObject.Plane)
 }
@@ -1373,15 +1374,6 @@ func (mapObject *Map) RemoveVolcano(x int, y int) {
         delete(mapObject.ExtraMap[image.Pt(x, y)], ExtraKindVolcano)
 
         mapObject.Map.SetTerrainAt(x, y, terrain.Mountain, mapObject.Data, mapObject.Plane)
-
-        // chance of 5% to generate a mineral
-        if rand.N(100) < 5 {
-            choices := []data.BonusType{data.BonusSilverOre, data.BonusGoldOre, data.BonusIronOre, data.BonusCoal, data.BonusMithrilOre}
-            if mapObject.Plane == data.PlaneMyrror {
-                choices = append(choices, data.BonusAdamantiumOre)
-            }
-            mapObject.SetBonus(x, y, choices[rand.IntN(len(choices))])
-        }
     }
 }
 

@@ -20,6 +20,7 @@ type hdMapTask struct {
 	title          string
 	details        func(*ebiten.Image)
 	plane, confirm bool
+	earthLore      bool
 	canConfirm     func() bool
 }
 
