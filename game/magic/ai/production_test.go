@@ -75,3 +75,24 @@ func TestGovernorChoices(t *testing.T) {
 		}
 	}
 }
+
+func TestVizierFleetBudget(t *testing.T) {
+	boat := units.Trireme
+	boat.ProductionCost = 60
+	n := townNeeds{turn: 30, vizier: true}
+	if n.unitWeight(boat) != 36 {
+		t.Fatal("vizier at month 30", n.unitWeight(boat))
+	}
+	n.vizier = false
+	if n.unitWeight(boat) != 0 {
+		t.Fatal("rival should wait until month 40")
+	}
+	n.vizier, n.turn, n.transports = true, 360, 10
+	if n.unitWeight(boat) != 72 {
+		t.Fatal("ship allowance", n.unitWeight(boat))
+	}
+	n.transports++
+	if n.unitWeight(boat) != 0 {
+		t.Fatal("fleet ceiling")
+	}
+}

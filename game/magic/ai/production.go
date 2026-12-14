@@ -3,12 +3,12 @@ package ai
 import (
 	"cmp"
 	"image"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
@@ -23,7 +23,7 @@ func (ai *Enemy2AI) ManageProduction(p *player.Player, world player.AIServices) 
 	slices.SortStableFunc(cities, func(a, b *city.City) int { return cmp.Compare(a.Founded, b.Founded) })
 	for _, c := range cities {
 		if !c.Outpost {
-			governTown(p, c, world, rand.IntN)
+			governTown(p, c, world, dice.IntN)
 		}
 	}
 }
@@ -111,14 +111,14 @@ func pickProject(choices []productionChoice, roll func(int) int) productionChoic
 }
 
 type townNeeds struct {
-	troops, settler, engineer bool
-	turn, transports          int
-	objective                 player.Objective
+	troops, settler, engineer, vizier bool
+	turn, transports                  int
+	objective                         player.Objective
 }
 
 func assessTown(p *player.Player, c *city.City, world player.AIServices, guards int, roll func(int) int) townNeeds {
 	land := world.GetMap(c.Plane).Map.FindContinent(c.X, c.Y)
-	needs := townNeeds{turn: int(world.GetTurnNumber()), settler: c.Citizens() > 2, engineer: true, objective: p.Objective}
+	needs := townNeeds{vizier: p.IsHuman(), turn: int(world.GetTurnNumber()), settler: c.Citizens() > 2, engineer: true, objective: p.Objective}
 	// One civilian of each kind in production across the empire, or
 	// already working on this landmass, removes demand for another.
 	for _, other := range p.Cities {
@@ -133,10 +133,13 @@ func assessTown(p *player.Player, c *city.City, world player.AIServices, guards 
 		}
 	}
 	for u := range p.Units() {
-		if u.IsTransport() {
+		local := u.GetPlane() == c.Plane && land.Contains(image.Pt(u.GetX(), u.GetY()))
+		// The human routine counts ships only on this landmass, even
+		// though most boats are already at sea. Rivals count their fleet.
+		if u.IsTransport() && (!needs.vizier || local) {
 			needs.transports++
 		}
-		if u.GetPlane() != c.Plane || !land.Contains(image.Pt(u.GetX(), u.GetY())) {
+		if !local {
 			continue
 		}
 		if u.HasAbility(data.AbilityCreateOutpost) {
@@ -147,7 +150,7 @@ func assessTown(p *player.Player, c *city.City, world player.AIServices, guards 
 		}
 	}
 	die := 15
-	if needs.turn <= 200 {
+	if !needs.vizier && needs.turn <= 200 {
 		for _, enemy := range world.GetEnemies(p) {
 			if !enemy.IsHuman() {
 				continue
@@ -157,7 +160,7 @@ func assessTown(p *player.Player, c *city.City, world player.AIServices, guards 
 			}
 		}
 	}
-	needs.troops = roll(die) >= guards
+	needs.troops = roll(die) >= guards && (!needs.vizier || needs.turn >= 20 || guards < 2)
 	return needs
 }
 
@@ -174,10 +177,14 @@ func (needs townNeeds) unitWeight(u units.Unit) int {
 		}
 		return w * (10 + objectiveBias(needs.objective, 9)) / 10
 	case u.HasAbility(data.AbilityTransport):
-		if needs.transports > 8 {
+		period, limit := 40, 8
+		if needs.vizier {
+			period, limit = 30, 10
+		}
+		if needs.transports > limit {
 			return 0
 		}
-		return w * max(0, needs.turn/40-needs.transports)
+		return w * max(0, needs.turn/period-needs.transports)
 	case needs.troops:
 		return w * (10 + objectiveBias(needs.objective, 8)) / 10
 	}
@@ -195,6 +202,33 @@ func governTown(p *player.Player, c *city.City, world player.AIServices, roll fu
 		rushProject(c, &p.Gold, roll)
 		return
 	}
+	chooseProject(p, c, world, roll)
+}
+
+// The Grand Vizier takes over after a completion. The second, monthly
+// pass only reconsiders idle projects, including the two perpetual ones.
+func VizierOrder(p *player.Player, c *city.City, world player.AIServices, completed bool, roll func(int) int) {
+	if !p.IsHuman() || c.Outpost || c.Citizens() == 0 {
+		return
+	}
+	if !completed {
+		switch c.ProducingBuilding {
+		case building.BuildingHousing, building.BuildingTradeGoods:
+			if roll(4) != 0 {
+				return
+			}
+		case building.BuildingNone:
+			if !c.ProducingUnit.IsNone() {
+				return
+			}
+		default:
+			return
+		}
+	}
+	chooseProject(p, c, world, roll)
+}
+
+func chooseProject(p *player.Player, c *city.City, world player.AIServices, roll func(int) int) {
 	guards := len(c.GetGarrison())
 	needs := assessTown(p, c, world, guards, roll)
 	options := c.ComputePossibleBuildings(false)
@@ -207,10 +241,10 @@ func governTown(p *player.Player, c *city.City, world player.AIServices, roll fu
 	}
 	// The 1.31 loop checks this town's project once per owned town.
 	chance := 40 + 10*(len(p.Cities)/8)
-	if previous == building.BuildingTradeGoods {
+	if c.ProducingBuilding == building.BuildingTradeGoods {
 		chance -= 10 * len(p.Cities)
 	}
-	if roll(100) < chance {
+	if !needs.vizier && roll(100) < chance {
 		c.ProducingBuilding = building.BuildingTradeGoods
 		c.ProducingUnit = units.UnitNone
 		return

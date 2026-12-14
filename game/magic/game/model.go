@@ -48,6 +48,7 @@ type GameModel struct {
     CurrentPlayer int
 
     TurnNumber uint64
+    GrandVizier bool
 
     // for communication with the UI
     Events chan GameEvent

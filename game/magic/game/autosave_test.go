@@ -41,6 +41,7 @@ func TestRecovery(t *testing.T) {
 		t.Fatal("early save")
 	}
 	g.EndOfTurn()
+	g.Model.GrandVizier = true
 	g.Events <- &GameEventRefreshUI{}
 	g.saveRecovery()
 	if !g.recoveryDue {
@@ -58,7 +59,7 @@ func TestRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	var restored SerializedGame
-	if err := serialize.Decode(bytes.NewReader(raw), &restored); err != nil || restored.Turn != 4 || restored.CurrentPlayer != 0 || restored.Sample || len(restored.Players) != 3 {
+	if err := serialize.Decode(bytes.NewReader(raw), &restored); err != nil || restored.Turn != 4 || restored.CurrentPlayer != 0 || restored.Sample || !restored.GrandVizier || len(restored.Players) != 3 {
 		t.Fatal(err, restored.Turn, restored.CurrentPlayer)
 	}
 	g.Sample = true

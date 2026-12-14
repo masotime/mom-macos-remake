@@ -1267,6 +1267,7 @@ func setupRelations(player *playerlib.Player, index int, playerData *PlayerData,
 func (saveGame *SaveGame) Convert(cache *lbx.LbxCache, music *musiclib.Music, settings *settingslib.Settings) *gamelib.Game {
     game := gamelib.MakeGame(cache, music, settings, saveGame.convertSettings())
     game.Model.TurnNumber = uint64(max(0, saveGame.Turn))
+    game.Model.GrandVizier = saveGame.GrandVizier == 1
 
     artifacts := saveGame.convertArtifacts(game.AllSpells())
     // DOS saves store a 250-byte mask of which ITEMDATA slots are still

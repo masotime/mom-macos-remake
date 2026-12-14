@@ -110,7 +110,7 @@ func TestRetailSaveConversion(t *testing.T) {
 
 func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 	t.Helper()
-	if m.TurnNumber != uint64(save.Turn) || m.LastEventTurn != uint64(save.Events.LastEvent) {
+	if m.GrandVizier != (save.GrandVizier == 1) || m.TurnNumber != uint64(save.Turn) || m.LastEventTurn != uint64(save.Events.LastEvent) {
 		t.Fatal("month")
 	}
 	if len(m.Players) != int(save.NumPlayers)+1 || m.GetNeutralPlayer() == nil {

@@ -78,6 +78,13 @@ func (g *Game) settleMonth() {
 			g.advanceCities(p)
 		}
 	}
+	if m.GrandVizier && len(m.Players) > 0 {
+		if p := m.GetHumanPlayer(); active(p) {
+			for _, c := range p.GetCities() {
+				ai.VizierOrder(p, c, m, false, dice.IntN)
+			}
+		}
+	}
 	g.worldEnchantments()
 	for _, p := range m.Players {
 		if active(p) {

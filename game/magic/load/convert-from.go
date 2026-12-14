@@ -29,6 +29,7 @@ func CreateSaveGame(game *gamelib.Game) (*SaveGame, error) {
     out.NumCities = int16(len(game.Model.AllCities()))
     out.NumUnits = int16(len(game.AllUnits()))
     out.Turn = int16(game.Model.TurnNumber)
+    if game.Model.GrandVizier { out.GrandVizier = 1 }
 
     // FIXME
     // out.Unit = 0

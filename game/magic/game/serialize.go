@@ -87,6 +87,7 @@ type SerializedGame struct {
     CurrentPlayer int `json:"current-player"`
     Turn uint64 `json:"turn"`
     LastEventTurn uint64 `json:"last-event-turn"`
+    GrandVizier bool `json:"grand-vizier,omitempty"`
     NeutralActivity *ai.RaidSchedule `json:"neutral-activity,omitempty"`
     Players []playerlib.SerializedPlayer `json:"players"`
     Events []SerializedRandomEvent `json:"events"`
@@ -120,6 +121,7 @@ func SerializeModel(model *GameModel, saveName string, prefs *settingslib.Settin
         CurrentPlayer: model.CurrentPlayer,
         Turn: model.TurnNumber,
         LastEventTurn: model.LastEventTurn,
+        GrandVizier: model.GrandVizier,
         NeutralActivity: activity,
         Players: players,
         Events: serializeRandomEvents(model.RandomEvents),
@@ -198,6 +200,7 @@ func MakeModelFromSerialized(
         Events: events,
         BuildingInfo: buildingInfo,
         LastEventTurn: serializedGame.LastEventTurn,
+        GrandVizier: serializedGame.GrandVizier,
     }
 
     var players []*playerlib.Player

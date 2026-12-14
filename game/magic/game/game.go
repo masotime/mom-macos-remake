@@ -5015,19 +5015,25 @@ func GetCityImage(city *citylib.City, cache *util.ImageCache) (*ebiten.Image, er
 }
 
 func (game *Game) ShowGrandVizierUI(){
+    // Opening the advisor a second time ends the appointment immediately.
+    if game.Model.GrandVizier {
+        game.Model.GrandVizier = false
+        game.RefreshUI()
+        return
+    }
     group := uilib.MakeGroup()
 
     yes := func(){
-        // FIXME: enable grand vizier
+        game.Model.GrandVizier = true
+        game.RefreshUI()
         game.HudUI.RemoveGroup(group)
     }
 
     no := func(){
-        // FIXME: disable grand vizier
         game.HudUI.RemoveGroup(group)
     }
 
-    group.AddElements(uilib.MakeConfirmDialogWithLayer(group, game.Cache, &game.ImageCache, 1, "Do you wish to allow the Grand Vizier to select what buildings your cities create?", true, yes, no))
+    group.AddElements(uilib.MakeConfirmDialogWithLayer(group, game.Cache, &game.ImageCache, 1, "Let the Grand Vizier choose new buildings and units after each project? Select this advisor again to stop.", true, yes, no))
     game.HudUI.AddGroup(group)
 }
 
@@ -5154,6 +5160,8 @@ func (game *Game) ShowMirror() {
 
 // advisor ui
 func (game *Game) MakeInfoUI(cornerX int, cornerY int) []*uilib.UIElement {
+    vizier := "Grand Vizier"
+    if game.Model.GrandVizier { vizier += " *" }
     advisors := []uilib.Selection{
         uilib.Selection{
             Name: "Surveyor",
@@ -5220,7 +5228,8 @@ func (game *Game) MakeInfoUI(cornerX int, cornerY int) []*uilib.UIElement {
             Hotkey: "(F7)",
         },
         uilib.Selection{
-            Name: "Grand Vizier",
+            Name: vizier,
+            Selected: game.Model.GrandVizier,
             Action: func(){
                 game.ShowGrandVizierUI()
             },
@@ -6435,7 +6444,9 @@ func (game *Game) advanceCities(player *playerlib.Player) {
             case *citylib.CityEventNewBuilding:
                 newBuilding := event.(*citylib.CityEventNewBuilding)
                 if !player.IsHuman() {
-                    city.ProducingBuilding = buildinglib.BuildingNone // choose a fresh project this month
+                    city.ProducingBuilding = buildinglib.BuildingNone
+                } else if game.Model.GrandVizier {
+                    ai.VizierOrder(player, city, game.Model, true, dice.IntN)
                 }
                 if newBuilding.Building == buildinglib.BuildingOracle {
                     player.ExploreFogSquare(city.X, city.Y, 6, city.Plane)
@@ -6484,6 +6495,9 @@ func (game *Game) advanceCities(player *playerlib.Player) {
                 player.CreateUnit(overworldUnit)
                 game.ResolveStackAt(city.X, city.Y, city.Plane)
 
+                if player.IsHuman() && game.Model.GrandVizier {
+                    ai.VizierOrder(player, city, game.Model, true, dice.IntN)
+                }
                 if player.AIBehavior != nil {
                     player.AIBehavior.ProducedUnit(city, player)
                     log.Printf("Year=%v AI %v(%v) city %v created unit %v", game.Model.TurnNumber, player.Wizard.Name, player.GetBanner(), city.Name, overworldUnit.GetName())
