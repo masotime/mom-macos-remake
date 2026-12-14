@@ -8,6 +8,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
@@ -187,5 +188,51 @@ func TestMeteorStormSinksOwnShip(t *testing.T) {
 	}
 	if e, ok := (<-g.Events).(*GameEventVault); !ok || e.CreatedArtifact != item {
 		t.Fatal("equipment recovery")
+	}
+}
+
+func TestTownSpellScouting(t *testing.T) {
+	for _, tc := range []struct {
+		defend, visible bool
+		want            string
+	}{
+		{true, false, "Ruler cast Call the Void on Town.\nThe city lost 2 units."},
+		{false, true, "The city lost 1 unit."},
+		{false, false, "No losses were observed.\nGarrison outside scouting range."},
+	} {
+		m, neutral, _ := raidWorld()
+		g := &Game{Model: m, Events: make(chan GameEvent, 5)}
+		caster, owner := m.GetHumanPlayer(), neutral
+		if tc.defend {
+			caster, owner = owner, caster
+		}
+		c := owner.GetCities()[0]
+		c.Population = 1000
+		caster.ExploreFogSquare(c.X, c.Y, 1, c.Plane)
+		if tc.visible {
+			caster.LiftFogSquare(c.X, c.Y, 1, c.Plane)
+		}
+		a := armyMember(owner, units.HighMenSpearmen, c.X)
+		hidden := armyMember(owner, units.HighMenSpearmen, c.X)
+		hidden.AddEnchantment(data.UnitEnchantmentInvisibility)
+		owner.SplitStack(owner.FindStackByUnit(a), []units.StackUnit{a})
+		g.strikeTown(caster, owner, c, spellbook.Spell{Name: "Call the Void", Magic: data.ChaosMagic})
+		if len(g.Events) != 1 || owner.UnitCount() != 0 {
+			t.Fatal("expected one report and both losses")
+		}
+		if msg, ok := (<-g.Events).(*GameEventScroll); !ok || msg.Text != tc.want || !strings.Contains(msg.Title, c.Name) {
+			t.Fatalf("%+v: %#v", tc, msg)
+		}
+	}
+}
+
+func TestTownSpellNoObserver(t *testing.T) {
+	g, _, rival, n := conquestFixture()
+	c := conquestTown(n, 1, false)
+	c.Population = 300
+	c.Outpost = true
+	g.strikeTown(rival, n, c, spellbook.Spell{Name: "Earthquake", Magic: data.NatureMagic})
+	if n.OwnsCity(c) || len(g.Events) > 0 {
+		t.Fatal("expected an unreported attack")
 	}
 }

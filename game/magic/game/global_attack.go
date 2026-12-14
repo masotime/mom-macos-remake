@@ -63,10 +63,10 @@ func (g *Game) globalAttack(caster *player.Player, s spellbook.Spell, blocked fu
 	g.RefreshUI()
 }
 
-func (m *GameModel) shakeGarrison(p *player.Player, c *city.City, chance int, roll func(int) int) []string {
+func (m *GameModel) shakeGarrison(p *player.Player, c *city.City, faces, hits int, roll func(int) int) []string {
 	var lost []string
 	for _, u := range p.GetUnits(c.X, c.Y, c.Plane) {
-		if u.IsFlying() || u.HasAbility(data.AbilityNonCorporeal) || roll(100) >= chance {
+		if u.IsFlying() || u.HasAbility(data.AbilityNonCorporeal) || roll(faces) >= hits {
 			continue
 		}
 		lost = append(lost, fmt.Sprintf("%s fell at %s.", u.GetName(), c.Name))
@@ -86,7 +86,7 @@ func (g *Game) completedMagic(p *player.Player, s spellbook.Spell) {
 func (g *Game) naturesWrath(p *player.Player, roll func(int) int) {
 	var lost []string
 	for _, c := range p.GetCities() {
-		names := g.Model.shakeGarrison(p, c, 15, roll)
+		names := g.Model.shakeGarrison(p, c, 100, 15, roll)
 		if p.IsHuman() {
 			lost = append(lost, names...)
 		}

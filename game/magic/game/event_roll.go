@@ -223,7 +223,7 @@ func (g *Game) tryEvent(kind RandomEventType, p *player.Player, roll func(int) i
 			return nil, nil
 		}
 		people, troops, buildings := m.doCallTheVoid(town, p)
-		e = MakeGreatMeteorEvent(turn, town.Name, people, troops, buildings)
+		e = MakeGreatMeteorEvent(turn, town.Name, people, troops, len(buildings))
 	case RandomEventEarthquake:
 		people, troops, buildings := m.DoEarthquake(town, p)
 		e = MakeEarthquakeEvent(turn, town.Name, people, troops, len(buildings))

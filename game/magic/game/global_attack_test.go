@@ -70,7 +70,7 @@ func TestOneProtectionCheckPerTown(t *testing.T) {
 }
 
 func TestWrathAndEarthquakeGarrisons(t *testing.T) {
-	for _, chance := range []int{15, 25} {
+	for faces, hits := range map[int]int{100: 15, 4: 1} {
 		m, _, _ := raidWorld()
 		p := m.GetHumanPlayer()
 		a := armyMember(p, units.HighMenSpearmen, 6)
@@ -80,12 +80,33 @@ func TestWrathAndEarthquakeGarrisons(t *testing.T) {
 		ghost := armyMember(p, units.MagicSpirit, 6)
 		p.SplitStack(p.FindStackByUnit(a), []units.StackUnit{a})
 		c := p.GetCities()[0]
-		rolls := 0
-		if len(m.shakeGarrison(p, c, chance, func(int) int { rolls++; return chance })) != 0 || rolls != 2 {
-			t.Fatal("threshold or immunity")
+		g := &Game{Model: m}
+		run := func(face int) {
+			t.Helper()
+			rolls := 0
+			roll := func(n int) int {
+				if n != faces {
+					t.Fatalf("used d%d instead of d%d", n, faces)
+				}
+				rolls++
+				return face
+			}
+			if faces == 4 {
+				m.earthquake(c, p, roll)
+			} else {
+				g.naturesWrath(p, roll)
+			}
+			if rolls != 2 {
+				t.Fatalf("d%d rolled %d times", faces, rolls)
+			}
 		}
-		if len(m.shakeGarrison(p, c, chance, func(int) int { return chance - 1 })) != 2 || p.FindStackByUnit(ghost) == nil || p.FindStackByUnit(flyer) == nil {
-			t.Fatal("split garrison")
+		run(hits)
+		if p.UnitCount() != 4 {
+			t.Fatal("threshold")
+		}
+		run(hits - 1)
+		if p.UnitCount() != 2 || p.FindStackByUnit(ghost) == nil || p.FindStackByUnit(flyer) == nil {
+			t.Fatal("split garrison or immunity")
 		}
 	}
 	m, _, _ := raidWorld()

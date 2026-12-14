@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
@@ -192,4 +193,69 @@ func (g *Game) meteorStorm(caster *player.Player, roll func(int) int) {
 		}
 	}
 	g.stormLosses(spell.Name, lost)
+}
+
+// Both casters use the same resolution. Natural disasters have their own
+// announcements and call the model directly.
+func (g *Game) strikeTown(caster, owner *player.Player, town *city.City, spell spellbook.Spell) []building.Building {
+	scouting := caster.IsHuman() && caster.IsVisible(town.X, town.Y, town.Plane)
+	visible := func() int {
+		n := 0
+		for _, s := range owner.FindAllStacks(town.X, town.Y, town.Plane) {
+			if view := s.EnemyView(); view != nil {
+				n += len(view.Units())
+			}
+		}
+		return n
+	}
+	before := 0
+	if scouting {
+		before = visible()
+	}
+	var citizens, troops int
+	var lost []building.Building
+	switch spell.Name {
+	case "Earthquake":
+		citizens, troops, lost = g.Model.DoEarthquake(town, owner)
+	case "Call the Void":
+		citizens, troops, lost = g.Model.doCallTheVoid(town, owner)
+	default:
+		return nil
+	}
+	if !g.WatchMode && (owner.IsHuman() || caster.IsHuman()) {
+		title := spell.DisplayName() + " · " + town.Name
+		var lines []string
+		if owner.IsHuman() {
+			lines = append(lines, fmt.Sprintf("%s cast %s on %s.", caster.Wizard.Name, spell.DisplayName(), town.Name))
+		} else if !scouting {
+			troops = 0
+		} else {
+			troops = max(0, before-visible())
+		}
+		if town.Outpost {
+			lines = append(lines, "The outpost was destroyed.")
+		}
+		if citizens+troops+len(lost) > 0 {
+			lines = append(lines, townLosses(citizens*1000, troops, len(lost)))
+		} else if !town.Outpost {
+			if owner.IsHuman() {
+				lines = append(lines, townLosses(0, 0, 0))
+			} else {
+				lines = append(lines, "No losses were observed.")
+			}
+		}
+		if len(lost) > 0 {
+			var names []string
+			for _, b := range lost {
+				names = append(names, g.Model.BuildingInfo.Name(b))
+			}
+			lines = append(lines, "Destroyed · "+strings.Join(names, ", "))
+		}
+		if !owner.IsHuman() && !scouting {
+			lines = append(lines, "Garrison outside scouting range.")
+		}
+		g.Events <- &GameEventScroll{Title: title, Text: strings.Join(lines, "\n")}
+	}
+	g.completedMagic(caster, spell)
+	return lost
 }

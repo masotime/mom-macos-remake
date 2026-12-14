@@ -600,18 +600,18 @@ func (model *GameModel) distributeEquipment(player *playerlib.Player, hero *hero
 
 // returns the number of people, units, buildings that were lost
 func (model *GameModel) DoEarthquake(city *citylib.City, player *playerlib.Player) (int, int, []buildinglib.Building) {
-    // https://masterofmagic.fandom.com/wiki/Earthquake
-    // Spare a building if ReplacedBy() is still intact at the start of the quake
-    // (only the top of a line, e.g. Parthenon when Shrine+Temple+Parthenon exist, can collapse).
+    return model.earthquake(city, player, dice.IntN)
+}
 
-    // earthquake never kills any citizens
-    lost := model.shakeGarrison(player, city, 25, dice.IntN)
-    destroyed := city.DamageBuildings(15, dice.IntN)
+func (model *GameModel) earthquake(city *citylib.City, player *playerlib.Player, roll func(int) int) (int, int, []buildinglib.Building) {
+    // A percentage die would give 137 winning faces out of 512 instead of 128.
+    lost := model.shakeGarrison(player, city, 4, 1, roll)
+    destroyed := city.DamageBuildings(15, roll)
     model.afterTownAttack(player, city)
     return 0, len(lost), destroyed
 }
 
-func (model *GameModel) doCallTheVoid(city *citylib.City, player *playerlib.Player) (int, int, int) {
+func (model *GameModel) doCallTheVoid(city *citylib.City, player *playerlib.Player) (int, int, []buildinglib.Building) {
     // https://masterofmagic.fandom.com/wiki/Call_the_Void
 
     destroyedBuildings := city.DamageBuildings(50, dice.IntN)
@@ -647,7 +647,7 @@ func (model *GameModel) doCallTheVoid(city *citylib.City, player *playerlib.Play
         }
     }
 
-    return killedCitizens, killedUnits, len(destroyedBuildings)
+    return killedCitizens, killedUnits, destroyedBuildings
 }
 
 func (model *GameModel) GetCityEnchantmentsByBanner(banner data.BannerType) []playerlib.CityEnchantment {

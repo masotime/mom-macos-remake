@@ -411,16 +411,8 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 if town == nil || (spell.Name == "Call the Void" && blocked(town)) { return }
                 owner := game.GetPlayerByBanner(town.GetBanner())
                 game.townReaction(player, town, spell)
-                if spell.Name == "Earthquake" {
-                    game.Model.DoEarthquake(town, owner)
-                } else {
-                    game.Model.doCallTheVoid(town, owner)
-                    game.completedMagic(player, spell)
-                }
-                if owner.IsHuman() {
-                    game.Events <- &GameEventNotice{Message: fmt.Sprintf("%s cast %s on %s.", player.Wizard.Name, spell.DisplayName(), town.Name)}
-                    game.RefreshUI()
-                }
+                game.strikeTown(player, owner, town, spell)
+                if owner.IsHuman() { game.RefreshUI() }
                 return
             }
             selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
@@ -433,8 +425,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                         }
                         game.townReaction(player, city, spell)
                         game.doCastOnMap(yield, tileX, tileY, 12, 72, spell.Name, func (x int, y int, animationFrame int) {})
-                        game.Model.doCallTheVoid(city, owner)
-                    game.completedMagic(player, spell)
+                        game.strikeTown(player, owner, city, spell)
                         game.RefreshUI()
                         return
                     }
@@ -444,7 +435,10 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                         sound.Play()
                     }
 
-                    game.showCityEarthquake(yield, city, owner)
+                    game.showCityEarthquake(yield, city, owner, func() []buildinglib.Building {
+                        return game.strikeTown(player, owner, city, spell)
+                    })
+                    game.RefreshUI()
                 }
 
                 yield()
@@ -1264,10 +1258,11 @@ func (game *Game) doSummonUnit(player *playerlib.Player, unit units.Unit, spell 
     }
 }
 
-func (game *Game) showCityEarthquake(yield coroutine.YieldFunc, city *citylib.City, player *playerlib.Player) {
+func (game *Game) showCityEarthquake(yield coroutine.YieldFunc, city *citylib.City, player *playerlib.Player, strike func() []buildinglib.Building) {
     ui, quit, updateDestroyed, err := cityview.MakeEarthquakeView(game.Cache, city, player)
     if err != nil {
-        log.Printf("Error making new building view: %v", err)
+        log.Printf("Error making earthquake view: %v", err)
+        strike()
         return
     }
 
@@ -1291,10 +1286,7 @@ func (game *Game) showCityEarthquake(yield coroutine.YieldFunc, city *citylib.Ci
         }
     }
 
-    _, _, buildings := game.Model.DoEarthquake(city, player)
-    destroyed := set.NewSet(buildings...)
-
-    updateDestroyed(destroyed)
+    updateDestroyed(set.NewSet(strike()...))
 
     counter = game.Counter
 
