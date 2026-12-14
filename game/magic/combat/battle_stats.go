@@ -19,9 +19,9 @@ func prayerMaster(u *ArmyUnit) int {
 	return 0
 }
 
-func (army *Army) bonuses() armyBonuses {
+func (m *CombatModel) armyBonuses(army *Army) armyBonuses {
 	var best armyBonuses
-	for _, u := range army.units {
+	for _, u := range m.controlledUnits(army) {
 		if u.Unit.GetHealth() <= 0 {
 			continue
 		}
@@ -36,17 +36,46 @@ func (army *Army) bonuses() armyBonuses {
 }
 
 func (m *CombatModel) refreshBonuses() {
-	m.bonuses[TeamDefender] = m.DefendingArmy.bonuses()
-	m.bonuses[TeamAttacker] = m.AttackingArmy.bonuses()
+	m.bonuses[TeamDefender] = m.armyBonuses(m.DefendingArmy)
+	m.bonuses[TeamAttacker] = m.armyBonuses(m.AttackingArmy)
 	m.bonusesReady = true
 }
 
+// Begin_Combat_Turn applies special stats before rolling Confusion. A
+// spell that refreshes a target uses its controller at that instant.
+// A fresh summon has only regular stats until one of these refreshes.
+func (u *ArmyUnit) refreshBattleStats() {
+	u.awaitingStats = false
+	u.statsReversed = u.controller() != u.Team
+}
+
+func (m *CombatModel) refreshBattleStats() {
+	for _, army := range []*Army{m.AttackingArmy, m.DefendingArmy} {
+		for _, u := range army.units {
+			u.refreshBattleStats()
+		}
+	}
+}
+
+func (u *ArmyUnit) statsTeam() Team {
+	if u.statsReversed {
+		return oppositeTeam(u.Team)
+	}
+	return u.Team
+}
+func (u *ArmyUnit) hasBattleBonus(e data.CombatEnchantment) bool {
+	return !u.awaitingStats && u.Model.IsEnchantmentActive(e, u.statsTeam())
+}
 func (u *ArmyUnit) bonuses() armyBonuses {
+	if u.awaitingStats {
+		return armyBonuses{}
+	}
+	side := u.statsTeam()
 	if u.Model.bonusesReady {
-		return u.Model.bonuses[u.Team]
+		return u.Model.bonuses[side]
 	}
 	// Pre-deployment strength estimates don't call Initialize.
-	return u.Model.GetArmy(u).bonuses()
+	return u.Model.armyBonuses(u.Model.GetArmyForTeam(side))
 }
 
 func (m *CombatModel) GetLeadershipBonus(u *ArmyUnit) int {
@@ -59,18 +88,21 @@ func (m *CombatModel) GetLeadershipBonus(u *ArmyUnit) int {
 func (u *ArmyUnit) GetHolyBonusModifier() int { return u.bonuses().holy }
 
 func (u *ArmyUnit) highPrayer() bool {
-	return u.Model.IsEnchantmentActive(data.CombatEnchantmentHighPrayer, u.Team)
+	return u.hasBattleBonus(data.CombatEnchantmentHighPrayer)
 }
 func (u *ArmyUnit) prayer() bool {
-	return u.highPrayer() || u.Model.IsEnchantmentActive(data.CombatEnchantmentPrayer, u.Team)
+	return u.highPrayer() || u.hasBattleBonus(data.CombatEnchantmentPrayer)
 }
 func (u *ArmyUnit) blackPrayer() bool {
-	return u.Model.IsEnchantmentActive(data.CombatEnchantmentBlackPrayer, oppositeTeam(u.Team))
+	return !u.awaitingStats && u.Model.IsEnchantmentActive(data.CombatEnchantmentBlackPrayer, oppositeTeam(u.statsTeam()))
 }
 
 // The four strengths all respond to nodes, light and Mind Storm.
 // Black Prayer affects resistance twice as much as the other three.
 func (u *ArmyUnit) commonBonus() int {
+	if u.awaitingStats {
+		return 0
+	}
 	n := 0
 	if u.UnderNodeInfluence() {
 		n += 2
@@ -145,7 +177,7 @@ func (u *ArmyUnit) GetDefense() int {
 }
 
 func (u *ArmyUnit) metalFires() bool {
-	return u.GetRace() != data.RaceFantastic && !u.HasEnchantment(data.UnitEnchantmentFlameBlade) && u.Model.IsEnchantmentActive(data.CombatEnchantmentMetalFires, u.Team)
+	return u.GetRace() != data.RaceFantastic && !u.HasEnchantment(data.UnitEnchantmentFlameBlade) && u.hasBattleBonus(data.CombatEnchantmentMetalFires)
 }
 
 func (u *ArmyUnit) attackPower(n int) int {

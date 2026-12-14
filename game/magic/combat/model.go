@@ -589,6 +589,8 @@ type ArmyUnit struct {
     // whether this unit is currently under the effects of the Confusion curse
     ConfusionAction ConfusionAction
     confusionReversed bool // 1.31 controller changes retained across turns
+    statsReversed bool // controller when special stats were last applied
+    awaitingStats bool // newly summoned with regular stats only
 
     // number of times this unit was attacked this turn
     Attacked int
@@ -704,7 +706,7 @@ func (unit *ArmyUnit) CanNegateWeaponImmunity() bool {
         }
     }
 
-    if unit.Model.IsEnchantmentActive(data.CombatEnchantmentMetalFires, unit.Team) {
+    if unit.hasBattleBonus(data.CombatEnchantmentMetalFires) {
         return true
     }
 
@@ -740,7 +742,7 @@ func (unit *ArmyUnit) IsFlying() bool {
 }
 
 func (unit *ArmyUnit) IsInvisible() bool {
-    return unit.HasAbility(data.AbilityInvisibility) || unit.Model.IsEnchantmentActive(data.CombatEnchantmentMassInvisibility, unit.Team)
+    return unit.HasAbility(data.AbilityInvisibility) || unit.hasBattleBonus(data.CombatEnchantmentMassInvisibility)
 }
 
 func (unit *ArmyUnit) CanSee(other *ArmyUnit) bool {
@@ -880,7 +882,7 @@ func (unit *ArmyUnit) GetRealm() data.MagicType {
 }
 
 func (unit *ArmyUnit) GetWeaponBonus() data.WeaponBonus {
-    if unit.Unit.GetRace() != data.RaceFantastic && unit.Model.IsEnchantmentActive(data.CombatEnchantmentMetalFires, unit.Team) && !unit.HasEnchantment(data.UnitEnchantmentFlameBlade){
+    if unit.metalFires() {
         if unit.Unit.GetWeaponBonus() == data.WeaponNone {
             return data.WeaponMagic
         }
@@ -912,7 +914,7 @@ func (unit *ArmyUnit) IsMagicImmune(magic data.MagicType) bool {
 // true if this unit has the same realm as the current magic node
 func (unit *ArmyUnit) UnderNodeInfluence() bool {
     realm := unit.GetRealm()
-    return realm != data.MagicNone && realm == unit.Model.Influence
+    return !unit.awaitingStats && realm != data.MagicNone && realm == unit.Model.Influence
 }
 
 type UnitResistance interface {
@@ -1063,6 +1065,7 @@ func (unit *ArmyUnit) AddCurse(curse data.UnitEnchantment) {
     }
 
     unit.Curses = append(unit.Curses, curse)
+    unit.refreshBattleStats()
 }
 
 func (unit *ArmyUnit) RemoveCurse(curse data.UnitEnchantment) {
@@ -1080,6 +1083,7 @@ func (unit *ArmyUnit) RemoveCurse(curse data.UnitEnchantment) {
     unit.Curses = slices.DeleteFunc(unit.Curses, func(check data.UnitEnchantment) bool {
         return check == curse
     })
+    unit.refreshBattleStats()
 }
 
 func (unit *ArmyUnit) GetEnchantments() []data.UnitEnchantment {
@@ -1093,6 +1097,7 @@ func (unit *ArmyUnit) RemoveEnchantment(enchantment data.UnitEnchantment) {
     })
 
     unit.Unit.RemoveEnchantment(enchantment)
+    unit.refreshBattleStats()
     units.RestoreFigureDamage(unit.Unit, oldHits)
 }
 
@@ -1104,6 +1109,7 @@ func (unit *ArmyUnit) AddEnchantment(enchantment data.UnitEnchantment) {
 
     oldHits := unit.GetFullHitPoints()
     unit.Enchantments = append(unit.Enchantments, enchantment)
+    unit.refreshBattleStats()
     units.RestoreFigureDamage(unit.Unit, oldHits)
 }
 
@@ -1130,19 +1136,23 @@ func (unit *ArmyUnit) CanCast() bool {
 func (unit *ArmyUnit) GetMovementSpeed() fraction.Fraction {
     if unit.IsWebbed() || unit.IsAsleep() { return fraction.Zero() }
     speed := unit.Unit.CombatMovementSpeed(unit.GetEnchantments())
-    if unit.Model.IsEnchantmentActive(data.CombatEnchantmentEntangle, oppositeTeam(unit.Team)) {
+    if unit.Model.IsEnchantmentActive(data.CombatEnchantmentEntangle, oppositeTeam(unit.controller())) {
         speed = speed.Subtract(fraction.FromInt(1))
     }
     return fraction.Zero().Max(speed)
 }
 
 func (unit *ArmyUnit) ResetTurnData(model *CombatModel) {
+    unit.resetTurnStats()
+    unit.rollConfusion(model, dice.IntN)
+}
+
+func (unit *ArmyUnit) resetTurnStats() {
+    unit.refreshBattleStats()
     unit.MovesLeft = unit.GetMovementSpeed()
     unit.Paths = make(map[image.Point]pathfinding.Path)
     unit.Casted = false
     unit.Attacked = 0
-
-    unit.rollConfusion(model, dice.IntN)
 }
 
 type DamageModifiers struct {
@@ -1391,8 +1401,7 @@ func (unit *ArmyUnit) CauseFear() int {
 func (unit *ArmyUnit) ToDefend(modifiers DamageModifiers) int {
     modifier := 0
 
-    if unit.Model.IsEnchantmentActive(data.CombatEnchantmentHighPrayer, unit.Team) ||
-       unit.Model.IsEnchantmentActive(data.CombatEnchantmentPrayer, unit.Team) {
+    if unit.prayer() {
         modifier += 10
     }
 
@@ -1734,6 +1743,9 @@ type CombatModel struct {
 
     // track how many units were killed on each side, so experience
     // can be given out after combat ends
+    // Combat starts with attackers then defenders. Summons join at the
+    // end, even when they fight for the attacker.
+    deployment []*ArmyUnit
     DefeatedDefenders int
     DefeatedAttackers int
 
@@ -2209,11 +2221,9 @@ func (model *CombatModel) AddEnchantment(player ArmyPlayer, enchantment data.Com
         return false
     }
 
-    if player == model.DefendingArmy.Player {
-        return model.DefendingArmy.AddEnchantment(enchantment)
-    } else {
-        return model.AttackingArmy.AddEnchantment(enchantment)
-    }
+    if !model.GetArmyForPlayer(player).AddEnchantment(enchantment) { return false }
+    model.refreshBattleStats()
+    return true
 }
 
 func (model *CombatModel) summonUnit(army *Army, x int, y int, unit units.Unit, facing units.Facing, summoned bool) *ArmyUnit {
@@ -2236,6 +2246,7 @@ func (model *CombatModel) addNewUnit(player ArmyPlayer, x int, y int, unit units
         MovesLeft: fraction.FromInt(unit.MovementSpeed),
         LastTurn: model.CurrentTurn-1,
         Summoned: summoned,
+        awaitingStats: summoned,
         Id: model.NextUnitId(),
     }
 
@@ -2256,6 +2267,7 @@ func (model *CombatModel) addNewUnit(player ArmyPlayer, x int, y int, unit units
     }
 
     army := model.GetArmy(&newUnit)
+    model.deployment = append(model.battleSlots(), &newUnit)
     army.deployed = append(army.deployed, &newUnit)
     return &newUnit
 }
@@ -2898,6 +2910,7 @@ func (model *CombatModel) SwitchTeams(target *ArmyUnit) {
 
     newArmy.AddArmyUnit(target)
     target.Team = model.GetTeamForArmy(newArmy)
+    target.refreshBattleStats()
 }
 
 func (model *CombatModel) ApplyCreatureBinding(target *ArmyUnit){
@@ -4489,6 +4502,7 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
             army := model.GetArmyById(event.ArmyId)
             enchantment := event.Enchantment
             army.AddEnchantment(enchantment)
+            model.refreshBattleStats()
 
         case RemoteRemoveUnitEnchantmentType:
             event := event.(*RemoteRemoveUnitEnchantmentEvent)

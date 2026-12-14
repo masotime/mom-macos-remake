@@ -66,7 +66,20 @@ func TestLightningCommitsBeforeAnimation(t *testing.T) {
 	m.Events = make(chan CombatEvent, 5)
 	target := m.DefendingArmy.units[0]
 	start := target.GetHealth()
-	m.callLightning(m.DefendingArmy, func(int) int { return 0 })
+	// The first slot belongs to the attacker. Draw the defender, then
+	// pass the coin flip once per bolt.
+	coin := false
+	targetSecondSlot := func(n int) int {
+		if n == 3 {
+			return 0
+		}
+		coin = !coin
+		if coin {
+			return 1
+		}
+		return 0
+	}
+	m.callLightning(m.DefendingArmy, targetSecondSlot)
 	if len(m.Events) != 3 {
 		t.Fatal("bolts", len(m.Events))
 	}
@@ -81,8 +94,110 @@ func TestLightningCommitsBeforeAnimation(t *testing.T) {
 		t.Fatal("model and animation disagree")
 	}
 	target.Enchantments = []data.UnitEnchantment{data.UnitEnchantmentWraithForm}
-	m.callLightning(m.DefendingArmy, func(int) int { return 0 })
+	m.callLightning(m.DefendingArmy, targetSecondSlot)
 	if len(m.Events) != 0 {
 		t.Fatal("invalid lightning target")
+	}
+}
+
+func TestSummonFirstRoundStats(t *testing.T) {
+	for _, refresh := range []string{"round", "target", "field", "dispel"} {
+		t.Run(refresh, func(t *testing.T) {
+			m, _ := movementField(units.HighMenBowmen)
+			m.Influence = data.NatureMagic
+			m.CurrentTurn = 2
+			a := m.AttackingArmy
+			a.AddEnchantment(data.CombatEnchantmentHighPrayer)
+			a.AddEnchantment(data.CombatEnchantmentMassInvisibility)
+			m.refreshBonuses()
+			u := m.addNewUnit(a.Player, 6, 5, units.EarthElemental, units.FacingDown, true)
+			if !u.MovesLeft.GreaterThan(fraction.Zero()) || u.LastTurn >= m.CurrentTurn {
+				t.Fatal("fresh summon cannot act")
+			}
+			stats := func() [4]int {
+				return [4]int{u.GetMeleeAttackPower(), u.GetDefense(), u.GetResistance(), u.ToDefend(DamageModifiers{})}
+			}
+			base := [4]int{u.Unit.GetMeleeAttackPower(), u.Unit.GetDefense(), u.Unit.GetResistance(), u.Unit.GetToDefend()}
+			if stats() != base || u.IsInvisible() || u.UnderNodeInfluence() {
+				t.Fatalf("fresh %v want %v", stats(), base)
+			}
+			switch refresh {
+			case "round":
+				m.NextTurn()
+			case "target":
+				u.AddEnchantment(data.UnitEnchantmentFlight)
+			case "field":
+				m.AddEnchantment(a.Player, data.CombatEnchantmentBlur)
+			case "dispel":
+				m.disenchantArea(a.Player, battleDispel{roll: func(int) int { return 0 }})
+			}
+			want := [4]int{base[0] + 4, base[1] + 4, base[2] + 5, base[3] + 10}
+			if stats() != want || !u.IsInvisible() || !u.UnderNodeInfluence() {
+				t.Fatalf("refreshed %v want %v", stats(), want)
+			}
+		})
+	}
+}
+
+func TestConfusionStatsBeforeRoll(t *testing.T) {
+	m, _ := movementField(units.HighMenBowmen)
+	m.AttackingArmy.AddEnchantment(data.CombatEnchantmentHighPrayer)
+	m.DefendingArmy.AddEnchantment(data.CombatEnchantmentEntangle)
+	u := fieldOpponent(m, units.ArchAngel, 7, 5)
+	u.AddCurse(data.UnitCurseConfusion)
+	u.rollConfusion(m, func(int) int { return 2 })
+	if u.highPrayer() {
+		t.Fatal("control roll retroactively applied prayer")
+	}
+	m.refreshBonuses()
+	if m.bonuses[TeamDefender].holy != 0 || m.bonuses[TeamAttacker].holy == 0 {
+		t.Fatal("aura on wrong side")
+	}
+	u.resetTurnStats()
+	if !u.highPrayer() || !u.MovesLeft.Equals(u.Unit.CombatMovementSpeed(u.GetEnchantments()).Subtract(fraction.FromInt(1))) {
+		t.Fatalf("next round prayer or entangle %v", u.MovesLeft)
+	}
+	u.rollConfusion(m, func(int) int { return 2 })
+	if u.controller() != TeamDefender || !u.highPrayer() {
+		t.Fatal("new roll undid the incoming controller's stats")
+	}
+	u.AddCurse(data.UnitCurseVertigo)
+	if u.highPrayer() {
+		t.Fatal("targeted refresh missed control change")
+	}
+}
+
+func TestLightningOriginalSlots(t *testing.T) {
+	m, _, foe, u := borrowBowmen(t)
+	m.Events = make(chan CombatEvent, 5)
+	m.KillUnit(foe)
+	// New attacking unit occupies the last slot, after both original defenders.
+	extra := m.addNewUnit(m.AttackingArmy.Player, 8, 5, units.AirElemental, units.FacingDown, true)
+	slots := m.battleSlots()
+	if len(slots) != 4 || slots[1] != foe || slots[2] != u || slots[3] != extra {
+		t.Fatal("deployment order")
+	}
+	tries := 0
+	m.callLightning(m.AttackingArmy, func(n int) int {
+		switch n {
+		case 4:
+			tries++
+			return 1
+		case 2:
+			t.Fatal("rolled for a dead defender")
+		}
+		return 0
+	})
+	if tries != 30 || len(m.Events) != 0 {
+		t.Fatalf("missed bolts %d,%d", tries, len(m.Events))
+	}
+	m.callLightning(m.AttackingArmy, func(n int) int {
+		if n == 4 {
+			return 2
+		}
+		return 0
+	})
+	if len(m.Events) == 0 || (<-m.Events).(*CombatEventCreateLightningBolt).Target != u {
+		t.Fatal("borrowed troops should be vulnerable to their original wizard")
 	}
 }

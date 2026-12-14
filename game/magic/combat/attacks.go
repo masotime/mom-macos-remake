@@ -62,7 +62,7 @@ func (u *ArmyUnit) attackChance(d *ArmyUnit, kind artifact.Attack, distance int,
 	if u.HasCurse(data.UnitCurseVertigo) {
 		chance -= 20
 	}
-	if u.Model.IsEnchantmentActive(data.CombatEnchantmentWarpReality, TeamEither) && u.GetRealm() != data.ChaosMagic {
+	if !u.awaitingStats && u.Model.IsEnchantmentActive(data.CombatEnchantmentWarpReality, TeamEither) && u.GetRealm() != data.ChaosMagic {
 		chance -= 20
 	}
 	if d.IsInvisible() && !u.HasAbility(data.AbilityIllusionsImmunity) {
@@ -113,7 +113,7 @@ func (u *ArmyUnit) strikeRolls(d *ArmyUnit, kind artifact.Attack, distance, figu
 	}
 	chance := u.attackChance(d, kind, distance, counter)
 	chaos := u.itemPower(kind, data.ItemAbilityChaos)
-	blur := d.Model.IsEnchantmentActive(data.CombatEnchantmentBlur, d.Team) && !d.HasAbility(data.AbilityIllusionsImmunity)
+	blur := d.Model.IsEnchantmentActive(data.CombatEnchantmentBlur, d.controller()) && !d.HasAbility(data.AbilityIllusionsImmunity)
 	rolls := make([]int, figures)
 	for i := range rolls {
 		switch {

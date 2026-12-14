@@ -65,6 +65,7 @@ func (m *CombatModel) DoDisenchantArea(spells spellbook.Spells, caster ArmyPlaye
 }
 
 func (m *CombatModel) disenchantArea(caster ArmyPlayer, d battleDispel) {
+	defer m.refreshBattleStats()
 	foe := m.GetOppositeArmyForPlayer(caster)
 	if foe.Player.GetWizard().Banner != data.BannerBrown {
 		for _, e := range slices.Clone(foe.Enchantments) {
@@ -164,6 +165,7 @@ func (m *CombatModel) DoDisenchantUnit(spells spellbook.Spells, u *ArmyUnit, own
 	d := battleDispel{spells, strength, dice.IntN}
 	m.dispelSquare(u, d)
 	m.dispelBenefits(u, owner, d)
+	u.refreshBattleStats()
 }
 
 func (m *CombatModel) dispelBenefits(u *ArmyUnit, owner ArmyPlayer, d battleDispel) {
@@ -214,6 +216,7 @@ func (m *CombatModel) dispelBenefits(u *ArmyUnit, owner ArmyPlayer, d battleDisp
 func (m *CombatModel) DoDisenchantUnitCurses(spells spellbook.Spells, u *ArmyUnit, _ ArmyPlayer, strength int) {
 	m.dispelSquare(u, battleDispel{spells, strength, dice.IntN})
 	m.clearCurses(u)
+	u.refreshBattleStats()
 }
 
 func (m *CombatModel) clearCurses(u *ArmyUnit) {

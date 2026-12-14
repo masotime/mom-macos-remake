@@ -10,10 +10,17 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
 
+func (m *CombatModel) battleSlots() []*ArmyUnit {
+	if m.deployment != nil {
+		return m.deployment
+	}
+	return slices.Concat(m.AttackingArmy.deployed, m.DefendingArmy.deployed)
+}
+
 // A new summon consumes a deployment slot permanently. A revival reuses
 // an old one. In both cases only nine active units fit on a side.
 func (m *CombatModel) summonRoom(a *Army, revive bool) bool {
-	return len(a.units) < data.MaxUnitsInStack && (revive || len(m.AttackingArmy.deployed)+len(m.DefendingArmy.deployed) < 36)
+	return len(m.controlledUnits(a)) < data.MaxUnitsInStack && (revive || len(m.AttackingArmy.deployed)+len(m.DefendingArmy.deployed) < 36)
 }
 
 func (m *CombatModel) deadTargets(a *Army, animate bool) []*ArmyUnit {
