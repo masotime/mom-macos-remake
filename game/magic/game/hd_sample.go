@@ -175,7 +175,7 @@ func (game *Game) trainingBattle(yield coroutine.YieldFunc) {
 func (game *Game) handleHD(yield coroutine.YieldFunc, p *player.Player) bool {
 	q := image.Pt(inputmanager.MousePosition())
 	selected := func(r image.Rectangle) bool { return inputmanager.LeftClick() && q.In(r) }
-	if selected(game.hd.battle()) || game.hdShortcut(ebiten.KeyT) {
+	if game.Sample && game.hdShortcut(ebiten.KeyT) {
 		game.trainingBattle(yield)
 		return true
 	}

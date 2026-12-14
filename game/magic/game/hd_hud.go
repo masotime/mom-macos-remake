@@ -21,8 +21,7 @@ func (v *hdView) miniRect() image.Rectangle { return bounds(v.center()-192, 122,
 func (v *hdView) minus() image.Rectangle    { return bounds(v.center()-192, 352, 60, 55) }
 func (v *hdView) plus() image.Rectangle     { return bounds(v.center()+132, 352, 60, 55) }
 func (v *hdView) zoom() image.Rectangle     { return bounds(v.center()-128, 352, 256, 55) }
-func (v *hdView) capital() image.Rectangle  { return bounds(v.center()-192, 1136, 186, 78) }
-func (v *hdView) battle() image.Rectangle   { return bounds(v.center()+6, 1136, 186, 78) }
+func (v *hdView) capital() image.Rectangle  { return bounds(v.center()-192, 1136, 384, 78) }
 func (v *hdView) slot(i int) image.Rectangle {
 	return bounds(v.center()-190+130*(i%3), 571+123*(i/3), 120, 114)
 }
@@ -282,30 +281,19 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 	}
 	hdRule(screen, cx, 1116, 378)
 	hdButton(screen, v.capital(), "Capital", false, p.FindFortressCity() != nil)
-	hdButton(screen, v.battle(), "Training", false, true)
 }
 
 func (v *hdView) highlight(screen *ebiten.Image, game *Game, world *Overworld, point image.Point) {
 	hover := v.pick(world.Camera, float64(point.X), float64(point.Y))
 	tx, ty := world.Map.WrapX(hover.X), hover.Y
 	if world.Fog.GetFog(tx, ty) != 0 {
-		tile := world.Map.GetTile(tx, ty)
 		r := v.tileRect(world.Camera, hover.X, hover.Y).Intersect(v.mapRect())
 		if !r.Empty() {
 			frame(screen, r, color.RGBA{238, 213, 144, 195}, 3)
 		}
-		desc := tile.Tile.Name()
-		if city, _ := game.Model.FindCity(tx, ty, game.Model.Plane); city != nil {
-			desc = city.Name
+		if scale.Wide && !v.draggingInset {
+			game.drawTileSummary(screen, world, image.Pt(tx, ty), r)
 		}
-		// Keep the hovered square clickable and visible in the lower corner.
-		caption := bounds(28, 1349, 344, 63)
-		if caption.Overlaps(r) {
-			caption = caption.Add(image.Pt(hdMapWidth-caption.Dx()-56, 0))
-		}
-		fill(screen, caption, color.RGBA{3, 18, 22, 226})
-		frame(screen, caption, brass, 2)
-		label(screen, desc, caption.Min.X+caption.Dx()/2, 1380, 33, 315, true, cream)
 	}
 }
 

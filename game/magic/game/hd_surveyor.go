@@ -3,16 +3,18 @@ package game
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
 )
 
 // Keep the tile yields and city estimates in fixed positions so the player
 // can compare sites by moving the pointer, even across a resource or node.
-func drawHDSurvey(screen *ebiten.Image, game *Game, world *Overworld, selected image.Point, cityText string, buildable bool, population, production, goldBonus int) {
+func drawHDSurvey(screen *ebiten.Image, game *Game, world *Overworld, selected image.Point, cityText string, resources surveyResources) {
 	const width = 368
 	cx := game.hd.center()
 	x, y := selected.X, selected.Y
@@ -29,6 +31,139 @@ func drawHDSurvey(screen *ebiten.Image, game *Game, world *Overworld, selected i
 		return
 	}
 
+	report := game.describeTile(world, selected)
+	name, yields, details := report.name, report.yields, report.details
+	if report.city != "" {
+		details = append(details, surveyLine{report.city, true})
+	}
+	label(screen, name, cx, 626, 36, width, true, gold)
+	state := "Visible"
+	if fog == data.FogTypeExplored {
+		state = "Explored"
+	}
+	label(screen, fmt.Sprintf("%s   ·   %d, %d", state, x, y), cx, 670, 27, width, false, celadon)
+
+	for i, title := range []string{"Food", "Production", "Gold"} {
+		col := cx + (i-1)*128
+		label(screen, title, col, 722, 26, 120, false, cream)
+		label(screen, yields[i], col, 763, 34, 120, false, celadon)
+	}
+
+	if len(details) == 0 {
+		details = append(details, surveyLine{"No special resources", false})
+	}
+	step := min(45, 184/len(details))
+	for i, detail := range details {
+		c := cream
+		if detail.heading {
+			c = gold
+		}
+		dy := (2*i + 1 - len(details)) * step / 2
+		label(screen, detail.text, cx, 884+dy, min(31, step-4), width, detail.heading, c)
+	}
+
+	hdRule(screen, cx, 992, width)
+	if !resources.Enabled {
+		label(screen, "City site", cx, 1040, 32, width, true, gold)
+		// Balance up to three lines of the supplied settlement restriction.
+		lineY := 1102
+		for lines := min(3, (len(cityText)+24)/25); lines > 1 && len(cityText) > 0; lines-- {
+			mid := len(cityText) / lines
+			cut := strings.LastIndexByte(cityText[:mid+1], ' ')
+			next := strings.IndexByte(cityText[mid:], ' ')
+			if next >= 0 && (cut < 0 || next < mid-cut) {
+				cut = mid + next
+			}
+			if cut < 0 {
+				break
+			}
+			label(screen, cityText[:cut], cx, lineY, 30, width, false, cream)
+			lineY += 40
+			cityText = cityText[cut+1:]
+		}
+		label(screen, cityText, cx, lineY, 30, width, false, cream)
+		return
+	}
+	label(screen, cityText, cx, 1040, 32, width, true, gold)
+	values := [3]string{fmt.Sprint(resources.MaximumPopulation), surveyPercent(resources.ProductionBonus), surveyPercent(resources.GoldBonus)}
+	for i, title := range []string{"Maximum population", "Production bonus", "Gold bonus"} {
+		row := 1100 + i*54
+		label(screen, title, cx-54, row, 29, 244, false, cream)
+		label(screen, values[i], cx+127, row, 32, 105, false, celadon)
+	}
+}
+
+type surveyResources struct {
+	Enabled                                       bool
+	MaximumPopulation, ProductionBonus, GoldBonus int
+}
+
+func (game *Game) surveySite(point image.Point, occupied bool) (string, surveyResources) {
+	x, y := point.X, point.Y
+	plane := game.Model.Plane
+	if !game.Model.CurrentMap().GetTile(x, y).Tile.IsLand() {
+		return "Cannot build cities on water.", surveyResources{}
+	}
+	if !occupied && game.Model.NearCity(point, 3, plane) {
+		return "Another city is within three squares.", surveyResources{}
+	}
+	return "City Resources", surveyResources{
+		Enabled:           true,
+		MaximumPopulation: game.Model.ComputeMaximumPopulation(x, y, plane),
+		ProductionBonus:   game.CityProductionBonus(x, y, plane),
+		GoldBonus:         game.CityGoldBonus(x, y, plane),
+	}
+}
+
+// Checking a catchment scans the city list for each surrounding square.
+// Reuse the last estimate until the pointer moves or the HUD refreshes.
+type hoverSite struct {
+	world       *maplib.Map
+	pos         image.Point
+	turn        uint64
+	occupied    bool
+	restriction string
+	resources   surveyResources
+}
+
+func (game *Game) hoverSite(pos image.Point, occupied bool) (string, surveyResources) {
+	v := &game.hd.site
+	m := game.Model.CurrentMap()
+	if v.world != m || v.pos != pos || v.turn != game.Model.TurnNumber || v.occupied != occupied {
+		v.world, v.pos, v.turn, v.occupied = m, pos, game.Model.TurnNumber, occupied
+		v.restriction, v.resources = game.surveySite(pos, occupied)
+	}
+	return v.restriction, v.resources
+}
+
+type surveyLine struct {
+	text    string
+	heading bool
+}
+type tileDescription struct {
+	name, city string
+	yields     [3]string
+	details    []surveyLine
+}
+
+func surveyPercent(value int) string {
+	if value == 0 {
+		return "0%"
+	}
+	return fmt.Sprintf("%+d%%", value)
+}
+
+// The inspector and Surveyor share yields, node disguises and scouting rules.
+// An unseen encounter never gives away the identity of its defenders.
+func (game *Game) describeTile(world *Overworld, pos image.Point) tileDescription {
+	x, y := pos.X, pos.Y
+	if world.Fog.GetFog(x, y) == data.FogTypeUnexplored {
+		return tileDescription{}
+	}
+	m, ok := world.Map.(*maplib.Map)
+	if !ok {
+		return tileDescription{}
+	}
 	tile := m.GetTile(x, y)
 	name := tile.Name(m)
 	node := m.GetMagicNode(x, y)
@@ -42,34 +177,11 @@ func drawHDSurvey(screen *ebiten.Image, game *Game, world *Overworld, selected i
 			name = "Mountain"
 		}
 	}
-	label(screen, name, cx, 626, 36, width, true, gold)
-	state := "Visible"
-	if fog == data.FogTypeExplored {
-		state = "Explored"
-	}
-	label(screen, fmt.Sprintf("%s   ·   %d, %d", state, x, y), cx, 670, 27, width, false, celadon)
-
-	percent := func(value int) string {
-		if value == 0 {
-			return "0%"
-		}
-		return fmt.Sprintf("%+d%%", value)
-	}
-	yields := [3]string{tile.FoodBonus().NormalString(), percent(tile.ProductionBonus(false)), percent(tile.GoldBonus(m))}
-	for i, title := range []string{"Food", "Production", "Gold"} {
-		col := cx + (i-1)*128
-		label(screen, title, col, 722, 26, 120, false, cream)
-		label(screen, yields[i], col, 763, 34, 120, false, celadon)
-	}
-
 	// The site can be known before the player has scouted its defenders.
-	type line struct {
-		text    string
-		heading bool
-	}
-	var details []line
-	feature := func(s string) { details = append(details, line{s, true}) }
-	note := func(s string) { details = append(details, line{s, false}) }
+	var details []surveyLine
+	var cityName string
+	feature := func(s string) { details = append(details, surveyLine{s, true}) }
+	note := func(s string) { details = append(details, surveyLine{s, false}) }
 	if tile.Corrupted() {
 		feature("Corruption")
 	}
@@ -107,7 +219,7 @@ func drawHDSurvey(screen *ebiten.Image, game *Game, world *Overworld, selected i
 			feature(encounter.Type.Name())
 		}
 		switch {
-		case !encounter.ExploredBy.Contains(game.Model.GetHumanPlayer()):
+		case encounter.ExploredBy == nil || !encounter.ExploredBy.Contains(game.Model.GetHumanPlayer()):
 			note("Unexplored")
 		case len(encounter.Units) == 0:
 			note("Empty")
@@ -117,50 +229,65 @@ func drawHDSurvey(screen *ebiten.Image, game *Game, world *Overworld, selected i
 	}
 	for _, city := range world.Cities {
 		if city.X == x && city.Y == y {
-			feature(city.String())
+			cityName = city.String()
 			break
 		}
 	}
-	if len(details) == 0 {
-		note("No special resources")
-	}
-	step := min(45, 184/len(details))
-	for i, detail := range details {
-		c := cream
-		if detail.heading {
-			c = gold
-		}
-		dy := (2*i + 1 - len(details)) * step / 2
-		label(screen, detail.text, cx, 884+dy, min(31, step-4), width, detail.heading, c)
-	}
+	yields := [3]string{tile.FoodBonus().NormalString(), surveyPercent(tile.ProductionBonus(false)), surveyPercent(tile.GoldBonus(m))}
 
-	hdRule(screen, cx, 992, width)
-	if !buildable {
-		label(screen, "City site", cx, 1040, 32, width, true, gold)
-		// Balance up to three lines of the supplied settlement restriction.
-		lineY := 1102
-		for lines := min(3, (len(cityText)+24)/25); lines > 1 && len(cityText) > 0; lines-- {
-			mid := len(cityText) / lines
-			cut := strings.LastIndexByte(cityText[:mid+1], ' ')
-			next := strings.IndexByte(cityText[mid:], ' ')
-			if next >= 0 && (cut < 0 || next < mid-cut) {
-				cut = mid + next
-			}
-			if cut < 0 {
-				break
-			}
-			label(screen, cityText[:cut], cx, lineY, 30, width, false, cream)
-			lineY += 40
-			cityText = cityText[cut+1:]
-		}
-		label(screen, cityText, cx, lineY, 30, width, false, cream)
+	return tileDescription{name, cityName, yields, details}
+}
+
+// Keep the highlighted square visible and clickable, even at the lower edge.
+func tileSummaryRect(tile image.Rectangle, lines int) image.Rectangle {
+	const margin, width = 22, 530
+	h := 109 + lines*28
+	box := bounds(margin, scale.HDHeight-margin-h, width, h)
+	if box.Overlaps(tile) {
+		box = box.Add(image.Pt(hdMapWidth-width-2*margin, 0))
+	}
+	return box
+}
+
+func (game *Game) drawTileSummary(screen *ebiten.Image, world *Overworld, pos image.Point, tile image.Rectangle) {
+	info := game.describeTile(world, pos)
+	if info.name == "" {
 		return
 	}
-	label(screen, cityText, cx, 1040, 32, width, true, gold)
-	values := [3]string{fmt.Sprint(population), percent(production), percent(goldBonus)}
-	for i, title := range []string{"Maximum population", "Production bonus", "Gold bonus"} {
-		row := 1100 + i*54
-		label(screen, title, cx-54, row, 29, 244, false, cream)
-		label(screen, values[i], cx+127, row, 32, 105, false, celadon)
+	restriction, site := game.hoverSite(pos, info.city != "")
+	name := info.name
+	if info.city != "" {
+		name = info.city + "  ·  " + name
+	}
+	var notes []string
+	for _, detail := range info.details {
+		if detail.heading || len(notes) == 0 {
+			notes = append(notes, detail.text)
+		} else {
+			notes[len(notes)-1] += "  ·  " + detail.text
+		}
+	}
+	box := tileSummaryRect(tile, len(notes))
+	fill(screen, box, color.RGBA{3, 24, 27, 239})
+	frame(screen, box, brass, 2)
+	x, y := box.Min.X, box.Min.Y
+	label(screen, name, x+211, y+22, 25, 400, true, gold)
+	label(screen, fmt.Sprintf("%d, %d", pos.X, pos.Y), x+464, y+22, 24, 103, false, celadon)
+	fill(screen, bounds(x+12, y+39, 506, 1), brass)
+	row := func(offset int, title, food, prod, gp string) {
+		label(screen, title, x+51, y+offset, 23, 87, true, gold)
+		label(screen, food, x+169, y+offset, 25, 146, false, cream)
+		label(screen, "Prod. "+prod, x+322, y+offset, 25, 149, false, cream)
+		label(screen, "Gold "+gp, x+457, y+offset, 25, 127, false, cream)
+	}
+	row(57, "Tile", "Food "+info.yields[0], info.yields[1], info.yields[2])
+	if site.Enabled {
+		row(86, "City", fmt.Sprintf("Max pop. %d", site.MaximumPopulation), surveyPercent(site.ProductionBonus), surveyPercent(site.GoldBonus))
+	} else {
+		label(screen, "City", x+51, y+86, 23, 87, true, gold)
+		label(screen, restriction, x+302, y+86, 24, 417, false, cream)
+	}
+	for i, note := range notes {
+		label(screen, note, x+box.Dx()/2, y+115+i*28, 24, 502, false, celadon)
 	}
 }

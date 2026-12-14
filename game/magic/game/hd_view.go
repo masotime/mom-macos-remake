@@ -33,8 +33,11 @@ type hdMapLayer struct {
 }
 
 type hdView struct {
+	site                       hoverSite
 	restored                   bool
 	level                      int
+	draggingInset              bool
+	insetAnchor                image.Point
 	fraction                   float64
 	world, mini, listMap, turn *ebiten.Image
 	fog, miniFog, listFog      hdFog

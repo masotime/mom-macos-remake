@@ -71,14 +71,7 @@ func (game *Game) doSurveyor(yield coroutine.YieldFunc) {
 
     var cityInfoText font.WrappedText
     var surveyText string
-    type Resources struct {
-        Enabled bool
-        MaximumPopulation int
-        ProductionBonus int
-        GoldBonus int
-    }
-
-    var resources Resources
+    var resources surveyResources
 
     cancelBackground, _ := game.ImageCache.GetImage("main.lbx", 47, 0)
 
@@ -348,8 +341,7 @@ func (game *Game) doSurveyor(yield coroutine.YieldFunc) {
     game.pushTask(&overworld, ui, hdMapTask{
             title: "Surveyor", plane: true,
             details: func(dst *ebiten.Image) {
-                drawHDSurvey(dst, game, &overworld, selectedPoint, surveyText, resources.Enabled,
-                    resources.MaximumPopulation, resources.ProductionBonus, resources.GoldBonus)
+                drawHDSurvey(dst, game, &overworld, selectedPoint, surveyText, resources)
             },
     })
     defer game.PopDrawer()
@@ -373,27 +365,8 @@ func (game *Game) doSurveyor(yield coroutine.YieldFunc) {
 
             if selectedPoint != newPoint {
                 selectedPoint = newPoint
-                resources.Enabled = false
-
-                text := ""
-
-                tile := game.Model.CurrentMap().GetTile(newX, newY)
-
-                if !tile.Tile.IsLand() {
-                    text = "Cannot build cities on water."
-                } else if cityMap[newPoint] == nil && game.Model.NearCity(newPoint, 3, game.Model.Plane) {
-                    text = "Another city is within three squares."
-                } else {
-                    text = "City Resources"
-                    resources.Enabled = true
-                    // FIXME: compute proper values for these
-                    resources.MaximumPopulation = game.Model.ComputeMaximumPopulation(newX, newY, game.Model.Plane)
-                    resources.ProductionBonus = game.CityProductionBonus(newX, newY, game.Model.Plane)
-                    resources.GoldBonus = game.CityGoldBonus(newX, newY, game.Model.Plane)
-                }
-
-                surveyText = text
-                cityInfoText = fonts.YellowFont.CreateWrappedText(float64(cancelBackground.Bounds().Dx() - 9), 1, text)
+                surveyText, resources = game.surveySite(newPoint, cityMap[newPoint] != nil)
+                cityInfoText = fonts.YellowFont.CreateWrappedText(float64(cancelBackground.Bounds().Dx() - 9), 1, surveyText)
             }
         } else {
             selectedPoint = image.Pt(-1,-1)

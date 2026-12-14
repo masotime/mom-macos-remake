@@ -16,13 +16,14 @@ The examples below use the optional Alderkeep sample. Launch it with `open -n "d
 | --- | --- |
 | **V** or the grid size below the minimap | Cycle through **28 × 20** (default), **21 × 15** and **14 × 10**. The toolbar and sidebar stay the same size. |
 | **−** and **+** or scroll | Zoom one step at a time. The widest setting shows **42 × 30** tiles. City names appear at 28 × 20 and closer. |
-| Minimap | Click to recenter the view. The light rectangle shows the area on screen. |
-| **Info → Surveyor** | Hover over a square to inspect it. **Cancel** or **Esc** returns to the map. |
+| Minimap | Click to recenter the view or drag the light rectangle to pan. The focus follows the pointer across the map seam. |
+| Map hover | The lower corner compares tile yields with a city's maximum population, production and gold bonuses. Special resources, scouting and settlement restrictions appear when relevant. The panel moves aside to keep your target clear. |
+| **Info → Surveyor** | Open the full survey and hover over a square to inspect it. **Cancel** or **Esc** returns to the map. |
 | **C** or **Capital** | Inspect the buildings and citizens. Look for the orange forge, sparks and moving smoke in the Smithy. Hover over a building to identify it. Use **OK** to return. |
 | **Change** in the capital | Inspect [buildings](../../dist/Playtest/frames/ports/unchanged.png) or [recruits](../../dist/Playtest/frames/order/knights.png). Right-click a choice or ability for help. **OK**, Enter or a double-click applies the selection. **Cancel** or Escape keeps the current project. |
 | **Cities** | Left-click a city to visit it. Right-click its row to choose production. [View the city list](../../dist/Playtest/frames/populace/list.png). |
 | **Armies** | Hover over a portrait to locate a stack. Right-click a unit for details. [View the roster](../../dist/Playtest/frames/braxcheck/armies.png). |
-| **T** or **Training** | Direct the blue Spearmen or choose **Auto** to watch a battle. Neither training wizard knows combat spells. **Esc** returns to the map. Both armies are temporary. |
+| **T** in the development sample only | Launch with `-sample` for training. Direct the blue Spearmen or choose **Auto** to watch a battle. Neither training wizard knows combat spells. **Esc** returns to the map. Both armies are temporary. |
 | Unit portraits | Toggle the active units. Click an adjacent grassland tile to move. Use **Done** for each remaining group, then **Next Turn**. Choose a research spell when prompted. |
 | **G** or **Game** | Select a slot, type a name and choose **Save**. On the next launch, choose **Continue** or use **Load** to pick a slot. |
 

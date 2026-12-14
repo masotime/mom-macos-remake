@@ -29,14 +29,77 @@ func insetCenter(cam camera.Camera) image.Point {
 	return image.Pt(int(math.Round(cam.GetOffsetX())), int(math.Round(cam.GetOffsetY())))
 }
 
+// Return the fixed terrain origin and the movable focus outline in local
+// inset pixels. Follow the focus only when it would leave the inset.
+func (v *hdView) insetLayout(cam camera.Camera, m OverworldMap) (image.Point, image.Rectangle) {
+	center := insetCenter(cam)
+	if v.draggingInset {
+		halfX := int(math.Ceil(float64(cam.SizeX) / cam.GetZoom() / 2))
+		halfY := int(math.Ceil(float64(cam.SizeY) / cam.GetZoom() / 2))
+		limitX, limitY := max(0, miniCols/2-halfX), max(0, miniRows/2-halfY)
+		dx := m.XDistance(m.WrapX(center.X), m.WrapX(v.insetAnchor.X))
+		center.X += min(limitX, max(-limitX, dx))
+		center.Y += min(limitY, max(-limitY, v.insetAnchor.Y-center.Y))
+	}
+	box := v.miniRect()
+	sx, sy := float64(box.Dx())/miniCols, float64(box.Dy())/miniRows
+	left, top := center.X-miniCols/2, center.Y-miniRows/2
+	x, y := cam.GetZoomedX()-float64(left), cam.GetZoomedY()-float64(top)
+	w, h := float64(cam.SizeX)/cam.GetZoom(), float64(cam.SizeY)/cam.GetZoom()
+	return center, image.Rect(int(math.Round(x*sx)), int(math.Round(y*sy)), int(math.Round((x+w)*sx)), int(math.Round((y+h)*sy)))
+}
+
+// Grab inside the focus box without snapping its center to the pointer.
+// A press elsewhere moves to that square. Always measure from the initial
+// camera, so a stationary mouse can never cause repeated movement.
+func (v *hdView) insetTarget(origin, down, now image.Point, grabbed bool, world OverworldMap) image.Point {
+	m := v.miniRect()
+	now.X = min(m.Max.X-1, max(m.Min.X, now.X))
+	now.Y = min(m.Max.Y-1, max(m.Min.Y, now.Y))
+	delta := v.miniOffset(now)
+	if grabbed {
+		delta = image.Pt(int(math.Round(float64((now.X-down.X)*miniCols)/float64(m.Dx()))),
+			int(math.Round(float64((now.Y-down.Y)*miniRows)/float64(m.Dy()))))
+	}
+	return image.Pt(world.WrapX(origin.X+delta.X), max(0, min(world.Height()-1, origin.Y+delta.Y)))
+}
+
 func (game *Game) panInset(yield coroutine.YieldFunc) bool {
-	q := image.Pt(inputmanager.MousePosition())
-	if !q.In(game.hd.miniRect()) || !(inputmanager.LeftClick() || inputmanager.RightClick()) {
+	v := &game.hd
+	down := image.Pt(inputmanager.MousePosition())
+	if !down.In(v.miniRect()) || !(inputmanager.LeftClick() || inputmanager.RightClick()) {
 		return false
 	}
 	world := game.Model.CurrentMap()
-	cam := game.hd.project(game.Camera, world.Height())
-	target := insetCenter(cam).Add(game.hd.miniOffset(q))
+	cam := v.project(game.Camera, world.Height())
+	origin, view := v.insetLayout(cam, world)
+	if inputmanager.LeftClick() {
+		grabbed := down.Sub(v.miniRect().Min).In(view)
+		defer func() { v.draggingInset = false }()
+		for {
+			released := inputmanager.LeftClickReleased()
+			now := image.Pt(inputmanager.MousePosition())
+			if released {
+				now = image.Pt(inputmanager.LeftReleasePosition())
+			}
+			if v.draggingInset || absHD(now.X-down.X) >= 4 || absHD(now.Y-down.Y) >= 4 {
+				v.draggingInset, v.insetAnchor = true, origin
+				target := v.insetTarget(origin, down, now, grabbed, world)
+				game.Camera.SetOffset(0, 0)
+				game.Camera.Center(target.X, target.Y)
+			}
+			if released || !ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
+				break
+			}
+			if yield() != nil || !scale.Wide {
+				return true
+			}
+		}
+		if v.draggingInset {
+			return true
+		}
+	}
+	target := origin.Add(v.miniOffset(down))
 	if target.Y >= 0 && target.Y < world.Height() {
 		game.doMoveCamera(yield, world.WrapX(target.X), target.Y)
 	}
@@ -49,15 +112,16 @@ func (v *hdView) drawInset(dst *ebiten.Image, world *Overworld) {
 		v.mini = ebiten.NewImage(m.Dx(), m.Dy())
 	}
 	mini := v.mini
-	drawInsetTerrain(mini, world, miniCols, miniRows, &v.miniFog)
-	cam := world.Camera
-	center := insetCenter(cam)
-	left, top := center.X-miniCols/2, center.Y-miniRows/2
-	sx, sy := float64(m.Dx())/miniCols, float64(m.Dy())/miniRows
-	w, h := int(float64(cam.SizeX)*sx/cam.GetZoom()), int(float64(cam.SizeY)*sy/cam.GetZoom())
-	viewport := bounds(int(math.Round((cam.GetZoomedX()-float64(left))*sx)), int(math.Round((cam.GetZoomedY()-float64(top))*sy)), w, h)
+	center, viewport := v.insetLayout(world.Camera, world.Map)
+	local := *world
+	local.Camera = camera.MakeCameraAt(center.X, center.Y)
+	drawInsetTerrain(mini, &local, miniCols, miniRows, &v.miniFog)
 	frame(mini, viewport.Inset(-1), color.RGBA{2, 6, 8, 135}, 4)
-	frame(mini, viewport, cream, 2)
+	c := cream
+	if v.draggingInset {
+		c = gold
+	}
+	frame(mini, viewport, c, 2)
 	paint(dst, mini, m)
 	frame(dst, m.Inset(-3), brass, 3)
 }

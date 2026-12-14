@@ -3418,6 +3418,7 @@ func (game *Game) ChooseWizard() (setup.WizardCustom, bool) {
 }
 
 func (game *Game) RefreshUI() {
+    game.hd.site = hoverSite{}
     select {
         case game.Events <- &GameEventRefreshUI{}:
         default:
