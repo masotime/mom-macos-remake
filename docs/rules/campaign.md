@@ -20,6 +20,8 @@ Only play observations and authored code go into Git. Local run `.build/campaign
 
 After exit, `python3 macos/playtest/verify_standard.py solstice131` checked 9,751 consecutive commands, 2,723 captures at 2560 × 1440, 146 saved positions and 9,126,057 ticks. It found the conquest score at `captures/s09744.png` and a surviving human. One extra save request at step 3549 was declined during a notice. This is a single continuous run. Code changes made after launch were tested separately. No checkpoint was restored into the live game.
 
+The [HD reload check](../../macos/playtest/README.md#recheck-saved-turns-after-changing-the-engine) later loaded all **146** manual checkpoints with the current game code, then saved them again in memory. Across 4,505 city and 26,104 troop observations, the checks found no invalid stacks, lost orders or changed gameplay fields. The camera, selected stack, zoom and saved preferences also survived. The loader added the newer Enemy Spells preference with its expected default. This verifies state at the saved turns. Future random outcomes can differ.
+
 ## Journal
 
 | Turns | Decisions and observations | Local evidence |

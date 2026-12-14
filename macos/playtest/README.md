@@ -34,6 +34,17 @@ Use `--in-progress` on a paused recorder to check a partial journal. Keep the or
 
 Each requested save has to match the recorder's [map and event checks](driver.go.txt). The opening checkpoint is mandatory. After that, if a frame-only request falls during an event, the verifier requires the screenshot, the matching event trace and the absence of a save. It reports each refusal separately. For every successful save it opens the compressed file and compares the recorded human turn, gold, mana and city count. To check the verifier with synthetic records, run `python3 -m unittest discover -s macos/playtest -p test_verify_standard.py`.
 
+### Recheck saved turns after changing the engine
+
+Set `MOM_DATA` as described in the [build instructions](../../README.md). Point the [checkpoint test](../../game/magic/game/checkpoints_test.go) at an absolute path to a completed HD run. It uses the current game loader, recompresses each manual save in memory and compares the result with the original. The recorder and game can stay closed.
+
+```sh
+MOM_TEST_CAMPAIGN="$PWD/.build/campaign/solstice131" \
+  go test -mod=readonly -count=1 -v -run '^TestCampaignCheckpoints$' ./game/magic/game
+```
+
+The test skips the rotating autosave. It checks the HD map view, unit ownership, location and health as well as all serialized fields. It ignores the write timestamp and order within sets and maps. It requires saves made before the Enemy Spells preference was added to pick up its enabled default. Explicit values must survive. Use the [separate import checks](../../docs/rules/saves.md) for DOS saves.
+
 ## What the evidence means
 
 - **quest** is the continuous campaign in the existing HD sample. Its starting state is the one in `game/magic/main.go` and `game/magic/game/hd_sample.go`. The campaign recorder explicitly passes `-sample` for a new quest. Its first scene is the overworld at Alderkeep. The [normal launch](../opening/README.md) plays the opening and waits at the title screen.
