@@ -59,6 +59,16 @@ func NeighborsWrapX(x int, y int, height int, wrapX func(int) int) []image.Point
  * basically djikstra's shortest path algorithm
  */
 func FindPath(start image.Point, end image.Point, maxPath float64, tileCost TileCostFunc, neighbors NeighborsFunc, samePoint PointEqFunc) (Path, bool) {
+    return findPath(start, maxPath, tileCost, neighbors, samePoint, func(p image.Point) bool { return samePoint(p, end) })
+}
+
+// FindPathTo finds the cheapest reachable goal. Keep goal membership
+// independent from point equality when walking the result back to start.
+func FindPathTo(start image.Point, maxPath float64, tileCost TileCostFunc, neighbors NeighborsFunc, goal func(image.Point) bool) (Path, bool) {
+    return findPath(start, maxPath, tileCost, neighbors, PointEqual, goal)
+}
+
+func findPath(start image.Point, maxPath float64, tileCost TileCostFunc, neighbors NeighborsFunc, samePoint PointEqFunc, goal func(image.Point) bool) (Path, bool) {
 
     // set distance to start as 0
     // put start in open list
@@ -117,7 +127,7 @@ func FindPath(start image.Point, end image.Point, maxPath float64, tileCost Tile
             continue
         }
 
-        if samePoint(node.point, end) && node.cost < Infinity {
+        if goal(node.point) && node.cost < Infinity {
             endNode = node
             if node.cost < lowestCost {
                 lowestCost = node.cost

@@ -84,9 +84,6 @@ func (m *CombatModel) canTeleportTo(u *ArmyUnit, x, y int) bool {
 	if !m.canOccupy(x, y) {
 		return false
 	}
-	if !u.IsFlying() && m.IsCloudTile(x, y) != m.IsCloudTile(u.X, u.Y) {
-		return false
-	}
 	// Instant movement uses the flying range map, with 20 half-points
 	// including diagonal steps, but only actually spends one point.
 	dx, dy := abs(x-u.X), abs(y-u.Y)

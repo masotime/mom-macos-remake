@@ -541,6 +541,7 @@ const (
 )
 
 type ArmyUnit struct {
+    previousTarget *ArmyUnit
     OnFloatingIsland bool
     // unique id to identify the unit, for use in networked combat
     Id uint64
@@ -748,7 +749,7 @@ func (unit *ArmyUnit) IsInvisible() bool {
 
 func (unit *ArmyUnit) CanSee(other *ArmyUnit) bool {
     if other.IsInvisible() {
-        return unit.HasAbility(data.AbilityIllusionsImmunity)
+        return unit.HasAbility(data.AbilityIllusionsImmunity) || (abs(unit.X-other.X) <= 1 && abs(unit.Y-other.Y) <= 1)
     }
 
     return true
@@ -1038,7 +1039,7 @@ func (unit *ArmyUnit) GetPower() int {
 
 // true if this unit can move through a tile with a wall tile
 func (unit *ArmyUnit) CanTraverseWall() bool {
-    return unit.IsFlying() || unit.HasAbility(data.AbilityMerging) || unit.HasAbility(data.AbilityTeleporting)
+    return unit.IsFlying() || unit.CanTeleport() || unit.HasAbility(data.AbilityNonCorporeal)
 }
 
 func (unit *ArmyUnit) GetCurses() []data.UnitEnchantment{
@@ -1731,6 +1732,7 @@ type CombatModel struct {
 
     Turn Team
     CurrentTurn int
+    aiImmobile int
 
     Log []CombatLogEvent
     Observer CombatObservers
@@ -2043,7 +2045,11 @@ func (model *CombatModel) IsTeamAlive(team Team) bool {
 }
 
 func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, unit *ArmyUnit) (pathfinding.Path, bool) {
-    canTraverseWall, isFlying := unit.CanTraverseWall(), unit.IsFlying()
+    return model.route(x1, y1, unit, func(p image.Point) bool { return p.X == x2 && p.Y == y2 })
+}
+
+func (model *CombatModel) route(x1, y1 int, unit *ArmyUnit, goal func(image.Point) bool) (pathfinding.Path, bool) {
+    canTraverseWall := unit.CanTraverseWall()
     v := unit.travel()
 
     vortexTiles := make(map[image.Point]bool)
@@ -2085,7 +2091,7 @@ func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, unit *Army
                     }
 
                     // if the unit is not flying, then it can't move through a cloud tile
-                    if canMove && !isFlying && model.IsCloudTile(x, y) != model.IsCloudTile(cx, cy) {
+                    if canMove && !canTraverseWall && model.IsCloudTile(x, y) != model.IsCloudTile(cx, cy) {
                         canMove = false
                     }
 
@@ -2107,7 +2113,7 @@ func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, unit *Army
         return out
     }
 
-    return pathfinding.FindPath(image.Pt(x1, y1), image.Pt(x2, y2), 50, tileCost, neighbors, pathfinding.PointEqual)
+    return pathfinding.FindPathTo(image.Pt(x1, y1), 50, tileCost, neighbors, goal)
 }
 
 /* return a valid path that the given unit can take to reach tile position x, y
@@ -2403,6 +2409,7 @@ func (model *CombatModel) NextUnit() {
     model.SelectedUnit = nil
     for model.CurrentTurn <= MAX_TURNS && model.IsTeamAlive(TeamDefender) && model.IsTeamAlive(TeamAttacker) {
         for range 2 {
+            if model.Turn == TeamAttacker && model.stuckRaid() { return }
             if u := model.ChooseNextUnit(model.Turn); u != nil {
                 model.SelectedUnit = u
                 return
@@ -2750,99 +2757,15 @@ func (model *CombatModel) canMeleeAttack(attacker *ArmyUnit, defender *ArmyUnit,
         return false
     }
 
-    if !attacker.IsFlying() && model.IsCloudTile(attacker.X, attacker.Y) != model.IsCloudTile(defender.X, defender.Y) {
-        return false
-    }
+    return !considerWall || model.canStrikeFrom(attacker, attacker.X, attacker.Y, defender)
+}
 
-    containsWall := func(x int, y int) bool {
-        tile := model.GetTile(x, y)
-        return tile != nil && tile.Wall != nil && !tile.WallDestroyed && !tile.Wall.Contains(WallKindGate)
-    }
-
-    containsGate := func(x int, y int) bool {
-        tile := model.GetTile(x, y)
-        return tile != nil && tile.Wall != nil && !tile.WallDestroyed && tile.Wall.Contains(WallKindGate)
-    }
-
-    // cannot attack through a wall
-    if considerWall && model.InsideCityWall(attacker.X, attacker.Y) != model.InsideCityWall(defender.X, defender.Y) && (model.ContainsWall(attacker.X, attacker.Y) || model.ContainsWall(defender.X, defender.Y)) {
-        // if the attacker normally cannot move through the wall, then they can only attack if either the attacker or defender
-        // is adjacent to the gate
-        if !attacker.CanTraverseWall() {
-            var insideWall *ArmyUnit
-            var outsideWall *ArmyUnit
-
-            if containsGate(attacker.X, attacker.Y) || containsGate(defender.X, defender.Y) {
-                return true
-            }
-
-            if model.InsideCityWall(attacker.X, attacker.Y) {
-                insideWall = attacker
-                outsideWall = defender
-            } else {
-                insideWall = defender
-                outsideWall = attacker
-            }
-
-            // north
-            if outsideWall.X == insideWall.X && outsideWall.Y + 1 == insideWall.Y {
-                if containsWall(insideWall.X, insideWall.Y) {
-                    return false
-                }
-            }
-
-            // north east
-            if outsideWall.X + 1 == insideWall.X && outsideWall.Y + 1 == insideWall.Y {
-                if containsWall(insideWall.X, insideWall.Y) || model.ContainsWallTower(insideWall.X, insideWall.Y) {
-                    return false
-                }
-            }
-
-            // east
-            if outsideWall.X + 1 == insideWall.X && outsideWall.Y == insideWall.Y {
-                if containsWall(insideWall.X, insideWall.Y) {
-                    return false
-                }
-            }
-
-            // south east
-            if outsideWall.X + 1 == insideWall.X && outsideWall.Y - 1 == insideWall.Y {
-                if containsWall(insideWall.X, insideWall.Y) || model.ContainsWallTower(insideWall.X, insideWall.Y) {
-                    return false
-                }
-            }
-
-            // south
-            if outsideWall.X == insideWall.X && outsideWall.Y - 1 == insideWall.Y {
-                if containsWall(insideWall.X, insideWall.Y) {
-                    return false
-                }
-            }
-
-            // south west
-            if outsideWall.X - 1 == insideWall.X && outsideWall.Y - 1 == insideWall.Y {
-                if containsWall(insideWall.X, insideWall.Y) || model.ContainsWallTower(insideWall.X, insideWall.Y) {
-                    return false
-                }
-            }
-
-            // west
-            if outsideWall.X - 1 == insideWall.X && outsideWall.Y == insideWall.Y {
-                if containsWall(insideWall.X, insideWall.Y) {
-                    return false
-                }
-            }
-
-            // north west
-            if outsideWall.X - 1 == insideWall.X && outsideWall.Y + 1 == insideWall.Y {
-                if containsWall(insideWall.X, insideWall.Y) || model.ContainsWallTower(insideWall.X, insideWall.Y) {
-                    return false
-                }
-            }
-        }
-    }
-
-    return true
+// A defending unit can strike out over the ramparts. An attacker has to
+// reach the gate, a breach, or the interior before striking in.
+func (model *CombatModel) canStrikeFrom(attacker *ArmyUnit, x, y int, defender *ArmyUnit) bool {
+    return attacker.CanTraverseWall() || model.InsideCityWall(x, y) ||
+        !model.InsideCityWall(defender.X, defender.Y) || !model.ContainsWall(defender.X, defender.Y) ||
+        model.IsCityWallGate(defender.X, defender.Y)
 }
 
 func (model *CombatModel) doKillUnit(unit *ArmyUnit) {

@@ -1,293 +1,303 @@
 package combat
 
 import (
-    "math/rand/v2"
-    "slices"
-    "cmp"
-    "image"
+	"image"
 
-    "github.com/kazzmir/master-of-magic/game/magic/pathfinding"
-    "github.com/kazzmir/master-of-magic/game/magic/data"
-    "github.com/kazzmir/master-of-magic/lib/fraction"
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
 
 type AIUnitActionsInterface interface {
-    RangeAttack(attacker *ArmyUnit, defender RangeTarget)
-    MeleeAttack(attacker *ArmyUnit, defender *ArmyUnit)
-    MeleeAttackWall(attacker *ArmyUnit, x int, y int)
-    MoveMagicVortex(vortex *MagicVortex, path pathfinding.Path)
-    MoveUnit(unit *ArmyUnit, path pathfinding.Path)
-    Teleport(unit *ArmyUnit, x, y int, merge bool)
-    DoProjectiles()
+	RangeAttack(attacker *ArmyUnit, defender RangeTarget)
+	MeleeAttack(attacker *ArmyUnit, defender *ArmyUnit)
+	MeleeAttackWall(attacker *ArmyUnit, x int, y int)
+	MoveMagicVortex(vortex *MagicVortex, path pathfinding.Path)
+	MoveUnit(unit *ArmyUnit, path pathfinding.Path)
+	Teleport(unit *ArmyUnit, x, y int, merge bool)
+	DoProjectiles()
 }
 
-func doAI(model *CombatModel, spellSystem SpellSystem, aiActions AIUnitActionsInterface, aiUnit *ArmyUnit) {
-    // aiArmy := combat.GetArmy(combat.SelectedUnit)
-    otherArmy := model.GetOtherArmy(aiUnit)
-
-    isConfused := false
-    if aiUnit.ConfusionAction == ConfusionActionEnemyControl {
-        otherArmy = model.GetArmy(aiUnit)
-        isConfused = true
-    }
-
-    // for now, disallow confused enemies from casting spells
-    if !isConfused && model.castUnitSpell(spellSystem, aiUnit) {
-        aiActions.DoProjectiles()
-        return
-    }
-
-    // if the selected unit has ranged attacks, then try to use that
-    // otherwise, if in melee range of some enemy then attack them
-    // otherwise walk towards the enemy
-
-    // try a ranged attack first
-    if aiUnit.CanRangeAttack() {
-        candidates := slices.Clone(otherArmy.units)
-        slices.SortFunc(candidates, func (a *ArmyUnit, b *ArmyUnit) int {
-            return cmp.Compare(computeTileDistance(aiUnit.X, aiUnit.Y, a.X, a.Y), computeTileDistance(aiUnit.X, aiUnit.Y, b.X, b.Y))
-        })
-
-        for _, candidate := range candidates {
-           if model.withinArrowRange(aiUnit, candidate) && model.canRangeAttack(aiUnit, candidate) {
-               model.RemoteRangeAttack(aiUnit, candidate)
-               aiActions.RangeAttack(aiUnit, candidate)
-               return
-           }
-        }
-    }
-
-    for _, unit := range otherArmy.units {
-        if model.withinMeleeRange(aiUnit, unit) && model.canMeleeAttack(aiUnit, unit, true) {
-            model.RemoteMeleeAttack(aiUnit, unit)
-            aiActions.MeleeAttack(aiUnit, unit)
-            return
-        }
-    }
-
-    moved := false
-    if !aiUnit.IsIslandBound() {
-        if aiUnit.CanTeleport() {
-            moved = doAIMovementTeleport(model, aiActions, aiUnit, otherArmy)
-        } else {
-            moved = doAIMovementPathfinding(model, aiActions, aiUnit, otherArmy)
-        }
-    }
-
-    if !moved {
-        // didn't make a choice, just exhaust moves left
-        aiUnit.MovesLeft = fraction.FromInt(0)
-        model.RemoteUnitMovesLeft(aiUnit, aiUnit.MovesLeft)
-    }
+func (m *CombatModel) acted(u *ArmyUnit) {
+	if !m.GetArmy(u).Player.IsHuman() {
+		m.aiImmobile = -1
+	}
 }
 
-func doAIMovementTeleport(model *CombatModel, aiActions AIUnitActionsInterface, aiUnit *ArmyUnit, otherArmy *Army) bool {
-    // get a list of units that we can melee attack
-    var filterCanAttack []*ArmyUnit
-    for _, unit := range otherArmy.units {
-        // if this is a confused unit, don't self attack
-        if unit == aiUnit {
-            continue
-        }
-
-        if model.canMeleeAttack(aiUnit, unit, false) {
-            filterCanAttack = append(filterCanAttack, unit)
-        }
-    }
-
-    // nothing to attack, so no where to go
-    if len(filterCanAttack) == 0 {
-        return false
-    }
-
-    abs := func (x int) int {
-        if x < 0 {
-            return -x
-        }
-        return x
-    }
-
-    teleportDistance := 10
-
-    hasMerge := aiUnit.HasAbility(data.AbilityMerging)
-
-    validSquare := func(x int, y int) bool {
-        return model.CanMoveTo(aiUnit, x, y, false)
-    }
-
-    for _, index := range rand.Perm(len(filterCanAttack)) {
-        unit := filterCanAttack[index]
-
-        // try all 8 squares around the unit
-        for dx := -1; dx <= 1; dx++ {
-            for dy := -1; dy <= 1; dy++ {
-                if dx == 0 && dy == 0 {
-                    continue
-                }
-
-                cx := unit.X + dx
-                cy := unit.Y + dy
-
-                if validSquare(cx, cy) {
-                    model.RemoteTeleport(aiUnit, cx, cy)
-                    aiActions.Teleport(aiUnit, cx, cy, hasMerge)
-                    return true
-                }
-            }
-        }
-    }
-
-    for _, unit := range filterCanAttack {
-        shortestDistance := 100000
-        var bestX, bestY int
-        found := false
-
-        for dx := -teleportDistance; dx <= teleportDistance; dx++ {
-            for dy := -teleportDistance; dy <= teleportDistance; dy++ {
-                if dx == 0 && dy == 0 {
-                    continue
-                }
-
-                cx := aiUnit.X + dx
-                cy := aiUnit.Y + dy
-
-                distance := abs(cx - unit.X) + abs(cy - unit.Y)
-                if distance < shortestDistance && validSquare(cx, cy) {
-                    shortestDistance = distance
-                    bestX = cx
-                    bestY = cy
-                    found = true
-                }
-            }
-        }
-
-        if found {
-            model.RemoteTeleport(aiUnit, bestX, bestY)
-            aiActions.Teleport(aiUnit, bestX, bestY, hasMerge)
-            return true
-        }
-    }
-
-    // couldn't find a unit to teleport next to
-
-    return false
+// A stationary neutral defender can guard a lair indefinitely. Only the
+// neutral attacker is removed when four idle rounds have accumulated.
+func (m *CombatModel) stuckRaid() bool {
+	if m.aiImmobile <= 3 || m.CampaignDifficulty == nil || m.Remote != nil ||
+		m.AttackingArmy.Player.GetWizard().Banner != data.BannerBrown {
+		return false
+	}
+	m.AddLogEvent("The immobilized raiders disperse.")
+	for len(m.AttackingArmy.units) > 0 {
+		u := m.AttackingArmy.units[0]
+		u.TakeDamage(u.GetHealth(), DamageNormal)
+		m.doKillUnit(u)
+	}
+	return true
 }
 
-func doAIMovementPathfinding(model *CombatModel, aiActions AIUnitActionsInterface, aiUnit *ArmyUnit, otherArmy *Army) bool {
-    aiUnit.Paths = make(map[image.Point]pathfinding.Path)
+func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u *ArmyUnit) {
+	other := m.GetOtherArmy(u)
+	if u.ConfusionAction == ConfusionActionEnemyControl {
+		other = m.GetArmy(u)
+	} else if m.castUnitSpell(spells, u) {
+		actions.DoProjectiles()
+		return
+	}
 
-    paths := make(map[*ArmyUnit]pathfinding.Path)
+	if u.CanRangeAttack() {
+		d := m.chooseOpponent(u, other, true, false)
+		if d != nil && !(u.shotType() == artifact.Missile && d.HasAbility(data.AbilityMissileImmunity) &&
+			u.GetMeleeAttackPower()*3 >= u.GetRangedAttackPower()*2) {
+			u.previousTarget = d
+			m.acted(u)
+			m.RemoteRangeAttack(u, d)
+			actions.RangeAttack(u, d)
+			return
+		}
+	}
+	if !doAIMovementPathfinding(m, actions, u, other) {
+		u.MovesLeft = fraction.Zero()
+		m.RemoteUnitMovesLeft(u, u.MovesLeft)
+	}
+}
 
-    getPath := func (unit *ArmyUnit) pathfinding.Path {
-        path, found := paths[unit]
-        if !found {
-            tile := model.GetTile(unit.X, unit.Y)
-            if tile == nil || !model.IsInsideMap(aiUnit.X, aiUnit.Y) {
-                paths[unit] = nil
-                return nil
-            }
+func distanceTo(x, y int, d *ArmyUnit) int {
+	return max(abs(x-d.X), abs(y-d.Y))
+}
 
-            // pretend that there is no unit at the tile. this is a sin of the highest order
+func heroAtRisk(u, d *ArmyUnit) bool {
+	attack := max(d.GetMeleeAttackPower(), int(d.GetAbilityValue(data.AbilityThrown)),
+		int(d.GetAbilityValue(data.AbilityLightningBreath)), int(d.GetAbilityValue(data.AbilityFireBreath)))
+	return u.GetMeleeAttackPower() < d.GetDefense() || u.GetDefense() < attack*2/3
+}
 
-            old := tile.Unit
-            tile.Unit = nil
-            var ok bool
-            path, ok = model.computePath(aiUnit.X, aiUnit.Y, unit.X, unit.Y, aiUnit)
-            tile.Unit = old
-            if ok {
-                paths[unit] = path
-            } else {
-                paths[unit] = nil
-            }
-        }
+// The 1.31 routine assigns the most recent ranged strength, despite
+// its name suggesting a total. This affects the decision to sally out.
+func lastShooter(a *Army) int {
+	n := 0
+	for _, u := range a.units {
+		if u.CanRangeAttack() && u.GetRangedAttackPower() > 0 {
+			n = u.GetRangedAttackPower()
+		}
+	}
+	return n
+}
 
-        return path
-    }
+func (m *CombatModel) holdWalls(u *ArmyUnit) bool {
+	if u.Team != TeamDefender || !m.InsideAnyWall(u.X, u.Y) {
+		return false
+	}
+	if lastShooter(m.DefendingArmy) == 0 && lastShooter(m.AttackingArmy) > 30 {
+		return false
+	}
+	for _, v := range m.MagicVortexes {
+		if v.Team == TeamAttacker {
+			return false
+		}
+	}
+	return !m.IsEnchantmentActive(data.CombatEnchantmentWrack, TeamAttacker) &&
+		!m.IsEnchantmentActive(data.CombatEnchantmentCallLightning, TeamAttacker) &&
+		!m.IsEnchantmentActive(data.CombatEnchantmentManaLeak, TeamAttacker)
+}
 
-    filterReachable := func (units []*ArmyUnit) []*ArmyUnit {
-        var out []*ArmyUnit
+// Target_Unit_Value uses the defense pool, not a rolled combat result.
+// Wall of Fire is the exception: simulate one exposed figure without
+// actually applying the damage.
+func (m *CombatModel) targetPriority(u, d *ArmyUnit, shoot bool) int {
+	strength, kind, damage := u.GetMeleeAttackPower(), artifact.Melee, units.DamageMeleePhysical
+	if shoot {
+		strength, kind, damage = u.GetRangedAttackPower(), u.shotType(), u.GetRangedAttackDamageType()
+	}
+	p := u.strikeModifiers(d, kind)
+	p.WallDefense = 0
+	score := strength - defenseDice(d, damage, u.GetDamageSource(), p)
+	if d.CanRangeAttack() && d.GetRangedAttackPower() > 0 {
+		score += 2 + d.GetRangedAttackPower()/3
+	}
+	if d.HasCurse(data.UnitCurseConfusion) {
+		score -= 10
+	}
+	if score > 0 {
+		if u.Team == TeamDefender && m.Zone.GetMagic() != data.MagicNone && d.HasAbility(data.AbilityMeld) {
+			score += 3
+		} else if u.GetDefense()/2 > max(d.GetMeleeAttackPower(), d.GetRangedAttackPower()) {
+			score -= 10
+		}
+	}
+	if u.previousTarget == d {
+		score += 10
+	}
+	if !shoot && u.Team == TeamAttacker {
+		if !u.CanTraverseWall() && m.ContainsWall(d.X, d.Y) {
+			if m.IsCityWallGate(d.X, d.Y) {
+				score += 5
+			} else {
+				score = -20
+			}
+		}
+		if !u.IsFlying() && !u.CanTeleport() && m.InsideWallOfFire(d.X, d.Y) && !m.InsideWallOfFire(u.X, u.Y) {
+			dice := defenseDice(u, units.DamageFire, DamageSourceSpell, DamageModifiers{})
+			if ComputeRoll(5, 30)-ComputeRoll(dice, u.ToDefend(DamageModifiers{})) > 1 {
+				score = -20
+			}
+		}
+	}
+	close := !shoot && distanceTo(u.X, u.Y, d) <= u.MovesLeft.ToInt()
+	if (close || shoot) && d.IsAsleep() {
+		score += 20
+	}
+	if close {
+		score += 25
+	}
+	return score
+}
 
-        aiInWall := model.InsideAnyWall(aiUnit.X, aiUnit.Y)
+func (m *CombatModel) chooseOpponent(u *ArmyUnit, other *Army, shoot, cautious bool) *ArmyUnit {
+	own := m.GetArmy(u)
+	hold := !shoot && m.holdWalls(u)
+	var best *ArmyUnit
+	var candidates []*ArmyUnit
+	high := 0
+	for _, d := range other.units {
+		if d == u || d.GetHealth() <= 0 || !m.IsInsideMap(d.X, d.Y) {
+			continue
+		}
+		if shoot {
+			if d.IsInvisible() || !m.withinArrowRange(u, d) || !m.canRangeAttack(u, d) {
+				continue
+			}
+		} else {
+			if !own.sees(d) || !m.canMeleeAttack(u, d, false) || (cautious && heroAtRisk(u, d)) {
+				continue
+			}
+			if hold && !m.withinMeleeRange(u, d) && (m.IsCityWallGate(u.X, u.Y) || !m.InsideAnyWall(d.X, d.Y)) {
+				continue
+			}
+		}
+		candidates = append(candidates, d)
+		v := m.targetPriority(u, d, shoot)
+		if best != nil && shoot && abs(v-high) <= 3 {
+			if d.GetHealth() < best.GetHealth() {
+				best, high = d, max(high, v)
+			}
+		} else if best == nil || v > high || (!shoot && v == high && d.GetHealth() > best.GetHealth()) {
+			best, high = d, v
+		}
+	}
+	if best == nil || (u.Team == TeamAttacker && m.InsideAnyWall(best.X, best.Y)) {
+		return best
+	}
+	// Prefer a nearer equivalent target, or concentrate melee attacks
+	// on the equivalent target that a comrade has already engaged.
+	raw := best.Unit.GetRawUnit()
+	var shared *ArmyUnit
+	for _, d := range candidates {
+		if !raw.Equals(d.Unit.GetRawUnit()) || best.GetDefense() != d.GetDefense() {
+			continue
+		}
+		if distanceTo(u.X, u.Y, d) < distanceTo(u.X, u.Y, best) {
+			best = d
+		}
+		if !shoot {
+			for _, friend := range own.units {
+				if friend == u {
+					break
+				}
+				if friend.previousTarget == d {
+					shared = d
+					break
+				}
+			}
+		}
+	}
+	if shared != nil {
+		return shared
+	}
+	return best
+}
 
-        for _, unit := range units {
-            // skip enemies that we can't melee anyway
-            if !model.canMeleeAttack(aiUnit, unit, false) {
-                continue
-            }
+func (m *CombatModel) approach(u *ArmyUnit, actions AIUnitActionsInterface, goal func(image.Point) bool) bool {
+	path, ok := m.route(u.X, u.Y, u, goal)
+	if !ok || len(path) < 2 {
+		return false
+	}
+	v, left, n := u.travel(), u.MovesLeft, 1
+	for n < len(path) {
+		if left, ok = v.step(left, path[n-1], path[n]); !ok {
+			break
+		}
+		n++
+	}
+	if n <= 1 {
+		return false
+	}
+	m.acted(u)
+	m.RemoteMove(u, path[1:n])
+	actions.MoveUnit(u, path[1:n])
+	return true
+}
 
-            enemyInWall := model.InsideAnyWall(unit.X, unit.Y)
+func (m *CombatModel) blinkToward(actions AIUnitActionsInterface, u, d *ArmyUnit) bool {
+	shortest := distanceTo(u.X, u.Y, d)
+	var to image.Point
+	for x := u.X - 10; x <= u.X+10; x++ {
+		for y := u.Y - 10; y <= u.Y+10; y++ {
+			dist := distanceTo(x, y, d)
+			if dist < shortest && m.CanMoveTo(u, x, y, false) {
+				to, shortest = image.Pt(x, y), dist
+			}
+		}
+	}
+	if shortest >= distanceTo(u.X, u.Y, d) {
+		return false
+	}
+	m.acted(u)
+	m.RemoteTeleport(u, to.X, to.Y)
+	actions.Teleport(u, to.X, to.Y, u.HasAbility(data.AbilityMerging))
+	return true
+}
 
-            // if the unit is inside a wall (fire/darkness/brick) but the target is outside, then don't move
-            if aiUnit.Team == TeamDefender && aiInWall && !enemyInWall {
-                continue
-            }
-
-            path := getPath(unit)
-            if len(path) > 0 {
-                out = append(out, unit)
-            }
-        }
-        return out
-    }
-
-    // should filter by enemies that we can attack, so non-flyers do not move toward flyers
-    candidates := filterReachable(slices.Clone(otherArmy.units))
-
-    slices.SortFunc(candidates, func (a *ArmyUnit, b *ArmyUnit) int {
-        aPath := getPath(a)
-        bPath := getPath(b)
-
-        return cmp.Compare(len(aPath), len(bPath))
-    })
-
-
-    // find a path to some enemy
-    for _, closestEnemy := range candidates {
-        path := getPath(closestEnemy)
-
-        // a path of length 2 contains the position of the aiUnit and the position of the enemy, so they are right next to each other
-        if len(path) == 2 && model.canMeleeAttack(aiUnit, closestEnemy, true) {
-            model.RemoteMeleeAttack(aiUnit, closestEnemy)
-            aiActions.MeleeAttack(aiUnit, closestEnemy)
-            return true
-        } else if len(path) > 2 && aiUnit.CanSee(closestEnemy) {
-            // ignore path[0], thats where we are now. also ignore the last element, since we can't move onto the enemy
-
-            last := path[len(path)-1]
-            if last.X == closestEnemy.X && last.Y == closestEnemy.Y {
-                path = path[:len(path)-1]
-            }
-
-            lastIndex := 0
-            for lastIndex < len(path) {
-                lastIndex += 1
-                if !aiUnit.CanFollowPath(path[0:lastIndex], false) {
-                    lastIndex -= 1
-                    break
-                }
-            }
-
-            if lastIndex > 1 && lastIndex <= len(path) {
-                model.RemoteMove(aiUnit, path[1:lastIndex])
-                aiActions.MoveUnit(aiUnit, path[1:lastIndex])
-                return true
-            }
-        }
-    }
-
-    // no enemy to move towards, then possibly move towards gate
-    if aiUnit.Team == TeamDefender && model.InsideCityWall(aiUnit.X, aiUnit.Y) {
-        // if inside a city wall, then move towards the gate
-        gateX, gateY := model.GetCityGateCoordinates()
-        if gateX != -1 && gateY != -1 {
-            path, ok := model.computePath(aiUnit.X, aiUnit.Y, gateX, gateY, aiUnit)
-            if ok && len(path) > 1 && aiUnit.CanFollowPath(path, false) {
-                model.RemoteMove(aiUnit, path[1:])
-                aiActions.MoveUnit(aiUnit, path[1:])
-                return true
-            }
-        }
-    }
-
-    return false
+func doAIMovementPathfinding(m *CombatModel, actions AIUnitActionsInterface, u *ArmyUnit, other *Army) bool {
+	if !m.IsInsideMap(u.X, u.Y) {
+		return false
+	}
+	d := m.chooseOpponent(u, other, false, u.Unit.IsHero())
+	if d == nil && u.Unit.IsHero() && m.aiImmobile >= 0 {
+		d = m.chooseOpponent(u, other, false, false)
+	}
+	if d != nil {
+		u.previousTarget = d
+		if m.withinMeleeRange(u, d) && m.canMeleeAttack(u, d, true) {
+			m.acted(u)
+			m.RemoteMeleeAttack(u, d)
+			actions.MeleeAttack(u, d)
+			return true
+		}
+	}
+	if u.IsIslandBound() {
+		return false
+	}
+	if u.CanTeleport() {
+		return d != nil && m.blinkToward(actions, u, d)
+	}
+	if d != nil && m.approach(u, actions, func(p image.Point) bool {
+		return distanceTo(p.X, p.Y, d) == 1 && m.canStrikeFrom(u, p.X, p.Y, d)
+	}) {
+		return true
+	}
+	if u.Team == TeamDefender && m.InsideCityWall(u.X, u.Y) {
+		x, y := m.GetCityGateCoordinates()
+		return x >= 0 && m.GetUnit(x, y) == nil && m.approach(u, actions, func(p image.Point) bool { return p.X == x && p.Y == y })
+	}
+	if u.Team == TeamAttacker && m.Zone.City != nil && !m.InsideTown(u.X, u.Y) {
+		return m.approach(u, actions, func(p image.Point) bool { return m.InsideTown(p.X, p.Y) })
+	}
+	return false
 }
