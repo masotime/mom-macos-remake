@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
@@ -57,7 +58,7 @@ func (m *CombatModel) castingTarget(a *Army, s spellbook.Spell) (*ArmyUnit, bool
 	case "Healing", "Mass Healing":
 		side = team
 	case "Word of Recall", "Recall Hero":
-		if a.Player.IsHuman() || a.Player.FindFortressCity() == nil {
+		if a.Player.IsHuman() || m.recallWarning(a, s.Name) != "" {
 			return nil, false
 		}
 		side = team
@@ -250,4 +251,25 @@ func (m *CombatModel) environmentAllows(s spellbook.Spell) bool {
 // overland spell. A repeat mutation can add a different ability.
 func channelableInBattle(u *ArmyUnit) bool {
 	return u.Unit.GetRawUnit().Race != data.RaceFantastic && !u.IsUndead()
+}
+
+// Check this before Counter Magic spends charges or a caster pays. A
+// standalone arena has no overland destination to recall troops to.
+func (m *CombatModel) recallWarning(a *Army, name string) string {
+	if name != "Recall Hero" && name != "Word of Recall" {
+		return ""
+	}
+	ruler, ok := a.Player.(interface{ FindSummoningCity() *city.City })
+	if !ok || ruler.FindSummoningCity() == nil {
+		return "You need a Summoning Circle to recall troops."
+	}
+	if name == "Recall Hero" {
+		if m.Zone.City == ruler.FindSummoningCity() {
+			return "This battle is already at your Summoning Circle."
+		}
+		if !slices.ContainsFunc(a.units, func(u *ArmyUnit) bool { return u.Unit.IsHero() }) {
+			return "There are no heroes left to recall."
+		}
+	}
+	return ""
 }

@@ -933,67 +933,6 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
     return path
 }
 
-// try to find a nearby position that the given unit can move to
-func (model *GameModel) FindEscapePosition(player *playerlib.Player, unit units.StackUnit) []image.Point {
-    x := unit.GetX()
-    y := unit.GetY()
-    plane := unit.GetPlane()
-    mapUse := model.GetMap(plane)
-    canMoveToWater := unit.IsFlying() || unit.IsSwimmer() || unit.IsSailing()
-
-    var positions []image.Point
-    for dx := -1; dx <= 1; dx++ {
-        for dy := -1; dy <= 1; dy++ {
-            if dx == 0 && dy == 0 {
-                continue
-            }
-
-            cx := mapUse.WrapX(x + dx)
-            cy := y + dy
-
-            if cy < 0 || cy >= mapUse.Height() {
-                continue
-            }
-
-            // can not contain an enemy stack or city
-            occupied := false
-            for _, enemy := range model.GetEnemies(player) {
-
-                if enemy.FindStack(cx, cy, plane) != nil {
-                    occupied = true
-                    break
-                }
-
-                if enemy.FindCity(cx, cy, plane) != nil {
-                    occupied = true
-                    break
-                }
-            }
-
-            if occupied {
-                continue
-            }
-
-            // can not contain a friendly full stack
-            existing := player.ArmyAt(cx, cy, plane)
-            if existing != nil && len(existing.Units()) >= data.MaxUnitsInStack {
-                continue
-            }
-
-            // can not countain encounter
-            if mapUse.GetEncounter(cx, cy) != nil {
-                continue
-            }
-
-            if !mapUse.GetTile(cx, cy).Tile.IsWater() || canMoveToWater {
-                positions = append(positions, image.Pt(cx, cy))
-            }
-        }
-    }
-
-    return positions
-}
-
 func (model *GameModel) GetNormalizeCoordinateFunc() units.NormalizeCoordinateFunc {
     return func (x int, y int) (int, int) {
         return model.CurrentMap().WrapX(x), y

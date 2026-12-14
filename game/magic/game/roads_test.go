@@ -27,8 +27,11 @@ func TestBothDirectionsOnRoadAndEscape(t *testing.T) {
 	for _, y := range []int{0, 2, w.Height() - 1} {
 		u := units.MakeOverworldUnitFromUnit(units.HighMenSpearmen, 0, y, m.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
 		actual := m.FindEscapePosition(p, u)
+		// A friendly city occupies (0,2) or (0,0). At the
+		// north edge the displaced unit scans rows zero to two.
 		count := 8
-		if y == 0 || y == w.Height()-1 {
+		if y == 0 { count-- }
+		if y == w.Height()-1 {
 			count = 5
 		}
 		if len(actual) != count || !slices.Contains(actual, image.Pt(w.Width()-1, y)) {

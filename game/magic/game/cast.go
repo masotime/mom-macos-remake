@@ -543,16 +543,11 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                     return false
                 }
 
-                if unit.GetPlane() != summonCity.Plane && game.IsGlobalEnchantmentActive(data.EnchantmentPlanarSeal) {
-                    game.Events <- &GameEventNotice{Message: "Your unit cannot planar travel to this location"}
-                    return false
-                }
-
-               return true
+                // Word of Recall bypasses Planar Seal on either plane.
+                return true
             }
             after := func (unit units.StackUnit) bool {
                 game.RelocateUnit(player, unit)
-
                 return true
             }
             game.doCastOnUnit(player, spell, 1, before, after)

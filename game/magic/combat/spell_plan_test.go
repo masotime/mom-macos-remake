@@ -137,6 +137,7 @@ func TestRetailBattleSpells(t *testing.T) {
 			a = m.DefendingArmy
 			m.Zone.City = town
 		case "Word of Recall", "Recall Hero":
+			town.AddBuilding(building.BuildingSummoningCircle)
 			a.Player.(*playerlib.Player).AddCity(town)
 			for _, member := range []units.StackUnit{hero.MakeHeroSimple(hero.HeroBrax), units.MakeOverworldUnit(units.GreatDrake, 1, 1, data.PlaneArcanus)} {
 				u := a.AddUnit(member)
@@ -229,5 +230,27 @@ func TestCombatAreaChoice(t *testing.T) {
 	m.Landscape = CombatLandscapeWater
 	if _, ok := m.castingTarget(a, mud); ok {
 		t.Fatal("mud at sea")
+	}
+}
+
+func TestRecallGate(t *testing.T) {
+	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSpearmen)
+	a := m.AttackingArmy
+	p := a.Player.(*playerlib.Player)
+	if m.recallWarning(a, "Word of Recall") == "" {
+		t.Fatal("banished wizard should have no destination")
+	}
+	town := &city.City{Buildings: set.NewSet(building.BuildingSummoningCircle), Plane: data.PlaneMyrror}
+	p.AddCity(town)
+	if m.recallWarning(a, "Word of Recall") != "" || m.recallWarning(a, "Recall Hero") == "" {
+		t.Fatal("no hero to recall")
+	}
+	a.AddUnit(hero.MakeHeroSimple(hero.HeroBrax))
+	if m.recallWarning(a, "Recall Hero") != "" {
+		t.Fatal("blocked hero on other plane")
+	}
+	m.Zone.City = town
+	if m.recallWarning(a, "Recall Hero") == "" || m.recallWarning(a, "Word of Recall") != "" {
+		t.Fatal("1.31 checks the battlefield only for Recall Hero")
 	}
 }

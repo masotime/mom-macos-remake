@@ -1661,6 +1661,9 @@ func (player *Player) UpdateUnitLocation(unit units.StackUnit, x int, y int, pla
     }
 
     newStack.AddUnit(unit)
+    if oldStack != nil && player.SelectedStack == oldStack && oldStack.IsEmpty() {
+        player.SelectedStack = newStack
+    }
     player.RefreshGarrison(x, y, plane)
 }
 

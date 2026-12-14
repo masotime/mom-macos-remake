@@ -3340,6 +3340,11 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
         return
     }
 
+    if warning := model.recallWarning(army, spell.Name); warning != "" {
+        if !army.IsAI() { model.Events <- &CombatEventMessage{Message: warning} }
+        return
+    }
+
     if !model.summonAllowed(army, spell) {
         if !army.IsAI() {
             model.Events <- &CombatEventMessage{Message: "There is no room for another unit."}
