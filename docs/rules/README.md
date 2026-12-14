@@ -56,3 +56,5 @@ See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismat
 [Roster, racial restrictions and local comparison tests](units.md).
 
 [Neutral production, targeting, raiders and rampaging monsters](raiders.md).
+
+[Terrain costs, travel modes, transports and visibility](movement.md).

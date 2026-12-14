@@ -8,7 +8,6 @@ import (
     _ "log"
 
     "github.com/kazzmir/master-of-magic/lib/coroutine"
-    "github.com/kazzmir/master-of-magic/lib/functional"
     // "github.com/kazzmir/master-of-magic/lib/lbx"
     "github.com/kazzmir/master-of-magic/lib/font"
     "github.com/kazzmir/master-of-magic/game/magic/util"
@@ -176,35 +175,7 @@ func (game *Game) FindRoadPath(oldX int, oldY int, newX int, newY int, player *p
         return normalized(a) == normalized(b)
     }
 
-    // cache locations of enemies
-    enemyStacks := make(map[image.Point]struct{})
-    enemyCities := make(map[image.Point]struct{})
-
-    for _, enemy := range game.Model.Players {
-        if enemy != player {
-            for _, enemyStack := range enemy.Stacks {
-                enemyStacks[image.Pt(enemyStack.X(), enemyStack.Y())] = struct{}{}
-            }
-            for _, enemyCity := range enemy.Cities {
-                enemyCities[image.Pt(enemyCity.X, enemyCity.Y)] = struct{}{}
-            }
-        }
-    }
-
-    // cache the containsEnemy result
-    // true if the given coordinates contain an enemy unit or city
-    containsEnemy := functional.Memoize2(func (x int, y int) bool {
-        _, ok := enemyStacks[image.Pt(x, y)]
-        if ok {
-            return true
-        }
-        _, ok = enemyCities[image.Pt(x, y)]
-        if ok {
-            return true
-        }
-
-        return false
-    })
+    occupied := game.Model.routeBlockers(player, stack.Plane(), fog)
 
     tileCost := func (x1 int, y1 int, x2 int, y2 int) float64 {
         x1 = useMap.WrapX(x1)
@@ -238,7 +209,7 @@ func (game *Game) FindRoadPath(oldX int, oldY int, newX int, newY int, player *p
         }
 
         // avoid enemy units/cities
-        if !tileEqual(image.Pt(x2, y2), image.Pt(newX, newY)) && containsEnemy(x2, y2) {
+        if !tileEqual(image.Pt(x2, y2), image.Pt(newX, newY)) && occupied[image.Pt(x2, y2)] {
             return pathfinding.Infinity
         }
 

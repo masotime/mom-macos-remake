@@ -1402,6 +1402,7 @@ type TerrainData struct {
     // the full array of all tile images
     Images []image.Image
     Tiles []TerrainTile
+    movement []moveCosts
     // store a map from the terrain type to the tiles that match that type
     OnlyTiles map[TerrainType][]TerrainTile
 }

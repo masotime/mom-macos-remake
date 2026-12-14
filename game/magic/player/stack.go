@@ -19,7 +19,7 @@ type PathStack interface {
     Plane() data.Plane
     HasSailingUnits(bool) bool
     CanMoveOnLand(bool) bool
-    ActiveUnitsDoesntHaveAbility(data.AbilityType) bool
+    Travel() TravelMode
     ActiveUnitsHasAbility(data.AbilityType) bool
     HasPathfinding() bool
 }
@@ -229,18 +229,7 @@ func (stack *UnitStack) AnyLandWalkers() bool {
 }
 
 func (stack *UnitStack) AllFlyers() bool {
-    // wind walking gives every unit in the stack the ability to fly
-    if stack.ActiveUnitsHasAbility(data.AbilityWindWalking) {
-        return true
-    }
-
-    for _, unit := range stack.ActiveUnits() {
-        if !unit.IsFlying() {
-            return false
-        }
-    }
-
-    return true
+    return stack.Travel().Flying
 }
 
 func (stack *UnitStack) AllSwimmers() bool {
@@ -290,19 +279,8 @@ func (stack *UnitStack) GetActiveUnitWithAbility(ability data.AbilityType) units
 
 // returns true if none of the active units in the stack have the given ability
 // if a single unit has the ability then return false
-func (stack *UnitStack) ActiveUnitsDoesntHaveAbility(ability data.AbilityType) bool {
-    for unit, active := range stack.active {
-        if active && unit.HasAbility(ability) {
-            return false
-        }
-    }
-
-    return true
-}
-
 func (stack *UnitStack) HasPathfinding() bool {
-    return stack.ActiveUnitsHasAbility(data.AbilityPathfinding) ||
-           (stack.ActiveUnitsHasAbility(data.AbilityMountaineer) && stack.ActiveUnitsHasAbility(data.AbilityForester))
+    return stack.Travel().Pathfinding
 }
 
 func (stack *UnitStack) AllActive() bool {
@@ -349,15 +327,7 @@ func (stack *UnitStack) ToggleActive(unit units.StackUnit){
 }
 
 func (stack *UnitStack) ResetActive() {
-    for _, unit := range stack.units {
-        if unit.GetMovesLeft(true).GreaterThan(fraction.Zero()) && unit.GetBusy() == units.BusyStatusNone {
-            stack.active[unit] = true
-        }
-
-        if unit.GetMovesLeft(true).LessThanEqual(fraction.Zero()) || unit.GetBusy() == units.BusyStatusNone {
-            stack.active[unit] = false
-        }
-    }
+    stack.EnableMovers()
 }
 
 func (stack *UnitStack) AddUnit(unit units.StackUnit){

@@ -1219,7 +1219,6 @@ var MagicSpirit Unit = Unit{
     MovementSound: MovementSoundFly2,
     AttackSound: AttackSoundNormal,
     MovementSpeed: 1,
-    OverlandMovementSpeed: 2,
     Swimming: true,
     Count: 1,
     MeleeAttackPower: 5,

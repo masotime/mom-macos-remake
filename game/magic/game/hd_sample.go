@@ -104,7 +104,6 @@ func (game *Game) PrepareValley(area CityValidArea) (int, int) {
 			}
 		}
 	}
-	delete(game.Model.WaterBodies, data.PlaneArcanus)
 	for point := range area {
 		if world.TileDistance(center.X, center.Y, point.X, point.Y) <= 10 {
 			area[point] = false

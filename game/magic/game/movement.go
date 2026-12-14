@@ -1,0 +1,159 @@
+package game
+
+import (
+	"image"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/lib/fraction"
+)
+
+// A nil fog map is the neutral raiders' unrestricted planner. A wizard
+// should not learn the shape of an island or a hidden patrol from a route.
+func (m *GameModel) FindPath(oldX, oldY, newX, newY int, owner *player.Player, stack player.PathStack, fog data.FogMap) (pathfinding.Path, bool) {
+	plane := stack.Plane()
+	world := m.GetMap(plane)
+	if newY < 0 || newY >= world.Height() {
+		return nil, false
+	}
+	start, end := image.Pt(world.WrapX(oldX), oldY), image.Pt(world.WrapX(newX), newY)
+	if start == end {
+		return nil, true
+	}
+	mode := stack.Travel()
+	known := func(pt image.Point) bool { return fog == nil || fog.GetFog(pt.X, pt.Y) != data.FogTypeUnexplored }
+	occupied := m.routeBlockers(owner, plane, fog)
+	friendly := make(map[image.Point]player.TravelMode)
+	for _, s := range owner.Stacks {
+		if s.IsEmpty() || s.Plane() != plane {
+			continue
+		}
+		pt := image.Pt(s.X(), s.Y())
+		if pt != start {
+			friendly[pt] = s.Travel()
+		}
+	}
+	cost := func(_, _, x, y int) float64 {
+		if y < 0 || y >= world.Height() {
+			return pathfinding.Infinity
+		}
+		pt := image.Pt(world.WrapX(x), y)
+		if !known(pt) {
+			if mode.Flying {
+				return 1
+			}
+			if mode.Pathfinding && mode.Swimming {
+				return 0.5
+			}
+			// Prefer known routes. Actual passage is checked on arrival.
+			return 4
+		}
+		if pt != end && (occupied[pt] || world.GetEncounter(pt.X, y) != nil) {
+			return pathfinding.Infinity
+		}
+		other := friendly[pt]
+		if pt != end {
+			other.Capacity = 0
+		} // boarding ends the march
+		moves, ok := stepCost(mode, other, world, pt.X, y)
+		if !ok {
+			return pathfinding.Infinity
+		}
+		return moves.ToFloat()
+	}
+	if cost(start.X, start.Y, end.X, end.Y) == pathfinding.Infinity {
+		return nil, false
+	}
+	neighbors := func(x, y int) []image.Point { return pathfinding.NeighborsWrapX(x, y, world.Height(), world.WrapX) }
+	equal := func(a, b image.Point) bool { return a.Y == b.Y && world.WrapX(a.X) == world.WrapX(b.X) }
+	route, ok := pathfinding.FindPath(start, end, 10000, cost, neighbors, equal)
+	if !ok {
+		return nil, false
+	}
+	return route[1:], true
+}
+
+func (m *GameModel) ComputeTerrainCost(stack player.PathStack, sourceX, sourceY, x, y int, world *maplib.Map, getStack func(int, int) (player.PathStack, bool)) (fraction.Fraction, bool) {
+	x = world.WrapX(x)
+	if world.WrapX(sourceX) == x && sourceY == y {
+		return fraction.Zero(), true
+	}
+	var other player.TravelMode
+	if getStack != nil {
+		if s, ok := getStack(x, y); ok {
+			other = s.Travel()
+		}
+	}
+	return stepCost(stack.Travel(), other, world, x, y)
+}
+
+// Cost to enter a square. Orthogonal and diagonal steps have the same
+// charge. There is no discount for leaving a road onto bare terrain.
+func stepCost(party, other player.TravelMode, world *maplib.Map, x, y int) (fraction.Fraction, bool) {
+	tile := world.GetTile(x, y)
+	if !tile.Valid() || !party.CanMerge(other) {
+		return fraction.Zero(), false
+	}
+	road, _ := tile.Extras[maplib.ExtraKindRoad].(*maplib.ExtraRoad)
+	enchanted := road != nil && (road.Enchanted || world.Plane == data.PlaneMyrror)
+	if party.Flying {
+		// WIZARDS.EXE 0xceced requires both road flags.
+		if enchanted {
+			return fraction.Zero(), true
+		}
+		return fraction.FromInt(1), true
+	}
+	if party.Sailing {
+		if tile.Tile.IsLand() || party.Riders > party.Capacity {
+			return fraction.Zero(), false
+		}
+	} else {
+		if tile.Tile.IsWater() && !party.Swimming {
+			return fraction.FromInt(1), party.CanBoard(other)
+		}
+		// Pathfinding plus water travel uses a flat half move even on
+		// enchanted roads. An all-spirit stack has both traits.
+		if party.Pathfinding && party.Swimming {
+			return fraction.Make(1, 2), true
+		}
+		if enchanted {
+			return fraction.Zero(), true
+		}
+		if road != nil || party.Pathfinding {
+			return fraction.Make(1, 2), true
+		}
+	}
+	price, ok := world.Data.HalfMoves(tile.Tile, party.Forester, party.Mountaineer, party.Swimming, party.Sailing)
+	if !ok {
+		return fraction.Zero(), false
+	}
+	return fraction.Make(price, 2), true
+}
+
+func (m *GameModel) routeBlockers(owner *player.Player, plane data.Plane, fog data.FogMap) map[image.Point]bool {
+	occupied := make(map[image.Point]bool)
+	for _, enemy := range m.Players {
+		if enemy == owner {
+			continue
+		}
+		for _, s := range enemy.Stacks {
+			if s.IsEmpty() || s.Plane() != plane {
+				continue
+			}
+			pt := image.Pt(s.X(), s.Y())
+			if fog == nil || fog.GetFog(pt.X, pt.Y) == data.FogTypeVisible {
+				occupied[pt] = true
+			}
+		}
+		for _, c := range enemy.Cities {
+			pt := image.Pt(c.X, c.Y)
+			if c.Plane == plane && (fog == nil || fog.GetFog(pt.X, pt.Y) != data.FogTypeUnexplored) {
+				occupied[pt] = true
+			}
+		}
+	}
+
+	return occupied
+}

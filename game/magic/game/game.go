@@ -506,13 +506,7 @@ func createArtifactPool(lbxCache *lbx.LbxCache) *artifact.Catalog {
 
 func MakeGame(lbxCache *lbx.LbxCache, music *musiclib.Music, gameSettings *settingslib.Settings, settings setup.NewGameSettings) *Game {
 
-    terrainLbx, err := lbxCache.GetLbxFile("terrain.lbx")
-    if err != nil {
-        log.Printf("Error: could not load terrain: %v", err)
-        return nil
-    }
-
-    terrainData, err := terrain.ReadTerrainData(terrainLbx)
+    terrainData, err := terrain.ReadCampaignTerrain(lbxCache)
     if err != nil {
         log.Printf("Error: could not load terrain: %v", err)
         return nil
@@ -556,13 +550,7 @@ func MakeGameFromSerialized(lbxCache *lbx.LbxCache, music *musiclib.Music, gameS
         return nil
     }
 
-    terrainLbx, err := lbxCache.GetLbxFile("terrain.lbx")
-    if err != nil {
-        log.Printf("Error: could not load terrain: %v", err)
-        return nil
-    }
-
-    terrainData, err := terrain.ReadTerrainData(terrainLbx)
+    terrainData, err := terrain.ReadCampaignTerrain(lbxCache)
     if err != nil {
         log.Printf("Error: could not load terrain: %v", err)
         return nil

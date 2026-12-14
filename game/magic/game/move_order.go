@@ -41,6 +41,10 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 
 	var path pathfinding.Path
 	if gate {
+		if other := owner.FindStack(target.X, target.Y, plane); other != nil && other != stack && other.Size()+party.Size() > data.MaxUnitsInStack {
+			game.Events <- &GameEventNotice{Message: "There is no room for the whole army at the destination."}
+			return
+		}
 		for _, unit := range party.ActiveUnits() {
 			if !to.CanEnter(unit) {
 				game.Events <- &GameEventNotice{Message: fmt.Sprintf("%v can not enter the city of %v", unit.GetRawUnit().Name, to.Name)}
