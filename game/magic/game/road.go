@@ -266,11 +266,7 @@ func (game *Game) ShowRoadBuilder(yield coroutine.YieldFunc, engineerStack *play
                 }
             }
 
-            for _, stack := range player.Stacks {
-                if stack.Plane() == game.Model.Plane {
-                    stacks = append(stacks, stack)
-                }
-            }
+            stacks = game.Model.appendMapStacks(stacks, player, game.Model.Plane)
 
             if i == 0 {
                 fog = player.GetFog(game.Model.Plane)

@@ -1927,11 +1927,7 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                 }
             }
 
-            for _, stack := range player.Stacks {
-                if stack.Plane() == game.Model.Plane {
-                    stacks = append(stacks, stack)
-                }
-            }
+            stacks = game.Model.appendMapStacks(stacks, player, game.Model.Plane)
 
             if i == 0 {
                 fog = player.GetFog(game.Model.Plane)
@@ -2100,6 +2096,11 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
             }
 
             if inputmanager.LeftClick() {
+                if tileY < 0 || tileY >= overworld.Map.Height() {
+                    if yield() != nil { break }
+                    continue
+                }
+                tileX = overworld.Map.WrapX(tileX)
                 switch locationType {
                     case LocationTypeAny: return tileX, tileY, false
                     case LocationTypeLand:
@@ -2189,7 +2190,9 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                     case LocationTypeDisenchant:
                         // return if the tile has a stack, town, or is a magic node
 
-                        if entityInfo.FindStack(tileX, tileY, game.Model.Plane) != nil ||
+                        if !player.IsTileExplored(tileX, tileY, game.Model.Plane) { break }
+                        stack := entityInfo.FindStack(tileX, tileY, game.Model.Plane)
+                        if player.FindStack(tileX, tileY, game.Model.Plane) != nil || player.ObserveEnemy(stack) != nil ||
                            entityInfo.FindCity(tileX, tileY, game.Model.Plane) != nil ||
                            overworld.Map.GetMagicNode(tileX, tileY) != nil {
 
@@ -2197,6 +2200,7 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                         }
 
                     case LocationTypeEnemyCity:
+                        if !player.IsTileExplored(tileX, tileY, game.Model.Plane) { break }
                         for _, enemy := range game.Model.GetEnemies(player) {
                             city := enemy.FindCity(tileX, tileY, game.Model.Plane)
                             if city != nil {
@@ -2218,7 +2222,7 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                     case LocationTypeEnemyUnit:
                         if player.IsVisible(tileX, tileY, game.Model.Plane) {
                             stack := entityInfo.FindStack(tileX, tileY, game.Model.Plane)
-                            if stack != nil && entityInfo.ContainsEnemy(tileX, tileY, game.Model.Plane, player) {
+                            if stack.EnemyView() != nil && entityInfo.ContainsEnemy(tileX, tileY, game.Model.Plane, player) {
                                 city := entityInfo.FindCity(tileX, tileY, game.Model.Plane)
 
                                 if city != nil && !city.CanTarget(spell) {

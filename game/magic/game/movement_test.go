@@ -135,3 +135,37 @@ func TestSpiritRouteAndBoarding(t *testing.T) {
 		t.Fatal("illegal stack of ten")
 	}
 }
+
+func TestInvisibleOverlandObservation(t *testing.T) {
+	m, n, _ := raidWorld()
+	p := m.GetHumanPlayer()
+	p.LiftFogSquare(3, 3, 3, data.PlaneArcanus)
+	u := units.MakeOverworldUnit(units.OrcSpearmen, 3, 3, data.PlaneArcanus)
+	u.AddEnchantment(data.UnitEnchantmentInvisibility)
+	n.AddUnit(u)
+	stack := n.FindStack(3, 3, data.PlaneArcanus)
+	pos := image.Pt(3, 3)
+	blocked := func() bool { return m.routeBlockers(p, data.PlaneArcanus, p.ArcanusFog)[pos] }
+	if p.ObserveEnemy(stack) != nil || len(m.appendMapStacks(nil, n, data.PlaneArcanus)) > 0 || blocked() {
+		t.Fatal("invisible army revealed by sight of the tile")
+	}
+	v := units.MakeOverworldUnit(units.OrcSwordsmen, 3, 3, data.PlaneArcanus)
+	n.AddUnit(v)
+	list := m.appendMapStacks(nil, n, data.PlaneArcanus)
+	if len(list) != 1 || list[0].Size() != 1 || list[0].Leader() != v || !blocked() {
+		t.Fatal("visible companion or portrait wrong")
+	}
+	if stack.Size() != 2 || stack.Leader() != u || m.ComputeCityStackInfo().FindStack(3, 3, data.PlaneArcanus) != stack {
+		t.Fatal("real collision or combat army was modified")
+	}
+	p.ArcanusFog[3][3] = data.FogTypeExplored
+	if p.ObserveEnemy(stack) != nil || blocked() {
+		t.Fatal("remembered terrain exposed current troops")
+	}
+	n.RemoveUnit(v)
+	n.RemoveUnit(u)
+	p.AddUnit(u)
+	if list = m.appendMapStacks(nil, p, data.PlaneArcanus); len(list) != 1 || list[0].Leader() != u {
+		t.Fatal("friendly invisible force hidden")
+	}
+}

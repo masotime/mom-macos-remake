@@ -1256,7 +1256,7 @@ func aiEnemiesNearby(self *playerlib.Player, aiServices playerlib.AIServices, x 
             }
             // only react to threats we can actually see; remembered/fogged
             // positions shouldn't pin a settler in town forever
-            if !self.IsVisible(enemyStack.X(), enemyStack.Y(), plane) {
+            if self.ObserveEnemy(enemyStack) == nil {
                 continue
             }
             if useMap.TileDistance(x, y, enemyStack.X(), enemyStack.Y()) <= radius {
@@ -1678,8 +1678,8 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
                 }
 
                 for _, enemyStack := range enemyPlayer.Stacks {
-                    if self.IsVisible(enemyStack.X(), enemyStack.Y(), enemyStack.Plane()) {
-                        possibleTarget = append(possibleTarget, enemyStack)
+                    if visible := self.ObserveEnemy(enemyStack); visible != nil {
+                        possibleTarget = append(possibleTarget, visible)
                     }
                 }
 

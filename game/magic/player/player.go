@@ -573,7 +573,7 @@ func (player *Player) CanSeePlayer(other *Player) bool {
     }
 
     for _, stack := range other.Stacks {
-        if player.IsVisible(stack.X(), stack.Y(), stack.Plane()) {
+        if player.ObserveEnemy(stack) != nil {
             return true
         }
     }

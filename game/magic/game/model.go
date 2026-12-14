@@ -1510,7 +1510,7 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
         defer player.RefreshGarrison(mapUse.WrapX(to.X), to.Y, stack.Plane())
         stack.Move(to.X - stack.X(), to.Y - stack.Y(), terrainCost, model.GetNormalizeCoordinateFunc())
 
-        if model.GetHumanPlayer().IsVisible(oldX, oldY, stack.Plane()) {
+        if model.GetHumanPlayer().IsVisible(oldX, oldY, stack.Plane()) && stack.EnemyView()!=nil {
             handlers.ShowMovement(oldX, oldY, stack, false)
         }
 

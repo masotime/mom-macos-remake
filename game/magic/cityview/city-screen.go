@@ -2803,8 +2803,8 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
             },
         })
 
-        stack := otherPlayer.FindStack(city.X, city.Y, city.Plane)
-        if stack != nil && player.IsVisible(city.X, city.Y, city.Plane) {
+        stack := player.ObserveEnemy(otherPlayer.FindStack(city.X, city.Y, city.Plane))
+        if stack != nil {
             inside := 0
             for i, unit := range stack.Units() {
                 x, y := options.GeoM.Apply(float64(8), float64(52))

@@ -40,11 +40,7 @@ func (game *Game) doSurveyor(yield coroutine.YieldFunc) {
                 }
             }
 
-            for _, stack := range player.Stacks {
-                if stack.Plane() == game.Model.Plane {
-                    stacks = append(stacks, stack)
-                }
-            }
+            stacks = game.Model.appendMapStacks(stacks, player, game.Model.Plane)
 
             if i == 0 {
                 fog = player.GetFog(game.Model.Plane)

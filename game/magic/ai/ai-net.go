@@ -218,8 +218,8 @@ func countVisibleEnemyUnits(player *playerlib.Player, services playerlib.AIServi
         for y := range map_.Height() {
             if player.IsVisible(x, y, plane) {
                 stack, owner := services.FindStack(x, y, plane)
-                if stack != nil && owner != nil && owner != player {
-                    count += stack.Size()
+                if visible := stack.EnemyView(); visible != nil && owner != nil && owner != player {
+                    count += visible.Size()
                 }
             }
         }
@@ -456,8 +456,8 @@ func (ai *EnemyNetAI) DoAttackEnemies(self *playerlib.Player, aiServices playerl
         }
 
         for _, enemyStack := range enemyPlayer.Stacks {
-            if self.IsVisible(enemyStack.X(), enemyStack.Y(), enemyStack.Plane()) {
-                possibleTarget = append(possibleTarget, enemyStack)
+            if visible := self.ObserveEnemy(enemyStack); visible != nil {
+                possibleTarget = append(possibleTarget, visible)
             }
         }
 

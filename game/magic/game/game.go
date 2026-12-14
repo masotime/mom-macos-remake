@@ -3054,7 +3054,12 @@ func (game *Game) doCartographer(yield coroutine.YieldFunc) {
     var stacks []*playerlib.UnitStack
     for _, player := range game.Model.Players {
         if !player.Defeated {
-            stacks = append(stacks, player.Stacks...)
+            for _, stack := range player.Stacks {
+                if player != game.Model.GetHumanPlayer() {
+                    stack = game.Model.GetHumanPlayer().ObserveEnemy(stack)
+                }
+                if stack != nil { stacks = append(stacks, stack) }
+            }
         }
     }
 
@@ -3822,7 +3827,7 @@ func (game *Game) doPlayerUpdate(yield coroutine.YieldFunc, player *playerlib.Pl
                                     game.doEnemyCityView(yield, city, player, otherPlayer)
                                 }
                             } else if player.IsVisible(tileX, tileY, game.Model.Plane) {
-                                enemyStack := otherPlayer.FindStack(tileX, tileY, game.Model.Plane)
+                                enemyStack := player.ObserveEnemy(otherPlayer.FindStack(tileX, tileY, game.Model.Plane))
                                 if enemyStack != nil {
                                     quit := false
                                     clicked := func(unit unitview.UnitView){
@@ -4195,11 +4200,7 @@ func (game *Game) doCityScreen(yield coroutine.YieldFunc, city *citylib.City, pl
             }
         }
 
-        for _, stack := range player.Stacks {
-            if stack.Plane() == city.Plane {
-                stacks = append(stacks, stack)
-            }
-        }
+        stacks = game.Model.appendMapStacks(stacks, player, city.Plane)
 
         if i == 0 {
             fog = player.GetFog(city.Plane)
@@ -8149,11 +8150,7 @@ func (game *Game) DrawGame(screen *ebiten.Image){
             }
         }
 
-        for _, stack := range player.Stacks {
-            if stack.Plane() == game.Model.Plane {
-                stacks = append(stacks, stack)
-            }
-        }
+        stacks = game.Model.appendMapStacks(stacks, player, game.Model.Plane)
 
         /*
         for _, unit := range player.Units {

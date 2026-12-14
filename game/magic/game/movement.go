@@ -143,7 +143,7 @@ func (m *GameModel) routeBlockers(owner *player.Player, plane data.Plane, fog da
 				continue
 			}
 			pt := image.Pt(s.X(), s.Y())
-			if fog == nil || fog.GetFog(pt.X, pt.Y) == data.FogTypeVisible {
+			if fog == nil || (fog.GetFog(pt.X, pt.Y) == data.FogTypeVisible && s.EnemyView() != nil) {
 				occupied[pt] = true
 			}
 		}
@@ -156,4 +156,22 @@ func (m *GameModel) routeBlockers(owner *player.Player, plane data.Plane, fog da
 	}
 
 	return occupied
+}
+
+// The same map appears in the game, city screen, surveyor, engineer
+// orders and spell targeting. Only filter enemy armies.
+func (m *GameModel) appendMapStacks(out []*player.UnitStack, owner *player.Player, plane data.Plane) []*player.UnitStack {
+	viewer := m.GetHumanPlayer()
+	for _, s := range owner.Stacks {
+		if s.IsEmpty() || s.Plane() != plane {
+			continue
+		}
+		if owner != viewer {
+			s = viewer.ObserveEnemy(s)
+		}
+		if s != nil {
+			out = append(out, s)
+		}
+	}
+	return out
 }

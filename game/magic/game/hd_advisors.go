@@ -238,7 +238,7 @@ func (game *Game) hdAtlas(yield coroutine.YieldFunc) {
 					continue
 				}
 				for _, stack := range other.Stacks {
-					if stack.Plane() != plane || fog.GetFog(stack.X(), stack.Y()) != data.FogTypeVisible {
+					if stack.Plane() != plane || (other != p && p.ObserveEnemy(stack) == nil) {
 						continue
 					}
 					x := (float32(stack.X()) + .5) * float32(b.Dx()) / float32(w)
