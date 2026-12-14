@@ -76,6 +76,7 @@ type SerializedPlayer struct {
     Mana int `json:"mana"`
     Human bool `json:"human"`
     Defeated bool `json:"defeated"`
+    Vanquished uint16 `json:"vanquished,omitempty"`
     Fame int `json:"fame"`
     BookOrderSeed1 uint64 `json:"book-order-seed_1"`
     BookOrderSeed2 uint64 `json:"book-order-seed_2"`
@@ -250,6 +251,7 @@ func SerializePlayer(player *Player) SerializedPlayer {
         Mana: player.Mana,
         Human: player.Human,
         Defeated: player.Defeated,
+        Vanquished: player.Vanquished,
         Fame: player.Fame,
         BookOrderSeed1: player.BookOrderSeed1,
         BookOrderSeed2: player.BookOrderSeed2,
@@ -434,6 +436,7 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
         Gold: serialized.Gold,
         Mana: serialized.Mana,
         Defeated: serialized.Defeated,
+        Vanquished: serialized.Vanquished,
         Fame: serialized.Fame,
         BookOrderSeed1: serialized.BookOrderSeed1,
         BookOrderSeed2: serialized.BookOrderSeed2,

@@ -774,7 +774,6 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
     // NominalSkill
     // Diplomacy
     // SpellCastingSkill
-    // DefeatedWizards
     // Hostility
     // ReevaluateHostilityCountdown
     // PeaceDuration
@@ -829,6 +828,7 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         PlayerRelations: playerRelations,
         HeroPool: saveGame.heroPool(playerIndex),
         VaultEquipment: vaultEquipment,
+        Vanquished: playerData.DefeatedWizards,
         // FIXME: CreateArtifact
         ArcanusFog: arcanusFog,
         MyrrorFog: myrrorFog,

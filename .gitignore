@@ -61,3 +61,7 @@ profile.mem.*
 /Master of Magic.zip
 
 **/key/key.txt
+
+# Personal campaign standings for command-line launches
+hall-of-fame.json
+.hall-of-fame-*

@@ -123,6 +123,7 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 		}
 	}
 	if capital {
+		g.Model.creditBanishment(attacker, defender)
 		attacker.DidBanish(defender)
 	}
 	if !attacker.IsNeutral() {
@@ -186,6 +187,7 @@ func (m *GameModel) eliminate(winner, loser *player.Player) {
 		winner.Gold += loser.Gold / 2
 	}
 	loser.Gold, loser.Mana = 0, 0
+	m.creditBanishment(winner, loser)
 	winner.DidDefeat(loser)
 	neutral := m.GetNeutralPlayer()
 	for _, p := range m.Players {
@@ -277,7 +279,7 @@ func (g *Game) finishConquest(yield coroutine.YieldFunc, e *conquestEvent) {
 	play(yield)
 	g.PopDrawer()
 	g.Music.PopSong()
-	g.State = GameStateQuit
+	g.endCampaign(yield, nil)
 }
 
 func (p *GameModel) computerRazes(attacker, defender *player.Player, stack *player.UnitStack, town *city.City) bool {

@@ -49,7 +49,7 @@ func DrawClosing(dst *ebiten.Image) {
 // Explain the choice between a custom and a random campaign in the
 // space normally used for the credits, without extra clicks or popups.
 func drawHDPanel(dst *ebiten.Image, tick uint64, lines []creditsLine, hovered string, a float32) {
-	box := image.Rect(115, 107, 306, 189)
+	box := image.Rect(115, 107, 306, 172)
 	skin.Fill(dst, box, color.NRGBA{3, 13, 25, 179}, a)
 	skin.Outline(dst, box, skin.Brass, a)
 	switch hovered {
@@ -87,11 +87,11 @@ func drawHDPanel(dst *ebiten.Image, tick uint64, lines []creditsLine, hovered st
 }
 
 func drawMenuHint(dst *ebiten.Image, icon int, title string, lines [3]string, a float32) {
-	skin.Image(dst, skin.Emblem(icon), image.Rect(123, 125, 169, 171), a)
-	skin.Center(dst, title, image.Rect(171, 116, 300, 136), 12.4, skin.Gold, a)
-	skin.Line(dst, 178, 138, 115, a)
+	skin.Image(dst, skin.Emblem(icon), image.Rect(123, 116, 169, 162), a)
+	skin.Center(dst, title, image.Rect(171, 108, 300, 127), 12.4, skin.Gold, a)
+	skin.Line(dst, 178, 128, 115, a)
 	for i, line := range lines {
-		y := 143 + 12*i
+		y := 130 + 12*i
 		skin.Center(dst, line, image.Rect(171, y, 300, y+12), 8.3, skin.Cream, a)
 	}
 }

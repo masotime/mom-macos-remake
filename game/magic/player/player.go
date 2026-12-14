@@ -333,6 +333,7 @@ type Player struct {
 
     Human bool
     Defeated bool
+    Vanquished uint16 // one bit per rival slot, including temporary banishments
 
     // Fame (without just cause and/or heroes)
     Fame int

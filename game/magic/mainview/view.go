@@ -12,6 +12,7 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/util"
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/scale"
+    "github.com/kazzmir/master-of-magic/game/magic/score"
     "github.com/kazzmir/master-of-magic/game/magic/gamemenu"
     settingslib "github.com/kazzmir/master-of-magic/game/magic/settings"
     musiclib "github.com/kazzmir/master-of-magic/game/magic/music"
@@ -36,6 +37,8 @@ const (
 
 type MainScreenEvent interface {
 }
+
+type hallEvent struct{}
 
 type MainScreenEventLoad struct {
 }
@@ -348,7 +351,11 @@ func (main *MainScreen) MakeUI() *uilib.UI {
         main.State = MainScreenStateNewGame
     }))
 
-    // FIXME: add "Hall of Fame" button
+    hallX, hallY := 210, 175
+    if !scale.HD { hallX, hallY = 52, 180 }
+    elements = append(elements, makeButton(hallX, hallY, "Hall of Fame", true, func(){
+        main.Events <- hallEvent{}
+    }))
 
     // exit
     elements = append(elements, makeButton(centerX, yBase + yGap * 3, "Quit", true, func(){
@@ -448,6 +455,12 @@ func (main *MainScreen) Update(yield coroutine.YieldFunc) MainScreenState {
     select {
     case event := <-main.Events:
             switch event.(type) {
+                case hallEvent:
+                    standings := score.Standings()
+                    draw := main.Drawer
+                    main.Drawer = standings.Draw
+                    standings.Run(yield)
+                    main.Drawer = draw
                 case *MainScreenEventLoad:
                     main.State = main.RunGameScreen(yield)
             }

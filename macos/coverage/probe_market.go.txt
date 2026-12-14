@@ -122,7 +122,7 @@ func (q *audit) market() {
 		y := pos
 		panelPoint(80, y, "")
 		var result units.StackUnit
-		advance(func(f coroutine.YieldFunc) { result = q.doSelectUnit(f, p, group) }, func(t int) bool {
+		advance(func(f coroutine.YieldFunc) { result = q.doSelectUnit(f, p, group.Units()) }, func(t int) bool {
 			switch t {
 			case 14:
 				q.window(fmt.Sprintf("MH%02d", 8+i))

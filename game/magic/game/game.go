@@ -5429,19 +5429,7 @@ func (game *Game) doSpellOfMasteryVictory(yield coroutine.YieldFunc, player *pla
     game.PopDrawer()
     game.Music.PopSong()
 
-    game.State = GameStateQuit
-
-    // the same StartPlayerTurn call that finished this cast may have queued other
-    // events (e.g. a research-spell prompt) before or after this one - the game is
-    // over, so drain them rather than let ProcessEvents act on them after we return.
-    draining := true
-    for draining {
-        select {
-            case <-game.Events:
-            default:
-                draining = false
-        }
-    }
+    game.endCampaign(yield, player)
 }
 
 func (game *Game) CityGoldBonus(x int, y int, plane data.Plane) int {

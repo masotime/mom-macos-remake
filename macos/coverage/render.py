@@ -134,7 +134,7 @@ func coverageObserve(i *Image){
         replace[str(game/"game/coverage.go")]=str(here/"coverage.go.txt")
         replace[str(game/"maplib/coverage_coast.go")]=str(here/"coast.go.txt")
         for snippet in here.glob("probe_*.go.txt"):
-            if opt.before and snippet.name in ("probe_variants.go.txt", "probe_opening.go.txt", "probe_site.go.txt"):
+            if opt.before and snippet.name in ("probe_variants.go.txt", "probe_opening.go.txt", "probe_site.go.txt", "probe_score.go.txt"):
                 continue
             replace[str(game/"game"/snippet.stem)]=str(snippet)
     # Supply deterministic press/release samples through normal pointer
@@ -172,6 +172,10 @@ func DrawClosing(screen *ebiten.Image) {
 }
 """ % ("\n".join(notices[:2]), notices[2]))
         replace[str(game/"mainview/coverage_boundary.go")]=str(status)
+        # The old selector took a single stack instead of a whole tile.
+        market=build/"market.go"
+        market.write_text((here/"probe_market.go.txt").read_text().replace("q.doSelectUnit(f, p, group.Units())", "q.doSelectUnit(f, p, group)"))
+        replace[str(game/"game/probe_market.go")]=str(market)
         # Before partitioning the landmarks both hollow sites used ZoneLair.
         sites=build/"sites.go"
         sites.write_text((here/"probe_encounters.go.txt").read_text().replace("combat.ZoneCave", "combat.ZoneLair").replace(", encounter, plane)", ", encounter)"))

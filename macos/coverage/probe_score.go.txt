@@ -1,0 +1,35 @@
+package game
+
+import (
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/score"
+)
+
+func init() { probes["score"] = (*audit).scores }
+
+func (q *audit) scores() {
+	entry := score.Entry{Name: "Aldwyn the Wise", Portrait: 5, Race: "High Men", Difficulty: "Average"}
+	report := score.Report{Entry: entry, Won: true, Mastery: true, Turn: 258, Spells: 89, Citizens: 219, Banished: 3, Fame: 75}
+	report.Calculate(data.DifficultyAverage, true)
+	pages := score.Pages{Report: &report, Highlight: -1}
+	q.centered("SC01", pages.Draw)
+	report.Won, report.Mastery = false, false
+	report.Citizens, report.Fame = 0, 0
+	report.Calculate(data.DifficultyAverage, false)
+	q.centered("SC02", pages.Draw)
+	pages.Report = nil
+	q.centered("SC03", pages.Draw)
+	pages.Highlight = 3
+	for i := range 10 {
+		e := entry
+		e.Portrait = i
+		e.Points = 10400 - i*1100
+		if i == 3 {
+			e.Race = "Barbarians"
+			e.Difficulty = "Impossible"
+			e.Name = "The Great Enchantress"
+		}
+		pages.Entries = append(pages.Entries, e)
+	}
+	q.centered("SC04", pages.Draw)
+}
