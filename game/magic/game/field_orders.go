@@ -55,6 +55,13 @@ func (g *Game) applyFieldOrder(p *player.Player, o *ai.FieldOrder) {
 	}
 	m := g.GetMap(z)
 	switch o.Action {
+	case ai.DisbandRaid:
+		if p.IsNeutral() && !g.Model.ContainsCity(x, y, z) && slices.Equal(s.Units(), o.Members) {
+			for _, u := range o.Members {
+				p.RemoveUnit(u)
+			}
+		}
+		return
 	case ai.March:
 		if len(o.Route) == 0 || m.WrapDistance(image.Pt(x, y), o.Route[0]) != 1 {
 			return

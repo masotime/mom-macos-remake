@@ -25,6 +25,7 @@ const (
 	Cleanse
 	LayRoad
 	Disembark
+	DisbandRaid
 )
 
 type FieldOrder struct {

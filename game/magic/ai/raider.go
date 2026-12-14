@@ -107,13 +107,16 @@ type raidTarget struct {
 }
 
 func raidTargets(self *player.Player, services player.AIServices) []raidTarget {
-	var out []raidTarget
+	owners := make(map[data.BannerType]*player.Player)
 	for _, enemy := range services.GetEnemies(self) {
-		for _, town := range enemy.Cities {
+		owners[enemy.GetBanner()] = enemy
+	}
+	var out []raidTarget
+	for _, town := range services.AllCities() {
+		if enemy := owners[town.GetBanner()]; enemy != nil {
 			out = append(out, raidTarget{town, enemy.IsHuman(), len(enemy.GetUnits(town.X, town.Y, town.Plane))})
 		}
 	}
-	slices.SortFunc(out, func(a, b raidTarget) int { return cmp.Compare(a.town.Founded, b.town.Founded) })
 	return out
 }
 
@@ -125,61 +128,76 @@ func targetScore(t raidTarget, distance, difficulty int) int {
 	return score
 }
 
-// NPC_Destinations scores towns on the same plane. Retain a marching
-// order unless a better town is adjacent or the destination has gone.
-func raidPath(self *player.Player, stack *player.UnitStack, services player.AIServices, targets []raidTarget) pathfinding.Path {
-	world := services.GetMap(stack.Plane())
-	here := image.Pt(stack.X(), stack.Y())
-	var current image.Point
-	ordered := len(stack.CurrentPath) > 0
-	if ordered {
-		current = stack.CurrentPath[len(stack.CurrentPath)-1]
+// NPC_Destinations uses the first adjacent city in table order for
+// diversions. Only the score wraps at the seam, not the adjacency test.
+func raidGoal(world *maplib.Map, stack *player.UnitStack, targets []raidTarget, difficulty int) *city.City {
+	here := at(stack)
+	score := func(t raidTarget) int {
+		return targetScore(t, world.WrapDistance(here, image.Pt(t.town.X, t.town.Y)), difficulty)
 	}
-	type candidate struct {
-		dest   image.Point
-		score  int
-		nearby bool
-	}
-	var candidates []candidate
-	var existing *candidate
-	difficulty := min(4, int(services.GetDifficulty()))
-	for _, t := range targets {
-		if t.town.Plane != stack.Plane() {
-			continue
+	if len(stack.CurrentPath) > 0 {
+		dest := stack.CurrentPath[len(stack.CurrentPath)-1]
+		var current, adjacent raidTarget
+		for _, t := range targets {
+			if t.town.Plane != stack.Plane() {
+				continue
+			}
+			pos := image.Pt(t.town.X, t.town.Y)
+			if dest == pos {
+				current = t
+			}
+			if adjacent.town == nil && pos.In(image.Rect(here.X-1, here.Y-1, here.X+2, here.Y+2)) {
+				adjacent = t
+			}
 		}
-		dst := image.Pt(t.town.X, t.town.Y)
-		delta := image.Pt(world.XDistance(here.X, dst.X), dst.Y-here.Y)
-		distance := maplib.OverlandRange(image.Point{}, delta)
-		next := candidate{dst, targetScore(t, distance, difficulty), world.WrapDistance(here, dst) <= 1}
-		if ordered && current == dst {
-			existing = &next
+		if current.town != nil {
+			if adjacent.town != nil && score(adjacent) > score(current) {
+				return adjacent.town
+			}
+			return current.town
 		}
-		candidates = append(candidates, next)
 	}
-	slices.SortStableFunc(candidates, func(a, b candidate) int { return cmp.Compare(b.score, a.score) })
-	// Neutral bands have their own destination list and can route on
-	// actual terrain. They do not reveal it to any wizard.
-	var landOnly = stack.AnyLandWalkers() && !stack.AllFlyers()
+
+	// Build_NPC_Stacks checks travel flags on every member, including
+	// inactive troops. One ground unit restricts the band to its landmass.
 	var sameLand func(image.Point) bool
-	if landOnly {
-		sameLand = world.Map.FindContinent(here.X, here.Y).Contains
+	for _, u := range stack.Units() {
+		if !u.IsFlying() && !u.IsSwimmer() && !u.IsSailing() && !u.HasEnchantment(data.UnitEnchantmentWindWalking) {
+			sameLand = world.Map.FindContinent(here.X, here.Y).Contains
+			break
+		}
 	}
-	for _, c := range candidates {
-		if existing != nil && (!c.nearby || c.score <= existing.score) {
+	var best *city.City
+	var high, examined int
+	for _, t := range targets {
+		if t.town.Plane != stack.Plane() || sameLand != nil && !sameLand(image.Pt(t.town.X, t.town.Y)) {
 			continue
 		}
-		if landOnly && !sameLand(c.dest) {
-			continue
+		if value := score(t); best == nil || value > high {
+			best, high = t.town, value
 		}
-		path, ok := services.FindPath(here.X, here.Y, c.dest.X, c.dest.Y, self, stack, nil)
-		if ok && len(path) > 0 {
-			return path
+		examined++
+		if examined == 30 {
+			break
 		}
 	}
-	if existing != nil {
-		return stack.CurrentPath
+	return best
+}
+
+func raidOrder(self *player.Player, stack *player.UnitStack, services player.AIServices, targets []raidTarget) player.AIDecision {
+	goal := raidGoal(services.GetMap(stack.Plane()), stack, targets, min(4, int(services.GetDifficulty())))
+	if goal == nil {
+		return &FieldOrder{Action: DisbandRaid, From: square(at(stack), stack.Plane()), Members: slices.Clone(stack.Units())}
 	}
-	return nil
+	// Choose a destination before routing. An obstacle on the route
+	// cannot make a town ineligible or cause the band to disband.
+	move := &player.AIMoveStackDecision{Stack: stack, Path: stack.CurrentPath}
+	if len(move.Path) == 0 || move.Path[len(move.Path)-1] != image.Pt(goal.X, goal.Y) {
+		if path, ok := services.FindPath(stack.X(), stack.Y(), goal.X, goal.Y, self, stack, nil); ok && len(path) > 0 {
+			move.Path = path
+		}
+	}
+	return move
 }
 
 func (r *RaiderAI) Update(self *player.Player, services player.AIServices) []player.AIDecision {
@@ -189,7 +207,7 @@ func (r *RaiderAI) Update(self *player.Player, services player.AIServices) []pla
 		if s.IsEmpty() || s.OutOfMoves() || self.FindCity(s.X(), s.Y(), s.Plane()) != nil {
 			continue
 		}
-		orders = append(orders, &player.AIMoveStackDecision{Stack: s, Path: raidPath(self, s, services, targets)})
+		orders = append(orders, raidOrder(self, s, services, targets))
 	}
 	return orders
 }

@@ -1,10 +1,16 @@
 package ai
 
 import (
+	"image"
 	"math/rand/v2"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 func TestRaidStrength(t *testing.T) {
@@ -58,4 +64,40 @@ func TestSpawnClock(t *testing.T) {
 	if counter != 3 {
 		t.Errorf("unexpected carry %d", counter)
 	}
+}
+
+func TestRaidGoal(t *testing.T) {
+	world := &maplib.Map{Map: terrain.MakeMap(40, 60)}
+	stack := player.MakeUnitStackFromUnits([]units.StackUnit{units.MakeOverworldUnit(units.Sprites, 0, 10, data.PlaneArcanus)})
+	town := func(x, y, guards int) raidTarget {
+		return raidTarget{town: &city.City{X: x, Y: y}, defenders: guards}
+	}
+	check := func(want raidTarget, targets ...raidTarget) {
+		t.Helper()
+		if got := raidGoal(world, stack, targets, 2); got != want.town {
+			t.Errorf("got %p want %p (%d,%d)", got, want.town, want.town.X, want.town.Y)
+		}
+	}
+	// (4,4) beats (5,0), and the seam counts for distance.
+	diagonal, direct, across := town(4, 14, 0), town(5, 10, 0), town(59, 10, 0)
+	check(diagonal, direct, diagonal)
+	check(across, diagonal, across)
+	far := town(1, 10, 4)
+	check(direct, direct, far)
+	otherPlane := town(2, 10, 0)
+	otherPlane.town.Plane = data.PlaneMyrror
+	field := []raidTarget{otherPlane}
+	for x := 10; x < 39; x++ {
+		field = append(field, town(x, 10, 3))
+	}
+	field = append(field, direct, across)
+	check(direct, field...)
+	stack.CurrentPath = []image.Point{image.Pt(59, 10)}
+	check(across, field...)
+	stack.CurrentPath = []image.Point{image.Pt(5, 10)}
+	near := town(0, 11, 0)
+	check(direct, direct, across)
+	check(direct, far, near, direct)
+	check(near, near, far, direct)
+	check(across, across, diagonal) // the previous goal no longer exists
 }

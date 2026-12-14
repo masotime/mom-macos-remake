@@ -11,6 +11,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -156,5 +157,63 @@ func TestNeutralSave(t *testing.T) {
 	restored.NeutralActivity = nil
 	if got := rebuild().Schedule; got != (ai.RaidSchedule{}) {
 		t.Fatal("legacy save", got)
+	}
+}
+
+type blockedRaidWorld struct {
+	*GameModel
+	tried []image.Point
+}
+
+func (m *blockedRaidWorld) FindPath(_, _, x, y int, _ *player.Player, _ player.PathStack, _ data.FogMap) (pathfinding.Path, bool) {
+	m.tried = append(m.tried, image.Pt(x, y))
+	return nil, false
+}
+
+func TestStrandedRaid(t *testing.T) {
+	m, n, r := raidWorld()
+	add := func(p *player.Player, kind units.Unit, x int) units.StackUnit {
+		return p.AddUnit(units.MakeOverworldUnitFromUnit(kind, x, 4, data.PlaneArcanus, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+	}
+	wizard := m.Players[0]
+	wizard.AddCity(city.MakeCity("Far", 8, 4, data.RaceOrc, m.BuildingInfo, m.ArcanusMap, m, wizard))
+	guard := add(n, units.OrcSpearmen, 0)
+	flier := add(n, units.Sprites, 1)
+	blocked := &blockedRaidWorld{GameModel: m}
+	choice := r.Update(n, blocked)
+	if _, ok := choice[0].(*player.AIMoveStackDecision); !ok || len(blocked.tried) != 1 || blocked.tried[0] != image.Pt(6, 4) {
+		t.Fatalf("obstruction changed destination or disbanded band: %v %v", choice, blocked.tried)
+	}
+	for _, x := range []int{2, 10} {
+		clear(m.ArcanusMap.Map.Terrain[x])
+	}
+	if _, ok := r.Update(n, m)[0].(*player.AIMoveStackDecision); !ok {
+		t.Fatal("fliers can leave the island")
+	}
+	foot := add(n, units.OrcSpearmen, 1)
+	order, ok := r.Update(n, m)[0].(*ai.FieldOrder)
+	if !ok || order.Action != ai.DisbandRaid || len(order.Members) != 2 || n.FindStackByUnit(flier) == nil || n.FindStackByUnit(foot) == nil {
+		t.Fatal("expected a deferred disband of the mixed group")
+	}
+	g := Game{Model: m}
+	reinforcement := add(n, units.OrcSwordsmen, 1)
+	g.applyFieldOrder(n, order)
+	if len(n.GetUnits(1, 4, data.PlaneArcanus)) != 3 {
+		t.Fatal("stale order affected a changed band")
+	}
+	n.RemoveUnit(reinforcement)
+	g.applyFieldOrder(n, order)
+	if n.FindStackByUnit(flier) != nil || n.FindStackByUnit(foot) != nil || n.FindStackByUnit(guard) == nil {
+		t.Fatal("only the isolated field band should be removed")
+	}
+	order.From.X = 0
+	order.Members = []units.StackUnit{guard}
+	g.applyFieldOrder(n, order)
+	soldier := add(wizard, units.OrcSpearmen, 1)
+	order.From.X = 1
+	order.Members = []units.StackUnit{soldier}
+	g.applyFieldOrder(wizard, order)
+	if n.FindStackByUnit(guard) == nil || wizard.FindStackByUnit(soldier) == nil {
+		t.Fatal("raid order damaged a garrison or wizard army")
 	}
 }
