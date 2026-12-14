@@ -138,9 +138,9 @@ func makePlayerData(id int, game *gamelib.Game, player *playerlib.Player) Player
         WizardName: []byte(player.Wizard.Name),
         CapitalRace: uint8(toRaceInt(player.Wizard.Race)),
         BannerId: uint8(player.Wizard.Banner),
+        Personality: uint16(max(1, player.Personality) - 1),
+        Objective: uint16(max(1, player.Objective) - 1),
         // FIXME
-        // Personality: uint16(player.Wizard.Personality),
-        // Objective: 0
         // VolcanoPower: 0,
         // AverageUnitCost: 0,
         MasteryResearch: uint16(player.SpellOfMasteryCost),

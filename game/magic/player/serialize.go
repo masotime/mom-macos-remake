@@ -109,6 +109,9 @@ type SerializedPlayer struct {
 
     HeroPool []herolib.SerializedHeroUnit `json:"hero-pool"`
 
+    Personality Personality `json:"personality,omitempty"`
+    Objective Objective `json:"objective,omitempty"`
+    UnmetRelations map[data.BannerType]*Relationship `json:"unmet-relations,omitempty"`
     PlayerRelations map[data.BannerType]Relationship `json:"player-relations,omitempty"`
 }
 
@@ -263,6 +266,9 @@ func SerializePlayer(player *Player) SerializedPlayer {
         CreateArtifact: serializeCreateArtifact(player.CreateArtifact),
         HeroPool: serializeHeros(slices.Collect(maps.Values(player.HeroPool))),
         PlayerRelations: serializeRelations(player.PlayerRelations),
+        UnmetRelations: copyUnmet(player.unmetRelations),
+        Personality: player.Personality,
+        Objective: player.Objective,
     }
 }
 
@@ -434,6 +440,9 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
         RoadWorkMyrror: reconstructWork(serialized.RoadWorkMyrror),
         PurifyWorkArcanus: reconstructWork(serialized.PurifyWorkArcanus),
         PurifyWorkMyrror: reconstructWork(serialized.PurifyWorkMyrror),
+        Personality: serialized.Personality,
+        Objective: serialized.Objective,
+        unmetRelations: copyUnmet(serialized.UnmetRelations),
         PlayerRelations: make(map[*Player]*Relationship), // will be initialized later
     }
 

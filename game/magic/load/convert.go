@@ -730,8 +730,6 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
     }
 
     // FIXME: Add remaining infos from playerData
-    // Personality
-    // Objective
     // VolcanoPower
     // AverageUnitCost
     // CombatSkillLeft
@@ -758,6 +756,8 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
 
     // it would be better to use a constructor function here
     player := playerlib.Player{
+        Personality: playerlib.Personality(playerData.Personality + 1),
+        Objective: playerlib.Objective(playerData.Objective + 1),
         Wizard: wizards[playerIndex],
         SpellOfMasteryCost: int(playerData.MasteryResearch),
         TaxRate: fraction.Make(int(playerData.TaxRate), 2),
@@ -1396,6 +1396,8 @@ func setupRelations(player *playerlib.Player, index int, playerData *PlayerData,
                 relation.PeaceInterest = int(playerData.Diplomacy.PeaceInterest[contactIndex])
                 relation.StartingRelation = int(playerData.Diplomacy.DefaultRelations[contactIndex])
                 relation.VisibleRelation = int(playerData.Diplomacy.VisibleRelations[contactIndex])
+                relation.HiddenRelation = int(playerData.Diplomacy.HiddenRelations[contactIndex])
+                relation.PeaceCounter = int(playerData.PeaceDuration[contactIndex])
                 relation.Treaty = convertTreatyType(playerData.Diplomacy.DiplomacyStatus[contactIndex])
 
                 /*

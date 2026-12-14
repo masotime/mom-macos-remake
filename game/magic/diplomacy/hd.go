@@ -124,6 +124,10 @@ func drawAudience(dst *ebiten.Image, talk *Talk, enemy *playerlib.Player, rel *p
 	skin.Orb(dst, skin.Wizard(int(enemy.Wizard.Base)), image.Pt(160, 47), 37, tick, min(1, float32(tick)/14))
 	skin.Motes(dst, image.Pt(scale.Scale(160), scale.Scale(87)), scale.Scale(118), scale.Scale(63), float64(tick), skin.Gold, max(.15, 1-float32(age)/60))
 	skin.Center(dst, enemy.Wizard.Name, image.Rect(92, 87, 228, 103), 13, skin.Gold, 1)
+	if enemy.Personality.String() != "" {
+		skin.Center(dst, enemy.Personality.String(), image.Rect(12, 88, 90, 102), 8.2, skin.Cream, 1)
+		skin.Center(dst, enemy.Objective.String(), image.Rect(230, 88, 308, 102), 8.2, skin.Cream, 1)
+	}
 	if rel != nil {
 		tone := skin.Cream
 		if rel.VisibleRelation >= 20 {

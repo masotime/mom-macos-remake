@@ -138,6 +138,7 @@ func (model *GameModel) AddPlayer(wizard setup.WizardCustom, human bool) *player
     newPlayer := playerlib.MakePlayer(wizard, human, model.CurrentMap().Width(), model.CurrentMap().Height(), useNames, model)
 
     if !human {
+        newPlayer.RollTraits()
         newPlayer.AIBehavior = ai.MakeEnemy2AI()
 
         switch model.AIMode {
@@ -165,6 +166,9 @@ func (model *GameModel) AddPlayer(wizard setup.WizardCustom, human bool) *player
         newPlayer.Fame += 10
     }
 
+    for _, other := range model.Players {
+        newPlayer.PrepareRelations(other)
+    }
     model.Players = append(model.Players, newPlayer)
     return newPlayer
 }

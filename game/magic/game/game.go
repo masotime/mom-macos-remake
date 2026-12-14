@@ -7933,12 +7933,8 @@ func (game *Game) EndOfTurn() {
         game.Model.DoRandomEvents()
     }
 
-    for _, player := range game.Model.Players {
-        if player.Defeated || player.Banished {
-            continue
-        }
-
-        player.UpdateDiplomaticRelations()
+    if !game.Model.HasEnchantment(data.EnchantmentTimeStop) {
+        game.Model.AdvanceDiplomacy()
     }
 
     if game.WatchMode {

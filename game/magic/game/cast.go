@@ -894,6 +894,9 @@ func (game *Game) castGlobalEnchantment(enchantment data.Enchantment, player *pl
 
 // apply effects for a global enchantment
 func (game *Game) ApplyGlobalEnchantment(enchantment data.Enchantment, player *playerlib.Player) {
+    for _, other := range game.Model.Players {
+        other.ReactToGlobal(player, enchantment, false, game.Model.TurnNumber, int(game.Model.Settings.Difficulty))
+    }
     switch enchantment {
         case data.EnchantmentAwareness: game.doExploreFogForAwareness(player)
         case data.EnchantmentNatureAwareness:
@@ -915,12 +918,6 @@ func (game *Game) ApplyGlobalEnchantment(enchantment data.Enchantment, player *p
             for unit := range player.Units() {
                 unit.RemoveEnchantment(data.UnitEnchantmentHolyWeapon)
             }
-        case data.EnchantmentAuraOfMajesty:
-            for _, other := range player.GetKnownPlayers() {
-                other.AdjustDiplomaticRelation(player, 10)
-                player.AdjustDiplomaticRelation(other, 10)
-            }
-
     }
 }
 
@@ -1436,14 +1433,7 @@ func (game *Game) MakeSubversionUI(caster *playerlib.Player, spell spellbook.Spe
             return false, ""
         }
 
-        for _, player := range game.Model.Players {
-            // ignore the wizard that cast subversion
-            if player == caster {
-                continue
-            }
-
-            player.AdjustDiplomaticRelation(targetPlayer, -25)
-        }
+        targetPlayer.Subvert()
 
         return true, fmt.Sprintf("%s has been subverted", targetPlayer.Wizard.Name)
     }

@@ -85,5 +85,10 @@ func drawMirror(dst *ebiten.Image, p *playerlib.Player, showResources bool, rel 
 		skin.Icon(dst, skin.UnitPortrait(h), x+2, y+1, 13, a)
 		skin.Text(dst, h.GetFullName(), image.Rect(x+17, y, x+99, y+15), 7.6, skin.Cream, a)
 	}
-	skin.Center(dst, "Click or Esc to return", image.Rect(80, 176, 240, 191), 7.8, skin.Quiet, a)
+	if !showResources && p.Personality.String() != "" && p.Objective.String() != "" {
+		skin.Text(dst, p.Personality.String()+" "+p.Objective.String(), image.Rect(55, 177, 166, 191), 8, skin.Gold, a)
+		skin.Center(dst, "Click or Esc to return", image.Rect(166, 177, 265, 191), 7.5, skin.Quiet, a)
+	} else {
+		skin.Center(dst, "Click or Esc to return", image.Rect(80, 176, 240, 191), 7.8, skin.Quiet, a)
+	}
 }

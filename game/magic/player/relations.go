@@ -1,54 +1,266 @@
 package player
 
 import (
-    "github.com/kazzmir/master-of-magic/game/magic/setup"
-    "github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"math/rand/v2"
 )
 
-// compute an integer value that represents how much the two wizards like each other
-// https://masterofmagic.fandom.com/wiki/Starting_Relation
-func computeStartingRelation(wizard1 setup.WizardCustom, wizard2 setup.WizardCustom) int {
-    // 1.50 patch formula
+// 1.31 uses the sum for Life and the larger count for Death and Chaos.
+// The shared-rank bonus deliberately skips Death.
+func computeStartingRelation(a, b setup.WizardCustom) int {
+	life := a.MagicLevel(data.LifeMagic) + b.MagicLevel(data.LifeMagic)
+	death := max(a.MagicLevel(data.DeathMagic), b.MagicLevel(data.DeathMagic))
+	chaos := max(a.MagicLevel(data.ChaosMagic), b.MagicLevel(data.ChaosMagic))
+	value := 2*life - 3*death
+	if life > 0 && death > 0 {
+		value = -5 * (life + death)
+	}
+	value -= 2 * chaos
+	for _, school := range []data.MagicType{data.NatureMagic, data.SorceryMagic, data.LifeMagic, data.ChaosMagic} {
+		value += 2 * min(a.MagicLevel(school), b.MagicLevel(school))
+	}
+	return max(-90, value)
+}
 
-    wizard1Books := make(map[data.MagicType]int)
-    wizard2Books := make(map[data.MagicType]int)
+func copyUnmet(src map[data.BannerType]*Relationship) map[data.BannerType]*Relationship {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make(map[data.BannerType]*Relationship, len(src))
+	for k, v := range src {
+		if v != nil {
+			copied := *v
+			out[k] = &copied
+		}
+	}
+	return out
+}
 
-    for _, book := range wizard1.Books {
-        wizard1Books[book.Magic] = book.Count
-    }
+// Diplomacy starts at world creation. Learning a book before meeting the
+// other wizard must not reroll the baseline or reveal their existence.
+func (p *Player) PrepareRelations(other *Player) {
+	if p == other || p.IsNeutral() || other.IsNeutral() {
+		return
+	}
+	p.reaction(other)
+	other.reaction(p)
+}
 
-    for _, book := range wizard2.Books {
-        wizard2Books[book.Magic] = book.Count
-    }
+func (p *Player) reaction(other *Player) *Relationship {
+	if r := p.PlayerRelations[other]; r != nil {
+		return r
+	}
+	if p.unmetRelations == nil {
+		p.unmetRelations = make(map[data.BannerType]*Relationship)
+	}
+	if r := p.unmetRelations[other.GetBanner()]; r != nil {
+		return r
+	}
+	score := computeStartingRelation(p.Wizard, other.Wizard)
+	r := &Relationship{StartingRelation: score, VisibleRelation: score}
+	p.unmetRelations[other.GetBanner()] = r
+	return r
+}
 
-    sharedBooks := 0
+func (r *Relationship) recoverInterest() {
+	advance := func(value int) int {
+		if value < 100 {
+			value += 10
+		}
+		if value < 0 {
+			value += 1 + rand.N(5)
+		}
+		if value < 50 {
+			value += 1 + rand.N(5)
+		}
+		return value
+	}
+	r.TreatyInterest = advance(r.TreatyInterest)
+	r.TradeInterest = advance(r.TradeInterest)
+	r.PeaceInterest = max(-200, min(200, advance(r.PeaceInterest)))
+	r.PeaceCounter = max(0, r.PeaceCounter-1)
+}
 
-    allMagic := []data.MagicType{data.LifeMagic, data.SorceryMagic, data.NatureMagic, data.DeathMagic, data.ChaosMagic}
-    wizard1Alignment := 0
-    wizard2Alignment := 0
+func (r *Relationship) drift(turn uint64, roll, amount int) int {
+	v := r.VisibleRelation
+	if r.PendingAction || roll <= max(v, -v) {
+		return v
+	}
+	if v < r.StartingRelation {
+		return min(r.StartingRelation, v+amount)
+	}
+	if turn%10 == 0 {
+		return max(r.StartingRelation, v-amount)
+	}
+	return v
+}
 
-    for _, magic := range allMagic {
-        if wizard1Books[magic] > 0 && wizard2Books[magic] > 0 {
-            sharedBooks += 1
-        }
+// Update each pair once. Interest is directional, visible relations mutual.
+func (p *Player) UpdateRelationsWith(other *Player, turn uint64, difficulty int) {
+	if p == other || p.IsNeutral() || other.IsNeutral() || p.Defeated || other.Defeated || p.Banished || other.Banished {
+		return
+	}
+	a, b := p.reaction(other), other.reaction(p)
+	if rand.N(2) == 0 {
+		switch a.Treaty {
+		case data.TreatyPact:
+			other.react(p, 1+rand.N(3), turn, difficulty, false)
+		case data.TreatyAlliance:
+			other.react(p, 1+rand.N(6), turn, difficulty, false)
+		}
+	}
+	v := b.drift(turn, 1+rand.N(105), 1+rand.N(2))
+	a.VisibleRelation, b.VisibleRelation = v, v
+	a.PendingAction, b.PendingAction = false, false
+	a.recoverInterest()
+	b.recoverInterest()
+}
 
-        switch magic {
-            case data.LifeMagic, data.NatureMagic:
-                wizard1Alignment += wizard1Books[magic]
-                wizard2Alignment += wizard2Books[magic]
-            case data.ChaosMagic, data.DeathMagic:
-                wizard1Alignment -= wizard1Books[magic]
-                wizard2Alignment -= wizard2Books[magic]
-        }
-    }
+func (r *Relationship) scaledChange(amount int, personality Personality) int {
+	v := r.VisibleRelation
+	switch {
+	case amount > 0 && v < 0:
+		amount = min(10-v, amount*2)
+	case amount < 0 && v > 0:
+		amount *= 2
+	default:
+		amount /= 1 + max(v, -v)/25
+	}
+	switch personality {
+	case Lawful:
+		if amount < 0 {
+			amount *= 2
+		}
+	case Maniacal:
+		if amount < 0 {
+			amount = amount * 3 / 2
+		} else {
+			amount = amount * 3 / 4
+		}
+	}
+	return amount
+}
 
-    abs := func (x int) int {
-        if x < 0 {
-            return -x
-        }
+// The receiver is the wizard reacting to the actor. Charismatic applies to
+// the actor after all ordinary scaling. Direct tribute changes bypass this.
+func (p *Player) AdjustDiplomaticRelation(actor *Player, amount int) {
+	p.react(actor, amount, 0, 0, false)
+}
 
-        return x
-    }
+func (p *Player) react(actor *Player, amount int, turn uint64, difficulty int, aura bool) {
+	if p == actor || p.IsHuman() || p.IsNeutral() || actor.IsNeutral() || amount == 0 || p.Defeated || actor.Defeated {
+		return
+	}
+	r, back := p.reaction(actor), actor.reaction(p)
+	unmodified := r.scaledChange(amount, p.Personality)
+	delta := unmodified
+	if actor.Wizard.RetortEnabled(data.RetortCharismatic) {
+		if delta > 0 {
+			delta *= 2
+		} else {
+			delta /= 2
+		}
+	}
+	if actor.IsAI() && turn > 200 {
+		if delta > 0 {
+			delta *= 2
+		} else {
+			delta /= 1 + difficulty/2
+		}
+	}
+	if delta != 0 {
+		r.VisibleRelation = max(-100, min(100, r.VisibleRelation+delta))
+		r.TreatyInterest += delta
+		r.TradeInterest += delta
+		back.TreatyInterest, back.TradeInterest = r.TreatyInterest, r.TradeInterest
+		if unmodified < 0 {
+			r.PeaceInterest += unmodified / 4
+			back.PeaceInterest -= unmodified / 4
+		} else {
+			r.PeaceInterest += unmodified
+		}
+		if actor.IsHuman() && !aura {
+			r.PendingAction = true
+			back.PendingAction = true
+		}
+	}
+	switch r.Treaty {
+	case data.TreatyWar:
+		r.VisibleRelation = min(-25, r.VisibleRelation)
+	case data.TreatyAlliance:
+	default:
+		r.VisibleRelation = min(65, r.VisibleRelation)
+	}
+	back.VisibleRelation = r.VisibleRelation
+}
 
-    return 2 * sharedBooks - 3 * (abs(wizard1Alignment - wizard2Alignment) - 4)
+// Subversion targets the victim's relations with contacted computer wizards.
+// Unlike an ordinary offense this is a flat loss and ends their truces.
+func (p *Player) Subvert() {
+	for other, r := range p.PlayerRelations {
+		if other == p || other.IsHuman() || other.IsNeutral() || other.Defeated {
+			continue
+		}
+		back := other.reaction(p)
+		r.VisibleRelation = max(-100, r.VisibleRelation-25)
+		back.VisibleRelation = r.VisibleRelation
+		r.PeaceCounter, back.PeaceCounter = 0, 0
+	}
+}
+
+// Reactions to the spell being cast and to maintaining it are separate.
+// Conditional penalties depend on the affected wizard's books.
+func (p *Player) GlobalReaction(e data.Enchantment) int {
+	switch e {
+	case data.EnchantmentEternalNight:
+		return -12
+	case data.EnchantmentEvilOmens:
+		if p.HasLifeBooks() || p.Wizard.MagicLevel(data.NatureMagic) > 0 {
+			return -20
+		}
+	case data.EnchantmentZombieMastery:
+		return -14
+	case data.EnchantmentAuraOfMajesty:
+		return 10
+	case data.EnchantmentWindMastery, data.EnchantmentSuppressMagic:
+		return -4
+	case data.EnchantmentNaturesWrath:
+		if p.HasDeathBooks() || p.Wizard.MagicLevel(data.ChaosMagic) > 0 {
+			return -20
+		}
+	case data.EnchantmentChaosSurge:
+		if p.Wizard.MagicLevel(data.ChaosMagic) == 0 {
+			return -10
+		}
+	case data.EnchantmentDoomMastery:
+		return -8
+	case data.EnchantmentGreatWasting:
+		return -20
+	case data.EnchantmentMeteorStorm:
+		return -15
+	case data.EnchantmentArmageddon:
+		return -25
+	case data.EnchantmentTranquility:
+		if p.Wizard.MagicLevel(data.ChaosMagic) > 0 {
+			return -20
+		}
+	case data.EnchantmentLifeForce:
+		if p.HasDeathBooks() {
+			return -20
+		}
+	case data.EnchantmentCrusade:
+		return -10
+	case data.EnchantmentHolyArms:
+		return -5
+	}
+	return 0
+}
+
+func (p *Player) ReactToGlobal(actor *Player, e data.Enchantment, maintained bool, turn uint64, difficulty int) {
+	value := p.GlobalReaction(e)
+	if maintained {
+		value /= 10
+	}
+	p.react(actor, value, turn, difficulty, e == data.EnchantmentAuraOfMajesty)
 }

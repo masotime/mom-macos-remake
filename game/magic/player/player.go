@@ -229,14 +229,15 @@ type Relationship struct {
     // from -100 to +100, where -100 means this player hates the other, and +100 means this player loves the other
     StartingRelation int
     VisibleRelation int
+    HiddenRelation int
+    PendingAction bool
 
     // these values indicate how likely the player will be to accept a treaty or trade
     TreatyInterest int
     TradeInterest int
     PeaceInterest int
 
-    // how many turns since a peace treaty has been made with this player. While this value is above 0
-    // the owner will not perform any hostile actions
+    // Remaining turns of the truce, independent of the formal treaty.
     PeaceCounter int
 
     // how hostile this player is to the other
@@ -244,43 +245,6 @@ type Relationship struct {
 
     // how many times this player has been warned about their actions
     WarningCounter int
-}
-
-// relationship values go up by a bit each turn
-func (relationship *Relationship) Increment(starting int) int {
-    if starting < 100 {
-        starting += 5
-    }
-
-    if starting < 50 {
-        starting += rand.N(5) + 1
-    }
-
-    if starting < 0 {
-        starting += rand.N(5) + 1
-    }
-
-    return starting
-}
-
-func (relationship *Relationship) UpdateTurn() {
-    relationship.TreatyInterest = relationship.Increment(relationship.TreatyInterest)
-    relationship.TradeInterest = relationship.Increment(relationship.TradeInterest)
-    relationship.PeaceInterest = relationship.Increment(relationship.PeaceInterest)
-
-    abs := func (x int) int {
-        return max(x, -x)
-    }
-
-    // visible relation should gravitate towards starting relation
-    if rand.N(140) > abs(relationship.VisibleRelation) {
-        if relationship.VisibleRelation < relationship.StartingRelation {
-            relationship.VisibleRelation += rand.N(2) + 1
-        // FIXME: the wiki says downward gravitation happens every 3 turns. here we do it every turn
-        } else if relationship.VisibleRelation > relationship.StartingRelation {
-            relationship.VisibleRelation -= rand.N(2) + 1
-        }
-    }
 }
 
 func (relationship *Relationship) Description() string {
@@ -391,6 +355,9 @@ type Player struct {
 
     // relations with other players (treaties, etc)
     PlayerRelations map[*Player]*Relationship
+    unmetRelations map[data.BannerType]*Relationship
+    Personality Personality
+    Objective Objective
 
     // possible heros that can be employed. some heroes might be dead
     HeroPool map[herolib.HeroType]*herolib.Hero
@@ -564,34 +531,13 @@ func (player *Player) LatestWizardPower() WizardPower {
     return player.PowerHistory[len(player.PowerHistory) - 1]
 }
 
-func (player *Player) UpdateDiplomaticRelations() {
-    // FIXME: relation value should be adjusted each turn
-    // if aura of majesty is in effect by some rival wizard, then the relation value should go up by 1 for that wizard
-
-    for _, relation := range player.PlayerRelations {
-        relation.UpdateTurn()
-    }
-}
-
-// adjust the diplomacy value between this player and the other player
-func (player *Player) AdjustDiplomaticRelation(other *Player, amount int) {
-    relation, ok := player.PlayerRelations[other]
-    if ok {
-        relation.StartingRelation = max(min(relation.StartingRelation + amount, 100), -100)
-    }
-}
-
 // this player should now be aware of the other player
 func (player *Player) AwarePlayer(other *Player) {
     _, ok := player.PlayerRelations[other]
     if !ok {
-        player.PlayerRelations[other] = &Relationship{
-            StartingRelation: computeStartingRelation(player.Wizard, other.Wizard),
-            VisibleRelation: computeStartingRelation(player.Wizard, other.Wizard),
-            TreatyInterest: 100,
-            TradeInterest: 100,
-            PeaceInterest: 100,
-        }
+        relation := player.reaction(other)
+        player.PlayerRelations[other] = relation
+        delete(player.unmetRelations, other.GetBanner())
 
         if player.AIBehavior != nil {
             player.AIBehavior.DidDiscoverEnemy(other)

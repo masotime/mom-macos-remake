@@ -40,17 +40,17 @@ func TestStartingRelation(test *testing.T) {
     }
 
     relation := computeStartingRelation(ariel, tauron)
-    if relation != -48 {
-        test.Errorf("expected -48, got %d", relation)
+    if relation != 0 {
+        test.Errorf("expected 0, got %d", relation)
     }
 
     relation = computeStartingRelation(ariel, tlaloc)
-    if relation != -21 {
-        test.Errorf("expected -21, got %d", relation)
+    if relation != -75 {
+        test.Errorf("expected -75, got %d", relation)
     }
 
     relation = computeStartingRelation(tauron, tlaloc)
-    if relation != -15 {
-        test.Errorf("expected -15, got %d", relation)
+    if relation != -35 {
+        test.Errorf("expected -35, got %d", relation)
     }
 }

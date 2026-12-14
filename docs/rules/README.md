@@ -32,3 +32,7 @@ Evidence from [Town, including the 1.31 exceptions](https://masterofmagic.fandom
 ## Wizards
 
 See [wizard creation and spellbooks](wizards.md) for the pick matrix, spell access, research, costs and retort checks.
+
+## Diplomacy
+
+See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismatic, global spells, personality, reactions and negotiations.
