@@ -22,6 +22,16 @@ python3 macos/playtest/play.py winter01 l,1280,720,50,title
 
 The campaign command accepts no launch flags. Its separate binary retains the opening and excludes the debug panel injector. Only the music and window settings change for the isolated run. Use New Game on the title screen. Keep the run folder under `.build/campaign/` private, including the argument list and binary digest in `origin.json`, captures, input, replies, local settings and saves. The historical `start` command below still defaults to the boosted sample.
 
+### Verify the Freya run
+
+For the [unassisted campaign](../../docs/rules/campaign.md), record a checkpoint on the first January map before issuing orders. Save a frame of the final score. Check the original recorder binary, launch arguments, options, fog, garrison, treasury, town, contiguous commands, tick counts and capture dimensions with Python 3.11 or later.
+
+```sh
+python3 macos/playtest/verify_standard.py solstice131
+```
+
+Use `--in-progress` on a paused recorder to check a partial journal. Keep the original campaign binary for the digest check and use `--binary PATH` if it has moved. Use the score image to read the result. A battle, a timeout, a stalemate or simply closing the process cannot satisfy the final check. These are consistency checks on a local recording. They do not reproduce its random rolls.
+
 ## What the evidence means
 
 - **quest** is the continuous campaign in the existing HD sample. Its starting state is the one in `game/magic/main.go` and `game/magic/game/hd_sample.go`. The campaign recorder explicitly passes `-sample` for a new quest. Its first scene is the overworld at Alderkeep. The [normal launch](../opening/README.md) plays the opening and waits at the title screen.
