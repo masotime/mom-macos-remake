@@ -6,7 +6,6 @@ import (
     "fmt"
     "maps"
     "math/rand/v2"
-    "log"
 
     "github.com/kazzmir/master-of-magic/lib/fraction"
     "github.com/kazzmir/master-of-magic/lib/lbx"
@@ -262,8 +261,10 @@ func (saveGame *SaveGame) ConvertMap(terrainData *terrain.TerrainData, plane dat
 }
 
 func (saveGame *SaveGame) convertSettings() setup.NewGameSettings {
+    difficulty := data.DifficultySetting(saveGame.Difficulty)
+    if saveGame.Difficulty == 4 { difficulty = data.DifficultyImpossible }
     return setup.NewGameSettings{
-        Difficulty:  data.DifficultySetting(saveGame.Difficulty),
+        Difficulty: difficulty,
         Opponents: int(saveGame.NumPlayers) - 1,
         LandSize: int(saveGame.LandSize),
         Magic: data.MagicSetting(saveGame.Magic),
@@ -376,7 +377,7 @@ func (saveGame *SaveGame) convertWizard(playerIndex int) setup.WizardCustom {
     }
 
     return setup.WizardCustom{
-        Name: string(playerData.WizardName),
+        Name: string(firstNonZero(playerData.WizardName)),
         Portrait: int(playerData.WizardId),
         Base: base,
         Retorts: retorts,
@@ -500,17 +501,17 @@ func (saveGame *SaveGame) convertCities(player *playerlib.Player, playerIndex in
                 buildings.Insert(building)
             }
         }
-        if cityData.X == saveGame.Fortresses[playerIndex].X && cityData.Y == saveGame.Fortresses[playerIndex].Y && cityData.Plane == saveGame.Fortresses[playerIndex].Plane && saveGame.Fortresses[playerIndex].Active == 1 {
+        if playerIndex != neutralSlot && cityData.X == saveGame.Fortresses[playerIndex].X && cityData.Y == saveGame.Fortresses[playerIndex].Y && cityData.Plane == saveGame.Fortresses[playerIndex].Plane && saveGame.Fortresses[playerIndex].Active == 1 {
             buildings.Insert(buildinglib.BuildingFortress)
         }
-        if int16(cityData.X) == saveGame.PlayerData[playerIndex].SummonX && int16(cityData.Y) == saveGame.PlayerData[playerIndex].SummonY && int16(cityData.Plane) == saveGame.PlayerData[playerIndex].SummonPlane {
+        if playerIndex != neutralSlot && int16(cityData.X) == saveGame.PlayerData[playerIndex].SummonX && int16(cityData.Y) == saveGame.PlayerData[playerIndex].SummonY && int16(cityData.Plane) == saveGame.PlayerData[playerIndex].SummonPlane {
             buildings.Insert(buildinglib.BuildingSummoningCircle)
         }
 
         enchantments := set.MakeSet[citylib.Enchantment]()
         for index, enchantment := range enchantmentMap {
             value := int8(cityData.Enchantments[index])
-            if value != 0 {
+            if value > 0 && int(value) <= len(wizards) {
                 enchantments.Insert(citylib.Enchantment{
                     Enchantment: enchantment,
                     Owner: wizards[value-1].Banner,
@@ -533,6 +534,7 @@ func (saveGame *SaveGame) convertCities(player *playerlib.Player, playerIndex in
         }
 
         city := citylib.City{
+            Founded: uint64(index+1),
             Population: 1000 * int(cityData.Population) + 10 * int(cityData.Population10),
             Farmers: int(cityData.Farmers),
             Workers: int(cityData.Population - cityData.Farmers),
@@ -773,13 +775,8 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
     // Diplomacy
     // SpellCastingSkill
     // DefeatedWizards
-    // Astrology
-    // Population
-    // Historian
     // Hostility
     // ReevaluateHostilityCountdown
-    // ReevaluateMagicStrategyCountdown
-    // ReevaluateMagicPowerCountdown
     // PeaceDuration
     // TargetWizard
     // PrimaryRealm
@@ -806,8 +803,12 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         Cities: make(map[data.PlanePoint]*citylib.City),
         Human: human,
         AIBehavior: aiBehavior,
-        // FIXME: Defeated
-        // FIXME: Banished
+        PowerHistory: importRatings(game.Model.TurnNumber, playerData),
+        AIMagic: playerlib.AIMagicPlan{
+            Strategy: int(playerData.MagicStrategy),
+            ReviewStrategy: int(playerData.ReevaluateMagicStrategyCountdown),
+            ReviewShares: int(playerData.ReevaluateMagicPowerCountdown),
+        },
         Fame: int(playerData.Fame),
         BookOrderSeed1: rand.Uint64(),
         BookOrderSeed2: rand.Uint64(),
@@ -835,7 +836,7 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
 
     if player.CastingSpell.Valid() && (player.CastingSpell.Name == "Create Artifact" || player.CastingSpell.Name == "Enchant Item") {
         // the artifact being created is the last one. not sure about enemy wizards
-        if len(artifacts) > 0 {
+        if len(artifacts) > 0 && artifacts[len(artifacts)-1] != nil {
             last := artifacts[len(artifacts)-1]
             player.CreateArtifact = last
             if player.CastingCost == 0 {
@@ -845,216 +846,12 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         }
     }
 
-    const (
-        StatusReady = 0
-        StatusPatrol = 1
-        StatusBuildRoad = 2
-        StatusGoto = 3
-        StatusReachedDest = 4
-        StatusWait = 5
-        StatusCasting = 6
-        StatusPurify = 8
-        StatusMeld = 9
-        StatusSettle = 10
-        StatusSeekTransport = 11
-        StatusMove = 16
-        StatusPurifyDone = 111
-    )
-
-    const (
-        MutationNone = 0
-        MutationMagicWeapon = 1
-        MutationMythrilWeapon = 2
-        MutationAdamantiumWeapon = 3
-        MutationChaosChannelsDemonSkin = 4
-        MutationChaosChannelsDemonWings = 8
-        MutationChaosChannelsDemonBreath = 16
-        MutationUndead = 32
-        MutationStasisInit = 64
-        MutationStasisLinger = 128
-    )
-
-    const (
-        EnchantmentImmolation      = 0b00000000000000000000000000000001
-        EnchantmentGuardianWind    = 0b00000000000000000000000000000010
-        EnchantmentBerserk         = 0b00000000000000000000000000000100
-        EnchantmentCloakOfFear     = 0b00000000000000000000000000001000
-        EnchantmentBlackChannels   = 0b00000000000000000000000000010000
-        EnchantmentWraithForm      = 0b00000000000000000000000000100000
-        EnchantmentRegeneration    = 0b00000000000000000000000001000000
-        EnchantmentPathfinding     = 0b00000000000000000000000010000000
-        EnchantmentWaterWalking    = 0b00000000000000000000000100000000
-        EnchantmentResistElements  = 0b00000000000000000000001000000000
-        EnchantmentElementalArmor  = 0b00000000000000000000010000000000
-        EnchantmentStoneSkin       = 0b00000000000000000000100000000000
-        EnchantmentIronSkin        = 0b00000000000000000001000000000000
-        EnchantmentEndurance       = 0b00000000000000000010000000000000
-        EnchantmentSpellLock       = 0b00000000000000000100000000000000
-        EnchantmentInvisibility    = 0b00000000000000001000000000000000
-        EnchantmentWindWalking     = 0b00000000000000010000000000000000
-        EnchantmentFlight          = 0b00000000000000100000000000000000
-        EnchantmentResistMagic     = 0b00000000000001000000000000000000
-        EnchantmentMagicImmunity   = 0b00000000000010000000000000000000
-        EnchantmentFlameBlade      = 0b00000000000100000000000000000000
-        EnchantmentEldritchWeapon  = 0b00000000001000000000000000000000
-        EnchantmentTrueSight       = 0b00000000010000000000000000000000
-        EnchantmentHolyWeapon      = 0b00000000100000000000000000000000
-        EnchantmentHeroism         = 0b00000001000000000000000000000000
-        EnchantmentBless           = 0b00000010000000000000000000000000
-        EnchantmentLionHeart       = 0b00000100000000000000000000000000
-        EnchantmentGiantStrength   = 0b00001000000000000000000000000000
-        EnchantmentPlanarTravel    = 0b00010000000000000000000000000000
-        EnchantmentHolyArmor       = 0b00100000000000000000000000000000
-        EnchantmentRighteousness   = 0b01000000000000000000000000000000
-        EnchantmentInvulnerability = 0b10000000000000000000000000000000
-    )
-
-    unitEnchantmentMap := map[int]data.UnitEnchantment{
-        EnchantmentImmolation: data.UnitEnchantmentImmolation,
-        EnchantmentGuardianWind: data.UnitEnchantmentGuardianWind,
-        EnchantmentBerserk: data.UnitEnchantmentBerserk,
-        EnchantmentCloakOfFear: data.UnitEnchantmentCloakOfFear,
-        EnchantmentBlackChannels: data.UnitEnchantmentBlackChannels,
-        EnchantmentWraithForm: data.UnitEnchantmentWraithForm,
-        EnchantmentRegeneration: data.UnitEnchantmentRegeneration,
-        EnchantmentPathfinding: data.UnitEnchantmentPathFinding,
-        EnchantmentWaterWalking: data.UnitEnchantmentWaterWalking,
-        EnchantmentResistElements: data.UnitEnchantmentResistElements,
-        EnchantmentElementalArmor: data.UnitEnchantmentElementalArmor,
-        EnchantmentStoneSkin: data.UnitEnchantmentStoneSkin,
-        EnchantmentIronSkin: data.UnitEnchantmentIronSkin,
-        EnchantmentEndurance: data.UnitEnchantmentEndurance,
-        EnchantmentSpellLock: data.UnitEnchantmentSpellLock,
-        EnchantmentInvisibility: data.UnitEnchantmentInvisibility,
-        EnchantmentWindWalking: data.UnitEnchantmentWindWalking,
-        EnchantmentFlight: data.UnitEnchantmentFlight,
-        EnchantmentResistMagic: data.UnitEnchantmentResistMagic,
-        EnchantmentMagicImmunity: data.UnitEnchantmentMagicImmunity,
-        EnchantmentFlameBlade: data.UnitEnchantmentFlameBlade,
-        EnchantmentEldritchWeapon: data.UnitEnchantmentEldritchWeapon,
-        EnchantmentTrueSight: data.UnitEnchantmentTrueSight,
-        EnchantmentHolyWeapon: data.UnitEnchantmentHolyWeapon,
-        EnchantmentHeroism: data.UnitEnchantmentHeroism,
-        EnchantmentBless: data.UnitEnchantmentBless,
-        EnchantmentLionHeart: data.UnitEnchantmentLionHeart,
-        EnchantmentGiantStrength: data.UnitEnchantmentGiantStrength,
-        EnchantmentPlanarTravel: data.UnitEnchantmentPlanarTravel,
-        EnchantmentHolyArmor: data.UnitEnchantmentHolyArmor,
-        EnchantmentRighteousness: data.UnitEnchantmentRighteousness,
-        EnchantmentInvulnerability: data.UnitEnchantmentInvulnerability,
+    if saveGame.Fortresses[playerIndex].Active == 0 {
+        player.Banished = player.CastingSpell.Name == "Spell of Return"
+        player.Defeated = !player.Banished
     }
-
-    // keep track of stacks that want to move to some destination point
-    stackMoves := make(map[*playerlib.UnitStack]image.Point)
-
-    heroIndex := 0
-    for slotIndex, playerHeroData := range playerData.HeroData {
-        if slotIndex < len(player.Heroes) && playerHeroData.Unit >= 0 {
-            if playerHeroData.Unit < saveGame.NumUnits {
-                heroUnitData := saveGame.Units[playerHeroData.Unit]
-                if int(heroUnitData.Owner) != playerIndex || int(heroUnitData.HeroSlot) != slotIndex || getHeroType(heroUnitData.TypeIndex) == herolib.HeroNone { continue }
-
-                // log.Printf("Player %v has hero %v %v: %+v", playerIndex, playerHeroData.Unit, playerHeroData.Name, heroUnitData)
-
-                hero := makeHero(&player, playerHeroData, &heroUnitData, game)
-                if hero.HeroType != herolib.HeroNone {
-                    heroData := &saveGame.HeroData[playerIndex][heroUnitData.TypeIndex]
-
-                    // log.Printf("  hero data: %+v", heroData)
-
-                    setHeroData(hero, heroData)
-
-                    for bit, enchantment := range unitEnchantmentMap {
-                        if int(heroUnitData.Enchantments) & bit != 0 {
-                            hero.AddEnchantment(enchantment)
-                        }
-                    }
-
-                    for slot, item := range playerHeroData.Items {
-                        if item > -1 && int(item) < len(artifacts) {
-                            // we could in theory check the ItemSlot, but the slots are hard coded anyway
-                            hero.Equipment[slot] = artifacts[item]
-                            // log.Printf("  hero itemslot %v: item=%v %+v", slot, item, artifacts[item])
-                        }
-                    }
-
-                    player.HeroPool[hero.HeroType] = hero
-                    player.Heroes[heroIndex] = hero
-                    player.AddUnit(hero)
-                    heroIndex += 1
-                    if heroIndex >= len(player.Heroes) {
-                        break
-                    }
-                }
-            }
-
-        }
-    }
-
-    for unitIndex := range saveGame.NumUnits {
-        unit := &saveGame.Units[unitIndex]
-        if unit.Owner == int8(playerIndex) && getHeroType(unit.TypeIndex) == herolib.HeroNone {
-            plane := data.PlaneArcanus
-            if unit.Plane == 1 {
-                plane = data.PlaneMyrror
-            }
-
-            newUnit := player.AddUnit(units.MakeOverworldUnitFromUnit(getUnitType(int(unit.TypeIndex)), int(unit.X), int(unit.Y), plane, player.GetBanner(), player.MakeExperienceInfo(), player.MakeUnitEnchantmentProvider()))
-
-            newUnit.AddExperience(int(unit.Experience))
-
-            switch unit.Mutations & 3 {
-                case MutationMagicWeapon:
-                    newUnit.SetWeaponBonus(data.WeaponMagic)
-                case MutationMythrilWeapon:
-                    newUnit.SetWeaponBonus(data.WeaponMythril)
-                case MutationAdamantiumWeapon:
-                    newUnit.SetWeaponBonus(data.WeaponAdamantium)
-            }
-
-            if unit.Mutations & MutationChaosChannelsDemonSkin != 0 {
-                newUnit.AddEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin)
-            }
-
-            if unit.Mutations & MutationChaosChannelsDemonWings != 0 {
-                newUnit.AddEnchantment(data.UnitEnchantmentChaosChannelsDemonWings)
-            }
-
-            if unit.Mutations & MutationChaosChannelsDemonBreath != 0 {
-                newUnit.AddEnchantment(data.UnitEnchantmentChaosChannelsFireBreath)
-            }
-
-            // FIXME: handle undead and stasis
-
-            for bit, enchantment := range unitEnchantmentMap {
-                if int(unit.Enchantments) & bit != 0 {
-                    newUnit.AddEnchantment(enchantment)
-                }
-            }
-
-            newUnit.SetMovesLeft(true, fraction.FromInt(int(unit.Moves) * 2))
-            if unit.Finished == 1 {
-                newUnit.SetMovesLeft(true, fraction.Zero())
-
-                switch unit.Status {
-                    case StatusPatrol: newUnit.SetBusy(units.BusyStatusPatrol)
-                    case StatusBuildRoad: newUnit.SetBusy(units.BusyStatusBuildRoad)
-                    case StatusPurify: newUnit.SetBusy(units.BusyStatusPurify)
-                    case StatusGoto:
-                        log.Printf("Unit %v going to %v,%v status %v", newUnit.GetName(), unit.DestinationX, unit.DestinationY, unit.Status)
-                        stackMoves[player.FindStackByUnit(newUnit)] = image.Pt(int(unit.DestinationX), int(unit.DestinationY))
-                    // FIXME: stasis
-                }
-            }
-        }
-    }
-
-    for _, stack := range player.Stacks {
-        stack.ResetActive()
-    }
-
+    stackMoves := saveGame.restoreArmy(&player, playerIndex, artifacts)
     player.UpdateResearchCandidates()
-    player.UpdateFogVisibility()
 
     updateCities := func() {
         for _, city := range saveGame.convertCities(&player, playerIndex, wizards, game, game.Model.ArcanusMap, game.Model.MyrrorMap) {
@@ -1320,8 +1117,8 @@ func makeUnit(unitData *UnitData, player *playerlib.Player) *units.OverworldUnit
     return units.MakeOverworldUnitFromUnit(getUnitType(int(unitData.TypeIndex)), int(unitData.X), int(unitData.Y), plane, player.GetBanner(), player.MakeExperienceInfo(), player.MakeUnitEnchantmentProvider())
 }
 
-func makeHero(player *playerlib.Player, heroData PlayerHeroData, unitData *UnitData, game *gamelib.Game) *herolib.Hero {
-    hero := herolib.MakeHero(makeUnit(unitData, player), getHeroType(unitData.TypeIndex), heroData.Name)
+func makeHero(player *playerlib.Player, heroData PlayerHeroData, unitData *UnitData) *herolib.Hero {
+    hero := herolib.MakeHero(makeUnit(unitData, player), getHeroType(unitData.TypeIndex), string(firstNonZero([]byte(heroData.Name))))
     hero.AddExperience(int(unitData.Experience))
     hero.SetStatus(herolib.StatusEmployed)
     return hero
@@ -1469,7 +1266,7 @@ func setupRelations(player *playerlib.Player, index int, playerData *PlayerData,
 
 func (saveGame *SaveGame) Convert(cache *lbx.LbxCache, music *musiclib.Music, settings *settingslib.Settings) *gamelib.Game {
     game := gamelib.MakeGame(cache, music, settings, saveGame.convertSettings())
-    game.Model.TurnNumber = uint64(saveGame.Turn)
+    game.Model.TurnNumber = uint64(max(0, saveGame.Turn))
 
     artifacts := saveGame.convertArtifacts(game.AllSpells())
     // DOS saves store a 250-byte mask of which ITEMDATA slots are still
@@ -1549,54 +1346,27 @@ func (saveGame *SaveGame) Convert(cache *lbx.LbxCache, music *musiclib.Music, se
         f()
     }
 
-    /*
-    locationMap := make(map[image.Point]bool)
-    for _, location := range game.MyrrorMap.GetEncounterLocations() {
-        log.Printf("Myrror encounter at %+v", location)
-        locationMap[location] = true
+    saveGame.restoreNeutral(game, wizards)
+    saveGame.restoreEvents(game.Model)
+    for _, p := range game.Model.Players {
+        p.UpdateFogVisibility()
+        p.UpdateUnrest()
     }
-
-    for i := range len(saveGame.Units) {
-        unit := &saveGame.Units[i]
-        _, ok := locationMap[image.Pt(int(unit.X), int(unit.Y))]
-        if ok {
-            log.Printf("Unit %v at encounter location: %v, %v", i, unit.X, unit.Y)
-        }
-    }
-    */
-
-    /*
-    for i := range len(saveGame.Units) {
-        if saveGame.Units[i].InTower != 0 {
-            log.Printf("Unit %v: %+v", i, saveGame.Units[i])
-        }
-    }
-    */
-
-    // FIXME: add neutral player with brown banner and ai.MakeRaiderAI()
-
-    // FIXME: add all remaining information from saveGame
-    
-    // saveGame.GrandVizier
-    // saveGame.Events
-
-    // FIXME: game.RandomEvents
-    // FIXME: game.RoadWorkArcanus
-    // FIXME: game.RoadWorkMyrror
-    // FIXME: game.PurifyWorkArcanus
-    // FIXME: game.PurifyWorkMyrror
 
     game.Camera.Center(20, 20)
 
-    // center on some random city
-    for _, city := range game.Model.GetHumanPlayer().Cities {
+    human := game.Model.GetHumanPlayer()
+    home := human.FindFortressCity()
+    if home == nil && len(human.Cities) > 0 {
+        home = human.GetCities()[0]
+    }
+    if home != nil {
         game.Events <- &gamelib.GameEventMoveCamera{
             Instant: true,
-            Plane: city.Plane,
-            X: city.X,
-            Y: city.Y,
+            Plane: home.Plane,
+            X: home.X,
+            Y: home.Y,
         }
-        break
     }
 
     return game

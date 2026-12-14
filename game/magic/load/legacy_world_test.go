@@ -1,0 +1,180 @@
+package load
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/game"
+	"github.com/kazzmir/master-of-magic/game/magic/music"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/settings"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/fraction"
+)
+
+func TestLegacyMonth(t *testing.T) {
+	sample := SaveGame{Difficulty: 4}
+	if sample.convertSettings().Difficulty != data.DifficultyImpossible {
+		t.Fatal("fifth DOS setting")
+	}
+	d := PlayerData{Astrology: AstrologyData{MagicPower: 30, SpellResearch: 20, ArmyStrength: 10}, Historian: make([]uint8, 288)}
+	d.Historian[0] = 44
+	d.Historian[287] = 51
+	months := importRatings(300, d)
+	if months[12].HistoryValue() != 44 || months[299].HistoryValue() != 51 || months[299].Army != 10 || months[299].TotalPower() != 60 {
+		t.Fatal("history")
+	}
+	m := &game.GameModel{TurnNumber: 170}
+	sample.Events = EventData{LastEvent: 161, GoodMoonStatus: 2, GoodMoonDuration: 8, PlagueStatus: 2, PlagueData: -1}
+	sample.restoreEvents(m)
+	if m.LastEventTurn != 161 || len(m.RandomEvents) != 1 || m.RandomEvents[0].BirthYear != 161 || !m.GoodMoonActive() {
+		t.Fatal("events")
+	}
+}
+
+func TestLegacyCondition(t *testing.T) {
+	p := player.MakePlayer(setup.WizardCustom{Banner: data.BannerRed}, false, WorldWidth, WorldHeight, nil, &game.GameModel{})
+	for _, tc := range []struct {
+		flags         int8
+		busy          units.BusyStatus
+		months, moves int
+	}{
+		{0, units.BusyStatusNone, 0, 1},
+		{64, units.BusyStatusStasis, 1, 0},
+		{-128, units.BusyStatusStasis, 0, 0},
+	} {
+		u := units.MakeOverworldUnitFromUnit(units.HighMenSwordsmen, 4, 6, data.PlaneArcanus, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
+		restoreCondition(u, UnitData{Moves: 1, Damage: 2, Mutations: tc.flags | 33, Enchantments: 1 << 31})
+		if !u.IsUndead() || u.GetWeaponBonus() != data.WeaponMagic || u.GetDamage() != 2 || !u.HasEnchantment(data.UnitEnchantmentInvulnerability) || u.GetBusy() != tc.busy || u.WorkTurns() != tc.months || !u.GetMovesLeft(true).Equals(fraction.Make(tc.moves, 2)) {
+			t.Fatal(tc, u.GetMovesLeft(true), u.GetDamage(), u.GetBusy())
+		}
+	}
+}
+
+// Opt in with a local directory of DOS saves. No player data, binary
+// fixtures, artwork or converted saves are written by this test.
+func TestRetailSaveConversion(t *testing.T) {
+	dir := os.Getenv("MOM_TEST_SAVES")
+	if dir == "" {
+		t.Skip("set MOM_TEST_SAVES to a local folder of DOS test saves")
+	}
+	paths, err := filepath.Glob(filepath.Join(dir, "*.GAM"))
+	if err != nil || len(paths) == 0 {
+		t.Fatal("DOS saves", err)
+	}
+	_, cache := retail131(t)
+	oldHD := scale.HD
+	scale.HD = true
+	t.Cleanup(func() { scale.HD = oldHD })
+	audio := music.MakeMusic(cache)
+	audio.SetMusicEnabled(false)
+	for i, path := range paths {
+		t.Run(fmt.Sprint(i), func(t *testing.T) {
+			file, err := os.Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			save, err := LoadSaveGame(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			options := settings.MakeSettings(cache)
+			g := save.Convert(cache, audio, options)
+			defer g.Shutdown()
+			verifyImported(t, save, g.Model)
+			b, err := json.Marshal(game.SerializeModel(g.Model, "test", options))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var snapshot game.SerializedGame
+			if err := json.Unmarshal(b, &snapshot); err != nil {
+				t.Fatal(err)
+			}
+			restored := game.MakeGameFromSerialized(cache, audio, options, &snapshot)
+			defer restored.Shutdown()
+			verifyImported(t, save, restored.Model)
+		})
+	}
+}
+
+func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
+	t.Helper()
+	if m.TurnNumber != uint64(save.Turn) || m.LastEventTurn != uint64(save.Events.LastEvent) {
+		t.Fatal("month")
+	}
+	if len(m.Players) != int(save.NumPlayers)+1 || m.GetNeutralPlayer() == nil {
+		t.Fatal("neutral slot")
+	}
+	type state struct {
+		entry                 int
+		file                  string
+		x, y, plane           int
+		healthLost, halfMoves int
+		undead, stasis        bool
+	}
+	for i, p := range m.Players {
+		if p.IsNeutral() {
+			i = neutralSlot
+		} else {
+			expected := save.PlayerData[i]
+			if save.Fortresses[i].Active == 0 {
+				if p.Banished != (expected.CastingSpellIndex == 214) || p.Defeated == p.Banished {
+					t.Fatal("inactive fortress", i)
+				}
+			}
+			if len(p.PowerHistory) != int(save.Turn) {
+				t.Fatal("months", i)
+			}
+			if save.Turn > 0 {
+				latest := p.LatestWizardPower()
+				if latest.Army != int(expected.Astrology.ArmyStrength) || latest.HistoryValue() != int(expected.Historian[min(287, save.Turn-1)]) {
+					t.Fatal("advisor ratings", i)
+				}
+			}
+		}
+		n := 0
+		for index, c := range save.Cities[:save.NumCities] {
+			if int(c.Owner) != i {
+				continue
+			}
+			live := p.FindCity(int(c.X), int(c.Y), data.Plane(c.Plane))
+			if live == nil || live.Founded != uint64(index+1) {
+				t.Fatal("missing or reordered town", i, index)
+			}
+			n++
+		}
+		if len(p.Cities) != n {
+			t.Fatal("town count", i)
+		}
+		counts := map[state]int{}
+		for _, rec := range save.Units[:save.NumUnits] {
+			if int(rec.Owner) != i {
+				continue
+			}
+			u := getUnitType(int(rec.TypeIndex))
+			moves := max(0, int(rec.Moves))
+			frozen := uint8(rec.Mutations)&0xc0 != 0
+			if rec.Finished == 1 || frozen {
+				moves = 0
+			}
+			counts[state{u.Index, u.LbxFile, int(rec.X), int(rec.Y), int(rec.Plane), int(rec.Damage), moves, rec.Mutations&32 != 0, frozen}]++
+		}
+		for u := range p.Units() {
+			r := u.GetRawUnit()
+			s := state{r.Index, r.LbxFile, u.GetX(), u.GetY(), int(u.GetPlane()), u.GetDamage(), int(u.GetMovesLeft(true).ToFloat() * 2), u.IsUndead(), u.GetBusy() == units.BusyStatusStasis}
+			counts[s]--
+		}
+		for key, n := range counts {
+			if n != 0 {
+				t.Fatalf("slot %d unmatched troops %d at %d,%d damage %d movement %d", i, n, key.x, key.y, key.healthLost, key.halfMoves)
+			}
+		}
+	}
+}

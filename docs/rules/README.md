@@ -74,3 +74,7 @@ See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismat
 ## World events and advisors
 
 [Astrologer, Historian and event rules](events.md).
+
+## Campaign continuity
+
+[What carries over from DOS saves and how to test it](saves.md).
