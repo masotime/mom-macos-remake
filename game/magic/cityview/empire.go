@@ -1,0 +1,219 @@
+package cityview
+
+import (
+	"cmp"
+	"fmt"
+	"math"
+	"slices"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	herolib "github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+// EmpireEconomy supplies sources outside the player's own cities and armies.
+type EmpireEconomy interface {
+	player.CityEnchantmentsProvider
+	PowerSources(*player.Player, func(name, origin string, value float64)) int
+	ManaShortActive() bool
+}
+
+type EmpireResource int
+
+const (
+	EmpireGold EmpireResource = iota
+	EmpireMana
+	EmpireFood
+	EmpirePower
+)
+
+func (r EmpireResource) String() string {
+	return [...]string{"Gold", "Mana", "Food", "Power"}[r]
+}
+
+// An entry is a signed change, including rebates against costs and penalties
+// against production. Power from nodes can be fractional before rounding.
+type accountEntry struct {
+	source, origin string
+	change         float64
+	expense        bool
+}
+
+type account struct {
+	entries          []accountEntry
+	income, expenses float64
+	note             string
+}
+
+func (a *account) net() int { return int(math.Round(a.income - a.expenses)) }
+
+func (a *account) add(name, origin string, change float64, expense bool) {
+	if change == 0 {
+		return
+	}
+	a.entries = append(a.entries, accountEntry{name, origin, change, expense})
+	if expense {
+		a.expenses -= change
+	} else {
+		a.income += change
+	}
+}
+
+func (a *account) earn(name, origin string, value int) { a.add(name, origin, float64(value), false) }
+func (a *account) pay(name, origin string, cost int)   { a.add(name, origin, -float64(cost), true) }
+
+// Sort independently of map iteration. Itemization is lossless, even for
+// identical units in the same stack. Only the summary combines occurrences.
+func (a *account) rows(itemize bool) []accountEntry {
+	rows := slices.Clone(a.entries)
+	slices.SortStableFunc(rows, func(l, r accountEntry) int {
+		if l.expense != r.expense {
+			if l.expense {
+				return 1
+			}
+			return -1
+		}
+		return cmp.Or(cmp.Compare(l.source, r.source), cmp.Compare(l.origin, r.origin), cmp.Compare(l.change, r.change))
+	})
+	if itemize {
+		return rows
+	}
+	summary := rows[:0]
+	for len(rows) > 0 {
+		entry := rows[0]
+		n := 1
+		for n < len(rows) && rows[n].source == entry.source && rows[n].expense == entry.expense {
+			entry.change += rows[n].change
+			n++
+		}
+		if n > 1 {
+			entry.origin = fmt.Sprintf("%d entries", n)
+		}
+		summary = append(summary, entry)
+		rows = rows[n:]
+	}
+	return summary
+}
+
+func unitOrigin(p *player.Player, u units.StackUnit) string {
+	x, y, plane := u.GetX(), u.GetY(), u.GetPlane()
+	if c := p.FindCity(x, y, plane); c != nil {
+		return c.Name
+	}
+	return fmt.Sprintf("%s (%d, %d)", plane, x, y)
+}
+
+func (a *account) gold(p *player.Player) {
+	for _, c := range p.Cities {
+		for _, r := range goldSources(c, true) {
+			a.earn(r.Name, c.Name, r.Count)
+		}
+		for _, r := range buildingCosts(c) {
+			a.pay("Building · "+r.Name, c.Name, r.Count)
+		}
+	}
+	for _, h := range p.Heroes {
+		if h != nil && h.Status == herolib.StatusEmployed && h.HasAbility(data.AbilityNoble) {
+			a.earn("Noble", h.GetName(), player.GoldPerNoble)
+		}
+	}
+	food := p.FoodPerTurn()
+	gold := player.GoldFromFood(food)
+	if gold < 0 {
+		a.pay("Food shortage", fmt.Sprintf("%d food", food), -gold)
+	} else {
+		a.earn("Surplus food", fmt.Sprintf("%d food", food), gold)
+	}
+	wages := 0
+	for u := range p.Units() {
+		cost := u.GetUpkeepGold()
+		wages += cost
+		a.pay("Army · "+u.GetName(), unitOrigin(p, u), cost)
+	}
+	fame := p.GetFame()
+	a.pay("Fame discount", fmt.Sprintf("%d fame", fame), -min(wages, fame))
+	a.note = fmt.Sprintf("Food after upkeep   %+d     ·     2 surplus food earns 1 gold. A shortage costs the same.", food)
+}
+
+func (a *account) food(p *player.Player) {
+	for _, c := range p.Cities {
+		for _, r := range foodSources(c, true) {
+			a.earn(r.Name, c.Name, r.Count)
+		}
+		a.pay("Citizens", c.Name, c.RequiredFood())
+	}
+	for u := range p.Units() {
+		a.pay("Army · "+u.GetName(), unitOrigin(p, u), u.GetUpkeepFood())
+	}
+	a.note = fmt.Sprintf("Food after upkeep   %+d     ·     Gold from food   %+d per turn", a.net(), player.GoldFromFood(a.net()))
+}
+
+func (a *account) mana(p *player.Player, world EmpireEconomy) {
+	power := world.PowerSources(p, nil)
+	allocated := int(math.Round(float64(power) * p.PowerDistribution.Mana))
+	a.earn("Power allocation", fmt.Sprintf("%.1f%% of %d power", p.PowerDistribution.Mana*100, power), allocated)
+	a.earn("Mana Focusing", "25% before rounding", p.ManaFromPower(power)-allocated)
+	for u := range p.Units() {
+		a.pay("Army · "+u.GetName(), unitOrigin(p, u), u.GetUpkeepMana())
+		for _, spell := range u.GetUpkeepEnchantments() {
+			a.pay("Unit · "+spell.Name(), u.GetName()+" · "+unitOrigin(p, u), spell.UpkeepMana())
+		}
+	}
+	for _, spell := range world.GetCityEnchantmentsByBanner(p.GetBanner()) {
+		enchantment := spell.Enchantment.Enchantment
+		a.pay("City · "+enchantment.Name(), spell.City.Name, enchantment.UpkeepMana())
+	}
+	for _, spell := range p.GlobalEnchantments.Values() {
+		a.pay(spell.String(), "Global enchantment", spell.UpkeepMana())
+	}
+	a.note = fmt.Sprintf("%.1f%% of %d power goes to mana. Open Power to see its sources.", p.PowerDistribution.Mana*100, power)
+	if world.ManaShortActive() {
+		a.note = "Mana Short halts power generation. Upkeep still applies."
+	}
+	if spell := p.CastingSpell; spell.Valid() {
+		left := max(0, p.ComputeEffectiveSpellCost(spell, true)-p.CastingSpellProgress)
+		cost := min(max(0, p.Mana+a.net()), p.RemainingCastingSkill, left)
+		a.note = fmt.Sprintf("After upkeep, %s can spend up to %d MP next turn (%d MP left to cast).", spell.Name, cost, left)
+	}
+}
+
+func (a *account) power(p *player.Player, world EmpireEconomy) {
+	total := world.PowerSources(p, func(name, origin string, amount float64) {
+		a.add(name, origin, amount, amount < 0)
+	})
+	raw := a.income - a.expenses
+	if raw < 0 {
+		a.add("Minimum power", "Cannot fall below zero", -raw, true)
+	} else if raw > float64(total) {
+		a.add("Rounding", "Whole power only", float64(total)-raw, false)
+	}
+	a.note = fmt.Sprintf("Mana %.1f%%     ·     Research %.1f%%     ·     Casting skill %.1f%%", 100*p.PowerDistribution.Mana, 100*p.PowerDistribution.Research, 100*p.PowerDistribution.Skill)
+	if world.ManaShortActive() {
+		a.note = "Mana Short halts power generation."
+	}
+}
+
+// Freeze one report on open. Reopen after a workforce, spell or army change
+// to recompute from the same sources as the city reports and the turn engine.
+func empireAccount(p *player.Player, world EmpireEconomy, kind EmpireResource) account {
+	var a account
+	if p.HasEnchantment(data.EnchantmentTimeStop) && kind != EmpirePower {
+		a.note = "Time Stop suspends normal income and upkeep."
+		if kind == EmpireMana {
+			a.pay("Time Stop", "Global enchantment", data.EnchantmentTimeStop.UpkeepMana())
+		}
+		return a
+	}
+	switch kind {
+	case EmpireGold:
+		a.gold(p)
+	case EmpireFood:
+		a.food(p)
+	case EmpireMana:
+		a.mana(p, world)
+	case EmpirePower:
+		a.power(p, world)
+	}
+	return a
+}

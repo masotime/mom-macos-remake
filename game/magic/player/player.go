@@ -1210,11 +1210,18 @@ func (player *Player) GoldPerTurn() int {
 
     gold -= player.TotalUnitUpkeepGold()
 
-    gold += 10 * player.GetNobleHeroes()
+    gold += GoldPerNoble * player.GetNobleHeroes()
 
-    gold += player.FoodPerTurn() / 2
+    gold += GoldFromFood(player.FoodPerTurn())
 
     return gold
+}
+
+const GoldPerNoble = 10
+
+// Food is converted only after citizens and all armies have been fed.
+func GoldFromFood(netFood int) int {
+    return netFood / 2
 }
 
 func (player *Player) GetNobleHeroes() int {
@@ -1265,20 +1272,16 @@ func (player *Player) ManaPerTurn(power int, cityEnchantmentsProvider CityEnchan
         return 0
     }
 
-    mana := 0
+    return player.ManaFromPower(power) - player.TotalUnitUpkeepMana() - player.TotalEnchantmentUpkeep(cityEnchantmentsProvider)
+}
 
-    mana -= player.TotalUnitUpkeepMana()
-    mana -= player.TotalEnchantmentUpkeep(cityEnchantmentsProvider)
-
-    manaFocusingBonus := float64(1)
-
+// Round once after applying Mana Focusing, including fractional allocations.
+func (player *Player) ManaFromPower(power int) int {
+    amount := float64(power) * player.PowerDistribution.Mana
     if player.Wizard.RetortEnabled(data.RetortManaFocusing) {
-        manaFocusingBonus = 1.25
+        amount *= 1.25
     }
-
-    mana += int(math.Round(float64(power) * player.PowerDistribution.Mana * manaFocusingBonus))
-
-    return mana
+    return int(math.Round(amount))
 }
 
 func (player *Player) UpdateTaxRate(rate fraction.Fraction){

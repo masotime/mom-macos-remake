@@ -1820,14 +1820,18 @@ func drawCityScape(screen *ebiten.Image, city *citylib.City, buildings []Buildin
 }
 
 func (cityScreen *CityScreen) FoodProducers() []ResourceUsage {
+    return foodSources(cityScreen.City, scale.HD)
+}
+
+func foodSources(city *citylib.City, hd bool) []ResourceUsage {
     var usages []ResourceUsage
 
     usages = append(usages, ResourceUsage{
-        Count: cityScreen.City.FarmerFoodProduction(cityScreen.City.Farmers),
+        Count: city.FarmerFoodProduction(city.Farmers),
         Name: "Farmers",
     })
 
-    buildings := cityScreen.City.Buildings.Values()
+    buildings := city.Buildings.Values()
     for _, building := range sortBuildings(buildings) {
         value := 0
         switch building {
@@ -1839,13 +1843,13 @@ func (cityScreen *CityScreen) FoodProducers() []ResourceUsage {
         if value > 0 {
             usages = append(usages, ResourceUsage{
                 Count: value,
-                Name: cityScreen.City.BuildingInfo.Name(building),
-                Replaced: wasBuildingReplaced(building, cityScreen.City),
+                Name: city.BuildingInfo.Name(building),
+                Replaced: wasBuildingReplaced(building, city),
             })
         }
     }
 
-    wildGame := cityScreen.City.ComputeWildGame()
+    wildGame := city.ComputeWildGame()
     if wildGame > 0 {
         usages = append(usages, ResourceUsage{
             Count: wildGame,
@@ -1853,20 +1857,19 @@ func (cityScreen *CityScreen) FoodProducers() []ResourceUsage {
         })
     }
 
-    if scale.HD {
-        c := cityScreen.City
+    if hd {
         // The city applies a reduced yield above the local food limit
         // before adding building and wild game bonuses.
-        farmed := c.FarmerFoodProduction(c.Farmers)
-        if c.Buildings.Contains(buildinglib.BuildingAnimistsGuild) {
-            usages = append(usages, ResourceUsage{Name: "Animist's Guild", Count: c.Farmers})
-            farmed += c.Farmers
+        farmed := city.FarmerFoodProduction(city.Farmers)
+        if city.Buildings.Contains(buildinglib.BuildingAnimistsGuild) {
+            usages = append(usages, ResourceUsage{Name: "Animist's Guild", Count: city.Farmers})
+            farmed += city.Farmers
         }
-        if excess := farmed - c.BaseFoodLevel(); excess > 0 {
+        if excess := farmed - city.BaseFoodLevel(); excess > 0 {
             usages = append(usages, ResourceUsage{Name: "Above land capacity", Count: -(excess+1)/2})
         }
-        if c.HasEnchantment(data.CityEnchantmentFamine) {
-            usages = balanceReport(usages, c.FoodProductionRate(), "Famine")
+        if city.HasEnchantment(data.CityEnchantmentFamine) {
+            usages = balanceReport(usages, city.FoodProductionRate(), "Famine")
         }
     }
     return usages
@@ -2141,18 +2144,22 @@ func (cityScreen *CityScreen) WorkProducers() []ResourceUsage {
 }
 
 func (cityScreen *CityScreen) BuildingMaintenanceResources() []ResourceUsage {
+    return buildingCosts(cityScreen.City)
+}
+
+func buildingCosts(city *citylib.City) []ResourceUsage {
     var usage []ResourceUsage
 
-    for _, building := range sortBuildings(cityScreen.City.Buildings.Values()) {
-        maintenance := cityScreen.City.BuildingInfo.UpkeepCost(building)
+    for _, building := range sortBuildings(city.Buildings.Values()) {
+        maintenance := city.BuildingInfo.UpkeepCost(building)
         if maintenance == 0 {
             continue
         }
 
         usage = append(usage, ResourceUsage{
             Count: maintenance,
-            Name: cityScreen.City.BuildingInfo.Name(building),
-            Replaced: wasBuildingReplaced(building, cityScreen.City),
+            Name: city.BuildingInfo.Name(building),
+            Replaced: wasBuildingReplaced(building, city),
         })
     }
 
@@ -2160,6 +2167,10 @@ func (cityScreen *CityScreen) BuildingMaintenanceResources() []ResourceUsage {
 }
 
 func (cityScreen *CityScreen) GoldProducers() []ResourceUsage {
+    return goldSources(cityScreen.City, scale.HD)
+}
+
+func goldSources(city *citylib.City, hd bool) []ResourceUsage {
     var usage []ResourceUsage
 
     add := func(count int, name string, building buildinglib.Building){
@@ -2167,22 +2178,21 @@ func (cityScreen *CityScreen) GoldProducers() []ResourceUsage {
             usage = append(usage, ResourceUsage{
                 Count: count,
                 Name: name,
-                Replaced: wasBuildingReplaced(building, cityScreen.City),
+                Replaced: wasBuildingReplaced(building, city),
             })
         }
     }
 
-    // FIXME: add tiles (road/river/ocean)
-    add(int(cityScreen.City.GoldTaxation()), "Taxes", buildinglib.BuildingNone)
-    add(int(cityScreen.City.GoldTradeGoods()), "Trade Goods", buildinglib.BuildingTradeGoods)
-    add(int(cityScreen.City.GoldMinerals()), "Minerals", buildinglib.BuildingNone)
-    if scale.HD {
-        add(cityScreen.City.GoldBonus(cityScreen.City.ComputeTotalBonusPercent()), "Trade bonus", buildinglib.BuildingNone)
+    add(city.GoldTaxation(), "Taxes", buildinglib.BuildingNone)
+    add(city.GoldTradeGoods(), "Trade Goods", buildinglib.BuildingTradeGoods)
+    add(city.GoldMinerals(), "Minerals", buildinglib.BuildingNone)
+    if hd {
+        add(city.GoldBonus(city.ComputeTotalBonusPercent()), "Trade bonus", buildinglib.BuildingNone)
     }
-    add(int(cityScreen.City.GoldMarketplace()), "Marketplace", buildinglib.BuildingMarketplace)
-    add(int(cityScreen.City.GoldBank()), "Bank", buildinglib.BuildingBank)
-    add(int(cityScreen.City.GoldMerchantsGuild()), "Merchant's Guild", buildinglib.BuildingMerchantsGuild)
-    add(int(cityScreen.City.GoldProsperity()), "Prosperity", buildinglib.BuildingNone)
+    add(city.GoldMarketplace(), "Marketplace", buildinglib.BuildingMarketplace)
+    add(city.GoldBank(), "Bank", buildinglib.BuildingBank)
+    add(city.GoldMerchantsGuild(), "Merchant's Guild", buildinglib.BuildingMerchantsGuild)
+    add(city.GoldProsperity(), "Prosperity", buildinglib.BuildingNone)
 
     return usage
 }

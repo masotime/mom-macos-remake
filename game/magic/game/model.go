@@ -1315,6 +1315,12 @@ func (model *GameModel) DoRandomEvents() {
  * add up all melded node tiles, all buildings that produce power, etc
  */
 func (model *GameModel) ComputePower(player *playerlib.Player) int {
+    return model.PowerSources(player, nil)
+}
+
+// PowerSources reports each contribution before the final floor and
+// zero minimum. Keep all world settings and mastery effects in one place.
+func (model *GameModel) PowerSources(player *playerlib.Player, report func(name, origin string, value float64)) int {
     if model.ManaShortActive() {
         return 0
     }
@@ -1322,7 +1328,9 @@ func (model *GameModel) ComputePower(player *playerlib.Player) int {
     power := float64(0)
 
     for _, city := range player.Cities {
-        power += float64(city.ComputePower())
+        amount := float64(city.ComputePower())
+        power += amount
+        if report != nil { report("City", city.Name, amount) }
     }
 
     magicBonus := float64(1)
@@ -1383,16 +1391,21 @@ func (model *GameModel) ComputePower(player *playerlib.Player) int {
         return nodePower * multiplier
     }
 
-    for _, node := range model.ArcanusMap.GetMeldedNodes(player) {
-        power += applyConjunction(node)
+    for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+        world := model.GetMap(plane)
+        for _, node := range world.GetMeldedNodes(player) {
+            amount := applyConjunction(node)
+            power += amount
+            if report != nil {
+                name := node.Kind.Name()
+                if node.Warped { name = "Warped " + name }
+                report(name, plane.String(), amount)
+            }
+        }
+        volcanoes := float64(len(world.GetCastedVolcanoes(player)))
+        power += volcanoes
+        if report != nil { report("Volcanoes", plane.String(), volcanoes) }
     }
-
-    for _, node := range model.MyrrorMap.GetMeldedNodes(player) {
-        power += applyConjunction(node)
-    }
-
-    power += float64(len(model.ArcanusMap.GetCastedVolcanoes(player)))
-    power += float64(len(model.MyrrorMap.GetCastedVolcanoes(player)))
 
     if power < 0 {
         power = 0
