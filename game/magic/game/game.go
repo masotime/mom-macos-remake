@@ -4599,6 +4599,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     combatModel := combat.MakeCombatModel(game.AllSpells(), defendingArmy, attackingArmy, landscape, plane, zone, game.GetInfluenceMagic(x, y, plane), x, y, events, nil)
     combatModel.DispelOwner = game.Model.DispelOwner
     combatModel.CampaignDifficulty = &game.Model.Settings.Difficulty
+    combatModel.UnitRecords = game.Model.battleUnitRecords(defender, defenderStack)
     // Keep the campaign town for plunder, ownership and casualties.
     // The model's copy can lose enchantments for this battle alone.
 

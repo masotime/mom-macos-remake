@@ -216,3 +216,17 @@ func TestSummonArrivalPlacement(t *testing.T) {
 		}
 	}
 }
+
+func TestBattleRecordCount(t *testing.T) {
+	g, p, r, n := turnWorld()
+	for i, w := range []*player.Player{p, r, n} {
+		w.AddUnit(units.MakeOverworldUnit(units.OrcSpearmen, i, 1, data.Plane(i%2)))
+	}
+	if g.Model.battleUnitRecords(n, n.Stacks[0]) != 3 {
+		t.Fatal("neutral guard counted twice")
+	}
+	lair := player.MakeUnitStackFromUnits([]units.StackUnit{units.MakeOverworldUnit(units.Hydra, 3, 1, data.PlaneArcanus)})
+	if g.Model.battleUnitRecords(&player.Player{}, lair) != 4 {
+		t.Fatal("omitted encounter guard")
+	}
+}

@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
@@ -122,4 +123,17 @@ func (g *Game) restoreHero(p *player.Player, h *hero.Hero, sound int) {
 		g.doCastOnMap(yield, at.X, at.Y, 3, sound, "Resurrection", func(x, y, frame int) {})
 		g.RefreshUI()
 	}}
+}
+
+// Temporary encounter guards have a stand-in owner outside Players.
+// Open towers and cleared nodes can also host normal world armies.
+func (m *GameModel) battleUnitRecords(defender *player.Player, guards *player.UnitStack) int {
+	total := 0
+	for _, p := range m.Players {
+		total += p.UnitCount()
+	}
+	if !slices.Contains(m.Players, defender) {
+		total += guards.Size()
+	}
+	return total
 }

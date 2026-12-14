@@ -1746,6 +1746,7 @@ type CombatModel struct {
     // Combat starts with attackers then defenders. Summons join at the
     // end, even when they fight for the attacker.
     deployment []*ArmyUnit
+    UnitRecords int // includes the world roster and temporary battle units
     DefeatedDefenders int
     DefeatedAttackers int
 
@@ -2228,6 +2229,7 @@ func (model *CombatModel) AddEnchantment(player ArmyPlayer, enchantment data.Com
 
 func (model *CombatModel) summonUnit(army *Army, x int, y int, unit units.Unit, facing units.Facing, summoned bool) *ArmyUnit {
     newUnit := model.addNewUnit(army.Player, x, y, unit, facing, summoned)
+    if newUnit == nil { return nil }
     // this offset is chosen somewhat arbitrarily. maybe there is a better way to compute it, possibly based on the unit's image size?
     newUnit.SetHeight(-18)
     model.Events <- &CombatEventSummonUnit{
@@ -2237,6 +2239,8 @@ func (model *CombatModel) summonUnit(army *Army, x int, y int, unit units.Unit, 
 }
 
 func (model *CombatModel) addNewUnit(player ArmyPlayer, x int, y int, unit units.Unit, facing units.Facing, summoned bool) *ArmyUnit {
+    slot := model.freeBattleSlot()
+    if slot < 0 || model.UnitRecords >= unitRecordLimit { return nil }
     newUnit := ArmyUnit{
         Unit: units.MakeOverworldUnitFromUnit(unit, 0, 0, model.Plane, player.GetWizard().Banner, player.MakeExperienceInfo(), player.MakeUnitEnchantmentProvider()),
         Facing: facing,
@@ -2267,8 +2271,7 @@ func (model *CombatModel) addNewUnit(player ArmyPlayer, x int, y int, unit units
     }
 
     army := model.GetArmy(&newUnit)
-    model.deployment = append(model.battleSlots(), &newUnit)
-    army.deployed = append(army.deployed, &newUnit)
+    model.recordSummon(army, &newUnit, slot)
     return &newUnit
 }
 
@@ -3282,6 +3285,13 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
 
     if warning := model.recallWarning(army, spell.Name); warning != "" {
         if !army.IsAI() { model.Events <- &CombatEventMessage{Message: warning} }
+        return
+    }
+
+    if spell.Name == "Summon Demons" && unitCaster != nil && unitCaster.Unit.HasAbility(data.AbilitySummonDemons) {
+        if unitCaster.SpellCharges[spell] > 0 {
+            model.summonDemon(spellSystem, army, castedCallback)
+        }
         return
     }
 

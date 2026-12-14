@@ -164,8 +164,28 @@ func (model *CombatModel) weakenAtRange(army *Army) {
 }
 
 func (model *CombatModel) counterSpell(spell spellbook.Spell, army *Army, unit *ArmyUnit, roll func(int) int) counterResult {
-	if unit != nil && spell.Name == "Web" && unit.SpellCharges[spell] > 0 && unit.Unit.HasAbility(data.AbilityWebSpell) {
-		return unopposed
+	if unit != nil && unit.SpellCharges[spell] > 0 {
+		// Web and Summon Demons bypass counters for both controllers.
+		// In the AI loop Doom Bolt and Fireball are direct actions too.
+		// Hero item charges and mana-backed spells still use the normal check.
+		switch spell.Name {
+		case "Web":
+			if unit.Unit.HasAbility(data.AbilityWebSpell) {
+				return unopposed
+			}
+		case "Summon Demons":
+			if unit.Unit.HasAbility(data.AbilitySummonDemons) {
+				return unopposed
+			}
+		case "Doom Bolt":
+			if army.IsAI() && unit.Unit.HasAbility(data.AbilityDoomBoltSpell) {
+				return unopposed
+			}
+		case "Fireball":
+			if army.IsAI() && unit.Unit.HasAbility(data.AbilityFireballSpell) {
+				return unopposed
+			}
+		}
 	}
 	wizard := army.Player.GetWizard()
 	cost := spell.Cost(false)
