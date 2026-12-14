@@ -58,3 +58,7 @@ See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismat
 [Neutral production, targeting, raiders and rampaging monsters](raiders.md).
 
 [Terrain costs, travel modes, transports and visibility](movement.md).
+
+## Opposing wizards
+
+[Research and spell decisions](rivals.md), [economy and production](economy.md#rival-production), [contacts and treaties](diplomacy.md).

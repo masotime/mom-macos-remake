@@ -3116,7 +3116,7 @@ func (ai *Enemy2AI) Update(self *playerlib.Player, aiServices playerlib.AIServic
         ai.LastGoalDebug = append(ai.LastGoalDebug, info)
     }
 
-    if self.ResearchingSpell.Invalid() {
+    if aiServices.GetAggressiveAI() && self.ResearchingSpell.Invalid() {
         if len(self.ResearchCandidateSpells.Spells) > 0 {
             // choose cheapest research cost spell
             choice := self.ResearchCandidateSpells.Spells[0]

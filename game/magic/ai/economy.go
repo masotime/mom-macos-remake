@@ -15,7 +15,15 @@ func (ai *Enemy2AI) ManageRealm(p *player.Player, world player.AIServices) {
 		return
 	}
 	turn := int(world.GetTurnNumber())
-	reviewMagic(p, turn, world.GetEnemies(p), rand.IntN)
+	others := world.GetEnemies(p)
+	pickResearch := p.ResearchingSpell.Invalid() && !p.MagicSuspended()
+	if pickResearch && len(p.ResearchCandidateSpells.Spells) > 0 {
+		p.AIMagic.ReviewShares = 0
+	}
+	reviewMagic(p, turn, others, rand.IntN)
+	if pickResearch {
+		chooseResearch(p, others, world.ComputePower(p), rand.IntN)
+	}
 	balanceReserves(p, turn, rand.IntN)
 	reviewTaxes(p, turn, world, rand.IntN)
 	ai.ManageProduction(p, world)
