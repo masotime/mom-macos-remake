@@ -164,6 +164,18 @@ def wait(ticks, shot=""):
     return dict(X=0, Y=0, Button="", Ticks=ticks, Shot=shot, Save="")
 
 
+def return_from_battle(send, command):
+    # The battle report may lead to a second, optional modal. Only click
+    # again if that specific notice still owns the input layer.
+    state = send(dict(command, Shot=""))
+    if "game.raisedCompany" in (state["trace"] or []):
+        notice = send(wait(40, "the-dead-rise"))
+        if "game.raisedCompany" not in (notice["trace"] or []) or notice["layer"] != 1 or notice["wide"]:
+            raise ValueError("Unexpected screen before dismissing the undead notice")
+        return send(dict(command, X=1280, Y=1134))
+    return send(wait(1, command["Shot"]))
+
+
 def run(case, out):
     file, row = origin(case)
     d = out/case
@@ -230,7 +242,7 @@ def run(case, out):
                 if case == "temple":
                     send(wait(24, "ready"))
                 for step, command in commands(case):
-                    r = send(command)
+                    r = return_from_battle(send, command) if step == 70 else send(command)
                     if step == 55:
                         for _ in range(30):
                             if (r["trace"] or [""])[0] == "game.doCombat":
@@ -310,7 +322,10 @@ def milestones(case, frames):
         check(frames["combat-cast"]["mana"][0] - frames["active-info"]["mana"][0]==20, "Spell payment")
         check(seen("active-info","skin/charms.png")>=2 and seen("active-info","skin/leather.png")>2,"True Light")
         check(any(f["depth"]==3 for f in frames.values()), "No post-battle report")
-        check(frames["loss-return"]["depth"]==1 and frames["loss-return"]["wide"], "Battle did not close")
+        if "the-dead-rise" in frames:
+            check(phase("the-dead-rise","raisedCompany") and frames["the-dead-rise"]["layer"]==1, "Undead notice")
+        world = frames["loss-return"]
+        check(world["depth"]==1 and world["wide"] and world["layer"]==0, "Battle did not close")
     elif case=="victory":
         check(frames["ready"]["casting"][0]=="Spell of Mastery" and frames["ready"]["turn"]==1354, "Winning turn")
         check(phase("ritual","doSpellOfMasteryVictory") and phase("ritual","LabVortexScreen"), "Campaign victory")

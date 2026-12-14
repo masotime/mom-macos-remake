@@ -34,4 +34,6 @@ work=$(mktemp -d .build/replay.XXXXXX)
 python3 macos/coverage/journey.py --out "$work/results"
 ```
 
-Battle timing and AI turns can vary. The driver checks progress at the relevant screens. If controls change again, inspect the last successful capture and adjust `commands` in [journey.py](journey.py). Keep the assertions on the resulting state and artwork. The [release binary](../../dist/Master%20of%20Magic%20HD.app) includes no test input driver.
+Battle timing and AI turns can vary. After the temple battle, the report can lead to [The dead rise](../../game/magic/game/hd_undead.go). The driver captures `the-dead-rise` and clicks to continue only if that notice still has focus. The `loss-return` check requires the wide map with no dialog open in either case.
+
+If controls change again, inspect the last successful capture and adjust `commands` in [journey.py](journey.py). Keep the assertions on the resulting state and artwork. The [release binary](../../dist/Master%20of%20Magic%20HD.app) includes no test input driver.
