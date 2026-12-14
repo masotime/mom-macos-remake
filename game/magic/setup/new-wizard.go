@@ -26,7 +26,11 @@ import (
     "github.com/hajimehoshi/ebiten/v2"
 )
 
-const MaxPicks = 11
+const (
+    MaxPicks = 11
+    MaxRetorts = 6
+    MaxBooks = 13 // includes treasure, across all realms
+)
 
 type WizardSlot struct {
     Name string
@@ -326,6 +330,18 @@ func (wizard *WizardCustom) TotalBooks() int {
     return count
 }
 
+// Trading, loot and captured research require a minimum number of books,
+// even for a spell outside the wizard's original research library.
+func (wizard *WizardCustom) CanAcquireSpell(spell spellbook.Spell) bool {
+    if !spell.Valid() || spell.IsSpellOfMastery() || spell.Name == "Spell of Return" {
+        return false
+    }
+    if spell.Magic == data.ArcaneMagic {
+        return true
+    }
+    return wizard.MagicLevel(spell.Magic) >= max(1, int(spell.Rarity))
+}
+
 func (wizard *WizardCustom) RetortEnabled(ability data.Retort) bool {
     for _, check := range wizard.Retorts {
         if check == ability {
@@ -336,34 +352,26 @@ func (wizard *WizardCustom) RetortEnabled(ability data.Retort) bool {
     return false
 }
 
+// Treasure ignores creation prerequisites but still respects the six slots.
 func (wizard *WizardCustom) EnableRetort(retort data.Retort){
-    for _, check := range wizard.Retorts {
-        if check == retort {
-            return
-        }
+    if retort >= data.RetortAlchemy && retort < data.RetortNone &&
+        len(wizard.Retorts) < MaxRetorts && !wizard.RetortEnabled(retort) {
+        wizard.Retorts = append(wizard.Retorts, retort)
     }
+}
 
-    wizard.Retorts = append(wizard.Retorts, retort)
+func (wizard *WizardCustom) canSelectRetort(retort data.Retort, remaining int) bool {
+    return retort >= data.RetortAlchemy && retort < data.RetortNone &&
+        len(wizard.Retorts) < MaxRetorts && retort.PickCost() <= remaining &&
+        SatisifiedDependencies(retort, wizard)
 }
 
 func (wizard *WizardCustom) ToggleRetort(retort data.Retort, picksLeft int){
-    var out []data.Retort
-
-    found := false
-
-    for _, check := range wizard.Retorts {
-        if check == retort {
-            found = true
-        } else {
-            out = append(out, check)
-        }
+    if i := slices.Index(wizard.Retorts, retort); i >= 0 {
+        wizard.Retorts = slices.Delete(wizard.Retorts, i, i + 1)
+    } else if wizard.canSelectRetort(retort, picksLeft) {
+        wizard.EnableRetort(retort)
     }
-
-    if !found && retort.PickCost() <= picksLeft {
-        out = append(out, retort)
-    }
-
-    wizard.Retorts = out
 }
 
 func (wizard *WizardCustom) AddMagicLevel(kind data.MagicType, count int){
@@ -799,7 +807,7 @@ func (screen *NewWizardScreen) MakeSelectWizardUI() *uilib.UI {
 
     clickFunc := func(wizard int){
         screen.CustomWizard.Name = screen.WizardSlots[wizard].Name
-        screen.CustomWizard.Books = screen.WizardSlots[wizard].Books
+        screen.CustomWizard.Books = slices.Clone(screen.WizardSlots[wizard].Books)
         screen.CustomWizard.Base = screen.WizardSlots[wizard].Base
         screen.CustomWizard.Retorts = make([]data.Retort, 0)
         screen.CustomWizard.Portrait = screen.WizardSlots[wizard].Portrait
@@ -807,11 +815,8 @@ func (screen *NewWizardScreen) MakeSelectWizardUI() *uilib.UI {
             screen.CustomWizard.Retorts = append(screen.CustomWizard.Retorts, screen.WizardSlots[wizard].ExtraRetort)
         }
 
-        if scale.HD {
-            screen.CustomWizard.StartingSpells = spellbook.Spells{}
-            screen.CustomWizard.StartingResearch = spellbook.Spells{}
-        }
-        screen.CustomWizard.StartingSpells.AddAllSpells(GetStartingSpells(&screen.CustomWizard, screen.Spells))
+        screen.CustomWizard.StartingResearch = spellbook.Spells{}
+        screen.CustomWizard.StartingSpells = GetStartingSpells(&screen.CustomWizard, screen.Spells)
 
         screen.State = NewWizardScreenStateCustomName
         screen.UI = screen.MakeCustomNameUI(func () (NewWizardScreenState, *uilib.UI) {
@@ -1279,11 +1284,7 @@ func (screen *NewWizardScreen) MakeCustomWizardBooksUI(previousUI UIFunc) *uilib
     }
 
     isAbilityAvailable := func(ability data.Retort) bool {
-        if picksLeft() < ability.PickCost() {
-            return false
-        }
-
-        return SatisifiedDependencies(ability, &screen.CustomWizard)
+        return screen.CustomWizard.canSelectRetort(ability, picksLeft())
     }
 
     position := 0
@@ -1298,10 +1299,10 @@ func (screen *NewWizardScreen) MakeCustomWizardBooksUI(previousUI UIFunc) *uilib
                 return uilib.RetortHint(ability.Ability), nil
             },
             LeftClick: func(this *uilib.UIElement){
-                if screen.CustomWizard.RetortEnabled(ability.Ability) {
+                if screen.CustomWizard.RetortEnabled(ability.Ability) || isAbilityAvailable(ability.Ability) {
                     screen.CustomWizard.ToggleRetort(ability.Ability, picksLeft())
-                } else if isAbilityAvailable(ability.Ability) {
-                    screen.CustomWizard.ToggleRetort(ability.Ability, picksLeft())
+                } else if len(screen.CustomWizard.Retorts) >= MaxRetorts {
+                    screen.UI.AddElement(uilib.MakeErrorElement(screen.UI, screen.LbxCache, &imageCache, "You can choose up to six retorts. Remove one to choose another.", func(){}))
                 } else if picksLeft() == 0 {
                     screen.UI.AddElement(uilib.MakeErrorElement(screen.UI, screen.LbxCache, &imageCache, "You have already made all your picks", func(){}))
                 } else {
@@ -1918,7 +1919,7 @@ func (screen *NewWizardScreen) MakeSelectRaceUI(previousUI UIFunc) *uilib.UI {
         highlight := false
 
         elements = append(elements, &uilib.UIElement{
-            Rect: image.Rect(210, yPos, 210 * raceBackground.Bounds().Dx(), (yPos + fonts.Available.Height())),
+            Rect: image.Rect(210, yPos, 210 + raceBackground.Bounds().Dx(), (yPos + fonts.Available.Height())),
             Inside: func(this *uilib.UIElement, x int, y int){
                 highlight = true
             },

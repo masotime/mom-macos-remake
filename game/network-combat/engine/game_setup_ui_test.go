@@ -65,6 +65,11 @@ func TestKnownSpellManaWarning(t *testing.T) {
 	}
 	editor.books[4].SetText("8")
 	game.Update()
+	if editor.knownSpellColor("Fire Bolt") == nil {
+		t.Fatal("10% off 5 saves no whole mana in 1.31")
+	}
+	editor.books[4].SetText("9")
+	game.Update()
 	if editor.knownSpellColor("Fire Bolt") != nil {
 		t.Fatal("book discount did not clear mana warning")
 	}
@@ -79,7 +84,7 @@ func TestKnownSpellManaWarning(t *testing.T) {
 }
 
 func TestSpellLabelsFollowBooks(t *testing.T) {
-	for books, want := range map[uint64]string{0: "Fire Bolt 5 mana (6)", 7: "Fire Bolt 5 mana (6)", 8: "Fire Bolt 4 mana (6)", 9: "Fire Bolt 4 mana (6)", 10: "Fire Bolt 3 mana (6)", 11: "Fire Bolt 3 mana (6)"} {
+	for books, want := range map[uint64]string{0: "Fire Bolt 5 mana (6)", 7: "Fire Bolt 5 mana (6)", 8: "Fire Bolt 5 mana (6)", 9: "Fire Bolt 4 mana (6)", 10: "Fire Bolt 4 mana (6)", 11: "Fire Bolt 3 mana (6)"} {
 		levels := [5]uint64{}
 		levels[4] = books
 		if got := spellSetupLabel("Fire Bolt", levels); got != want {
@@ -97,7 +102,7 @@ func TestSpellLabelsFollowBooks(t *testing.T) {
 	editor.spellChoice.SetSelectedEntry("Fire Bolt")
 	editor.spells.SetSelectedEntry("Fire Bolt")
 	game.Update()
-	for _, test := range []struct{ books, want string }{{"8", "Fire Bolt 4 mana (6)"}, {"1", "Fire Bolt 5 mana (6)"}} {
+	for _, test := range []struct{ books, want string }{{"8", "Fire Bolt 5 mana (6)"}, {"9", "Fire Bolt 4 mana (6)"}, {"1", "Fire Bolt 5 mana (6)"}} {
 		editor.books[4].SetText(test.books)
 		game.Update()
 		if got := editor.spellChoice.Label(); got != test.want {

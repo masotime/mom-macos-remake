@@ -2,7 +2,6 @@ package spellbook
 
 import (
     "testing"
-    "math"
     "slices"
 
     "github.com/kazzmir/master-of-magic/game/magic/data"
@@ -81,14 +80,14 @@ func TestSpellCost(test *testing.T) {
     }
 
     value = ComputeSpellCost(&wizard, natureSpell, true, false)
-    expected := 50*5*(100 - (30 + 15))/100
+    expected := 138 // 250 minus a truncated 45% discount
     if value != expected {
         test.Errorf("casting cost for nature spell was wrong. expected=%v actual=%v", expected, value)
     }
 
     // evil omens
     value = ComputeSpellCost(&wizard, natureSpell, true, true)
-    expected = int(math.Floor(50.0*5*(100 - (30 + 15))/100 * 3/2))
+    expected = 207 // 375 minus 168
     if value != expected {
         test.Errorf("casting cost for nature spell with evil omens. expected=%v actual=%v", expected, value)
     }

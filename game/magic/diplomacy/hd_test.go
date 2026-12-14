@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 	playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -17,12 +18,21 @@ func TestOfferEligibility(t *testing.T) {
 	if hasOffer(a, b) {
 		t.Fatal("empty book offers spells")
 	}
-	s := spellbook.Spell{Name: "Web"}
+	s := spellbook.Spell{Name: "Web", Magic: data.NatureMagic, Rarity: spellbook.SpellRarityUncommon}
 	a.KnownSpells.AddSpell(s)
+	if hasOffer(a, b) {
+		t.Fatal("trade without books")
+	}
+	b.Wizard.AddMagicLevel(data.NatureMagic, 1)
 	if !hasOffer(a, b) || hasOffer(b, a) {
 		t.Fatal("one-way tribute")
 	}
-	b.KnownSpells.AddSpell(spellbook.Spell{Name: "Flight"})
+	b.KnownSpells.AddSpell(spellbook.Spell{Name: "Flight", Magic: data.SorceryMagic, Rarity: spellbook.SpellRarityRare})
+	a.Wizard.AddMagicLevel(data.SorceryMagic, 1)
+	if hasOffer(b, a) {
+		t.Fatal("one book cannot trade for rare")
+	}
+	a.Wizard.AddMagicLevel(data.SorceryMagic, 1)
 	if !hasOffer(a, b) || !hasOffer(b, a) {
 		t.Fatal("two-way exchange")
 	}

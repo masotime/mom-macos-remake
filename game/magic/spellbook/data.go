@@ -74,7 +74,9 @@ func (spell Spell) Cost(overland bool) int {
 }
 
 func (spell Spell) IsSummoning() bool {
-    return spell.Section == SectionSummoning
+    // Section decides the book page. The internal type determines Conjurer.
+    // Hero summons, Incarnation and Animate Dead have type 5 on that page.
+    return spell.Section == SectionSummoning && spell.SpellType == 0
 }
 
 // the unit enchantment this spell would apply to a unit if any, or UnitEnchantmentNone if none
@@ -152,18 +154,21 @@ func (spell Spell) GetUnitCurse() data.UnitEnchantment {
 // overland=true if casting in overland, otherwise casting in combat
 // this does not include any additional costs for the spell
 func (spell Spell) BaseCost(overland bool) int {
+    return spell.baseCost(overland, false)
+}
 
+func (spell Spell) baseCost(overland, evilOmens bool) int {
+    cost := spell.CastCost
+    if evilOmens && !spell.IsVariableCost() && (spell.Magic == data.LifeMagic || spell.Magic == data.NatureMagic) {
+        cost = cost * 3 / 2
+    }
     if overland {
         switch spell.Eligibility {
-            case EligibilityBoth, EligibilityBoth2: return spell.CastCost * 5
-            case EligibilityOverlandOnly: return spell.CastCost
-            case EligibilityBothFriendlyCity: return spell.CastCost * 5
-            case EligibilityBothSameCost: return spell.CastCost
-            case EligibilityOverlandWhileBanished: return spell.CastCost
+            case EligibilityBoth, EligibilityBoth2, EligibilityBothFriendlyCity:
+                cost *= 5
         }
     }
-
-    return spell.CastCost
+    return cost
 }
 
 func (spell Spell) SpentAdditionalCost(overland bool) int {
@@ -268,6 +273,20 @@ func (section Section) PreviousSection() Section {
     }
 
     return section
+}
+
+// Arcane's return spell is last in the file, outside the research bands.
+// The other five realms each occupy four consecutive groups of ten.
+func spellRank(index int) (data.MagicType, SpellRarity) {
+    realms := [...]data.MagicType{data.NatureMagic, data.SorceryMagic, data.ChaosMagic, data.LifeMagic, data.DeathMagic}
+    switch {
+        case index <= 0 || index > 214: return data.MagicNone, SpellRarityCommon
+        case index <= 200: return realms[(index-1)/40], SpellRarity((index-1)%40/10)
+        case index <= 203 || index == 214: return data.ArcaneMagic, SpellRarityCommon
+        case index <= 208: return data.ArcaneMagic, SpellRarityUncommon
+        case index <= 212: return data.ArcaneMagic, SpellRarityRare
+        default: return data.ArcaneMagic, SpellRarityVeryRare
+    }
 }
 
 type SpellRarity int
@@ -518,55 +537,6 @@ func ReadSpells(lbxFile *lbx.LbxFile, entry int) (Spells, error) {
 
     var spells Spells
 
-    type MagicData struct {
-        Magic data.MagicType
-        Rarity SpellRarity
-    }
-
-    // FIXME: turn this into a go 1.23 iterator
-    spellMagicIterator := (func() chan MagicData {
-        out := make(chan MagicData)
-
-        go func() {
-            defer close(out)
-
-            out <- MagicData{Magic: data.MagicNone}
-            order := []data.MagicType{data.NatureMagic, data.SorceryMagic, data.ChaosMagic, data.LifeMagic, data.DeathMagic}
-            rarities := []SpellRarity{SpellRarityCommon, SpellRarityUncommon, SpellRarityRare, SpellRarityVeryRare}
-
-            for _, magic := range order {
-                // 10 types of common, uncommon, rare, very rare for each book of magic
-                for _, rarity := range rarities {
-                    for i := 0; i < 10; i++ {
-                        out <- MagicData{Magic: magic, Rarity: rarity}
-                    }
-                }
-            }
-
-            // for arcane the spells are
-            // common: magic spirit, dispel magic, spell of return, summoning circle
-            // uncommon: detect magic, recall hero, disenchant area, enchant item, summon hero
-            // rare: awareness, disjunction, create artifact, summon champion
-            // very rare: spell of mastery
-
-            for i := 0; i < 4; i++ {
-                out <- MagicData{Magic: data.ArcaneMagic, Rarity: SpellRarityCommon}
-            }
-
-            for i := 0; i < 5; i++ {
-                out <- MagicData{Magic: data.ArcaneMagic, Rarity: SpellRarityUncommon}
-            }
-
-            for i := 0; i < 4; i++ {
-                out <- MagicData{Magic: data.ArcaneMagic, Rarity: SpellRarityRare}
-            }
-
-            out <- MagicData{Magic: data.ArcaneMagic, Rarity: SpellRarityVeryRare}
-        }()
-
-        return out
-    })()
-
     for i := 0; i < int(numEntries); i++ {
         data := make([]byte, entrySize)
         n, err := reader.Read(data)
@@ -678,7 +648,7 @@ func ReadSpells(lbxFile *lbx.LbxFile, entry int) (Spells, error) {
 
         // fmt.Printf("  Flag1=%v Flag2=%v Flag3=%v\n", flag1, flag2, flag3)
 
-        magicData := <-spellMagicIterator
+        magic, rarity := spellRank(i)
 
         spells.AddSpell(Spell{
             Name: name,
@@ -696,8 +666,8 @@ func ReadSpells(lbxFile *lbx.LbxFile, entry int) (Spells, error) {
             Flag1: int(flag1),
             Flag2: int(flag2),
             Flag3: int(flag3),
-            Magic: magicData.Magic,
-            Rarity: magicData.Rarity,
+            Magic: magic,
+            Rarity: rarity,
         })
     }
 

@@ -364,7 +364,7 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
 
         var choices spellbook.Spells
         for _, spell := range enemy.KnownSpells.Spells {
-            if !player.KnownSpells.Contains(spell) {
+            if player.Wizard.CanAcquireSpell(spell) && !player.KnownSpells.Contains(spell) {
                 choices.AddSpell(spell)
             }
         }
@@ -384,8 +384,8 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
                 talk.SetTitle(fmt.Sprintf("I will trade you %v", choices.Spells[choice].Name))
             }
             talk.AddItem("Yes", true, func(){
-                player.KnownSpells.AddSpell(choices.Spells[choice])
-                enemy.KnownSpells.AddSpell(spell)
+                player.LearnSpell(choices.Spells[choice])
+                enemy.LearnSpell(spell)
 
                 relationship.TradeInterest = max(-100, relationship.TradeInterest - 20)
                 updateWillTrade()
@@ -404,7 +404,7 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
 
         var choices spellbook.Spells
         for _, spell := range player.KnownSpells.Spells {
-            if !enemy.KnownSpells.Contains(spell) {
+            if enemy.Wizard.CanAcquireSpell(spell) && !enemy.KnownSpells.Contains(spell) {
                 choices.AddSpell(spell)
             }
         }
@@ -500,7 +500,7 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
 
         var choices spellbook.Spells
         for _, spell := range player.KnownSpells.Spells {
-            if !enemy.KnownSpells.Contains(spell) {
+            if enemy.Wizard.CanAcquireSpell(spell) && !enemy.KnownSpells.Contains(spell) {
                 choices.AddSpell(spell)
             }
         }
@@ -508,7 +508,7 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
         for i, index := range rand.Perm(len(choices.Spells)) {
             talk.addSpell(choices.Spells[index], func(){
                 log.Printf("Grant spell %v to %v", choices.Spells[index].Name, enemy.Wizard.Name)
-                enemy.KnownSpells.AddSpell(choices.Spells[index])
+                enemy.LearnSpell(choices.Spells[index])
                 talkThanksTribute()
             })
             if i >= 4 {

@@ -191,12 +191,11 @@ func makeTreasure(cache *lbx.LbxCache, encounterType maplib.EncounterType, budge
 
         var possible spellbook.Spells
 
-        for _, book := range wizard.Books {
-            possible.AddAllSpells(spells.GetSpellsByMagic(book.Magic))
+        for _, spell := range spells.Spells {
+            if wizard.CanAcquireSpell(spell) {
+                possible.AddSpell(spell)
+            }
         }
-
-        // arcane spells are always available I guess?
-        possible.AddAllSpells(spells.GetSpellsByMagic(data.ArcaneMagic))
 
         if len(possible.Spells) > 0 {
             spell := possible.Spells[rand.N(len(possible.Spells))]

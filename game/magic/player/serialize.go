@@ -437,6 +437,8 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
         PlayerRelations: make(map[*Player]*Relationship), // will be initialized later
     }
 
+    player.refreshMasteryResearch()
+
     // Version 1 stores the original picks before these two automatic grants.
     // Later discoveries must never count towards the nine chosen commons.
     known := player.KnownSpells.Spells

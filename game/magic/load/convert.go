@@ -696,11 +696,20 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         spellMap[spell.Index] = spell
     }
 
+    // The catalog stores Mastery's initial research price. The DOS save
+    // stores the individual wizard's reduced price and all eight offers.
+    for id, spell := range spellMap {
+        if spell.IsSpellOfMastery() {
+            spell.ResearchCost = int(playerData.MasteryResearch)
+            spellMap[id] = spell
+        }
+    }
     researchingSpell := spellMap[int(playerData.ResearchingSpellIndex)]
     researchCandidateSpells := spellbook.Spells{}
-    if researchingSpell.Valid() {
-        researchCandidateSpells.Spells = append(researchCandidateSpells.Spells, researchingSpell)
+    for _, id := range playerData.ResearchSpells {
+        researchCandidateSpells.AddSpell(spellMap[int(id)])
     }
+    researchCandidateSpells.AddSpell(researchingSpell)
 
     knownSpells := spellbook.Spells{}
     researchPoolSpells := spellbook.Spells{}
@@ -747,11 +756,6 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
     // PowerBase
     // Volcanoes
 
-    convertNominalSkill := func(nominalSkill uint16) int {
-        var z int = int(nominalSkill)
-        return z * z - z + 1
-    }
-
     // it would be better to use a constructor function here
     player := playerlib.Player{
         Wizard: wizards[playerIndex],
@@ -778,13 +782,11 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         ResearchCandidateSpells: researchCandidateSpells,
         ResearchPoolSpells: researchPoolSpells,
         ResearchingSpell: researchingSpell,
-        ResearchProgress: researchingSpell.ResearchCost - int(playerData.ResearchCostRemaining),
+        ResearchProgress: max(0, researchingSpell.ResearchCost - int(playerData.ResearchCostRemaining)),
         CastingSpell: spellMap[int(playerData.CastingSpellIndex)],
         CastingSpellProgress: int(playerData.CastingCostOriginal - playerData.CastingCostRemaining),
         RemainingCastingSkill: int(playerData.SkillLeft),
-        CastingSkillPower: convertNominalSkill(playerData.NominalSkill),
-        // FIXME: CastingSkillPower
-        // FIXME: RemainingCastingSkill
+        CastingSkillPower: max(0, int(playerData.SpellCastingSkill)),
         GlobalEnchantments: globalEnchantments,
         GlobalEnchantmentsProvider: game.Model,
         PlayerRelations: playerRelations,

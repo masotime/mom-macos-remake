@@ -152,6 +152,9 @@ func (r presetRecord) wizard(all spellbook.Spells) (WizardCustom, error) {
 	if w.MagicLevel(data.LifeMagic) > 0 && w.MagicLevel(data.DeathMagic) > 0 {
 		return w, errors.New("incompatible realms")
 	}
+	if len(w.Retorts) > MaxRetorts {
+		return w, errors.New("more than six retorts")
+	}
 	for i, ability := range w.Retorts {
 		if ability < data.RetortAlchemy || ability >= data.RetortNone || slices.Contains(w.Retorts[:i], ability) || !SatisifiedDependencies(ability, &w) {
 			return w, errors.New("invalid retort")

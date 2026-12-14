@@ -28,3 +28,7 @@ Evidence from [Town, including the 1.31 exceptions](https://masterofmagic.fandom
 | Fame appeared to give a fractional discount. | Verified the existing 1 gold per effective Fame, limited to total unit wages. Surplus Fame cannot pay building costs or generate gold. |
 
 [City tests](../../game/magic/city/unrest_test.go) cover 1,750 combinations of tax, population and garrison size plus spells and altered units. [Empire tests](../../game/magic/cityview/empire_test.go) exercise movement, dismissal, split stacks and the wage floor.
+
+## Wizards
+
+See [wizard creation and spellbooks](wizards.md) for the pick matrix, spell access, research, costs and retort checks.

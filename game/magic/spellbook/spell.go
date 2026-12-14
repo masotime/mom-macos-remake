@@ -244,48 +244,45 @@ type Wizard interface {
     MagicLevel(magic data.MagicType) int
 }
 
-// the casting cost of a spell can be reduced based on retorts/spell books
-func ComputeSpellCost(wizard Wizard, spell Spell, overland bool, hasEvilOmens bool) int {
-    base := float64(spell.Cost(overland))
-    modifier := float64(0)
-
-    if wizard.RetortEnabled(data.RetortRunemaster) && spell.Magic == data.ArcaneMagic {
-        modifier += 0.25
-    }
-
-    if wizard.RetortEnabled(data.RetortChaosMastery) && spell.Magic == data.ChaosMagic {
-        modifier += 0.15
-    }
-
-    if wizard.RetortEnabled(data.RetortNatureMastery) && spell.Magic == data.NatureMagic {
-        modifier += 0.15
-    }
-
-    if wizard.RetortEnabled(data.RetortSorceryMastery) && spell.Magic == data.SorceryMagic {
-        modifier += 0.15
-    }
-
-    if wizard.RetortEnabled(data.RetortConjurer) && spell.IsSummoning() {
-        modifier += 0.25
-    }
-
-    if wizard.RetortEnabled(data.RetortArtificer) && (spell.Name == "Enchant Item" || spell.Name == "Create Artifact") {
-        modifier += 0.5
-    }
-
-    // for each book above 7, reduce cost by 10%
-    realmBooks := max(0, wizard.MagicLevel(spell.Magic) - 7)
-    modifier += float64(realmBooks) * 0.1
-
-    evilOmens := float64(1.0)
-
-    if hasEvilOmens {
-        if spell.Magic == data.LifeMagic || spell.Magic == data.NatureMagic {
-            evilOmens = 1.5
+// Book, realm and summoning modifiers add before rounding. Arcane has
+// no books. Sage Master only affects research and Artificer only casting.
+func spellBonus(wizard Wizard, spell Spell) int {
+    bonus := 0
+    if spell.Magic == data.ArcaneMagic {
+        if wizard.RetortEnabled(data.RetortRunemaster) {
+            bonus += 25
+        }
+    } else {
+        bonus = max(0, wizard.MagicLevel(spell.Magic) - 7) * 10
+        if HasMastery(wizard, spell.Magic) {
+            bonus += 15
         }
     }
+    if spell.IsSummoning() && wizard.RetortEnabled(data.RetortConjurer) {
+        bonus += 25
+    }
+    return bonus
+}
 
-    return int(max(0, base * (1 - modifier) * evilOmens))
+func ComputeSpellCost(wizard Wizard, spell Spell, overland bool, hasEvilOmens bool) int {
+    cost := spell.OverrideCost
+    if cost == 0 {
+        cost = spell.baseCost(overland, hasEvilOmens)
+    }
+    bonus := spellBonus(wizard, spell)
+    if wizard.RetortEnabled(data.RetortArtificer) && (spell.Name == "Enchant Item" || spell.Name == "Create Artifact") {
+        bonus += 50
+    }
+    // 1.31 truncates the discount, not the final price.
+    return max(0, cost - cost * bonus / 100)
+}
+
+func ResearchIncome(wizard Wizard, spell Spell, points int) int {
+    bonus := spellBonus(wizard, spell)
+    if wizard.RetortEnabled(data.RetortSageMaster) {
+        bonus += 25
+    }
+    return points + points * bonus / 100
 }
 
 /* three modes:
@@ -1475,7 +1472,7 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
                 // and the casting skill of the user
 
                 // if this ever occurs this is a bug, the cost of a combat spell should never be 0
-                if spell.Cost(false) == 0 {
+                if caster.ComputeEffectiveSpellCost(spell, false) <= 0 {
                     iconCount = 1
                 } else {
                     iconCount = castingSkill / caster.ComputeEffectiveSpellCost(spell, false)

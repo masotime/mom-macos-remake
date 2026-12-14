@@ -398,7 +398,7 @@ type Player struct {
     // currently employed heroes
     Heroes [6]*herolib.Hero
 
-    SpellOfMasteryCost int
+    SpellOfMasteryCost int // remaining research price before investment, never the casting price
 
     VaultEquipment [4]*artifact.Artifact
 
@@ -964,23 +964,21 @@ func (player *Player) IncreaseCastingSkillProgress(amount int) {
     player.Mana -= amount
 
     if player.AIBehavior != nil && player.CastingSpell.IsSpellOfMastery() {
-        relative := float64(amount) / float64(player.SpellOfMasteryCost)
+        relative := float64(amount) / float64(max(1, player.ComputeEffectiveSpellCost(player.CastingSpell, true)))
         player.AIBehavior.SpellOfMasteryProgress(relative)
     }
 }
 
 func (player *Player) LearnSpell(spell spellbook.Spell) {
-    player.ResearchCandidateSpells.RemoveSpell(spell)
-    player.KnownSpells.AddSpell(spell)
-    player.UpdateResearchCandidates()
-
-    // learned spells reduce the research cost of the spell of mastery
-    if spell.Name != "Spell of Mastery" {
-        player.SpellOfMasteryCost -= spell.ResearchCost / 2
-        if player.SpellOfMasteryCost < 0 {
-            player.SpellOfMasteryCost = 0
-        }
+    if !player.KnownSpells.AddSpell(spell) {
+        return
     }
+    player.ResearchPoolSpells.AddSpell(spell)
+    player.ResearchCandidateSpells.RemoveSpell(spell)
+    if !spell.IsSpellOfMastery() {
+        player.SpellOfMasteryCost = max(0, player.SpellOfMasteryCost - spell.ResearchCost / 2)
+    }
+    player.UpdateResearchCandidates()
 
     // if the spell learned is the one being researched, then reset the research spell
     if spell.Name == player.ResearchingSpell.Name {
@@ -993,56 +991,38 @@ func (player *Player) LearnSpell(spell spellbook.Spell) {
     }
 }
 
-/* fill up the research candidate spells so that there are at most 8.
- * choose spells from the research pool that are not already known, but preferring
- * lower rarity spells first.
- */
+// Only the player's copies carry the running research price. Keep previews,
+// actual research, AI and reloaded campaigns on the same value.
+func (player *Player) refreshMasteryResearch() {
+    for _, list := range []spellbook.Spells{player.ResearchPoolSpells, player.ResearchCandidateSpells} {
+        for i, sp := range list.Spells {
+            if sp.IsSpellOfMastery() {
+                list.Spells[i].ResearchCost = player.SpellOfMasteryCost
+            }
+        }
+    }
+    if player.ResearchingSpell.IsSpellOfMastery() {
+        player.ResearchingSpell.ResearchCost = player.SpellOfMasteryCost
+    }
+}
+
 func (player *Player) UpdateResearchCandidates() {
-    moreSpells := 8 - len(player.ResearchCandidateSpells.Spells)
-
-    // find the set of potential spells to add to the research candidates
-    allSpells := player.ResearchPoolSpells.Copy()
-    allSpells.RemoveSpells(player.KnownSpells)
-    allSpells.RemoveSpells(player.ResearchCandidateSpells)
-
-    realms := []data.MagicType{
-        data.LifeMagic, data.SorceryMagic, data.NatureMagic,
-        data.DeathMagic, data.ChaosMagic, data.ArcaneMagic,
-    }
-
-    chooseSpell := func (spells *spellbook.Spells) spellbook.Spell {
-        // for each realm (chosen randomly), try to find a spell to add to the research candidates
-        for _, realmIndex := range rand.Perm(len(realms)) {
-            rarities := []spellbook.SpellRarity{
-                spellbook.SpellRarityCommon, spellbook.SpellRarityUncommon,
-                spellbook.SpellRarityRare, spellbook.SpellRarityVeryRare,
-            }
-
-            for _, rarity := range rarities {
-                candidates := allSpells.GetSpellsByMagic(realms[realmIndex]).GetSpellsByRarity(rarity)
-
-                if len(candidates.Spells) > 0 {
-                    return candidates.Spells[rand.IntN(len(candidates.Spells))]
-                }
-            }
+    player.refreshMasteryResearch()
+    offers := &player.ResearchCandidateSpells
+    remaining := player.ResearchPoolSpells.Copy()
+    remaining.RemoveSpells(player.KnownSpells)
+    remaining.RemoveSpells(*offers)
+    for len(offers.Spells) < 8 && len(remaining.Spells) > 0 {
+        choices := remaining.ResearchChoices()
+        if len(choices) == 0 {
+            offers.AddSpell(remaining.FindByName(spellbook.SpellOfMastery.Name))
+            break
         }
-
-        return spellbook.Spell{}
+        spell := choices[rand.N(len(choices))]
+        offers.AddSpell(spell)
+        remaining.RemoveSpell(spell)
     }
-
-    for range moreSpells {
-        if len(allSpells.Spells) > 0 {
-            spell := chooseSpell(&allSpells)
-            if spell.Valid() {
-                player.ResearchCandidateSpells.AddSpell(spell)
-                allSpells.RemoveSpell(spell)
-            }
-        }
-    }
-
-    player.ResearchCandidateSpells.SortByRarity()
-
-    // log.Printf("Research candidates: %v", player.ResearchCandidateSpells)
+    offers.SortByRarity()
 }
 
 func (player *Player) InitializeResearchableSpells(spells *spellbook.Spells) {
@@ -1124,37 +1104,7 @@ func (player *Player) CastingSkillPerTurn(power int) int {
 // returns the true effective research per turn for the given spell by taking retorts/spell books into account
 // example: a wizard with runemaster researching an arcane spell will produce 25% more research points
 func computeEffectiveResearchPerTurn(wizard *setup.WizardCustom, research float64, spell spellbook.Spell) int {
-    modifier := float64(0)
-
-    if wizard.RetortEnabled(data.RetortRunemaster) && spell.Magic == data.ArcaneMagic {
-        modifier += 0.25
-    }
-
-    if wizard.RetortEnabled(data.RetortSageMaster) {
-        modifier += 0.25
-    }
-
-    if wizard.RetortEnabled(data.RetortConjurer) && spell.IsSummoning() {
-        modifier += 0.25
-    }
-
-    if wizard.RetortEnabled(data.RetortChaosMastery) && spell.Magic == data.ChaosMagic {
-        modifier += 0.15
-    }
-
-    if wizard.RetortEnabled(data.RetortNatureMastery) && spell.Magic == data.NatureMagic {
-        modifier += 0.15
-    }
-
-    if wizard.RetortEnabled(data.RetortSorceryMastery) && spell.Magic == data.SorceryMagic {
-        modifier += 0.15
-    }
-
-    // for each book above 7, increase points by 10%
-    realmBooks := max(0, wizard.MagicLevel(spell.Magic) - 7)
-    modifier += float64(realmBooks) * 0.1
-
-    return int(research * (1 + modifier))
+    return spellbook.ResearchIncome(wizard, spell, max(0, int(research)))
 }
 
 func (player *Player) ComputeEffectiveResearchPerTurn(research float64, spell spellbook.Spell) int {
@@ -1189,12 +1139,8 @@ func (player *Player) ComputeTurnsToCast(cost int) int {
 }
 
 func (player *Player) ComputeEffectiveSpellCost(spell spellbook.Spell, overland bool) int {
-    // special case for spell of mastery
-    if spell.Name == "Spell of Mastery" {
-        return player.SpellOfMasteryCost
-    }
-
-    return spellbook.ComputeSpellCost(&player.Wizard, spell, overland, player.GlobalEnchantmentsProvider.HasEnchantment(data.EnchantmentEvilOmens))
+    omens := player.GlobalEnchantmentsProvider != nil && player.GlobalEnchantmentsProvider.HasEnchantment(data.EnchantmentEvilOmens)
+    return spellbook.ComputeSpellCost(&player.Wizard, spell, overland, omens)
 }
 
 func (player *Player) GoldPerTurn() int {

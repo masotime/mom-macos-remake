@@ -75,3 +75,25 @@ func (pool *Spells) chooseResearchSpells(realm, used Spells, counts [4]int) {
 		}
 	}
 }
+
+// ResearchChoices returns every spell in the lowest unopened rarity in
+// each realm. Pick uniformly among spells, then rebuild after each draw.
+// Mastery is a fallback once no ordinary spell remains outside the offers.
+func (pool Spells) ResearchChoices() []Spell {
+	first := make(map[data.MagicType]SpellRarity)
+	for _, sp := range pool.Spells {
+		if sp.IsSpellOfMastery() || !sp.Valid() || sp.Name == "Spell of Return" {
+			continue
+		}
+		if rank, ok := first[sp.Magic]; !ok || sp.Rarity < rank {
+			first[sp.Magic] = sp.Rarity
+		}
+	}
+	var choices []Spell
+	for _, sp := range pool.Spells {
+		if rank, ok := first[sp.Magic]; ok && sp.Rarity == rank && sp.Valid() && !sp.IsSpellOfMastery() && sp.Name != "Spell of Return" {
+			choices = append(choices, sp)
+		}
+	}
+	return choices
+}

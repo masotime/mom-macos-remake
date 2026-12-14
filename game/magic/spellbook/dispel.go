@@ -10,6 +10,15 @@ type RetortOwner interface {
     RetortEnabled(retort data.Retort) bool
 }
 
+func HasMastery(owner RetortOwner, realm data.MagicType) bool {
+    switch realm {
+        case data.NatureMagic: return owner.RetortEnabled(data.RetortNatureMastery)
+        case data.SorceryMagic: return owner.RetortEnabled(data.RetortSorceryMastery)
+        case data.ChaosMagic: return owner.RetortEnabled(data.RetortChaosMastery)
+    }
+    return false
+}
+
 // Returns dispel chance against 250.
 // TargetSpellCost may be either a base cost or an effective cost (https://masterofmagic.fandom.com/wiki/Casting_Cost#Dispelling_Magic)
 // If checkTargetSpellOwnerRetorts is true, then Archmage and Mastery retorts will be taken into consideration for dispel resistance
@@ -22,16 +31,11 @@ func ComputeDispelChance(dispelStrength int, targetSpellCost int, targetSpellRea
         dispelResistanceModifier += 1
     }
 
-    if targetSpellRealm == data.NatureMagic && targetSpellOwner.RetortEnabled(data.RetortNatureMastery) {
+    if HasMastery(targetSpellOwner, targetSpellRealm) {
         dispelResistanceModifier += 1
     }
-
-    if targetSpellRealm == data.SorceryMagic && targetSpellOwner.RetortEnabled(data.RetortSorceryMastery) {
-        dispelResistanceModifier += 1
-    }
-
-    if targetSpellRealm == data.ChaosMagic && targetSpellOwner.RetortEnabled(data.RetortChaosMastery) {
-        dispelResistanceModifier += 1
+    if dispelStrength <= 0 {
+        return 0
     }
 
     // The original game uses the check in multiples of 250, and not as a percentage (https://masterofmagic.fandom.com/wiki/Casting_Cost#Dispelling_Magic)

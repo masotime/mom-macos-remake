@@ -25,7 +25,7 @@ func choiceBox(index int) image.Rectangle {
 
 func hasOffer(from, to *playerlib.Player) bool {
 	for _, s := range from.KnownSpells.Spells {
-		if s.Valid() && !to.KnownSpells.Contains(s) {
+		if to.Wizard.CanAcquireSpell(s) && !to.KnownSpells.Contains(s) {
 			return true
 		}
 	}
