@@ -97,8 +97,12 @@ func (r *Relationship) drift(turn uint64, roll, amount int) int {
 }
 
 // Update each pair once. Interest is directional, visible relations mutual.
+func (p *Player) diplomaticPair(other *Player) bool {
+	return p != other && !p.IsNeutral() && !other.IsNeutral() && !p.Defeated && !other.Defeated && !p.Banished && !other.Banished
+}
+
 func (p *Player) UpdateRelationsWith(other *Player, turn uint64, difficulty int) {
-	if p == other || p.IsNeutral() || other.IsNeutral() || p.Defeated || other.Defeated || p.Banished || other.Banished {
+	if !p.diplomaticPair(other) {
 		return
 	}
 	a, b := p.reaction(other), other.reaction(p)
@@ -113,8 +117,14 @@ func (p *Player) UpdateRelationsWith(other *Player, turn uint64, difficulty int)
 	v := b.drift(turn, 1+rand.N(105), 1+rand.N(2))
 	a.VisibleRelation, b.VisibleRelation = v, v
 	a.PendingAction, b.PendingAction = false, false
-	a.recoverInterest()
-	b.recoverInterest()
+}
+
+// Old interest and the final protected turn still count during negotiations.
+func (p *Player) RecoverInterestWith(other *Player) {
+	if p.diplomaticPair(other) {
+		p.reaction(other).recoverInterest()
+		other.reaction(p).recoverInterest()
+	}
 }
 
 func (r *Relationship) scaledChange(amount int, personality Personality) int {
@@ -181,6 +191,9 @@ func (p *Player) react(actor *Player, amount int, turn uint64, difficulty int, a
 			r.PeaceInterest += unmodified
 		}
 		if actor.IsHuman() && !aura {
+			if max(delta, -delta) > max(back.ActionStrength, -back.ActionStrength) {
+				back.ActionStrength = delta
+			}
 			r.PendingAction = true
 			back.PendingAction = true
 		}

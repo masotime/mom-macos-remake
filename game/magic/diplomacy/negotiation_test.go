@@ -65,6 +65,7 @@ func TestPeaceAndWar(t *testing.T) {
 	}
 	for i := range turns {
 		n.you.UpdateRelationsWith(n.rival, uint64(i), 2)
+		n.you.RecoverInterestWith(n.rival)
 		if n.opinion.PeaceCounter != turns-i-1 || n.opinion.VisibleRelation != n.mirror.VisibleRelation {
 			t.Fatal("counter or drift")
 		}

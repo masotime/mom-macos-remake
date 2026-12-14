@@ -1,0 +1,425 @@
+package diplomacy
+
+import (
+	"fmt"
+	"math/rand/v2"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+)
+
+type DiplomaticWorld interface {
+	World
+	GetMap(data.Plane) *maplib.Map
+	GetDifficulty() data.DifficultySetting
+}
+
+// An envoy is presented only after the world has finished its bookkeeping.
+// An offer cannot spend or teach anything until the human accepts it.
+type Envoy struct {
+	Rival  *player.Player
+	Notice string
+	treaty data.TreatyType
+	gold   int
+	spell  spellbook.Spell
+	wanted spellbook.Spell
+}
+
+func active(p *player.Player) bool {
+	return p != nil && !p.IsNeutral() && !p.Banished && !p.Defeated && p.FindFortressCity() != nil
+}
+
+func population(p *player.Player) int {
+	pop := 0
+	for _, c := range p.Cities {
+		pop += c.Citizens()
+	}
+	return pop
+}
+
+// WIZARDS.EXE 0x67B55 and 0x67B94 use identical thresholds.
+// An existing alliance can therefore turn into a pact.
+func computerTreaty(current data.TreatyType, score int) data.TreatyType {
+	if score <= 150 {
+		return current
+	}
+	if current == data.TreatyAlliance {
+		return data.TreatyPact
+	}
+	return data.TreatyAlliance
+}
+
+func betweenComputers(a, b *player.Player, difficulty int) {
+	r := a.PlayerRelations[b]
+	score := r.HiddenRelation + r.VisibleRelation + b.Personality.Modifier() + 1 + rand.N(100) + (4+rand.N(5))*difficulty
+	switch r.Treaty {
+	case data.TreatyPact:
+		score += 10
+	case data.TreatyAlliance:
+		score += 20
+	}
+	next := computerTreaty(r.Treaty, r.TreatyInterest+score)
+	if next != r.Treaty {
+		a.SignTreaty(b, next)
+	}
+	// The 1.31 bilateral spell trade gives each participant a spell they
+	// already know. Avoid changing either player's research pool here.
+	if rand.N(20) == 0 {
+		b.AdjustDiplomaticRelation(a, 6+rand.N(5))
+	}
+	if r.Treaty == data.TreatyWar && r.PeaceInterest > 100 {
+		a.SignTreaty(b, data.TreatyNone)
+	}
+	r.TradeInterest -= 30
+	r.TreatyInterest -= 30
+	r.PeaceInterest -= 30
+}
+
+func warCount(p *player.Player) int {
+	n := 0
+	for other, r := range p.PlayerRelations {
+		if r.Treaty == data.TreatyWar && !other.Defeated {
+			n++
+		}
+	}
+	return n
+}
+
+func moveTowardsWar(target, rival *player.Player, difficulty int) {
+	r := target.PlayerRelations[rival]
+	if r.PeaceCounter > 0 || r.Treaty == data.TreatyWar {
+		return
+	}
+	if r.Treaty == data.TreatyNone {
+		rival.DeclareWar(target)
+		return
+	}
+	if difficulty < 2 {
+		return
+	}
+	expansion := rival.Objective == player.Expansionist
+	if (r.Treaty == data.TreatyAlliance && (rand.N(4) == 0 || expansion && rand.N(2) == 0)) ||
+		(r.Treaty == data.TreatyPact && (rand.N(2) == 0 || expansion)) {
+		rival.BreakTreaty(target)
+		r.VisibleRelation = min(30, r.VisibleRelation)
+		rival.PlayerRelations[target].VisibleRelation = r.VisibleRelation
+	}
+}
+
+func needForWar(world DiplomaticWorld, human, target, rival *player.Player) {
+	r := target.PlayerRelations[rival]
+	if r == nil || r.Treaty == data.TreatyWar || r.PeaceCounter > 0 || target.IsHuman() && world.GetTurnNumber() < 100 {
+		return
+	}
+	level := int(world.GetDifficulty())
+	if rival.Personality == player.Chaotic && rand.N(300) < level {
+		rival.DeclareWar(target)
+		return
+	}
+	for i := range 2 {
+		if rand.N(20) != 0 {
+			continue
+		}
+		if i == 0 && (rival.Personality == player.Lawful || (rival.Objective != player.Militarist && rival.Objective != player.Expansionist)) {
+			continue
+		}
+		n := newNegotiation(target, rival, 1400, world)
+		if n.militaryModifier(true)+r.VisibleRelation+r.HiddenRelation+rival.Personality.Modifier() <= -150 {
+			moveTowardsWar(target, rival, level)
+			return
+		}
+	}
+	for ally, relation := range human.PlayerRelations {
+		if relation.Treaty != data.TreatyWar || ally == rival || r.Treaty == data.TreatyAlliance {
+			continue
+		}
+		if partner := rival.PlayerRelations[ally]; partner != nil && partner.Treaty == data.TreatyAlliance && rand.N(10) == 0 {
+			moveTowardsWar(target, rival, level)
+			return
+		}
+	}
+	if level >= 2 && warCount(human) < level && r.VisibleRelation < -30 && rand.N(15) < -r.VisibleRelation/10 {
+		moveTowardsWar(target, rival, level)
+	}
+}
+
+// A formation at an open tower can threaten cities on either plane.
+// Use wrapped Chebyshev distance. Workers and settlers do not count.
+func trespassing(world DiplomaticWorld, owner, visitor *player.Player) bool {
+	for _, stack := range visitor.Stacks {
+		soldiers := false
+		for _, u := range stack.Units() {
+			if !u.HasAbility(data.AbilityCreateOutpost) && !u.HasAbility(data.AbilityConstruction) {
+				soldiers = true
+				break
+			}
+		}
+		if !soldiers {
+			continue
+		}
+		board := world.GetMap(stack.Plane())
+		if board == nil {
+			continue
+		}
+		for _, city := range owner.Cities {
+			if city.Plane != stack.Plane() && !board.HasOpenTower(stack.X(), stack.Y()) {
+				continue
+			}
+			dx, dy := board.XDistance(city.X, stack.X()), city.Y-stack.Y()
+			if max(dx, -dx, dy, -dy) < 3 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func borderIncident(rival, visitor *player.Player, violation bool) string {
+	r := visitor.PlayerRelations[rival]
+	if !violation || r.Treaty == data.TreatyWar {
+		r.WarningCounter = 0
+		return ""
+	}
+	if r.Treaty == data.TreatyAlliance || r.Treaty == data.TreatyPact {
+		r.WarningCounter++
+		switch r.WarningCounter {
+		case 1:
+			rival.AdjustDiplomaticRelation(visitor, -1-rand.N(5))
+			return "Withdraw your soldiers at least three squares from my cities, or our treaty will end."
+		case 2:
+			return ""
+		default:
+			r.WarningCounter = 0
+			rival.AdjustDiplomaticRelation(visitor, -5)
+			rival.BreakTreaty(visitor)
+			return "Your army stayed within my borders. Our agreement is over."
+		}
+	}
+	r.WarningCounter = 0
+	if rand.N(100) < 5 {
+		rival.AdjustDiplomaticRelation(visitor, -1-rand.N(5))
+		if rand.N(5) == 0 {
+			return "Keep your soldiers away from my cities."
+		}
+	}
+	return ""
+}
+
+func positiveEnvoy(human, rival *player.Player) *Envoy {
+	r := human.PlayerRelations[rival]
+	score := r.HiddenRelation + r.VisibleRelation + rival.Personality.Modifier()
+	var proposal *Envoy
+	if r.Treaty == data.TreatyNone && r.VisibleRelation > 15 && score+1+rand.N(100)+r.TreatyInterest >= 50 {
+		proposal = &Envoy{Rival: rival, treaty: data.TreatyPact}
+	}
+	if (r.Treaty == data.TreatyPact || proposal != nil) && r.VisibleRelation > 50 && score+1+rand.N(100)+r.TreatyInterest >= 100 {
+		proposal = &Envoy{Rival: rival, treaty: data.TreatyAlliance}
+	}
+	if proposal != nil {
+		return proposal
+	}
+	if r.Treaty == data.TreatyWar {
+		return nil
+	}
+	if wants := offers(human, rival, 0, 1); len(wants) > 0 {
+		modifier := r.TradeInterest
+		if modifier > 0 {
+			modifier = min(30, modifier/5)
+		}
+		if r.Treaty == data.TreatyAlliance {
+			modifier += 25
+		}
+		value := r.HiddenRelation + r.VisibleRelation/2 + rival.Personality.Modifier() + 2*modifier - 250 + 1 + rand.N(100)
+		divisor := 100 - value
+		if value >= 0 {
+			divisor = max(50, 20000/(value+200))
+		}
+		threshold := int(uint8(100 * int(uint8(spellValue(rival, wants[0]))) / divisor))
+		for _, payment := range offers(rival, human, threshold, 10) {
+			if int(uint8(spellValue(human, payment))) <= threshold {
+				r.TradeInterest = 0
+				rival.PlayerRelations[human].TradeInterest = 0
+				return &Envoy{Rival: rival, wanted: wants[0], spell: payment}
+			}
+		}
+	}
+	if r.VisibleRelation > 0 && r.Treaty == data.TreatyNone && population(human) > population(rival) {
+		return &Envoy{Rival: rival, treaty: data.TreatyPact}
+	}
+	return nil
+}
+
+func responseToPlayer(human, rival *player.Player, turn int) *Envoy {
+	r := human.PlayerRelations[rival]
+	v := r.ActionStrength
+	r.ActionStrength = 0
+	base := r.HiddenRelation + r.VisibleRelation + rival.Personality.Modifier()
+	if v < 0 && r.Treaty != data.TreatyWar && r.PeaceCounter == 0 && (r.Threats > 0 || 1+rand.N(75) < -2*v) {
+		if r.VisibleRelation <= -75 {
+			rival.DeclareWar(human)
+		} else if base+r.TreatyInterest-1-rand.N(100) <= -100 {
+			if r.Threats > 0 {
+				r.Threats++
+			}
+			if r.Threats > 2 || r.Treaty == data.TreatyNone {
+				if 1+rand.N(100) < -(v + rival.Personality.Modifier()/2) {
+					rival.DeclareWar(human)
+				}
+				r.Threats = 1
+			} else {
+				rival.BreakTreaty(human)
+			}
+		}
+		return nil
+	}
+	if r.Treaty == data.TreatyWar {
+		if v != 0 && 31+rand.N(100) < r.PeaceInterest && base+1+rand.N(100)+r.PeaceInterest >= 50 && rand.N(8) == 0 {
+			return &Envoy{Rival: rival, treaty: data.TreatyNone}
+		}
+		return nil
+	}
+	if rand.N(100)+1 < 2*v+3 && rand.N(4) == 0 {
+		if r.Threats > 0 {
+			r.Threats = 0
+			return nil
+		}
+		if offer := positiveEnvoy(human, rival); offer != nil {
+			if offer.wanted.Valid() {
+				return offer
+			}
+			count := population(rival)
+			if count > 0 && rival.Personality > player.Ruthless && rand.N(100) < population(human)*30/count && rand.N(8) == 0 {
+				if rand.N(4) != 0 {
+					offer.gold = min(rival.Gold, (count/(rand.N(3)+2)+turn)/25*25)
+				} else if spells := offers(rival, human, 0, 1); len(spells) > 0 {
+					offer.spell = spells[0]
+				}
+			}
+			return offer
+		}
+	}
+	return nil
+}
+
+// Player numbers in the DOS diplomacy loops visit each ordered pair.
+func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
+	if len(players) < 2 || players[0].Banished {
+		return nil
+	}
+	human := players[0]
+	level := int(world.GetDifficulty())
+	for _, a := range players {
+		if !active(a) || a.IsHuman() {
+			continue
+		}
+		for _, b := range players {
+			if a == b || !active(b) || b.IsHuman() || !a.IsAwareOf(b) || !b.IsAwareOf(a) || rand.N(max(1, 15-2*level)) != 0 {
+				continue
+			}
+			betweenComputers(a, b, level)
+			needForWar(world, human, a, b)
+			borderIncident(b, a, trespassing(world, b, a))
+		}
+	}
+	for _, a := range players {
+		if !active(a) || a.IsHuman() {
+			continue
+		}
+		for b, r := range a.PlayerRelations {
+			if r.Treaty != data.TreatyAlliance || b.IsHuman() || !active(b) {
+				continue
+			}
+			for c, war := range a.PlayerRelations {
+				if b != c && !c.IsHuman() && active(c) && war.Treaty == data.TreatyWar {
+					b.DeclareWar(c)
+				}
+			}
+		}
+	}
+	if !human.IsHuman() || !active(human) {
+		return nil
+	}
+	var events []*Envoy
+	for _, rival := range players {
+		if rival == human || !active(rival) || !human.IsAwareOf(rival) || !rival.IsAwareOf(human) {
+			continue
+		}
+		r := human.PlayerRelations[rival]
+		old := r.Treaty
+		if envoy := responseToPlayer(human, rival, int(world.GetTurnNumber())); envoy != nil {
+			events = append(events, envoy)
+			continue
+		}
+		if r.Treaty == old {
+			needForWar(world, human, human, rival)
+		}
+		var notice string
+		if r.Treaty != old {
+			notice = "I am ending our treaty."
+			if r.Treaty == data.TreatyWar {
+				notice = "I declare war on you."
+			}
+		} else {
+			notice = borderIncident(rival, human, trespassing(world, rival, human))
+		}
+		if notice != "" {
+			events = append(events, &Envoy{Rival: rival, Notice: notice})
+		}
+	}
+	return events
+}
+
+func (m *audienceMenu) welcome(e *Envoy) {
+	if e.Notice != "" {
+		m.page(e.Notice)
+		m.addExit("Continue", m.exit)
+		return
+	}
+	if e.wanted.Valid() {
+		m.page("Trade " + e.wanted.DisplayName() + " for " + e.spell.DisplayName() + "?")
+		if scale.HD {
+			m.showOffer(e.wanted, e.spell)
+		}
+		m.AddItem("Yes", true, func() {
+			if canOffer(m.you, m.rival, e.wanted) && canOffer(m.rival, m.you, e.spell) {
+				m.you.LearnSpell(e.spell)
+				m.rival.LearnSpell(e.wanted)
+			}
+			m.exit()
+		})
+		m.addExit("Decline", m.exit)
+		return
+	}
+	name := map[data.TreatyType]string{data.TreatyPact: "a wizard pact", data.TreatyAlliance: "an alliance", data.TreatyNone: "peace"}[e.treaty]
+	m.page("I propose " + name + ".")
+	accept := func(extra bool) {
+		if extra {
+			if e.gold > 0 && m.rival.Gold >= e.gold {
+				m.rival.Gold -= e.gold
+				m.you.Gold += e.gold
+			}
+			if e.spell.Valid() && canOffer(m.rival, m.you, e.spell) {
+				m.you.LearnSpell(e.spell)
+			}
+		}
+		m.you.SignTreaty(m.rival, e.treaty)
+		m.exit()
+	}
+	m.AddItem("Accept", true, func() { accept(false) })
+	m.addExit("Decline", func() {
+		switch {
+		case e.gold > 0:
+			m.page(fmt.Sprintf("What if I include %d gold?", e.gold))
+		case e.spell.Valid():
+			m.page("I will also teach you " + e.spell.DisplayName() + ".")
+		default:
+			m.exit()
+			return
+		}
+		m.AddItem("Accept", true, func() { accept(true) })
+		m.addExit("Decline", m.exit)
+	})
+}

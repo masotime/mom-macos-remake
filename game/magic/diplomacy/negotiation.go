@@ -315,6 +315,7 @@ func (n negotiation) threaten() string {
 	score := r.HiddenRelation + n.rival.Personality.Modifier() + n.militaryModifier(true) + 2 + rand.N(100) + rand.N(100)
 	n.directChange(-1 - rand.N(15))
 	r.TreatyInterest = -120
+	r.Threats++
 	n.adjustInterests(100)
 	switch {
 	case score < 0:

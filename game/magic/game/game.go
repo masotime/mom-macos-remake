@@ -97,6 +97,7 @@ type GameEventMagicView struct {
 }
 
 type GameEventDiplomacy struct {
+    Envoy *diplomacy.Envoy
     Player *playerlib.Player
     Enemy *playerlib.Player
 }
@@ -1059,7 +1060,16 @@ func (game *Game) EnterDiplomacy(player *playerlib.Player, enemy *playerlib.Play
 }
 
 func (game *Game) doDiplomacy(yield coroutine.YieldFunc, player *playerlib.Player, enemy *playerlib.Player) {
-    logic, draw := diplomacy.ShowDiplomacyScreen(game.Cache, player, enemy, 1400 + int(game.Model.TurnNumber / 12), game.Model)
+    game.showAudience(yield, &GameEventDiplomacy{Player: player, Enemy: enemy})
+}
+
+func (game *Game) showAudience(yield coroutine.YieldFunc, event *GameEventDiplomacy) {
+    player, enemy := event.Player, event.Enemy
+    if player.Banished || player.Defeated || enemy.Banished || enemy.Defeated {
+        return
+    }
+    logic, draw := diplomacy.ShowAudience(game.Cache, player, enemy, 1400 + int(game.Model.TurnNumber / 12), game.Model, event.Envoy)
+    if logic == nil || draw == nil { return }
 
     game.PushDrawer(func (screen *ebiten.Image){
         draw(screen)
@@ -2472,8 +2482,7 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                     case *GameEventMagicView:
                         game.doMagicView(yield)
                     case *GameEventDiplomacy:
-                        diplomacy := event.(*GameEventDiplomacy)
-                        game.doDiplomacy(yield, diplomacy.Player, diplomacy.Enemy)
+                        game.showAudience(yield, event.(*GameEventDiplomacy))
                     case *GameEventRefreshUI:
                         // compress ui refreshes
                         switch lastEvent.(type) {
@@ -3532,6 +3541,10 @@ func (game *Game) defeatCity(yield coroutine.YieldFunc, attacker *playerlib.Play
     }
 
     containedFortress := city.Buildings.Contains(buildinglib.BuildingFortress)
+    if !city.Outpost && !attacker.IsNeutral() && !defender.IsNeutral() {
+        defender.AdjustDiplomaticRelation(attacker, -40)
+        attacker.DeclareWar(defender)
+    }
 
     if raze {
         defender.RemoveCity(city)

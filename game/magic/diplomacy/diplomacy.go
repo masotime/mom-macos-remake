@@ -215,7 +215,11 @@ func GetSong(player *playerlib.Player, enemy *playerlib.Player) music.Song {
 
 /* player is talking to enemy
  */
-func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerlib.Player, gameYear int, worlds ...World) (func (coroutine.YieldFunc), func (*ebiten.Image)) {
+func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerlib.Player, gameYear int) (func (coroutine.YieldFunc), func (*ebiten.Image)) {
+    return ShowAudience(cache, player, enemy, gameYear, nil, nil)
+}
+
+func ShowAudience(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerlib.Player, gameYear int, world World, envoy *Envoy) (func (coroutine.YieldFunc), func (*ebiten.Image)) {
 
     imageCache := util.MakeImageCache(cache)
 
@@ -279,10 +283,6 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
         case data.WizardKali: animationIndex = 13
     }
 
-    var world World
-    if len(worlds) > 0 {
-        world = worlds[0]
-    }
     session := newNegotiation(player, enemy, gameYear, world)
     relationship := session.opinion
 
@@ -356,8 +356,13 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
     }
     talkMain = menu.main
 
-    talk.Clear()
-    talk.SetTitle(fmt.Sprintf("Hail, mighty %v. I bear greetings and words of wisdom.", player.Wizard.Name))
+    if envoy == nil {
+        talk.Clear()
+        talk.SetTitle(fmt.Sprintf("Hail, mighty %v. I bear greetings and words of wisdom.", player.Wizard.Name))
+    } else {
+        clickedOnce = true
+        menu.welcome(envoy)
+    }
 
     fadeOut := 0.0
 
@@ -391,7 +396,7 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
                 }
             }
 
-            yield()
+            if yield() != nil { return }
         }
 
         for fadeOut < 1 {

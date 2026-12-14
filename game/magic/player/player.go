@@ -231,6 +231,8 @@ type Relationship struct {
     VisibleRelation int
     HiddenRelation int
     PendingAction bool
+    ActionStrength int
+    Threats int
 
     // these values indicate how likely the player will be to accept a treaty or trade
     TreatyInterest int
