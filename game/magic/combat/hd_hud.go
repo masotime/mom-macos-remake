@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
@@ -181,9 +182,13 @@ func (combat *CombatScreen) drawHDSelected(dst *ebiten.Image, u *ArmyUnit) {
 	if portrait != nil {
 		hudImage(dst, portrait, box)
 	}
+	badge := hudChargeBadge(u)
 	if u.controller() != u.Team {
+		badge = u.orderLabel()
+	}
+	if badge != "" {
 		hudFill(dst, image.Rect(box.Min.X, box.Max.Y-41, box.Max.X, box.Max.Y), hudDark)
-		hudLabel(dst, u.orderLabel(), box.Min.X+box.Dx()/2, box.Max.Y-23, 27, box.Dx()-13, hudGold)
+		hudLabel(dst, badge, box.Min.X+box.Dx()/2, box.Max.Y-23, 27, box.Dx()-13, hudGold)
 	}
 	hudBorder(dst, box, clothColors[u.Unit.GetBanner()], 5)
 	hudBorder(dst, box.Inset(-2), hudBrass, 2)
@@ -222,6 +227,29 @@ func hudRanged(u *ArmyUnit) (bool, string) {
 		supply += fmt.Sprintf("MP  %d", int(skill))
 	}
 	return ranged, supply
+}
+
+func hudChargeBadge(u *ArmyUnit) string {
+	if len(u.SpellCharges) == 0 {
+		return ""
+	}
+	total := 0
+	for _, n := range u.SpellCharges {
+		total += n
+	}
+	if total == 1 {
+		return "1 charge"
+	}
+	return fmt.Sprintf("%d charges", total)
+}
+
+func hudCharges(u *ArmyUnit) []string {
+	var lines []string
+	for spell, n := range u.SpellCharges {
+		lines = append(lines, fmt.Sprintf("%s  ×%d", spell.Name, n))
+	}
+	slices.Sort(lines)
+	return lines
 }
 
 func hudAttack(u *ArmyUnit, ranged bool) string {
@@ -344,10 +372,12 @@ func hudRank(u *ArmyUnit) string {
 // The upper right inspection card retains combat stats and shows the rank
 // as text in the same space that previously held miniature medal icons.
 func drawHDUnitInfo(dst *ebiten.Image, u *ArmyUnit) {
-	box := image.Rect(1755, 20, 2220, 329)
+	charges := hudCharges(u)
+	extra := 44 * len(charges)
+	box := image.Rect(1755, 20, 2220, 329+extra)
 	hudFill(dst, box, color.RGBA{4, 18, 22, 227})
 	hudBorder(dst, box, hudBrass, 3)
-	hudFill(dst, image.Rect(1761, 26, 1770, 323), clothColors[u.Unit.GetBanner()])
+	hudFill(dst, image.Rect(1761, 26, 1770, 323+extra), clothColors[u.Unit.GetBanner()])
 	hudLabel(dst, u.Unit.GetName(), 1990, 56, 42, 405, hudGold)
 	if status := statusLine(u, 1); status != "" {
 		hudLabel(dst, status, 1990, 99, 32, 396, hudGold)
@@ -363,7 +393,10 @@ func drawHDUnitInfo(dst *ebiten.Image, u *ArmyUnit) {
 		detail += "   ·   " + supply
 	}
 	hudLabel(dst, detail, 1990, 237, 34, 395, hudMint)
-	hudHealth(dst, u, image.Rect(1792, 282, 2097, 296))
+	for row, line := range charges {
+		hudLabel(dst, line, 1990, 281+44*row, 34, 395, hudGold)
+	}
+	hudHealth(dst, u, image.Rect(1792, 282+extra, 2097, 296+extra))
 }
 
 // Draw under the troops so a potential target remains readable.

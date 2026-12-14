@@ -3,6 +3,7 @@ package combat
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"slices"
 	"strings"
@@ -137,5 +138,26 @@ func TestHDGazeAndRank(t *testing.T) {
 	m.AttackingArmy.AddEnchantment(data.CombatEnchantmentDarkness)
 	if status := statusLine(a, 1); status != "" {
 		t.Fatal(status)
+	}
+}
+
+func TestHDCharges(t *testing.T) {
+	_, u := demonField()
+	s := makeSummonDemonSpell()
+	for i, sample := range []string{"3 charges", "2 charges", "1 charge", "0 charges"} {
+		if label := hudChargeBadge(u); label != sample {
+			t.Errorf("after %d casts, badge %q, want %q", i, label, sample)
+		}
+		if i < 3 {
+			u.SpellCharges[s]--
+		}
+	}
+	u.SpellCharges[spellbook.Spell{Name: "Fireball"}] = 2
+	if got := hudCharges(u); !slices.Equal(got, []string{"Fireball  ×2", "Summon Demons  ×0"}) || hudChargeBadge(u) != "2 charges" {
+		t.Fatalf("mix of available and spent spells %v", got)
+	}
+	u.SpellCharges = nil
+	if len(hudCharges(u)) > 0 || hudChargeBadge(u) != "" {
+		t.Fatal("charge label on ordinary unit")
 	}
 }
