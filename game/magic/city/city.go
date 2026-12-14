@@ -498,16 +498,6 @@ func (city *City) NonRebels() int {
 }
 
 func (city *City) ResetCitizens() {
-    // try to leave farmers alone, but adjust them if necessary
-    minimumFarmers := city.ComputeSubsistenceFarmers()
-    if city.Farmers < minimumFarmers {
-        city.Farmers = minimumFarmers
-    }
-    if city.Farmers > city.Citizens() {
-        city.Farmers = city.Citizens()
-    }
-    city.Workers = city.Citizens() - city.Farmers
-    city.Rebels = 0
     city.UpdateUnrest()
 }
 
@@ -733,68 +723,15 @@ func (city *City) ComputePower() int {
 }
 
 func (city *City) UpdateUnrest() {
-    rebels := city.ComputeUnrest()
-
-    if rebels > city.Rebels {
-        for i := city.Rebels; i < rebels && city.Workers > 0; i++ {
-            city.Workers -= 1
-            city.Rebels += 1
-        }
-
-        minimumFarmers := city.ComputeSubsistenceFarmers()
-        for i := city.Rebels; i < rebels && city.Farmers > minimumFarmers; i++ {
-            city.Farmers -= 1
-            city.Rebels += 1
-        }
-    } else if rebels < city.Rebels {
-        // turn rebels into workers
-        city.Workers += city.Rebels - rebels
-        city.Rebels = rebels
-    }
-}
-
-func templePacification(race data.Race) int {
-    switch race {
-        case data.RaceKlackon: return 0
-        default: return 1
-    }
-}
-
-func parthenonPacification(race data.Race) int {
-    switch race {
-        case data.RaceGnoll, data.RaceHighElf, data.RaceKlackon, data.RaceLizard, data.RaceDwarf: return 0
-        default: return 1
-    }
-}
-
-func cathedralPacification(race data.Race) int {
-    switch race {
-        case data.RaceBarbarian, data.RaceGnoll, data.RaceHighElf,
-             data.RaceKlackon, data.RaceLizard, data.RaceDarkElf,
-             data.RaceDwarf: return 0
-        default: return 1
-    }
-}
-
-func animistsGuildPacification(race data.Race) int {
-    switch race {
-        case data.RaceBarbarian, data.RaceGnoll, data.RaceHalfling,
-             data.RaceKlackon, data.RaceLizard, data.RaceDwarf: return 0
-        default: return 1
-    }
-}
-
-func oraclePacification(race data.Race) int {
-    switch race {
-        case data.RaceBarbarian, data.RaceGnoll, data.RaceHalfling,
-             data.RaceHighElf, data.RaceKlackon, data.RaceLizard,
-             data.RaceDwarf, data.RaceTroll: return 0
-        default: return 2
-    }
+    // Rebels may displace even subsistence farmers. If the garrison returns,
+    // restore the farmers needed for food before assigning spare workers.
+    city.Rebels = city.ComputeUnrest()
+    city.Farmers = min(city.NonRebels(), max(city.Farmers, city.ComputeSubsistenceFarmers()))
+    city.Workers = city.NonRebels() - city.Farmers
 }
 
 // https://masterofmagic.fandom.com/wiki/Town#Unrest_Reduction
-func (city *City) InteracialUnrest() float64 {
+var racialUnrest = func() map[data.Race]map[data.Race]float64 {
     unrest := make(map[data.Race]map[data.Race]float64)
 
     set := func (race1 data.Race, race2 data.Race, value float64) {
@@ -853,7 +790,7 @@ func (city *City) InteracialUnrest() float64 {
 
     set(data.RaceDraconian, data.RaceDraconian, 0)
     set(data.RaceDraconian, data.RaceDwarf, 0.2)
-    set(data.RaceDraconian, data.RaceGnoll, 0.2)
+    set(data.RaceDraconian, data.RaceGnoll, 0.1)
     set(data.RaceDraconian, data.RaceHalfling, 0.1)
     set(data.RaceDraconian, data.RaceHighElf, 0.1)
     set(data.RaceDraconian, data.RaceHighMen, 0.1)
@@ -876,8 +813,8 @@ func (city *City) InteracialUnrest() float64 {
 
     set(data.RaceGnoll, data.RaceGnoll, 0)
     set(data.RaceGnoll, data.RaceHalfling, 0)
-    set(data.RaceGnoll, data.RaceHighElf, 0.3)
-    set(data.RaceGnoll, data.RaceHighMen, 0)
+    set(data.RaceGnoll, data.RaceHighElf, 0.1)
+    set(data.RaceGnoll, data.RaceHighMen, 0.1)
     set(data.RaceGnoll, data.RaceKlackon, 0.2)
     set(data.RaceGnoll, data.RaceLizard, 0.1)
     set(data.RaceGnoll, data.RaceNomad, 0.1)
@@ -928,129 +865,98 @@ func (city *City) InteracialUnrest() float64 {
 
     set(data.RaceTroll, data.RaceTroll, 0)
 
-    return unrest[city.Race][city.ReignProvider.GetRulingRace()]
+    return unrest
+}()
+
+func (city *City) InteracialUnrest() float64 {
+    return racialUnrest[city.Race][city.ReignProvider.GetRulingRace()]
 }
 
 func (city *City) GetGarrison() []units.StackUnit {
     return city.ReignProvider.GetUnits(city.X, city.Y, city.Plane)
 }
 
+// Classic 1.31 City_Rebel_Count truncates each source independently.
+// Half a bonus from religion and one guard never combine into a reduction.
 func (city *City) ComputeUnrest() int {
-
     if city.HasEnchantment(data.CityEnchantmentStreamOfLife) {
         return 0
     }
 
-    unrestPercent := float64(0)
-
-    // unrest percent from taxes
-    taxRate := city.ReignProvider.GetTaxRate()
-    if taxRate.Equals(fraction.Zero()) {
-        unrestPercent = 0
-    } else if taxRate.Equals(fraction.Make(1,2)) {
-        unrestPercent = 0.1
-    } else if taxRate.Equals(fraction.Make(1, 1)) {
-        unrestPercent = 0.2
-    } else if taxRate.Equals(fraction.Make(3, 2)) {
-        unrestPercent = 0.3
-    } else if taxRate.Equals(fraction.Make(2, 1)) {
-        unrestPercent = 0.45
-    } else if taxRate.Equals(fraction.Make(5, 2)) {
-        unrestPercent = 0.60
-    } else if taxRate.Equals(fraction.Make(3, 1)) {
-        unrestPercent = 0.75
+    owner := city.ReignProvider
+    percent := int(math.Round(100 * city.InteracialUnrest()))
+    for halves, taxUnrest := range [...]int{0, 10, 20, 30, 45, 60, 75} {
+        if owner.GetTaxRate().Equals(fraction.Make(halves, 2)) {
+            percent += taxUnrest
+            break
+        }
     }
-
-    unrestPercent += city.InteracialUnrest()
-
-    // unrest from curses
     if city.HasEnchantment(data.CityEnchantmentFamine) {
-        unrestPercent += 0.25
+        percent += 25
     }
+    rebels := city.Citizens() * percent / 100
 
-    unrestAbsolute := float64(0)
-
-    if city.HasEnchantment(data.CityEnchantmentCursedLands) {
-        unrestAbsolute += 1
-    }
-
-    if city.HasEnchantment(data.CityEnchantmentPestilence) {
-        unrestAbsolute += 2
-    }
-
-    if city.HasEnchantment(data.CityEnchantmentDarkRituals) {
-        unrestAbsolute += 1
-    }
-
-    for banner, enchantments := range city.CityServices.GetAllGlobalEnchantments() {
-        if banner != city.ReignProvider.GetBanner() {
-            if enchantments.Contains(data.EnchantmentGreatWasting) {
-                unrestAbsolute += 1
-            }
-
-            if enchantments.Contains(data.EnchantmentArmageddon) {
-                unrestAbsolute += 2
+    pacified := 0
+    if !city.HasEnchantment(data.CityEnchantmentEvilPresence) || owner.HasDeathBooks() {
+        for _, building := range [...]buildinglib.Building{
+            buildinglib.BuildingShrine, buildinglib.BuildingTemple,
+            buildinglib.BuildingParthenon, buildinglib.BuildingCathedral,
+        } {
+            if city.Buildings.Contains(building) {
+                pacified++
             }
         }
-    }
-
-    // capital race vs town race modifier
-    // unrest from spells
-    // supression from units
-    garrisonSupression := float64(0)
-    garrison := city.ReignProvider.GetUnits(city.X, city.Y, city.Plane)
-    for _, unit := range garrison {
-        if unit.GetRace() != data.RaceFantastic {
-            garrisonSupression += 1
+        if owner.HasDivinePower() || owner.HasInfernalPower() {
+            pacified += pacified / 2
         }
     }
-
-    // pacification from buildings
-
-    pacificationRetort := float64(1)
-    if city.ReignProvider.HasDivinePower() || city.ReignProvider.HasInfernalPower() {
-        pacificationRetort = 1.5
-    }
-
-    pacification := float64(0)
-    if !city.HasEnchantment(data.CityEnchantmentEvilPresence) {
-        if city.Buildings.Contains(buildinglib.BuildingShrine) {
-            pacification += 1 * pacificationRetort
-        }
-
-        if city.Buildings.Contains(buildinglib.BuildingTemple) {
-            pacification += float64(templePacification(city.Race)) * pacificationRetort
-        }
-
-        if city.Buildings.Contains(buildinglib.BuildingParthenon) {
-            pacification += float64(parthenonPacification(city.Race)) * pacificationRetort
-        }
-
-        if city.Buildings.Contains(buildinglib.BuildingCathedral) {
-            pacification += float64(cathedralPacification(city.Race)) * pacificationRetort
-        }
-    }
-
-    if city.Buildings.Contains(buildinglib.BuildingAnimistsGuild) {
-        pacification += float64(animistsGuildPacification(city.Race))
-    }
-
     if city.Buildings.Contains(buildinglib.BuildingOracle) {
-        pacification += float64(oraclePacification(city.Race))
+        pacified += 2
+    }
+    if city.Buildings.Contains(buildinglib.BuildingAnimistsGuild) {
+        pacified++
     }
 
-    // pacification from enchantments
+    // 1.31 overwrites the building subtotal. Armageddon takes precedence
+    // regardless of the number of casters or map iteration order.
+    for banner, globals := range city.CityServices.GetAllGlobalEnchantments() {
+        if banner == owner.GetBanner() {
+            continue
+        }
+        if globals.Contains(data.EnchantmentArmageddon) {
+            pacified = -2
+            break
+        }
+        if globals.Contains(data.EnchantmentGreatWasting) {
+            pacified = -1
+        }
+    }
+    if city.HasEnchantment(data.CityEnchantmentCursedLands) {
+        rebels++
+    }
+    if city.HasEnchantment(data.CityEnchantmentPestilence) {
+        rebels += 2
+    }
+    if city.HasEnchantment(data.CityEnchantmentDarkRituals) {
+        rebels++
+    }
     if city.HasEnchantment(data.CityEnchantmentGaiasBlessing) {
-        pacification += 2
+        pacified += 2
+    }
+    if owner.GetGlobalEnchantments().Contains(data.EnchantmentJustCause) {
+        pacified++
     }
 
-    if city.ReignProvider.GetGlobalEnchantments().Contains(data.EnchantmentJustCause) {
-        pacification += 1
+    guards := 0
+    for _, unit := range city.GetGarrison() {
+        // The DOS type check counts heroes and normal units even after
+        // Chaos Channels or reanimation changes their current race.
+        if unit.GetRawUnit().Race != data.RaceFantastic {
+            guards++
+        }
     }
 
-    total := unrestPercent * float64(city.Citizens()) + unrestAbsolute - pacification - garrisonSupression / 2
-
-    return int(math.Max(0, total))
+    return min(city.Citizens(), max(0, rebels - pacified - min(4, guards / 2)))
 }
 
 // true if the spell should be dispelled during casting

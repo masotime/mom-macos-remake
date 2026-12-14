@@ -3796,6 +3796,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
     }
 
     player.MovedStacksThisTurn += 1
+    defer player.RefreshGarrison(stack.X(), stack.Y(), stack.Plane())
 
     mapUse := game.GetMap(stack.Plane())
 
@@ -3976,11 +3977,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
         game.RefreshUI()
     }
 
-    // update unrest for new units in the city
-    newCity := player.FindCity(stack.X(), stack.Y(), stack.Plane())
-    if newCity != nil {
-        newCity.UpdateUnrest()
-    }
+    player.RefreshGarrison(stack.X(), stack.Y(), stack.Plane())
 
     /*
     if stepsTaken > 0 {
@@ -6148,7 +6145,9 @@ func (game *Game) PlaneShift(stack *playerlib.UnitStack, player *playerlib.Playe
     if canMove {
         // if there is a friendly stack at the new location then merge the stacks
         mergeStack := cityStackInfo.FindFriendlyStack(stack.X(), stack.Y(), stack.Plane().Opposite(), player)
+        defer player.RefreshGarrison(stack.X(), stack.Y(), stack.Plane())
         stack.SetPlane(stack.Plane().Opposite())
+        player.RefreshGarrison(stack.X(), stack.Y(), stack.Plane())
         if mergeStack != nil {
             player.MergeStacks(stack, mergeStack)
         }

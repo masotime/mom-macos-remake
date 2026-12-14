@@ -8,8 +8,50 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/set"
 	"testing"
 )
+
+func (productionValley) GetAllGlobalEnchantments() map[data.BannerType]*set.Set[data.Enchantment] {
+	return nil
+}
+
+func TestGarrisonChangesAndFame(t *testing.T) {
+	p := budgetPlayer()
+	c := p.FindCity(4, 5, data.PlaneArcanus)
+	c.Buildings.Clear()
+	c.ResetCitizens()
+	expect := func(rebels int) {
+		t.Helper()
+		if c.Rebels != rebels || c.Workers+c.Farmers+c.Rebels != c.Citizens() {
+			t.Fatalf("got %d rebels, %d workers, %d farmers, expected %d rebels", c.Rebels, c.Workers, c.Farmers, rebels)
+		}
+	}
+	expect(2)
+	a := p.AddUnit(units.MakeOverworldUnit(units.HighMenSwordsmen, 4, 5, c.Plane))
+	expect(2)
+	b := p.AddUnit(units.MakeOverworldUnit(units.HighMenSwordsmen, 4, 5, c.Plane))
+	expect(1)
+	gross := a.GetUpkeepGold() + b.GetUpkeepGold()
+	for i := 0; i <= gross+2; i++ {
+		p.Fame = i
+		if got := p.TotalUnitUpkeepGold(); got != max(0, gross-i) {
+			t.Fatalf("upkeep %d, fame %d, paid %d", gross, i, got)
+		}
+	}
+	p.UpdateUnitLocation(a, 4, 5, data.PlaneMyrror)
+	expect(2)
+	p.UpdateUnitLocation(a, 4, 5, c.Plane)
+	expect(1)
+	p.SplitStack(p.FindStackByUnit(a), []units.StackUnit{a})
+	c.UpdateUnrest()
+	expect(1)
+	p.RemoveUnit(a)
+	expect(2)
+	if p.UnitCount() != 1 || p.FindStackByUnit(b) == nil {
+		t.Fatal("removed wrong guard on split tile")
+	}
+}
 
 type budgetWorld struct {
 	spells []player.CityEnchantment

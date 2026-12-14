@@ -4,6 +4,8 @@ A native Apple silicon version of Master of Magic Classic. It runs the Go engine
 
 This standalone repository builds on the [Go engine by Jon Rafkind (Kazzmir) and contributors](https://github.com/kazzmir/master-of-magic/tree/8a1ec1d5347625ee56cb91f6382adc7031e0b0ee). The original Go module name and [BSD 3-Clause license](LICENSE) are preserved.
 
+See the [Classic 1.31 rules audit](docs/rules/README.md) for gameplay comparisons, fixes and regression tests.
+
 ## What you need
 
 **Bring your own English Classic game data.** This project was tested with the GOG release of Classic 1.31. The Mac packager reads the 101 `.LBX` archives in the original DOS directory. The engine uses them for content including spell definitions, strings, music, sounds and the opening cinematic. The game runs without DOSBox or the original executable.

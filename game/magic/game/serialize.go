@@ -231,6 +231,11 @@ func MakeModelFromSerialized(
     }
 
     model.RandomEvents = reconstructRandomEvents(serializedGame.Events, model)
+    // Older saves may cache fractional garrison suppression. Wait until both
+    // maps, all stacks and all players' global enchantments are available.
+    for _, player := range players {
+        player.UpdateUnrest()
+    }
 
     return model
 }

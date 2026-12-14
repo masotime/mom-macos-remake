@@ -1,0 +1,30 @@
+# Classic 1.31 rules audit
+
+This log follows the HD engine from `8b3b141`. It covers rule checks, corrections and ways to reproduce them. The earlier [valley playtest](../../macos/playtest/journal.md) used a boosted sample. Its result says little about unassisted play.
+
+## Reference and method
+
+Use English DOS 1.31 (GOG labels it 1.3.1). Read the installed files locally, keep them outside Git and compare with the [version-pinned ReMoM reconstruction](https://github.com/jbalcomb/ReMoM/tree/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src). References below identify functions or offsets for comparison. The [wiki](https://masterofmagic.fandom.com/wiki/Master_of_Magic_Wiki) is especially useful for version changes and edge cases. The manual, Community Patch, Insecticide, Caster of Magic and the 2022 edition can disagree with the shipped DOS game. A source comparison, a regression test against a constructed example, and an observation in a real campaign are different levels of evidence.
+
+Local checksums for reproducibility (SHA-256)
+
+- `MAGIC.EXE` · `e9b96da031097fee92d8f00213f7406d5d22003c63e486b7f6394eaa078c3ebb`
+- `WIZARDS.EXE` · `83e273105b49ebb758b041c965298e45d491513e448e84ede2c6152232ad4e3d`
+
+Run `go test -mod=readonly ./...` at the repository root. Where possible tests use synthetic inputs so they can run independently of commercial data.
+
+## City unrest and army upkeep
+
+Evidence from [Town, including the 1.31 exceptions](https://masterofmagic.fandom.com/wiki/Town#Unrest_Reduction), [City_Rebel_Count](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/CITYCALC.c#L3602-L3869), the local racial unrest table and [Player_Armies_Gold_Upkeep](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/CITYCALC.c#L308-L331).
+
+| Finding | HD behavior after correction |
+| --- | --- |
+| A single guard could erase a whole rebel when fractional effects were combined. | Truncate the population times the combined tax, race and Famine percentage first. Deduct one per complete pair of eligible units, capped at four. At 10,000 population and 1 gold tax with no modifiers, 0–3 guards leave 2, 2, 1, 1 rebels. |
+| Suppression used current race and one stack. Departure and dismissal could leave stale numbers. | Use the base unit type. Heroes, reanimated normal units and normal units with Chaos Channels count. Native fantastic creatures do not. Recount all stacks on the same plane and tile, refresh both ends of moves, refresh on recruitment, removal, planar travel, retreat and loading a save. |
+| Three Gnoll relationships disagreed with the 14 × 14 table. | Draconians, High Elves and High Men each have 10% unrest with Gnolls in either direction. |
+| Minimum food assignments could make revolt impossible. | Clamp rebels to population. Assign subsistence farmers from what remains. Extreme taxes can now cause starvation. Preserve extra farmers where possible. |
+| The religious bonus could spill a half into policing. Evil Presence ignored Death books. Some existing buildings were discounted by race. | Each religious tier counts once. Divine or Infernal Power adds half the subtotal rounded down, once. Death books protect against Evil Presence. The Oracle and Animists' Guild contribute separately. |
+| Hostile Great Wasting and Armageddon incorrectly stacked. | Preserve a documented 1.31 quirk. They replace building relief with one or two rebels respectively, with Armageddon taking priority. Local curses, Just Cause, Gaia's Blessing, policing and Stream of Life still apply. |
+| Fame appeared to give a fractional discount. | Verified the existing 1 gold per effective Fame, limited to total unit wages. Surplus Fame cannot pay building costs or generate gold. |
+
+[City tests](../../game/magic/city/unrest_test.go) cover 1,750 combinations of tax, population and garrison size plus spells and altered units. [Empire tests](../../game/magic/cityview/empire_test.go) exercise movement, dismissal, split stacks and the wage floor.

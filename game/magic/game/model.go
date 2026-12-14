@@ -1847,6 +1847,8 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
             }
         }
 
+        defer player.RefreshGarrison(oldX, oldY, stack.Plane())
+        defer player.RefreshGarrison(mapUse.WrapX(to.X), to.Y, stack.Plane())
         stack.Move(to.X - stack.X(), to.Y - stack.Y(), terrainCost, model.GetNormalizeCoordinateFunc())
 
         if model.GetHumanPlayer().IsVisible(oldX, oldY, stack.Plane()) {
@@ -1920,6 +1922,7 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
 
 // try to relocate a fleeing stack, kills units that are unable
 func (model *GameModel) doMoveFleeingDefender(player *playerlib.Player, stack *playerlib.UnitStack) {
+    defer player.UpdateUnrest()
     stackUnits := stack.Units()
 
     for _, i := range rand.Perm(len(stackUnits)) {

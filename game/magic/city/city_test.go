@@ -177,16 +177,13 @@ func TestBasicCity(test *testing.T){
         test.Errorf("Unrest should have been 4 but was %v", city.ComputeUnrest())
     }
 
-    if city.Rebels != 3 {
-        test.Errorf("Rebels should have been 3 but was %v", city.Rebels)
+    if city.Rebels != 4 || city.Farmers != 2 || city.Workers != 0 {
+        test.Fatalf("expected starvation with four rebels, got %d rebels, %d farmers, %d workers", city.Rebels, city.Farmers, city.Workers)
     }
-
-    if city.Workers != 0 {
-        test.Errorf("Workers should have been 0 but was %v", city.Workers)
-    }
-
-    if city.Farmers != 3 {
-        test.Errorf("Farmers should have been 3 but was %v", city.Farmers)
+    reign.TaxRate = fraction.Make(1, 1)
+    city.UpdateUnrest()
+    if city.Rebels != 1 || city.Farmers != 3 || city.Workers != 2 {
+        test.Fatal("farmers should return to subsistence as unrest falls")
     }
 }
 

@@ -1316,12 +1316,18 @@ func (player *Player) UpdateUnrest(){
 }
 
 func (player *Player) GetUnits(x int, y int, plane data.Plane) []units.StackUnit {
-    stack := player.FindStack(x, y, plane)
-    if stack != nil {
-        return stack.Units()
+    // An order can temporarily leave multiple stacks on the same tile.
+    var garrison []units.StackUnit
+    for _, stack := range player.FindAllStacks(x, y, plane) {
+        garrison = append(garrison, stack.Units()...)
     }
+    return garrison
+}
 
-    return nil
+func (player *Player) RefreshGarrison(x, y int, plane data.Plane) {
+    if city := player.FindCity(x, y, plane); city != nil {
+        city.UpdateUnrest()
+    }
 }
 
 func (player *Player) OwnsStack(stack *UnitStack) bool {
@@ -1601,6 +1607,7 @@ func (player *Player) MergeStacks(stack1 *UnitStack, stack2 *UnitStack) *UnitSta
 // stack exists at the given location.
 // a presumption is that the unit is already part of the player's Units list. The unit is not added to the Units list in this method
 func (player *Player) UpdateUnitLocation(unit units.StackUnit, x int, y int, plane data.Plane) {
+    defer player.RefreshGarrison(unit.GetX(), unit.GetY(), unit.GetPlane())
     oldStack := player.FindStackByUnit(unit)
     if oldStack != nil {
         oldStack.RemoveUnit(unit)
@@ -1622,6 +1629,7 @@ func (player *Player) UpdateUnitLocation(unit units.StackUnit, x int, y int, pla
     }
 
     newStack.AddUnit(unit)
+    player.RefreshGarrison(x, y, plane)
 }
 
 // similar to RemoveUnit but the reason is due to the unit being lost as a direct
@@ -1653,9 +1661,10 @@ func (player *Player) RemoveUnit(unit units.StackUnit) {
         }
     }
 
-    stack := player.FindStack(unit.GetX(), unit.GetY(), unit.GetPlane())
+    stack := player.FindStackByUnit(unit)
     if stack != nil {
         stack.RemoveUnit(unit)
+        player.RefreshGarrison(unit.GetX(), unit.GetY(), unit.GetPlane())
 
         if stack.IsEmpty() {
             player.Stacks = slices.DeleteFunc(player.Stacks, func (s *UnitStack) bool {
@@ -1712,6 +1721,7 @@ func (player *Player) AddUnit(unit units.StackUnit) units.StackUnit {
     }
 
     stack.AddUnit(unit)
+    player.RefreshGarrison(unit.GetX(), unit.GetY(), unit.GetPlane())
 
     return unit
 }
@@ -1725,23 +1735,11 @@ func (player *Player) HasInfernalPower() bool {
 }
 
 func (player *Player) HasLifeBooks() bool {
-    for _, book := range player.Wizard.Books {
-        if book.Magic == data.LifeMagic {
-            return true
-        }
-    }
-
-    return false
+    return player.Wizard.MagicLevel(data.LifeMagic) > 0
 }
 
 func (player *Player) HasDeathBooks() bool {
-    for _, book := range player.Wizard.Books {
-        if book.Magic == data.DeathMagic {
-            return true
-        }
-    }
-
-    return false
+    return player.Wizard.MagicLevel(data.DeathMagic) > 0
 }
 
 func (player *Player) TotalBooks() int {
