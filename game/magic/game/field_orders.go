@@ -15,7 +15,7 @@ var _ ai.CampaignWorld = (*GameModel)(nil)
 
 // Check the whole order before splitting. Other decisions in this month
 // may have consumed a unit, joined a tower garrison or detached a crew.
-func (g *Game) fieldParty(p *player.Player, s *player.UnitStack, members []units.StackUnit) *player.UnitStack {
+func (g *Game) fieldParty(p *player.Player, s *player.UnitStack, members []units.StackUnit, landing bool) *player.UnitStack {
 	if s == nil || s.IsEmpty() || len(members) == 0 || len(members) > s.Size() {
 		return nil
 	}
@@ -31,7 +31,7 @@ func (g *Game) fieldParty(p *player.Player, s *player.UnitStack, members []units
 				rest = append(rest, u)
 			}
 		}
-		if len(player.MakeUnitStackFromUnits(rest).Stranded()) != 0 || len(player.MakeUnitStackFromUnits(members).Stranded()) != 0 {
+		if len(player.MakeUnitStackFromUnits(rest).Stranded()) != 0 || !landing && len(player.MakeUnitStackFromUnits(members).Stranded()) != 0 {
 			return nil
 		}
 	}
@@ -58,6 +58,30 @@ func (g *Game) applyFieldOrder(p *player.Player, o *ai.FieldOrder) {
 	case ai.March:
 		if len(o.Route) == 0 || m.WrapDistance(image.Pt(x, y), o.Route[0]) != 1 {
 			return
+		}
+	case ai.Disembark:
+		dest := o.Target
+		if len(o.Route) != 1 || o.Route[0] != dest || m.WrapDistance(image.Pt(x, y), dest) != 1 || !g.OnWaterTile(s) || len(o.Members) >= s.Size() || !slices.ContainsFunc(s.Units(), units.StackUnit.IsTransport) {
+			return
+		}
+		if dest.X < 0 || dest.X >= m.Width() || dest.Y < 0 || dest.Y >= m.Height() || m.IsWater(dest.X, dest.Y) || m.GetEncounter(dest.X, dest.Y) != nil {
+			return
+		}
+		if c, _ := g.Model.FindCity(dest.X, dest.Y, z); c != nil {
+			return
+		}
+		if len(p.GetUnits(dest.X, dest.Y, z))+len(o.Members) > data.MaxUnitsInStack {
+			return
+		}
+		for _, other := range g.Model.GetEnemies(p) {
+			if other.FindStack(dest.X, dest.Y, z) != nil {
+				return
+			}
+		}
+		for _, u := range o.Members {
+			if u == nil || u.IsTransport() || u.IsSailing() {
+				return
+			}
 		}
 	case ai.FoundTown:
 		if len(o.Members) != 1 || !o.Members[0].HasAbility(data.AbilityCreateOutpost) || !g.Model.IsSettlableLocation(x, y, z) {
@@ -89,12 +113,12 @@ func (g *Game) applyFieldOrder(p *player.Player, o *ai.FieldOrder) {
 	default:
 		return
 	}
-	party := g.fieldParty(p, s, o.Members)
+	party := g.fieldParty(p, s, o.Members, o.Action == ai.Disembark)
 	if party == nil {
 		return
 	}
 	switch o.Action {
-	case ai.March:
+	case ai.March, ai.Disembark:
 		party.CurrentPath = o.Route
 	case ai.FoundTown:
 		g.settleStack(p, party)

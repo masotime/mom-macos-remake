@@ -6,6 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
+
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
@@ -100,6 +103,7 @@ func TestRetailSaveConversion(t *testing.T) {
 			restored := game.MakeGameFromSerialized(cache, audio, options, &snapshot)
 			defer restored.Shutdown()
 			verifyImported(t, save, restored.Model)
+			verifyRivalOrders(t, restored.Model)
 		})
 	}
 }
@@ -188,4 +192,37 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 			}
 		}
 	}
+}
+
+// Use the reconstructed map, fog, armies and diplomatic contacts. This runs
+// after all import assertions because the next AI planning pass needs moves.
+func verifyRivalOrders(t *testing.T, m *game.GameModel) {
+	t.Helper()
+	start := time.Now()
+	total, ordered := 0, 0
+	for _, p := range m.Players {
+		if p.IsHuman() || p.IsNeutral() || p.Defeated || p.Banished {
+			continue
+		}
+		for _, s := range p.Stacks {
+			s.ResetMoves()
+			s.EnableMovers()
+		}
+		used := map[units.StackUnit]bool{}
+		for _, d := range ai.MakeEnemy2AI().Update(p, m) {
+			order, ok := d.(*ai.FieldOrder)
+			if !ok || len(order.Members) == 0 {
+				t.Fatalf("invalid order %T", d)
+			}
+			total++
+			for _, u := range order.Members {
+				if used[u] || p.FindStackByUnit(u) == nil || order.From.X != u.GetX() || order.From.Y != u.GetY() || order.From.Plane != u.GetPlane() {
+					t.Fatal("duplicate or stale order", order.From)
+				}
+				used[u] = true
+				ordered++
+			}
+		}
+	}
+	t.Logf("%d field orders, %d troops in %v", total, ordered, time.Since(start))
 }

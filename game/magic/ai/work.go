@@ -30,7 +30,7 @@ func (f *fieldPlan) specialists() {
 		}
 	}
 	for _, s := range f.p.Stacks {
-		if s.IsEmpty() {
+		if s.IsEmpty() || f.land.at(s.X(), s.Y(), s.Plane()) == nil {
 			continue
 		}
 		var workers, priests []units.StackUnit

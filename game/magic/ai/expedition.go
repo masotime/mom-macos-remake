@@ -49,7 +49,7 @@ func (f *fieldPlan) expeditions() {
 		}
 		var party []units.StackUnit
 		for _, u := range f.free(s) {
-			if !u.IsSailing() && !u.IsTransport() && militaryValue(u) > 0 {
+			if !u.IsSailing() && !u.IsTransport() && !u.HasAbility(data.AbilityMeld) && militaryValue(u) > 0 {
 				party = append(party, u)
 			}
 		}
@@ -86,10 +86,21 @@ func (f *fieldPlan) expeditions() {
 			e.contested = e.contested || t.town
 		}
 	}
-	for _, e := range list {
-		e.deploy()
+	navy := f.crossings()
+	for _, settler := range f.colonists {
+		n := navy[settler.s.Plane()]
+		if n != nil {
+			n.ferry(settler, n.colony(at(settler.s)))
+		}
 	}
-	f.patrolSea(targets)
+	for _, e := range list {
+		e.deploy(navy[e.z])
+	}
+	for _, n := range navy {
+		if n != nil {
+			n.sail(targets)
+		}
+	}
 }
 
 func (e *expedition) shortfalls() []*post {
@@ -196,7 +207,7 @@ func (e *expedition) rendezvous(drafts []force) (image.Point, bool) {
 	return best, found
 }
 
-func (e *expedition) deploy() {
+func (e *expedition) deploy(n *crossingPlan) {
 	var drafts []force
 	total := 0
 	home := e.p.FindFortressCity()
@@ -209,6 +220,9 @@ func (e *expedition) deploy() {
 			if len(a.party) >= 2 && e.attack(a.s, a.party, e.targets) {
 				continue
 			}
+		}
+		if n != nil && (!a.garrison || len(a.party) >= 2) && !e.contested && n.ferry(a, n.target) {
+			continue
 		}
 		drafts = append(drafts, a)
 		total += len(a.party)
@@ -302,35 +316,4 @@ func (e *expedition) scout(a force) bool {
 		}
 	}
 	return false
-}
-
-func (f *fieldPlan) patrolSea(targets []fieldTarget) {
-	for _, s := range f.p.Stacks {
-		if s.IsEmpty() {
-			continue
-		}
-		atSea := f.land.at(s.X(), s.Y(), s.Plane()) == nil
-		var fleet []units.StackUnit
-		for _, u := range f.free(s) {
-			if atSea || u.IsSailing() || u.IsTransport() {
-				fleet = append(fleet, u)
-			}
-		}
-		if len(fleet) == 0 {
-			continue
-		}
-		var options []fieldTarget
-		for _, t := range targets {
-			if t.land == nil {
-				options = append(options, t)
-			}
-		}
-		if atSea && f.attack(s, fleet, options) {
-			continue
-		}
-		path := f.ai.findNavalExplorePath(f.p, f.w, player.MakeUnitStackFromUnits(fleet))
-		if len(path) > 0 {
-			f.order(s, fleet, March, path[len(path)-1], path, "Explore sea")
-		}
-	}
 }

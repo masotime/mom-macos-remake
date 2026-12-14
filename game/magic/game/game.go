@@ -3944,7 +3944,7 @@ func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player
                     if move.Stack == nil || move.Stack.IsEmpty() || len(move.Path) == 0 { continue }
                     party := move.Units
                     if len(party) == 0 { party = move.Stack.Units() }
-                    if group := game.fieldParty(player, move.Stack, party); group != nil {
+                    if group := game.fieldParty(player, move.Stack, party, false); group != nil {
                         group.CurrentPath = move.Path
                     }
                 case *playerlib.AICreateUnitDecision:

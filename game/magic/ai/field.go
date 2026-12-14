@@ -25,6 +25,7 @@ const (
 	Cleanse
 	LayRoad
 	EnterTower
+	Disembark
 )
 
 type FieldOrder struct {
@@ -36,15 +37,16 @@ type FieldOrder struct {
 }
 
 type fieldPlan struct {
-	ai       *Enemy2AI
-	p        *player.Player
-	w        CampaignWorld
-	roll     func(int) int
-	land     continents
-	assigned map[units.StackUnit]bool
-	orders   []player.AIDecision
-	blocked  map[data.PlanePoint]bool
-	claimed  map[data.PlanePoint]bool
+	ai        *Enemy2AI
+	p         *player.Player
+	w         CampaignWorld
+	roll      func(int) int
+	land      continents
+	assigned  map[units.StackUnit]bool
+	orders    []player.AIDecision
+	blocked   map[data.PlanePoint]bool
+	claimed   map[data.PlanePoint]bool
+	colonists []force
 }
 
 // CampaignWorld adds the properties the strategic map needs. Isolated

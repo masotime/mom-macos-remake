@@ -1,0 +1,168 @@
+package game
+
+import (
+	"encoding/json"
+	"image"
+	"slices"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+// This crossing never enters a battle. Drive the actual terrain, movement,
+// fog and merge code, without drawing an onscreen movement animation.
+type quietFleet struct{ MovementHandler }
+
+func (quietFleet) DiscoverWizards()                               {}
+func (quietFleet) ShowMovement(int, int, *player.UnitStack, bool) {}
+
+func twoIslands() (*Game, *player.Player, *player.Player) {
+	g, h, p, _ := turnWorld()
+	for x, col := range g.Model.ArcanusMap.Map.Terrain {
+		if x >= 2 && x <= 4 || x >= 8 && x <= 11 {
+			clear(col)
+		}
+	}
+	p.DeclareWar(h)
+	p.AIBehavior = ai.MakeEnemy2AI()
+	p.LiftFogAll(data.PlaneArcanus)
+	return g, h, p
+}
+
+func voyage(t *testing.T, g *Game, p *player.Player) []player.AIDecision {
+	t.Helper()
+	for _, s := range p.Stacks {
+		s.ResetMoves()
+		s.EnableMovers()
+		s.CurrentPath = nil
+	}
+	orders := p.AIBehavior.Update(p, g.Model)
+	for _, d := range orders {
+		g.applyFieldOrder(p, d.(*ai.FieldOrder))
+	}
+	for _, s := range slices.Clone(p.Stacks) {
+		for len(s.CurrentPath) > 0 && !s.AnyOutOfMoves() {
+			s.CurrentPath = g.Model.doAiMoveUnit(quietFleet{}, p, s)
+		}
+	}
+	p.AIBehavior.PostUpdate(p, g.Model)
+	for _, s := range p.Stacks {
+		if s.Size() > 9 || g.OnWaterTile(s) && len(s.Stranded()) > 0 {
+			t.Fatal("invalid landing", s.X(), s.Y())
+		}
+	}
+	return orders
+}
+
+func TestFerryCrossing(t *testing.T) {
+	g, h, p := twoIslands()
+	z := data.PlaneArcanus
+	ship := armyMember(p, units.Trireme, 2)
+	a := armyMember(p, units.OrcSwordsmen, 1)
+	armyMember(p, units.OrcSwordsmen, 1)
+	b := armyMember(p, units.OrcSpearmen, 1)
+	orders := voyage(t, g, p)
+	if o := orderFor(t, orders, a); o == nil || o.Target != image.Pt(2, 4) || len(o.Members) != 2 || orderFor(t, orders, ship) != nil || orderFor(t, orders, b) != nil {
+		t.Fatal("boarding", o)
+	}
+	if p.FindStackByUnit(ship).Size() != 3 || p.WarCoast[z] == nil {
+		t.Fatal("unloaded or no target")
+	}
+	// Exercise JSON persistence with the boat already loaded.
+	raw, err := json.Marshal(player.SerializePlayer(p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved player.SerializedPlayer
+	if err = json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	restored, restoreCities, link := player.ReconstructPlayer(&saved, g.Model, g.Model.allSpells, g.Model.BuildingInfo, g.Model)
+	g.Model.Players[1] = restored
+	restoreCities(g.Model.ArcanusMap, g.Model.MyrrorMap)
+	link(g.Model.Players)
+	if restored.WarCoast[z] == nil || *restored.WarCoast[z] != *p.WarCoast[z] {
+		t.Fatal("lost war destination")
+	}
+	p = restored
+	p.AIBehavior = ai.MakeEnemy2AI()
+	loaded := p.FindStack(2, 4, z)
+	if loaded == nil || loaded.Size() != 3 {
+		t.Fatal("lost boat")
+	}
+	for _, u := range loaded.Units() {
+		if u.IsTransport() {
+			ship = u
+		} else {
+			a = u
+		}
+	}
+	voyage(t, g, p)
+	if ship.GetX() != 4 || p.FindStackByUnit(ship).Size() != 3 {
+		t.Fatal("crossing", ship.GetX(), ship.GetY())
+	}
+	dst := p.WarCoast[z]
+	// An enemy shows up at the selected beach. Never unload on top of it.
+	armyMember(h, units.OrcSpearmen, 5)
+	orders = voyage(t, g, p)
+	o := orderFor(t, orders, a)
+	if o == nil || o.Action != ai.Disembark || o.Target.X != 5 || o.Target.Y == 4 || ship.GetX() != 4 || a.GetX() != 5 || p.UnitCount() != 4 || p.WarCoast[z] == nil || *dst != *p.WarCoast[z] {
+		t.Fatal("landing", o, a.GetX(), a.GetY())
+	}
+}
+
+func TestInvalidDisembarkation(t *testing.T) {
+	g, h, p := twoIslands()
+	z := data.PlaneArcanus
+	ship := armyMember(p, units.Trireme, 4)
+	a := armyMember(p, units.OrcSwordsmen, 4)
+	armyMember(h, units.OrcSpearmen, 5)
+	for _, pt := range []image.Point{image.Pt(4, 5), image.Pt(5, 4), image.Pt(6, 2)} {
+		g.applyFieldOrder(p, &ai.FieldOrder{Action: ai.Disembark, From: data.PlanePoint{X: 4, Y: 4, Plane: z}, Members: []units.StackUnit{a}, Target: pt, Route: []image.Point{pt}})
+		if p.FindStackByUnit(ship).Size() != 2 || len(p.FindStackByUnit(a).CurrentPath) > 0 {
+			t.Fatal("split on a stale order", pt)
+		}
+	}
+}
+
+func TestWaterTravelWithoutBoat(t *testing.T) {
+	for _, kind := range []units.Unit{units.LizardSpearmen, units.DraconianSwordsmen} {
+		g, _, p := twoIslands()
+		a := armyMember(p, kind, 1)
+		for round := 0; round < 6 && a.GetX() < 5; round++ {
+			if o := orderFor(t, voyage(t, g, p), a); o == nil || o.Action != ai.March {
+				t.Fatalf("%v stopped at (%d,%d) with %+v", kind.Name, a.GetX(), a.GetY(), o)
+			}
+		}
+		if a.GetX() != 5 {
+			t.Fatal("stranded at", a.GetX(), a.GetY())
+		}
+	}
+}
+
+func TestSettlerPickup(t *testing.T) {
+	g, h, p := twoIslands()
+	h.RemoveCity(h.GetCities()[0])
+	for x, col := range g.Model.ArcanusMap.Map.Terrain {
+		if x > 1 && x < 12 {
+			continue
+		}
+		for y := range col {
+			if y < 2 || y > 6 {
+				col[y] = 0
+			}
+		}
+	}
+	armyMember(p, units.OrcSpearmen, 0)
+	b := armyMember(p, units.OrcSettlers, 1)
+	ship := armyMember(p, units.Trireme, 4)
+	for i := 0; i < 6 && b.GetX() != 5; i++ {
+		voyage(t, g, p)
+	}
+	if b.GetX() != 5 || ship.GetX() != 4 || !g.Model.IsSettlableLocation(b.GetX(), b.GetY(), b.GetPlane()) {
+		t.Fatal("missed settlement", b.GetX(), ship.GetX())
+	}
+}

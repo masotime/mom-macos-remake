@@ -31,7 +31,13 @@ func (f *fieldPlan) settle(s *player.UnitStack, u units.StackUnit) {
 	z, here := s.Plane(), at(s)
 	m, fog := f.w.GetMap(z), f.p.GetFog(z)
 	party := []units.StackUnit{u}
-	defer func() { f.assigned[u] = true }()
+	defer func() {
+		// An unassigned settler may still need a ship. Do not reserve it
+		// against its own voyage or try to found a town on the ocean.
+		if !f.assigned[u] && f.land.army(u) != nil {
+			f.colonists = append(f.colonists, force{s: s, party: party})
+		}
+	}()
 	if !m.GetTile(here.X, here.Y).Tile.IsLand() {
 		return
 	}
@@ -40,6 +46,7 @@ func (f *fieldPlan) settle(s *player.UnitStack, u units.StackUnit) {
 	land := f.land.army(u)
 	for _, c := range f.p.Cities {
 		if c.Plane == z && land != nil && f.land.at(c.X, c.Y, z) == land && f.p.FindStack(c.X, c.Y, z) == nil {
+			f.assigned[u] = true
 			return
 		}
 	}

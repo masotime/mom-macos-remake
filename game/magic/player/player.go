@@ -381,6 +381,8 @@ type Player struct {
     Objective Objective
     AIMagic AIMagicPlan
     HostilityReview int
+    // Remember an explored landing on the chosen war continent per plane.
+    WarCoast [2]*image.Point
 
     // possible heros that can be employed. some heroes might be dead
     HeroPool map[herolib.HeroType]*herolib.Hero
