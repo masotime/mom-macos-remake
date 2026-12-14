@@ -136,31 +136,6 @@ type TileTop struct {
     Alignment TileAlignment
 }
 
-// cost to move one tile in one of the 8 directions
-func pathCost(from image.Point, to image.Point) fraction.Fraction {
-    xDiff := int(math.Abs(float64(from.X - to.X)))
-    yDiff := int(math.Abs(float64(from.Y - to.Y)))
-
-    if xDiff == 0 && yDiff == 1 {
-        return fraction.FromInt(1)
-    }
-
-    if xDiff == 1 && yDiff == 0 {
-        return fraction.FromInt(1)
-    }
-
-    if xDiff == 1 && yDiff == 1 {
-        return fraction.Make(3, 2)
-    }
-
-    if xDiff == 0 && yDiff == 0 {
-        return fraction.FromInt(0)
-    }
-
-    // shouldn't ever really get here
-    return fraction.Make(xDiff + yDiff, 1)
-}
-
 type FireSide int
 const (
     FireSideSouth FireSide = iota
@@ -195,7 +170,7 @@ type Tile struct {
     Index int
     // tree/rock on top, or -1 if nothing
     ExtraObject TileTop
-    Mud bool
+    Mud, Rough, Road, Island bool
     // whether to show fire on this tile
     Fire *set.Set[FireSide]
     // the counter when the fire was last activated
@@ -632,6 +607,7 @@ type ArmyUnit struct {
 
     // ugly to need this, but this caches paths computed for the unit
     Paths map[image.Point]pathfinding.Path
+    pathMode battleTravel
 }
 
 func (unit *ArmyUnit) GetX() int {
@@ -1062,36 +1038,6 @@ func (unit *ArmyUnit) GetPower() int {
 // true if this unit can move through a tile with a wall tile
 func (unit *ArmyUnit) CanTraverseWall() bool {
     return unit.IsFlying() || unit.HasAbility(data.AbilityMerging) || unit.HasAbility(data.AbilityTeleporting)
-}
-
-func (unit *ArmyUnit) CanFollowPath(path pathfinding.Path, infiniteMovement bool) bool {
-    if unit.IsIslandBound() {
-        return false
-    }
-    movesLeft := unit.MovesLeft
-
-    /*
-    var start image.Point
-    var end image.Point
-    if len(path) > 0 {
-        start = path[0]
-        end = path[len(path) - 1]
-    }
-
-    log.Printf("Can move from %v,%v to %v,%v path %v", start.X, start.Y, end.X, end.Y, path)
-    */
-
-    for i := 1; i < len(path); i++ {
-        if !infiniteMovement {
-            if movesLeft.GreaterThan(fraction.FromInt(0)) {
-                movesLeft = movesLeft.Subtract(pathCost(path[i-1], path[i]))
-            } else {
-                return false
-            }
-        }
-    }
-
-    return true
 }
 
 func (unit *ArmyUnit) GetCurses() []data.UnitEnchantment{
@@ -1886,7 +1832,7 @@ func (model *CombatModel) IsLegalLocation(x int, y int) bool {
         return false
     }
 
-    if model.Zone.City != nil {
+    if model.Zone.City != nil || model.Zone.Encounter != ZoneNone {
         if x == TownCenterX && y == TownCenterY {
             return false
         }
@@ -1963,6 +1909,7 @@ func (model *CombatModel) GetTile(x int, y int) *Tile {
 func (model *CombatModel) setTileUnit(x int, y int, unit *ArmyUnit) {
     if tile := model.GetTile(x, y); tile != nil {
         tile.Unit = unit
+        model.clearPaths()
     }
 }
 
@@ -2093,7 +2040,9 @@ func (model *CombatModel) IsTeamAlive(team Team) bool {
     return false
 }
 
-func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, canTraverseWall bool, isFlying bool) (pathfinding.Path, bool) {
+func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, unit *ArmyUnit) (pathfinding.Path, bool) {
+    canTraverseWall, isFlying := unit.CanTraverseWall(), unit.IsFlying()
+    v := unit.travel()
 
     vortexTiles := make(map[image.Point]bool)
     for _, vortex := range model.MagicVortexes {
@@ -2105,38 +2054,12 @@ func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, canTravers
         return model.GetUnit(x, y) == nil && !isVortex
     }
 
-    // FIXME: take into account mud, hills, other types of terrain obstacles
-    tileCost := func (x1 int, y1 int, x2 int, y2 int) float64 {
-
-        if x2 < 0 || y2 < 0 || y2 >= len(model.Tiles) || x2 >= len(model.Tiles[y2]) {
+    tileCost := func(x1, y1, x2, y2 int) float64 {
+        cost := v.terrain(model.GetTile(x2, y2))
+        if cost == 0 {
             return pathfinding.Infinity
         }
-
-        if !tileEmpty(x2, y2) {
-            return pathfinding.Infinity
-        }
-
-        xDiff := int(math.Abs(float64(x1 - x2)))
-        yDiff := int(math.Abs(float64(y1 - y2)))
-
-        if xDiff == 0 && yDiff == 1 {
-            return 1
-        }
-
-        if xDiff == 1 && yDiff == 0 {
-            return 1
-        }
-
-        if xDiff == 1 && yDiff == 1 {
-            return 1.5
-        }
-
-        if xDiff == 0 && yDiff == 0 {
-            return 0
-        }
-
-        // shouldn't ever really get here
-        return float64(xDiff + yDiff)
+        return float64(cost + diagonalFee(image.Pt(x1,y1), image.Pt(x2,y2))) / 2
     }
 
     neighbors := func(cx int, cy int) []image.Point {
@@ -2153,10 +2076,10 @@ func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, canTravers
 
                 if x >= 0 && y >= 0 && y < len(model.Tiles) && x < len(model.Tiles[y]) {
 
-                    canMove := tileEmpty(x, y)
+                    canMove := tileEmpty(x, y) && v.terrain(&model.Tiles[y][x]) > 0
 
                     // towers are impassable to all units
-                    if canMove && model.ContainsWallTower(x, y) {
+                    if canMove && (model.ContainsWallTower(x, y) || model.structureAt(x, y)) {
                         canMove = false
                     }
 
@@ -2191,40 +2114,22 @@ func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, canTravers
  */
 func (model *CombatModel) FindPath(unit *ArmyUnit, x int, y int, infiniteMovement bool) (pathfinding.Path, bool) {
     end := image.Pt(x, y)
-    path, ok := unit.Paths[end]
-    if ok {
-        canMove := unit.CanFollowPath(path, infiniteMovement)
-        if !canMove {
-            return nil, false
-        }
-
-        return path, len(path) > 0
+    if mode := unit.travel(); mode != unit.pathMode {
+        clear(unit.Paths)
+        unit.pathMode = mode
     }
-
-    path, ok = model.computePath(unit.X, unit.Y, x, y, unit.CanTraverseWall(), unit.IsFlying())
-    if !ok {
-        unit.Paths[end] = nil
-        // log.Printf("No such path from %v,%v -> %v,%v", unit.X, unit.Y, x, y)
-        return nil, false
+    if unit.Paths == nil {
+        unit.Paths = make(map[image.Point]pathfinding.Path)
     }
-
-    canMove := unit.CanFollowPath(path, infiniteMovement)
-
-    unit.Paths[end] = path
-
-    /*
-    if canMove {
+    path, found := unit.Paths[end]
+    if !found {
+        path, _ = model.computePath(unit.X, unit.Y, x, y, unit)
         unit.Paths[end] = path
-    } else {
-        unit.Paths[end] = nil
     }
-    */
-
-    if !canMove {
+    if !unit.CanFollowPath(path, infiniteMovement) {
         return nil, false
     }
-
-    return path, canMove
+    return path, true
 }
 
 func (model *CombatModel) GetUnit(x int, y int) *ArmyUnit {
@@ -2251,7 +2156,7 @@ func (model *CombatModel) CanMoveTo(unit *ArmyUnit, x int, y int, infiniteMoveme
     }
 
     if unit.CanTeleport() {
-        return distance(float64(unit.X), float64(unit.Y), float64(x), float64(y)) <= 10
+        return (infiniteMovement || unit.MovesLeft.GreaterThan(fraction.Zero())) && model.canTeleportTo(unit, x, y)
     }
 
     _, ok := model.FindPath(unit, x, y, infiniteMovement)
@@ -2412,16 +2317,18 @@ func (model *CombatModel) NextUnitId() uint64 {
 
 /* makes a 5x5 square of tiles have mud on them
  */
-func (model *CombatModel) CreateEarthToMud(centerX int, centerY int){
-    // log.Printf("Create earth to mud at %v, %v", centerX, centerY)
-
+func (model *CombatModel) CreateEarthToMud(centerX int, centerY int) {
+    if model.Landscape == CombatLandscapeWater {
+        return
+    }
     for x := centerX - 2; x <= centerX + 2; x++ {
         for y := centerY - 2; y <= centerY + 2; y++ {
-            if x >= 0 && x < len(model.Tiles[0]) && y >= 0 && y < len(model.Tiles) {
-                model.Tiles[y][x].Mud = true
+            if tile := model.GetTile(x, y); tile != nil && !tile.Rough {
+                tile.Mud = true
             }
         }
     }
+    model.clearPaths()
 }
 
 type MapSide int
@@ -6171,6 +6078,7 @@ func (model *CombatModel) DestroyWall(x int, y int) bool {
     tile := model.GetTile(x, y)
     if tile != nil && tile.Wall != nil && !tile.WallDestroyed {
         tile.WallDestroyed = true
+        model.clearPaths()
         return true
     } else {
         return false
@@ -6208,13 +6116,14 @@ func (model *CombatModel) MoveUnit(mover *ArmyUnit, targetX int, targetY int) bo
         return false
     }
 
-    // tile where the unit came from is now empty
-    model.setTileUnit(mover.X, mover.Y, nil)
-
-    mover.MovesLeft = mover.MovesLeft.Subtract(pathCost(image.Pt(mover.X, mover.Y), image.Pt(targetX, targetY)))
-    if mover.MovesLeft.LessThan(fraction.FromInt(0)) {
-        mover.MovesLeft = fraction.FromInt(0)
+    to := image.Pt(targetX, targetY)
+    from := image.Pt(mover.X, mover.Y)
+    remaining, ok := mover.travel().step(mover.MovesLeft, from, to)
+    if !ok || !model.TileIsEmpty(targetX, targetY) {
+        return false
     }
+    model.setTileUnit(mover.X, mover.Y, nil)
+    mover.MovesLeft = remaining
 
     // unit moves from outside the wall of fire to inside
     if !mover.IsFlying() && !mover.CanTeleport() && model.InsideWallOfFire(targetX, targetY) && !model.InsideWallOfFire(mover.X, mover.Y) {
@@ -6342,14 +6251,13 @@ func (model *CombatModel) CreateRangeAttackWallEffect(a *ArmyUnit, x int, y int)
 }
 
 func (model *CombatModel) Teleport(mover *ArmyUnit, x int, y int) {
-    if !model.IsInsideMap(x, y) {
+    if !mover.CanTeleport() || !model.CanMoveTo(mover, x, y, false) {
         return
     }
     model.setTileUnit(mover.X, mover.Y, nil)
-    mover.X = x
-    mover.Y = y
-    mover.MovesLeft = mover.MovesLeft.Subtract(fraction.FromInt(1))
-    model.setTileUnit(mover.X, mover.Y, mover)
+    mover.X, mover.Y = x, y
+    mover.MovesLeft = mover.MovesLeft.Subtract(fraction.FromInt(1)).Max(fraction.Zero())
+    model.setTileUnit(x, y, mover)
 }
 
 type RangeAttackActions interface {

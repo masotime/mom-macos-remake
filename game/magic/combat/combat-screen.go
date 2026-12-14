@@ -4002,8 +4002,8 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
 
                 moves := combat.Model.SelectedUnit.MovesLeft
 
-                lastX := combat.Model.SelectedUnit.X
-                lastY := combat.Model.SelectedUnit.Y
+                travel := combat.Model.SelectedUnit.travel()
+                last := image.Pt(combat.Model.SelectedUnit.X, combat.Model.SelectedUnit.Y)
 
                 movementImage, _ := combat.ImageCache.GetImage("compix.lbx", 72, 0)
                 showBad := false
@@ -4023,7 +4023,8 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
                     options.GeoM.Scale(combat.CameraScale, combat.CameraScale)
                     options.GeoM.Translate(tx, ty)
 
-                    if !showBad && moves.LessThanEqual(fraction.FromInt(0)) {
+                    remaining, allowed := travel.step(moves, last, path[i])
+                    if !showBad && !allowed {
                         showBad = true
                         options.ColorScale.Scale(0.1, 0.1, 0.1, 1)
                     }
@@ -4034,7 +4035,7 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
                         scale.DrawScaled(screen, movementImage, &options)
                     }
 
-                    moves = moves.Subtract(pathCost(image.Pt(lastX, lastY), image.Pt(tileX, tileY)))
+                    moves, last = remaining, path[i]
                 }
             }
         }

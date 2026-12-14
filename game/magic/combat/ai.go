@@ -111,35 +111,8 @@ func doAIMovementTeleport(model *CombatModel, aiActions AIUnitActionsInterface, 
 
     hasMerge := aiUnit.HasAbility(data.AbilityMerging)
 
-    validSquare := func (x int, y int) bool {
-        if model.IsInsideMap(x, y) {
-            distance := abs(x - aiUnit.X) + abs(y - aiUnit.Y)
-            if distance > teleportDistance {
-                return false
-            }
-
-            if model.ContainsMagicVortex(x, y) {
-                return false
-            }
-
-            if model.ContainsWallTower(x, y) {
-                return false
-            }
-
-            // don't teleport into or out of clouds
-            if !aiUnit.IsFlying() && model.IsCloudTile(x, y) != model.IsCloudTile(aiUnit.X, aiUnit.Y) {
-                return false
-            }
-
-            if model.GetUnit(x, y) != nil {
-                return false
-            }
-
-            // log.Printf("considering teleporting to %d,%d (distance %d)", x, y, distance)
-            return true
-        }
-
-        return false
+    validSquare := func(x int, y int) bool {
+        return model.CanMoveTo(aiUnit, x, y, false)
     }
 
     for _, index := range rand.Perm(len(filterCanAttack)) {
@@ -219,7 +192,7 @@ func doAIMovementPathfinding(model *CombatModel, aiActions AIUnitActionsInterfac
             old := tile.Unit
             tile.Unit = nil
             var ok bool
-            path, ok = model.computePath(aiUnit.X, aiUnit.Y, unit.X, unit.Y, aiUnit.CanTraverseWall(), aiUnit.IsFlying())
+            path, ok = model.computePath(aiUnit.X, aiUnit.Y, unit.X, unit.Y, aiUnit)
             tile.Unit = old
             if ok {
                 paths[unit] = path
@@ -307,7 +280,7 @@ func doAIMovementPathfinding(model *CombatModel, aiActions AIUnitActionsInterfac
         // if inside a city wall, then move towards the gate
         gateX, gateY := model.GetCityGateCoordinates()
         if gateX != -1 && gateY != -1 {
-            path, ok := model.computePath(aiUnit.X, aiUnit.Y, gateX, gateY, aiUnit.CanTraverseWall(), aiUnit.IsFlying())
+            path, ok := model.computePath(aiUnit.X, aiUnit.Y, gateX, gateY, aiUnit)
             if ok && len(path) > 1 && aiUnit.CanFollowPath(path, false) {
                 model.RemoteMove(aiUnit, path[1:])
                 aiActions.MoveUnit(aiUnit, path[1:])
