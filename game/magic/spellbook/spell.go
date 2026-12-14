@@ -1801,7 +1801,7 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
                         castIndex(screen, schools, filterMagic, hoverRealm, a)
                     }
                 }
-                drawCastFooter(screen, len(useSpells.Spells), len(casting.Spells), schools, filterMagic, hoverRealm, a)
+                drawCastFooter(screen, caster, len(useSpells.Spells), len(casting.Spells), schools, filterMagic, hoverRealm, a)
                 if flipping {
                     pageLight(screen, box, ui.Counter, bookFlipIndex, bookFlipSpeed*uint64(len(bookFlip)-1), bookFlipReverse, a)
                 }

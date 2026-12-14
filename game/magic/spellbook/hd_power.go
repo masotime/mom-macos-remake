@@ -75,11 +75,22 @@ func powerPicker(s Spell, world bool, maximum int, caster SpellCaster, charges i
 			skin.Fill(dst, image.Rect(fill.Max.X-1, bar.Min.Y-2, fill.Max.X+1, bar.Max.Y+2), skin.Gold, a)
 			cost := caster.ComputeEffectiveSpellCost(chargedSpell(s, world, power), world)
 			quote := fmt.Sprintf("Casting cost    %d MP", cost)
-			if book, ok := caster.(BattleBook); ok && !world {
-				quote = fmt.Sprintf("%d skill   ·   %d MP", cost, CombatMana(cost, book.Range))
-			}
 			if !world && charges > 0 {
 				quote = fmt.Sprintf("1 charge   ·   %d available", charges)
+			} else if book, ok := caster.(BattleBook); ok && !world {
+				mana := CombatMana(cost, book.Range)
+				quote = fmt.Sprintf("%d skill   ·   %d MP", cost, mana)
+				if book.UpkeepReserve > 0 {
+					label := fmt.Sprintf("Keep %d MP for upkeep", book.UpkeepReserve)
+					ink := skin.Gold
+					if gap := book.upkeepShortfall(cost); gap > 0 {
+						label = fmt.Sprintf("Upkeep short %d MP", gap)
+						ink = color.NRGBA{255, 151, 119, 255}
+					}
+					skin.Center(dst, quote, image.Rect(80, 111, 240, 121), 8, skin.Cream, a)
+					skin.Center(dst, fmt.Sprintf("%d MP left   ·   %s", book.Reserve-mana, label), image.Rect(80, 121, 240, 131), 7.3, ink, a)
+					return
+				}
 			}
 			skin.Center(dst, quote, image.Rect(80, 112, 240, 130), 9, skin.Cream, a)
 		}}

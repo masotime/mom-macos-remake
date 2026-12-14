@@ -365,7 +365,7 @@ func drawCastPage(dst *ebiten.Image, p Page, side int, hover, current Spell, spe
 		} else if i > 0 {
 			skin.Line(dst, x+3, y-1, 116, a*.63)
 		}
-		ink := skin.Ink
+		ink, detailInk := skin.Ink, secondaryInk
 		detail := sp.Magic.String()
 		price := manaQuote(sp, cost)
 		if overland {
@@ -378,12 +378,17 @@ func drawCastPage(dst *ebiten.Image, p Page, side int, hover, current Spell, spe
 			detail += fmt.Sprintf("  ·  %d available", n)
 			price = "1 charge"
 		} else {
+			available := canCast(sp)
 			if book, ok := caster.(BattleBook); ok {
 				var skill string
 				price, skill = book.quote(sp, cost)
 				detail += "  ·  " + skill
+				if gap := book.upkeepShortfall(cost); available && gap > 0 {
+					detail = fmt.Sprintf("%s  ·  Upkeep short %d MP", skill, gap)
+					detailInk = burgundy
+				}
 			}
-			if !canCast(sp) {
+			if !available {
 				detail += "  ·  Unavailable"
 				ink = secondaryInk
 			}
@@ -397,7 +402,7 @@ func drawCastPage(dst *ebiten.Image, p Page, side int, hover, current Spell, spe
 			detail = "Cost depends on selected powers"
 			price = "Variable"
 		}
-		skin.Text(dst, detail, image.Rect(x+18, y+10, x+114, y+19), 6.1, secondaryInk, a)
+		skin.Text(dst, detail, image.Rect(x+18, y+10, x+114, y+19), 6.1, detailInk, a)
 		skin.Center(dst, price, image.Rect(x+93, y, x+121, y+11), 7, burgundy, a)
 	}
 }
@@ -462,7 +467,7 @@ func castIndex(dst *ebiten.Image, counts map[data.MagicType]int, filters *set.Se
 	}
 }
 
-func drawCastFooter(dst *ebiten.Image, n, total int, counts map[data.MagicType]int, filters *set.Set[data.MagicType], hover data.MagicType, a float32) {
+func drawCastFooter(dst *ebiten.Image, caster SpellCaster, n, total int, counts map[data.MagicType]int, filters *set.Set[data.MagicType], hover data.MagicType, a float32) {
 	status := fmt.Sprintf("%d spells", total)
 	if total == 1 {
 		status = "1 spell"
@@ -486,8 +491,15 @@ func drawCastFooter(dst *ebiten.Image, n, total int, counts map[data.MagicType]i
 		status = fmt.Sprintf("%s %s (%d)", toggle, hover, counts[hover])
 	}
 	skin.Center(dst, status, image.Rect(35, 155, 133, 166), 7.2, burgundy, a)
-	if filters.Size() == 0 && len(counts) > 1 {
-		skin.Center(dst, "Filter by realm above", image.Rect(180, 155, 267, 166), 7, secondaryInk, a)
+	right := image.Rect(180, 155, 267, 166)
+	if book, ok := caster.(BattleBook); ok && book.UpkeepReserve > 0 {
+		label := fmt.Sprintf("Keep %d MP for upkeep", book.UpkeepReserve)
+		if gap := book.upkeepShortfall(0); gap > 0 {
+			label = fmt.Sprintf("Upkeep short %d MP", gap)
+		}
+		skin.Center(dst, label, right, 7, burgundy, a)
+	} else if filters.Size() == 0 && len(counts) > 1 {
+		skin.Center(dst, "Filter by realm above", right, 7, secondaryInk, a)
 	}
 }
 

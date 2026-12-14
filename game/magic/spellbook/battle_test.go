@@ -73,3 +73,21 @@ func TestWizardPowerSlider(t *testing.T) {
 		t.Fatal("empty reserve")
 	}
 }
+
+func TestUpkeepRiskIsOnlyAnEstimate(t *testing.T) {
+	w := bookWizard{testWizard: &testWizard{}}
+	book := BattleBook{Wizard: w, SpellCaster: w, Skill: 30, Reserve: 19, Range: fraction.Make(3, 2), UpkeepReserve: 12}
+	s := Spell{SpellType: 1, Magic: data.NatureMagic, CastCost: 6}
+	// Five skill uses seven mana at this range. Six uses nine.
+	if book.upkeepShortfall(5) != 0 || book.upkeepShortfall(6) != 2 || !book.CanAfford(s) || book.AvailableSkill() != 12 {
+		t.Fatalf("range or payment changed: %+v", book)
+	}
+	book.Reserve = 10
+	if book.upkeepShortfall(0) != 2 || book.upkeepShortfall(6) != 11 || !book.CanAfford(s) {
+		t.Fatal("second cast ignored existing shortfall or blocked spending")
+	}
+	book.UpkeepReserve = 0
+	if book.upkeepShortfall(6) != 0 {
+		t.Fatal("warning without upkeep")
+	}
+}

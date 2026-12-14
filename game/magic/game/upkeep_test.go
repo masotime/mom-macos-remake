@@ -183,3 +183,36 @@ func TestManaWarningsAndPermanents(t *testing.T) {
 		t.Fatal(notices, rolls)
 	}
 }
+
+func TestCombatUpkeepForecast(t *testing.T) {
+	g, p, rival := supplyFixture()
+	p.PowerDistribution = player.PowerDistribution{Mana: 1}
+	recruit(p, units.Gorgon, 1)
+	p.GlobalEnchantments.Insert(data.EnchantmentAwareness)
+	// Include income and both categories of expenditure. A spell
+	// leaving exactly the indicated reserve should prevent losses.
+	p.Wizard.Books = []data.WizardBook{{Magic: data.NatureMagic, Count: 7}}
+	suppliedTown(g, p, 2, 3, 2).AddBuilding(building.BuildingFortress)
+	power := g.Model.ComputePower(p)
+	reserve := g.Model.combatUpkeepReserve(p)
+	if reserve <= 0 || power <= 0 || reserve != manaBill(p, g.Model)-power || g.Model.combatUpkeepReserve(rival) != 0 {
+		t.Fatalf("forecast %d with %d power against %d upkeep", reserve, power, manaBill(p, g.Model))
+	}
+	p.Mana = reserve - 1
+	if _, _, gap := g.upkeepShortfall(p); gap != 1 {
+		t.Fatalf("end turn projected %d", gap)
+	}
+	p.Mana = reserve
+	if lost := g.settleUpkeep(p, power, func(int) int { return 0 }); len(lost) != 0 || p.Mana != 0 {
+		t.Fatalf("lost %v, left %d", lost, p.Mana)
+	}
+	rival.GlobalEnchantments.Insert(data.EnchantmentTimeStop)
+	if g.Model.combatUpkeepReserve(p) != 0 {
+		t.Fatal("forecast charged frozen wizard")
+	}
+	rival.RemoveEnchantment(data.EnchantmentTimeStop)
+	p.GlobalEnchantments.Insert(data.EnchantmentTimeStop)
+	if g.Model.combatUpkeepReserve(p) != data.EnchantmentTimeStop.UpkeepMana() {
+		t.Fatal("missed Time Stop bill")
+	}
+}

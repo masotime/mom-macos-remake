@@ -1424,6 +1424,7 @@ type Army struct {
     Island bool
     Player ArmyPlayer
     ManaPool int
+    UpkeepReserve int // Estimated MP needed after battle, for display only
     Range fraction.Fraction
     // when counter magic is cast, this field tracks how much 'counter magic' strength is available to dispel
     CounterMagic int

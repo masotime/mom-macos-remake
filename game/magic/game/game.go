@@ -4662,6 +4662,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
             controllingPlayer = optional.Empty[combat.ArmyPlayer]()
         }
 
+        attackingArmy.UpkeepReserve = game.Model.combatUpkeepReserve(attacker)
+        defendingArmy.UpkeepReserve = game.Model.combatUpkeepReserve(defender)
         combatScreen := combat.MakeCombatScreen(game.Cache, defendingArmy, attackingArmy, controllingPlayer, landscape, attackerStack.Plane(), zone, combatModel)
 
         game.PushDrawer(func (screen *ebiten.Image){

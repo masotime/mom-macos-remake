@@ -12,6 +12,7 @@ type BattleBook struct {
 	SpellCaster
 	Wizard         Wizard
 	Skill, Reserve int
+	UpkeepReserve  int
 	Range          fraction.Fraction
 	EvilOmens      bool
 }
@@ -21,6 +22,13 @@ func CombatMana(skill int, distance fraction.Fraction) int {
 		return 0
 	}
 	return skill * distance.Numerator / distance.Denominator
+}
+
+// The next upkeep payment is only a warning. Tactical choices can be
+// worth the risk, especially when the last fortress is at stake.
+func (b BattleBook) upkeepShortfall(skill int) int {
+	left := max(0, b.Reserve-CombatMana(skill, b.Range))
+	return max(0, b.UpkeepReserve-left)
 }
 
 func reserveSkill(reserve int, distance fraction.Fraction) int {

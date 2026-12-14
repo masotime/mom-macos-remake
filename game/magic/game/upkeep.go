@@ -22,6 +22,22 @@ func manaBill(p *player.Player, world *GameModel) int {
 	return p.ManaUpkeep(p.TotalUnitUpkeepMana() + p.TotalEnchantmentUpkeep(world))
 }
 
+// combatUpkeepReserve is a forecast at battle entry. Recompute the stock
+// after each spell, leaving the final bill to monthly settlement. Losses
+// in battle, territorial changes and new enchantments can change the bill.
+func (m *GameModel) combatUpkeepReserve(p *player.Player) int {
+	if !p.IsHuman() {
+		return 0
+	}
+	if caster := m.stoppedBy(); caster != nil {
+		if p == caster {
+			return data.EnchantmentTimeStop.UpkeepMana()
+		}
+		return 0
+	}
+	return max(0, -p.ManaPerTurn(m.ComputePower(p), m))
+}
+
 // Predict the shortfall before disbanding anyone. An invasion, new orders
 // from other rulers or a random event can still change what is owed.
 func (g *Game) upkeepShortfall(p *player.Player) (gold, food, mana int) {
