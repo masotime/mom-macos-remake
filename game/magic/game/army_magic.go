@@ -1,0 +1,169 @@
+package game
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"slices"
+
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+// RemoveUnit alone releases a living hero for hire. A casualty must first
+// enter the dead hero pool and leave any equipment with its owner.
+func (m *GameModel) spellCasualty(p *player.Player, u units.StackUnit) {
+	u.AdjustHealth(-u.GetHealth())
+	if h, ok := u.(*hero.Hero); ok {
+		items := m.distributeEquipment(p, h)
+		for _, e := range items {
+			if p.IsHuman() {
+				if m.Events != nil {
+					m.Events <- e
+				}
+			} else if p.AIBehavior != nil {
+				p.AIBehavior.HandleMerchantItem(p, e.CreatedArtifact, 0)
+			}
+		}
+	}
+	p.RemoveUnit(u)
+}
+
+func (m *GameModel) checkPassengers(p *player.Player, s *player.UnitStack) {
+	if s.IsEmpty() {
+		return
+	}
+	if world := m.GetMap(s.Plane()); world != nil && world.Data != nil && world.IsWater(s.X(), s.Y()) {
+		for _, u := range s.Stranded() {
+			m.spellCasualty(p, u)
+		}
+	}
+}
+
+func strikeUnit(u units.StackUnit, name string, roll func(int) int) {
+	target := &UnitDamageWrapper{StackUnit: u}
+	if name == "Black Wind" {
+		save := combat.GetResistanceFor(u, data.DeathMagic) - 1
+		damage := 0
+		for range target.Figures() {
+			if roll(10)+1 > save {
+				damage += u.GetMaxHealth() / u.GetCount()
+			}
+		}
+		u.AdjustHealth(-damage)
+		return
+	}
+	if u.HasAbility(data.AbilityMagicImmunity) || u.HasAbility(data.AbilityRegeneration) {
+		return
+	}
+	switch name {
+	case "Call the Void":
+		if !u.HasEnchantment(data.UnitEnchantmentRighteousness) {
+			u.AdjustHealth(-10)
+		}
+	case "Ice Storm":
+		combat.ApplyAreaDamage(target, 6, units.DamageCold, 0)
+	case "Fire Storm":
+		combat.ApplyAreaDamage(target, 8, units.DamageImmolation, 0)
+	}
+}
+
+func (m *GameModel) strikeArmy(p *player.Player, stack *player.UnitStack, name string, roll func(int) int) int {
+	if stack == nil {
+		return 0
+	}
+	if name == "Stasis" {
+		applyStasis(stack)
+		return 0
+	}
+	if name == "Nature's Cures" {
+		stack.NaturalHeal(1)
+		return 0
+	}
+	before := len(stack.Units())
+	for _, u := range slices.Clone(stack.Units()) {
+		strikeUnit(u, name, roll)
+		if u.GetHealth() <= 0 {
+			m.spellCasualty(p, u)
+		}
+	}
+	m.checkPassengers(p, stack)
+	return before - len(stack.Units())
+}
+
+func (g *Game) castArmy(p *player.Player, s spellbook.Spell, blocked func(*city.City) bool) {
+	friendly := s.Name == "Nature's Cures"
+	strike := func(yield coroutine.YieldFunc, x, y int, plane data.Plane) {
+		stack, owner := g.Model.FindStack(x, y, plane)
+		if stack == nil || (owner == p) != friendly {
+			return
+		}
+		if !friendly {
+			town, _ := g.Model.FindCity(x, y, plane)
+			if blocked(town) {
+				g.ShowFizzleSpell(s, p)
+				return
+			}
+		}
+		if p.IsHuman() {
+			index := map[string]int{"Nature's Cures": 0, "Fire Storm": 6, "Ice Storm": 10, "Black Wind": 14, "Stasis": 53}[s.Name]
+			g.doCastOnMap(yield, x, y, index, s.Sound, s.Name, func(int, int, int) {})
+		}
+		lost := g.Model.strikeArmy(owner, stack, s.Name, rand.IntN)
+		if s.Name == "Fire Storm" || s.Name == "Ice Storm" {
+			owner.AdjustDiplomaticRelation(p, -3)
+		}
+		if owner.IsHuman() && p != owner {
+			msg := fmt.Sprintf("%s cast %s on your army at (%d, %d) on %s.", p.Wizard.Name, s.DisplayName(), x, y, plane.String())
+			if lost > 0 {
+				msg += fmt.Sprintf(" Units lost: %d.", lost)
+			}
+			g.Events <- &GameEventNotice{Message: msg}
+		}
+		g.RefreshUI()
+	}
+	if p.IsAI() {
+		var target *player.UnitStack
+		if friendly {
+			target = ai.CureTarget(p)
+		} else {
+			target = ai.EnemyArmy(p, g.Model, s.Name == "Stasis")
+		}
+		if target != nil {
+			strike(nil, target.X(), target.Y(), target.Plane())
+		}
+		return
+	}
+	location := LocationTypeEnemyUnit
+	if friendly {
+		location = LocationTypeFriendlyUnit
+	}
+	g.Events <- &GameEventSelectLocationForSpell{Spell: s, Player: p, LocationType: location, SelectedFunc: func(yield coroutine.YieldFunc, x, y int) { strike(yield, x, y, g.Model.Plane) }}
+}
+
+// Diplomatic response to a successful attack, independent of casualties.
+func (g *Game) townReaction(p *player.Player, c *city.City, s spellbook.Spell) {
+	cost := map[string]int{"Earthquake": 9, "Corruption": 25, "Raise Volcano": 50, "Chaos Rift": 5, "Call the Void": 20, "Evil Presence": 5, "Famine": 5, "Cursed Lands": 5, "Pestilence": 8}[s.Name]
+	if c != nil && cost > 0 {
+		if owner := g.GetPlayerByBanner(c.GetBanner()); owner != nil {
+			owner.AdjustDiplomaticRelation(p, -cost)
+		}
+	}
+}
+
+func (m *GameModel) afterTownAttack(p *player.Player, c *city.City) {
+	if c.Outpost || c.Citizens() == 0 {
+		p.RemoveCity(c)
+		if world := m.GetMap(c.Plane); world != nil {
+			world.RemoveRoad(c.X, c.Y)
+		}
+	} else {
+		c.ResetCitizens()
+	}
+}

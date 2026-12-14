@@ -1258,9 +1258,7 @@ func GetDefenseFor(unit UnitDamage, magic data.MagicType) int {
         switch magic {
             case data.NatureMagic, data.ChaosMagic: modifier += 10
         }
-    }
-
-    if unit.HasEnchantment(data.UnitEnchantmentResistElements) {
+    } else if unit.HasEnchantment(data.UnitEnchantmentResistElements) {
         switch magic {
             case data.NatureMagic, data.ChaosMagic: modifier += 3
         }
@@ -1860,14 +1858,15 @@ func ApplyAreaDamage(unit UnitDamage, attackStrength int, damageType units.Damag
 
     modifiers := DamageModifiers{WallDefense: wallDefense}
 
-    for range unit.Figures() {
-        // FIXME: should this toHit=30 be based on the unit's toHitMelee?
+    for i := range unit.Figures() {
         damage := ComputeRoll(attackStrength, 30)
 
         defense := ComputeDefense(unit, damageType, DamageSourceSpell, modifiers)
 
         // can't do more damage than a single figure has HP
-        figureDamage := unit.ReduceInvulnerability(min(damage - defense, health_per_figure))
+        limit := health_per_figure
+        if i == 0 { limit = unit.GetLeadUnitHealth() }
+        figureDamage := min(unit.ReduceInvulnerability(damage - defense), limit)
         if figureDamage > 0 {
             totalDamage += figureDamage
         }

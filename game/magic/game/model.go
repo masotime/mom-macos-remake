@@ -3,7 +3,6 @@ package game
 import (
     "image"
     "slices"
-    "sync"
     "math"
     "math/rand/v2"
     _ "log"
@@ -1065,34 +1064,12 @@ func (model *GameModel) DoEarthquake(city *citylib.City, player *playerlib.Playe
         }
     }
 
-    var showNotice sync.Once
-
     for _, unit := range killedUnits {
-        if unit.IsHero() {
-            hero := unit.(*herolib.Hero)
-            vaultEvents := model.distributeEquipment(player, hero)
-            if player.IsHuman() {
-                showNotice.Do(func() {
-                    noticeEvent := &GameEventNotice{Message: "One or more heroes died in combat. You must redistribute their equipment."}
-                    select {
-                        case model.Events <- noticeEvent:
-                        default:
-                    }
-                })
-            }
-
-            for _, event := range vaultEvents {
-                select {
-                    case model.Events <- event:
-                    default:
-                }
-            }
-        }
-
-        player.RemoveUnit(unit)
+        model.spellCasualty(player, unit)
     }
 
     destroyedBuildings := city.DamageBuildings(15, rand.IntN)
+    model.afterTownAttack(player, city)
     return people, len(killedUnits), destroyedBuildings
 }
 
@@ -1112,26 +1089,8 @@ func (model *GameModel) doCallTheVoid(city *citylib.City, player *playerlib.Play
     city.Population -= killedCitizens * 1000
 
     stack := player.FindStack(city.X, city.Y, city.Plane)
-    killedUnits := 0
-    if stack != nil {
-        for _, unit := range stack.Units() {
-            // some units are immune
-            if unit.HasAbility(data.AbilityMagicImmunity) || unit.HasAbility(data.AbilityRegeneration) || unit.HasEnchantment(data.UnitEnchantmentRighteousness) {
-                continue
-            }
-
-            if rand.N(2) == 0 {
-                unit.AdjustHealth(-10)
-                if unit.GetHealth() <= 0 {
-                    player.RemoveUnit(unit)
-                    killedUnits += 1
-                }
-            }
-        }
-    }
-
-    city.ResetCitizens()
-
+    killedUnits := model.strikeArmy(player, stack, "Call the Void", rand.IntN)
+    model.afterTownAttack(player, city)
     mapUse := model.GetMap(city.Plane)
 
     // corrupt surrouding tiles

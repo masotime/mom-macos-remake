@@ -448,60 +448,19 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
 
                             resistance := combat.GetResistanceFor(unit, data.DeathMagic)
                             if rand.N(10) + 1 > resistance {
-                                owner.RemoveUnit(unit)
+                                game.Model.spellCasualty(owner, unit)
                             }
                         }
+                        game.Model.checkPassengers(owner, stack)
                     }
                 }
             }
 
             game.Events <- &GameEventCastGlobalEnchantment{Player: player, Enchantment: data.DeathWish, After: after}
 
-        case "Black Wind":
-            selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                stack, owner := game.Model.FindStack(tileX, tileY, game.Model.Plane)
-                if stack != nil {
+        case "Black Wind", "Stasis", "Nature's Cures", "Ice Storm", "Fire Storm":
+            game.castArmy(player, spell, blocked)
 
-                    city, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
-                    if blocked(city) {
-                        game.ShowFizzleSpell(spell, player)
-                        return
-                    }
-
-                    // FIXME: dispel chance if tile contains a city
-
-                    game.doCastOnMap(yield, tileX, tileY, 14, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
-
-                    for _, unit := range slices.Clone(stack.Units()) {
-                        if rand.N(10) + 1 > combat.GetResistanceFor(unit, data.DeathMagic) - 1 {
-                            owner.RemoveUnit(unit)
-                        }
-                    }
-
-                }
-            }
-
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeEnemyUnit, SelectedFunc: selected}
-
-
-        case "Stasis":
-            selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                stack, _ := game.Model.FindStack(tileX, tileY, game.Model.Plane)
-                if stack != nil {
-
-                    city, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
-                    if blocked(city) {
-                        game.ShowFizzleSpell(spell, player)
-                        return
-                    }
-
-                    game.doCastOnMap(yield, tileX, tileY, 53, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
-
-                    applyStasis(stack)
-                }
-            }
-
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeEnemyUnit, SelectedFunc: selected}
         case "Spell Binding":
             uiGroup, quit, err := game.MakeSpellBindingUI(player, spell)
             if err != nil {
@@ -535,10 +494,11 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
 
                                 resistance := combat.GetResistanceFor(unit, data.SorceryMagic)
                                 if rand.N(10) + 1 > resistance - 3 {
-                                    player.RemoveUnit(unit)
+                                    game.Model.spellCasualty(player, unit)
                                 }
                             }
                         }
+                        game.Model.checkPassengers(player, stack)
                     }
                 }
 
@@ -546,18 +506,6 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             }
 
             game.Events <- &GameEventCastGlobalEnchantment{Player: player, Enchantment: data.GreatUnsummoning, After: after}
-
-        case "Nature's Cures":
-            selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                stack := player.FindStack(tileX, tileY, game.Model.Plane)
-                if stack != nil {
-                    // heal all units that aren't undead or death fantastic
-                    stack.NaturalHeal(1)
-                    game.doCastOnMap(yield, tileX, tileY, 0, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
-                }
-            }
-
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeFriendlyUnit, SelectedFunc: selected}
 
         case "Resurrection":
             heroes := player.GetDeadHeroes()
@@ -576,10 +524,38 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 }
             }
 
-        case "Earthquake":
+        case "Earthquake", "Call the Void":
+            if player.IsAI() {
+                town := ai.EnemyTown(player, game.Model, spell)
+                if town == nil || (spell.Name == "Call the Void" && blocked(town)) { return }
+                owner := game.GetPlayerByBanner(town.GetBanner())
+                game.townReaction(player, town, spell)
+                if spell.Name == "Earthquake" {
+                    game.Model.DoEarthquake(town, owner)
+                } else {
+                    game.Model.doCallTheVoid(town, owner)
+                }
+                if owner.IsHuman() {
+                    game.Events <- &GameEventNotice{Message: fmt.Sprintf("%s cast %s on %s.", player.Wizard.Name, spell.DisplayName(), town.Name)}
+                    game.RefreshUI()
+                }
+                return
+            }
             selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
                 city, owner := game.Model.FindCity(tileX, tileY, game.Model.Plane)
                 if city != nil {
+                    if spell.Name == "Call the Void" {
+                        if blocked(city) {
+                            game.ShowFizzleSpell(spell, player)
+                            return
+                        }
+                        game.townReaction(player, city, spell)
+                        game.doCastOnMap(yield, tileX, tileY, 12, 72, spell.Name, func (x int, y int, animationFrame int) {})
+                        game.Model.doCallTheVoid(city, owner)
+                        game.RefreshUI()
+                        return
+                    }
+                    game.townReaction(player, city, spell)
                     sound, err := audio.LoadSound(game.Cache, spell.Sound)
                     if err == nil {
                         sound.Play()
@@ -592,55 +568,6 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             }
 
             game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeEnemyCity, SelectedFunc: selected}
-
-        case "Ice Storm":
-            selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                city, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
-                if city != nil {
-                    if blocked(city) {
-                        game.ShowFizzleSpell(spell, player)
-                        return
-                    }
-                }
-
-                enemyStack, enemy := game.Model.FindStack(tileX, tileY, game.Model.Plane)
-
-                game.doCastOnMap(yield, tileX, tileY, 10, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
-
-                for _, unit := range slices.Clone(enemyStack.Units()) {
-                    combat.ApplyAreaDamage(&UnitDamageWrapper{StackUnit: unit}, 6, units.DamageCold, 0)
-                    if unit.GetHealth() <= 0 {
-                        enemy.RemoveUnit(unit)
-                    }
-                }
-
-                yield()
-            }
-
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeEnemyUnit, SelectedFunc: selected}
-        case "Fire Storm":
-            selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                city, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
-                if blocked(city) {
-                    game.ShowFizzleSpell(spell, player)
-                    return
-                }
-
-                enemyStack, enemy := game.Model.FindStack(tileX, tileY, game.Model.Plane)
-
-                game.doCastOnMap(yield, tileX, tileY, 6, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
-
-                for _, unit := range slices.Clone(enemyStack.Units()) {
-                    combat.ApplyAreaDamage(&UnitDamageWrapper{StackUnit: unit}, 8, units.DamageImmolation, 0)
-                    if unit.GetHealth() <= 0 {
-                        enemy.RemoveUnit(unit)
-                    }
-                }
-
-                yield()
-            }
-
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeEnemyUnit, SelectedFunc: selected}
 
         case "Disjunction", "Disjunction True":
             uiGroup, quit, err := game.MakeDisjunctionUI(player, spell)
@@ -660,21 +587,6 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             }
 
             game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeAny, SelectedFunc: selected}
-        case "Call the Void":
-            selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                chosenCity, owner := game.Model.FindCity(tileX, tileY, game.Model.Plane)
-
-                if blocked(chosenCity) {
-                    game.ShowFizzleSpell(spell, player)
-                    return
-                }
-
-                // FIXME: verify the animation and sound. The spell index is 102
-                game.doCastOnMap(yield, tileX, tileY, 12, 72, spell.Name, func (x int, y int, animationFrame int) {})
-                game.Model.doCallTheVoid(chosenCity, owner)
-            }
-
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeEnemyCity, SelectedFunc: selected}
         case "Change Terrain":
             game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeChangeTerrain, SelectedFunc: game.doCastChangeTerrain}
         case "Cruel Unminding":
@@ -2024,6 +1936,7 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
             town, enchantment = ai.FriendlyTown(player, game.Model, spell, rand.IntN)
         }
         if town == nil || enchantment == data.CityEnchantmentNone || !before(town) { return }
+        game.townReaction(player, town, spell)
         town.AddEnchantment(enchantment, player.GetBanner())
         after(town)
         town.UpdateUnrest()
@@ -2052,6 +1965,7 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
             return
         }
 
+        game.townReaction(player, chosenCity, spell)
         game.doAddCityEnchantment(yield, chosenCity, player, spell, enchantment)
         after(chosenCity)
         chosenCity.UpdateUnrest()

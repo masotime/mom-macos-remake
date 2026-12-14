@@ -14,7 +14,8 @@ type UnitDamageWrapper struct {
 }
 
 func (wrapper *UnitDamageWrapper) IsMagicImmune(magic data.MagicType) bool {
-    return false
+    return wrapper.HasAbility(data.AbilityMagicImmunity) ||
+        (magic == data.ChaosMagic || magic == data.DeathMagic) && wrapper.HasEnchantment(data.UnitEnchantmentRighteousness)
 }
 
 func (wrapper *UnitDamageWrapper) IsAsleep() bool {
@@ -27,7 +28,7 @@ func (wrapper *UnitDamageWrapper) TakeDamage(damage int, damageType combat.Damag
 }
 
 func (wrapper *UnitDamageWrapper) ToDefend(modifiers combat.DamageModifiers) int {
-    return 30
+    return wrapper.GetToDefend()
 }
 
 func (wrapper *UnitDamageWrapper) ReduceInvulnerability(damage int) int {

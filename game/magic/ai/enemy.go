@@ -352,32 +352,7 @@ func (ai *EnemyAI) ConfirmRazeTown(city *citylib.City) bool {
 }
 
 func (ai *EnemyAI) HandleMerchantItem(self *playerlib.Player, item *artifact.Artifact, cost int) bool {
-    if self.Gold >= cost {
-        for _, hero := range self.Heroes {
-            if hero != nil && hero.Status == herolib.StatusEmployed {
-                slots := hero.GetArtifactSlots()
-                for i := range hero.Equipment {
-                    if hero.Equipment[i] == nil && slots[i].CompatibleWith(item.Type) {
-                        hero.Equipment[i] = item
-                        log.Printf("AI %v bought artifact %v for %v gold, and gave it to hero %v", self.Wizard.Name, item.Name, cost, hero.Name)
-                        return true
-                    }
-                }
-            }
-        }
-
-        for i := range self.VaultEquipment {
-            // FIXME: possibly replace an artifact
-            if self.VaultEquipment[i] == nil {
-                self.VaultEquipment[i] = item
-                self.Gold -= cost
-                log.Printf("AI %v bought artifact %v for %v gold, and placed it in the vault", self.Wizard.Name, item.Name, cost)
-                return true
-            }
-        }
-    }
-
-    return false
+    return placeItem(self, item, cost)
 }
 
 func (ai *EnemyAI) HandleHireHero(self *playerlib.Player, hero *herolib.Hero, cost int, atFortress bool, point data.PlanePoint){

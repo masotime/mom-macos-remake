@@ -1215,14 +1215,19 @@ func (mapObject *Map) RemoveBonus(x int, y int) data.BonusType {
     return bonus
 }
 
-func (mapObject *Map) SetBonus(x int, y int, bonus data.BonusType) {
+func (mapObject *Map) ensureExtras(x int, y int) map[ExtraKind]ExtraTile {
+    if mapObject.ExtraMap == nil { mapObject.ExtraMap = make(map[image.Point]map[ExtraKind]ExtraTile) }
     point := image.Pt(x, y)
     extras := mapObject.ExtraMap[point]
     if extras == nil {
         extras = make(map[ExtraKind]ExtraTile)
         mapObject.ExtraMap[point] = extras
     }
-    extras[ExtraKindBonus] = &ExtraBonus{Bonus: bonus}
+    return extras
+}
+
+func (mapObject *Map) SetBonus(x int, y int, bonus data.BonusType) {
+    mapObject.ensureExtras(x, y)[ExtraKindBonus] = &ExtraBonus{Bonus: bonus}
 }
 
 func getExtra[T any](extras map[ExtraKind]ExtraTile, kind ExtraKind) T {
@@ -1237,15 +1242,7 @@ func getExtra[T any](extras map[ExtraKind]ExtraTile, kind ExtraKind) T {
 }
 
 func (mapObject *Map) SetRoad(x int, y int, enchanted bool) {
-    point := image.Pt(x, y)
-
-    extras, exists := mapObject.ExtraMap[point]
-    if !exists {
-        extras = make(map[ExtraKind]ExtraTile)
-        mapObject.ExtraMap[point] = extras
-    }
-
-    extras[ExtraKindRoad] = &ExtraRoad{Map: mapObject, X: x, Y: y, Enchanted: enchanted}
+    mapObject.ensureExtras(x, y)[ExtraKindRoad] = &ExtraRoad{Map: mapObject, X: x, Y: y, Enchanted: enchanted}
 }
 
 func (mapObject *Map) ContainsRoad(x int, y int) bool {
@@ -1317,7 +1314,7 @@ func (mapObject *Map) RemoveEncounter(x int, y int) {
 
 // an open plane tower
 func (mapObject *Map) SetPlaneTower(x int, y int) {
-    mapObject.ExtraMap[image.Pt(x, y)][ExtraKindOpenTower] = &ExtraOpenTower{}
+    mapObject.ensureExtras(x, y)[ExtraKindOpenTower] = &ExtraOpenTower{}
 }
 
 func (mapObject *Map) HasOpenTower(x int, y int) bool {
@@ -1361,7 +1358,7 @@ func (mapObject* Map) GetMagicInfluence(x int, y int) *ExtraMagicNode {
 }
 
 func (mapObject *Map) SetVolcano(x int, y int, caster Wizard) {
-    mapObject.ExtraMap[image.Pt(x, y)][ExtraKindVolcano] = &ExtraVolcano{CastingWizard: caster}
+    mapObject.ensureExtras(x, y)[ExtraKindVolcano] = &ExtraVolcano{CastingWizard: caster}
     mapObject.Map.SetTerrainAt(x, y, terrain.Volcano, mapObject.Data, mapObject.Plane)
 }
 
@@ -1402,7 +1399,7 @@ func (mapObject *Map) CreateEncounter(x int, y int, encounterType EncounterType,
         return false
     }
 
-    mapObject.ExtraMap[image.Pt(x, y)][ExtraKindEncounter] = makeEncounter(encounterType, difficulty, weakStrength, plane)
+    mapObject.ensureExtras(x, y)[ExtraKindEncounter] = makeEncounter(encounterType, difficulty, weakStrength, plane)
     return true
 }
 
@@ -1423,7 +1420,7 @@ func (mapObject *Map) CreateNode(x int, y int, node MagicNode, plane data.Plane,
 
     out, _ := MakeMagicNode(node, magicSetting, difficulty, plane)
 
-    mapObject.ExtraMap[image.Pt(x, y)][ExtraKindMagicNode] = out
+    mapObject.ensureExtras(x, y)[ExtraKindMagicNode] = out
 
     return out
 }
@@ -1438,7 +1435,7 @@ func (mapObject *Map) HasCorruption(x int, y int) bool {
 }
 
 func (mapObject *Map) SetCorruption(x int, y int) {
-    mapObject.ExtraMap[image.Pt(x, y)][ExtraKindCorruption] = &ExtraCorruption{}
+    mapObject.ensureExtras(x, y)[ExtraKindCorruption] = &ExtraCorruption{}
 }
 
 func (mapObject *Map) RemoveCorruption(x int, y int) {
