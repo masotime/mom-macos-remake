@@ -1665,17 +1665,14 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                         }
 
                     case LocationTypeEnemyUnit:
-                        if player.IsVisible(tileX, tileY, game.Model.Plane) {
-                            stack := entityInfo.FindStack(tileX, tileY, game.Model.Plane)
-                            if stack.EnemyView() != nil && entityInfo.ContainsEnemy(tileX, tileY, game.Model.Plane, player) {
-                                city := entityInfo.FindCity(tileX, tileY, game.Model.Plane)
+                        if game.Model.visibleEnemyArmy(player, tileX, tileY, game.Model.Plane) != nil {
+                            city := entityInfo.FindCity(tileX, tileY, game.Model.Plane)
 
-                                if city != nil && !city.CanTarget(spell) {
-                                    game.doNotice(yield, ui, fmt.Sprintf("You cannot cast %v on this unit", spell.Name))
-                                    break
-                                } else {
-                                    return tileX, tileY, false
-                                }
+                            if city != nil && !city.CanTarget(spell) {
+                                game.doNotice(yield, ui, fmt.Sprintf("You cannot cast %v on this unit", spell.Name))
+                                break
+                            } else {
+                                return tileX, tileY, false
                             }
                         }
                 }

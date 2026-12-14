@@ -115,3 +115,7 @@ The standard rival now gives [orders to named troops](<../../game/magic/ai/field
 ## Earth Lore on a wide map
 
 A full HD viewport can contain much more than the camera-centered spell area. A click in distant fog could confirm the old frame. On the wide map, move the frame with a click outside it or a right-click anywhere. The panel [counts previously unknown terrain](../../game/magic/game/hd_tasks.go). A left click inside the frame resolves the spell when there is terrain to reveal. A fully explored frame lets the player reposition instead. This affects targeting after paying for the spell. The amount, fog semantics, plane switching and cancellation rules are unchanged. [Checks](../../game/magic/game/terrain_magic_test.go) compare hidden, remembered and visible tiles at the seam and poles, frame edges and every settled zoom step.
+
+### Army spell resolution
+
+[Ice Storm and Fire Storm](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Spells129.c#L184-L228) and [Black Wind](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Spells129.c#L379-L455) strike a square. Movement orders can split a single army into several groups in this engine. Resolve hits before testing transport capacity. Do the same for Meteor Storm and count each affected group once. Keep Stasis on the actual orders so every path is cleared. [Regression cases](../../game/magic/game/army_magic_test.go) check wounded and hidden troops, split orders at sea, healing and complete losses.

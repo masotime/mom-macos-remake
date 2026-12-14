@@ -625,10 +625,7 @@ func (model *GameModel) doCallTheVoid(city *citylib.City, player *playerlib.Play
 
     city.Population -= killedCitizens * 1000
 
-    killedUnits := 0
-    for _, stack := range player.FindAllStacks(city.X, city.Y, city.Plane) {
-        killedUnits += model.strikeArmy(player, stack, "Call the Void", dice.IntN)
-    }
+    killedUnits := model.strikeArmy(player, player.ArmyAt(city.X, city.Y, city.Plane), "Call the Void", dice.IntN)
     model.afterTownAttack(player, city)
     mapUse := model.GetMap(city.Plane)
 

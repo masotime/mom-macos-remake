@@ -177,12 +177,20 @@ func (g *Game) meteorStorm(caster *player.Player, roll func(int) int) {
 		if p.Defeated {
 			continue
 		}
+		// Resolve each square once, even when a group has separate
+		// orders or a tower is occupied from both planes.
+		done := make(map[*player.UnitStack]bool)
 		for _, stack := range slices.Clone(p.Stacks) {
-			if stack.IsEmpty() || info.FindCity(stack.X(), stack.Y(), stack.Plane()) != nil {
+			if done[stack] || stack.IsEmpty() || info.FindCity(stack.X(), stack.Y(), stack.Plane()) != nil {
 				continue
 			}
-			before := slices.Clone(stack.Units())
-			m.strikeArmy(p, stack, "Meteor Storm", roll)
+			groups := p.FindAllStacks(stack.X(), stack.Y(), stack.Plane())
+			for _, group := range groups {
+				done[group] = true
+			}
+			army := player.CombinedArmy(groups)
+			before := army.Units()
+			m.strikeArmy(p, army, "Meteor Storm", roll)
 			if p.IsHuman() {
 				for _, u := range before {
 					if u.GetHealth() <= 0 {

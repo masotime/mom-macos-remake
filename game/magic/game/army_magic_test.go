@@ -9,6 +9,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"strings"
 	"testing"
 )
 
@@ -158,5 +159,78 @@ func TestBlackWindUsesUnmodifiedDeathSave(t *testing.T) {
 	strikeUnit(u, "Black Wind", func(int) int { return 9 })
 	if u.GetHealth() != life-1 {
 		t.Fatal("magic immunity ignored")
+	}
+}
+
+func TestArmyReportUsesOnlyObservedHits(t *testing.T) {
+	m, owner, _ := raidWorld()
+	caster := m.GetHumanPlayer()
+	z := data.PlaneArcanus
+	const x, y = 3, 4
+	a := armyMember(owner, units.HighMenSpearmen, x)
+	b := armyMember(owner, units.HighMenSwordsmen, x)
+	c := armyMember(owner, units.WarBear, x)
+	c.AddEnchantment(data.UnitEnchantmentInvisibility)
+	owner.SplitStack(owner.FindStackByUnit(c), []units.StackUnit{c})
+	if m.visibleEnemyArmy(caster, x, y, z) != nil {
+		t.Fatal("fog should hide every group")
+	}
+	caster.LiftFogSquare(x, y, 1, z)
+	if m.visibleEnemyArmy(owner, x, y, z) != nil || m.visibleEnemyArmy(caster, x, y, z) == nil {
+		t.Fatal("a hidden last group must not mask visible enemies")
+	}
+	a.AdjustHealth(1 - a.GetHealth())
+	seen := observeArmy(m.visibleEnemyArmy(caster, x, y, z))
+	if len(seen.units) != 2 || seen.result("Ice Storm") != "No visible damage." || seen.result("Stasis") != "2 units immobilized." {
+		t.Fatal("wrong view before strike")
+	}
+	ours := observeArmy(owner.ArmyAt(x, y, z))
+	m.spellCasualty(owner, a)
+	m.spellCasualty(owner, c)
+	b.AdjustHealth(-2)
+	if got := seen.result("Ice Storm"); got != "3 HP damage · 1 unit lost\n"+a.GetName() {
+		t.Fatal(got)
+	}
+	if got := ours.result("Ice Storm"); !strings.Contains(got, "2 units lost") || !strings.Contains(got, c.GetName()) {
+		t.Fatal(got)
+	}
+	wounded := observeArmy(owner.ArmyAt(x, y, z))
+	m.strikeArmy(owner, owner.ArmyAt(x, y, z), "Nature's Cures", nil)
+	if got := wounded.result("Nature's Cures"); got != "2 HP restored." {
+		t.Fatal(got)
+	}
+	b.AddEnchantment(data.UnitEnchantmentInvisibility)
+	if m.visibleEnemyArmy(caster, x, y, z) != nil {
+		t.Fatal("entirely hidden formation")
+	}
+}
+
+func TestStormResolvesSplitPassengersBeforeDrowning(t *testing.T) {
+	run := func(split bool) int {
+		m, _, _ := raidWorld()
+		p := m.GetHumanPlayer()
+		m.ArcanusMap.Map.Terrain[2][4] = 0
+		raw := units.Trireme
+		raw.Defense, raw.HitPoints = 0, 1
+		ship := armyMember(p, raw, 2)
+		soldiers := armyMember(p, units.HighMenSpearmen, 2)
+		if split {
+			p.SplitStack(p.FindStackByUnit(ship), []units.StackUnit{soldiers})
+		}
+		observed := observeArmy(p.ArmyAt(2, 4, data.PlaneArcanus))
+		calls := 0
+		g := Game{Model: m, Events: make(chan GameEvent, 4)}
+		g.meteorStorm(p, func(n int) int { calls++; return n - 1 })
+		if p.UnitCount() != 0 || !strings.Contains(observed.result("Meteor Storm"), "2 units lost") || len(g.Events) != 1 {
+			t.Fatal("ship and passengers", split, p.UnitCount(), len(g.Events))
+		}
+		msg := (<-g.Events).(*GameEventScroll).Text
+		if strings.Count(msg, "perished") != 2 {
+			t.Fatal(msg)
+		}
+		return calls
+	}
+	if together, split := run(false), run(true); together <= 4 || together != split {
+		t.Fatal("split orders changed the number of rolls", together, split)
 	}
 }

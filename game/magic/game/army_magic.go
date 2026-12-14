@@ -2,7 +2,7 @@ package game
 
 import (
 	"fmt"
-	"slices"
+	"strings"
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
@@ -84,17 +84,13 @@ func (m *GameModel) strikeArmy(p *player.Player, stack *player.UnitStack, name s
 	if stack == nil || stack.IsEmpty() {
 		return 0
 	}
-	if name == "Stasis" {
-		applyStasis(stack)
-		return 0
-	}
 	if name == "Nature's Cures" {
 		stack.NaturalHeal(1)
 		return 0
 	}
 	x, y, z := stack.X(), stack.Y(), stack.Plane()
 	before := len(p.GetUnits(x, y, z))
-	for _, u := range slices.Clone(stack.Units()) {
+	for _, u := range stack.Units() {
 		strikeUnit(u, name, roll)
 		if u.GetHealth() <= 0 {
 			m.spellCasualty(p, u)
@@ -102,6 +98,66 @@ func (m *GameModel) strikeArmy(p *player.Player, stack *player.UnitStack, name s
 	}
 	m.drown(p, x, y, z)
 	return before - len(p.GetUnits(x, y, z))
+}
+
+// A square can have several formations with separate orders. The stack
+// index used to draw a single icon can point at an invisible formation.
+func (m *GameModel) visibleEnemyArmy(p *player.Player, x, y int, plane data.Plane) *player.UnitStack {
+	_, owner := m.FindStack(x, y, plane)
+	if owner == nil || owner == p || !p.IsVisible(x, y, plane) {
+		return nil
+	}
+	return owner.ArmyAt(x, y, plane).EnemyView()
+}
+
+// Measure actual lost hits, including a wounded figure and passengers
+// stranded by a sunken ship. Snapshot sight before removing any units.
+type armyObservation struct {
+	units []units.StackUnit
+	hits  int
+}
+
+func observeArmy(s *player.UnitStack) armyObservation {
+	var a armyObservation
+	if s != nil {
+		a.units = s.Units()
+		for _, u := range a.units {
+			a.hits += u.GetHealth()
+		}
+	}
+	return a
+}
+
+func (a armyObservation) result(name string) string {
+	hits := 0
+	var fallen []string
+	for _, u := range a.units {
+		if u.GetHealth() <= 0 {
+			fallen = append(fallen, u.GetName())
+		} else {
+			hits += u.GetHealth()
+		}
+	}
+	switch name {
+	case "Nature's Cures":
+		return fmt.Sprintf("%d HP restored.", max(0, hits-a.hits))
+	case "Stasis":
+		if len(a.units) == 1 {
+			return "1 unit immobilized."
+		}
+		return fmt.Sprintf("%d units immobilized.", len(a.units))
+	}
+	if hits >= a.hits && len(fallen) == 0 {
+		return "No visible damage."
+	}
+	first := fmt.Sprintf("%d HP damage", max(0, a.hits-hits))
+	if len(fallen) == 1 {
+		return first + " · 1 unit lost\n" + fallen[0]
+	}
+	if len(fallen) > 1 {
+		return fmt.Sprintf("%s · %d units lost\n%s", first, len(fallen), strings.Join(fallen, ", "))
+	}
+	return first + " · No units lost."
 }
 
 func (g *Game) castArmy(p *player.Player, s spellbook.Spell, blocked func(*city.City) bool) {
@@ -122,20 +178,41 @@ func (g *Game) castArmy(p *player.Player, s spellbook.Spell, blocked func(*city.
 			index := map[string]int{"Nature's Cures": 0, "Fire Storm": 6, "Ice Storm": 10, "Black Wind": 14, "Stasis": 53}[s.Name]
 			g.doCastOnMap(yield, x, y, index, s.Sound, s.Name, func(int, int, int) {})
 		}
-		lost := 0
-		for _, formation := range owner.FindAllStacks(x, y, plane) {
-			lost += g.Model.strikeArmy(owner, formation, s.Name, dice.IntN)
+		formations := owner.FindAllStacks(x, y, plane)
+		army := player.CombinedArmy(formations)
+		var observed armyObservation
+		if !g.WatchMode {
+			if owner.IsHuman() {
+				observed = observeArmy(army)
+			} else if p.IsHuman() {
+				observed = observeArmy(g.Model.visibleEnemyArmy(p, x, y, plane))
+			}
+		}
+		if s.Name == "Stasis" {
+			// Clear the orders on the real groups, never a combined view.
+			for _, group := range formations {
+				applyStasis(group)
+			}
+		} else {
+			// Resolve every strike before testing transport capacity.
+			g.Model.strikeArmy(owner, army, s.Name, dice.IntN)
 		}
 		g.completedMagic(p, s)
 		if s.Name == "Fire Storm" || s.Name == "Ice Storm" {
 			owner.AdjustDiplomaticRelation(p, -3)
 		}
-		if owner.IsHuman() && p != owner {
-			msg := fmt.Sprintf("%s cast %s on your army at (%d, %d) on %s.", p.Wizard.Name, s.DisplayName(), x, y, plane.String())
-			if lost > 0 {
-				msg += fmt.Sprintf(" Units lost: %d.", lost)
+		if len(observed.units) > 0 {
+			result := observed.result(s.Name)
+			if p.IsHuman() {
+				place := fmt.Sprintf("%s (%d, %d)", plane, x, y)
+				if town, _ := g.Model.FindCity(x, y, plane); town != nil {
+					place = town.Name
+				}
+				g.Events <- &GameEventScroll{Title: s.DisplayName() + " · " + place, Text: result}
+			} else {
+				msg := fmt.Sprintf("%s cast %s on your army at (%d, %d) on %s.\n%s", p.Wizard.Name, s.DisplayName(), x, y, plane, result)
+				g.Events <- &GameEventNotice{Message: msg}
 			}
-			g.Events <- &GameEventNotice{Message: msg}
 		}
 		g.RefreshUI()
 	}
