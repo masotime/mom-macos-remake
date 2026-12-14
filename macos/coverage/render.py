@@ -140,7 +140,9 @@ func coverageObserve(i *Image){
     # Supply deterministic press/release samples through normal pointer
     # translation and event dispatch. The overlay never moves the Mac cursor.
     inject(game/"inputmanager/input.go", [], """
+var CoverageLeftHeld bool
 func CoveragePointer(x,y int, button string) {
+    CoverageLeftHeld=button=="left" || button=="hold"
     updated=true
     theInputManager.mouseX,theInputManager.mouseY=x,y
     theInputManager.leftClick=button=="left"
@@ -152,6 +154,11 @@ func CoveragePointer(x,y int, button string) {
         ("inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)", "inputmanager.LeftClick()"),
         ("inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonLeft)", "inputmanager.LeftClickReleased()"),
         ("inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight)", "inputmanager.RightClick()")])
+    if not opt.before:
+        # A held press is distinct from the initial down edge and a missed
+        # release. Never sample the physical mouse during a scripted hold.
+        inject(game/"ui/ui.go", [
+            ("ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)", "inputmanager.CoverageLeftHeld")])
     if opt.before:
         # The two original notices were closures in package main. Extract
         # the unchanged debug draws for the equivalent centered panels.

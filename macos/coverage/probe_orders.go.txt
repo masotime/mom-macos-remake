@@ -166,7 +166,7 @@ func (q *audit) orders() {
 			// with the catch-all outside click by checking the press first.
 			panelPoint(281, 150, "left")
 			c.UI.StandardUpdate()
-			panelPoint(281, 150, "")
+			panelPoint(281, 150, "hold")
 			for range 9 {
 				c.UI.StandardUpdate()
 			}

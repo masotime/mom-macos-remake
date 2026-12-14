@@ -69,7 +69,9 @@ func TestPointer(x,y int, button string) {
 }
 """)
 click = ("inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)", "inputmanager.LeftClick()")
+# The recorder's left presses always have a one-tick hold, then mouse-up.
 overlay("ui/ui.go", [click,
+    ("ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)", "inputmanager.LeftClick()"),
     ("inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonLeft)", "inputmanager.LeftClickReleased()"),
     ("inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight)", "inputmanager.RightClick()")])
 # The HD vault already reads inputmanager and still needs inpututil for Escape.
