@@ -1342,6 +1342,10 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
         Draw: func(ui *uilib.UI, screen *ebiten.Image){
             if scale.HD {
                 combat.drawHDBar(screen, player)
+                if combat.canStopAuto() {
+                    drawHDAuto(screen)
+                    return
+                }
                 ui.StandardDraw(screen)
                 return
             }
@@ -1640,7 +1644,7 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
     }))
 
     // auto
-    elements = append(elements, makeButton2(4, 26, 1, 1, func(){
+    auto := makeButton2(4, 26, 1, 1, func(){
         if !combat.Model.InControl(player) {
             return
         }
@@ -1655,17 +1659,20 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
             return
         }
 
-        if combat.Model.AttackingArmy.Player == player {
-            combat.Model.AttackingArmy.Auto = true
-        } else {
-            combat.Model.DefendingArmy.Auto = true
-        }
+        combat.Model.GetArmyForPlayer(player).Auto = true
     }, func(color *colorm.ColorM){
         if combat.ExtraControl {
             color.Translate(0, 0, 0.9, 0)
             color.Scale(0.9, 0.9, 1, 1)
         }
-    }))
+    })
+    if scale.HD && combat.Model.Remote == nil {
+        auto.Tooltip = func(_ *uilib.UIElement) (string, *font.Font) {
+            if combat.ButtonsDisabled || combat.Model.GetArmyForPlayer(player).Auto { return "", nil }
+            return "Auto can spend mana and send heroes into melee. Click or press Esc to take over. Hold Control and click Auto for this unit only.", nil
+        }
+    }
+    elements = append(elements, auto)
 
     // flee
     elements = append(elements, makeButton(21, 27, 0, 2, func(){
@@ -3022,6 +3029,21 @@ func (combat *CombatScreen) hudTop() int {
     return data.ScreenHeight - hudImage.Bounds().Dy()
 }
 
+// Only human Auto can be interrupted. An AI opponent, a watch game and a
+// remote player must keep control of their units.
+func (combat *CombatScreen) canStopAuto() bool {
+    army := combat.Model.GetHumanArmy()
+    return army.Auto && army.Player.IsHuman() && combat.Model.Remote == nil &&
+        combat.Model.FinishState == CombatStateRunning && !combat.ButtonsDisabled &&
+        combat.UI.GetHighestLayerValue() == 0
+}
+
+func (combat *CombatScreen) stopAuto(click, escape bool) bool {
+    if !(click || escape) || !combat.canStopAuto() { return false }
+    combat.Model.GetHumanArmy().Auto = false
+    return true
+}
+
 func (combat *CombatScreen) Update(yield coroutine.YieldFunc) CombatState {
     finalState := combat.Model.FinalState()
     if finalState != CombatStateRunning {
@@ -3034,7 +3056,25 @@ func (combat *CombatScreen) Update(yield coroutine.YieldFunc) CombatState {
     }
 
     combat.Counter += 1
+    // Consume the gesture before a command or the battlefield sees it.
+    if combat.stopAuto(inputmanager.LeftClick(), inpututil.IsKeyJustPressed(ebiten.KeyEscape)) {
+        return CombatStateRunning
+    }
     combat.UI.StandardUpdate()
+
+    // An attack or movement can spend many frames inside a single Update.
+    // Finish the action in progress, but catch even a brief tap during it.
+    stopped := false
+    if combat.canStopAuto() {
+        next := yield
+        yield = func() error {
+            err := next()
+            if err == nil && !stopped {
+                stopped = combat.stopAuto(inputmanager.LeftClick(), inpututil.IsKeyJustPressed(ebiten.KeyEscape))
+            }
+            return err
+        }
+    }
 
     combat.UpdateMouseState()
 
@@ -3063,6 +3103,7 @@ func (combat *CombatScreen) Update(yield coroutine.YieldFunc) CombatState {
     }
 
     combat.UpdateMagicVortexes(yield, &actions)
+    if stopped { return CombatStateRunning }
 
     if combat.UI.GetHighestLayerValue() > 0 || mouseY >= scale.Scale(hudY) {
         combat.MouseState = CombatClickHud

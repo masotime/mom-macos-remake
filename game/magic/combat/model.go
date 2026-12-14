@@ -4361,6 +4361,9 @@ func (model *CombatModel) Update(spellSystem SpellSystem, actions CombatActionsI
 
         // keep making choices until the unit runs out of moves
         for aiUnit.MovesLeft.GreaterThan(fraction.FromInt(0)) && aiUnit.GetHealth() > 0 {
+            // A human can take back control during a spell or movement.
+            // Leave remaining moves intact. Control-click still plays out the unit.
+            if !actions.SingleAuto() && !model.IsAIControlled(aiUnit) { return }
             doAI(model, spellSystem, actions, aiUnit)
         }
 

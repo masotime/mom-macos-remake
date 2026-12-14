@@ -61,6 +61,17 @@ func hudLabel(dst *ebiten.Image, s string, x, y, size, width int, ink color.Colo
 	text.Draw(dst, s, face, &op)
 }
 
+func drawHDAuto(dst *ebiten.Image) {
+	box := image.Rect(1010, 1181, 1371, 1383)
+	hudFill(dst, box, color.RGBA{19, 57, 61, 255})
+	hudBorder(dst, box, hudGold, 2)
+	hudBorder(dst, box.Inset(6), hudDark, 2)
+	hudLabel(dst, "Auto combat", 1191, 1221, 41, 324, hudGold)
+	hudFill(dst, image.Rect(1055, 1256, 1327, 1258), hudBrass)
+	hudLabel(dst, "Click or press Esc", 1191, 1292, 36, 324, hudIvory)
+	hudLabel(dst, "to take over", 1191, 1340, 36, 324, hudIvory)
+}
+
 // Keep all six original hitboxes. The single-step Auto command is available
 // via the game's existing keyboard modifier and gets its own visual state.
 func (combat *CombatScreen) drawHDCommand(dst *ebiten.Image, rect image.Rectangle, name string, pressed bool) {
