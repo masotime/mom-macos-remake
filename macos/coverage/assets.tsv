@@ -24,6 +24,7 @@ game/magic/cityview/hdart/wildfolk.png	2269684	1254	1254	0506225bc93f62a889a2f43
 game/magic/cityview/hdart/wither.png	3479740	1837	856	aef39436ff4f62881a5aa9e54df75abd5ca010c520627660f0c8b5e1ed59c8ce	macos/art/prompts/wither.txt	C02,C12	added
 game/magic/cityview/hdart/woodland.png	2255672	1254	1254	6a5d615e2ffd8b04c938b4eef719e62a8e57f5b4238ee87a59281afc0de4e468	macos/art/prompts/woodland.txt	H505,P04,P11,PV1057,PV1058,PV1059,PV1060,PV1061,PV1062,PV1063,PV1064,PV1065,PV1095,PV1096,PV1097,PV1098,PV1099,PV1100,PV1101,PV1102,PV1103,T13	unchanged
 game/magic/combat/hd_flare.kage	2853			660458169c4beee0d39f92c5db37413966508b89a71671cc79020f4b794afb14			added
+game/magic/combat/hd_sea.kage	1234			fbef42ee01ffa1075c990534013925d124beff3f6ab36cca1c3e20cde82d6974			added
 game/magic/combat/hdart/aerie-00.png	355363	1120	420	3e1b7e439d33ac8529d9ef1e54d1c0ff9c3d2ddc7d597a2e9089c1492d862e10	macos/art/figure/champions.py	XF06I	added
 game/magic/combat/hdart/aerie-01.png	352702	1120	420	1efa9b287e70a355ab0b9fbde93f26364fffcf31291341c2708802a19b8e39ab	macos/art/figure/champions.py		added
 game/magic/combat/hdart/aerie-02.png	351019	1120	420	b928ace6c9e01c066c03aa621186a9b8d9c34857902dc372263eae2263ccb68e	macos/art/figure/champions.py		added
