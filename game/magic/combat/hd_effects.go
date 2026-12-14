@@ -150,6 +150,18 @@ func (end *CombatEndScreen) ReportCompany(company []units.StackUnit, fame int, r
 	}
 }
 
+// Keep names together. Reserve up to three lines even if a whole company
+// fell. Center fits any unusually long names to the available line width.
+func destructionRows(names []string) []string {
+	var rows []string
+	for remaining := min(3, (len(names)+2)/3); remaining > 0; remaining-- {
+		n := (len(names) + remaining - 1) / remaining
+		rows = append(rows, strings.Join(names[:n], "  ·  "))
+		names = names[n:]
+	}
+	return rows
+}
+
 func (end *CombatEndScreen) drawHDBattleEnd(dst *ebiten.Image, detail, lost string, a float32) {
 	result := end.Result
 	if end.report.ready {
@@ -197,20 +209,36 @@ func (end *CombatEndScreen) drawHDBattleEnd(dst *ebiten.Image, detail, lost stri
 	skin.Fill(dst, image.Rect(0, 0, 320, 200), color.NRGBA{0, 7, 14, 105}, a)
 	fallen := end.report.fallen
 	top, bottom := 31, 158
+	rows := destructionRows(end.Destroyed)
+	if len(rows) > 0 {
+		top = 42
+		bottom = top + 92 + 11*len(rows)
+	}
 	if len(fallen) > 0 {
 		top, bottom = 10, 190
 	}
 	uilib.DrawHDPanel(dst, image.Rect(44, top, 276, bottom), a)
-	if end.Location == "" {
+	if len(end.Destroyed) > 0 {
+		skin.Icon(dst, emblem, 52, top+7, 29, a)
+		skin.Center(dst, end.Location, image.Rect(83, top+5, 237, top+18), 9, skin.Cream, a)
+	} else if end.Location == "" {
 		skin.Icon(dst, emblem, 138, top+6, 44, a)
 	} else {
 		skin.Icon(dst, emblem, 144, top+5, 32, a)
 		skin.Center(dst, end.Location, image.Rect(52, top+37, 268, top+51), 9, skin.Cream, a)
 	}
-	skin.Center(dst, title, image.Rect(49, top+51, 271, top+72), 13, skin.Gold, a)
-	skin.Line(dst, 70, top+74, 180, a)
-	skin.Center(dst, detail, image.Rect(52, top+77, 268, top+90), 8, skin.Cream, a)
-	skin.Center(dst, lost, image.Rect(52, top+91, 268, top+102), 7.2, skin.Cream, a)
+	headingTop, margin := top, 49
+	if len(end.Destroyed) > 0 {
+		headingTop, margin = top-33, 83
+	}
+	skin.Center(dst, title, image.Rect(margin, headingTop+51, 320-margin, headingTop+72), 13, skin.Gold, a)
+	skin.Line(dst, 70, headingTop+74, 180, a)
+	skin.Center(dst, detail, image.Rect(52, headingTop+77, 268, headingTop+90), 8, skin.Cream, a)
+	skin.Center(dst, lost, image.Rect(52, headingTop+91, 268, headingTop+102), 7.2, skin.Cream, a)
+	for i, row := range rows {
+		y := top + 70 + i*11
+		skin.Center(dst, row, image.Rect(52, y, 268, y+11), 7, skin.Quiet, a)
+	}
 	if len(fallen) > 0 {
 		heading := "Fallen in battle"
 		if result == CombatEndScreenResultRetreat {

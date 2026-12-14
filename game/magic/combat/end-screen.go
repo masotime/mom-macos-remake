@@ -52,6 +52,7 @@ type CombatEndScreen struct {
     // when fighting in a city, citizens and buildings may be lost
     PopulationLost int
     BuildingsLost int
+    Destroyed []string
     Cache *lbx.LbxCache
     ImageCache util.ImageCache
     UI *uilib.UI
@@ -74,6 +75,23 @@ func MakeCombatEndScreen(cache *lbx.LbxCache, result CombatEndScreenResult, unit
     return end
 }
 
+// PopulationLost counts citizen figures, each representing 1,000 residents.
+func (end *CombatEndScreen) townLoss() string {
+    people, buildings := "", ""
+    if end.PopulationLost > 0 {
+        people = fmt.Sprintf("%d,000 residents lost", end.PopulationLost)
+    }
+    if end.BuildingsLost == 1 {
+        buildings = "1 building destroyed"
+    } else if end.BuildingsLost > 1 {
+        buildings = fmt.Sprintf("%d buildings destroyed", end.BuildingsLost)
+    }
+    if people != "" && buildings != "" {
+        return people + ", " + buildings
+    }
+    return people + buildings
+}
+
 func (end *CombatEndScreen) MakeUI() *uilib.UI {
     const fadeSpeed = 7
 
@@ -85,18 +103,7 @@ func (end *CombatEndScreen) MakeUI() *uilib.UI {
 
     getAlpha := ui.MakeFadeIn(fadeSpeed)
 
-    // for population/buildings lost
-    extraText2 := ""
-    if end.PopulationLost > 0 || end.BuildingsLost > 0 {
-        switch {
-            case end.PopulationLost > 0 && end.BuildingsLost > 0:
-                extraText2 = fmt.Sprintf("%v citizens were lost and %v buildings were destroyed.", end.PopulationLost, end.BuildingsLost)
-            case end.PopulationLost > 0:
-                extraText2 = fmt.Sprintf("%v citizens were lost.", end.PopulationLost)
-            case end.BuildingsLost > 0:
-                extraText2 = fmt.Sprintf("%v buildings were destroyed.", end.BuildingsLost)
-        }
-    }
+    extraText2 := end.townLoss()
 
     extraText := ""
     switch {

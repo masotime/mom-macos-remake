@@ -4771,6 +4771,9 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
             endScreen.ReportCompany(humanCompany, fame, raised)
             endScreen.Items = items.report()
             endScreen.Location = zone.Location()
+            for _, building := range cityBuildingLoss {
+                endScreen.Destroyed = append(endScreen.Destroyed, game.Model.BuildingInfo.Name(building))
+            }
         }
 
         lastDrawer := game.LastDrawer()

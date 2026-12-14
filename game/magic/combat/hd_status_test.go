@@ -5,6 +5,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -89,5 +90,29 @@ func TestHDReportCountsRaisedEnemiesOnce(t *testing.T) {
 	end.ReportCompany([]units.StackUnit{living}, 0, nil)
 	if len(end.report.fallen) != 0 || end.report.fame != 0 {
 		t.Fatal("old company leaked into next report")
+	}
+}
+
+func TestBattleTownLosses(t *testing.T) {
+	for _, tc := range []struct {
+		people, buildings int
+		want              string
+	}{
+		{0, 0, ""},
+		{0, 1, "1 building destroyed"},
+		{1, 0, "1,000 residents lost"},
+		{3, 2, "3,000 residents lost, 2 buildings destroyed"},
+	} {
+		end := CombatEndScreen{PopulationLost: tc.people, BuildingsLost: tc.buildings}
+		if got := end.townLoss(); got != tc.want {
+			t.Errorf("town damage %q, want %q", got, tc.want)
+		}
+	}
+	names := []string{"Ship Wrights Guild", "Library", "Temple", "Fortress", "Smithy", "Miners Guild", "Bank", "Marketplace", "Farmers Market", "Sawmill"}
+	for i := 0; i <= len(names); i++ {
+		rows := destructionRows(names[:i])
+		if len(rows) > 3 || strings.Join(rows, "  ·  ") != strings.Join(names[:i], "  ·  ") {
+			t.Errorf("%d buildings, rows %q", i, rows)
+		}
 	}
 }

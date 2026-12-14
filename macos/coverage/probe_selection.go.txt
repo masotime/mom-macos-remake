@@ -119,7 +119,11 @@ func (q *audit) combatUI() {
 			for _, co := range companies([]int{0, 9, 3}[n]) {
 				company = append(company, co.Unit)
 			}
-			end := combat.MakeCombatEndScreen(q.Cache, outcome, len(company), n+1, 3000, 4)
+			names := []string{"Smithy", "Marketplace", "Mechanicians Guild", "Alchemists Guild", "Armorers Guild", "Stables", "Animists Guild", "Granary"}[:[]int{1, 8, 0}[n]]
+			end := combat.MakeCombatEndScreen(q.Cache, outcome, len(company), n+1, []int{0, 3, 1}[n], len(names))
+			end.Location = "Posen"
+			end.Destroyed = names
+			end.Items = []string{"1 artifact recovered", "2 artifacts lost", "1 artifact lost"}[n]
 			end.ReportCompany(company, []int{4, -3, 0}[n], nil)
 			end.UI.Counter += 17
 			q.centered(fmt.Sprintf("MC%02d", n+6), func(dst *ebiten.Image) { c.Draw(dst); end.Draw(dst) })
