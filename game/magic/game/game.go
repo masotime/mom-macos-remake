@@ -4009,20 +4009,30 @@ func (game *Game) doPlayerUpdate(yield coroutine.YieldFunc, player *playerlib.Pl
     leftClick := inputmanager.LeftClick()
     rightClick := inputmanager.RightClick()
 
+    clickedMap := leftClick && game.InOverworldArea(mouseX, mouseY)
     if player.SelectedStack != nil && player.SelectedStack.Plane() == game.Model.Plane {
         stack := player.SelectedStack
         origin := image.Pt(stack.X(), stack.Y())
         dx, dy := inputmanager.CombineMoveDeltas(keys)
         target := origin.Add(image.Pt(dx, dy))
-        clickedMap := leftClick && game.InOverworldArea(mouseX, mouseY)
         if clickedMap {
             target = image.Pt(game.ScreenToTile(float64(mouseX), float64(mouseY)))
         }
         target.X = game.Model.CurrentMap().WrapX(target.X)
         if target != origin {
             game.orderMove(yield, player, target, scale.Wide && clickedMap)
-        } else if clickedMap {
+        } else if clickedMap && !scale.Wide {
+            // HD has a separate Stop route control. Clicking a selected
+            // army again must not silently discard its remaining orders.
             stack.CurrentPath = nil
+        }
+    } else if scale.Wide && clickedMap {
+        // With no army selected on this plane, a click can inspect an
+        // existing route, including an exhausted army or a garrison.
+        x, y := game.ScreenToTile(float64(mouseX), float64(mouseY))
+        if stack := player.FindStack(game.Model.CurrentMap().WrapX(x), y, game.Model.Plane); stack != nil {
+            player.SetSelectedStack(stack)
+            game.RefreshUI()
         }
     }
 

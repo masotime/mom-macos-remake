@@ -13,6 +13,9 @@ SECTIONS = {
 
 NAMES = {
     "opening":"Initial garrison", "selected":"Field army", "field-orc":"Swordsmen in the field",
+    "income-gold":"Gold income", "income-mana":"Mana income", "income-food":"Food income",
+    "march-preview":"Two steps to Alderkeep", "march-cancel":"Canceled march",
+    "march-again":"Confirm the march", "temple-preview":"Route to the Fallen Temple",
     "march":"Joined garrison", "garrison":"Eight units at Alderkeep", "orc":"Swordsmen in the city",
     "shield-help":"Large Shield help", "rank-help":"Recruit help", "stats":"Unit attributes",
     "production":"Current production", "chosen":"Project selected", "buy":"Confirm purchase",

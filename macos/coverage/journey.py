@@ -143,9 +143,21 @@ def commands(case):
                 if step == 55:
                     # Let the defender finish moving. Step 56 opens Info.
                     command = wait(19, "combat-ready")
+                # Both marches cross two squares. Preview, cancel the first
+                # one once, then use Move to issue the actual order.
+                if step in (3, 52):
+                    preview = "march-preview" if step == 3 else "temple-preview"
+                    yield None, dict(command, Ticks=12, Shot=preview)
+                    if step == 3:
+                        yield None, dict(X=2231,Y=1353,Button="left",Ticks=10,Shot="march-cancel",Save="")
+                        yield None, dict(command, Ticks=12, Shot="march-again")
+                    command = dict(command, X=2429, Y=1353)
                 yield step, command
                 if step == 0:
                     yield None, dict(X=936,Y=799,Button="right",Ticks=32,Shot="selected",Save="")
+                    for i, name in enumerate(("gold", "mana", "food")):
+                        yield None, dict(X=2202+i*128,Y=467,Button="left",Ticks=12,Shot="income-"+name,Save="")
+                        yield None, dict(X=1240,Y=799,Button="right",Ticks=12,Shot="",Save="")
 
 
 def wait(ticks, shot=""):
@@ -245,6 +257,27 @@ def run(case, out):
     origin(case)
 
 
+def check_orders(case, frames):
+    from evidence import check
+    opening = case == "opening"
+    original = frames["selected" if opening else "ready"]
+    def check_unchanged(name):
+        current = frames[name]
+        for field in ("selected", "stacks", "turn", "gold", "mana", "food"):
+            check(current.get(field) == original.get(field), f"{name} changed {field}")
+        return current
+
+    for name in (["march-preview", "march-again"] if opening else ["temple-preview"]):
+        state = check_unchanged(name)
+        check("game.confirmRoute" in (state["trace"] or []), f"Missing preview at {name}")
+    if opening:
+        state = check_unchanged("march-cancel")
+        check(state["wide"] and "game.confirmRoute" not in (state["trace"] or []), "March did not cancel")
+        for name in ("income-gold", "income-mana", "income-food"):
+            state = check_unchanged(name)
+            check(not state["wide"] and state["layer"] > original["layer"], f"Missing report at {name}")
+
+
 def milestones(case, frames):
     """Check observable endpoints as well as art usage, so a missed click fails."""
     from evidence import check
@@ -332,6 +365,10 @@ def verify(out, write=False):
             log.append([case,i,r["turn"]+1,ticks,cmd["Button"] or "wait",cmd["X"],cmd["Y"],cmd["Ticks"],
                         " > ".join(r["trace"] or ["Map"]),hits,prepared,0,capture,stamp,digest(a),digest(b)])
         check(set(frames)=={p.stem for p in (d/"captures").glob("*.png")},case)
+        # Previously published galleries predate route confirmation. Require
+        # the new checkpoints on every new run and verify them on reinspection.
+        if case in ("opening", "temple") and (write or any(k.endswith("-preview") for k in frames)):
+            check_orders(case,frames)
         milestones(case,frames)
         previews = d/"previews"
         if write:
