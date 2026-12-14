@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -57,7 +58,9 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 		return
 	}
 	if !attacker.IsNeutral() {
+		before := attacker.Gold
 		attacker.AddGold(loot)
+		loot = attacker.Gold - before
 		attacker.Fame = max(0, attacker.Fame+town.FameForCaptureOrRaze(!raze))
 	}
 	if !town.Outpost && !attacker.IsNeutral() && !defender.IsNeutral() {
@@ -82,7 +85,13 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 	}
 	attacker.DidConquerCity(town, raze)
 	defender.DidLoseCity(town)
-	if !g.WatchMode && (attacker.IsHuman() || defender.IsHuman()) {
+	// Account for city plunder and the separate transfer from a fallen
+	// wizard. Use balance changes because either reserve may be capped.
+	afterCity, mana := attacker.Gold, attacker.Mana
+	report := func() {
+		if g.WatchMode || (!attacker.IsHuman() && !defender.IsHuman()) {
+			return
+		}
 		verb := "captured"
 		if raze {
 			verb = "razed"
@@ -108,11 +117,27 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 				Title: "Outpost destroyed",
 				Text:  fmt.Sprintf("Your army destroyed %s on %s (%d, %d). Outposts cannot be occupied and yield no gold.", town.Name, town.Plane, town.X, town.Y),
 			}
-		} else if loot > 0 {
-			g.Events <- &GameEventScroll{Title: "City " + verb, Text: fmt.Sprintf("You took %d gold from %s.", loot, town.Name)}
+		} else {
+			var lines, reserves []string
+			if loot > 0 {
+				lines = append(lines, fmt.Sprintf("You took %d gold from %s.", loot, town.Name))
+			}
+			if n := attacker.Gold - afterCity; n > 0 {
+				reserves = append(reserves, fmt.Sprintf("%d gold", n))
+			}
+			if n := attacker.Mana - mana; n > 0 {
+				reserves = append(reserves, fmt.Sprintf("%d mana", n))
+			}
+			if len(reserves) != 0 {
+				lines = append(lines, fmt.Sprintf("You gained %s from %s’s reserves.", strings.Join(reserves, " and "), defender.Wizard.Name))
+			}
+			if len(lines) != 0 {
+				g.Events <- &GameEventScroll{Title: "City " + verb, Text: strings.Join(lines, "\n")}
+			}
 		}
 	}
 	if defender.IsNeutral() || (!capital && len(defender.Cities) > 0) {
+		report()
 		return
 	}
 
@@ -141,20 +166,22 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 		attacker.AddMana(defender.Mana / 2)
 	}
 	defender.Mana /= 2
+	outcome, penalty := banish.Exiled, -20
 	if !canReturn {
+		outcome, penalty = banish.FinalCity, -40
+		if len(defender.Cities) > 0 {
+			outcome = banish.RealmDissolved
+		}
 		g.Model.eliminate(attacker, defender)
 	}
-	penalty := -20
-	if !canReturn {
-		penalty = -40
-	}
+	report()
 	for _, p := range g.Model.Players {
 		if p != attacker && p != defender {
 			p.AdjustDiplomaticRelation(attacker, penalty)
 		}
 	}
 	if (attacker.IsHuman() || defender.IsHuman()) && !g.WatchMode {
-		g.Events <- &GameEventShowBanish{Attacker: attacker, Defender: defender}
+		g.Events <- &GameEventShowBanish{Attacker: attacker, Defender: defender, Outcome: outcome}
 	}
 	if !attacker.IsNeutral() && (!defender.IsHuman() || !canReturn) {
 		spells := conquestSpells(attacker, defender)

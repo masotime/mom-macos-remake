@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -199,6 +200,40 @@ func TestOutpostLossNotice(t *testing.T) {
 		msg, ok := (<-g.Events).(*GameEventScroll)
 		if !ok || msg.Title != "Outpost destroyed" || !strings.Contains(msg.Text, "Willow on Arcanus (1, 1)") || strings.Contains(msg.Text, "no gold") == defend {
 			t.Fatalf("defending %v, got %#v", defend, msg)
+		}
+	}
+}
+
+func TestConquestReportsBeforeAndAfterTransfer(t *testing.T) {
+	for _, tc := range []struct {
+		extra             bool
+		skill, gold, mana int
+		want              banish.Outcome
+		report            string
+	}{
+		{true, 39, 0, 0, banish.RealmDissolved, "You took 100 gold from Tower.\nYou gained 50 gold and 66 mana from Vega’s reserves."},
+		{true, 40, 0, 0, banish.Exiled, "You took 100 gold from Tower.\nYou gained 66 mana from Vega’s reserves."},
+		{false, 40, 0, 0, banish.FinalCity, "You took 200 gold from Tower.\nYou gained 66 mana from Vega’s reserves."},
+		{true, 21, 29972, 30000, banish.RealmDissolved, "You took 28 gold from Tower."},
+		{true, 21, 29885, 29995, banish.RealmDissolved, "You took 100 gold from Tower.\nYou gained 15 gold and 5 mana from Vega’s reserves."},
+	} {
+		g, a, b, _ := conquestFixture()
+		target := conquestTown(b, 0, true)
+		if tc.extra {
+			conquestTown(b, 1, false)
+		}
+		a.Gold, a.Mana = tc.gold, tc.mana
+		b.Wizard.Name = "Vega"
+		b.Gold, b.Mana, b.CastingSkillPower = 200, 133, tc.skill*(tc.skill-1)+1
+		g.takeCity(a, b, target, cityCaptured)
+		if len(g.Events) < 2 {
+			t.Fatalf("missing events for %+v", tc)
+		}
+		if m, ok := (<-g.Events).(*GameEventScroll); !ok || m.Text != tc.report {
+			t.Fatalf("%+v: unexpected payment report %#v", tc, m)
+		}
+		if e, ok := (<-g.Events).(*GameEventShowBanish); !ok || e.Outcome != tc.want {
+			t.Fatalf("%+v: unexpected ending %#v", tc, e)
 		}
 	}
 }

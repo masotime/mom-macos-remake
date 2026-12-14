@@ -72,18 +72,19 @@ func (q *audit) siege() {
 func (q *audit) ending() {
 	human := q.Model.GetHumanPlayer()
 	rival := q.Model.GetEnemies(human)[0]
-	was := human.Defeated
-	defer func() { human.Defeated = was }()
-	for i, p := range []*player.Player{rival, human, human} {
-		human.Defeated = i == 2
-		victor := rival
-		if i == 0 {
-			victor = human
-		}
-		run, draw := banish.ShowBanishAnimation(q.Cache, victor, p)
-		q.movie(fmt.Sprintf("E0%d", i+1), true, run, draw, 49, 116, 188)
+	for _, scene := range []struct {
+		key                string
+		attacker, defender *player.Player
+		outcome            banish.Outcome
+	}{
+		{"E01", human, rival, banish.Exiled},
+		{"E02", rival, human, banish.Exiled},
+		{"E03", rival, human, banish.FinalCity},
+		{"E09", human, rival, banish.RealmDissolved},
+	} {
+		run, draw := banish.ShowBanishAnimation(q.Cache, scene.attacker, scene.defender, scene.outcome)
+		q.movie(scene.key, true, run, draw, 49, 116, 188)
 	}
-	human.Defeated = was
 	run, draw := q.masteryEnd(rival)
 	q.movie("E04", true, run, draw, 140)
 }

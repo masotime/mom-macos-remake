@@ -99,9 +99,9 @@ func MakeBanishFonts(cache *lbx.LbxCache) BanishFonts {
     }
 }
 
-func ShowBanishAnimation(cache *lbx.LbxCache, attackingWizard *playerlib.Player, defeatedWizard *playerlib.Player) (func (coroutine.YieldFunc) error, func (*ebiten.Image)) {
+func ShowBanishAnimation(cache *lbx.LbxCache, attackingWizard *playerlib.Player, defeatedWizard *playerlib.Player, outcome Outcome) (func (coroutine.YieldFunc) error, func (*ebiten.Image)) {
 
-    if scale.HD { return showExile(cache, attackingWizard, defeatedWizard) }
+    if scale.HD { return showExile(cache, attackingWizard, defeatedWizard, outcome) }
 
     imageCache := util.MakeImageCache(cache)
 

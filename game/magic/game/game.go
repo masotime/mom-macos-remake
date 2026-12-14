@@ -248,6 +248,7 @@ type GameEventSummonHero struct {
 }
 
 type GameEventShowBanish struct {
+    Outcome banish.Outcome
     Attacker *playerlib.Player
     Defender *playerlib.Player
 }
@@ -2555,7 +2556,7 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         if game.State == GameStateQuit { return }
                     case *GameEventShowBanish:
                         banishEvent := event.(*GameEventShowBanish)
-                        game.doBanish(yield, banishEvent.Attacker, banishEvent.Defender)
+                        game.doBanish(yield, banishEvent)
                     case *GameEventNotice:
                         notice := event.(*GameEventNotice)
                         game.doNotice(yield, game.HudUI, notice.Message)
@@ -3427,8 +3428,8 @@ func (game *Game) defeatCity(yield coroutine.YieldFunc, attacker *playerlib.Play
     if result.rampage() { removeRampage(attacker, stack) }
 }
 
-func (game *Game) doBanish(yield coroutine.YieldFunc, attacker *playerlib.Player, defender *playerlib.Player) {
-    banishLogic, banishDraw := banish.ShowBanishAnimation(game.Cache, attacker, defender)
+func (game *Game) doBanish(yield coroutine.YieldFunc, e *GameEventShowBanish) {
+    banishLogic, banishDraw := banish.ShowBanishAnimation(game.Cache, e.Attacker, e.Defender, e.Outcome)
 
     game.pushFilm(banishDraw)
     defer game.PopDrawer()

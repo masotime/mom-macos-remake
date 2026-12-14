@@ -54,7 +54,7 @@ func NewEngine(scenario int) (*Engine, error) {
         },
     }
 
-    logic, draw := banish.ShowBanishAnimation(cache, &player1, &player2)
+    logic, draw := banish.ShowBanishAnimation(cache, &player1, &player2, banish.Exiled)
 
     return &Engine{
         LbxCache: cache,

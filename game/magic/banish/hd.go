@@ -16,18 +16,31 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
 
+// Outcome must be determined before the loser's surviving towns change hands.
+type Outcome int
+
+const (
+	Exiled Outcome = iota
+	FinalCity
+	RealmDissolved
+)
+
 type exileScene struct {
+	outcome            Outcome
 	attacker, defender *playerlib.Player
 	tick               uint64
 }
 
 func (s exileScene) report() (string, string) {
 	name := s.defender.Wizard.Name
-	if s.defender.Defeated {
+	switch s.outcome {
+	case FinalCity:
 		if s.defender.IsHuman() {
 			return "Defeat", "Your last city has fallen."
 		}
 		return name + " has fallen", "The last city of this realm has fallen."
+	case RealmDissolved:
+		return name + " cannot return", "The remaining settlements are now independent."
 	}
 	if s.defender.IsHuman() {
 		return "Banished", "Cast the Spell of Return to establish a new fortress."
@@ -116,7 +129,7 @@ func (s *exileScene) draw(dst *ebiten.Image) {
 	title, body := s.report()
 	if t < 82 {
 		title = "The fortress falls"
-		if s.defender.Defeated {
+		if s.outcome == FinalCity {
 			title = "The last city falls"
 		}
 		body = fmt.Sprintf("%s broke through the defenses of %s.", victor, s.defender.Wizard.Name)
@@ -125,8 +138,8 @@ func (s *exileScene) draw(dst *ebiten.Image) {
 	skin.Center(dst, body, image.Rect(24, h-28, w-24, h-9), 9.5, skin.Cream, 1)
 }
 
-func showExile(cache *lbx.LbxCache, attacker, defender *playerlib.Player) (func(coroutine.YieldFunc) error, func(*ebiten.Image)) {
-	scene := &exileScene{attacker: attacker, defender: defender}
+func showExile(cache *lbx.LbxCache, attacker, defender *playerlib.Player, outcome Outcome) (func(coroutine.YieldFunc) error, func(*ebiten.Image)) {
+	scene := &exileScene{attacker: attacker, defender: defender, outcome: outcome}
 	yell, err := audio.LoadSound(cache, 35)
 	return func(yield coroutine.YieldFunc) error {
 		for scene.tick = 0; scene.tick < 239; scene.tick++ {
