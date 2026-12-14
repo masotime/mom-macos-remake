@@ -152,6 +152,10 @@ func (game *Game) drawListMap(dst *ebiten.Image, x, y int, plane data.Plane, fog
 	frame(dst, dst.Bounds(), brass, 2)
 	vector.StrokeCircle(dst, float32(dst.Bounds().Min.X+dst.Bounds().Dx()/2), float32(dst.Bounds().Min.Y+dst.Bounds().Dy()/2), 11, 2, cream, true)
 }
+func (world *Overworld) knowsCity(c *citylib.City) bool {
+	return world.Fog == nil || world.Fog.GetFog(c.X, c.Y) != data.FogTypeUnexplored
+}
+
 func drawInsetTerrain(mini *ebiten.Image, world *Overworld, cols, rows int, mist *hdFog) {
 	m := mini.Bounds()
 	mini.Fill(ink)
@@ -166,15 +170,16 @@ func drawInsetTerrain(mini *ebiten.Image, world *Overworld, cols, rows int, mist
 	world.Map.DrawLayer1(cam, world.Counter, world.ImageCache, mini, geo)
 	// Fog must cover every unseen pixel before any town marker is drawn.
 	mist.paint(mini, world, geo, left, top, cols, rows)
-	fogAt := func(x, y int) data.FogType { return world.Fog.GetFog(world.Map.WrapX(left+x), top+y) }
 	for _, c := range world.Cities {
-		x, y := world.Map.XDistance(world.Map.WrapX(center.X), c.X)+cols/2, c.Y-top
-		if x < 0 || x >= cols || y < 0 || y >= rows || fogAt(x, y) == data.FogTypeUnexplored {
+		y := c.Y - top
+		if y < 0 || y >= rows || !world.knowsCity(c) {
 			continue
 		}
-		px, py := float32((float64(x)+.5)*sx), float32((float64(y)+.5)*sy)
-		vector.FillCircle(mini, px, py, 7, ink, true)
-		vector.FillCircle(mini, px, py, 6, cream, true)
-		vector.FillCircle(mini, px, py, 4, c.GetBanner().Color(), true)
+		for x := world.Map.WrapX(c.X - left); x < cols; x += world.Map.Width() {
+			px, py := float32((float64(x)+.5)*sx), float32((float64(y)+.5)*sy)
+			vector.FillCircle(mini, px, py, 7, ink, true)
+			vector.FillCircle(mini, px, py, 6, cream, true)
+			vector.FillCircle(mini, px, py, 4, c.GetBanner().Color(), true)
+		}
 	}
 }

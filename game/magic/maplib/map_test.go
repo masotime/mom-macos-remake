@@ -8,6 +8,26 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/data"
 )
 
+func TestWrappedColumns(t *testing.T) {
+    for _, width := range []int{1, 2, 5, 59, 60, 61} {
+        m := Map{Map: terrain.MakeMap(1, width)}
+        for from := -width; from < 2*width; from++ {
+            for to := -width; to < 2*width; to++ {
+                dx := m.XDistance(from, to)
+                if m.WrapX(from + dx) != m.WrapX(to) || max(dx, -dx) > width/2 || dx != -m.XDistance(to, from) {
+                    t.Fatalf("width %d, %d to %d gave %d", width, from, to, dx)
+                }
+                if max(to-from, from-to)*2 == width && dx != to-from {
+                    t.Fatalf("half-world tie changed direction from %d to %d", from, to)
+                }
+                if d := m.WrapDistance(image.Pt(from, 1), image.Pt(to, 3)); d != max(dx, -dx, 2) {
+                    t.Fatalf("square distance from %d to %d gave %d", from, to, d)
+                }
+            }
+        }
+    }
+}
+
 func TestMap(t *testing.T) {
     rawMap := terrain.MakeMap(10, 10)
     xmap := Map{

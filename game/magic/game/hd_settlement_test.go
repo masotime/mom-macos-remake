@@ -7,6 +7,18 @@ import (
 	"unicode/utf8"
 )
 
+func TestCompactTitleSize(t *testing.T) {
+	for _, name := range []string{"Karsol", "Rivendale", "Ashenwood", "Bjørn Northeastern Anchorage"} {
+		lines, width, n := settlementTitle(name, 1.0/3)
+		if len(lines) != 1 || !utf8.ValidString(lines[0]) || n < 18 || width > 100 {
+			t.Fatalf("42-column label %q at %d pt with width %d", lines, n, width)
+		}
+		if len(name) < 10 && lines[0] != name {
+			t.Fatalf("short name %s clipped to %q", name, lines)
+		}
+	}
+}
+
 func TestMapTitleSize(t *testing.T) {
 	for _, zoom := range []float64{.5, .6, .8, 1} {
 		for _, name := range []string{"Alderkeep", "Northwind Crossing", "Bjørn", "Númenorianthalasdorothirion"} {

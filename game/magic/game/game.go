@@ -6856,6 +6856,10 @@ func (overworld *Overworld) DrawOverworld(screen *ebiten.Image, geom ebiten.GeoM
     cityPositions := make(map[image.Point]struct{})
 
     for _, city := range overworld.Cities {
+        // A nameplate or flag can extend onto an explored neighbor.
+        if !overworld.knowsCity(city) {
+            continue
+        }
         var cityPic *ebiten.Image
         var err error
         cityPositions[image.Point{city.X, city.Y}] = struct{}{}

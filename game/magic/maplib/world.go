@@ -156,8 +156,8 @@ func (m *Map) baseType(p image.Point) terrain.TerrainType {
 
 // WrapDistance is the square radius used for world generation.
 func (m *Map) WrapDistance(a, b image.Point) int {
-	dx := max(a.X, b.X) - min(a.X, b.X)
-	return max(min(dx, m.Width()-dx), max(a.Y, b.Y)-min(a.Y, b.Y))
+	dx := m.XDistance(a.X, b.X)
+	return max(dx, -dx, max(a.Y, b.Y)-min(a.Y, b.Y))
 }
 
 func (m *Map) separated(p image.Point, others []image.Point, distance int) bool {

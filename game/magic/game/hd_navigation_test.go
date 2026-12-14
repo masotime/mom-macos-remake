@@ -66,6 +66,47 @@ func navigationWorld() (*Game, *Overworld) {
 	return &Game{Model: model}, &Overworld{Map: m, Fog: fog}
 }
 
+func TestAtlasExploration(t *testing.T) {
+	g, world := navigationWorld()
+	m := g.Model.CurrentMap()
+	p := g.Model.GetHumanPlayer()
+	p.ArcanusFog = world.Fog
+	rival := &playerlib.Player{}
+	g.Model.Players = append(g.Model.Players, rival)
+	town := &citylib.City{X: 0, Y: 4, Name: "West", Plane: m.Plane, ReignProvider: rival}
+	rival.Cities = map[data.PlanePoint]*citylib.City{town.GetPlanePoint(): town}
+	for x, unit := range []units.Unit{units.HighMenSpearmen, units.HighMenSpearmen, units.Nightblades} {
+		u := units.MakeOverworldUnit(unit, x, 4, m.Plane)
+		rival.Stacks = append(rival.Stacks, playerlib.MakeUnitStackFromUnits([]units.StackUnit{u}))
+	}
+	for i, kind := range []maplib.EncounterType{maplib.EncounterTypeRuins, maplib.EncounterTypePlaneTower} {
+		m.ExtraMap[image.Pt(i+3, 4)] = map[maplib.ExtraKind]maplib.ExtraTile{
+			maplib.ExtraKindEncounter: &maplib.ExtraEncounter{Type: kind, Units: []units.Unit{units.HighMenSpearmen}},
+		}
+	}
+	m.ExtraMap[image.Pt(5, 4)] = map[maplib.ExtraKind]maplib.ExtraTile{
+		maplib.ExtraKindMagicNode: &maplib.ExtraMagicNode{Kind: maplib.MagicNodeNature},
+	}
+	if entries, n := g.atlasEntries(m.Plane, world); n != 0 || len(entries) != 0 || world.knowsCity(town) {
+		t.Fatalf("unexplored details %v", entries)
+	}
+	for x := range 6 {
+		world.Fog[x][4] = data.FogTypeExplored
+	}
+	entries, n := g.atlasEntries(m.Plane, world)
+	if n != 6 || len(entries) != 4 || entries[image.Pt(0, 4)].name != "West" || entries[image.Pt(3, 4)].name != "Ruins" ||
+		entries[image.Pt(4, 4)].mark != atlasTower || entries[image.Pt(5, 4)].name != "Nature Node" {
+		t.Fatalf("explored towns and sites %v", entries)
+	}
+	for x := range 3 {
+		world.Fog[x][4] = data.FogTypeVisible
+	}
+	entries, _ = g.atlasEntries(m.Plane, world)
+	if len(entries) != 5 || entries[image.Pt(0, 4)].mark != atlasTown || entries[image.Pt(1, 4)].mark != atlasArmy || entries[image.Pt(2, 4)].mark != atlasGround {
+		t.Fatalf("visible armies, garrisons and invisible units %v", entries)
+	}
+}
+
 func TestHoverSurvey(t *testing.T) {
 	g, w := navigationWorld()
 	p := image.Pt(2, 8)

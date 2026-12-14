@@ -50,7 +50,7 @@ func drawSettlement(dst *ebiten.Image, geom ebiten.GeoM, x, y int, c *citylib.Ci
 	poleY := top + w/9
 	drawPennon(dst, poleX, poleY, zoom, flag, c.HasFortress(), counter)
 	paint(dst, art, bounds(px-w/2, top, w, w))
-	if zoom >= .49 {
+	if zoom >= .32 {
 		lines, width, n := settlementTitle(c.Name, zoom)
 		h := (n+3)*len(lines) + 4
 		plaque := bounds(px-width/2, base-6, width, h)
@@ -74,11 +74,16 @@ func settlementTitle(name string, zoom float64) ([]string, int, int) {
 	face := labelFace(n, false)
 	width := func(s string) int { w, _ := text.Measure(s, face, 0); return int(math.Ceil(w)) + 14 }
 	minW, maxW := max(96, int(154*zoom)), max(136, int(261*zoom))
+	// At 42 by 30 limit the overlap with the next row. Hover for the full name.
+	compact := zoom < .49
+	if compact {
+		minW, maxW = 64, int(300*zoom)
+	}
 	lines := []string{name}
 	best := width(name)
 	if best > maxW {
 		for i, r := range name {
-			if r == ' ' && i > 0 && i+1 < len(name) {
+			if !compact && r == ' ' && i > 0 && i+1 < len(name) {
 				a, b := name[:i], name[i+1:]
 				if w := max(width(a), width(b)); w < best {
 					best = w

@@ -207,6 +207,7 @@ func (game *Game) hdAtlas(yield coroutine.YieldFunc) {
 	plane := game.Model.Plane
 	players := game.chartPlayers(true)
 	var page *ebiten.Image
+	var entries map[image.Point]atlasEntry
 	explored := 0
 	defer func() {
 		if page != nil {
@@ -227,31 +228,10 @@ func (game *Game) hdAtlas(yield coroutine.YieldFunc) {
 			page = ebiten.NewImage(b.Dx(), b.Dy())
 			explored = 0
 			world := Overworld{Camera: camera.MakeCameraAt(w/2, h/2), Map: m, Fog: fog, ImageCache: &game.ImageCache, Counter: game.Counter}
-			for _, c := range game.Model.AllCities() {
-				if c.Plane == plane {
-					world.Cities = append(world.Cities, c)
-				}
-			}
 			drawInsetTerrain(page, &world, w, h, &hdFog{})
-			for x := range w {
-				for y := range h {
-					if fog.GetFog(x, y) != data.FogTypeUnexplored {
-						explored++
-					}
-				}
-			}
-			for _, other := range game.Model.Players {
-				if other.Defeated {
-					continue
-				}
-				for _, stack := range other.Stacks {
-					if !other.PresentOn(stack, plane) || (other != p && p.ObserveEnemyOn(stack, plane) == nil) {
-						continue
-					}
-					x := (float32(stack.X()) + .5) * float32(b.Dx()) / float32(w)
-					y := (float32(stack.Y()) + .5) * float32(b.Dy()) / float32(h)
-					vector.StrokeCircle(page, x, y, 9, 3, chartColor(stack.GetBanner()), true)
-				}
+			entries, explored = game.atlasEntries(plane, &world)
+			for pt, e := range entries {
+				atlasGlyph(page, atlasCell(pt, w, h).Sub(b.Min), e.mark, chartColor(e.banner))
 			}
 		}
 		paint(dst, page, b)
@@ -261,11 +241,16 @@ func (game *Game) hdAtlas(yield coroutine.YieldFunc) {
 		}
 		skin.Icon(dst, skin.Emblem(6), 263, 8, 25, 1)
 		skin.Center(dst, fmt.Sprintf("%.1f%% explored", float64(explored)*100/float64(w*h)), image.Rect(243, 33, 309, 45), 8, skin.Quiet, 1)
-		for i, other := range players {
-			y := 48 + 11*i
-			skin.Fill(dst, image.Rect(248, y+2, 254, y+8), chartColor(other.GetBanner()), 1)
-			skin.Text(dst, other.Wizard.Name, image.Rect(257, y, 309, y+10), 8, skin.Cream, 1)
+		for i := 0; i <= len(players); i++ {
+			name, banner := "Independent", data.BannerBrown
+			if i < len(players) {
+				name, banner = players[i].Wizard.Name, players[i].GetBanner()
+			}
+			y := 45 + 9*i
+			skin.Fill(dst, image.Rect(248, y+2, 253, y+7), chartColor(banner), 1)
+			skin.Text(dst, name, image.Rect(257, y, 309, y+9), 7, skin.Cream, 1)
 		}
+		atlasLegend(dst)
 		if pt, ok := atlasTile(image.Pt(inputmanager.MousePosition()), w, h); ok {
 			mark := atlasCell(pt, w, h)
 			frame(dst, mark, ink, 4)
@@ -274,15 +259,12 @@ func (game *Game) hdAtlas(yield coroutine.YieldFunc) {
 			if fog.GetFog(pt.X, pt.Y) != data.FogTypeUnexplored {
 				tile := m.GetTile(pt.X, pt.Y)
 				name = tile.Name(m)
-				for _, c := range game.Model.AllCities() {
-					if c.Plane == plane && c.X == pt.X && c.Y == pt.Y {
-						name = c.Name
-						break
-					}
+				if e := entries[pt]; e.name != "" {
+					name = e.name
 				}
 			}
-			skin.Center(dst, name, image.Rect(244, 112, 309, 125), 9, skin.Gold, 1)
-			skin.Center(dst, fmt.Sprintf("%d, %d", pt.X, pt.Y), image.Rect(245, 126, 308, 137), 7.5, skin.Quiet, 1)
+			skin.Center(dst, name, image.Rect(244, 120, 309, 132), 8.7, skin.Gold, 1)
+			skin.Center(dst, fmt.Sprintf("%d, %d", pt.X, pt.Y), image.Rect(245, 132, 308, 142), 7.2, skin.Quiet, 1)
 		}
 		uilib.DrawHDButton(dst, atlasSwitch, plane.Opposite().String(), false, 1)
 		uilib.DrawHDButton(dst, atlasClose, "Close", false, 1)
