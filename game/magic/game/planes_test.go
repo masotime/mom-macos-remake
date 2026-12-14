@@ -15,6 +15,7 @@ func TestEarthGateArrivesAtOccupiedTown(t *testing.T) {
 	m, _, _ := raidWorld()
 	p := m.Players[0]
 	g := Game{Model: m, Events: make(chan GameEvent, 10)}
+	origin := p.FindCity(6, 4, data.PlaneArcanus)
 	dest := city.MakeCity("Garden", 10, 7, data.RaceOrc, m.BuildingInfo, m.ArcanusMap, m, p)
 	dest.Population = 9000
 	p.AddCity(dest)
@@ -29,11 +30,27 @@ func TestEarthGateArrivesAtOccupiedTown(t *testing.T) {
 	speed := rider.GetMovesLeft(true)
 	g.orderMove(nil, p, image.Pt(10, 7), true)
 	if rider.GetX() != 10 || rider.GetY() != 7 || guard.GetX() != 6 || guard.GetY() != 4 ||
-		!rider.GetMovesLeft(true).Equals(speed.Subtract(fraction.FromInt(1))) || p.SelectedStack.Size() != 2 || len(dest.GetGarrison()) != 2 || len(p.GetCities()[0].GetGarrison()) != 1 {
-		t.Fatalf("gate coordinates %d,%d garrisons %d,%d", rider.GetX(), rider.GetY(), len(dest.GetGarrison()), len(p.GetCities()[0].GetGarrison()))
+		!rider.GetMovesLeft(true).Equals(speed.Subtract(fraction.FromInt(1))) || p.SelectedStack.Size() != 2 || len(dest.GetGarrison()) != 2 || len(origin.GetGarrison()) != 1 {
+		t.Fatalf("gate coordinates %d,%d garrisons %d,%d", rider.GetX(), rider.GetY(), len(dest.GetGarrison()), len(origin.GetGarrison()))
 	}
 	if p.GetFog(data.PlaneArcanus).GetFog(10, 7) != data.FogTypeVisible {
 		t.Error("no sight on arrival")
+	}
+}
+
+func TestCityListFollowsFoundation(t *testing.T) {
+	m, _, _ := raidWorld()
+	p := m.Players[0]
+	first := p.FindCity(6, 4, data.PlaneArcanus)
+	second := p.AddCity(city.MakeCity("Garden", 1, 2, data.RaceOrc, m.BuildingInfo, m.ArcanusMap, m, p))
+	for range 20 {
+		if c := p.GetCities(); c[0] != first || c[1] != second {
+			t.Fatal("city list lost foundation order")
+		}
+	}
+	first.Founded, second.Founded = 0, 0
+	if c := p.GetCities(); c[0] != second || c[1] != first {
+		t.Fatal("legacy saves need a stable map order")
 	}
 }
 

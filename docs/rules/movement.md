@@ -42,3 +42,7 @@ Checks cover [boarding and pace](../../game/magic/player/transport_test.go) and 
 - Automatic road crews no longer drop later work orders or start construction on the same turn they move. Selecting engineers for an order leaves unselected engineers behind. An already finished destination terminates the order.
 - [Purify](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/UNITSTK.c#L1755-L1844) tests the sum of participating units' previous turns against four, then advances each counter. One through four participants take five, three, three and two turns respectively. Interrupted work leaves with the worker. The old calculation could finish in a single turn.
 - [Per-unit progress](../../game/magic/units/serialize.go) persists. Older saves estimate elapsed months using the former rate and the current crew because the old format only kept the total score. [Checks](../../game/magic/game/fieldwork_test.go) include interruption, a route with an unselected Dwarf, one through nine purifiers, native save round trips and the old score conversion.
+
+### Repeated gate checks
+
+An intermittent Earth Gate regression test read an arbitrary city twice. The selected rider and remaining guard were in the right places. [GetCities](../../game/magic/player/player.go) now returns towns in founding order, with plane and coordinates for legacy ties. [The test](../../game/magic/game/planes_test.go) checks the origin by coordinates and separately checks ordering. The move still costs one point.

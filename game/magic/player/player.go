@@ -1660,7 +1660,12 @@ func (player *Player) RemoveUnit(unit units.StackUnit) {
 }
 
 func (player *Player) GetCities() []*citylib.City {
-    return slices.Collect(maps.Values(player.Cities))
+    towns := slices.Collect(maps.Values(player.Cities))
+    // Preserve town order across calls, including older saves without founding dates.
+    slices.SortFunc(towns, func(a, b *citylib.City) int {
+        return cmp.Or(cmp.Compare(a.Founded, b.Founded), cmp.Compare(a.Plane, b.Plane), cmp.Compare(a.Y, b.Y), cmp.Compare(a.X, b.X))
+    })
+    return towns
 }
 
 func (player *Player) AddCity(city *citylib.City) *citylib.City {
