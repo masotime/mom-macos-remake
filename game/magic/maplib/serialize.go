@@ -267,7 +267,19 @@ func (road ExtraRoad) Reconstruct(raw map[string]any, x int, y int, map_ *Map) *
 }
 
 func (tower *ExtraOpenTower) Serialize() map[string]any {
+    if tower.Owner != nil {
+        return map[string]any{"owner": tower.Owner.String()}
+    }
     return map[string]any{}
+}
+
+func reconstructTower(raw map[string]any) *ExtraOpenTower {
+    for _, banner := range data.AllBanners() {
+        if banner.String() == raw["owner"] {
+            return &ExtraOpenTower{Owner: &banner}
+        }
+    }
+    return &ExtraOpenTower{}
 }
 
 func (corruption *ExtraCorruption) Serialize() map[string]any {
@@ -279,7 +291,7 @@ func ReconstructExtraTile(kind ExtraKind, data map[string]any, wizards []Wizard,
         case ExtraKindBonus: return ExtraBonus{}.Reconstruct(data)
         case ExtraKindMagicNode: return ExtraMagicNode{}.Reconstruct(data, wizards)
         case ExtraKindEncounter: return ExtraEncounter{}.Reconstruct(data, wizards)
-        case ExtraKindOpenTower: return &ExtraOpenTower{}
+        case ExtraKindOpenTower: return reconstructTower(data)
 
         case ExtraKindRoad: return ExtraRoad{}.Reconstruct(data, x, y, map_)
         case ExtraKindVolcano: return ExtraVolcano{}.Reconstruct(data, wizards)

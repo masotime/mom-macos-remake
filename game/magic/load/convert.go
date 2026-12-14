@@ -152,7 +152,11 @@ func (saveGame *SaveGame) ConvertMap(terrainData *terrain.TerrainData, plane dat
         if tower.Owner == -1 {
             continue
         }
-        map_.ExtraMap[point][maplib.ExtraKindOpenTower] = &maplib.ExtraOpenTower{}
+        map_.SetPlaneTower(point.X, point.Y)
+        if owner := int(tower.Owner); owner >= 0 && owner < len(players) && players[owner] != nil {
+            banner := players[owner].GetBanner()
+            map_.OpenTower(point.X, point.Y).Owner = &banner
+        }
     }
 
     for _, lair := range saveGame.Lairs {

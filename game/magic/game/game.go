@@ -3564,6 +3564,9 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
 
                     // note: doCombat will already call defeatCity if the attacker wins the battle
                     state := game.doCombat(yield, player, stack, defenderPlayer, otherStack, zone)
+                    if state.IsWinner(combat.TeamAttacker) {
+                        game.Model.visitTower(player, stack)
+                    }
                     withdrawAttackers(player, stack, oldX, oldY, state)
 
                     stack.ExhaustMoves()
@@ -3588,6 +3591,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
                 }
             }
 
+            game.Model.visitTower(player, stack)
             if metWizard {
                 stopMoving = true
                 break quitMoving
@@ -4408,6 +4412,7 @@ func (game *Game) clearEncounter(player *playerlib.Player, stack *playerlib.Unit
         otherMap := game.GetMap(mapUse.Plane.Opposite())
         otherMap.RemoveEncounter(x, y)
         otherMap.SetPlaneTower(x, y)
+        game.Model.visitTower(player, stack)
     }
 
     point := data.PlanePoint{X: x, Y: y, Plane: mapUse.Plane}

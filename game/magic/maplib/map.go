@@ -365,6 +365,8 @@ func (extra *ExtraEncounter) DrawLayer2(screen *ebiten.Image, imageCache *util.I
 }
 
 type ExtraOpenTower struct {
+    // Last banner to pass through. An unguarded tower remains open to all.
+    Owner *data.BannerType
 }
 
 func (extra *ExtraOpenTower) DrawLayer1(screen *ebiten.Image, imageCache *util.ImageCache, options *ebiten.DrawImageOptions, counter uint64, tileWidth int, tileHeight int){
@@ -1288,6 +1290,10 @@ func (mapObject *Map) RemoveEncounter(x int, y int) {
 // an open plane tower
 func (mapObject *Map) SetPlaneTower(x int, y int) {
     mapObject.ensureExtras(x, y)[ExtraKindOpenTower] = &ExtraOpenTower{}
+}
+
+func (m *Map) OpenTower(x, y int) *ExtraOpenTower {
+    return getExtra[*ExtraOpenTower](m.ExtraMap[image.Pt(x,y)], ExtraKindOpenTower)
 }
 
 func (mapObject *Map) HasOpenTower(x int, y int) bool {

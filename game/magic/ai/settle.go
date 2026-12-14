@@ -75,13 +75,12 @@ func (f *fieldPlan) settle(s *player.UnitStack, u units.StackUnit) {
 		return
 	}
 
-	// A staffed open tower is the HD map's evidence of current control.
 	home := f.p.FindFortressCity()
 	if home != nil && z == home.Plane && !f.w.HasEnchantment(data.EnchantmentPlanarSeal) {
 		towers := m.GetOpenTowerLocations()
 		slices.SortFunc(towers, func(a, b image.Point) int { return nearestFirst(m, here, a, b) })
 		for _, pt := range towers {
-			if f.p.FindStack(pt.X, pt.Y, z) == nil || f.land.at(pt.X, pt.Y, z) != land || f.blocked[square(pt, z.Opposite())] {
+			if !f.p.ControlsTower(m, pt.X, pt.Y) || f.land.at(pt.X, pt.Y, z) != land || f.blocked[square(pt, z.Opposite())] {
 				continue
 			}
 			dst := f.land.at(pt.X, pt.Y, z.Opposite())

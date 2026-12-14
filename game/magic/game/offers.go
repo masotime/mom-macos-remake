@@ -173,8 +173,12 @@ func (game *Game) mercenaryPlanes(p *player.Player) [2]bool {
 	}
 	for _, s := range p.Stacks {
 		present[s.Plane()] = true
-		if game.GetMap(s.Plane()).HasOpenTower(s.X(), s.Y()) {
-			return [2]bool{true, true}
+	}
+	if world := game.GetMap(data.PlaneArcanus); world != nil {
+		for _, pt := range world.GetOpenTowerLocations() {
+			if p.ControlsTower(world, pt.X, pt.Y) {
+				return [2]bool{true, true}
+			}
 		}
 	}
 	return present

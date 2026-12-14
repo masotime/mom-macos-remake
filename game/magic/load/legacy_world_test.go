@@ -109,6 +109,20 @@ func TestRetailSaveConversion(t *testing.T) {
 }
 
 func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
+	for _, tower := range save.Towers {
+		for _, world := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+			tile := m.GetMap(world).OpenTower(int(tower.X), int(tower.Y))
+			if tower.Owner < 0 {
+				if tile != nil {
+					t.Fatal("guarded tower already open", world)
+				}
+				continue
+			}
+			if i := int(tower.Owner); i < len(m.Players) && (tile == nil || tile.Owner == nil || *tile.Owner != m.Players[i].GetBanner()) {
+				t.Fatal("lost tower control", world, i)
+			}
+		}
+	}
 	t.Helper()
 	if m.GrandVizier != (save.GrandVizier == 1) || m.TurnNumber != uint64(save.Turn) || m.LastEventTurn != uint64(save.Events.LastEvent) {
 		t.Fatal("month")

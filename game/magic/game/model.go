@@ -834,6 +834,9 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
 
                 // state := game.doCombat(yield, player, stack, enemy, enemyStack, zone)
                 state := handlers.DoCombat(player, stack, enemy, enemyStack, zone)
+                if state.IsWinner(combat.TeamAttacker) {
+                    model.visitTower(player, stack)
+                }
 
                 withdrawAttackers(player, stack, oldX, oldY, state)
 
@@ -847,6 +850,7 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
                 return nil
             }
         }
+        model.visitTower(player, stack)
     } else {
         player.AIBehavior.InvalidMove(stack)
         return nil
