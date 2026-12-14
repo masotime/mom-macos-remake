@@ -156,10 +156,14 @@ func (node *ExtraMagicNode) Serialize() map[string]any {
 
     if node.MeldingWizard != nil {
         out["melder"] = node.MeldingWizard.GetBanner().String()
+    }
+    if node.GuardianSpiritMeld || node.MeldingWizard != nil {
         out["guardian spirit"] = node.GuardianSpiritMeld
-
-        if node.Warped {
-            out["warped"] = node.Warped
+    }
+    if node.Warped {
+        out["warped"] = true
+        // DOS stores the warp flag, but only identifies the melding wizard.
+        if node.WarpedOwner != nil {
             out["warped owner"] = node.WarpedOwner.GetBanner().String()
         }
     }
@@ -170,7 +174,8 @@ func (node *ExtraMagicNode) Serialize() map[string]any {
 func (node ExtraMagicNode) Reconstruct(raw map[string]any, wizards []Wizard) *ExtraMagicNode {
 
     var zone []image.Point
-    for _, val := range raw["zone"].([]any) {
+    points, _ := raw["zone"].([]any)
+    for _, val := range points {
         pointData, err := json.Marshal(val)
         if err != nil {
             continue

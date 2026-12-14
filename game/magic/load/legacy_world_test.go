@@ -3,6 +3,7 @@ package load
 import (
 	"encoding/json"
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,11 +13,13 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/settings"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
@@ -110,6 +113,41 @@ func TestRetailSaveConversion(t *testing.T) {
 
 func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 	human := m.GetHumanPlayer()
+	for plane, flags := range [][][]uint8{save.ArcanusMapSquareFlags, save.MyrrorMapSquareFlags} {
+		world := m.GetMap(data.Plane(plane))
+		for x, column := range flags {
+			for y, value := range column {
+				extras := world.ExtraMap[image.Pt(x, y)]
+				road, hasRoad := extras[maplib.ExtraKindRoad].(*maplib.ExtraRoad)
+				if world.HasCorruption(x, y) != (value&32 != 0) || hasRoad != (value&24 != 0) || hasRoad && road.Enchanted != (value&16 != 0) {
+					t.Fatal("road or corruption changed", plane, x, y)
+				}
+				volcano, exists := extras[maplib.ExtraKindVolcano].(*maplib.ExtraVolcano)
+				if exists != (terrain.GetTile(world.Map.Terrain[x][y]).TerrainType() == terrain.Volcano) {
+					t.Fatal("missing or spurious volcano", plane, x, y)
+				}
+				if owner := int(value&7) - 1; exists && owner >= 0 && owner < len(m.Players) && volcano.CastingWizard != m.Players[owner] {
+					t.Fatal("wrong volcano owner", plane, x, y)
+				}
+			}
+		}
+	}
+	for i, record := range save.Nodes {
+		n := m.GetMap(data.Plane(record.Plane)).GetMagicNode(int(record.X), int(record.Y))
+		var owner maplib.Wizard
+		if record.Owner >= 0 {
+			owner = m.Players[record.Owner]
+		}
+		if n == nil || n.MeldingWizard != owner || n.Warped != (record.Flags&1 != 0) ||
+			n.WarpedOwner != nil || n.GuardianSpiritMeld != (record.Flags&2 != 0) || len(n.Zone) != int(record.Power) {
+			t.Fatal("node control, flags or power changed", i)
+		}
+		for j := range record.Power {
+			if !n.ContainsPoint(int(record.AuraX[j])-int(record.X), int(record.AuraY[j])-int(record.Y)) {
+				t.Fatal("missing node aura square", i, j)
+			}
+		}
+	}
 	total := 0
 	for i, lair := range save.Lairs {
 		if lair.Intact != 1 {
@@ -284,13 +322,18 @@ func verifyRivalOrders(t *testing.T, m *game.GameModel) {
 	t.Logf("%d field orders, %d troops in %v", total, ordered, time.Since(start))
 }
 
-func TestLairKnowledgeFlags(t *testing.T) {
+func emptyDOSMap() SaveGame {
 	s := SaveGame{}
 	for range WorldWidth {
 		s.ArcanusMap.Data = append(s.ArcanusMap.Data, make([]uint16, WorldHeight))
 		s.ArcanusTerrainSpecials = append(s.ArcanusTerrainSpecials, make([]uint8, WorldHeight))
 		s.ArcanusMapSquareFlags = append(s.ArcanusMapSquareFlags, make([]uint8, WorldHeight))
 	}
+	return s
+}
+
+func TestLairKnowledgeFlags(t *testing.T) {
+	s := emptyDOSMap()
 	s.Lairs = []LairData{
 		{X: 3, Y: 4, Intact: 1, Kind: 8, Flags: 7, Guard1_unit_count: 0x41, Guard2_unit_count: 0x32, Guard1_unit_type: uint8(120 + units.Wraith.Index), Guard2_unit_type: uint8(120 + units.Ghoul.Index)},
 		{X: 8, Y: 4, Intact: 2, Kind: 8},
@@ -309,4 +352,84 @@ func TestLairKnowledgeFlags(t *testing.T) {
 	if e.GuardReport(r)[0] != "Unexplored" {
 		t.Fatal("human scouting leaked")
 	}
+}
+
+func TestWarpedNodeImportAndResave(t *testing.T) {
+	s := emptyDOSMap()
+	s.Nodes = []NodeData{{X: 3, Y: 4, Owner: 0, Flags: 3, Power: 2, AuraX: []byte{3, 4}, AuraY: []byte{4, 4}, NodeType: int8(NodeTypeNature)}}
+	h := &player.Player{Wizard: setup.WizardCustom{Banner: data.BannerBlue}}
+	p := s.ConvertMap(nil, data.PlaneArcanus, nil, []*player.Player{h})
+	node := p.GetMagicNode(3, 4)
+	if node == nil || !node.Warped || node.MeldingWizard != h || node.WarpedOwner != nil || !node.GuardianSpiritMeld {
+		t.Fatal("bad import")
+	}
+	n := roundTripNode(t, node, h)
+	if !n.Warped || n.MeldingWizard != h || n.WarpedOwner != nil || !n.GuardianSpiritMeld || n.GetPower(1) != -5 || !n.ContainsPoint(1, 0) {
+		t.Fatal("warp, aura, guardian or owner changed on reload", n)
+	}
+
+	rival := &player.Player{Wizard: setup.WizardCustom{Banner: data.BannerRed}}
+	node.WarpedOwner = rival
+	if n := roundTripNode(t, node, h, rival); n.WarpedOwner != rival || n.MeldingWizard != h {
+		t.Fatal("known HD caster was lost or swapped")
+	}
+	node.MeldingWizard, node.Zone, node.GuardianSpiritMeld = nil, nil, false
+	if n := roundTripNode(t, node, h, rival); !n.Warped || n.WarpedOwner != rival || n.MeldingWizard != nil || n.GuardianSpiritMeld || len(n.Zone) != 0 {
+		t.Fatal("ownerless node changed on reload")
+	}
+}
+
+func roundTripNode(t *testing.T, node *maplib.ExtraMagicNode, wizards ...maplib.Wizard) *maplib.ExtraMagicNode {
+	t.Helper()
+	b, err := json.Marshal(node.Serialize())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]any
+	if err = json.Unmarshal(b, &raw); err != nil {
+		t.Fatal(err)
+	}
+	return node.Reconstruct(raw, wizards)
+}
+
+func TestDOSVolcanoPower(t *testing.T) {
+	s, other := emptyDOSMap(), emptyDOSMap()
+	s.MyrrorMap = other.ArcanusMap
+	s.MyrrorMapSquareFlags = other.ArcanusMapSquareFlags
+	s.MyrrorTerrainSpecials = other.ArcanusTerrainSpecials
+	h := &player.Player{Wizard: setup.WizardCustom{Banner: data.BannerBlue}}
+	ai := &player.Player{Wizard: setup.WizardCustom{Banner: data.BannerRed}}
+	// Both planes use one-based player numbers. Upper bits belong to
+	// roads and corruption. Zero and unknown owners earn no power.
+	for i, flag := range []byte{1 | 0x38, 2, 0, 7} {
+		s.ArcanusMap.Data[i][2] = terrain.IndexVolcano
+		s.ArcanusMapSquareFlags[i][2] = flag
+	}
+	s.MyrrorMap.Data[1][3] = terrain.IndexVolcano
+	s.MyrrorMapSquareFlags[1][3] = 2
+	players := []*player.Player{h, ai}
+	m := &game.GameModel{Players: players, ArcanusMap: s.ConvertMap(nil, data.PlaneArcanus, nil, players), MyrrorMap: s.ConvertMap(nil, data.PlaneMyrror, nil, players)}
+	verify := func() {
+		t.Helper()
+		if m.ComputePower(h) != 1 || m.ComputePower(ai) != 2 || !m.ArcanusMap.HasCorruption(0, 2) || !m.ArcanusMap.ContainsRoad(0, 2) ||
+			!m.ArcanusMap.HasVolcano(2, 2) || !m.ArcanusMap.HasVolcano(3, 2) || !m.MyrrorMap.HasVolcano(1, 3) {
+			t.Fatal("volcano ownership, terrain or flags lost", m.ComputePower(h), m.ComputePower(ai))
+		}
+	}
+	verify()
+	roundTrip := func(world data.Plane) *maplib.Map {
+		t.Helper()
+		b, err := json.Marshal(maplib.SerializeMap(m.GetMap(world)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var stored maplib.SerializedMap
+		if err := json.Unmarshal(b, &stored); err != nil {
+			t.Fatal(err)
+		}
+		return maplib.ReconstructMap(stored, nil, nil, []maplib.Wizard{h, ai}, world)
+	}
+	m.ArcanusMap = roundTrip(data.PlaneArcanus)
+	m.MyrrorMap = roundTrip(data.PlaneMyrror)
+	verify()
 }

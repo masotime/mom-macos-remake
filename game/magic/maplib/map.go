@@ -395,7 +395,7 @@ type ExtraMagicNode struct {
     GuardianSpiritMeld bool
 
     Warped bool
-    // the wizard that cast warp node (so it can be dispelled)
+    // Optional, as original saves do not name the caster of Warp Node.
     WarpedOwner Wizard
 }
 

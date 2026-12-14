@@ -130,6 +130,17 @@ func (saveGame *SaveGame) ConvertMap(terrainData *terrain.TerrainData, plane dat
                 map_.ExtraMap[point][maplib.ExtraKindBonus] = &maplib.ExtraBonus{Bonus: bonus}
             }
 
+            // Volcano_Counts uses a one-based owner in the low three bits.
+            // Import the existing tile without triggering a new eruption.
+            if terrainSource.Data[x][y] == terrain.IndexVolcano {
+                volcano := &maplib.ExtraVolcano{}
+                owner := int(terrainFlags[x][y] & 7) - 1
+                if owner >= 0 && owner < len(players) && players[owner] != nil {
+                    volcano.CastingWizard = players[owner]
+                }
+                map_.ExtraMap[point][maplib.ExtraKindVolcano] = volcano
+            }
+
             if terrainFlags[x][y] & 0x20 != 0 {
                 map_.SetCorruption(x, y)
             }
@@ -242,12 +253,12 @@ func (saveGame *SaveGame) ConvertMap(terrainData *terrain.TerrainData, plane dat
         }
 
         var meldingWizard maplib.Wizard
-        if node.Owner > -1 && players != nil {
+        if node.Owner >= 0 && int(node.Owner) < len(players) && players[node.Owner] != nil {
             meldingWizard = players[node.Owner]
         }
 
         zone := []image.Point{}
-        for i := range node.Power {
+        for i := range min(int(node.Power), len(node.AuraX), len(node.AuraY)) {
             zone = append(zone, image.Pt(int(node.AuraX[i])-int(node.X), int(node.AuraY[i])-int(node.Y)))
         }
 
@@ -261,7 +272,6 @@ func (saveGame *SaveGame) ConvertMap(terrainData *terrain.TerrainData, plane dat
             MeldingWizard: meldingWizard,
             Warped: (node.Flags & 0x01) != 0,
             GuardianSpiritMeld: (node.Flags & 0x02) != 0,
-            // FIXME: WarpedOwner
         }
     }
 
