@@ -3025,6 +3025,11 @@ func (combat *CombatScreen) hudTop() int {
 func (combat *CombatScreen) Update(yield coroutine.YieldFunc) CombatState {
     finalState := combat.Model.FinalState()
     if finalState != CombatStateRunning {
+        // The battlefield stays underneath the town decision and results
+        // without another pointer update. Release the last target now.
+        combat.MouseState = CombatClickHud
+        combat.ExtraHighlightedUnit = nil
+        combat.Model.HighlightedUnit = nil
         return finalState
     }
 
@@ -3962,13 +3967,15 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
         drawExtraObject(x, y, extra)
     }
 
-    if scale.HD {
-        combat.drawHDHighlight(screen, useMatrix, combat.MouseTileX, combat.MouseTileY, false)
-    } else {
-        combat.DrawHighlightedTile(screen, combat.MouseTileX, combat.MouseTileY, &useMatrix, color.NRGBA{R: 0, G: 0x67, B: 0x78, A: 255}, color.NRGBA{R: 0, G: 0xef, B: 0xff, A: 255})
+    if combat.Model.FinishState == CombatStateRunning {
+        if scale.HD {
+            combat.drawHDHighlight(screen, useMatrix, combat.MouseTileX, combat.MouseTileY, false)
+        } else {
+            combat.DrawHighlightedTile(screen, combat.MouseTileX, combat.MouseTileY, &useMatrix, color.NRGBA{R: 0, G: 0x67, B: 0x78, A: 255}, color.NRGBA{R: 0, G: 0xef, B: 0xff, A: 255})
+        }
     }
 
-    if combat.Model.SelectedUnit != nil && isVisible(combat.Model.SelectedUnit) {
+    if combat.Model.FinishState == CombatStateRunning && combat.Model.SelectedUnit != nil && isVisible(combat.Model.SelectedUnit) {
         // if the unit is currently selecting a spell, then don't draw the movement path
         // also don't draw the movement path if the unit can teleport
         if !combat.IsSelectingSpell() && ! combat.Model.SelectedUnit.CanTeleport(){

@@ -4671,7 +4671,6 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         }
 
         game.Music.PopSong()
-        combatScreen.MouseState = combat.CombatClickHud
     }
 
     defeatedDefenders = combatModel.DefeatedDefenders

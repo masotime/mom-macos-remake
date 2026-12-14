@@ -81,6 +81,28 @@ func TestRetreatPolicyAndTimeLimit(t *testing.T) {
 	}
 }
 
+func TestTerminalScreenClearsTarget(t *testing.T) {
+	for _, want := range []CombatState{CombatStateAttackerWin, CombatStateDefenderWin, CombatStateStalemate} {
+		m := strategicFixture(true, units.HighMenSpearmen, units.WarBear)
+		m.CurrentTurn = MAX_TURNS + 1
+		m.HighlightedUnit = m.DefendingArmy.units[0]
+		screen := &CombatScreen{Model: m, MouseState: CombatCast, ExtraHighlightedUnit: m.AttackingArmy.units[0]}
+		// A kill in the last exchange still decides the outcome.
+		switch want {
+		case CombatStateAttackerWin:
+			m.DefendingArmy.KillUnit(m.HighlightedUnit)
+		case CombatStateDefenderWin:
+			m.AttackingArmy.KillUnit(screen.ExtraHighlightedUnit)
+		}
+		if got := screen.Update(nil); got != want || m.FinishState != want {
+			t.Fatalf("expected %v, got %v", want, got)
+		}
+		if m.HighlightedUnit != nil || screen.ExtraHighlightedUnit != nil || screen.MouseState != CombatClickHud {
+			t.Fatalf("stale selection behind %v", want)
+		}
+	}
+}
+
 func TestRetreatPrompt(t *testing.T) {
 	m := strategicFixture(true, units.HighMenSpearmen, units.WarBear)
 	d := data.DifficultyAverage
