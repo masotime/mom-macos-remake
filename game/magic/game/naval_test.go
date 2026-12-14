@@ -24,8 +24,8 @@ func TestNavalDeployment(t *testing.T) {
 	if u.IsIslandBound() {
 		t.Fatal("a newly flying unit is still bound")
 	}
-	a.Cleanup()
-	resolveFleet(s, true)
+	model.FinishCombat(combat.CombatStateDefenderWin)
+	resolveFleet(s, nil)
 	if s.Units()[0].GetHealth() > 0 || s.Units()[1].GetHealth() <= 0 {
 		t.Fatal("loss of the island should spare a flyer")
 	}
@@ -53,17 +53,36 @@ func TestWaterCombatCarriers(t *testing.T) {
 		if len(a.GetUnits()) != test.want {
 			t.Errorf("%s had %d combatants", test.unit.Name, len(a.GetUnits()))
 		}
-		a.Cleanup()
+		model := &combat.CombatModel{AttackingArmy: a, DefendingArmy: &combat.Army{}}
 		if test.alone {
-			resolveFleet(s, true)
+			model.FinishCombat(combat.CombatStateDefenderWin)
+			resolveFleet(s, nil)
 			if s.Units()[0].GetHealth() > 0 {
 				t.Fatal("unguarded island escaped")
 			}
 		} else {
-			resolveFleet(s, false)
+			model.FinishCombat(combat.CombatStateAttackerWin)
+			resolveFleet(s, nil)
 			if s.Units()[1].GetHealth() <= 0 {
 				t.Fatal("passengers drowned after winning with carrier intact")
 			}
+		}
+	}
+}
+
+func TestFleetRecallSplitsSupport(t *testing.T) {
+	for _, recallingShip := range []bool{false, true} {
+		_, n, _ := raidWorld()
+		s := monsterStack(n, units.Trireme, units.OrcSpearmen)
+		ship, passenger := s.Units()[0], s.Units()[1]
+		recalled := ship
+		if !recallingShip {
+			ship.AdjustHealth(-ship.GetHealth())
+			recalled = passenger
+		}
+		lost := resolveFleet(s, []units.StackUnit{recalled})
+		if (lost == 1) != recallingShip || (passenger.GetHealth() <= 0) != recallingShip || s.Size() != 2 || recalled.GetHealth() <= 0 {
+			t.Errorf("recall ship %v, lost %d, original group size %d", recallingShip, lost, s.Size())
 		}
 	}
 }

@@ -1,6 +1,8 @@
 package game
 
 import (
+	"slices"
+
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
@@ -24,32 +26,29 @@ func battleArmy(owner *player.Player, stack *player.UnitStack, landscape combat.
 	}
 	army.Island = island
 	for _, u := range stack.Units() {
-		if floatingIsland(u) || !water && u.IsSailing() && !u.IsFlying() {
-			continue
-		}
-		if water && u.IsLandWalker() && !island && !wind {
+		if floatingIsland(u) || !water && u.IsSailing() && !u.IsFlying() ||
+			water && u.IsLandWalker() && !island && !wind {
+			army.AddNoncombatant(u)
 			continue
 		}
 		bound := island && u.IsLandWalker()
 		army.AddUnit(u).OnFloatingIsland = bound
 	}
-	army.Reserved = len(stack.Units()) - len(army.GetUnits())
 	return army
 }
 
-// Resolve before awarding fame and removing casualties, while we can
-// still see which ships and Wind Walkers survived the battle.
-func resolveFleet(stack *player.UnitStack, lost bool) {
-	if lost {
-		for _, u := range stack.Units() {
-			if floatingIsland(u) {
-				u.AdjustHealth(-u.GetHealth())
-			}
-		}
+// Once combat spells expire, the remaining fleet may no longer support
+// everyone. A recalled unit is already safe and cannot carry anyone else.
+func resolveFleet(stack *player.UnitStack, recalled []units.StackUnit) int {
+	if len(recalled) > 0 {
+		here := slices.DeleteFunc(stack.Units(), func(u units.StackUnit) bool { return slices.Contains(recalled, u) })
+		stack = player.MakeUnitStackFromUnits(here)
 	}
-	for _, u := range stack.Stranded() {
+	stranded := stack.Stranded()
+	for _, u := range stranded {
 		u.AdjustHealth(-u.GetHealth())
 	}
+	return len(stranded)
 }
 
 // A square can contain several groups with different orders. Temporary

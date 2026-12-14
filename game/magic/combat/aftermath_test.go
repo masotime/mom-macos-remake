@@ -4,6 +4,8 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -47,7 +49,9 @@ func TestAftermathReanimation(t *testing.T) {
 }
 func TestAftermathCapacityAndSlotOrder(t *testing.T) {
 	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSwordsmen)
-	m.AttackingArmy.Reserved = 7
+	for range 7 {
+		m.AttackingArmy.AddNoncombatant(units.MakeOverworldUnit(units.Trireme, 1, 1, data.PlaneArcanus))
+	}
 	first := m.DefendingArmy.units[0]
 	second := m.DefendingArmy.AddUnit(units.MakeOverworldUnit(units.HighMenSpearmen, 1, 1, data.PlaneArcanus))
 	second.Team, second.Model = TeamDefender, m
@@ -91,7 +95,9 @@ func TestControlSpellsEndWithBattle(t *testing.T) {
 func TestLastSlotForZombieOrDrained(t *testing.T) {
 	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSwordsmen)
 	m.AttackingArmy.Player.(*player.Player).AddEnchantment(data.EnchantmentZombieMastery)
-	m.AttackingArmy.Reserved = 8
+	for range 8 {
+		m.AttackingArmy.AddNoncombatant(units.MakeOverworldUnit(units.Trireme, 1, 1, data.PlaneArcanus))
+	}
 	u, v := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
 	u.TakeDamage(u.GetHealth(), DamageNormal)
 	v.TakeDamage(v.GetHealth(), DamageUndead)
@@ -100,5 +106,69 @@ func TestLastSlotForZombieOrDrained(t *testing.T) {
 	m.FinishCombat(CombatStateAttackerWin)
 	if m.Zombies != 1 || len(m.UndeadUnits) != 0 {
 		t.Error("skipped first slot to raise a drained unit")
+	}
+}
+
+func TestRecallReservesSpaceForReturningUnit(t *testing.T) {
+	for _, regen := range []bool{false, true} {
+		m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSwordsmen)
+		army := m.AttackingArmy
+		for range 8 {
+			army.AddUnit(units.MakeOverworldUnit(units.HighMenSpearmen, 1, 1, data.PlaneArcanus)).Model = m
+		}
+		u, v := army.units[0], m.DefendingArmy.units[0]
+		u.TakeDamage(1, DamageNormal)
+		if regen {
+			u.Enchantments = []data.UnitEnchantment{data.UnitEnchantmentRegeneration}
+		}
+		m.Tiles = [][]Tile{{{}}}
+		m.CreateWordOfRecallProjectileEffect()(u)
+		v.TakeDamage(v.GetHealth(), DamageUndead)
+		m.DefendingArmy.KillUnit(v)
+		m.FinishCombat(CombatStateAttackerWin)
+		if len(m.UndeadUnits) != 0 || m.DefeatedAttackers != 0 || m.DefeatedDefenders != 1 {
+			t.Errorf("recall freed a slot in a full army, raised %d, losses %d/%d", len(m.UndeadUnits), m.DefeatedAttackers, m.DefeatedDefenders)
+		}
+		if recipients := army.ExperienceRecipients(); len(recipients) != data.MaxUnitsInStack || !slices.Contains(recipients, u.Unit) {
+			t.Errorf("winning recalled unit absent from %d experience recipients", len(recipients))
+		}
+		if (len(army.RecalledUnits) == 0) != regen || (u.GetDamage() == 0) != regen {
+			t.Errorf("regeneration %v, recalled %d, damage %d", regen, len(army.RecalledUnits), u.GetDamage())
+		}
+	}
+}
+
+func TestNoncombatantsAtSettlement(t *testing.T) {
+	for _, state := range []CombatState{CombatStateDefenderFlee, CombatStateAttackerWin, CombatStateStalemate} {
+		m := strategicFixture(true, units.GreatDrake, units.Trireme)
+		army := m.DefendingArmy
+		passenger := units.MakeOverworldUnit(units.OrcSpearmen, 1, 1, data.PlaneArcanus)
+		army.AddNoncombatant(passenger)
+		if len(army.GetUnits()) != 1 || !strings.Contains(m.retreatPrompt(army), "Spearmen") {
+			t.Fatal("passenger deployed or missing from retreat warning")
+		}
+		m.FinishCombat(state)
+		if state == CombatStateStalemate {
+			if passenger.GetHealth() == 0 || !slices.Equal(army.ExperienceRecipients(), []units.StackUnit{army.units[0].Unit, passenger}) || m.DefeatedDefenders != 0 {
+				t.Error("surviving ship and passenger should remain eligible after a draw")
+			}
+		} else if passenger.GetHealth() > 0 || m.DefeatedDefenders != 1 || (m.DiedWhileFleeing == 1) != (state == CombatStateDefenderFlee) {
+			t.Errorf("state %v, passenger health %d, casualties %d, fleeing %d", state, passenger.GetHealth(), m.DefeatedDefenders, m.DiedWhileFleeing)
+		}
+	}
+}
+
+func TestStalemateSettlesConfusionAndRegeneration(t *testing.T) {
+	m := strategicFixture(true, units.OrcSpearmen, units.HighMenSwordsmen)
+	a, b := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+	for _, u := range []*ArmyUnit{a, b} {
+		u.Curses = []data.UnitEnchantment{data.UnitCurseConfusion}
+	}
+	troll := m.AttackingArmy.AddUnit(units.MakeOverworldUnit(units.TrollSpearmen, 1, 1, data.PlaneArcanus))
+	troll.Model = m
+	troll.TakeDamage(1, DamageNormal)
+	m.FinishCombat(CombatStateStalemate)
+	if a.GetHealth() != 0 || b.GetHealth() == 0 || troll.GetDamage() != 0 || m.DefeatedAttackers != 1 || m.DefeatedDefenders != 0 {
+		t.Fatalf("confused units %d/%d HP, troll damage %d", a.GetHealth(), b.GetHealth(), troll.GetDamage())
 	}
 }

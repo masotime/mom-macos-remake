@@ -53,6 +53,13 @@ func (m *CombatModel) retreatPrompt(army *Army) string {
 			}
 		}
 	}
+	canRun := trapped < len(army.units)
+	for _, u := range army.deployed {
+		if u.uninvolved {
+			trapped++
+			name = u.Unit.GetName()
+		}
+	}
 	if trapped == 1 {
 		message += fmt.Sprintf(" The trapped unit (%s) will die.", name)
 	} else if trapped > 1 {
@@ -64,10 +71,10 @@ func (m *CombatModel) retreatPrompt(army *Army) string {
 	if troops > 0 {
 		message += fmt.Sprintf(" Each fleeing non-hero unit has a %d%% chance of dying.", troops)
 	}
-	if protected && trapped < len(army.units) {
+	if protected && canRun {
 		message += " Your difficulty prevents random losses."
 	}
-	if army == m.DefendingArmy && m.CampaignDifficulty != nil && trapped < len(army.units) {
+	if army == m.DefendingArmy && m.CampaignDifficulty != nil && canRun {
 		message += " Defenders also need a safe nearby tile to survive."
 	}
 	return message

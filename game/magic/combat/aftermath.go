@@ -43,16 +43,55 @@ func (u *ArmyUnit) regenerate() {
 	u.NormalDamage, u.UndeadDamage, u.IrreversableDamage = 0, 0, 0
 }
 
+// AddNoncombatant keeps passengers, docked ships and Floating Islands in
+// deployment order without making them selectable or valid spell targets.
+func (army *Army) AddNoncombatant(u units.StackUnit) {
+	army.deployed = append(army.deployed, &ArmyUnit{Unit: u, uninvolved: true})
+}
+
+// ExperienceRecipients uses the original roster, even after a recalled
+// unit changes stacks. Never include replacements or newly raised troops.
+func (army *Army) ExperienceRecipients() []units.StackUnit {
+	var survivors []units.StackUnit
+	for _, u := range army.deployed {
+		if !u.Summoned && u.GetHealth() > 0 && u.GetRace() != data.RaceFantastic {
+			survivors = append(survivors, u.Unit)
+		}
+	}
+	return survivors
+}
+
 // Tally the original slots once. A lethal hit followed by a revival or a
 // successful recall is not a casualty. Temporary control ends here.
 func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 	won := m.FinishState.HoldsField(side)
-	alive = army.Reserved
+	fled := side == TeamAttacker && m.FinishState == CombatStateAttackerFlee ||
+		side == TeamDefender && m.FinishState == CombatStateDefenderFlee
+	// In 1.31 regeneration runs before the recall check and reactivates a
+	// winning regenerator where it fought. All other recalls still relocate.
+	army.RecalledUnits = slices.DeleteFunc(army.RecalledUnits, func(u *ArmyUnit) bool {
+		if won {
+			return u.HasAbility(data.AbilityRegeneration)
+		}
+		return u.HasCurse(data.UnitCurseConfusion)
+	})
 	for _, u := range army.deployed {
 		if u.Summoned {
 			u.Unit.AdjustHealth(-u.GetHealth())
 			lost++
 			continue
+		}
+		if !won && u.HasCurse(data.UnitCurseConfusion) && u.GetHealth() > 0 {
+			u.TakeDamage(u.GetHealth(), DamageNormal)
+		}
+		if u.uninvolved {
+			u.Model, u.Team = m, side
+			if !won {
+				u.Unit.AdjustHealth(-u.GetHealth())
+				if fled {
+					m.DiedWhileFleeing++
+				}
+			}
 		}
 		if u.HasCurse(data.UnitCurseCreatureBinding) || u.HasCurse(data.UnitCursePossession) {
 			if !won && u.Team != side {
@@ -61,12 +100,16 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 			u.Team = side
 		}
 		if slices.Contains(army.RecalledUnits, u) {
+			if u.HasAbility(data.AbilityRegeneration) {
+				u.regenerate()
+			}
+			alive++
 			continue
 		}
 		dead := u.GetHealth() <= 0
 		if dead && u.DeathReason() == DamageIrreversable {
 			m.Erased[u.Unit] = true
-		} else if won && (!dead || u.DeathReason() == DamageNormal) && u.HasAbility(data.AbilityRegeneration) {
+		} else if (!dead || won && u.DeathReason() == DamageNormal) && u.HasAbility(data.AbilityRegeneration) {
 			u.regenerate()
 			if dead {
 				army.RegeneratedUnits = append(army.RegeneratedUnits, u)

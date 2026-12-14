@@ -544,6 +544,7 @@ const (
 type ArmyUnit struct {
     previousTarget *ArmyUnit
     OnFloatingIsland bool
+    uninvolved bool // Retained in deployment for settlement, never on a tactical tile
     // unique id to identify the unit, for use in networked combat
     Id uint64
 
@@ -1423,7 +1424,6 @@ type Army struct {
     CounterMagic int
     units []*ArmyUnit
     deployed []*ArmyUnit // Original slot order, unchanged by death, revival or control spells
-    Reserved int // Overland berths occupied by noncombatants
     KilledUnits []*ArmyUnit
     RegeneratedUnits []*ArmyUnit
     considered bool

@@ -4695,8 +4695,12 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     defenderStack = playerlib.CombinedArmy(groups)
 
     if landscape == combat.CombatLandscapeWater {
-        resolveFleet(attackerStack, state.HoldsField(combat.TeamDefender))
-        resolveFleet(defenderStack, state.HoldsField(combat.TeamAttacker))
+        lostAttackers := resolveFleet(attackerStack, recalledAttackers)
+        lostDefenders := resolveFleet(defenderStack, recalledDefenders)
+        defeatedAttackers += lostAttackers
+        defeatedDefenders += lostDefenders
+        if state == combat.CombatStateAttackerFlee { combatModel.DiedWhileFleeing += lostAttackers }
+        if state == combat.CombatStateDefenderFlee { combatModel.DiedWhileFleeing += lostDefenders }
     }
 
     attackerStack.ExhaustMoves()
@@ -4818,18 +4822,13 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         game.doRunUI(yield, undeadUI, undeadQuit)
     }
 
-    // experience
     if state.HoldsField(combat.TeamAttacker) {
-        for _, unit := range attackerStack.Units() {
-            if unit.GetRace() != data.RaceFantastic {
-                game.AddExperience(attacker, unit, defeatedDefenders * 2)
-            }
+        for _, unit := range attackingArmy.ExperienceRecipients() {
+            game.AddExperience(attacker, unit, defeatedDefenders * 2)
         }
     } else if state.HoldsField(combat.TeamDefender) {
-        for _, unit := range defenderStack.Units() {
-            if unit.GetRace() != data.RaceFantastic {
-                game.AddExperience(defender, unit, defeatedAttackers * 2)
-            }
+        for _, unit := range defendingArmy.ExperienceRecipients() {
+            game.AddExperience(defender, unit, defeatedAttackers * 2)
         }
     }
 

@@ -20,8 +20,12 @@ func TestBattleSettlesOverworldCity(t *testing.T) {
 	g := &Game{Model: m, Cache: lbx.MakeCacheFromLbxFiles(nil), Events: make(chan GameEvent, 64)}
 	// Only a ship is in port, so the battle is deterministic. The neutral
 	// town is always kept and no human prompts are involved.
-	s := g.doCombat(nil, invader, monsterStack(invader, units.OrcSpearmen), neutral, monsterStack(neutral, units.Galley), combat.ZoneType{City: town})
+	army, port := monsterStack(invader, units.OrcSpearmen), monsterStack(neutral, units.Galley)
+	s := g.doCombat(nil, invader, army, neutral, port, combat.ZoneType{City: town})
 	if !s.IsWinner(combat.TeamAttacker) || invader.FindCity(6, 4, data.PlaneArcanus) != town || neutral.FindCity(6, 4, data.PlaneArcanus) != nil {
 		t.Fatal("combat transferred a temporary battlefield copy instead of the campaign town", s)
+	}
+	if port.Size() != 0 || army.Units()[0].GetExperience() != 2 {
+		t.Fatalf("captured harbor still has %d ships, enemy loss awarded %d XP", port.Size(), army.Units()[0].GetExperience())
 	}
 }
