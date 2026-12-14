@@ -229,6 +229,9 @@ func (game *Game) makeTreasure(e *maplib.ExtraEncounter, point data.PlanePoint, 
     if plan.Mana > 0 {
         t.Treasures = append(t.Treasures, &TreasureMana{Amount: plan.Mana})
     }
+    // Draw in the original order, but resolve the prisoner before item
+    // transfers so the new hero can equip a find at the encounter site.
+    beforeItems := len(t.Treasures)
     for range plan.Items {
         limit := 0 // 1.31 spends the item budget but passes zero as the prefab cost limit
         if e.Treasure.Picks > 0 {
@@ -245,9 +248,10 @@ func (game *Game) makeTreasure(e *maplib.ExtraEncounter, point data.PlanePoint, 
             t.Treasures = append(t.Treasures, &TreasureSpell{Spell: s})
         }
     }
-    if plan.Prisoner && armySize < 9 && p.FreeHeroSlots() > 0 && p.CanRecruit(1) {
+    if p.IsHuman() && plan.Prisoner && armySize < 9 && p.FreeHeroSlots() > 0 && p.CanRecruit(1) {
         if h := summonedHero(p, false); h != nil {
-            t.Treasures = append(t.Treasures, &TreasurePrisonerHero{Hero: h})
+            var prisoner TreasureItem = &TreasurePrisonerHero{Hero: h}
+            t.Treasures = slices.Insert(t.Treasures, beforeItems, prisoner)
         }
     }
     return t

@@ -3,8 +3,10 @@ package game
 import (
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -86,5 +88,67 @@ func TestFullPartyAndFailedSpecial(t *testing.T) {
 	v := game.makeTreasure(e, point, p, 8)
 	if len(v.Treasures) != 1 || v.Treasures[0].(*TreasureMagicalItem).Artifact.Name != "Replacement" || game.Model.ArtifactPool.IsAvailable(0) {
 		t.Fatal("failed special", v)
+	}
+}
+
+func TestLairPrisonerAndItems(t *testing.T) {
+	g, human, rival, _ := conquestFixture()
+	point := data.PlanePoint{X: 2, Y: 4, Plane: data.PlaneMyrror}
+	hoard := &maplib.ExtraEncounter{Type: maplib.EncounterTypeRuins, Treasure: &maplib.TreasurePlan{
+		Gold: 9, Mana: 3, Prisoner: true, Items: []int{400}, SpellRank: 1,
+	}}
+	loot := []artifact.Artifact{{Name: "Prize", Type: artifact.ArtifactTypeMisc, Cost: 400}}
+	spell := spellbook.Spell{Name: "Insight", Index: 3, Magic: data.NatureMagic}
+	g.Model.allSpells.AddSpell(spell)
+
+	t.Run("a prisoner can equip gear at the site", func(t *testing.T) {
+		human.Wizard.AddMagicLevel(data.NatureMagic, 1)
+		g.Model.ArtifactPool = artifact.MakeCatalog(loot)
+		prizes := g.makeTreasure(hoard, point, human, 8)
+		if len(prizes.Treasures) != 5 {
+			t.Fatal(prizes)
+		}
+		rescued, ok := prizes.Treasures[2].(*TreasurePrisonerHero)
+		prize, item := prizes.Treasures[3].(*TreasureMagicalItem)
+		_, learn := prizes.Treasures[4].(*TreasureSpell)
+		if !ok || !item || !learn {
+			t.Fatal("expected prisoner, item and spell after resources", prizes)
+		}
+		human.Mana = 0
+		if !human.AddHero(rescued.Hero, point.X, point.Y, point.Plane) {
+			t.Fatal("rescue")
+		}
+		held := pickup(human, prize.Artifact, &prizes.Point)
+		if !held.equip(g.Model, human, rescued.Hero, 2) || rescued.Hero.Equipment[2] != prize.Artifact || human.Mana != 0 {
+			t.Fatal("field transfer", rescued.Hero.GetName())
+		}
+	})
+	t.Run("rival keeps resources and spell only", func(t *testing.T) {
+		rival.Wizard.AddMagicLevel(data.NatureMagic, 1)
+		rival.AIBehavior = ai.MakeEnemy2AI()
+		g.Model.ArtifactPool = artifact.MakeCatalog(loot)
+		gold, mana, slots := rival.Gold, rival.Mana, rival.FreeHeroSlots()
+		g.ApplyTreasure(nil, rival, g.makeTreasure(hoard, point, rival, 1))
+		if g.Model.ArtifactPool.IsAvailable(0) || rival.FreeHeroSlots() != slots || rival.Gold != gold+9 || rival.Mana != mana+3 || !rival.KnownSpells.Contains(spell) {
+			t.Fatal("rival received an unexpected reward", rival.FreeHeroSlots(), rival.Gold-gold, rival.Mana-mana)
+		}
+	})
+}
+
+func TestHeroOfferSource(t *testing.T) {
+	for _, tc := range []struct {
+		source        recruitSource
+		kind          hero.HeroType
+		price         int
+		title, button string
+	}{
+		{paidOffer, hero.HeroBrax, 75, "Hero for Hire (75 gold)", "Hire"},
+		{summonOffer, hero.HeroBrax, 0, "Hero Summoned", "Accept"},
+		{summonOffer, hero.HeroRoland, 0, "Champion Summoned", "Accept"},
+		{rescueOffer, hero.HeroBrax, 0, "Hero Rescued", "Accept"},
+	} {
+		if title, button := tc.source.labels(hero.MakeHeroSimple(tc.kind), tc.price); title != tc.title || button != tc.button {
+			t.Errorf("source %d: %s, %s", tc.source, title, button)
+		}
 	}
 }

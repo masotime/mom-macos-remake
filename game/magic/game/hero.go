@@ -46,7 +46,37 @@ func MakeHireHeroFonts(cache *lbx.LbxCache) *HireHeroFonts {
     }
 }
 
+type recruitSource int
+
+const (
+    paidOffer recruitSource = iota
+    summonOffer
+    rescueOffer
+)
+
+func (arrival recruitSource) labels(h *herolib.Hero, cost int) (string, string) {
+    switch arrival {
+        case rescueOffer:
+            return "Hero Rescued", "Accept"
+        case summonOffer:
+            if h.IsChampion() {
+                return "Champion Summoned", "Accept"
+            }
+            return "Hero Summoned", "Accept"
+        default:
+            return fmt.Sprintf("Hero for Hire (%d gold)", cost), "Hire"
+    }
+}
+
 func MakeHireHeroScreenUI(cache *lbx.LbxCache, ui *uilib.UI, hero *herolib.Hero, goldToHire int, action func(bool), onFadeOut func()) *uilib.UIElementGroup {
+    arrival := paidOffer
+    if goldToHire == 0 || hero.HeroType == herolib.HeroTorin {
+        arrival = summonOffer
+    }
+    return makeHeroOfferUI(cache, ui, hero, goldToHire, arrival, action, onFadeOut)
+}
+
+func makeHeroOfferUI(cache *lbx.LbxCache, ui *uilib.UI, hero *herolib.Hero, goldToHire int, arrival recruitSource, action func(bool), onFadeOut func()) *uilib.UIElementGroup {
     imageCache := util.MakeImageCache(cache)
 
     yTop := float64(10)
@@ -57,15 +87,7 @@ func MakeHireHeroScreenUI(cache *lbx.LbxCache, ui *uilib.UI, hero *herolib.Hero,
 
     getAlpha := ui.MakeFadeIn(fadeSpeed)
 
-    hireText := "Hire"
-    titleText := fmt.Sprintf("Hero for Hire: %v gold", goldToHire)
-    if hero.HeroType == herolib.HeroTorin || (scale.HD && goldToHire == 0) {
-        hireText = "Accept"
-        titleText = "Hero Summoned"
-        if scale.HD && hero.IsChampion() {
-            titleText = "Champion Summoned"
-        }
-    }
+    titleText, hireText := arrival.labels(hero, goldToHire)
 
     uiGroup := uilib.MakeGroup()
 
@@ -253,7 +275,7 @@ func MakeHireHeroScreenUI(cache *lbx.LbxCache, ui *uilib.UI, hero *herolib.Hero,
         Layer: 1,
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
-                drawHireTitle(screen, titleText, getAlpha())
+                drawHireTitle(screen, titleText, arrival, getAlpha())
                 return
             }
             banner, _ := imageCache.GetImage("hire.lbx", 0, 0)

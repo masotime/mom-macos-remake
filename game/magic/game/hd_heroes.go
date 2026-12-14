@@ -16,12 +16,15 @@ import (
 	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
 )
 
-func drawHireTitle(dst *ebiten.Image, title string, a float32) {
+func drawHireTitle(dst *ebiten.Image, title string, arrival recruitSource, a float32) {
 	box := image.Rect(44, 1, 227, 19)
 	skin.Inset(dst, box, true, a)
 	icon := skin.Emblem(7)
-	if strings.HasSuffix(title, "Summoned") {
+	switch arrival {
+	case summonOffer:
 		icon = skin.Badge(skin.Ward)
+	case rescueOffer:
+		icon = skin.Badge(skin.Alliance)
 	}
 	skin.Icon(dst, icon, 49, 4, 12, a)
 	skin.Center(dst, strings.ReplaceAll(title, ": ", "  ·  "), image.Rect(63, 1, 222, 19), 8, skin.Gold, a)

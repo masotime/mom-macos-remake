@@ -198,7 +198,7 @@ func MakeHireMercenariesScreenUI(cache *lbx.LbxCache, ui *uilib.UI, unit *units.
                 message = fmt.Sprintf("%v Mercenaries for Hire: %v gold", count, goldToHire)
             }
             if scale.HD {
-                drawHireTitle(screen, message, getAlpha())
+                drawHireTitle(screen, message, paidOffer, getAlpha())
                 return
             }
             banner, _ := imageCache.GetImage("hire.lbx", 0, 0)

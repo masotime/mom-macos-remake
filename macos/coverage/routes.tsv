@@ -353,7 +353,7 @@ game/magic/game/hd_fog.go	hdFog.draw	1	HD art 1	f543a83a41cf61439d1e3d22
 game/magic/game/hd_fog.go	hdFog.paint	3	canvas 1 / native 2	5ef0ac469f0037701dc65338
 game/magic/game/hd_heroes.go	drawCarriedItem	2	HD art 2	a58dabd2984733b28f540c33
 game/magic/game/hd_heroes.go	drawHeroLevel	12	HD art 12	bb6ea7352086f340d0533395
-game/magic/game/hd_heroes.go	drawHireTitle	5	HD art 5	ba5a574309a39554e532e944
+game/magic/game/hd_heroes.go	drawHireTitle	6	HD art 6	19054917dcbb5f3f57bb93f4
 game/magic/game/hd_heroes.go	drawNamePanel	5	HD art 5	614257ec7538f0402d80702d
 game/magic/game/hd_heroes.go	drawVault	20	HD art 20	6c7e96754ad0abffd428d46f
 game/magic/game/hd_heroes.go	drawVaultHero	5	HD art 5	b4961ee40a3b3d9c827606ef
@@ -393,10 +393,10 @@ game/magic/game/hd_undead.go	Game.raisedCompany	11	HD art 11	29da3e4aa3ab923b8e6
 game/magic/game/hd_watch.go	Game.drawWatch	9	HD art 3 / composition 2 / native 1 / vector 3	291c53f3626167e1a16397b4
 game/magic/game/hd_watch.go	Game.hdWatchUI	3	HD art 2 / composition 1	220b77e227600745b19215c1
 game/magic/game/hero.go	Game.showHeroLevelUpPopup	18	composition 1 / guarded 17	323f765a412de50f9bd8597f
-game/magic/game/hero.go	MakeHireHeroScreenUI	22	HD art 5 / composition 1 / guarded 12 / layout 3 / native 1	d56df2b237851372de53477d
+game/magic/game/hero.go	makeHeroOfferUI	22	HD art 5 / composition 1 / guarded 12 / layout 3 / native 1	572243d1b836044bbf3316df
 game/magic/game/learn-spell.go	Game.doLearnSpell	1	composition 1	5cf9b9375ba623965ddf24d6
 game/magic/game/learn-spell.go	Game.wizlabAnimation	11	guarded 11	22272bca16991015a0f7e2a8
-game/magic/game/mercenaries.go	MakeHireMercenariesScreenUI	20	HD art 5 / composition 1 / guarded 10 / layout 3 / native 1	03375e0d246dfad2377f7848
+game/magic/game/mercenaries.go	MakeHireMercenariesScreenUI	20	HD art 5 / composition 1 / guarded 10 / layout 3 / native 1	057499d3bc7240f2981ea69b
 game/magic/game/merchant.go	MakeMerchantScreenUI	9	guarded 9	39c2d1f32e35d4fc7570ac80
 game/magic/game/offers.go	Game.maybeHireHero	1	composition 1	fc8ce4708eb20cce48b81929
 game/magic/game/offers.go	summonedHero	2	composition 2	aaf3842a2c82e306170d0d5f

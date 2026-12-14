@@ -1837,7 +1837,7 @@ func (game *Game) vaultAt(yield coroutine.YieldFunc, newArtifact *artifact.Artif
 
 /* show the hire hero popup, and if the user clicks 'hire' then add the hero to the player's list of heroes
  */
-func (game *Game) doHireHero(yield coroutine.YieldFunc, cost int, hero *herolib.Hero, player *playerlib.Player, atFortress bool, point data.PlanePoint) {
+func (game *Game) doHireHero(yield coroutine.YieldFunc, cost int, hero *herolib.Hero, player *playerlib.Player, arrival recruitSource, point data.PlanePoint) {
     // ensure the player can actually afford to hire the hero
     if cost > player.Gold {
         return
@@ -1848,7 +1848,7 @@ func (game *Game) doHireHero(yield coroutine.YieldFunc, cost int, hero *herolib.
     result := func(hired bool) {
         if hired {
             added := false
-            if atFortress {
+            if arrival == paidOffer {
                 added = player.AddHeroToFortress(hero)
             } else {
                 added = player.AddHero(hero, point.X, point.Y, point.Plane)
@@ -1879,7 +1879,7 @@ func (game *Game) doHireHero(yield coroutine.YieldFunc, cost int, hero *herolib.
         quit = true
     }
 
-    game.HudUI.AddGroup(MakeHireHeroScreenUI(game.Cache, game.HudUI, hero, cost, result, fadeOut))
+    game.HudUI.AddGroup(makeHeroOfferUI(game.Cache, game.HudUI, hero, cost, arrival, result, fadeOut))
 
     for !quit {
         game.Counter += 1
@@ -2458,9 +2458,9 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         }
                         if player.IsHuman() {
                             if !hire.Summoned {
-                                game.doHireHero(yield, hire.Cost, hire.Hero, player, true, data.PlanePoint{})
+                                game.doHireHero(yield, hire.Cost, hire.Hero, player, paidOffer, data.PlanePoint{})
                             } else if town := player.FindSummoningCity(); town != nil {
-                                game.doHireHero(yield, hire.Cost, hire.Hero, player, false, town.GetPlanePoint())
+                                game.doHireHero(yield, hire.Cost, hire.Hero, player, summonOffer, town.GetPlanePoint())
                             } else {
                                 game.summoningNotice(player, "No Summoning Circle available.")
                             }
@@ -4519,41 +4519,28 @@ func (game *Game) ApplyTreasure(yield coroutine.YieldFunc, player *playerlib.Pla
         }
     }
 
-    // then items/spells
+    // In 1.31 only the human gets the lair prisoner and item handoffs.
+    // A rival still consumes the catalog slot and keeps any spell or special.
     for _, item := range treasure.Treasures {
-        switch item.(type) {
-            case *TreasureMagicalItem:
-                magicalItem := item.(*TreasureMagicalItem)
-                if player.IsHuman() {
-                    game.vaultAt(yield, magicalItem.Artifact, &treasure.Point)
-                } else {
-                    if player.AIBehavior != nil {
-                        // there is a light impedance mismatch between giving a treasure item and invoking the merchant item function
-                        // but its ok for now
-                        player.AIBehavior.HandleMerchantItem(player, magicalItem.Artifact, 0)
-                    }
-                }
-                // if the treasure was one of the premade artifacts, then remove it from the pool
-                game.Model.ArtifactPool.Award(magicalItem.Artifact)
+        switch prize := item.(type) {
             case *TreasurePrisonerHero:
-                hero := item.(*TreasurePrisonerHero)
                 if player.IsHuman() {
-                    game.doHireHero(yield, 0, hero.Hero, player, false, treasure.Point)
-                } else {
-                    if player.AIBehavior != nil {
-                        player.AIBehavior.HandleHireHero(player, hero.Hero, 0, false, treasure.Point)
-                    }
+                    game.doHireHero(yield, 0, prize.Hero, player, rescueOffer, treasure.Point)
                 }
+            case *TreasureMagicalItem:
+                if player.IsHuman() {
+                    game.vaultAt(yield, prize.Artifact, &treasure.Point)
+                }
+                game.Model.ArtifactPool.Award(prize.Artifact)
             case *TreasureSpell:
-                spell := item.(*TreasureSpell)
-                // add the spell to the research pool in case so it shows up in the spell book
-                player.ResearchPoolSpells.AddSpell(spell.Spell)
                 if player.IsHuman() {
-                    game.doLearnSpell(yield, player, spell.Spell)
+                    // Include a spell outside our original research pool on its reveal page.
+                    player.ResearchPoolSpells.AddSpell(prize.Spell)
+                    game.doLearnSpell(yield, player, prize.Spell)
                 }
-                player.LearnSpell(spell.Spell)
+                player.LearnSpell(prize.Spell)
             case *TreasureSpellbook:
-                book := item.(*TreasureSpellbook)
+                book := prize
                 for range book.Count {
                     if player.Wizard.TotalBooks() >= setup.MaxBooks || !bookCompatible(player.Wizard, book.Magic) {
                         break
@@ -4564,8 +4551,7 @@ func (game *Game) ApplyTreasure(yield coroutine.YieldFunc, player *playerlib.Pla
                 player.UpdateResearchCandidates()
                 player.UpdateUnrest()
             case *TreasureRetort:
-                retort := item.(*TreasureRetort)
-                player.Wizard.EnableRetort(retort.Retort)
+                player.Wizard.EnableRetort(prize.Retort)
                 player.UpdateUnrest()
         }
     }
