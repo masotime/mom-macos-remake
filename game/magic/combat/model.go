@@ -967,6 +967,9 @@ func (unit *ArmyUnit) UnderNodeInfluence() bool {
 }
 
 func (unit *ArmyUnit) GetAbilityValue(ability data.AbilityType) float32 {
+    if ability == data.AbilityFireBreath && unit.Unit.HasEnchantment(data.UnitEnchantmentChaosChannelsFireBreath) {
+        return 2
+    }
     // metal fires adds 1 to thrown attacks
     if ability == data.AbilityThrown {
         value := unit.Unit.GetAbilityValue(ability)
@@ -1276,6 +1279,11 @@ func (unit *ArmyUnit) GetDefense() int {
     // magic node influencing fantastic creatures
     if unit.UnderNodeInfluence() {
         modifier += 2
+    }
+
+    // Battle setup applies permanent mutations a second time in 1.31.
+    if unit.Unit.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin) {
+        modifier += 3
     }
 
     for _, enchantment := range unit.Enchantments {
@@ -8061,27 +8069,10 @@ func (model *CombatModel) CreateWraithFormProjectileEffect() func(*ArmyUnit) {
 
 func (model *CombatModel) CreateChaosChannelsProjectileEffect() func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        choices := []data.UnitEnchantment{
-            data.UnitEnchantmentChaosChannelsDemonSkin,
-            data.UnitEnchantmentChaosChannelsDemonWings,
-            data.UnitEnchantmentChaosChannelsFireBreath,
-        }
-
-        for _, i := range rand.Perm(len(choices)) {
-            choice := choices[i]
-            if unit.HasEnchantment(choice) {
-                continue
-            }
-
-            if choice == data.UnitEnchantmentChaosChannelsDemonWings {
-                if unit.IsFlying() {
-                    continue
-                }
-            }
-
+        if units.AcceptsOverlandSpell(unit.Unit, spellbook.Spell{Name: "Chaos Channels"}) {
+            choice := units.ChaosMutation(unit.Unit, rand.IntN)
             unit.Unit.AddEnchantment(choice)
             model.RemoteEnchantment(unit, choice)
-            break
         }
     })
 }

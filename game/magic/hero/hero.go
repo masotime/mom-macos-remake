@@ -741,6 +741,7 @@ func (hero *Hero) GetCasterValue() float32 {
 }
 
 func (hero *Hero) GetThrownValue() int {
+    if hero.IsBreathingFire() { return 0 }
     thrown, ok := hero.Abilities[data.AbilityThrown]
     if !ok || thrown.Value == 0 {
         return 0
@@ -751,6 +752,7 @@ func (hero *Hero) GetThrownValue() int {
 }
 
 func (hero *Hero) GetFireBreathValue() int {
+    if hero.IsBreathingFire() { return 2 }
     fireBreath, ok := hero.Abilities[data.AbilityFireBreath]
     if !ok || fireBreath.Value == 0 {
         return 0
@@ -823,6 +825,7 @@ func (hero *Hero) GetAbilityReference(ability data.AbilityType) *data.Ability {
 */
 
 func (hero *Hero) HasAbility(ability data.AbilityType) bool {
+    if ability == data.AbilityThrown && hero.IsBreathingFire() { return false }
     _, ok := hero.Abilities[ability]
     if ok {
         return true
@@ -868,15 +871,14 @@ func (hero *Hero) GetUpkeepGold() int {
 }
 
 func (hero *Hero) GetMovementSpeed(overworld bool) fraction.Fraction {
-    base := hero.OverworldUnit.GetBaseMovementSpeed(overworld)
-
+    base := fraction.FromInt(hero.OverworldUnit.GetBaseMovementSpeed(overworld))
+    speed := hero.OverworldUnit.MovementSpeedEnchantmentBonus(base, hero.GetEnchantments())
     for _, item := range hero.Equipment {
         if item != nil {
-            base += item.MovementBonus()
+            speed = speed.Add(fraction.FromInt(item.MovementBonus()))
         }
     }
-
-    return hero.OverworldUnit.MovementSpeedEnchantmentBonus(fraction.FromInt(base), hero.GetEnchantments())
+    return speed
 }
 
 func (hero *Hero) GetExperienceData() units.ExperienceData {

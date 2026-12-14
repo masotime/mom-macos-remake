@@ -210,6 +210,7 @@ func (unit *OverworldUnit) GetAbilityValue(ability data.AbilityType) float32 {
     }
 
     if ability == data.AbilityThrown {
+        if unit.IsBreathingFire() { return 0 }
         value := unit.Unit.GetAbilityValue(ability)
         modifier := float32(0)
 
@@ -312,6 +313,10 @@ func (unit *OverworldUnit) GetRace() data.Race {
     }
 
     return unit.Unit.Race
+}
+
+func (unit *OverworldUnit) IsBreathingFire() bool {
+    return unit.hasUnitEnchantment(data.UnitEnchantmentChaosChannelsFireBreath)
 }
 
 func (unit *OverworldUnit) IsChaosChanneled() bool {
@@ -530,6 +535,7 @@ func (unit *OverworldUnit) GetRangedAttacks() int {
 
 // an ability can either be inherint to the unit or granted by an enchantment
 func (unit *OverworldUnit) HasAbility(ability data.AbilityType) bool {
+    if ability == data.AbilityThrown && unit.IsBreathingFire() { return false }
     if unit.Unit.HasAbility(ability) {
         return true
     }
@@ -638,7 +644,7 @@ func (unit *OverworldUnit) GetMovementSpeed(overworld bool) fraction.Fraction {
 
     modifier := fraction.FromInt(1)
 
-    if unit.IsSailing() {
+    if unit.IsTransport() {
         if unit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentWindMastery) {
             modifier = modifier.Add(fraction.Make(1, 2))
         }
@@ -658,23 +664,21 @@ func (unit *OverworldUnit) GetProductionCost() int {
 func (unit *OverworldUnit) MovementSpeedEnchantmentBonus(base fraction.Fraction, enchantments []data.UnitEnchantment) fraction.Fraction {
 
     endurance := false
-    flying := false
+    minSpeed := 0
     haste := false
 
     for _, enchantment := range enchantments {
         switch enchantment {
             case data.UnitEnchantmentEndurance: endurance = true
-            case data.UnitEnchantmentFlight: flying = true
+            case data.UnitEnchantmentFlight: minSpeed = 3
+            case data.UnitEnchantmentChaosChannelsDemonWings: minSpeed = max(2, minSpeed)
             case data.UnitEnchantmentHaste: haste = true
         }
     }
 
+    base = base.Max(fraction.FromInt(minSpeed))
     if endurance {
         base = base.Add(fraction.FromInt(1))
-    }
-
-    if flying {
-        base = base.Max(fraction.FromInt(3))
     }
 
     if haste {
@@ -709,9 +713,9 @@ func (unit *OverworldUnit) DefenseEnchantmentBonus(enchantment data.UnitEnchantm
         case data.UnitEnchantmentBlackChannels: return 1
         case data.UnitEnchantmentChaosChannelsDemonSkin: return 3
         case data.UnitEnchantmentHolyArmor: return 2
-        // FIXME: iron/stone skin are mutually exclusive
         case data.UnitEnchantmentIronSkin: return 5
-        case data.UnitEnchantmentStoneSkin: return 1
+        case data.UnitEnchantmentStoneSkin:
+            if !unit.Parent.HasEnchantment(data.UnitEnchantmentIronSkin) { return 1 }
     }
     return 0
 }

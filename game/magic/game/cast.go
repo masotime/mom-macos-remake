@@ -177,36 +177,11 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
         case "Flight":
             game.doCastUnitEnchantment(player, spell, data.UnitEnchantmentFlight)
         case "Chaos Channels":
-            choices := []data.UnitEnchantment{
-                data.UnitEnchantmentChaosChannelsDemonSkin,
-                data.UnitEnchantmentChaosChannelsDemonWings,
-                data.UnitEnchantmentChaosChannelsFireBreath,
-            }
-
-            choice := choices[rand.N(len(choices))]
-
-            before := func (unit units.StackUnit) bool {
-                if unit.GetRace() == data.RaceFantastic {
-                    game.Events <- &GameEventNotice{Message: "That unit cannot be targeted"}
-                    return false
-                }
-
-                for _, enchantment := range choices {
-                    if unit.HasEnchantment(enchantment) {
-                        game.Events <- &GameEventNotice{Message: "That unit cannot be targeted"}
-                        return false
-                    }
-                }
-
-                return true
-            }
-
             after := func (unit units.StackUnit) bool {
-                unit.AddEnchantment(choice)
+                unit.AddEnchantment(units.ChaosMutation(unit, rand.IntN))
                 return true
             }
-
-            game.doCastOnUnit(player, spell, choice.CastAnimationIndex(), before, after)
+            game.doCastOnUnit(player, spell, data.UnitEnchantmentChaosChannelsDemonSkin.CastAnimationIndex(), noUnitEnchantmentCallback, after)
         case "Endurance":
             game.doCastUnitEnchantment(player, spell, data.UnitEnchantmentEndurance)
         case "Holy Armor":
@@ -251,23 +226,6 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
         case "Wraith Form":
             game.doCastUnitEnchantment(player, spell, data.UnitEnchantmentWraithForm)
         case "Lycanthropy":
-            before := func (unit units.StackUnit) bool {
-                if unit.GetRace() == data.RaceFantastic {
-                    game.Events <- &GameEventNotice{Message: "Summoned units may not have cast Lycanthropy on them"}
-                    return false
-                }
-
-                if unit.GetRace() == data.RaceHero {
-                    game.Events <- &GameEventNotice{Message: "Heroes units may not have cast Lycanthropy on them"}
-                    return false
-                }
-
-                if unit.IsUndead() || unit.HasEnchantment(data.UnitEnchantmentBlackChannels) || unit.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin) || unit.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonWings) || unit.HasEnchantment(data.UnitEnchantmentChaosChannelsFireBreath) {
-                    game.Events <- &GameEventNotice{Message: "Chaos channeled and Undead units may not have cast Lycanthropy on them"}
-                    return false
-                }
-               return true
-            }
             after := func (unit units.StackUnit) bool {
                 overworldUnit, ok := unit.(*units.OverworldUnit)
                 if ok {
@@ -277,7 +235,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 }
                 return true
             }
-            game.doCastOnUnit(player, spell, 4, before, after)
+            game.doCastOnUnit(player, spell, 4, noUnitEnchantmentCallback, after)
 
         case "Spell Ward":
             game.doCastSpellWard(player, spell)
@@ -813,7 +771,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                     return false
                 }
 
-                if unit.GetX() == summonCity.X && unit.GetY() == summonCity.Y {
+                if unit.GetX() == summonCity.X && unit.GetY() == summonCity.Y && unit.GetPlane() == summonCity.Plane {
                     game.Events <- &GameEventNotice{Message: "Your unit is already in this city"}
                     return false
                 }
@@ -1437,16 +1395,16 @@ func (game *Game) doCastSpellWard(player *playerlib.Player, spell spellbook.Spel
 }
 
 func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, animationIndex int, before UnitEnchantmentCallback, after UnitEnchantmentCallback) {
-    // AI unit-enchantment casts carry a pre-chosen target. Apply before/after
-    // here so Lycanthropy, Chaos Channels, Black Channels, etc. still run,
-    // instead of opening the human tile picker.
     if player.IsAI() {
         target := player.CastingSpellTarget
-        if target == nil { return }
         player.CastingSpellTarget = nil
-
-        if player.FindStackByUnit(target) != nil && before(target) {
+        if target == nil || player.FindStackByUnit(target) == nil || !units.AcceptsOverlandSpell(target, spell) {
+            if spell.Name == "Word of Recall" { return }
+            target = ai.UnitTarget(player, spell)
+        }
+        if target != nil && before(target) {
             after(target)
+            player.UpdateUnrest()
         }
         return
     }
@@ -1470,6 +1428,12 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
             return
         }
 
+        if !units.AcceptsOverlandSpell(unit, spell) {
+            game.Events <- &GameEventNotice{Message: fmt.Sprintf("%s cannot receive %s.", unit.GetName(), spell.DisplayName())}
+            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeFriendlyUnit, SelectedFunc: selected}
+            return
+        }
+
         if !before(unit) {
             game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeFriendlyUnit, SelectedFunc: selected}
             return
@@ -1478,7 +1442,7 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
         game.doCastOnMap(yield, tileX, tileY, animationIndex, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
 
         after(unit)
-
+        player.UpdateUnrest()
         game.RefreshUI()
     }
 
@@ -1486,22 +1450,13 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
 }
 
 func (game *Game) doCastUnitEnchantmentFull(player *playerlib.Player, spell spellbook.Spell, enchantment data.UnitEnchantment, customBefore UnitEnchantmentCallback, customAfter UnitEnchantmentCallback) {
-    before := func (unit units.StackUnit) bool {
-        if unit.HasEnchantment(enchantment) {
-            game.Events <- &GameEventNotice{Message: fmt.Sprintf("That unit already has %v cast on it", spell.Name)}
-            return false
-        }
-
-        return customBefore(unit)
-    }
-
     after := func (unit units.StackUnit) bool {
         unit.AddEnchantment(enchantment)
 
         return customAfter(unit)
     }
 
-    game.doCastOnUnit(player, spell, enchantment.CastAnimationIndex(), before, after)
+    game.doCastOnUnit(player, spell, enchantment.CastAnimationIndex(), customBefore, after)
 }
 
 func (game *Game) doCastUnitEnchantment(player *playerlib.Player, spell spellbook.Spell, enchantment data.UnitEnchantment) {

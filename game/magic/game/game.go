@@ -61,7 +61,6 @@ import (
     "github.com/kazzmir/master-of-magic/lib/font"
     "github.com/kazzmir/master-of-magic/lib/coroutine"
     "github.com/kazzmir/master-of-magic/lib/fraction"
-    "github.com/kazzmir/master-of-magic/lib/set"
     "github.com/kazzmir/master-of-magic/lib/system"
     "github.com/kazzmir/master-of-magic/lib/optional"
 
@@ -6713,26 +6712,6 @@ func (game *Game) DoNextUnit(player *playerlib.Player){
     }
 }
 
-func (game *Game) applyChaosChannels(unit *units.OverworldUnit) {
-    choices := set.NewSet(
-        data.UnitEnchantmentChaosChannelsDemonSkin,
-        data.UnitEnchantmentChaosChannelsDemonWings,
-        data.UnitEnchantmentChaosChannelsFireBreath,
-    )
-
-    if unit.IsFlying() {
-        choices.Remove(data.UnitEnchantmentChaosChannelsDemonWings)
-    }
-
-    if unit.GetAbilityValue(data.AbilityFireBreath) > 0 {
-        choices.Remove(data.UnitEnchantmentChaosChannelsFireBreath)
-    }
-
-    slice := choices.Values()
-    choice := slice[rand.N(len(slice))]
-    unit.AddEnchantment(choice)
-}
-
 func (game *Game) advanceCities(player *playerlib.Player) {
     var removeCities []*citylib.City
 
@@ -6819,7 +6798,7 @@ func (game *Game) advanceCities(player *playerlib.Player) {
                 // automatically apply chaos channels to new normal units
                 // checking the race is probably redundant because a new unit built by the city will never be a hero nor fantastic
                 if overworldUnit.GetRace() != data.RaceHero && overworldUnit.GetRace() != data.RaceFantastic && player.HasEnchantment(data.EnchantmentDoomMastery) {
-                    game.applyChaosChannels(overworldUnit)
+                    overworldUnit.AddEnchantment(units.ChaosMutation(overworldUnit, rand.IntN))
                 }
 
                 overworldUnit.AddExperience(newUnit.Experience)
