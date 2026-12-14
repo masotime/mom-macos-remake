@@ -39,7 +39,7 @@ func fire(strength int, area bool) impact {
 
 // Each pulse starts with its own attack roll. A figure hit by overflow
 // gets another defense roll. An area pulse ends at its first figure.
-func (i impact) damage(u *ArmyUnit, roll func(int, int) int) int {
+func (i impact) damage(u UnitDamage, roll func(int, int) int) int {
 	if u.IsMagicImmune(i.realm) || u.GetHealth() <= 0 {
 		return 0
 	}
@@ -61,8 +61,8 @@ func (i impact) damage(u *ArmyUnit, roll func(int, int) int) int {
 		count = i.strength
 	}
 	doom := i.doom || u.IsAsleep()
-	hits := u.GetFullHitPoints()
-	front := u.GetDamage() % hits
+	hits := u.GetMaxHealth() / u.GetCount()
+	front := hits - u.GetLeadUnitHealth()
 	total := -front
 	for k := range count {
 		strength := i.strength
@@ -90,6 +90,30 @@ func (i impact) damage(u *ArmyUnit, roll func(int, int) int) int {
 		total += n
 	}
 	return min(u.GetHealth(), max(0, total))
+}
+
+// StormDamage applies the same figure and armor rules as a tactical
+// projectile. Overland storms do not leave wounds on regenerating units.
+func StormDamage(u UnitDamage, spell string, roll func(int) int) int {
+	if u.HasAbility(data.AbilityRegeneration) {
+		return 0
+	}
+	var shot impact
+	switch spell {
+	case "Fire Storm":
+		shot = fire(8, true)
+	case "Ice Storm":
+		shot = impact{strength: 6, kind: units.DamageCold, realm: data.NatureMagic, area: true}
+	case "Meteor Storm":
+		shot = fire(4, true)
+	case "Chaos Rift":
+		shot = lightning(8, data.ChaosMagic)
+	default:
+		return 0
+	}
+	return shot.damage(u, func(strength, chance int) int {
+		return combatRoll(strength, chance, roll)
+	})
 }
 
 func (m *CombatModel) direct(i impact, display AddDamageIndicators) func(*ArmyUnit) {

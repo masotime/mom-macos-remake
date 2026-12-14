@@ -1845,19 +1845,6 @@ func (model *CombatModel) IsLegalLocation(x int, y int) bool {
     return !model.structureAt(x, y) && !(model.Zone.City != nil && x == TownCenterX && y == TownCenterY)
 }
 
-// do N rolls (n=strength) where each roll has 'chance' success. return number of successful rolls
-func ComputeRoll(strength int, chance int) int {
-    out := 0
-
-    for range strength {
-        if rand.N(100) < chance {
-            out += 1
-        }
-    }
-
-    return out
-}
-
 // distance -> cost multiplier:
 // 0 -> 0.5
 // <=5 -> 1

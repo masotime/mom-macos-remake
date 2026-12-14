@@ -114,3 +114,20 @@ func TestLifeDrainTrainsInsteadOfRefunding(t *testing.T) {
 		t.Error("training not credited")
 	}
 }
+
+func TestHighFaceHitRolls(t *testing.T) {
+	for _, chance := range []int{0, 10, 30, 50, 90, 100, 110} {
+		i := 0
+		got := combatRoll(512, chance, func(n int) int {
+			if n != 10 {
+				t.Fatal("expected d10")
+			}
+			i++
+			return (i - 1) % n
+		})
+		want := 51*min(10, chance/10) + min(2, max(0, chance/10-8))
+		if i != 512 || got != want {
+			t.Fatalf("hit chance %d%%, %d of %d", chance, got, i)
+		}
+	}
+}

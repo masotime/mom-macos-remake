@@ -110,12 +110,12 @@ func TestMonthlyMeteorUsesNightshade(t *testing.T) {
 	town.Outpost = true
 	town.AddEnchantment(data.CityEnchantmentConsecration, p.GetBanner())
 	g := Game{Model: m}
-	g.doMeteorStorm()
+	g.worldEnchantments()
 	if len(p.Cities) != 1 {
 		t.Fatal("consecrated")
 	}
 	town.RemoveEnchantments(data.CityEnchantmentConsecration)
-	g.doMeteorStorm()
+	g.worldEnchantments()
 	if len(p.Cities) != 0 {
 		t.Fatal("exposed outpost")
 	}

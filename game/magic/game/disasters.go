@@ -1,0 +1,195 @@
+package game
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+)
+
+func (g *Game) worldEnchantments() {
+	for _, p := range g.Model.Players {
+		if p.Defeated {
+			continue
+		}
+		if p.HasEnchantment(data.EnchantmentGreatWasting) {
+			g.Model.spoilLand(p, false, dice.IntN)
+		}
+		if p.HasEnchantment(data.EnchantmentMeteorStorm) {
+			g.meteorStorm(p, dice.IntN)
+		}
+		if p.HasEnchantment(data.EnchantmentArmageddon) {
+			g.Model.spoilLand(p, true, dice.IntN)
+		}
+	}
+}
+
+// A 5x5 exclusion square (including its four corners) protects only the
+// caster's towns. Wards on other cities do not affect these terrain rolls.
+func vulnerableLand(w *maplib.Map, x, y int, p *player.Player, volcano bool) bool {
+	t := terrain.GetTile(w.Map.Terrain[x][y])
+	if t.IsWater() {
+		return false
+	}
+	if volcano {
+		if t.IsRiver() || t.IsMagic() || t.TerrainType() == terrain.Volcano || w.HasMagicNode(x, y) || w.HasVolcano(x, y) {
+			return false
+		}
+	} else if w.HasCorruption(x, y) {
+		return false
+	}
+	for _, c := range p.Cities {
+		if c.Plane != w.Plane || y < c.Y-2 || y > c.Y+2 {
+			continue
+		}
+		if dx := w.XDistance(x, c.X); dx >= -2 && dx <= 2 {
+			return false
+		}
+	}
+	return true
+}
+
+// Every attempt expires after 50 misses. Near saturation the effect may
+// produce fewer than four changes or none at all.
+func (m *GameModel) spoilLand(p *player.Player, volcano bool, roll func(int) int) {
+	for range 4 + roll(3) {
+		for range 50 {
+			x, y := roll(m.ArcanusMap.Width()), roll(m.ArcanusMap.Height())
+			w := m.GetMap(data.Plane(roll(2)))
+			if w == nil || x >= w.Width() || y >= w.Height() || !vulnerableLand(w, x, y, p, volcano) {
+				continue
+			}
+			if volcano {
+				w.SetVolcano(x, y, p)
+			} else {
+				w.SetCorruption(x, y)
+			}
+			break
+		}
+	}
+}
+
+func (m *GameModel) coolVolcanoes(roll func(int) int) {
+	for _, w := range []*maplib.Map{m.ArcanusMap, m.MyrrorMap} {
+		if w == nil {
+			continue
+		}
+		for x, col := range w.Map.Terrain {
+			for y, index := range col {
+				if terrain.GetTile(index).TerrainType() == terrain.Volcano && roll(100) < 2 {
+					if w.HasVolcano(x, y) {
+						w.RemoveVolcano(x, y)
+					} else {
+						w.Map.SetTerrainAt(x, y, terrain.Mountain, w.Data, w.Plane)
+					}
+				}
+			}
+		}
+	}
+}
+
+func (g *Game) stormLosses(title string, lost []string) {
+	if len(lost) == 0 {
+		return
+	}
+	// Keep each scroll readable even when several cities or stacks suffer.
+	for group := range slices.Chunk(lost, 5) {
+		select {
+		case g.Events <- &GameEventScroll{Title: title, Text: strings.Join(group, "\n")}:
+		default:
+		}
+	}
+}
+
+func (g *Game) stormBuildings(c *city.City, percent int, roll func(int) int, human bool, lost *[]string) {
+	for _, b := range c.DamageBuildings(percent, roll) {
+		if human {
+			*lost = append(*lost, fmt.Sprintf("%s lost its %s.", c.Name, g.Model.BuildingInfo.Name(b)))
+		}
+	}
+}
+
+func (g *Game) chaosRifts(p *player.Player, roll func(int) int) {
+	var lost []string
+	for _, c := range p.GetCities() {
+		if !c.HasEnchantment(data.CityEnchantmentChaosRift) {
+			continue
+		}
+		for range 5 {
+			// A dead target is removed before the next lightning bolt.
+			defenders := c.GetGarrison()
+			if len(defenders) == 0 {
+				break
+			}
+			u := defenders[roll(len(defenders))]
+			strikeUnit(u, "Chaos Rift", roll)
+			if u.GetHealth() <= 0 {
+				if p.IsHuman() {
+					lost = append(lost, fmt.Sprintf("%s fell at %s.", u.GetName(), c.Name))
+				}
+				g.Model.spellCasualty(p, u)
+			}
+		}
+		g.stormBuildings(c, 5, roll, p.IsHuman(), &lost)
+	}
+	g.stormLosses("Chaos Rift", lost)
+}
+
+func (g *Game) meteorStorm(caster *player.Player, roll func(int) int) {
+	m := g.Model
+	human := m.GetHumanPlayer()
+	cost := 0
+	if human.CastingSpell.Valid() {
+		cost = human.CastingSpell.CounterCost(human.CastingCost)
+	}
+	spell := spellbook.Spell{Name: "Meteor Storm", Magic: data.ChaosMagic}
+	// Mark garrisons before destroying any outposts. A town's defenders
+	// remain sheltered on the turn it is destroyed.
+	info := m.ComputeCityStackInfo()
+	var lost []string
+	for _, p := range m.Players {
+		if p.Defeated || p == caster {
+			continue
+		}
+		for _, c := range p.GetCities() {
+			if c.Counters(spell, cost, &human.Wizard) {
+				continue
+			}
+			if c.Outpost {
+				if p.IsHuman() {
+					lost = append(lost, "The outpost of "+c.Name+" was destroyed.")
+				}
+				m.afterTownAttack(p, c)
+				continue
+			}
+			g.stormBuildings(c, 1, roll, p.IsHuman(), &lost)
+		}
+	}
+	for _, p := range m.Players {
+		if p.Defeated {
+			continue
+		}
+		for _, stack := range slices.Clone(p.Stacks) {
+			if stack.IsEmpty() || info.FindCity(stack.X(), stack.Y(), stack.Plane()) != nil {
+				continue
+			}
+			before := slices.Clone(stack.Units())
+			m.strikeArmy(p, stack, "Meteor Storm", roll)
+			if p.IsHuman() {
+				for _, u := range before {
+					if u.GetHealth() <= 0 {
+						lost = append(lost, u.GetName()+" perished in the storm.")
+					}
+				}
+			}
+		}
+	}
+	g.stormLosses(spell.Name, lost)
+}

@@ -2,13 +2,13 @@ package game
 
 import (
 	"fmt"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -67,10 +67,8 @@ func strikeUnit(u units.StackUnit, name string, roll func(int) int) {
 		if !u.HasEnchantment(data.UnitEnchantmentRighteousness) {
 			u.AdjustHealth(-10)
 		}
-	case "Ice Storm":
-		combat.ApplyAreaDamage(target, 6, units.DamageCold, 0)
-	case "Fire Storm":
-		combat.ApplyAreaDamage(target, 8, units.DamageImmolation, 0)
+	case "Fire Storm", "Ice Storm", "Meteor Storm", "Chaos Rift":
+		u.AdjustHealth(-combat.StormDamage(target, name, roll))
 	}
 }
 
@@ -115,7 +113,7 @@ func (g *Game) castArmy(p *player.Player, s spellbook.Spell, blocked func(*city.
 			index := map[string]int{"Nature's Cures": 0, "Fire Storm": 6, "Ice Storm": 10, "Black Wind": 14, "Stasis": 53}[s.Name]
 			g.doCastOnMap(yield, x, y, index, s.Sound, s.Name, func(int, int, int) {})
 		}
-		lost := g.Model.strikeArmy(owner, stack, s.Name, rand.IntN)
+		lost := g.Model.strikeArmy(owner, stack, s.Name, dice.IntN)
 		if s.Name == "Fire Storm" || s.Name == "Ice Storm" {
 			owner.AdjustDiplomaticRelation(p, -3)
 		}

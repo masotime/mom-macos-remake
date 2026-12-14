@@ -43,6 +43,7 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/magicview"
     "github.com/kazzmir/master-of-magic/game/magic/diplomacy"
     "github.com/kazzmir/master-of-magic/game/magic/data"
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
     "github.com/kazzmir/master-of-magic/game/magic/summon"
     "github.com/kazzmir/master-of-magic/game/magic/cartographer"
     "github.com/kazzmir/master-of-magic/game/magic/util"
@@ -6730,6 +6731,7 @@ func (game *Game) advanceCities(player *playerlib.Player) {
     for _, city := range removeCities {
         player.RemoveCity(city)
     }
+    game.chaosRifts(player, dice.IntN)
 }
 
 func (game *Game) StartPlayerTurn(player *playerlib.Player) {
@@ -6858,21 +6860,7 @@ func (game *Game) selectTurnStack(player *playerlib.Player) {
     }
 }
 
-func (game *Game) revertVolcanos() {
-    mapObjects := []*maplib.Map{game.Model.ArcanusMap, game.Model.MyrrorMap}
-    for _, mapObject := range mapObjects {
-        for location, _ := range mapObject.ExtraMap {
-            if mapObject.HasVolcano(location.X, location.Y) {
-                if rand.N(100) < 2 {
-                    mapObject.RemoveVolcano(location.X, location.Y)
-                }
-            }
-        }
-    }
-}
-
-
-// At the beginning of each turn, Awareness clears the fog from all cities for enchantment's owner (newly built included)
+// Reveal newly founded towns as well as the ones known when the spell was cast.
 func (game *Game) doExploreFogForAwareness(awarenessOwner *playerlib.Player) {
     for _, city := range game.Model.AllCities() {
         if city.GetBanner() == awarenessOwner.GetBanner() {
@@ -6886,81 +6874,7 @@ func (game *Game) doExploreFogForAwareness(awarenessOwner *playerlib.Player) {
     }
 }
 
-// raises 4 to 6 volcanoes on random tiles
-func (game *Game) doArmageddon() {
-    info := game.Model.ComputeCityStackInfo()
-    for _, player := range game.Model.Players {
-        if player.GlobalEnchantments.Contains(data.EnchantmentArmageddon) {
-            // get a list of valid map tiles on both planes
-            var points []data.PlanePoint
-            catchment := player.GetAllCatchmentArea()
-            mapObjects := []*maplib.Map{game.Model.ArcanusMap, game.Model.MyrrorMap}
-            for _, mapObject := range mapObjects {
-                for x := range mapObject.Map.Columns() {
-                    for y := range mapObject.Map.Rows() {
-                        point := data.PlanePoint{X: x, Y: y, Plane: mapObject.Plane}
-                        tile := terrain.GetTile(mapObject.Map.Terrain[x][y])
-                        if tile.IsWater() || tile.IsRiver() || mapObject.HasVolcano(x, y) || mapObject.HasMagicNode(x, y) || catchment.Contains(point) {
-                            continue
-                        }
-
-                        city := info.FindCity(x, y, mapObject.Plane)
-                        if city != nil && (city.HasEnchantment(data.CityEnchantmentConsecration) || city.HasEnchantment(data.CityEnchantmentChaosWard)) {
-                            continue
-                        }
-
-                        points = append(points, point)
-                    }
-                }
-            }
-
-            // create 4 to 6 volcanoes
-            for _, index := range rand.Perm(len(points))[:min(len(points), 4 + rand.IntN(2))] {
-                point := points[index]
-                game.GetMap(point.Plane).SetVolcano(point.X, point.Y, player)
-            }
-        }
-    }
-}
-
-// corrupts 3-6 random tiles
-func (game *Game) doGreatWasting() {
-    info := game.Model.ComputeCityStackInfo()
-    for _, player := range game.Model.Players {
-        if player.GlobalEnchantments.Contains(data.EnchantmentGreatWasting) {
-            // get a list of valid map tiles on both planes
-            var points []data.PlanePoint
-            catchment := player.GetAllCatchmentArea()
-            mapObjects := []*maplib.Map{game.Model.ArcanusMap, game.Model.MyrrorMap}
-            for _, mapObject := range mapObjects {
-                for x := range mapObject.Map.Columns() {
-                    for y := range mapObject.Map.Rows() {
-                        point := data.PlanePoint{X: x, Y: y, Plane: mapObject.Plane}
-                        tile := terrain.GetTile(mapObject.Map.Terrain[x][y])
-                        if tile.IsWater() || tile.IsRiver() || mapObject.HasCorruption(x, y) || catchment.Contains(point) {
-                            continue
-                        }
-
-                        city := info.FindCity(x, y, mapObject.Plane)
-                        if city != nil && (city.HasEnchantment(data.CityEnchantmentConsecration) || city.HasEnchantment(data.CityEnchantmentChaosWard)) {
-                            continue
-                        }
-
-                        points = append(points, point)
-                    }
-                }
-            }
-
-            // corrupt 3 to 6 tiles
-            for _, index := range rand.Perm(len(points))[:min(len(points), 3 + rand.IntN(3))] {
-                point := points[index]
-                game.GetMap(point.Plane).SetCorruption(point.X, point.Y)
-            }
-        }
-    }
-}
-
-// city is controlled by the newOwner instead of owner
+// Transfer control, clearing capital status and production.
 func ChangeCityOwner(city *citylib.City, owner *playerlib.Player, newOwner *playerlib.Player, enchantmentChange ChangeCityEnchantments) {
     owner.RemoveCity(city)
     newOwner.AddCity(city)
@@ -7001,82 +6915,6 @@ func (game *Game) ActiveConjunctionName() (string, color.Color) {
     return "", color.RGBA{}
 }
 
-func (game *Game) doChaosRift() {
-    for _, city := range game.Model.AllCities() {
-        if city.HasEnchantment(data.CityEnchantmentChaosRift) {
-
-            // do 5 magical attacks of strength 8 to units in the city
-            stack, player := game.Model.FindStack(city.X, city.Y, city.Plane)
-            if stack != nil && !stack.IsEmpty() {
-                stackUnits := stack.Units()
-                for range 5 {
-                    choice := stackUnits[rand.N(len(stackUnits))]
-
-                    // regeneration units are never hurt by overland spells
-                    if choice.HasAbility(data.AbilityRegeneration) {
-                        continue
-                    }
-
-                    wrapper := &UnitDamageWrapper{StackUnit: choice}
-
-                    combat.ApplyDamage(wrapper, []int{combat.ComputeRoll(8, 30)}, units.DamageRangedMagical, combat.DamageSourceSpell, combat.DamageModifiers{ArmorPiercing: true, Magic: data.ChaosMagic})
-                }
-
-                // check for dead units
-                for _, unit := range stackUnits {
-                    if unit.GetHealth() <= 0 {
-                        player.RemoveUnit(unit)
-                    }
-                }
-            }
-
-            city.DamageBuildings(5, rand.IntN)
-        }
-    }
-}
-
-func (game *Game) doMeteorStorm() {
-    immolate := func (unit units.StackUnit) int {
-        damage, _ := combat.ApplyAreaDamage(&UnitDamageWrapper{StackUnit: unit}, 4, units.DamageImmolation, 0)
-        return damage
-    }
-
-    if !game.Model.HasEnchantment(data.EnchantmentMeteorStorm) {
-        return
-    }
-
-    // One pass per caster, including the caster's own field armies.
-    // The original monthly counter check always supplies player zero.
-    human := game.Model.GetHumanPlayer()
-    cost := 0
-    if human.CastingSpell.Valid() { cost = human.CastingSpell.CounterCost(human.CastingCost) }
-    spell := spellbook.Spell{Name: "Meteor Storm", Magic: data.ChaosMagic}
-    entityInfo := game.Model.ComputeCityStackInfo()
-
-    for _, caster := range game.Model.Players {
-        if caster.Defeated || !caster.HasEnchantment(data.EnchantmentMeteorStorm) { continue }
-        for _, player := range game.Model.Players {
-            if player.Defeated { continue }
-            for _, unit := range slices.Collect(player.Units()) {
-                if entityInfo.FindCity(unit.GetX(), unit.GetY(), unit.GetPlane()) == nil {
-                    immolate(unit)
-                    if unit.GetHealth() <= 0 { player.RemoveUnit(unit) }
-                }
-            }
-            if player == caster { continue }
-            for _, city := range player.Cities {
-                if city.Counters(spell, cost, &human.Wizard) { continue }
-                if city.Outpost {
-                    player.RemoveCity(city)
-                    continue
-                }
-                city.DamageBuildings(1, rand.IntN)
-            }
-        }
-    }
-}
-
-// stolen from combat/model.go
 func computeUnitPower(unit units.StackUnit) int {
     power := 0
 
@@ -7125,17 +6963,14 @@ func (game *Game) EndOfTurn() {
         game.Model.TurnNumber++
         return
     }
-    game.revertVolcanos()
-    game.doArmageddon()
-    game.doGreatWasting()
-    game.doChaosRift()
-    game.doMeteorStorm()
+    game.worldEnchantments()
 
     game.Model.TurnNumber++
     if game.Settings.RandomEvents {
         game.Model.DoRandomEvents()
     }
     game.Model.AdvanceDiplomacy()
+    game.Model.coolVolcanoes(dice.IntN)
 
     if game.WatchMode {
         log.Printf("---- End of Year %v Summary ----", game.Model.TurnNumber - 1)

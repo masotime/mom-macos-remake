@@ -1,10 +1,9 @@
 package combat
 
 import (
-	"math/rand/v2"
-
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -82,6 +81,22 @@ func (u *ArmyUnit) GetToHitMelee(d *ArmyUnit) int {
 	return u.attackChance(d, artifact.Melee, 0, false)
 }
 
+func ComputeRoll(strength, chance int) int {
+	return combatRoll(strength, chance, dice.IntN)
+}
+
+// Attack and defense rolls succeed on the high faces of a d10. Callers
+// apply the natural-ten floor to attacks only, before the roll.
+func combatRoll(strength, chance int, roll func(int) int) int {
+	n := 0
+	for range strength {
+		if roll(10) >= 10-chance/10 {
+			n++
+		}
+	}
+	return n
+}
+
 func blurHits(hits int, roll func(int) int) int {
 	// The 1.31 loop rechecks the *remaining* total after each evasion.
 	for i := 0; i < hits; i++ {
@@ -109,7 +124,7 @@ func (u *ArmyUnit) strikeRolls(d *ArmyUnit, kind artifact.Attack, distance, figu
 		default:
 			rolls[i] = ComputeRoll(strength, chance)
 			if blur {
-				rolls[i] = blurHits(rolls[i], rand.N[int])
+				rolls[i] = blurHits(rolls[i], dice.IntN)
 			}
 		}
 	}
