@@ -1,0 +1,107 @@
+package game
+
+import (
+	"image"
+	"slices"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+	"github.com/kazzmir/master-of-magic/lib/fraction"
+)
+
+func routeWorld(raw ...units.Unit) (*Game, *player.Player, *player.UnitStack) {
+	g, w := navigationWorld()
+	g.Events = make(chan GameEvent, 10)
+	p := g.Model.Players[0]
+	p.ArcanusFog = w.Fog
+	for x, column := range p.ArcanusFog {
+		for y := range column {
+			column[y] = data.FogTypeVisible
+			g.Model.CurrentMap().Map.Terrain[x][y] = 2
+		}
+	}
+	s := p.AddStack(player.MakeUnitStack())
+	for _, u := range raw {
+		s.AddUnit(units.MakeOverworldUnit(u, 29, 5, g.Model.Plane))
+	}
+	p.SelectedStack = s
+	return g, p, s
+}
+
+func TestTravelPlan(t *testing.T) {
+	g, p, s := routeWorld(units.HighMenCavalry, units.HighMenSwordsmen)
+	m := g.Model.CurrentMap()
+	path := pathfinding.Path{{0, 5}, {1, 5}, {2, 6}}
+	check := func(wantToday, wantTurns int, uncertain bool) {
+		t.Helper()
+		party, now := movingParty(s)
+		got := g.Model.travelPlan(p, party, path, now)
+		if got.today != wantToday || got.turns != wantTurns || got.uncertain != uncertain {
+			t.Fatalf("plan %+v, want %d today, %d turns, uncertain %v", got, wantToday, wantTurns, uncertain)
+		}
+	}
+	check(1, 3, false)
+	m.SetRoad(0, 5, false)
+	check(2, 2, false)
+	m.SetRoad(1, 5, true)
+	check(3, 1, false)
+	m.Map.Terrain[2][6] = 0 // Spend the last half point entering a forest.
+	check(3, 1, false)
+	p.ArcanusFog[0][5] = data.FogTypeUnexplored
+	check(1, 3, true)
+	p.ArcanusFog[0][5] = data.FogTypeVisible
+	s.ExhaustMoves()
+	check(0, 2, false)
+}
+
+func TestRouteCancellationPreservesOrders(t *testing.T) {
+	g, p, s := routeWorld(units.HighMenSwordsmen, units.HighMenSpearmen)
+	first, second := s.Units()[0], s.Units()[1]
+	s.SetActive(second, false)
+	route := pathfinding.Path{{28, 5}}
+	s.CurrentPath = slices.Clone(route)
+	s.SetBuildRoadPath(slices.Clone(route))
+	calls := 0
+	g.orderMove(func() error {
+		calls++
+		if g.hd.pending == nil || g.hd.pending.today != 1 || len(p.Stacks) != 1 || s.Size() != 2 {
+			t.Fatal("stack mutated during preview")
+		}
+		return coroutine.CoroutineCancelled
+	}, p, image.Pt(4, 5), true)
+	if calls != 1 || g.hd.pending != nil || len(p.Stacks) != 1 || s.Size() != 2 || p.SelectedStack != s || !s.IsActive(first) || s.IsActive(second) || len(g.Events) != 0 {
+		t.Fatal("cancel changed stack, selection or event queue")
+	}
+	if !slices.Equal(s.CurrentPath, route) || !slices.Equal(first.GetBuildRoadPath(), route) || !first.GetMovesLeft(true).Equals(fraction.FromInt(1)) {
+		t.Fatal("cancel changed orders or points")
+	}
+	// One step across the seam should split only the selected unit, immediately.
+	g.orderMove(func() error { t.Fatal("unexpected interaction"); return nil }, p, image.Pt(0, 5), true)
+	if len(p.Stacks) != 2 || s.Size() != 1 || s.Leader() != first || !slices.Equal(s.CurrentPath, pathfinding.Path{{0, 5}}) || len(first.GetBuildRoadPath()) != 0 || !slices.Equal(second.GetBuildRoadPath(), route) {
+		t.Fatal("split incorrectly applied")
+	}
+	if !slices.Equal(p.Stacks[1].CurrentPath, route) {
+		t.Fatal("left behind units lost their order")
+	}
+}
+
+func TestTransportPreview(t *testing.T) {
+	g, p, s := routeWorld(units.Trireme, units.HighMenSpearmen)
+	boat, walker := s.Units()[0], s.Units()[1]
+	walker.SetMovesLeft(true, fraction.Zero())
+	for _, x := range []int{29, 0, 1} {
+		g.Model.CurrentMap().Map.Terrain[x][5] = 1
+	}
+	party, now := movingParty(s)
+	if !now || !party.IsActive(boat) || party.IsActive(walker) || !s.IsActive(walker) {
+		t.Fatal("preview changed passenger selection")
+	}
+	plan := g.Model.travelPlan(p, party, pathfinding.Path{{0, 5}, {1, 5}}, now)
+	if plan.today != 2 || plan.turns != 1 || plan.uncertain {
+		t.Fatalf("passenger held up ship %+v", plan)
+	}
+}

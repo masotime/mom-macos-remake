@@ -179,7 +179,12 @@ func (game *Game) handleHD(yield coroutine.YieldFunc, p *player.Player) bool {
 		game.trainingBattle(yield)
 		return true
 	}
-	if selected(game.hd.capital()) || game.hdShortcut(ebiten.KeyC) {
+	capital, stop := game.hd.travelControls(p.SelectedStack)
+	if selected(stop) {
+		p.SelectedStack.CurrentPath = nil
+		return true
+	}
+	if selected(capital) || game.hdShortcut(ebiten.KeyC) {
 		if city := p.FindFortressCity(); city != nil {
 			game.Model.Plane = city.Plane
 			game.Camera.Center(city.X, city.Y)

@@ -33,6 +33,7 @@ type hdMapLayer struct {
 }
 
 type hdView struct {
+	pending                    *travelOrder
 	site                       hoverSite
 	restored                   bool
 	level                      int

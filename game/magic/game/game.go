@@ -4012,112 +4012,18 @@ func (game *Game) doPlayerUpdate(yield coroutine.YieldFunc, player *playerlib.Pl
 
     if player.SelectedStack != nil && player.SelectedStack.Plane() == game.Model.Plane {
         stack := player.SelectedStack
-        mapUse := game.GetMap(stack.Plane())
-        oldX := stack.X()
-        oldY := stack.Y()
-
-        if true || len(stack.CurrentPath) == 0 || stack.OutOfMoves() {
-
-            dx, dy := inputmanager.CombineMoveDeltas(keys)
-
-            newX := game.Model.CurrentMap().WrapX(stack.X() + dx)
-            newY := stack.Y() + dy
-
-            if leftClick {
-                // can only click into the area not hidden by the hud
-                if game.InOverworldArea(mouseX, mouseY) {
-                    // log.Printf("Click at %v, %v", mouseX, mouseY)
-                    /*
-                    realX, realY := game.RealToTile(float64(mouseX), float64(mouseY))
-                    newX = game.cameraX + realX
-                    newY = game.cameraY + realY
-                    */
-                    newX, newY = game.ScreenToTile(float64(mouseX), float64(mouseY))
-                    // log.Printf("Click at %v, %v -> %v, %v", mouseX, mouseY, newX, newY)
-                    newX = game.Model.CurrentMap().WrapX(newX)
-                }
-            }
-
-            if newX != oldX || newY != oldY {
-                activeUnits := stack.ActiveUnits()
-                if len(activeUnits) > 0 {
-                    if newY >= 0 && newY < mapUse.Height() {
-
-                        var inactiveStack *playerlib.UnitStack
-
-                        if stack.HasSailingUnits(true) {
-                            stack.DisableNonTransport()
-                        } else {
-                            inactiveUnits := stack.InactiveUnits()
-                            if len(inactiveUnits) > 0 {
-                                stack.RemoveUnits(inactiveUnits)
-                                inactiveStack = player.AddStack(playerlib.MakeUnitStackFromUnits(inactiveUnits))
-                                game.RefreshUI()
-                            }
-                        }
-
-                        oldCity := player.FindCity(oldX, oldY, stack.Plane())
-                        newCity := player.FindCity(newX, newY, stack.Plane())
-
-                        // unit can move instantly to the new city if they are standing on a city with earth gate
-                        // and the new city also has earth gate
-                        if oldCity != nil && newCity != nil && oldCity.HasEnchantment(data.CityEnchantmentEarthGate) && newCity.HasEnchantment(data.CityEnchantmentEarthGate) && stack.GetRemainingMoves().GreaterThan(fraction.Zero()) {
-                            // the other city might be protected by spell ward
-                            canMove := true
-                            for _, unit := range stack.ActiveUnits() {
-                                if !newCity.CanEnter(unit) {
-                                    canMove = false
-                                    game.Events <- &GameEventNotice{Message: fmt.Sprintf("%v can not enter the city of %v", unit.GetRawUnit().Name, newCity.Name)}
-                                    break
-                                }
-                            }
-
-                            if canMove {
-                                stack.UseMovement(fraction.FromInt(1))
-                                newCityStack := player.FindStack(newX, newY, stack.Plane())
-                                if newCityStack != nil {
-                                    player.MergeStacks(newCityStack, stack)
-                                } else {
-                                    stack.SetX(newX)
-                                    stack.SetY(newY)
-                                }
-                                game.RefreshUI()
-                            }
-                        } else {
-                            path, ok := game.Model.FindPath(oldX, oldY, newX, newY, player, stack, player.GetFog(game.Model.Plane))
-                            if !ok {
-                                game.blinkRed(yield)
-                                if inactiveStack != nil {
-                                    player.MergeStacks(stack, inactiveStack)
-                                }
-                            } else {
-                                // FIXME: i'm not sure this can ever occur in practice
-                                if inactiveStack != nil {
-                                    inactiveStack.CurrentPath = stack.CurrentPath
-                                }
-                                stack.CurrentPath = path
-                                stack.SetBuildRoadPath(nil)
-
-                                select {
-                                    case game.Events <- &GameEventMoveUnit{Player: player}:
-                                    default:
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    // make a copy of the unit stack to activate all units, because path finding only checks active units for terrain constraints
-                    path, ok := game.Model.FindPath(oldX, oldY, newX, newY, player, playerlib.MakeUnitStackFromUnits(stack.Units()), player.GetFog(game.Model.Plane))
-                    if !ok {
-                        game.blinkRed(yield)
-                    } else {
-                        stack.CurrentPath = path
-                        stack.SetBuildRoadPath(nil)
-                    }
-                }
-            } else if leftClick && game.InOverworldArea(mouseX, mouseY) {
-                stack.CurrentPath = nil
-            }
+        origin := image.Pt(stack.X(), stack.Y())
+        dx, dy := inputmanager.CombineMoveDeltas(keys)
+        target := origin.Add(image.Pt(dx, dy))
+        clickedMap := leftClick && game.InOverworldArea(mouseX, mouseY)
+        if clickedMap {
+            target = image.Pt(game.ScreenToTile(float64(mouseX), float64(mouseY)))
+        }
+        target.X = game.Model.CurrentMap().WrapX(target.X)
+        if target != origin {
+            game.orderMove(yield, player, target, scale.Wide && clickedMap)
+        } else if clickedMap {
+            stack.CurrentPath = nil
         }
     }
 
@@ -8655,7 +8561,7 @@ func (overworld *Overworld) DrawOverworld(screen *ebiten.Image, geom ebiten.GeoM
     }
 
     // draw current path on top of fog
-    if overworld.SelectedStack != nil && len(overworld.SelectedStack.CurrentPath) > 0 {
+    if !overworld.fitViewport && overworld.SelectedStack != nil && len(overworld.SelectedStack.CurrentPath) > 0 {
         var options ebiten.DrawImageOptions
         var boot *ebiten.Image
         var bootGeom ebiten.GeoM

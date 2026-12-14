@@ -116,6 +116,9 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 		v.world = ebiten.NewImage(rect.Dx(), rect.Dy())
 	}
 	world.DrawOverworld(v.world, ebiten.GeoM{})
+	if task == nil && !game.WatchMode && world.SelectedStack != nil && world.SelectedStack.Plane() == game.Model.Plane {
+		v.drawRoute(world)
+	}
 	paint(screen, v.world, rect)
 	frame(screen, rect, brass, 3)
 	if game.WatchMode && task == nil {
@@ -134,7 +137,7 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 	for i, name := range tabLabels {
 		r := v.tab(i)
 		x, y := r.Min.X+r.Dx()/2, r.Dy()/2
-		enabled := task == nil || (i == 6 && task.plane)
+		enabled := v.pending == nil && (task == nil || (i == 6 && task.plane))
 		if point.In(r) && enabled {
 			fill(screen, r.Inset(8), color.RGBA{101, 74, 31, 115})
 		}
@@ -160,6 +163,11 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 	label(screen, game.Model.Plane.String(), cx, 50, 42, 280, true, gold)
 	label(screen, fmt.Sprintf("%s   ·   Turn %d", p.Wizard.Name, game.Model.TurnNumber+1), cx, 91, 29, 340, false, cream)
 	v.drawInset(screen, world)
+	if v.pending != nil {
+		hdRule(screen, cx, 386, 378)
+		v.drawOrder(screen, p.SelectedStack, int(game.Model.TurnNumber)+v.pending.turns)
+		return
+	}
 	hdButton(screen, v.minus(), "−", false, v.zoomLevel() > hdMinZoom)
 	hdButton(screen, v.plus(), "+", false, v.zoomLevel() < camera.ZoomMax)
 	tint := celadon
@@ -232,6 +240,10 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 			if passengers > 0 {
 				hovered = fmt.Sprintf("%d selected  ·  %d aboard", active, passengers)
 			}
+			if path := stack.CurrentPath; len(path) > 0 {
+				end := path[len(path)-1]
+				hovered = fmt.Sprintf("%s left   ·   (%d, %d)", tileCount(len(path)), end.X, end.Y)
+			}
 		}
 		label(screen, hovered, cx, 975, 30, 376, false, cream)
 		moves := stack.GetRemainingMoves().ToFloat()
@@ -280,7 +292,11 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 		paint(screen, art.ui[11], bounds(v.next().Min.X+20, v.next().Min.Y+44, 56, 56))
 	}
 	hdRule(screen, cx, 1116, 378)
-	hdButton(screen, v.capital(), "Capital", false, p.FindFortressCity() != nil)
+	capital, stop := v.travelControls(stack)
+	if !stop.Empty() {
+		hdButton(screen, stop, "Stop route", false, true)
+	}
+	hdButton(screen, capital, "Capital", false, p.FindFortressCity() != nil)
 }
 
 func (v *hdView) highlight(screen *ebiten.Image, game *Game, world *Overworld, point image.Point) {
