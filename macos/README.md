@@ -8,6 +8,8 @@ For a fresh clone, follow the [recovery instructions](../README.md). The game ne
 
 **Saved Presets** is next to Custom. When you finish a custom wizard and reach Select Race, the game saves the wizard with its starting spells and research pool. Next time, select that wizard, check **Wizard**, **Spells** or **Research**, and press **OK** to choose a new race and banner. **Edit copy** keeps the original. **Delete** asks for confirmation and leaves campaigns intact.
 
+For map controls and finances, see the [gameplay guide](coverage/gameplay.md) or [view the local screenshots](../dist/Gameplay%20UX/index.html). Hover over land to survey it, click a distant tile to preview a route, or click a resource in the strip below the minimap to inspect empire income.
+
 [Using saved wizards](opening/presets.md) · [Mac walkthrough](../dist/Startup/mac-presets/index.html) · [Preset changes](opening/presets.tsv)
 
 [Game Options and spellbook controls](opening/options.md) · [Options and shelf walkthrough](../dist/Startup/mac-options/index.html) · [Setup changes](opening/options.tsv)

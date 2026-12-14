@@ -67,6 +67,7 @@ Back up `~/Library/Application Support/Master of Magic HD/` separately for perso
 | Task | Reference |
 | --- | --- |
 | Controls, startup and game options | [Mac guide](macos/README.md) · [Startup](macos/opening/README.md) · [Bookshelves](macos/opening/options.md) |
+| Map controls, city budgets and empire income | [Gameplay guide and regression checks](macos/coverage/gameplay.md) |
 | Wizard presets and research | [Presets](macos/opening/presets.md) · [Classic spellbook rules](macos/opening/spellbooks.md) |
 | Find or change artwork | [Art guide](macos/art/README.md) · [Runtime asset inventory](macos/coverage/assets.tsv) |
 | Edit unit models and animations | [Blender guide](macos/art/figure/README.md) · [Scene inventory](macos/art/figure/scenes.tsv) · [Unit roster](game/magic/combat/hdart/roster.tsv) |

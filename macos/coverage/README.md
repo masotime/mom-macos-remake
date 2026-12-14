@@ -2,7 +2,7 @@
 
 **13 December 2026 · Apple silicon · Metal · 2560 × 1440**
 
-[Play HD](../../dist/Master%20of%20Magic%20HD.app) · [Compare builds](../../dist/Coverage/index.html) · [Browse all checks](../../dist/Coverage/index.html#check/overview) · [Screen guide](guide.md) · [Campaign replays](replays.md) · [Change notes](changes.md) · [Files and hashes](changed-files.tsv)
+[Play HD](../../dist/Master%20of%20Magic%20HD.app) · [Compare builds](../../dist/Coverage/index.html) · [Browse all checks](../../dist/Coverage/index.html#check/overview) · [Screen guide](guide.md) · [Campaign replays](replays.md) · [Gameplay controls and income](gameplay.md) · [Change notes](changes.md) · [Files and hashes](changed-files.tsv)
 
 This pass follows the [turn 1,356 campaign](../playtest/README.md). It starts with the HD build that won that campaign. The two builds in the new gallery use the same local English GOG data. The new checks set up specific game states, render the real screens on Metal and exercise selected controls. They cover outcomes a single campaign cannot have together, including both victory and defeat. The original playthrough, stock archives and save collection remain separate.
 

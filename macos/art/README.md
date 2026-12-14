@@ -1,6 +1,6 @@
 # Master of Magic HD at 2560 × 1440
 
-[Play HD](../../dist/Master%20of%20Magic%20HD.app) · [28 × 20 map](../../dist/Playtest/frames/supply/opening.png) · [Garrison](../../dist/Playtest/frames/supply/march.png) · [21 × 15 map](../../dist/Playtest/frames/magnify/closer.png) · [Surveyor](../../dist/Playtest/frames/quest/surveyor.png) · [Capital](../../dist/Playtest/frames/supply/garrison.png) · [Training](../../dist/Playtest/frames/muster/training.png) · [Formations](../../dist/Playtest/frames/shade/line.png)
+[Play HD](../../dist/Master%20of%20Magic%20HD.app) · [28 × 20 map](../../dist/Playtest/frames/supply/opening.png) · [Garrison](../../dist/Playtest/frames/supply/march.png) · [21 × 15 map](../../dist/Playtest/frames/magnify/closer.png) · [Surveyor](../../dist/Playtest/frames/quest/surveyor.png) · [Capital](../../dist/Playtest/frames/supply/garrison.png) · [Sample battle](../../dist/Playtest/frames/muster/training.png) · [Formations](../../dist/Playtest/frames/shade/line.png)
 
 The [opening movie](../opening/README.md) leads to a main menu. Select **New Game**, set the options and choose **OK**. Select a preset or **Custom**. Custom lets you choose the portrait, name, books, abilities and eligible spells. Choose a race and banner, then name your capital. Ordinary campaigns begin with the nearby area visible. Saved campaigns keep their exploration history.
 
@@ -8,7 +8,7 @@ The examples below use the optional Alderkeep sample. Launch it with `open -n "d
 
 [Compare 1440p frames](../../dist/Playtest/index.html) · [Campaign journal](../playtest/journal.md) · [Find a screen or a fix](../playtest/changes.md) · [Latest art prompts](prompts/)
 
-[Current HD gallery](../../dist/Coverage/index.html) · [Graphics audit](../coverage/README.md) · [Artwork inventory](../coverage/assets.tsv) · [Screen guide](../coverage/guide.md)
+[Gameplay guide](../coverage/gameplay.md) · [Gameplay screenshots](../../dist/Gameplay%20UX/index.html) · [Art gallery](../../dist/Coverage/index.html) · [Graphics audit](../coverage/README.md) · [Artwork inventory](../coverage/assets.tsv) · [Screen guide](../coverage/guide.md)
 
 ## Try it
 
@@ -19,8 +19,11 @@ The examples below use the optional Alderkeep sample. Launch it with `open -n "d
 | Minimap | Click to recenter the view or drag the light rectangle to pan. The focus follows the pointer across the map seam. |
 | Map hover | The lower corner compares tile yields with a city's maximum population, production and gold bonuses. Special resources, scouting and settlement restrictions appear when relevant. The panel moves aside to keep your target clear. |
 | **Info → Surveyor** | Open the full survey and hover over a square to inspect it. **Cancel** or **Esc** returns to the map. |
+| **Info → Mirror** | Check your bookshelf and retorts. Right-click a known rival in **Magic** to see theirs. Hover over a retort name here or during wizard setup for its effect. |
+| Gold, mana or food | Click the narrow strip under the zoom controls for **Empire income**. **Itemize** expands grouped sources. Use the **Power** tab to trace mana back to cities and nodes. |
 | **Esc** | Close the topmost help page, book, report, unit card or menu. Esc backs out of cancellable orders and confirmation dialogs. Required decisions such as picking research or deciding a captured city's fate still need a choice. Place any carried vault item before closing. |
 | **C** or **Capital** | Inspect the buildings and citizens. Look for the orange forge, sparks and moving smoke in the Smithy. Hover over a building to identify it. Use **OK** to return. |
+| **Resources** in a city | Compare **Net** food and gold in this city with **Empire** after upkeep. Click either empire figure to inspect the full report. Click the local values for a city breakdown. |
 | **Change** in the capital | Inspect [buildings](../../dist/Playtest/frames/ports/unchanged.png) or [recruits](../../dist/Playtest/frames/order/knights.png). Right-click a choice or ability for help. **OK**, Enter or a double-click applies the selection. **Cancel** or Escape keeps the current project. |
 | **Cities** | Left-click a city to visit it. Right-click its row to choose production. [View the city list](../../dist/Playtest/frames/populace/list.png). |
 | **Armies** | Hover over a portrait to locate a stack. Right-click a unit for details. [View the roster](../../dist/Playtest/frames/braxcheck/armies.png). |
@@ -63,7 +66,7 @@ The [production chooser](../../game/magic/cityview/hd_build.go) uses a dedicated
 
 The [source audit](../coverage/README.md) followed the [campaign](../playtest/changes.md). The [screen guide](../coverage/guide.md) covers the additional terrain, settlements, unit models, spells, abilities, equipment, city enchantments, events and endings. The game still uses the original archives for data and some measurements and timing. Overworld terrain can repeat, and the decorative banks are an approximation of the tile boundary. [Terrain notes](terrain/README.md) explain the measured bounds.
 
-The earlier continuous campaign used the existing HD sample with scripted mouse input and combat Auto in some battles. It reached the Spell of Mastery ending in December 1512. Changes were tested separately from saved positions, and some randomized offers were shown in isolation. The locally signed ARM64 build reported Metal. That campaign build was checked from a fresh start and a garrison card through the last turn and return to the title. See the [new release checks](../coverage/README.md) for the current bundle. All 101 archives matched the local GOG files byte for byte. Keep this build private because the app includes the game data.
+The earlier continuous campaign used the existing HD sample with scripted mouse input and combat Auto in some battles. It reached the Spell of Mastery ending in December 1512. Changes were tested separately from saved positions, and some randomized offers were shown in isolation. The locally signed ARM64 build reported Metal. That campaign build was checked from a fresh start and a garrison card through the last turn and return to the title. See the [gameplay checks](../coverage/gameplay.md#recheck) for the current bundle. All 101 archives matched the local GOG files byte for byte. Keep this build private because the app includes the game data.
 
 ### Checking map navigation
 
@@ -73,7 +76,7 @@ Run the map and spellbook regression tests with the original data available. Wit
 MOM_DATA="$HOME/Downloads/master_of_magic_classic/DOS" go test -mod=readonly -count=1 ./game/magic/game ./game/magic/spellbook
 ```
 
-To repeat the toolbar check in the sample, move the starting field army into Alderkeep. Open **Spells** and cancel twice. The eight portraits and the map controls should remain in the HD sidebar. Press **V**, visit **Capital**, return with **OK**, and open **Info → Surveyor**. Cancel the survey. The grid should still read **21 × 15**.
+To repeat the toolbar check in the sample, select the starting field army and click Alderkeep. Confirm with **Move**. Open **Spells** and press **Esc**. Repeat the spellbook check. The eight portraits and the map controls should remain in the HD sidebar. Press **V**, visit **Capital**, return with **OK**, and open **Info → Surveyor**. Cancel the survey. The grid should still read **21 × 15**.
 
 ### Checking production
 

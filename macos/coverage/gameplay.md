@@ -1,0 +1,85 @@
+# Gameplay controls and empire income
+
+13 December 2026 · Master of Magic HD · macOS · 2560 × 1440
+
+[Controls](../art/README.md#try-it) · [Local screenshots](../../dist/Gameplay%20UX/index.html) · [Local replay](../../dist/Gameplay%20UX/replays/index.html) · [Campaign replay notes](replays.md) · [Screen guide](guide.md)
+
+## Map and movement
+
+- **Hover over explored terrain.** The lower corner shows the tile's food, production and gold alongside the maximum city population and bonuses for its surrounding area. An invalid site shows the reason. Resource deposits, corruption, nodes and encounter information appear when applicable. The panel moves to the opposite corner if it would cover the target. **Info → Surveyor** still opens the full survey.
+- **Drag the minimap.** Grab the outlined area to pan from that point. A click recenters. Try dragging through the east or west edge and releasing outside the map. The selection and any route should stay intact.
+- **Give an order.** An immediate step takes one click. Two or more steps prompt for confirmation, even on a fast road. A single step queued for a later turn also prompts. Instant Earth Gate travel and keyboard steps stay immediate. The preview marks this turn's travel in gold, later steps in turquoise and the destination with a ring. The arrival estimate assumes uninterrupted travel and treats unknown terrain provisionally.
+- **Move** or **Enter** commits the order. **Cancel**, right-click or **Esc** leaves the previous route, group and movement allowance intact. A partial selection splits off only when the order is accepted.
+- **Inspect the remaining path.** Right-click an army in the field, choose it in **Armies**, or left-click a friendly stack with no army selected on this plane. Clicking the selected stack again keeps the route. **Stop route** clears it.
+- The **Training** button is gone. The development battle is still available with **T** in the optional `-sample` game.
+
+## Books, traits and Esc
+
+**Info → Mirror** uses the same shelf and book spines as wizard creation, with counts for each realm. Right-click a known living rival in **Magic** to see their mirror. Hover over a retort such as Warlord to read its effect. This also works in wizard creation, preset previews and retort treasure offers. The wizard editor still offers full help on right-click.
+
+**Esc** closes one layer at a time. Try **Spells**, right-click a spell for help, then press Esc twice. The first press closes help and the second returns to the map. Also check **Info → Apprentice**, city reports, the vault, unit cards, combat spell targets and diplomacy. Canceling a target leaves mana and skill unspent. Required decisions, including new research and the fate of a captured city, still need an answer. Put down a carried vault item before closing.
+
+## What the numbers mean
+
+Open a city and compare **Made**, **Used**, **Net** and **Empire** in Resources. Net subtracts food eaten by citizens and gold spent on building maintenance from the respective totals. Empire shows the whole realm after upkeep. Click a local figure to see its calculation or either Empire figure for the matching empire report. Change a worker to a farmer to see both balances update.
+
+On the map, click **gold**, **mana** or **food** in the narrow strip below the zoom controls, including with an army selected. With no army selected, the large income rows also open the reports. During a shortage the large food row retains its rebalance action. The narrow strip still opens the report.
+
+| Report | What to look for |
+| --- | --- |
+| Gold | City revenue, trade, minerals, noble heroes and conversion of surplus food. Costs include buildings and army wages. Fame offsets at most the wages due. |
+| Mana | The power allocation, Mana Focusing, unit costs and upkeep for unit, city and global enchantments. This includes spells maintained in foreign cities. In-progress casting is estimated separately from recurring upkeep. |
+| Food | Production by source, citizens and army rations. The footer shows the conversion of the remaining food into gold. |
+| Power | City and node contributions on both planes, volcanoes, event effects, adjustments and rounding before distribution. Mana Short and Time Stop have separate accounting rules. |
+
+The summary groups repeated sources and combines long lists of costs. **Itemize** expands the original entries. **Summary** collapses them again. Use **Tab** or left/right arrows to switch resources. Use the wheel, up/down, Page Up/Down, Home/End or **Prev** and **Next** to move through long reports. Totals always cover the whole empire.
+
+### Examples checked on campaign saves
+
+| Displayed turn | Observation |
+| --- | --- |
+| 1 | Alderkeep makes 18 food. Citizens eat 10 and units eat 8. The city shows **+8 Net** and **0 Empire**. Its gold reads **+6 Net** and **−3 Empire**. |
+| 1,355 | Gold income totals 291. Wages of 33 plus 139 building upkeep less 24 fame credit give 148 in expenses and **+143** per turn. The same save shows **+13** mana and **+6** food. Gold itemization spans nine pages. |
+
+## Where to change it
+
+All Go links below are under `game/magic`. The existing saved stack path is also the source for the map overlay.
+
+| Area | Implementation | Regression checks |
+| --- | --- | --- |
+| Survey and minimap | [Site and tile details](../../game/magic/game/hd_surveyor.go), [full survey](../../game/magic/game/surveyor.go), [drag](../../game/magic/game/hd_minimap.go), [input](../../game/magic/inputmanager/input.go) | [Fog, bonuses, grab offset and seam](../../game/magic/game/hd_navigation_test.go) |
+| Army orders | [Selection](../../game/magic/game/game.go), [planning](../../game/magic/game/move_order.go), [preview and route](../../game/magic/game/hd_route.go) | [Movement, splits, roads and transport](../../game/magic/game/move_order_test.go), [replay checks](journey.py) |
+| HUD | [Drawing and hit regions](../../game/magic/game/hd_hud.go), [map actions and sample shortcut](../../game/magic/game/hd_sample.go) | [Replay checks](journey.py) |
+| Esc | [Modal input](../../game/magic/ui/ui.go), [spellbooks](../../game/magic/spellbook/spell.go) | [Layers and decisions](../../game/magic/ui/escape_test.go), [combat](../../game/magic/combat/hd_status_test.go), [diplomacy](../../game/magic/diplomacy/hd_test.go), [artifacts](../../game/magic/artifact/hd_label_test.go) |
+| Mirror and retorts | [Shared shelf](../../game/magic/skin/bookshelf.go), [Mirror](../../game/magic/mirror/hd.go), [tooltips](../../game/magic/ui/hd_retorts.go) | [All 18 retorts and wrapped names](../../game/magic/ui/hd_retorts_test.go) |
+| City and empire | [City values](../../game/magic/cityview/hd_resources.go), [ledger](../../game/magic/cityview/hd_empire.go), [sources](../../game/magic/cityview/empire.go), [player totals](../../game/magic/player/player.go), [power](../../game/magic/game/model.go) | [Income reconciliation](../../game/magic/cityview/empire_test.go), [pages and actions](../../game/magic/cityview/hd_empire_test.go), [power sources](../../game/magic/game/power_sources_test.go) |
+
+## Recheck
+
+From the repository root, set `MOM_DATA` to the local Classic DOS directory as in the [build guide](../../README.md). Keep original archives, saved games, captures and packaged apps local.
+
+```sh
+go test -mod=readonly -count=1 ./...
+go vet -mod=readonly ./game/magic/... ./lib/... ./macos/...
+python3 macos/coverage/register.py
+python3 macos/coverage/drag.py
+python3 macos/verify_assets.py --app "dist/Master of Magic HD.app"
+python3 macos/coverage/check_bundle.py --data "$MOM_DATA" --background --out .build/ux/bundle-check
+```
+
+The [campaign replays](replays.md) require the original local playtest saves. Use a fresh output directory each time. The replay driver runs the game with input and drawing instrumentation in a separate build. It checks that all three sidebar reports leave the army and balances unchanged, that canceling a march keeps the group still, and that confirming reaches the expected garrison and battle.
+
+```sh
+python3 macos/coverage/journey.py --out .build/ux/campaign-check
+python3 macos/coverage/journey.py --verify .build/ux/campaign-check
+```
+
+### Results on the Mac
+
+The game code through `734ede2` passed the full test suite, vet and the asset checks. The packaged app played the 13-scene movie, reached the main menu and loaded both early and late saves in separate temporary profiles. The final replay recorded 78 commands, 6,408 frames and 65 screenshots. The monitor found zero submissions of tracked legacy textures during those frames. The length of the last turn can vary with the opponents' actions.
+
+Seven focused runs captured 100 frames across the map, army orders, shelves, Esc and income reports. The standard graphics checks covered another 270 captures across 11 batches. These are separate from the campaign replays. They used temporary profiles and did not save over the campaigns.
+
+The [city walkthrough](probe_civic.go.txt) now opens **Used** on the Gold row for building maintenance. Inspect CE03 and CE07–CE10 for all three pages, returning one page, and the switch to Net food. The older comparison build still uses the label. To reproduce with the starting playtest save available, run `python3 macos/coverage/render.py civic scout construction citylists --out .build/ux/city-check`.
+
+The local gallery includes additional focused checks with staged states, such as a full hero roster and a two-step road. The signed app check covers startup and loading saves. The campaign run samples the opening, Fallen Temple battle and final victory through the return to the main menu. It does not replay the intervening turns.

@@ -38,6 +38,15 @@ func testTown(base *citylib.City, full bool) *citylib.City {
 	return &c
 }
 
+// The HD resources table puts building upkeep in the Used column.
+// The original audit's comparison build opens it from the gold label.
+func maintenanceX() int {
+	if afterAudit() {
+		return 77
+	}
+	return 40
+}
+
 func (q *audit) civic() {
 	defer panelSession()()
 	p := q.Model.GetHumanPlayer()
@@ -152,7 +161,7 @@ func (q *audit) civic() {
 		}
 		return false
 	})
-	for i, pt := range []image.Point{{40, 55}, {40, 63}, {40, 71}, {99, 71}, {40, 79}, {40, 87}} {
+	for i, pt := range []image.Point{{40, 55}, {40, 63}, {maintenanceX(), 71}, {99, 71}, {40, 79}, {40, 87}} {
 		panelPoint(-1, -1, "")
 		advance(openCity, func(t int) bool {
 			switch t {
@@ -289,11 +298,11 @@ func (q *audit) citylists() {
 	advance(func(y coroutine.YieldFunc) { q.doCityScreen(y, c, p, building.BuildingNone) }, func(t int) bool {
 		switch t {
 		case 15:
-			panelPoint(20, 71, "left")
+			panelPoint(maintenanceX(), 71, "left")
 		case 16:
-			panelPoint(20, 71, "up")
+			panelPoint(maintenanceX(), 71, "up")
 		case 17:
-			panelPoint(20, 71, "")
+			panelPoint(maintenanceX(), 71, "")
 		case 28, 38:
 			panelPoint(200, 170, "left")
 		case 29, 39:
