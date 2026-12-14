@@ -25,6 +25,7 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/units"
     "github.com/kazzmir/master-of-magic/game/magic/terrain"
     "github.com/kazzmir/master-of-magic/game/magic/spellbook"
+    "github.com/kazzmir/master-of-magic/game/magic/ai"
     "github.com/kazzmir/master-of-magic/game/magic/artifact"
     "github.com/kazzmir/master-of-magic/game/magic/mirror"
     "github.com/kazzmir/master-of-magic/game/magic/camera"
@@ -6775,7 +6776,7 @@ func (game *Game) advanceCities(player *playerlib.Player) {
                 }
             case *citylib.CityEventNewBuilding:
                 newBuilding := event.(*citylib.CityEventNewBuilding)
-                if player.GetBanner() == data.BannerBrown {
+                if !player.IsHuman() {
                     city.ProducingBuilding = buildinglib.BuildingNone // choose a fresh project this month
                 }
                 if newBuilding.Building == buildinglib.BuildingOracle {
@@ -6799,7 +6800,9 @@ func (game *Game) advanceCities(player *playerlib.Player) {
                     }
                 }
             case *citylib.CityEventOutpostHamlet:
-                if player.IsHuman() {
+                if !player.IsHuman() {
+                    city.ProducingBuilding = buildinglib.BuildingNone
+                } else {
                     select {
                         case game.Events<- &GameEventNotice{Message: fmt.Sprintf("The outpost of %v has grown into a hamlet.", city.Name)}:
                         default:
@@ -7330,6 +7333,9 @@ func (game *Game) DoNextTurn(){
 
         if aiPlayer.AIBehavior != nil {
             aiPlayer.AIBehavior.NewTurn(aiPlayer)
+            if governor, ok := aiPlayer.AIBehavior.(*ai.Enemy2AI); ok {
+                governor.ManageProduction(aiPlayer, game.Model)
+            }
         }
     }
 }

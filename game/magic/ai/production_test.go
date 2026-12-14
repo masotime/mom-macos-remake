@@ -1,0 +1,77 @@
+package ai
+
+import (
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+func TestGovernorTreasuryThresholds(t *testing.T) {
+	for _, test := range []struct {
+		unit     units.Unit
+		min, die int
+	}{
+		{units.UnitNone, 2, 4}, {units.OrcSettlers, 1, 4}, {units.OrcSpearmen, 4, 5},
+	} {
+		c := &city.City{BuildingInfo: make(building.BuildingInfos, 36), ProducingUnit: test.unit, ProducingBuilding: building.BuildingNone}
+		if test.unit.IsNone() {
+			c.ProducingBuilding = building.BuildingBarracks
+			c.BuildingInfo[c.BuildingInfo.GetBuildingIndex(c.ProducingBuilding)].ConstructionCost = 20
+		} else {
+			c.ProducingUnit.ProductionCost = 20
+			c.ProducingUnit.ProductionCostReduction = false
+		}
+		for draw := 0; draw < test.die; draw++ {
+			roll := func(n int) int {
+				if n != test.die {
+					t.Fatalf("die d%d, want d%d", n, test.die)
+				}
+				return draw
+			}
+			for _, delta := range []int{-1, 0, 1} {
+				c.Production = 10
+				price := c.RushCost()
+				before := price*(test.min+draw) + delta
+				gold := before
+				bought := rushProject(c, &gold, roll)
+				if bought != (delta > 0) || !bought && (gold != before || c.Production != 10) || bought && (gold != before-price || c.Production != 20 || rushProject(c, &gold, roll)) {
+					t.Fatalf("%s, threshold %d + %d: %d gold became %d, %.1f work", test.unit.Name, test.min+draw, delta, before, gold, c.Production)
+				}
+			}
+		}
+	}
+}
+
+func TestGovernorChoices(t *testing.T) {
+	n := townNeeds{turn: 35, objective: player.Expansionist, settler: true}
+	colonist := units.OrcSettlers
+	colonist.ProductionCost = 50
+	if n.unitWeight(colonist) != 74 || n.unitWeight(units.OrcEngineers) != 0 || n.unitWeight(units.OrcSpearmen) != 0 {
+		t.Fatal("early expansion priorities")
+	}
+	n.turn = 50
+	if n.unitWeight(colonist) != 50 {
+		t.Fatal("early bonus persisted")
+	}
+	n.settler = false
+	n.troops = true
+	n.objective = player.Militarist
+	if n.unitWeight(colonist) != 0 || n.unitWeight(units.OrcSpearmen) <= 0 {
+		t.Fatal("defense priorities")
+	}
+	for i := range 300 {
+		choices := []productionChoice{{structure: building.BuildingLibrary, weight: 1001}, {unit: units.OrcSpearmen, weight: 201}}
+		item := pickProject(choices, func(n int) int {
+			if n != 300 {
+				t.Fatalf("weight sum %d", n)
+			}
+			return i
+		})
+		if (item.structure == building.BuildingLibrary) != (i < 250) {
+			t.Fatal("choice boundary", i)
+		}
+	}
+}

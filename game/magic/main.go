@@ -302,6 +302,9 @@ func initializePlayer(game *gamelib.Game, wizard setup.WizardCustom, isHuman boo
     introCity.Buildings.Insert(buildinglib.BuildingFortress)
     introCity.Buildings.Insert(buildinglib.BuildingSummoningCircle)
     introCity.ProducingBuilding = buildinglib.BuildingHousing
+    if !isHuman {
+        introCity.ProducingBuilding = buildinglib.BuildingNone
+    }
     introCity.ProducingUnit = units.UnitNone
     introCity.Farmers = 3
 

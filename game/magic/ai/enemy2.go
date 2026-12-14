@@ -500,7 +500,7 @@ func (ai *Enemy2AI) ComputeGoals(self *playerlib.Player, aiServices playerlib.AI
 
 // stop producing that unit
 func (ai *Enemy2AI) ProducedUnit(city *citylib.City, player *playerlib.Player) {
-    city.ProducingBuilding = buildinglib.BuildingTradeGoods
+    city.ProducingBuilding = buildinglib.BuildingNone
     city.ProducingUnit = units.UnitNone
 }
 
@@ -1661,6 +1661,8 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
     }
 
     // decisions produced by this goal's own logic (excluding subgoals) start here
+    // Standard rivals have already chosen and possibly paid for this turn’s projects.
+    useGoalProduction := aiServices.GetAggressiveAI()
     ownStart := len(decisions)
 
     switch goal.Goal {
@@ -1917,7 +1919,7 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
                             })
                             ai.setActivity(choice, fmt.Sprintf("moving to defend %s (%d,%d)", city.Name, city.X, city.Y))
                         }
-                    } else {
+                    } else if useGoalProduction {
                         // have to build a unit
                         if aiData.FoodPerTurn() > 0 && aiData.GoldPerTurn() > 0 && self.Gold > 5 {
                             possibleUnits := city.ComputePossibleUnits()
@@ -2115,7 +2117,7 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
                 maxConcurrentSettlers = 1
             }
             settlerChance := knobs.settlerChance()
-            if knobs.canQueueSettler(aiData.FoodPerTurn()) && countSettlerPipeline(self) < maxConcurrentSettlers {
+            if useGoalProduction && knobs.canQueueSettler(aiData.FoodPerTurn()) && countSettlerPipeline(self) < maxConcurrentSettlers {
                 for _, city := range self.Cities {
                     if !isMakingSomething(city) && chance(settlerChance) {
                         locations := aiServices.FindSettlableLocations(city.X, city.Y, city.Plane, self.GetFog(city.Plane))
@@ -2320,6 +2322,7 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
             }
 
         case GoalBuildArmy:
+            if !useGoalProduction { break }
 
             computeTransportUnits := functional.Memoize(func(plane data.Plane) int {
                 return self.TransportUnits(plane)
@@ -2418,6 +2421,7 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
                 }
             }
         case GoalIncreasePower:
+            if !useGoalProduction { break }
             type DependencyFunc func(d data.Race, building buildinglib.Building) bool
             type BuildingCheckFunc func(building buildinglib.Building) bool
 
@@ -2540,7 +2544,7 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
             currentEngineers := countEngineers(self)
 
             // produce another engineer if we are under budget and can afford it
-            if currentEngineers < engineerBudget && aiData.GoldPerTurn() > 0 && self.Gold > 20 {
+            if useGoalProduction && currentEngineers < engineerBudget && aiData.GoldPerTurn() > 0 && self.Gold > 20 {
                 for _, city := range self.Cities {
                     if isMakingSomething(city) || ai.reservedSettlerCities[city] {
                         continue
@@ -2816,7 +2820,7 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
 
             // If nodes are still undefended and we can afford the extra upkeep,
             // train one cheap defender in the city nearest an open node.
-            if len(undefendedNodes) > 0 && aiData.GoldPerTurn() > 0 && self.Gold > 20 && aiData.FoodPerTurn() > 0 {
+            if useGoalProduction && len(undefendedNodes) > 0 && aiData.GoldPerTurn() > 0 && self.Gold > 20 && aiData.FoodPerTurn() > 0 {
                 var bestCity *citylib.City
                 bestDist := math.MaxInt
                 for _, city := range self.Cities {
