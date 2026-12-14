@@ -55,7 +55,7 @@ func TestAllRanksAndEffects(t *testing.T) {
 	checkCard := func(u UnitView) {
 		rows := cardEntries(u, false, &topics)
 		want := len(u.GetAbilities()) + len(u.GetEnchantments()) + len(u.GetArtifactSlots())
-		if u.GetRace() != data.RaceFantastic {
+		if u.GetRawUnit().Race != data.RaceFantastic {
 			want++
 		}
 		if u.IsUndead() {
@@ -76,6 +76,19 @@ func TestAllRanksAndEffects(t *testing.T) {
 	for _, u := range units.AllUnits {
 		if u.Race != data.RaceHero {
 			checkCard(units.MakeOverworldUnit(u, 0, 0, data.PlaneArcanus))
+		}
+	}
+	for _, undead := range []bool{true, false} {
+		u := units.MakeOverworldUnit(units.HighMenSwordsmen, 0, 0, data.PlaneArcanus)
+		u.Experience = 60
+		if undead {
+			u.SetUndead()
+		} else {
+			u.AddEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin)
+		}
+		checkCard(u)
+		if rows := cardEntries(u, false, &topics); len(rows) == 0 || !strings.Contains(rows[0].name, "60 XP") {
+			t.Errorf("missing rank after transformation, undead %v", undead)
 		}
 	}
 	for typ := hero.HeroTorin; typ < hero.HeroNone; typ++ {

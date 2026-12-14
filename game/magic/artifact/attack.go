@@ -13,6 +13,7 @@ const (
 	Thrown
 	OtherRanged
 	Breath
+	Gaze
 )
 
 func (a *Artifact) Supports(attack Attack) bool {

@@ -88,7 +88,7 @@ func (w *wounds) opening(a, d *ArmyUnit) {
 			notify(a, d, w.strike(a, d, artifact.Breath, typ, rolls))
 		}
 	}
-	w.gazeAt(a, d, a.Figures())
+	w.gazeAt(a, d, a.Figures(), false)
 }
 
 func (w *wounds) melee(a, d *ArmyUnit, n, repeat int, counter bool) {
@@ -124,7 +124,7 @@ func (m *CombatModel) meleeAttack(a, d *ArmyUnit) (int, int) {
 	var toDefender, toAttacker wounds
 	toDefender.opening(a, d)
 	if !d.IsAsleep() {
-		toAttacker.gazeAt(d, a, toDefender.survivors(d))
+		toAttacker.gazeAt(d, a, toDefender.survivors(d), true)
 	}
 
 	wall := 0

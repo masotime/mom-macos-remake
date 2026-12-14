@@ -28,6 +28,18 @@ func statusLine(u *ArmyUnit, limit int) string {
 	} else if u.HasCurse(data.UnitCurseWeb) && u.Unit != nil && u.Unit.IsFlying() {
 		labels = append(labels, "Grounded by Web")
 	}
+	if u.Unit != nil && u.Model != nil && u.gaze() {
+		if ability, strength := u.shortRange(); strength == 0 {
+			label := "Gazes inactive"
+			switch ability {
+			case data.AbilityDeathGaze:
+				label = "Death Gaze inactive"
+			case data.AbilityStoningGaze:
+				label = "Stoning Gaze inactive"
+			}
+			labels = append(labels, label)
+		}
+	}
 	for _, effect := range u.GetCurses() {
 		if effect != data.UnitCurseWeb {
 			labels = append(labels, skin.EffectLabel(effect))

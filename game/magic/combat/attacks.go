@@ -42,7 +42,7 @@ func (u *ArmyUnit) attackChance(d *ArmyUnit, kind artifact.Attack, distance int,
 	switch kind {
 	case artifact.Melee:
 		chance -= d.ToDefend(DamageModifiers{}) - 30
-	case artifact.MagicShot, artifact.Thrown, artifact.Breath:
+	case artifact.MagicShot, artifact.Thrown, artifact.Breath, artifact.Gaze:
 		if u.Unit.HasEnchantment(data.UnitEnchantmentHolyWeapon) {
 			chance -= 10
 		}
@@ -119,7 +119,7 @@ func (u *ArmyUnit) strikeRolls(d *ArmyUnit, kind artifact.Attack, distance, figu
 		switch {
 		case chaos:
 			rolls[i] = strength / 2
-		case d.IsAsleep():
+		case d.IsAsleep() || kind == artifact.Gaze && u.HasAbility(data.AbilityDoomGaze):
 			rolls[i] = strength
 		default:
 			rolls[i] = ComputeRoll(strength, chance)
@@ -166,6 +166,15 @@ func (u *ArmyUnit) strikeModifiers(d *ArmyUnit, kind artifact.Attack) DamageModi
 		mods.Magic = u.GetRealm()
 	case artifact.MagicShot:
 		mods.Magic = u.GetRangedMagicRealm()
+	case artifact.Gaze:
+		switch {
+		case u.HasAbility(data.AbilityDoomGaze):
+			mods.Magic, mods.Unblockable = data.ChaosMagic, true
+		case u.HasAbility(data.AbilityStoningGaze):
+			mods.Magic = data.NatureMagic
+		default:
+			mods.Magic = data.DeathMagic
+		}
 	}
 	if u.HasAbility(data.AbilityCreateUndead) && !d.HasAbility(data.AbilityMagicImmunity) {
 		mods.DamageType = DamageUndead
@@ -217,6 +226,12 @@ func defenseDice(u UnitDamage, typ units.Damage, source DamageSource, p DamageMo
 		dice = 50
 	case typ == units.DamageCold && u.HasAbility(data.AbilityColdImmunity):
 		dice = 50
+	case !melee && source != DamageSourceSpell && magic == data.DeathMagic:
+		// Death immunity stops the special effect. Only Magic Immunity
+		// or Righteousness grants 50 dice against the underlying shot.
+		if u.HasAbility(data.AbilityMagicImmunity) || u.HasEnchantment(data.UnitEnchantmentRighteousness) {
+			dice = 50
+		}
 	case !melee && (magic != data.MagicNone || typ == units.DamageRangedMagical) && u.IsMagicImmune(magic):
 		dice = 50
 	}

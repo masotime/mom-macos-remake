@@ -327,6 +327,18 @@ func (unit *Unit) GetBaseHitPoints() int {
     return unit.HitPoints
 }
 
+// BaseGazeStrength is the short-range attack in the original unit table.
+// Its strength and the saving throw penalty occupy different fields.
+func (unit *Unit) BaseGazeStrength() int {
+    if unit.HasAbility(data.AbilityDoomGaze) {
+        return int(unit.GetAbilityValue(data.AbilityDoomGaze))
+    }
+    if unit.HasAbility(data.AbilityStoningGaze) || unit.HasAbility(data.AbilityDeathGaze) {
+        return 1
+    }
+    return 0
+}
+
 func (unit *Unit) GetAbilities() []data.Ability {
     return unit.Abilities
 }

@@ -130,3 +130,118 @@ func TestHasteAmmunition(t *testing.T) {
 		t.Fatal("fourth slot", count, a.RangedAttacks)
 	}
 }
+
+func TestLightSuppressesGaze(t *testing.T) {
+	victim := units.HighMenSpearmen
+	victim.Resistance = 0
+	m := strategicFixture(true, units.NightStalker, victim)
+	a, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+	fire := func() int { var w wounds; w.gazeAt(a, d, a.Figures(), false); return w.total() }
+	if fire() < d.GetHealth() {
+		t.Fatal("death gaze absent")
+	}
+	m.DefendingArmy.AddEnchantment(data.CombatEnchantmentTrueLight)
+	if n := fire(); n != 0 {
+		t.Errorf("death gaze still dealt %d under True Light", n)
+	}
+	m.AttackingArmy.AddEnchantment(data.CombatEnchantmentDarkness)
+	if fire() < d.GetHealth() {
+		t.Fatal("Darkness did not restore Death Gaze")
+	}
+}
+
+func TestSingleGazeAttackAndSavingThrows(t *testing.T) {
+	for _, base := range []units.Unit{units.NightStalker, units.Basilisk, units.Gorgon} {
+		// A guaranteed hit with no defense isolates the underlying strike.
+		source := base
+		source.Abilities = append([]data.Ability{data.MakeAbilityValue(data.AbilityToHit, 100)}, source.Abilities...)
+		victim := units.HighMenSpearmen
+		victim.HitPoints, victim.Defense, victim.Resistance = 20, 0, 30
+		m := strategicFixture(true, source, victim)
+		a, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+		var direct wounds
+		direct.gazeAt(a, d, a.Figures(), false)
+		if direct.total() != a.Figures() || a.GetRangedAttackPower() != 0 || a.CanRangeAttack() {
+			t.Errorf("%s direct %v, figures %d", source.Name, direct, a.Figures())
+		}
+		m.Influence = source.Realm
+		var counter wounds
+		counter.gazeAt(a, d, 1, true)
+		if counter.total() != 3 {
+			t.Errorf("%s counter across a matching node %v", source.Name, counter)
+		}
+		if source.HasAbility(data.AbilityStoningGaze) {
+			share := m.assess(m.DefendingArmy).threats[data.NatureMagic]
+			if want := 300 / (a.GetMeleeAttackPower() + 3); share != want {
+				t.Errorf("%s threat %d, expected %d", source.Name, share, want)
+			}
+		}
+		a.WebHealth = 100
+		a.ProcessWeb()
+		if a.WebHealth != 100-a.GetMeleeAttackPower()-3 {
+			t.Error("gaze missing from breakout", source.Name, a.WebHealth)
+		}
+	}
+	victim := units.HighMenSpearmen
+	victim.Resistance = 0
+	m := strategicFixture(true, units.Gorgon, victim)
+	a, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+	var volley wounds
+	volley.gazeAt(a, d, 4, false)
+	if volley[DamageIrreversable] != d.GetHealth() {
+		t.Error("each enemy figure should save once", volley)
+	}
+}
+
+func TestCombinedGaze(t *testing.T) {
+	victim := units.HighMenSpearmen
+	victim.Resistance, victim.Defense, victim.HitPoints = 0, 60, 15
+	victim.Abilities = []data.Ability{data.MakeAbility(data.AbilityPoisonImmunity)}
+	for _, immune := range []bool{true, false} {
+		if immune {
+			victim.Abilities = append(victim.Abilities[:1], data.MakeAbility(data.AbilityMagicImmunity))
+		} else {
+			victim.Abilities = victim.Abilities[:1]
+		}
+		m := strategicFixture(true, units.ChaosSpawn, victim)
+		a, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+		a.AddEnchantment(data.UnitEnchantmentHaste)
+		var volley wounds
+		volley.opening(a, d)
+		saveDamage := d.GetHealth()
+		if immune {
+			saveDamage = 0
+		}
+		if volley[DamageNormal] != saveDamage+4 || volley[DamageIrreversable] != saveDamage {
+			t.Errorf("combined gaze (immune %t) %v", immune, volley)
+		}
+		a.AddCurse(data.UnitCurseMindStorm)
+		var disabled wounds
+		disabled.opening(a, d)
+		if disabled.total() != 0 {
+			t.Error("nonpositive short-range strength", disabled)
+		}
+	}
+}
+
+func TestGazeImmunityAndUnderlyingDamage(t *testing.T) {
+	stalker, victim := units.NightStalker, units.HighMenSpearmen
+	stalker.Abilities = append([]data.Ability{data.MakeAbilityValue(data.AbilityToHit, 100)}, stalker.Abilities...)
+	victim.Abilities = []data.Ability{data.MakeAbility(data.AbilityDeathImmunity)}
+	victim.Resistance, victim.Defense = 0, 0
+	m := strategicFixture(true, stalker, victim)
+	a, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+	var result wounds
+	result.gazeAt(a, d, 1, false)
+	if result.total() != 1 {
+		t.Fatalf("Death Immunity should stop the special, leaving a single point, got %v", result)
+	}
+	mods := a.strikeModifiers(d, artifact.Gaze)
+	if dice := defenseDice(d, units.DamageRangedMagical, a.GetDamageSource(), mods); dice != 0 {
+		t.Fatal("underlying defense", dice)
+	}
+	d.AddEnchantment(data.UnitEnchantmentRighteousness)
+	if dice := defenseDice(d, units.DamageRangedMagical, a.GetDamageSource(), mods); dice != 50 {
+		t.Fatal("Righteousness defense", dice)
+	}
+}

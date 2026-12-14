@@ -716,8 +716,8 @@ func (unit *ArmyUnit) ProcessWeb() {
     if unit.GetRangedAttackDamageType() == units.DamageRangedPhysical {
         damage = max(damage, unit.GetRangedAttackPower())
     }
-    for _, a := range []data.AbilityType{data.AbilityFireBreath, data.AbilityLightningBreath, data.AbilityDoomGaze} {
-        damage += int(unit.GetAbilityValue(a))
+    if ability, power := unit.shortRange(); ability != data.AbilityThrown {
+        damage += power
     }
     // Breaking the strands ends immobilization. The remaining spell
     // bit still prevents flight until dispelled.
@@ -787,6 +787,10 @@ func (unit *ArmyUnit) GetExperience() int {
 
 func (unit *ArmyUnit) GetExperienceData() units.ExperienceData {
     return unit.Unit.GetExperienceData()
+}
+
+func (unit *ArmyUnit) GetRawUnit() units.Unit {
+    return unit.Unit.GetRawUnit()
 }
 
 func (unit *ArmyUnit) GetRace() data.Race {
@@ -2567,65 +2571,6 @@ func (model *CombatModel) UpdateProjectiles(counter uint64, damageIndicators Add
     }
 
     return alive
-}
-
-func (model *CombatModel) doGazeAttack(attacker *ArmyUnit, defender *ArmyUnit) (int, int, bool) {
-    // FIXME: take into account the attack strength of the unit, and modifiers from spells/magic nodes
-
-    irreversableDamage := 0
-    damage := 0
-    hit := false
-    if attacker.HasAbility(data.AbilityStoningGaze) {
-        if !defender.HasAbility(data.AbilityStoningImmunity) && !defender.HasAbility(data.AbilityMagicImmunity) {
-            resistance := int(attacker.GetAbilityValue(data.AbilityStoningGaze))
-
-            stoneDamage := 0
-
-            for range defender.Figures() {
-                if dice.IntN(10) + 1 > GetResistanceFor(defender, data.NatureMagic) - resistance {
-                    stoneDamage += defender.GetHitPoints()
-                }
-            }
-
-            irreversableDamage += stoneDamage
-            hit = true
-
-            model.Observer.StoneGazeAttack(attacker, defender, stoneDamage)
-
-            model.AddLogEvent(fmt.Sprintf("%v uses stone gaze on %v for %v damage", attacker.Unit.GetName(), defender.Unit.GetName(), stoneDamage))
-        }
-    }
-
-    if attacker.HasAbility(data.AbilityDeathGaze) {
-        if !defender.HasAbility(data.AbilityDeathImmunity) && !defender.HasAbility(data.AbilityMagicImmunity) {
-            resistance := int(attacker.GetAbilityValue(data.AbilityDeathGaze))
-
-            deathDamage := 0
-
-            for range defender.Figures() {
-                if dice.IntN(10) + 1 > GetResistanceFor(defender, data.DeathMagic) - resistance {
-                    deathDamage += defender.GetHitPoints()
-                }
-            }
-
-            damage += deathDamage
-            hit = true
-
-            model.Observer.DeathGazeAttack(attacker, defender, deathDamage)
-
-            model.AddLogEvent(fmt.Sprintf("%v uses death gaze on %v for %v damage", attacker.Unit.GetName(), defender.Unit.GetName(), deathDamage))
-        }
-    }
-
-    if attacker.HasAbility(data.AbilityDoomGaze) {
-        doomDamage := int(attacker.GetAbilityValue(data.AbilityDoomGaze))
-        damage += doomDamage
-        hit = true
-        model.Observer.DoomGazeAttack(attacker, defender, doomDamage)
-        model.AddLogEvent(fmt.Sprintf("%v uses doom gaze on %v for %v damage", attacker.Unit.GetName(), defender.Unit.GetName(), doomDamage))
-    }
-
-    return damage, irreversableDamage, hit
 }
 
 // if defender is in city wall but attacker is outside, then defense is

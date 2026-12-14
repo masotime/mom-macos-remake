@@ -41,18 +41,11 @@ func (u *ArmyUnit) strategicStrength(ranged bool) int {
 		return 0
 	}
 	total := threat(power, n, 20)
-	gazes := 0
+	var special data.AbilityType
 	if !ranged {
-		extra := 0
-		for _, a := range []data.AbilityType{data.AbilityThrown, data.AbilityFireBreath, data.AbilityLightningBreath, data.AbilityStoningGaze, data.AbilityDeathGaze, data.AbilityDoomGaze} {
-			if u.HasAbility(a) {
-				extra = max(extra, int(u.GetAbilityValue(a)))
-				if a == data.AbilityStoningGaze || a == data.AbilityDeathGaze || a == data.AbilityDoomGaze {
-					gazes++
-				}
-			}
-		}
-		total += threat(extra, n, 30)
+		ability, power := u.shortRange()
+		special = ability
+		total += threat(power, n, 30)
 	}
 	kind := artifact.Melee
 	if ranged {
@@ -79,11 +72,11 @@ func (u *ArmyUnit) strategicStrength(ranged bool) int {
 	if u.HasEnchantment(data.UnitEnchantmentEldritchWeapon) {
 		total = total * 5 / 4
 	}
-	if gazes > 0 {
+	switch special {
+	case data.AbilityStoningGaze, data.AbilityDeathGaze:
 		total += 300
-	}
-	if gazes > 1 {
-		total += 900
+	case data.AbilityDoomGaze:
+		total += 1200
 	}
 	return total
 }

@@ -116,3 +116,26 @@ func TestBattleTownLosses(t *testing.T) {
 		}
 	}
 }
+
+func TestHDGazeAndRank(t *testing.T) {
+	m := strategicFixture(true, units.NightStalker, units.HighMenSpearmen)
+	a, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+	if hudRank(a) != "Death  ·  Fantastic" || hudRank(d) != "Recruit" {
+		t.Fatal(hudRank(a), hudRank(d))
+	}
+	d.Unit.SetUndead()
+	if hudRank(d) != "Recruit" {
+		t.Fatal("lost rank after reanimation", hudRank(d))
+	}
+	if status := statusLine(a, 1); status != "" || !strings.HasSuffix(hudAttack(a, false), "Gaze  1") {
+		t.Fatal(status, hudAttack(a, false))
+	}
+	m.DefendingArmy.AddEnchantment(data.CombatEnchantmentTrueLight)
+	if status := statusLine(a, 1); status != "Death Gaze inactive" || !strings.HasSuffix(hudAttack(a, false), "Gaze  0") {
+		t.Fatal(status, hudAttack(a, false))
+	}
+	m.AttackingArmy.AddEnchantment(data.CombatEnchantmentDarkness)
+	if status := statusLine(a, 1); status != "" {
+		t.Fatal(status)
+	}
+}

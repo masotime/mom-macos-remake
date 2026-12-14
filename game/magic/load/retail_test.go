@@ -205,6 +205,7 @@ func checkRetailStats(u units.Unit, r []byte, check func(string, any, any)) {
 		specials := []data.AbilityType{data.AbilityThrown, data.AbilityFireBreath, data.AbilityLightningBreath}
 		check("special", int(u.GetAbilityValue(specials[kind-100])), int(r[3]))
 	case kind <= 105:
+		check("gaze attack strength", u.BaseGazeStrength(), int(r[3]))
 		check("stoning gaze", u.HasAbility(data.AbilityStoningGaze), kind != 105)
 		check("death gaze", u.HasAbility(data.AbilityDeathGaze), kind != 103)
 		check("doom gaze", u.HasAbility(data.AbilityDoomGaze), kind == 104)
@@ -228,6 +229,15 @@ func checkRetailStats(u units.Unit, r []byte, check func(string, any, any)) {
 				has = has || u.HasAbility(data.AbilityPathfinding)
 			}
 			check(fmt.Sprintf("ability %d.%d", offset, bit), has, flags&(1<<bit) != 0)
+		}
+	}
+	for _, ability := range []data.AbilityType{data.AbilityPoisonTouch, data.AbilityStoningTouch, data.AbilityStoningGaze, data.AbilityDeathGaze, data.AbilityLifeSteal, data.AbilityHolyBonus, data.AbilityResistanceToAll} {
+		if u.HasAbility(ability) {
+			special := int(int8(r[23]))
+			if ability != data.AbilityLifeSteal {
+				special = max(special, -special)
+			}
+			check(fmt.Sprintf("special value %v", ability), int(u.GetAbilityValue(ability)), special)
 		}
 	}
 	check("summons", int(u.GetAbilityValue(data.AbilitySummonDemons)), int(r[27]>>3)&3)

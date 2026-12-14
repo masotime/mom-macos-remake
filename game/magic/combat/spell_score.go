@@ -70,7 +70,8 @@ func (m *CombatModel) assess(army *Army) battleSituation {
 		}
 		theirs += u.battleValue()
 		b.largest = max(b.largest, n)
-		total += (u.GetMeleeAttackPower() + r) * n
+		special, power := u.shortRange()
+		total += (u.GetMeleeAttackPower() + max(r, power)) * n
 		if u.IsFlying() {
 			b.flying++
 		} else if !u.CanTeleport() {
@@ -116,11 +117,11 @@ func (m *CombatModel) assess(army *Army) battleSituation {
 			b.chaos--
 		}
 		add := func(magic data.MagicType, value int) { total += value; b.threats[magic] += value }
-		if u.HasAbility(data.AbilityFireBreath) || u.HasAbility(data.AbilityLightningBreath) {
-			add(data.ChaosMagic, n*int(max(u.Unit.GetAbilityValue(data.AbilityFireBreath), u.Unit.GetAbilityValue(data.AbilityLightningBreath))))
-		}
-		if u.HasAbility(data.AbilityStoningGaze) {
-			add(data.NatureMagic, n*int(u.Unit.GetAbilityValue(data.AbilityStoningGaze)))
+		switch special {
+		case data.AbilityFireBreath, data.AbilityLightningBreath:
+			b.threats[data.ChaosMagic] += n * power
+		case data.AbilityStoningGaze:
+			b.threats[data.NatureMagic] += n * power
 		}
 		if u.HasAbility(data.AbilityDoomBoltSpell) || u.HasAbility(data.AbilityFireballSpell) {
 			add(data.ChaosMagic, 10)

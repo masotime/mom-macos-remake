@@ -45,13 +45,19 @@ type UnitExperience interface {
 type UnitAbilities interface {
     UnitExperience
 
-    GetRace() data.Race
+    GetRawUnit() units.Unit
     GetArtifactSlots() []artifact.ArtifactSlot
     GetArtifacts() []*artifact.Artifact
     GetAbilities() []data.Ability
     GetEnchantments() []data.UnitEnchantment
     IsUndead() bool
     RemoveEnchantment(data.UnitEnchantment)
+}
+
+// HasRank uses the original troop type. Reanimation and Chaos Channels
+// change a unit's effective race, but its existing training still applies.
+func HasRank(unit UnitAbilities) bool {
+    return unit.GetRawUnit().Race != data.RaceFantastic
 }
 
 type UnitView interface {

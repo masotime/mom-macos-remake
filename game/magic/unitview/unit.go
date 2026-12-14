@@ -461,7 +461,7 @@ func createUnitAbilitiesElements(cache *lbx.LbxCache, imageCache *util.ImageCach
 
     if !pureAbilities {
         // experience badge
-        if unit.GetRace() != data.RaceFantastic {
+        if HasRank(unit) {
             experienceX := x
             experienceY := y
             elements = append(elements, &uilib.UIElement{
@@ -718,7 +718,7 @@ func MakeUnitAbilitiesElements(group *uilib.UIElementGroup, cache *lbx.LbxCache,
     abilityCount += len(unit.GetEnchantments())
 
     if unit.IsUndead() { abilityCount++ }
-    if !pureAbilities && unit.GetRace() == data.RaceFantastic { abilityCount-- }
+    if !pureAbilities && !HasRank(unit) { abilityCount-- }
     if abilityCount > 4 {
         pages = uint32((abilityCount + 3) / 4)
         pageUpRect := util.ImageRect(x + 195, y, upImages[0])

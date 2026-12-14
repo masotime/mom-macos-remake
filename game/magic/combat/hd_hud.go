@@ -224,6 +224,9 @@ func hudAttack(u *ArmyUnit, ranged bool) string {
 			kind = "Boulder"
 		}
 		melee += fmt.Sprintf("  ·  %s  %d", kind, u.GetRangedAttackPower())
+	} else if u.gaze() {
+		_, power := u.shortRange()
+		melee += fmt.Sprintf("  ·  Gaze  %d", power)
 	}
 	return melee
 }
@@ -317,6 +320,16 @@ func (combat *CombatScreen) drawHDBar(dst *ebiten.Image, player ArmyPlayer) {
 	}
 }
 
+func hudRank(u *ArmyUnit) string {
+	if unitview.HasRank(u) {
+		return u.GetExperienceData().Name()
+	}
+	if realm := u.GetRealm().String(); realm != "" {
+		return realm + "  ·  Fantastic"
+	}
+	return "Fantastic"
+}
+
 // The upper right inspection card retains combat stats and shows the rank
 // as text in the same space that previously held miniature medal icons.
 func drawHDUnitInfo(dst *ebiten.Image, u *ArmyUnit) {
@@ -325,11 +338,10 @@ func drawHDUnitInfo(dst *ebiten.Image, u *ArmyUnit) {
 	hudBorder(dst, box, hudBrass, 3)
 	hudFill(dst, image.Rect(1761, 26, 1770, 323), clothColors[u.Unit.GetBanner()])
 	hudLabel(dst, u.Unit.GetName(), 1990, 56, 42, 405, hudGold)
-	rank := u.GetExperienceData()
 	if status := statusLine(u, 1); status != "" {
 		hudLabel(dst, status, 1990, 99, 32, 396, hudGold)
-	} else if rank != nil {
-		hudLabel(dst, rank.Name(), 1990, 99, 32, 396, hudMint)
+	} else {
+		hudLabel(dst, hudRank(u), 1990, 99, 32, 396, hudMint)
 	}
 	withRanged, supply := hudRanged(u)
 	hudLabel(dst, hudAttack(u, withRanged), 1990, 149, 34, 395, hudIvory)

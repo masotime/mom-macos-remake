@@ -28,7 +28,7 @@ type cardEntry struct {
 func cardEntries(unit UnitAbilities, abilitiesOnly bool, book *help.Help) []cardEntry {
 	var rows []cardEntry
 	if !abilitiesOnly {
-		if unit.GetRace() != data.RaceFantastic {
+		if HasRank(unit) {
 			level := unit.GetExperienceData()
 			rows = append(rows, cardEntry{name: fmt.Sprintf("%s  ·  %d XP", level.Name(), unit.GetExperience()), art: rankArt(level), topics: rankHelp(book, level)})
 		}

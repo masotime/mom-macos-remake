@@ -163,17 +163,57 @@ func (u *ArmyUnit) gaze() bool {
 	return u.HasAbility(data.AbilityStoningGaze) || u.HasAbility(data.AbilityDeathGaze) || u.HasAbility(data.AbilityDoomGaze)
 }
 
-func (w *wounds) gazeAt(a, d *ArmyUnit, figures int) {
+// 1.31 has one short-range slot. Unlike an ordinary missile attack,
+// this attack can neither be selected at a distance nor run out of shots.
+func (u *ArmyUnit) shortRange() (data.AbilityType, int) {
+	for _, ability := range []data.AbilityType{data.AbilityFireBreath, data.AbilityLightningBreath, data.AbilityThrown, data.AbilityDoomGaze} {
+		if u.HasAbility(ability) {
+			return ability, int(u.GetAbilityValue(ability))
+		}
+	}
+	for _, ability := range []data.AbilityType{data.AbilityStoningGaze, data.AbilityDeathGaze} {
+		if u.HasAbility(ability) {
+			raw := u.Unit.GetRawUnit()
+			return ability, u.attackPower(raw.BaseGazeStrength() + u.commonBonus() + u.Model.GetLeadershipBonus(u)/2)
+		}
+	}
+	return data.AbilityNone, 0
+}
+
+// Each enemy figure makes one save per gaze, even against a multi-figure
+// attacker. Only the underlying short-range strike scales with survivors.
+func (w *wounds) gazeAt(a, d *ArmyUnit, figures int, counter bool) {
 	if figures <= 0 || !a.gaze() {
 		return
 	}
-	w.immolate(a, d)
-	normal, permanent, _ := a.Model.doGazeAttack(a, d)
-	w[DamageNormal] += normal
-	w[DamageIrreversable] += permanent
-	// The combined gaze has conventional strength as well as the two
-	// saving throws. It alone gets the per-figure touch pass.
+	_, power := a.shortRange()
+	if power <= 0 {
+		return
+	}
+	m := a.Model
+	damage := func(realm data.MagicType, ability data.AbilityType) int {
+		hits := 0
+		for range d.Figures() {
+			if FailsResistance(d, realm, -touchPenalty(a, ability), dice.IntN) {
+				hits += d.GetFullHitPoints()
+			}
+		}
+		return hits
+	}
+	if !d.HasAbility(data.AbilityMagicImmunity) {
+		if a.HasAbility(data.AbilityStoningGaze) && !d.HasAbility(data.AbilityStoningImmunity) {
+			w.record(a, d, "Stoning Gaze", DamageIrreversable, damage(data.NatureMagic, data.AbilityStoningGaze), m.Observer.StoneGazeAttack)
+		}
+		if a.HasAbility(data.AbilityDeathGaze) && !d.HasAbility(data.AbilityDeathImmunity) {
+			w.record(a, d, "Death Gaze", DamageNormal, damage(data.DeathMagic, data.AbilityDeathGaze), m.Observer.DeathGazeAttack)
+		}
+	}
+	rolls := a.strikeRolls(d, artifact.Gaze, 0, figures, power, counter)
+	hurt := w.strike(a, d, artifact.Gaze, units.DamageRangedMagical, rolls)
 	if a.HasAbility(data.AbilityDoomGaze) {
-		w.touches(a, d, artifact.OtherRanged, figures, dice.IntN)
+		m.Observer.DoomGazeAttack(a, d, hurt)
+		m.AddLogEvent(fmt.Sprintf("%v uses Doom Gaze on %v for %d damage", a.Unit.GetName(), d.Unit.GetName(), hurt))
+	} else if hurt > 0 {
+		m.AddLogEvent(fmt.Sprintf("%v's gaze strikes %v for %d damage", a.Unit.GetName(), d.Unit.GetName(), hurt))
 	}
 }
