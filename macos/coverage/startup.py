@@ -99,6 +99,9 @@ func StartupKey(key ebiten.Key) bool {
     # Use the native editor's command queue. This never changes the system pasteboard.
     # The report reads the wizard from the actual human player after setup.
     inject(game/"journey.go", [
+        # Press and release are edges. A drag keeps the button down for every
+        # tick between them, so the UI can distinguish it from a lost release.
+        ("if test.remaining == a.Ticks {", 'if test.remaining == a.Ticks || a.Button == "hold" {'),
         ('"github.com/kazzmir/master-of-magic/game/magic/scale"',
          '"github.com/kazzmir/master-of-magic/game/magic/scale"\n    "github.com/kazzmir/master-of-magic/game/magic/setup"\n    "github.com/kazzmir/master-of-magic/game/magic/mainview"'),
         ('info["turn"] = test.lastTurn', '''info["turn"] = test.lastTurn
@@ -299,7 +302,7 @@ def preferences(out):
         # A drag from a field should commit just one choice on release,
         # even when the index was different before the list opened.
         held=s("options",248,46,"left",1)
-        aimed=s("options",248,93,"",4,"drag-average")
+        aimed=s("options",248,93,"hold",4,"drag-average")
         check(held["dropdown"] and aimed["dropdown"] and aimed["settings"]==keyboard["settings"],"Early dropdown commit")
         released=s("options",248,93,"up",4,"drop-average")
         check(not released["dropdown"] and released["settings"]=={**initial,"Difficulty":2},released)
@@ -340,7 +343,7 @@ def shelves(out):
         step(0,0,"","empty",{})
         step(226,103,"","preview",{})
         step(198,103,"left","press",{},ticks=1)
-        step(233,103,"","drag",{})
+        step(233,103,"hold","drag",{})
         six={"Life":6}
         step(233,103,"up","release",six)
         step(269,151,"","capped",six)
@@ -549,7 +552,7 @@ def wizard_presets(out):
         s("select preset",90,15,"left",5,"research")
         s("select preset",57,106,"wheel-down",5,"wheel")
         s("select preset",107,74,"left",1)
-        s("select preset",106,168,"",4,"drag")
+        s("select preset",106,168,"hold",4,"drag")
         s("select preset",106,168,"up",5,"research-end")
         compare(s,original_turn)
         check(snapshots()==one,"Reusing created a duplicate or changed an entry")
