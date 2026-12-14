@@ -1,7 +1,10 @@
 package game
 
 import (
+	"github.com/kazzmir/master-of-magic/lib/lbx"
 	"image"
+	"math/rand/v2"
+	"os"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
@@ -11,6 +14,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -88,5 +92,162 @@ func TestRivalOrderAndVault(t *testing.T) {
 	g.orderRivalSpell(p, spell)
 	if p.CastingSpell.OverrideCost != 150 || p.CastingCost != 114 {
 		t.Fatal("infusion", p.CastingCost)
+	}
+}
+
+func TestRetailRivalOrders(t *testing.T) {
+	root := os.Getenv("MOM_DATA")
+	if root == "" {
+		t.Skip("set MOM_DATA for the retail spell list")
+	}
+	all, err := spellbook.ReadSpellsFromCache(lbx.CacheFromPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, p, _ := raidWorld()
+	h := m.Players[0]
+	p.Wizard.Banner = data.BannerGreen
+	p.AIBehavior = ai.MakeEnemy2AI()
+	p.AwarePlayer(h)
+	h.AwarePlayer(p)
+	p.DeclareWar(h)
+	p.Mana = 5000
+	town := p.GetCities()[0]
+	town.AddBuilding(building.BuildingFortress)
+	town.AddBuilding(building.BuildingSummoningCircle)
+	armyMember(p, units.OrcCavalry, 0)
+	armyMember(h, units.HighMenSwordsmen, 13)
+	p.LiftFogAll(data.PlaneArcanus)
+	m.TurnNumber = 150
+	h.AddEnchantment(data.EnchantmentJustCause)
+	town.AddEnchantment(data.CityEnchantmentCursedLands, h.GetBanner())
+	h.OrderSpell(all.FindByName("Awareness"))
+	rng := rand.New(rand.NewPCG(45, 77))
+	known := func(names ...string) {
+		p.KnownSpells = spellbook.Spells{}
+		for _, name := range names {
+			spell := all.FindByName(name)
+			if !spell.Valid() {
+				t.Fatal(name)
+			}
+			p.KnownSpells.AddSpell(spell)
+		}
+	}
+	for _, s := range all.OverlandSpells().Spells {
+		if s.IsSummoning() {
+			u := units.GetUnitByName(s.Name)
+			if u.IsNone() {
+				t.Error("unknown summon", s.Name)
+			}
+		}
+	}
+	for _, name := range []string{"War Bears", "Chaos Spawn", "Enchant Item", "Summon Champion", "Holy Weapon", "Wall of Stone", "Disenchant True", "Disjunction", "Famine", "Fire Storm", "Cruel Unminding", "Awareness", "Spell of Mastery"} {
+		known(name)
+		got := false
+		for range 300 {
+			s := ai.ChooseOrder(p, m, rng.IntN)
+			if s.Valid() && s.Name != name {
+				t.Fatal("unknown spell", s.Name)
+			}
+			if s.Name == name {
+				got = true
+				break
+			}
+		}
+		if !got {
+			t.Error("no selection for", name)
+		}
+	}
+	last := func(n int) int { return n - 1 }
+	known("Spell of Mastery")
+	p.Mana = 0
+	if ai.ChooseOrder(p, m, last).Valid() {
+		t.Fatal("unaffordable order")
+	}
+	p.Mana = 5000
+	if s := ai.ChooseOrder(p, m, last); !s.IsSpellOfMastery() {
+		t.Fatal("no mastery")
+	}
+	p.OrderSpell(all.FindByName("Fire Storm"))
+	if s := ai.ChooseOrder(p, m, last); s.Valid() {
+		t.Fatal("replaced open order")
+	}
+	p.InterruptCastingSpell()
+	p.KnownSpells = all
+	variety := map[string]bool{}
+	for range 1500 {
+		s := ai.ChooseOrder(p, m, rng.IntN)
+		if s.Valid() {
+			if !s.Eligibility.CanCastInOverland() {
+				t.Fatal(s.Name)
+			}
+			variety[s.Name] = true
+		}
+	}
+	if len(variety) < 60 {
+		t.Fatal("narrow orders", variety)
+	}
+	t.Logf("Distinct orders with all spells and war fixture: %d", len(variety))
+}
+
+// Run the dispatch path with the actual spell metadata. This checks for
+// unexpected human target prompts and panics. It does not imply a specific
+// effect when the fixture has no legal target for a spell.
+func TestRetailRivalDispatch(t *testing.T) {
+	root := os.Getenv("MOM_DATA")
+	if root == "" {
+		t.Skip("set MOM_DATA for the retail spell list")
+	}
+	cache := lbx.CacheFromPath(root)
+	all, err := spellbook.ReadSpellsFromCache(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := make([]terrain.TerrainTile, terrain.MyrrorStart*2)
+	for i := range ts {
+		ts[i] = terrain.TerrainTile{TileIndex: i, Tile: terrain.GetTile(i)}
+	}
+	td := terrain.MakeTerrainData(nil, ts)
+	for _, s := range all.OverlandSpells().Spells {
+		if !s.Valid() || s.Name == "Word of Recall" || s.Name == "Earth Lore" || s.Name == "Spell of Return" {
+			continue
+		}
+		t.Run(s.Name, func(t *testing.T) {
+			m, p, _ := raidWorld()
+			m.allSpells = all
+			h := m.Players[0]
+			m.ArcanusMap.Data, m.MyrrorMap.Data = td, td
+			p.Wizard.Banner = data.BannerGreen
+			p.AIBehavior = ai.MakeEnemy2AI()
+			p.AwarePlayer(h)
+			h.AwarePlayer(p)
+			p.DeclareWar(h)
+			p.Mana = 5000
+			m.Events = make(chan GameEvent, 100)
+			g := &Game{Model: m, Events: m.Events, Cache: cache}
+			town := p.GetCities()[0]
+			town.AddBuilding(building.BuildingFortress)
+			town.AddBuilding(building.BuildingSummoningCircle)
+			armyMember(p, units.OrcCavalry, 0)
+			armyMember(h, units.HighMenSwordsmen, 13)
+			p.LiftFogAll(data.PlaneArcanus)
+			h.AddEnchantment(data.EnchantmentJustCause)
+			h.OrderSpell(all.FindByName("Awareness"))
+			g.orderRivalSpell(p, s)
+			if !p.CastingSpell.Valid() {
+				t.Fatal("could not order", s.Name)
+			}
+			g.doCastSpell(p, p.CastingSpell)
+			for len(g.Events) > 0 {
+				switch e := (<-g.Events).(type) {
+				case *GameEventSelectLocationForSpell, *GameEventRunUI:
+					t.Fatalf("human target prompt %T", e)
+				case *GameEventCastGlobalEnchantment:
+					if e.After != nil {
+						e.After()
+					}
+				}
+			}
+		})
 	}
 }

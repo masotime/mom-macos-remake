@@ -278,3 +278,8 @@ func (p *Player) ReactToGlobal(actor *Player, e data.Enchantment, maintained boo
 	}
 	p.react(actor, value, turn, difficulty, e == data.EnchantmentAuraOfMajesty)
 }
+
+// Starting the Spell of Mastery is itself a diplomatic incident.
+func (p *Player) ReactToMastery(actor *Player, turn uint64, difficulty int) {
+	p.react(actor, -50, turn, difficulty, false)
+}

@@ -2731,7 +2731,7 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
             // summon another spirit if there are still more open nodes than we
             // have spirits, we are not already casting, can pay the upkeep, can
             // actually cast overland, and have a city to summon into.
-            if len(targets) > countMelders(self) &&
+            if aiServices.GetAggressiveAI() && len(targets) > countMelders(self) &&
                 self.CastingSpell.Invalid() &&
                 self.FindSummoningCity() != nil &&
                 self.ComputeOverworldCastingSkill() > 0 {
@@ -2854,6 +2854,7 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
             }
 
         case GoalEnchantUnits:
+            if !aiServices.GetAggressiveAI() { break }
             // Buff our own units with beneficial enchantments when we have spare
             // casting capacity and a healthy mana cushion. Only one overworld
             // spell can be queued at a time, so this emits at most one cast per

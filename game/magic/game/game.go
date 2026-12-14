@@ -5503,16 +5503,7 @@ func (game *Game) ShowSpellBookCastUI(yield coroutine.YieldFunc, player *playerl
 
                 item = created
             } else if spell.Name == "Spell of Mastery" {
-                // show an animation that the spell of mastery is being cast first
-                game.Music.PushSong(musiclib.SongSpellOfMastery)
-                logic, draw := mastery.ShowSpellOfMasteryScreen(game.Cache, player.Wizard.Name)
-
-                game.pushFilm(draw)
-
-                logic(yield)
-
-                game.PopDrawer()
-                game.Music.PopSong()
+                game.beginMastery(yield, player)
             }
 
             player.OrderSpell(spell)
@@ -5529,10 +5520,20 @@ func (game *Game) ShowSpellBookCastUI(yield coroutine.YieldFunc, player *playerl
     }))
 }
 
-// called when a player's casting of the Spell of Mastery completes. shows the vortex
-// banishing all other wizards, then the victory screen, then returns to the main menu -
-// the spell of mastery is the game's win condition, so the game ends here for everyone,
-// whether the winner is the human player or an ai.
+// Every wizard sees this warning when the order begins, even without Detect Magic.
+func (game *Game) beginMastery(yield coroutine.YieldFunc, caster *playerlib.Player) {
+    game.Music.PushSong(musiclib.SongSpellOfMastery)
+    logic, draw := mastery.ShowSpellOfMasteryScreen(game.Cache, caster.Wizard.Name)
+    game.pushFilm(draw)
+    logic(yield)
+    game.PopDrawer()
+    game.Music.PopSong()
+    for _, other := range game.Model.GetEnemies(caster) {
+        other.ReactToMastery(caster, game.Model.TurnNumber, int(game.Model.GetDifficulty()))
+    }
+}
+
+// A completed Spell of Mastery ends the campaign for every player.
 func (game *Game) doSpellOfMasteryVictory(yield coroutine.YieldFunc, player *playerlib.Player) {
     var losers []data.WizardBase
     for _, other := range game.Model.Players {
@@ -7264,6 +7265,7 @@ func (game *Game) DoNextTurn(){
             aiPlayer.AIBehavior.PreTurn(aiPlayer)
         }
 
+        finishingOrder := player.CastingSpell.Valid()
         if player.Wizard.Banner != data.BannerBrown {
             game.StartPlayerTurn(player)
         } else {
@@ -7279,6 +7281,9 @@ func (game *Game) DoNextTurn(){
         if aiPlayer.AIBehavior != nil {
             aiPlayer.AIBehavior.NewTurn(aiPlayer)
             if governor, ok := aiPlayer.AIBehavior.(*ai.Enemy2AI); ok {
+                if !game.Model.GetAggressiveAI() && !player.Skip {
+                    game.planRivalMagic(aiPlayer, finishingOrder)
+                }
                 governor.ManageRealm(aiPlayer, game.Model)
             }
         }

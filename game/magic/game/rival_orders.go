@@ -1,8 +1,12 @@
 package game
 
 import (
+	"math/rand/v2"
+
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
 // AI infusions triple the already discounted price. Computing the discount
@@ -31,5 +35,26 @@ func (g *Game) orderRivalSpell(p *player.Player, s spellbook.Spell) {
 			p.CastingCost *= 3
 			p.CastingSpell.OverrideCost = s.CastCost * 3
 		}
+	}
+}
+
+func (g *Game) planRivalMagic(p *player.Player, hadOrder bool) {
+	if p.CastingSpell.Invalid() {
+		g.orderRivalSpell(p, ai.ChooseOrder(p, g.Model, rand.IntN))
+		// The original completion branch selects once and falls through to
+		// the normal idle branch if the first choice didn't result in an order.
+		if hadOrder && p.CastingSpell.Invalid() {
+			g.orderRivalSpell(p, ai.ChooseOrder(p, g.Model, rand.IntN))
+		}
+		if p.CastingSpell.IsSpellOfMastery() {
+			g.Events <- &GameEventInvokeRoutine{Routine: func(yield coroutine.YieldFunc) { g.beginMastery(yield, p) }}
+		}
+	}
+	if ai.ReviewGlobals(p) {
+		for _, v := range g.Model.Players {
+			v.UpdateUnrest()
+		}
+		p.UpdateFogVisibility()
+		g.RefreshUI()
 	}
 }
