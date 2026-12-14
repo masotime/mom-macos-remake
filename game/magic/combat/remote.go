@@ -61,6 +61,7 @@ const (
     RemoteNextUnitType = "next_unit"
     RemoteCreateMagicVortexType = "create_magic_vortex"
     RemoteMagicVortexMoveType = "magic_vortex_move"
+    RemoteDispelType = "battle_dispel"
     RemoteMagicVortexFinishedType = "magic_vortex_finished"
     RemoteConfusionActionType = "confusion_action"
     RemoteWallOfFireDamageDoneType = "wall_of_fire_damage_done"
@@ -234,6 +235,7 @@ func (remote *Remote) ReceiveEvent() (RemoteEvent, error) {
         case RemoteNextUnitType: return convert[*RemoteNextUnitEvent](data)
         case RemoteCreateMagicVortexType: return convert[*RemoteCreateMagicVortexEvent](data)
         case RemoteMagicVortexMoveType: return convert[*RemoteMagicVortexMoveEvent](data)
+        case RemoteDispelType: return convert[*RemoteDispelEvent](data)
         case RemoteMagicVortexFinishedType: return convert[*RemoteMagicVortexFinishedEvent](data)
         case RemoteConfusionActionType: return convert[*RemoteConfusionActionEvent](data)
         case RemoteWallOfFireDamageDoneType: return convert[*RemoteWallOfFireDamageDoneEvent](data)
@@ -692,6 +694,18 @@ type RemoteMagicVortexMoveEvent struct {
 }
 
 func (remote *RemoteMagicVortexMoveEvent) GetType() RemoteType {
+    return remote.Type
+}
+
+type RemoteDispelEvent struct {
+    Type RemoteType `json:"type"`
+    Town bool `json:"town"`
+    Owner data.BannerType `json:"owner"`
+    Enchantment data.CityEnchantment `json:"enchantment"`
+    VortexId uint64 `json:"vortex_id"`
+}
+
+func (remote *RemoteDispelEvent) GetType() RemoteType {
     return remote.Type
 }
 

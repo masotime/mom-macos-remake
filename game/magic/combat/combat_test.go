@@ -1685,7 +1685,7 @@ func TestRemoteUnitCastProjectile(test *testing.T) {
 
     doSpellTest := func(spellName string, defender bool, expecter Expecter, testOptions... TestOptions) {
         log.Printf("== Testing spell: %s", spellName)
-        var allSpells spellbook.Spells
+        allSpells := spellbook.Spells{Spells: []spellbook.Spell{{Name: "Giant Strength"}}}
 
         peer1, peer2 := net.Pipe()
 
@@ -2991,7 +2991,8 @@ func TestRemoteRaiseDead(test *testing.T) {
 }
 
 func TestDisenchantArea(test *testing.T) {
-    var allSpells spellbook.Spells
+    // Zero-cost synthetic targets keep this network test deterministic.
+    allSpells := spellbook.Spells{Spells: []spellbook.Spell{{Name: "Metal Fires"}, {Name: "Giant Strength"}}}
 
     peer1, peer2 := net.Pipe()
 

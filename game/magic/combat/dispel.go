@@ -1,0 +1,233 @@
+package combat
+
+import (
+	"math/rand/v2"
+	"slices"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/lib/log"
+)
+
+// Disenchant changes the battlefield copy of a town. A warped node and
+// enchantments on overworld units, in contrast, can be cured permanently.
+func (zone ZoneType) forBattle() ZoneType {
+	if zone.City != nil {
+		town := *zone.City
+		if town.Enchantments != nil {
+			town.Enchantments = town.Enchantments.Clone()
+		}
+		zone.City = &town
+	}
+	if zone.Node != nil {
+		switch zone.Node.Kind.MagicType() {
+		case data.ChaosMagic:
+			zone.Encounter = ZoneChaosNode
+		case data.NatureMagic:
+			zone.Encounter = ZoneNatureNode
+		case data.SorceryMagic:
+			zone.Encounter = ZoneSorceryNode
+		}
+	}
+	return zone
+}
+
+func (m *CombatModel) townLight(e data.CombatEnchantment) bool {
+	town := m.Zone.City
+	if town == nil || town.Enchantments == nil {
+		return false
+	}
+	switch e {
+	case data.CombatEnchantmentTrueLight:
+		return town.HasEnchantment(data.CityEnchantmentHeavenlyLight)
+	case data.CombatEnchantmentDarkness:
+		return town.HasEnchantment(data.CityEnchantmentCloudOfShadow)
+	}
+	return false
+}
+
+type battleDispel struct {
+	spells spellbook.Spells
+	power  int
+	roll   func(int) int
+}
+
+func (d battleDispel) check(name string, multiplier int, owner spellbook.RetortOwner) bool {
+	s := d.spells.FindByName(name)
+	if !s.Valid() {
+		return false
+	}
+	return d.roll(250) < spellbook.ComputeDispelChance(d.power, s.CastCost*multiplier, s.Magic, owner)
+}
+
+func (m *CombatModel) DoDisenchantArea(spells spellbook.Spells, caster ArmyPlayer, strength int) {
+	m.disenchantArea(caster, battleDispel{spells, strength, rand.IntN})
+}
+
+func (m *CombatModel) disenchantArea(caster ArmyPlayer, d battleDispel) {
+	foe := m.GetOppositeArmyForPlayer(caster)
+	if foe.Player.GetWizard().Banner != data.BannerBrown {
+		for _, e := range slices.Clone(foe.Enchantments) {
+			if d.check(e.SpellName(), 1, foe.Player.GetWizard()) {
+				foe.RemoveEnchantment(e)
+				m.RemoteRemoveEnchantmentArmy(foe, e)
+			}
+		}
+	}
+	node := m.Zone.Node
+	if node != nil && node.Warped && node.MeldingWizard != nil && node.MeldingWizard.GetBanner() == caster.GetWizard().Banner && d.check("Warp Node", 1, nil) {
+		node.Warped = false
+		node.WarpedOwner = nil
+	}
+	m.dispelVortices(d, func(v *MagicVortex) bool { return m.GetArmyForTeam(v.Team) == foe })
+	if town := m.Zone.City; town != nil && town.Enchantments != nil {
+		for _, e := range town.Enchantments.Values() {
+			if e.Owner == caster.GetWizard().Banner {
+				continue
+			}
+			var owner spellbook.RetortOwner
+			if m.DispelOwner != nil {
+				owner = m.DispelOwner(e.Owner)
+			} else if foe.Player.GetWizard().Banner == e.Owner {
+				owner = foe.Player.GetWizard()
+			}
+			if d.check(e.Enchantment.SpellName(), 1, owner) {
+				m.clearBattleEffect(&RemoteDispelEvent{Town: true, Owner: e.Owner, Enchantment: e.Enchantment})
+			}
+		}
+	}
+	// Capture both lists before any binding changes team.
+	friends := slices.Clone(m.GetArmyForPlayer(caster).units)
+	for _, u := range slices.Clone(foe.units) {
+		if u.GetHealth() > 0 {
+			m.dispelSquare(u, d)
+			m.dispelBenefits(u, foe.Player, d)
+		}
+	}
+	for _, u := range friends {
+		if u.GetHealth() > 0 {
+			m.dispelSquare(u, d)
+			m.clearCurses(u)
+		}
+	}
+}
+
+func (m *CombatModel) dispelSquare(u *ArmyUnit, d battleDispel) {
+	// The square test includes friendly vortices. An enemy vortex that
+	// survived the area-wide pass gets a second check on an occupied tile.
+	m.dispelVortices(d, func(v *MagicVortex) bool { return v.X == u.X && v.Y == u.Y })
+}
+
+func (m *CombatModel) dispelVortices(d battleDispel, matches func(*MagicVortex) bool) {
+	for _, v := range slices.Clone(m.MagicVortexes) {
+		if matches(v) && d.check("Magic Vortex", 1, m.GetArmyForTeam(v.Team).Player.GetWizard()) {
+			m.clearBattleEffect(&RemoteDispelEvent{VortexId: v.Id})
+		}
+	}
+}
+
+func (m *CombatModel) clearBattleEffect(e *RemoteDispelEvent) {
+	e.Type = RemoteDispelType
+	m.applyBattleDispel(e)
+	if m.Remote != nil {
+		if err := m.Remote.SendEvent(e); err != nil {
+			log.Error("Failed to send battlefield dispel: %v", err)
+		}
+	}
+}
+
+func (m *CombatModel) applyBattleDispel(e *RemoteDispelEvent) {
+	if !e.Town {
+		m.MagicVortexes = slices.DeleteFunc(m.MagicVortexes, func(v *MagicVortex) bool { return v.Id == e.VortexId })
+		return
+	}
+	if m.Zone.City == nil {
+		return
+	}
+	m.Zone.City.CancelEnchantment(e.Enchantment, e.Owner)
+	for _, row := range m.Tiles {
+		for i := range row {
+			tile := &row[i]
+			switch e.Enchantment {
+			case data.CityEnchantmentWallOfFire:
+				tile.Fire, tile.InsideFire = nil, false
+			case data.CityEnchantmentWallOfDarkness:
+				tile.Darkness, tile.InsideDarkness = nil, false
+			case data.CityEnchantmentFlyingFortress:
+				tile.Flying = false
+			}
+		}
+	}
+}
+
+func (m *CombatModel) DoDisenchantUnit(spells spellbook.Spells, u *ArmyUnit, owner ArmyPlayer, strength int) {
+	d := battleDispel{spells, strength, rand.IntN}
+	m.dispelSquare(u, d)
+	m.dispelBenefits(u, owner, d)
+}
+
+func (m *CombatModel) dispelBenefits(u *ArmyUnit, owner ArmyPlayer, d battleDispel) {
+	permanent := u.Unit.GetUpkeepEnchantments()
+	remove := func(e data.UnitEnchantment) {
+		u.RemoveEnchantment(e)
+		m.RemoteRemoveEnchantment(u, e)
+	}
+	if slices.Contains(permanent, data.UnitEnchantmentSpellLock) {
+		if d.roll(250) < spellbook.ComputeDispelChance(d.power, 150, data.SorceryMagic, owner.GetWizard()) {
+			remove(data.UnitEnchantmentSpellLock)
+		}
+		return
+	}
+	for _, e := range permanent {
+		switch e {
+		case data.UnitEnchantmentChaosChannelsDemonWings, data.UnitEnchantmentChaosChannelsDemonSkin, data.UnitEnchantmentChaosChannelsFireBreath,
+			data.UnitEnchantmentInvulnerability:
+			continue
+		}
+		if d.check(e.SpellName(), 5, owner.GetWizard()) {
+			remove(e)
+		}
+	}
+	for _, e := range slices.Clone(u.Enchantments) {
+		switch e {
+		case data.UnitEnchantmentInvulnerability:
+			continue // DOS iterates only bits 0 through 30.
+		case data.UnitEnchantmentInvisibility:
+			if m.GetArmyForPlayer(owner).HasEnchantment(data.CombatEnchantmentMassInvisibility) {
+				continue
+			}
+		case data.UnitEnchantmentHolyWeapon:
+			if m.GetOppositeArmyForPlayer(owner).Player.HasEnchantment(data.EnchantmentHolyArms) {
+				continue
+			}
+		}
+		if d.check(e.SpellName(), 1, owner.GetWizard()) {
+			remove(e)
+		}
+	}
+}
+
+func (m *CombatModel) DoDisenchantUnitCurses(spells spellbook.Spells, u *ArmyUnit, _ ArmyPlayer, strength int) {
+	m.dispelSquare(u, battleDispel{spells, strength, rand.IntN})
+	m.clearCurses(u)
+}
+
+func (m *CombatModel) clearCurses(u *ArmyUnit) {
+	// 1.31 adds 500 to the threshold of a roll out of 250. Confusion on
+	// the enemy-control turn is skipped before that roll.
+	bound := false
+	for _, e := range slices.Clone(u.Curses) {
+		if e == data.UnitCurseConfusion && u.ConfusionAction == ConfusionActionEnemyControl {
+			continue
+		}
+		if e == data.UnitCurseCreatureBinding || e == data.UnitCursePossession {
+			bound = true
+		}
+		u.RemoveCurse(e)
+		m.RemoteRemoveCurse(u, e)
+	}
+	if bound {
+		m.SwitchTeams(u)
+		m.RemoteSwitchTeams(u)
+	}
+}

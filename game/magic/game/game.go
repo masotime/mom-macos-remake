@@ -4767,19 +4767,16 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
     events := make(chan combat.CombatEvent, 1000)
 
-    combatModel := combat.MakeCombatModel(game.AllSpells(), defendingArmy, attackingArmy, landscape, defenderStack.Plane(), zone, game.GetInfluenceMagic(attackerStack.X(), attackerStack.Y(), attackerStack.Plane()), attackerStack.X(), attackerStack.Y(), events, nil)
+    x, y, plane := defenderStack.X(), defenderStack.Y(), defenderStack.Plane()
+    zone.Node = game.Model.GetMap(plane).GetMagicNode(x, y)
+    combatModel := combat.MakeCombatModel(game.AllSpells(), defendingArmy, attackingArmy, landscape, plane, zone, game.GetInfluenceMagic(x, y, plane), x, y, events, nil)
+    combatModel.DispelOwner = game.Model.DispelOwner
+    zone = combatModel.Zone
 
-    if zone.City != nil && zone.City.HasEnchantment(data.CityEnchantmentHeavenlyLight) {
-        combatModel.AddGlobalEnchantment(data.CombatEnchantmentTrueLight)
-    }
-    if zone.City != nil && zone.City.HasEnchantment(data.CityEnchantmentCloudOfShadow) {
-        combatModel.AddGlobalEnchantment(data.CombatEnchantmentDarkness)
-    } else {
-        for _, enchantments := range game.Model.GetAllGlobalEnchantments() {
-            if enchantments.Contains(data.EnchantmentEternalNight) {
-                combatModel.AddGlobalEnchantment(data.CombatEnchantmentDarkness)
-                break
-            }
+    for _, enchantments := range game.Model.GetAllGlobalEnchantments() {
+        if enchantments.Contains(data.EnchantmentEternalNight) {
+            combatModel.AddGlobalEnchantment(data.CombatEnchantmentDarkness)
+            break
         }
     }
 

@@ -3883,7 +3883,8 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
         // vector.DrawFilledCircle(screen, float32(tx), float32(ty), 2, color.RGBA{R: 0xff, G: 0, B: 0, A: 0xff}, false)
     }
 
-    if scale.HD && combat.DrawClouds {
+    drawClouds := combat.DrawClouds && combat.Model.Zone.City != nil && combat.Model.Zone.City.HasEnchantment(data.CityEnchantmentFlyingFortress)
+    if scale.HD && drawClouds {
         combat.drawFlyingTown(screen, useMatrix)
     }
 
@@ -3900,7 +3901,7 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
         scale.DrawScaled(screen, road, &options)
     }
 
-    if combat.DrawClouds && !scale.HD {
+    if drawClouds && !scale.HD {
         tx, ty := tilePosition(TownCenterX, TownCenterY-5)
 
         clouds, _ := combat.ImageCache.GetImage("cmbtcity.lbx", 113, 0)

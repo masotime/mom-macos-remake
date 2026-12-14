@@ -16,6 +16,7 @@ import (
     "github.com/kazzmir/master-of-magic/lib/optional"
     "github.com/kazzmir/master-of-magic/game/magic/pathfinding"
     "github.com/kazzmir/master-of-magic/game/magic/data"
+    "github.com/kazzmir/master-of-magic/game/magic/maplib"
     "github.com/kazzmir/master-of-magic/game/magic/artifact"
     "github.com/kazzmir/master-of-magic/game/magic/spellbook"
     "github.com/kazzmir/master-of-magic/game/magic/units"
@@ -63,6 +64,7 @@ const (
 )
 
 type ZoneType struct {
+    Node *maplib.ExtraMagicNode
     // fighting in a city
     City *citylib.City
 
@@ -355,15 +357,15 @@ func makeTiles(width int, height int, landscape CombatLandscape, plane data.Plan
             }
         }
 
-        if zone.City.HasWallOfFire() {
+        if !zone.City.Outpost && zone.City.HasWallOfFire() {
             createWallOfFire(tiles, TownCenterX, TownCenterY, 4, 0)
         }
 
-        if zone.City.HasWallOfDarkness() {
+        if !zone.City.Outpost && zone.City.HasWallOfDarkness() {
             createWallOfDarkness(tiles, TownCenterX, TownCenterY, 4, 0)
         }
 
-        if zone.City.HasWall() {
+        if !zone.City.Outpost && zone.City.HasWall() {
             createCityWall(tiles, TownCenterX, TownCenterY, 4)
         }
 
@@ -1560,6 +1562,10 @@ func (unit *ArmyUnit) AddCurse(curse data.UnitEnchantment) {
 }
 
 func (unit *ArmyUnit) RemoveCurse(curse data.UnitEnchantment) {
+    switch curse {
+        case data.UnitCurseWeb: unit.WebHealth = 0
+        case data.UnitCurseConfusion: unit.ConfusionAction = ConfusionActionNone
+    }
     unit.Curses = slices.DeleteFunc(unit.Curses, func(check data.UnitEnchantment) bool {
         return check == curse
     })
@@ -2358,6 +2364,7 @@ type CombatModel struct {
     Projectiles []*Projectile
     Plane data.Plane
     Zone ZoneType
+    DispelOwner func(data.BannerType) spellbook.RetortOwner
     // the type of magic that is influencing this combat because the combat takes place near a magic node
     Influence data.MagicType
 
@@ -2419,6 +2426,7 @@ type CombatModel struct {
 
 // note: the caller is required to invoke remote.RunReceiveLoop() in order to receive remote events
 func MakeCombatModel(allSpells spellbook.Spells, defendingArmy *Army, attackingArmy *Army, landscape CombatLandscape, plane data.Plane, zone ZoneType, influence data.MagicType, overworldX int, overworldY int, events chan CombatEvent, remote *Remote) *CombatModel {
+    zone = zone.forBattle()
     model := &CombatModel{
         Turn: TeamDefender,
         Plane: plane,
@@ -3036,111 +3044,8 @@ func (model *CombatModel) GetObserver() CombatObserver {
     return &model.Observer
 }
 
-// do a dispel roll on all enchantments owned by the other player
-// presumption: disenchantStrength should already have the runemaster bonus applied
-func (model *CombatModel) DoDisenchantArea(allSpells spellbook.Spells, caster ArmyPlayer, disenchantStrength int) {
-    targetArmy := model.GetOppositeArmyForPlayer(caster)
-
-    // enemy combat enchantments
-    var removedEnchantments []data.CombatEnchantment
-    for _, enchantment := range targetArmy.Enchantments {
-        spell := allSpells.FindByName(enchantment.SpellName())
-        cost := spell.Cost(false)
-        dispellChance := spellbook.ComputeDispelChance(disenchantStrength, cost, spell.Magic, targetArmy.Player.GetWizard())
-        if spellbook.RollDispelChance(dispellChance) {
-            removedEnchantments = append(removedEnchantments, enchantment)
-        }
-    }
-
-    for _, enchantment := range removedEnchantments {
-        targetArmy.RemoveEnchantment(enchantment)
-        model.RemoteRemoveEnchantmentArmy(targetArmy, enchantment)
-    }
-
-    // enemy unit enchantments
-    for _, unit := range targetArmy.units {
-        if unit.GetHealth() > 0 {
-            model.DoDisenchantUnit(allSpells, unit, targetArmy.Player, disenchantStrength)
-        }
-    }
-
-    // friendly unit curses
-    playerArmy := model.GetArmyForPlayer(caster)
-    for _, unit := range playerArmy.units {
-        if unit.GetHealth() > 0 {
-            model.DoDisenchantUnitCurses(allSpells, unit, targetArmy.Player, disenchantStrength)
-        }
-    }
-}
-
-// only removes enchantments (not curses)
-func (model *CombatModel) DoDisenchantUnit(allSpells spellbook.Spells, unit *ArmyUnit, owner ArmyPlayer, disenchantStrength int) {
-    var removedEnchantments []data.UnitEnchantment
-
-    choices := append(unit.Unit.GetEnchantments(), unit.Enchantments...)
-
-    // if the unit has spell lock then only that spell can be dispelled. once it is dispelled then the
-    // other choices become valid targets
-    if unit.HasEnchantment(data.UnitEnchantmentSpellLock) {
-        choices = []data.UnitEnchantment{data.UnitEnchantmentSpellLock}
-    }
-
-    for _, enchantment := range choices {
-        spell := allSpells.FindByName(enchantment.SpellName())
-        cost := spell.Cost(false)
-        // spell lock has a unique cost for the purposes of dispelling
-        if enchantment == data.UnitEnchantmentSpellLock {
-            cost = 150
-        }
-        dispellChance := spellbook.ComputeDispelChance(disenchantStrength, cost, spell.Magic, owner.GetWizard())
-        if spellbook.RollDispelChance(dispellChance) {
-            removedEnchantments = append(removedEnchantments, enchantment)
-        }
-    }
-
-    for _, enchantment := range removedEnchantments {
-        unit.RemoveEnchantment(enchantment)
-        model.RemoteRemoveEnchantment(unit, enchantment)
-    }
-}
-
-func (model *CombatModel) DoDisenchantUnitCurses(allSpells spellbook.Spells, unit *ArmyUnit, owner ArmyPlayer, disenchantStrength int) {
-    var removedEnchantments []data.UnitEnchantment
-    for _, enchantment := range unit.GetCurses() {
-        spell := allSpells.FindByName(enchantment.SpellName())
-        cost := spell.Cost(false)
-        dispellChance := spellbook.ComputeDispelChance(disenchantStrength, cost, spell.Magic, owner.GetWizard())
-        if spellbook.RollDispelChance(dispellChance) {
-            removedEnchantments = append(removedEnchantments, enchantment)
-        }
-    }
-
-    // if the unit had Creature Bind then when it is dispelled the unit should be moved to the other army
-    swapArmy := false
-    for _, enchantment := range removedEnchantments {
-        // these enchantments will basically never be dispelled because if a wizard loses control of a unit and casts
-        // disenchant on the unit, then only positive enchantments will be removed, not curses
-        if enchantment == data.UnitCurseCreatureBinding || enchantment == data.UnitCursePossession {
-            swapArmy = true
-        }
-
-        unit.RemoveCurse(enchantment)
-
-        // remove confusion effects
-        if enchantment == data.UnitCurseConfusion {
-            unit.ConfusionAction = ConfusionActionNone
-        }
-
-        model.RemoteRemoveCurse(unit, enchantment)
-    }
-
-    if swapArmy {
-        model.SwitchTeams(unit)
-        model.RemoteSwitchTeams(unit)
-    }
-}
-
 func (model *CombatModel) IsEnchantmentActive(enchantment data.CombatEnchantment, team Team) bool {
+    if model.townLight(enchantment) { return true }
     // global enchantments affect both sides no matter what
     if slices.ContainsFunc(model.GlobalEnchantments, func(check data.CombatEnchantment) bool {
         return enchantment == check
@@ -3181,7 +3086,7 @@ func (model *CombatModel) AddGlobalEnchantment(enchantment data.CombatEnchantmen
 }
 
 func (model *CombatModel) AddEnchantment(player ArmyPlayer, enchantment data.CombatEnchantment) bool {
-    if slices.Contains(model.GlobalEnchantments, enchantment) {
+    if model.townLight(enchantment) || slices.Contains(model.GlobalEnchantments, enchantment) {
         return false
     }
 
@@ -5342,10 +5247,22 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             })
         case "Banish":
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, targetFantastic)
-        case "Dispel Magic True":
-            model.DoTargetUnitSpell(army, spell, TargetEither, standardUnitTarget, targetAny)
-        case "Dispel Magic":
-            model.DoTargetUnitSpell(army, spell, TargetEither, standardUnitTarget, targetAny)
+        case "Dispel Magic True", "Dispel Magic":
+            if army.IsAI() || len(model.MagicVortexes) == 0 {
+                model.DoTargetUnitSpell(army, spell, TargetEither, standardUnitTarget, targetAny)
+            } else {
+                model.DoTargetTileSpell(army, spell, func(x, y int) bool {
+                    return model.GetUnit(x, y) != nil || model.ContainsMagicVortex(x, y)
+                }, func(x, y int) {
+                    if target := model.GetUnit(x, y); target != nil {
+                        standardUnitTarget(target)
+                    } else {
+                        d := battleDispel{model.AllSpells, combatDispelStrength(spell, army, unitCaster), rand.IntN}
+                        model.dispelVortices(d, func(v *MagicVortex) bool { return v.X == x && v.Y == y })
+                        castedCallback(true)
+                    }
+                })
+            }
         case "Word of Recall":
             // TODO: remote
             // FIXME: check planar seal and summoning circle?
@@ -6834,6 +6751,9 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
             if unit != nil {
                 unit.MovesLeft = event.Moves
             }
+
+        case RemoteDispelType:
+            model.applyBattleDispel(event.(*RemoteDispelEvent))
 
         case RemoteCreateMagicVortexType:
             event := event.(*RemoteCreateMagicVortexEvent)
