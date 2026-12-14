@@ -37,13 +37,36 @@ func fire(strength int, area bool) impact {
 	return impact{strength: strength, realm: data.ChaosMagic, kind: units.DamageFire, area: area}
 }
 
+// Use the same attack type for projectiles, AI estimates and target hints.
+// Infused spells supply their strength at cast time.
+var directSpells = map[string]impact{
+	"Ice Bolt":       {realm: data.NatureMagic, kind: units.DamageCold},
+	"Fire Bolt":      fire(0, false),
+	"Fireball":       fire(0, true),
+	"Star Fires":     {strength: 15, realm: data.LifeMagic, kind: units.DamageRangedMagical},
+	"Psionic Blast":  {realm: data.SorceryMagic, kind: units.DamageRangedMagical, illusion: true},
+	"Doom Bolt":      {strength: 10, realm: data.ChaosMagic, kind: units.DamageRangedMagical, doom: true},
+	"Lightning Bolt": lightning(0, data.ChaosMagic),
+	"Warp Lightning": {strength: 10, realm: data.ChaosMagic, kind: units.DamageRangedMagical, piercing: true, warp: true},
+	"Flame Strike":   fire(15, true),
+}
+
+func (i impact) withPower(n int) impact {
+	i.strength = n
+	return i
+}
+
+func (i impact) modifiers() DamageModifiers {
+	return DamageModifiers{Magic: i.realm, ArmorPiercing: i.piercing, Illusion: i.illusion}
+}
+
 // Each pulse starts with its own attack roll. A figure hit by overflow
 // gets another defense roll. An area pulse ends at its first figure.
 func (i impact) damage(u UnitDamage, roll func(int, int) int) int {
 	if u.IsMagicImmune(i.realm) || u.GetHealth() <= 0 {
 		return 0
 	}
-	p := DamageModifiers{Magic: i.realm, ArmorPiercing: i.piercing, Illusion: i.illusion}
+	p := i.modifiers()
 	dice := defenseDice(u, i.kind, DamageSourceSpell, p)
 	chance := u.ToDefend(p)
 	block := func() int {

@@ -19,22 +19,14 @@ func (u *ArmyUnit) battleValue() int {
 // The spell planner estimates direct effects at strength 25, even when
 // the spell's eventual cost or fixed power is different.
 func estimateHit(s spellbook.Spell, u *ArmyUnit) int {
-	i := impact{realm: s.Magic, kind: units.DamageRangedMagical, strength: 25}
-	switch s.Name {
-	case "Fire Bolt", "Fireball":
-		i = fire(25, s.Name == "Fireball")
-	case "Ice Bolt":
-		i.kind = units.DamageCold
-	case "Lightning Bolt", "Warp Lightning":
-		i.piercing = true
-		i.warp = s.Name == "Warp Lightning"
-	case "Doom Bolt":
-		i.doom = true
-	case "Life Drain":
+	if s.Name == "Life Drain" {
 		return max(0, 13-GetResistanceFor(u, data.DeathMagic))
-	case "Psionic Blast":
-		i.illusion = true
 	}
+	i, ok := directSpells[s.Name]
+	if !ok {
+		i = impact{realm: s.Magic, kind: units.DamageRangedMagical}
+	}
+	i.strength = 25
 	return i.damage(u, ComputeRoll)
 }
 

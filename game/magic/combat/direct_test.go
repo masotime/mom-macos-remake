@@ -131,3 +131,26 @@ func TestHighFaceHitRolls(t *testing.T) {
 		}
 	}
 }
+
+func TestDefenseHintTracksActualSpellProtection(t *testing.T) {
+	check := func(typ units.Unit, spell, want string, enchantment, curse []data.UnitEnchantment) {
+		t.Helper()
+		u := strategicFixture(true, units.HighMenSpearmen, typ).DefendingArmy.units[0]
+		u.Enchantments = enchantment
+		u.Curses = curse
+		if got := spellDefenseHint(spell, u); got != want {
+			t.Errorf("%s against %s: %q, want %q", spell, typ.Name, got, want)
+		}
+	}
+	asleep := []data.UnitEnchantment{data.UnitCurseBlackSleep}
+	check(units.Zombie, "Ice Bolt", "Cold · 50 defense dice", nil, nil)
+	check(units.Zombie, "Ice Bolt", "", nil, asleep)
+	check(units.Zombie, "Fire Bolt", "", nil, nil)
+	check(units.Zombie, "Web", "", nil, nil)
+	check(units.FireElemental, "Fire Bolt", "Fire · 50 defense dice", nil, nil)
+	check(units.FireElemental, "Fireball", "Fire · 50 defense dice", nil, nil)
+	check(units.Paladin, "Ice Bolt", "Immune · no damage", nil, asleep)
+	check(units.HighMenSpearmen, "Doom Bolt", "Immune · no damage", []data.UnitEnchantment{data.UnitEnchantmentRighteousness}, nil)
+	check(units.HighMenSpearmen, "Psionic Blast", "", nil, nil)
+	check(units.HighMenSpearmen, "Psionic Blast", "Illusions · 2 defense dice", []data.UnitEnchantment{data.UnitEnchantmentTrueSight}, nil)
+}

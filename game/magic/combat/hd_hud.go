@@ -10,6 +10,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
@@ -344,6 +345,37 @@ func drawHDPathStep(dst *ebiten.Image, size image.Point, options ebiten.DrawImag
 
 // Read the combat cursor after the existing target predicate has run.
 // Never disclose an invisible unit through the rejection message.
+// A legal target may be very well protected. Do not roll damage in Draw or
+// reveal enemies through fog when updating the targeting prompt.
+func spellDefenseHint(spell string, u *ArmyUnit) string {
+	i, ok := directSpells[spell]
+	if !ok {
+		return ""
+	}
+	if u.IsMagicImmune(i.realm) {
+		return "Immune · no damage"
+	}
+	if i.doom || u.IsAsleep() {
+		return ""
+	}
+	var defense string
+	switch {
+	case i.kind == units.DamageCold && u.HasAbility(data.AbilityColdImmunity):
+		defense = "Cold"
+	case i.kind == units.DamageFire && u.HasAbility(data.AbilityFireImmunity):
+		defense = "Fire"
+	case i.illusion && u.HasAbility(data.AbilityIllusionsImmunity):
+		defense = "Illusions"
+	default:
+		return ""
+	}
+	dice := defenseDice(u, i.kind, DamageSourceSpell, i.modifiers())
+	if dice <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s · %d defense dice", defense, dice)
+}
+
 func (combat *CombatScreen) drawHDTarget(dst *ebiten.Image, x int, spell string, caster, target Team, tile bool) {
 	name, hint := image.Rect(x, 166, x+65, 175), image.Rect(x, 175, x+65, 182)
 	message, ink := "Choose a unit", skin.Cream
@@ -360,6 +392,10 @@ func (combat *CombatScreen) drawHDTarget(dst *ebiten.Image, x int, spell string,
 			message, ink = "Invalid location", skin.Negative
 		} else if u := combat.Model.HighlightedUnit; u != nil && combat.IsUnitVisible(u) {
 			message, ink = "Cannot target "+u.Unit.GetName(), skin.Negative
+		}
+	} else if u := combat.Model.HighlightedUnit; !tile && combat.MouseState == CombatCast && u != nil && combat.IsUnitVisible(u) {
+		if warning := spellDefenseHint(spell, u); warning != "" {
+			message, ink = warning, skin.Gold
 		}
 	}
 	skin.Center(dst, spell, name, 8, skin.Gold, 1)

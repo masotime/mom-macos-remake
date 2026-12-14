@@ -5465,19 +5465,19 @@ func (model *CombatModel) CreateMindStormProjectileEffect() func (*ArmyUnit) {
 }
 
 func (model *CombatModel) CreateIceBoltProjectileEffect(strength int, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.direct(impact{strength: strength, realm: data.NatureMagic, kind: units.DamageCold}, damageIndicator)
+    return model.direct(directSpells["Ice Bolt"].withPower(strength), damageIndicator)
 }
 
 func (model *CombatModel) CreateFireBoltProjectileEffect(strength int, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.direct(fire(strength, false), damageIndicator)
+    return model.direct(directSpells["Fire Bolt"].withPower(strength), damageIndicator)
 }
 
 func (model *CombatModel) CreateFireballProjectileEffect(strength int, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.direct(fire(strength, true), damageIndicator)
+    return model.direct(directSpells["Fireball"].withPower(strength), damageIndicator)
 }
 
 func (model *CombatModel) CreateStarFiresProjectileEffect(damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.direct(impact{strength: 15, realm: data.LifeMagic, kind: units.DamageRangedMagical}, damageIndicator)
+    return model.direct(directSpells["Star Fires"], damageIndicator)
 }
 
 func (model *CombatModel) CreateDispelEvilProjectileEffect(damageIndicator AddDamageIndicators, reduceResistance int) func(*ArmyUnit) {
@@ -5510,19 +5510,19 @@ func (model *CombatModel) CreateDispelEvilProjectileEffect(damageIndicator AddDa
 }
 
 func (model *CombatModel) CreatePsionicBlastProjectileEffect(strength int, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.direct(impact{strength: strength, realm: data.SorceryMagic, kind: units.DamageRangedMagical, illusion: true}, damageIndicator)
+    return model.direct(directSpells["Psionic Blast"].withPower(strength), damageIndicator)
 }
 
 func (model *CombatModel) CreateDoomBoltProjectileEffect(damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.direct(impact{strength: 10, realm: data.ChaosMagic, kind: units.DamageRangedMagical, doom: true}, damageIndicator)
+    return model.direct(directSpells["Doom Bolt"], damageIndicator)
 }
 
 func (model *CombatModel) CreateLightningBoltProjectileEffect(strength int, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.direct(lightning(strength, data.ChaosMagic), damageIndicator)
+    return model.direct(directSpells["Lightning Bolt"].withPower(strength), damageIndicator)
 }
 
 func (model *CombatModel) CreateWarpLightningProjectileEffect(damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.direct(impact{strength: 10, realm: data.ChaosMagic, kind: units.DamageRangedMagical, piercing: true, warp: true}, damageIndicator)
+    return model.direct(directSpells["Warp Lightning"], damageIndicator)
 }
 
 func (model *CombatModel) CreateLifeDrainProjectileEffect(reduceResistance int, player ArmyPlayer, unitCaster *ArmyUnit, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
@@ -5532,7 +5532,7 @@ func (model *CombatModel) CreateLifeDrainProjectileEffect(reduceResistance int, 
 }
 
 func (model *CombatModel) CreateFlameStrikeProjectileEffect(damageIndicator AddDamageIndicators) func(*ArmyUnit) {
-    return model.direct(fire(15, true), damageIndicator)
+    return model.direct(directSpells["Flame Strike"], damageIndicator)
 }
 
 func (model *CombatModel) CreateRecallHeroProjectileEffect() func(*ArmyUnit) {
