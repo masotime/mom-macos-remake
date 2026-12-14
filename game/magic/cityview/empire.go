@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	herolib "github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
@@ -38,7 +39,17 @@ type accountEntry struct {
 	source, origin string
 	change         float64
 	expense        bool
+	group          string
 }
+
+const (
+	wagesGroup    = "Army upkeep"
+	buildingGroup = "Building upkeep"
+	tradeGroup    = "Trade buildings"
+	unitGroup     = "Unit spells"
+	cityGroup     = "City spells"
+	globalGroup   = "Global spells"
+)
 
 type account struct {
 	entries          []accountEntry
@@ -48,11 +59,11 @@ type account struct {
 
 func (a *account) net() int { return int(math.Round(a.income - a.expenses)) }
 
-func (a *account) add(name, origin string, change float64, expense bool) {
+func (a *account) add(name, origin string, change float64, expense bool, group string) {
 	if change == 0 {
 		return
 	}
-	a.entries = append(a.entries, accountEntry{name, origin, change, expense})
+	a.entries = append(a.entries, accountEntry{name, origin, change, expense, group})
 	if expense {
 		a.expenses -= change
 	} else {
@@ -60,13 +71,38 @@ func (a *account) add(name, origin string, change float64, expense bool) {
 	}
 }
 
-func (a *account) earn(name, origin string, value int) { a.add(name, origin, float64(value), false) }
-func (a *account) pay(name, origin string, cost int)   { a.add(name, origin, -float64(cost), true) }
+func (a *account) earn(name, origin string, value int) {
+	a.add(name, origin, float64(value), false, "")
+}
+func (a *account) pay(name, origin string, cost int) { a.add(name, origin, -float64(cost), true, "") }
+func (a *account) upkeep(group, name, origin string, cost int) {
+	a.add(name, origin, -float64(cost), true, group)
+}
 
 // Sort independently of map iteration. Itemization is lossless, even for
 // identical units in the same stack. Only the summary combines occurrences.
 func (a *account) rows(itemize bool) []accountEntry {
 	rows := slices.Clone(a.entries)
+	rows = groupEntries(rows, itemize)
+	if itemize || len(rows) <= ledgerCapacity {
+		return rows
+	}
+	// Keep named sources when they fit. For a large empire, show army
+	// and building totals together without paging past individual units.
+	distinct := make(map[string]int)
+	for _, row := range rows {
+		distinct[row.group]++
+	}
+	rows = slices.Clone(a.entries)
+	for i, entry := range rows {
+		if entry.group != "" && distinct[entry.group] > 1 {
+			rows[i].source = entry.group
+		}
+	}
+	return groupEntries(rows, false)
+}
+
+func groupEntries(rows []accountEntry, itemize bool) []accountEntry {
 	slices.SortStableFunc(rows, func(l, r accountEntry) int {
 		if l.expense != r.expense {
 			if l.expense {
@@ -88,10 +124,19 @@ func (a *account) rows(itemize bool) []accountEntry {
 			n++
 		}
 		if n > 1 {
-			if entry.origin == rows[n-1].origin {
-				entry.origin = fmt.Sprintf("%s × %d", entry.origin, n)
-			} else {
-				entry.origin = fmt.Sprintf("%d entries", n)
+			switch entry.source {
+			case wagesGroup:
+				entry.origin = fmt.Sprintf("%d units", n)
+			case buildingGroup, tradeGroup:
+				entry.origin = fmt.Sprintf("%d buildings", n)
+			case unitGroup, cityGroup, globalGroup:
+				entry.origin = fmt.Sprintf("%d spells", n)
+			default:
+				if entry.origin == rows[n-1].origin {
+					entry.origin = fmt.Sprintf("%s × %d", entry.origin, n)
+				} else {
+					entry.origin = fmt.Sprintf("%d entries", n)
+				}
 			}
 		}
 		summary = append(summary, entry)
@@ -111,10 +156,15 @@ func unitOrigin(p *player.Player, u units.StackUnit) string {
 func (a *account) gold(p *player.Player) {
 	for _, c := range p.Cities {
 		for _, r := range goldSources(c, true) {
-			a.earn(r.Name, c.Name, r.Count)
+			switch r.building {
+			case building.BuildingMarketplace, building.BuildingBank, building.BuildingMerchantsGuild:
+				a.add(r.Name, c.Name, float64(r.Count), false, tradeGroup)
+			default:
+				a.earn(r.Name, c.Name, r.Count)
+			}
 		}
 		for _, r := range buildingCosts(c) {
-			a.pay("Building · "+r.Name, c.Name, r.Count)
+			a.upkeep(buildingGroup, "Building · "+r.Name, c.Name, r.Count)
 		}
 	}
 	for _, h := range p.Heroes {
@@ -133,7 +183,7 @@ func (a *account) gold(p *player.Player) {
 	for u := range p.Units() {
 		cost := u.GetUpkeepGold()
 		wages += cost
-		a.pay("Army · "+u.GetName(), unitOrigin(p, u), cost)
+		a.upkeep(wagesGroup, "Army · "+u.GetName(), unitOrigin(p, u), cost)
 	}
 	fame := p.GetFame()
 	a.pay("Fame discount", fmt.Sprintf("%d fame", fame), -min(wages, fame))
@@ -152,7 +202,7 @@ func (a *account) food(p *player.Player) {
 		a.pay("Citizens", c.Name, c.RequiredFood())
 	}
 	for u := range p.Units() {
-		a.pay("Army · "+u.GetName(), unitOrigin(p, u), u.GetUpkeepFood())
+		a.upkeep(wagesGroup, "Army · "+u.GetName(), unitOrigin(p, u), u.GetUpkeepFood())
 	}
 	a.note = foodConversion(a.net())
 }
@@ -163,17 +213,17 @@ func (a *account) mana(p *player.Player, world EmpireEconomy) {
 	a.earn("Power allocation", fmt.Sprintf("%.1f%% of %d power", p.PowerDistribution.Mana*100, power), allocated)
 	a.earn("Mana Focusing", "25% before rounding", p.ManaFromPower(power)-allocated)
 	for u := range p.Units() {
-		a.pay("Army · "+u.GetName(), unitOrigin(p, u), u.GetUpkeepMana())
+		a.upkeep(wagesGroup, "Army · "+u.GetName(), unitOrigin(p, u), u.GetUpkeepMana())
 		for _, spell := range u.GetUpkeepEnchantments() {
-			a.pay("Unit · "+spell.Name(), u.GetName()+" · "+unitOrigin(p, u), spell.UpkeepMana())
+			a.upkeep(unitGroup, "Unit · "+spell.Name(), u.GetName()+" · "+unitOrigin(p, u), spell.UpkeepMana())
 		}
 	}
 	for _, spell := range world.GetCityEnchantmentsByBanner(p.GetBanner()) {
 		enchantment := spell.Enchantment.Enchantment
-		a.pay("City · "+enchantment.Name(), spell.City.Name, enchantment.UpkeepMana())
+		a.upkeep(cityGroup, "City · "+enchantment.Name(), spell.City.Name, enchantment.UpkeepMana())
 	}
 	for _, spell := range p.GlobalEnchantments.Values() {
-		a.pay(spell.String(), "Global enchantment", spell.UpkeepMana())
+		a.upkeep(globalGroup, spell.String(), "Global enchantment", spell.UpkeepMana())
 	}
 	a.note = fmt.Sprintf("%.1f%% of %d power goes to mana. Open Power to see its sources.", p.PowerDistribution.Mana*100, power)
 	if world.ManaShortActive() {
@@ -188,13 +238,13 @@ func (a *account) mana(p *player.Player, world EmpireEconomy) {
 
 func (a *account) power(p *player.Player, world EmpireEconomy) {
 	total := world.PowerSources(p, func(name, origin string, amount float64) {
-		a.add(name, origin, amount, amount < 0)
+		a.add(name, origin, amount, amount < 0, "")
 	})
 	raw := a.income - a.expenses
 	if raw < 0 {
-		a.add("Minimum power", "Cannot fall below zero", -raw, true)
+		a.add("Minimum power", "Cannot fall below zero", -raw, true, "")
 	} else if raw > float64(total) {
-		a.add("Rounding", "Whole power only", float64(total)-raw, false)
+		a.add("Rounding", "Whole power only", float64(total)-raw, false, "")
 	}
 	a.note = fmt.Sprintf("Mana %.1f%%     ·     Research %.1f%%     ·     Casting skill %.1f%%", 100*p.PowerDistribution.Mana, 100*p.PowerDistribution.Research, 100*p.PowerDistribution.Skill)
 	if world.ManaShortActive() {

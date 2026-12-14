@@ -108,6 +108,7 @@ type ResourceUsage struct {
     Count int // can be negative
     fraction float32 // precision for production and power in the HD report
     Name string
+    building buildinglib.Building // Producing building, when applicable
     Replaced bool // true if the building has been replaced by another
 }
 
@@ -2180,6 +2181,7 @@ func goldSources(city *citylib.City, hd bool) []ResourceUsage {
             usage = append(usage, ResourceUsage{
                 Count: count,
                 Name: name,
+                building: building,
                 Replaced: wasBuildingReplaced(building, city),
             })
         }

@@ -1,8 +1,10 @@
 package cityview
 
 import (
+	"fmt"
 	"image"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,6 +12,42 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
+
+func TestLedgerSummaryShowsUpkeepOnFirstPage(t *testing.T) {
+	var a account
+	a.earn("Taxes", "Town", 50)
+	a.add("Marketplace", "Town", 15, false, tradeGroup)
+	a.add("Bank", "Town", 15, false, tradeGroup)
+	a.upkeep(buildingGroup, "Building · Temple", "Town", 2)
+	a.upkeep(buildingGroup, "Building · Library", "Town", 1)
+	a.upkeep(wagesGroup, "Army · Guard 0", "Town", 1)
+	a.pay("Fame discount", "3 fame", -3)
+	if rows := a.rows(false); len(rows) != 7 || rows[0].source != "Bank" {
+		t.Fatalf("small empires should see named sources: %v", rows)
+	}
+	for i := 1; i < 14; i++ {
+		a.upkeep(wagesGroup, fmt.Sprintf("Army · Guard %d", i), "Town", 1)
+	}
+	original := slices.Clone(a.entries)
+	summary := a.rows(false)
+	want := map[string]float64{"Taxes": 50, tradeGroup: 30, buildingGroup: -3, wagesGroup: -14, "Fame discount": 3}
+	if len(summary) != len(want) || len(summary) > ledgerCapacity {
+		t.Fatalf("expected all categories on one page: %v", summary)
+	}
+	for _, e := range summary {
+		if want[e.source] != e.change || e.source == wagesGroup && e.origin != "14 units" {
+			t.Fatalf("wrong category total or count: %v", e)
+		}
+		delete(want, e.source)
+	}
+	details := a.rows(true)
+	if len(details) != len(original) || !slices.Equal(a.entries, original) || !slices.Equal(a.rows(false), summary) {
+		t.Fatal("itemization lost entries or changed the original account")
+	}
+	if details[0].source != "Bank" || a.net() != 66 {
+		t.Fatalf("incorrect itemized report %v / %d", details, a.net())
+	}
+}
 
 func TestLedgerPagination(t *testing.T) {
 	if rateText(float32(math.Copysign(0, -1))) != "0" {
