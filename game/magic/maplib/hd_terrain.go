@@ -35,6 +35,10 @@ var getLandscape = sync.OnceValue(func() *landscapeArt {
 	return art
 })
 
+// OceanTexture is the shared, read-only HD wave painting for overland
+// and tactical water. Callers must not modify or dispose of it.
+func OceanTexture() *ebiten.Image { return getLandscape().ocean }
+
 func loadLandscape() (*landscapeArt, error) {
 	code, err := landscapeAssets.ReadFile("hdart/landscape.kage")
 	if err != nil {

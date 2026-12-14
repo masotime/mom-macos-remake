@@ -13,6 +13,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 )
 
@@ -115,11 +116,31 @@ func meadowQuad(camera ebiten.GeoM, board, tex image.Point, plane data.Plane) []
 	return []ebiten.Vertex{corner(0, 0, 0, .5), corner(board.X, 0, .5, 0), corner(board.X, board.Y, 1, .5), corner(0, board.Y, .5, 1)}
 }
 
-func (art *meadowArt) drawGround(screen *ebiten.Image, camera ebiten.GeoM, model *CombatModel) {
+//go:embed hd_sea.kage
+var seaSource []byte
+
+var seaShader = sync.OnceValue(func() *ebiten.Shader {
+	s, err := ebiten.NewShader(seaSource)
+	if err != nil {
+		panic(err)
+	}
+	return s
+})
+
+func (art *meadowArt) drawGround(screen *ebiten.Image, camera ebiten.GeoM, model *CombatModel, tick uint64) {
 	camera = scale.ScaleGeom(camera)
 	size := image.Pt(len(model.Tiles[0]), len(model.Tiles))
 	corners := meadowQuad(camera, size, art.field.Bounds().Size(), model.Plane)
-	screen.DrawTriangles(corners, []uint16{0, 1, 2, 2, 3, 0}, art.field, &ebiten.DrawTrianglesOptions{Filter: ebiten.FilterLinear})
+	indices := []uint16{0, 1, 2, 2, 3, 0}
+	if model.Landscape == CombatLandscapeWater {
+		opts := ebiten.DrawTrianglesShaderOptions{
+			Images:   [4]*ebiten.Image{art.field, maplib.OceanTexture()},
+			Uniforms: map[string]any{"Time": float32(tick%3600) * (2 * math.Pi / 3600)},
+		}
+		screen.DrawTrianglesShader(corners, indices, seaShader(), &opts)
+	} else {
+		screen.DrawTriangles(corners, indices, art.field, &ebiten.DrawTrianglesOptions{Filter: ebiten.FilterLinear})
+	}
 
 	if model.Zone.Site != nil {
 		drawSite(screen, camera, model)

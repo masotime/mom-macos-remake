@@ -11,6 +11,7 @@ import (
 )
 
 func TestMeadowAssets(t *testing.T) {
+	_ = seaShader()
 	sizes := map[string]image.Point{}
 	for name := range boards {
 		sizes[name+".jpg"] = image.Pt(3936, 2112)

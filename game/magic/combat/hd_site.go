@@ -33,36 +33,43 @@ func (k groundKey) texture() *ebiten.Image {
 		for i := range density {
 			x := (float64(i)+.5)/density - .5
 			d := math.Hypot(x, y)
-			rim := .5
+			rimX, rimY := .5, .5
 			for n, h := range headings {
 				along := float64(h.X)*x + float64(h.Y)*y
 				if (k.links>>n)&1 == 0 {
-					rim = min(rim, .5-along)
+					if h.X != 0 {
+						rimX = min(rimX, .5-along)
+					} else {
+						rimY = min(rimY, .5-along)
+					}
 				} else if along > 0 {
 					d = min(d, math.Abs(float64(h.Y)*x-float64(h.X)*y))
 				}
 			}
 			noise := (rng.Float64()-.5)*.04 + math.Sin(86*x+19*y)*.007 + math.Cos(30*x+33*y)*.014
 			if k.island {
-				// A soft shoreline, light breakers and stone ledge break
-				// up the straight edges at the boundary of the deck.
-				edge := rim + noise + .04*math.Sin(12*x+18*y) + .02*math.Sin(22*x-32*y)
-				grain := int(36*rng.Float64() + 7*math.Sin(9*x+4*y) + 10*math.Cos(10*x-13*y) + 9*math.Cos(23*y))
+				// Round exposed corners only. Integer frequencies keep the
+				// shore continuous across tile edges, even at close zoom.
+				rim := .5 - math.Hypot(.5-rimX, .5-rimY)
+				u, v := x*2*math.Pi, y*2*math.Pi
+				edge := rim + .045*math.Sin(u+2*v) + .028*math.Cos(3*u+v) + .016*math.Sin(6*u-7*v) + .018*(rng.Float64()-.5)
+				grain := int(45*rng.Float64() + 6*math.Sin(3*u+5*v+2*math.Cos(7*v)) + 4*math.Cos(13*u-5*v+4*math.Sin(6*u)))
 				var pixel color.NRGBA
 				switch {
-				case edge < .02:
+				case edge < .016:
 					continue
-				case edge < .042:
+				case edge < .056:
 					pixel = color.NRGBA{124, 217, 216, 151}
-				case edge < .068:
+				case edge < .082:
 					pixel = color.NRGBA{210, 249, 245, 219}
-				case edge < .16:
-					shade := uint8(40 + grain + int(380*(edge-.06)))
-					pixel = color.NRGBA{shade + 12, shade + 6, shade, 251}
 				case edge < .18:
+					shade := uint8(40 + grain + int(510*(edge-.08)))
+					pixel = color.NRGBA{shade + 12, shade + 6, shade, 251}
+				case edge < .22:
 					pixel = color.NRGBA{uint8(165 + grain), uint8(146 + grain), uint8(72 + grain), 255}
 				default:
-					pixel = color.NRGBA{uint8(76 + grain), uint8(113 + grain), uint8(28 + grain), 255}
+					sun := int(45 * math.Max(0, 1-4*(edge-.22)))
+					pixel = color.NRGBA{uint8(44 + grain + sun), uint8(103 + grain + sun/2), uint8(37 + grain), 255}
 				}
 				im.SetNRGBA(i, j, pixel)
 			} else {

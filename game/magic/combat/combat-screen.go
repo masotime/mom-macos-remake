@@ -3874,7 +3874,7 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
 
     meadow := combat.meadowArt()
     if meadow != nil {
-        meadow.drawGround(screen, useMatrix, combat.Model)
+        meadow.drawGround(screen, useMatrix, combat.Model, combat.Counter)
     }
     for _, point := range combat.TopDownOrder {
         x := point.X
