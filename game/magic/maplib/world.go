@@ -7,6 +7,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 )
 
@@ -29,7 +30,7 @@ func landRelief(size int) [classicWidth][classicHeight]int {
 	steps := [...]int{6, 11, 21}[size]
 	regions, land := 0, 0
 	for land <= goal {
-		home := image.Pt(7+rand.IntN(46), 7+rand.IntN(26))
+		home := image.Pt(7+dice.IntN(46), 7+dice.IntN(26))
 		if regions < 8 {
 			x, y := home.X/16, home.Y/11
 			if sections[x][y] {
@@ -39,9 +40,9 @@ func landRelief(size int) [classicWidth][classicHeight]int {
 			regions++
 		}
 		last, run := -1, 1
-		for _, offset := range starts[:3+rand.IntN(3)] {
+		for _, offset := range starts[:3+dice.IntN(3)] {
 			p := home.Add(offset)
-			for range steps + rand.IntN(10) {
+			for range steps + dice.IntN(10) {
 				if height[p.X][p.Y] == 0 {
 					land++
 				}
@@ -50,8 +51,8 @@ func landRelief(size int) [classicWidth][classicHeight]int {
 					return height
 				}
 				for {
-					d := rand.IntN(4)
-					if d == last && rand.IntN(2*run) != 0 {
+					d := dice.IntN(4)
+					if d == last && dice.IntN(2*run) != 0 {
 						continue
 					}
 					if d == last {
@@ -90,7 +91,7 @@ func newPlane(td *terrain.TerrainData, size int, plane data.Plane, cities CityPr
 				tile = terrain.TileForest1
 			case v == 1:
 				tile = terrain.TileGrasslands1
-				if rand.IntN(4) == 0 {
+				if dice.IntN(4) == 0 {
 					tile = terrain.TileForest1
 				}
 			}
@@ -100,8 +101,8 @@ func newPlane(td *terrain.TerrainData, size int, plane data.Plane, cities CityPr
 	for _, y := range []int{0, classicHeight - 1} {
 		for x := range classicWidth {
 			m.Map.Terrain[x][y] = terrain.TileTundra.Index(plane)
-			if rand.IntN(4) == 0 {
-				for dx := range min(1+rand.IntN(4), classicWidth-x) {
+			if dice.IntN(4) == 0 {
+				for dx := range min(1+dice.IntN(4), classicWidth-x) {
 					m.Map.Terrain[x+dx][clampRow(y)] = terrain.TileTundra.Index(plane)
 				}
 			}
@@ -111,7 +112,7 @@ func newPlane(td *terrain.TerrainData, size int, plane data.Plane, cities CityPr
 					row = y - step
 				}
 				typ := m.baseType(image.Pt(x, row))
-				if (typ == terrain.Grass || typ == terrain.Forest) && 3+rand.IntN(8) >= step {
+				if (typ == terrain.Grass || typ == terrain.Forest) && 3+dice.IntN(8) >= step {
 					m.Map.Terrain[x][row] = terrain.TileTundra.Index(plane)
 				}
 			}
@@ -119,10 +120,10 @@ func newPlane(td *terrain.TerrainData, size int, plane data.Plane, cities CityPr
 	}
 	for _, swamp := range []bool{false, true} {
 		for range 8 {
-			home := image.Pt(3+rand.IntN(54), 9+rand.IntN(24))
+			home := image.Pt(3+dice.IntN(54), 9+dice.IntN(24))
 			kind := terrain.TileAllDesert1
 			if swamp {
-				home = image.Pt(2+rand.IntN(56), 11+rand.IntN(20))
+				home = image.Pt(2+dice.IntN(56), 11+dice.IntN(20))
 				kind = terrain.TileSwamp1
 			}
 			if m.baseType(home) == terrain.Forest {
@@ -130,12 +131,12 @@ func newPlane(td *terrain.TerrainData, size int, plane data.Plane, cities CityPr
 			}
 			for _, offset := range starts {
 				p := home.Add(offset)
-				length := 5 + rand.IntN(6)
+				length := 5 + dice.IntN(6)
 				if swamp {
-					length = 3 + rand.IntN(3)
+					length = 3 + dice.IntN(3)
 				}
 				for range length {
-					p = p.Add(compass[rand.IntN(4)]).Mod(image.Rect(0, 0, classicWidth, classicHeight))
+					p = p.Add(compass[dice.IntN(4)]).Mod(image.Rect(0, 0, classicWidth, classicHeight))
 					tile := m.baseType(p)
 					if tile == terrain.Forest || (!swamp && tile != terrain.Ocean) {
 						m.Map.Terrain[p.X][p.Y] = kind.Index(plane)
@@ -175,7 +176,7 @@ type nodeSite struct {
 }
 
 func rollNodeRealm() MagicNode {
-	blue, red, green := rand.IntN(25), rand.IntN(15), rand.IntN(15)
+	blue, red, green := dice.IntN(25), dice.IntN(15), dice.IntN(15)
 	if red > blue && red > green {
 		return MagicNodeChaos
 	}
@@ -186,17 +187,17 @@ func rollNodeRealm() MagicNode {
 }
 
 func nodeZone(p image.Point, plane data.Plane) []image.Point {
-	power := 5 + rand.IntN(6)
+	power := 5 + dice.IntN(6)
 	if plane == data.PlaneMyrror {
-		power = 10 + rand.IntN(11)
+		power = 10 + dice.IntN(11)
 	}
 	out := []image.Point{{}}
 	for len(out) < power {
 		// Axes are sampled independently. Cardinals occur more often than diagonals.
-		delta := image.Pt(compass[rand.IntN(4)].X, compass[rand.IntN(4)].Y)
+		delta := image.Pt(compass[dice.IntN(4)].X, compass[dice.IntN(4)].Y)
 		if len(out) >= 9 {
-			delta.X *= 1 + rand.IntN(2)
-			delta.Y *= 1 + rand.IntN(2)
+			delta.X *= 1 + dice.IntN(2)
+			delta.Y *= 1 + dice.IntN(2)
 		}
 		if !slices.Contains(out, delta) && p.Add(delta).In(image.Rect(1, 1, classicWidth-1, classicHeight-1)) {
 			out = append(out, delta)
@@ -216,20 +217,20 @@ func nodePositions(m, arcanus *Map, occupied map[image.Point]bool) []nodeSite {
 	counts := make(map[MagicNode]int)
 	for i := range count {
 		for attempt := 0; ; attempt++ {
-			p := image.Pt(12*(i%5)+rand.IntN(24), 10*(i/5)+rand.IntN(20))
+			p := image.Pt(12*(i%5)+dice.IntN(24), 10*(i/5)+dice.IntN(20))
 			if m.Plane == data.PlaneMyrror {
-				p = image.Pt(12*((i-4)%5)+rand.IntN(24), 20*((i-4)/5)+rand.IntN(40))
+				p = image.Pt(12*((i-4)%5)+dice.IntN(24), 20*((i-4)/5)+dice.IntN(40))
 			}
 			p = p.Mod(image.Rect(0, 0, classicWidth, classicHeight))
 			if attempt > 2000 {
-				p = image.Pt(3+rand.IntN(54), 3+rand.IntN(34))
+				p = image.Pt(3+dice.IntN(54), 3+dice.IntN(34))
 			}
 			// Shipped 1.31 checks Arcanus even for Myrran candidates and tests
 			// aura overlap across both planes.
 			if !p.In(image.Rect(3, 2, 57, 37)) || !m.separated(p, points, 3) || occupied[p] {
 				continue
 			}
-			if arcanus.baseType(p) == terrain.Ocean && rand.IntN(waterChance) != 0 {
+			if arcanus.baseType(p) == terrain.Ocean && dice.IntN(waterChance) != 0 {
 				continue
 			}
 			zone := nodeZone(p, m.Plane)
@@ -274,7 +275,7 @@ func (m *Map) placeNodes(arcanus *Map, occupied map[image.Point]bool, magic data
 	}
 }
 
-func randomSite() image.Point { return image.Pt(3+rand.IntN(54), 3+rand.IntN(34)) }
+func randomSite() image.Point { return image.Pt(3+dice.IntN(54), 3+dice.IntN(34)) }
 
 // GenerateWorlds produces the two linked campaign planes. The standalone map
 // editor still supports its arbitrary-size cellular maps.
@@ -288,7 +289,7 @@ func GenerateWorlds(td *terrain.TerrainData, size int, magic data.MagicSetting, 
 	var towers []image.Point
 	for tries := 1; len(towers) < 6; tries++ {
 		p := randomSite()
-		if a.baseType(p) == terrain.Ocean && b.baseType(p) == terrain.Ocean && rand.IntN(40) != 0 {
+		if a.baseType(p) == terrain.Ocean && b.baseType(p) == terrain.Ocean && dice.IntN(40) != 0 {
 			continue
 		}
 		if !a.separated(p, points, 4) || !a.separated(p, towers, max(1, 10-max(0, tries-451)/50)) {
@@ -309,7 +310,7 @@ func GenerateWorlds(td *terrain.TerrainData, size int, magic data.MagicSetting, 
 	for i := range 57 {
 		for {
 			m := a
-			if rand.IntN(2) == 1 {
+			if dice.IntN(2) == 1 {
 				m = b
 			}
 			p := randomSite()
@@ -328,13 +329,13 @@ func GenerateWorlds(td *terrain.TerrainData, size int, magic data.MagicSetting, 
 
 func (m *Map) extendIslands() {
 	for _, p := range m.GetEncounterLocations() {
-		if rand.IntN(3) == 0 || slices.ContainsFunc(compass[:], func(d image.Point) bool { return m.baseType(p.Add(d)) != terrain.Ocean }) {
+		if dice.IntN(3) == 0 || slices.ContainsFunc(compass[:], func(d image.Point) bool { return m.baseType(p.Add(d)) != terrain.Ocean }) {
 			continue
 		}
 		// DOS uses a shifted neighbor index. Only east, south and occasionally
 		// southwest can grow from an isolated tower or node.
-		for range 2 + rand.IntN(8) {
-			d := image.Pt(rand.IntN(3)-1, rand.IntN(3)-1)
+		for range 2 + dice.IntN(8) {
+			d := image.Pt(dice.IntN(3)-1, dice.IntN(3)-1)
 			q := p.Add(d)
 			if m.baseType(q) != terrain.Ocean {
 				continue

@@ -2,11 +2,11 @@ package game
 
 import (
 	"image"
-	"math/rand/v2"
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
@@ -64,7 +64,7 @@ func (g *Game) castTerrain(p *player.Player, s spellbook.Spell, blocked func(*ci
 		g.RefreshUI()
 	}
 	if p.IsAI() {
-		if pos, ok := ai.TileTarget(p, g.Model, s, rand.IntN); ok {
+		if pos, ok := ai.TileTarget(p, g.Model, s, dice.IntN); ok {
 			cast(nil, pos)
 		}
 		return
@@ -124,7 +124,7 @@ func (g *Game) applyTerrainMagic(p *player.Player, s spellbook.Spell, pos data.P
 		if s.Name == "Raise Volcano" {
 			m.SetVolcano(x, y, p)
 			if c, _ := g.Model.FindCity(x, y, plane); c != nil {
-				c.DamageBuildings(15, rand.IntN)
+				c.DamageBuildings(15, dice.IntN)
 			}
 		} else {
 			m.SetCorruption(x, y)

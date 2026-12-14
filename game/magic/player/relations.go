@@ -2,8 +2,8 @@ package player
 
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
-	"math/rand/v2"
 )
 
 // 1.31 uses the sum for Life and the larger count for Death and Chaos.
@@ -69,10 +69,10 @@ func (r *Relationship) recoverInterest() {
 			value += 10
 		}
 		if value < 0 {
-			value += 1 + rand.N(5)
+			value += 1 + dice.IntN(5)
 		}
 		if value < 50 {
-			value += 1 + rand.N(5)
+			value += 1 + dice.IntN(5)
 		}
 		return value
 	}
@@ -107,15 +107,15 @@ func (p *Player) UpdateRelationsWith(other *Player, turn uint64, difficulty int)
 	a, b := p.reaction(other), other.reaction(p)
 	a.PeaceCounter = max(0, a.PeaceCounter-1)
 	b.PeaceCounter = max(0, b.PeaceCounter-1)
-	if rand.N(2) == 0 {
+	if dice.IntN(2) == 0 {
 		switch a.Treaty {
 		case data.TreatyPact:
-			other.react(p, 1+rand.N(3), turn, difficulty, false)
+			other.react(p, 1+dice.IntN(3), turn, difficulty, false)
 		case data.TreatyAlliance:
-			other.react(p, 1+rand.N(6), turn, difficulty, false)
+			other.react(p, 1+dice.IntN(6), turn, difficulty, false)
 		}
 	}
-	v := b.drift(turn, 1+rand.N(105), 1+rand.N(2))
+	v := b.drift(turn, 1+dice.IntN(105), 1+dice.IntN(2))
 	a.VisibleRelation, b.VisibleRelation = v, v
 	a.PendingAction, b.PendingAction = false, false
 }

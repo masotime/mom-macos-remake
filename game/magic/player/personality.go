@@ -1,9 +1,8 @@
 package player
 
 import (
-	"math/rand/v2"
-
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 )
 
@@ -127,7 +126,7 @@ func chooseTrait(weights []int) int {
 	for _, w := range weights {
 		total += w
 	}
-	n := rand.N(total)
+	n := dice.IntN(total)
 	for i, w := range weights {
 		if n < w {
 			return i

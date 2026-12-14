@@ -1,9 +1,8 @@
 package game
 
 import (
-	"math/rand/v2"
-
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
@@ -40,11 +39,11 @@ func (g *Game) orderRivalSpell(p *player.Player, s spellbook.Spell) {
 
 func (g *Game) planRivalMagic(p *player.Player, hadOrder bool) {
 	if p.CastingSpell.Invalid() {
-		g.orderRivalSpell(p, ai.ChooseOrder(p, g.Model, rand.IntN))
+		g.orderRivalSpell(p, ai.ChooseOrder(p, g.Model, dice.IntN))
 		// The original completion branch selects once and falls through to
 		// the normal idle branch if the first choice didn't result in an order.
 		if hadOrder && p.CastingSpell.Invalid() {
-			g.orderRivalSpell(p, ai.ChooseOrder(p, g.Model, rand.IntN))
+			g.orderRivalSpell(p, ai.ChooseOrder(p, g.Model, dice.IntN))
 		}
 		if p.CastingSpell.IsSpellOfMastery() {
 			g.Events <- &GameEventInvokeRoutine{Routine: func(yield coroutine.YieldFunc) { g.beginMastery(yield, p) }}

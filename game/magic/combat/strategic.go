@@ -1,11 +1,11 @@
 package combat
 
 import (
-	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -225,7 +225,7 @@ func (s *strategicSide) losses(m *CombatModel, won bool, roll func(int) int) {
 // ResolveStrategic uses the deployed armies and existing battlefield bonuses.
 // FinishCombat handles regeneration and removal just as in a tactical battle.
 func (m *CombatModel) ResolveStrategic() CombatState {
-	return m.resolveStrategic(rand.IntN)
+	return m.resolveStrategic(dice.IntN)
 }
 
 func (m *CombatModel) resolveStrategic(roll func(int) int) CombatState {

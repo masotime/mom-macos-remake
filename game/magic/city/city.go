@@ -5,13 +5,13 @@ import (
     "bytes"
     "fmt"
     "math"
-    "math/rand/v2"
     "image"
 
     "github.com/kazzmir/master-of-magic/lib/set"
     "github.com/kazzmir/master-of-magic/lib/fraction"
     "github.com/kazzmir/master-of-magic/lib/lbx"
     "github.com/kazzmir/master-of-magic/game/magic/data"
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
     "github.com/kazzmir/master-of-magic/game/magic/units"
     "github.com/kazzmir/master-of-magic/game/magic/maplib"
     "github.com/kazzmir/master-of-magic/game/magic/terrain"
@@ -1335,7 +1335,7 @@ func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
         city.advancePopulation()
 
         if city.HasEnchantment(data.CityEnchantmentPestilence) {
-            if city.Citizens() >= 11 || city.Citizens() > (rand.IntN(10) + 1) {
+            if city.Citizens() >= 11 || city.Citizens() > (dice.IntN(10) + 1) {
                 city.Population -= 1000
             }
         }
@@ -1383,7 +1383,7 @@ func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
     }
 
     if city.HasEnchantment(data.CityEnchantmentGaiasBlessing) {
-        city.restoreLand(mapObject, rand.IntN)
+        city.restoreLand(mapObject, dice.IntN)
     }
 
     if city.HasEnchantment(data.CityEnchantmentConsecration) {

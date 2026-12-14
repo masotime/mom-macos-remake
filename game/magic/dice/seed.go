@@ -19,5 +19,5 @@ func (s *Seed) IntN(n int) int {
 		x = 12478
 	}
 	*s = Seed(x)
-	return int(r) % n
+	return face(int(r), n)
 }

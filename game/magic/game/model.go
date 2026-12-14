@@ -5,7 +5,6 @@ import (
     "image"
     "slices"
     "math"
-    "math/rand/v2"
     _ "log"
 
     "github.com/kazzmir/master-of-magic/game/magic/data"
@@ -619,7 +618,7 @@ func (model *GameModel) doCallTheVoid(city *citylib.City, player *playerlib.Play
 
     killedCitizens := 0
     for range city.Citizens() - 1 {
-        if rand.N(2) == 0 {
+        if dice.IntN(2) == 0 {
             killedCitizens += 1
         }
     }
@@ -642,7 +641,7 @@ func (model *GameModel) doCallTheVoid(city *citylib.City, player *playerlib.Play
                 continue
             }
 
-            if mapUse.GetTile(cx, cy).Tile.IsLand() && rand.N(2) == 0 {
+            if mapUse.GetTile(cx, cy).Tile.IsLand() && dice.IntN(2) == 0 {
                 mapUse.SetCorruption(cx, cy)
             }
         }

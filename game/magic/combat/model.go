@@ -13,6 +13,7 @@ import (
     "github.com/kazzmir/master-of-magic/lib/set"
     "github.com/kazzmir/master-of-magic/lib/log"
     "github.com/kazzmir/master-of-magic/lib/optional"
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
     "github.com/kazzmir/master-of-magic/game/magic/pathfinding"
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/maplib"
@@ -1380,7 +1381,7 @@ func (unit *ArmyUnit) CauseFear() int {
     resistance := GetResistanceFor(unit, data.DeathMagic)
 
     for range unit.Figures() {
-        if rand.N(10) + 1 > resistance {
+        if dice.IntN(10) + 1 > resistance {
             fear += 1
         }
     }
@@ -2599,7 +2600,7 @@ func (model *CombatModel) doGazeAttack(attacker *ArmyUnit, defender *ArmyUnit) (
             stoneDamage := 0
 
             for range defender.Figures() {
-                if rand.N(10) + 1 > GetResistanceFor(defender, data.NatureMagic) - resistance {
+                if dice.IntN(10) + 1 > GetResistanceFor(defender, data.NatureMagic) - resistance {
                     stoneDamage += defender.GetHitPoints()
                 }
             }
@@ -2620,7 +2621,7 @@ func (model *CombatModel) doGazeAttack(attacker *ArmyUnit, defender *ArmyUnit) (
             deathDamage := 0
 
             for range defender.Figures() {
-                if rand.N(10) + 1 > GetResistanceFor(defender, data.DeathMagic) - resistance {
+                if dice.IntN(10) + 1 > GetResistanceFor(defender, data.DeathMagic) - resistance {
                     deathDamage += defender.GetHitPoints()
                 }
             }
@@ -3358,7 +3359,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
         return
     }
 
-    result := model.counterSpell(spell, army, unitCaster, rand.N[int])
+    result := model.counterSpell(spell, army, unitCaster, dice.IntN)
     if unitCaster == nil {
         done := castedCallback
         castedCallback = func(success bool) {
@@ -3514,7 +3515,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
                     if target := model.GetUnit(x, y); target != nil {
                         standardUnitTarget(target)
                     } else {
-                        d := battleDispel{model.AllSpells, combatDispelStrength(spell, army, unitCaster), rand.IntN}
+                        d := battleDispel{model.AllSpells, combatDispelStrength(spell, army, unitCaster), dice.IntN}
                         model.dispelVortices(d, func(v *MagicVortex) bool { return v.X == x && v.Y == y })
                         castedCallback(true)
                     }
@@ -3779,7 +3780,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
         case "Call Chaos":
             otherArmy := model.GetOppositeArmyForPlayer(army.Player)
             for _, unit := range otherArmy.units {
-                switch rand.N(8) {
+                switch dice.IntN(8) {
                     // nothing
                     case 0:
 
@@ -5440,7 +5441,7 @@ func (model *CombatModel) CreateBanishProjectileEffect(reduceResistance int, dam
         damage := 0
 
         for range unit.Figures() {
-            if rand.N(10) + 1 > resistance {
+            if dice.IntN(10) + 1 > resistance {
                 damage += unit.GetFullHitPoints()
             }
         }
@@ -5493,7 +5494,7 @@ func (model *CombatModel) CreateDispelEvilProjectileEffect(damageIndicator AddDa
         defenderResistance := GetResistanceFor(unit, data.LifeMagic) - modifier - reduceResistance
         damage := 0
         for range unit.Figures() {
-            if rand.N(10)+1 > defenderResistance {
+            if dice.IntN(10)+1 > defenderResistance {
                 damage += unit.GetFullHitPoints()
             }
         }
@@ -5526,7 +5527,7 @@ func (model *CombatModel) CreateWarpLightningProjectileEffect(damageIndicator Ad
 
 func (model *CombatModel) CreateLifeDrainProjectileEffect(reduceResistance int, player ArmyPlayer, unitCaster *ArmyUnit, damageIndicator AddDamageIndicators) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        model.lifeDrain(unit, player, unitCaster, reduceResistance, rand.N(10)+1, damageIndicator)
+        model.lifeDrain(unit, player, unitCaster, reduceResistance, dice.IntN(10)+1, damageIndicator)
     })
 }
 
@@ -5732,7 +5733,7 @@ func (model *CombatModel) CreateWraithFormProjectileEffect() func(*ArmyUnit) {
 func (model *CombatModel) CreateChaosChannelsProjectileEffect() func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
         if channelableInBattle(unit) {
-            choice := units.ChaosMutation(unit.Unit, rand.IntN)
+            choice := units.ChaosMutation(unit.Unit, dice.IntN)
             if !unit.Unit.HasEnchantment(choice) {
                 unit.Unit.AddEnchantment(choice)
                 model.RemoteEnchantment(unit, choice)
@@ -5750,7 +5751,7 @@ func (model *CombatModel) CreateBlessProjectileEffect() func(*ArmyUnit) {
 
 func (model *CombatModel) CreateWeaknessProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if rand.N(10)+1 > GetResistanceFor(unit, data.DeathMagic)-2 - reduceResistance {
+        if dice.IntN(10)+1 > GetResistanceFor(unit, data.DeathMagic)-2 - reduceResistance {
             model.ApplyCurse(unit, data.UnitCurseWeakness)
             model.RemoteCurse(unit, data.UnitCurseWeakness)
         }
@@ -5759,7 +5760,7 @@ func (model *CombatModel) CreateWeaknessProjectileEffect(reduceResistance int) f
 
 func (model *CombatModel) CreateBlackSleepProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if rand.N(10)+1 > GetResistanceFor(unit, data.DeathMagic)-2 - reduceResistance {
+        if dice.IntN(10)+1 > GetResistanceFor(unit, data.DeathMagic)-2 - reduceResistance {
             model.ApplyCurse(unit, data.UnitCurseBlackSleep)
             model.RemoteCurse(unit, data.UnitCurseBlackSleep)
         }
@@ -5768,7 +5769,7 @@ func (model *CombatModel) CreateBlackSleepProjectileEffect(reduceResistance int)
 
 func (model *CombatModel) CreateVertigoProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if rand.N(10)+1 > GetResistanceFor(unit, data.SorceryMagic) - reduceResistance {
+        if dice.IntN(10)+1 > GetResistanceFor(unit, data.SorceryMagic) - reduceResistance {
             model.ApplyCurse(unit, data.UnitCurseVertigo)
             model.RemoteCurse(unit, data.UnitCurseVertigo)
         }
@@ -5777,7 +5778,7 @@ func (model *CombatModel) CreateVertigoProjectileEffect(reduceResistance int) fu
 
 func (model *CombatModel) CreateShatterProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if rand.N(10)+1 > GetResistanceFor(unit, data.ChaosMagic) - reduceResistance {
+        if dice.IntN(10)+1 > GetResistanceFor(unit, data.ChaosMagic) - reduceResistance {
             model.ApplyCurse(unit, data.UnitCurseShatter)
             model.RemoteCurse(unit, data.UnitCurseShatter)
         }
@@ -5786,7 +5787,7 @@ func (model *CombatModel) CreateShatterProjectileEffect(reduceResistance int) fu
 
 func (model *CombatModel) CreateWarpCreatureProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if rand.N(10)+1 > GetResistanceFor(unit, data.ChaosMagic)-1 - reduceResistance {
+        if dice.IntN(10)+1 > GetResistanceFor(unit, data.ChaosMagic)-1 - reduceResistance {
             choices := set.NewSet(data.UnitCurseWarpCreatureMelee, data.UnitCurseWarpCreatureDefense, data.UnitCurseWarpCreatureResistance)
             choices.RemoveMany(unit.GetCurses()...)
 
@@ -5802,7 +5803,7 @@ func (model *CombatModel) CreateWarpCreatureProjectileEffect(reduceResistance in
 
 func (model *CombatModel) CreateConfusionProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if rand.N(10)+1 > GetResistanceFor(unit, data.SorceryMagic)-4 - reduceResistance {
+        if dice.IntN(10)+1 > GetResistanceFor(unit, data.SorceryMagic)-4 - reduceResistance {
             model.ApplyCurse(unit, data.UnitCurseConfusion)
             model.RemoteCurse(unit, data.UnitCurseConfusion)
         }
@@ -5811,7 +5812,7 @@ func (model *CombatModel) CreateConfusionProjectileEffect(reduceResistance int) 
 
 func (model *CombatModel) CreatePossessionProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if rand.N(10)+1 > GetResistanceFor(unit, data.DeathMagic)-1 - reduceResistance {
+        if dice.IntN(10)+1 > GetResistanceFor(unit, data.DeathMagic)-1 - reduceResistance {
             model.ApplyPossession(unit)
         }
     })
@@ -5819,7 +5820,7 @@ func (model *CombatModel) CreatePossessionProjectileEffect(reduceResistance int)
 
 func (model *CombatModel) CreateCreatureBindingProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if rand.N(10)+1 > GetResistanceFor(unit, data.SorceryMagic)-2 - reduceResistance {
+        if dice.IntN(10)+1 > GetResistanceFor(unit, data.SorceryMagic)-2 - reduceResistance {
             model.ApplyCreatureBinding(unit)
         }
     })
@@ -5829,7 +5830,7 @@ func (model *CombatModel) CreatePetrifyProjectileEffect(damageIndicator AddDamag
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
         damage := 0
         for range unit.Figures() {
-            if rand.N(10)+1 > GetResistanceFor(unit, data.NatureMagic) - reduceResistance {
+            if dice.IntN(10)+1 > GetResistanceFor(unit, data.NatureMagic) - reduceResistance {
                 damage += unit.GetFullHitPoints()
             }
         }
@@ -5860,7 +5861,7 @@ func (model *CombatModel) CreateHolyWordProjectileEffect(damageIndicator AddDama
 
         damage := 0
         for range unit.Figures() {
-            if rand.N(10)+1 > resistance {
+            if dice.IntN(10)+1 > resistance {
                 damage += unit.GetFullHitPoints()
             }
         }
@@ -5888,7 +5889,7 @@ func (model *CombatModel) CreateDeathSpellProjectileEffect(damageIndicator AddDa
         damage := 0
 
         for range unit.Figures() {
-            if rand.N(10)+1 > resistance {
+            if dice.IntN(10)+1 > resistance {
                 damage += unit.GetFullHitPoints()
             }
         }
@@ -5909,7 +5910,7 @@ func (model *CombatModel) CreateWordOfDeathProjectileEffect(damageIndicator AddD
         damage := 0
 
         for range unit.Figures() {
-            if rand.N(10)+1 > resistance {
+            if dice.IntN(10)+1 > resistance {
                 damage += unit.GetFullHitPoints()
             }
         }
@@ -6011,7 +6012,7 @@ func (target *WallTarget) GetY() int {
 }
 
 func chance(percent int) bool {
-    return rand.N(100) < percent
+    return dice.IntN(100) < percent
 }
 
 // returns true if the unit dies while moving (through a wall of fire)

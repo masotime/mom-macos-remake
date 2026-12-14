@@ -8,6 +8,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
@@ -185,22 +186,22 @@ func initializeNeutralPlayer(g *game.Game, arcanus, myrror game.CityValidArea) *
 		}
 		placed := 0
 		for tries := 0; tries < 1000 && placed < 15; tries++ {
-			p := image.Pt(4+rand.IntN(m.Width()-6), 4+rand.IntN(m.Height()-6))
+			p := image.Pt(4+dice.IntN(m.Width()-6), 4+dice.IntN(m.Height()-6))
 			if !area[p] || !openNeutralSite(m, p, towns, sites) {
 				continue
 			}
 			race := native[p]
-			if rand.IntN(4) == 0 || race == data.RaceNone {
+			if dice.IntN(4) == 0 || race == data.RaceNone {
 				race = neutralRace(m.Plane, m.GetTile(p.X, p.Y).Tile.TerrainType() == terrain.Forest)
 			}
 			town := city.MakeCity(g.SuggestCityName(race), p.X, p.Y, race, g.Model.BuildingInfo, m, g.Model, owner)
 			town.Plane = m.Plane
-			pop := 2 + rand.IntN(4)
+			pop := 2 + dice.IntN(4)
 			if difficulty >= data.DifficultyAverage {
 				pop++
 			}
-			if difficulty > data.DifficultyAverage && rand.IntN(5) == 0 {
-				pop = 2 + rand.IntN(10)
+			if difficulty > data.DifficultyAverage && dice.IntN(5) == 0 {
+				pop = 2 + dice.IntN(10)
 			}
 			town.Population = 1000 * pop
 			town.ProducingBuilding = building.BuildingNone // neutral governor assigns the opening project

@@ -1,6 +1,11 @@
 package spellbook
 
-import "github.com/kazzmir/master-of-magic/game/magic/data"
+import (
+	"cmp"
+	"slices"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+)
 
 // ResearchLimits gives the initial library, including chosen spells.
 // Classic 1.31 MAGIC.EXE grants all four rarities at ten starting books.
@@ -77,7 +82,7 @@ func (pool *Spells) chooseResearchSpells(realm, used Spells, counts [4]int) {
 }
 
 // ResearchChoices returns every spell in the lowest unopened rarity in
-// each realm. Pick uniformly among spells, then rebuild after each draw.
+// each realm. Draw in spell-number order, rebuilding after each draw.
 // Mastery is a fallback once no ordinary spell remains outside the offers.
 func (pool Spells) ResearchChoices() []Spell {
 	first := make(map[data.MagicType]SpellRarity)
@@ -95,5 +100,6 @@ func (pool Spells) ResearchChoices() []Spell {
 			choices = append(choices, sp)
 		}
 	}
+	slices.SortStableFunc(choices, func(a, b Spell) int { return cmp.Compare(a.Index, b.Index) })
 	return choices
 }

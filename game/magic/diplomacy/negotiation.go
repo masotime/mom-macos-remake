@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -132,14 +133,14 @@ func (n negotiation) consider(kind proposal, target *player.Player) response {
 	var score int
 	if kind == attackRival && n.opinion.Treaty == data.TreatyAlliance && n.you.PlayerRelations[target].Treaty == data.TreatyWar {
 		// Asking an ally to join an existing war skips the ordinary test.
-		if rand.N(2) == 0 {
+		if dice.IntN(2) == 0 {
 			return response{accepted: true}
 		}
 		score = -1
 	} else {
-		score = n.proposalScore(difficulty, 1+rand.N(100))
+		score = n.proposalScore(difficulty, 1+dice.IntN(100))
 		n.adjustInterests(10)
-		n.opinion.TreatyInterest -= 21 + rand.N(30)
+		n.opinion.TreatyInterest -= 21 + dice.IntN(30)
 	}
 	if score >= 0 {
 		return response{accepted: true}
@@ -147,7 +148,7 @@ func (n negotiation) consider(kind proposal, target *player.Player) response {
 	if score < -75 {
 		return response{}
 	}
-	price := (2 + rand.N(8) + rand.N(8)) * n.turn / 25 * 25
+	price := (2 + dice.IntN(8) + dice.IntN(8)) * n.turn / 25 * 25
 	if price > n.you.Gold {
 		price = 0
 	}
@@ -232,10 +233,10 @@ func (n negotiation) giveSpell(s spellbook.Spell) bool {
 	if n.opinion.VisibleRelation < 0 {
 		factor = 20
 	}
-	amount := factor * (2 + rand.N(8) + rand.N(8)) / 10
+	amount := factor * (2 + dice.IntN(8) + dice.IntN(8)) / 10
 	n.directChange(amount)
 	n.opinion.PeaceInterest = min(200, n.opinion.PeaceInterest+amount)
-	n.opinion.HiddenRelation = min(30, n.opinion.HiddenRelation+3+rand.N(8))
+	n.opinion.HiddenRelation = min(30, n.opinion.HiddenRelation+3+dice.IntN(8))
 	return true
 }
 
@@ -290,7 +291,7 @@ func (n negotiation) exchanges() []exchange {
 	}
 	if len(choices) > 0 {
 		n.adjustInterests(10)
-		n.opinion.TradeInterest -= 21 + rand.N(50)
+		n.opinion.TradeInterest -= 21 + dice.IntN(50)
 	} else {
 		n.adjustInterests(30)
 	}
@@ -312,8 +313,8 @@ func (n negotiation) exchange(choice exchange, give spellbook.Spell) bool {
 
 func (n negotiation) threaten() string {
 	r := n.opinion
-	score := r.HiddenRelation + n.rival.Personality.Modifier() + n.militaryModifier(true) + 2 + rand.N(100) + rand.N(100)
-	n.directChange(-1 - rand.N(15))
+	score := r.HiddenRelation + n.rival.Personality.Modifier() + n.militaryModifier(true) + 2 + dice.IntN(100) + dice.IntN(100)
+	n.directChange(-1 - dice.IntN(15))
 	r.TreatyInterest = -120
 	r.Threats++
 	n.adjustInterests(100)
@@ -323,17 +324,17 @@ func (n negotiation) threaten() string {
 		return "You have gone too far. We are at war."
 	case score >= 200:
 		if spells := offers(n.rival, n.you, 0, 1); len(spells) > 0 {
-			r.PeaceCounter = 6 + rand.N(15)
+			r.PeaceCounter = 6 + dice.IntN(15)
 			n.you.LearnSpell(spells[0])
 			return fmt.Sprintf("I will teach you %s in exchange for peace.", spells[0].DisplayName())
 		}
 	case score >= 90:
-		amount := (3 + rand.N(8)) * n.turn / 25 * 25
+		amount := (3 + dice.IntN(8)) * n.turn / 25 * 25
 		if amount > n.rival.Gold {
 			amount = n.rival.Gold / 4
 		}
 		if amount > 0 {
-			r.PeaceCounter = 6 + rand.N(15)
+			r.PeaceCounter = 6 + dice.IntN(15)
 			n.you.AddGold(amount)
 			return fmt.Sprintf("Take %d gold and leave my people in peace.", amount)
 		}

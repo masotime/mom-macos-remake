@@ -2,9 +2,9 @@ package diplomacy
 
 import (
 	"fmt"
-	"math/rand/v2"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
@@ -54,7 +54,7 @@ func computerTreaty(current data.TreatyType, score int) data.TreatyType {
 
 func betweenComputers(a, b *player.Player, difficulty int) {
 	r := a.PlayerRelations[b]
-	score := r.HiddenRelation + r.VisibleRelation + b.Personality.Modifier() + 1 + rand.N(100) + (4+rand.N(5))*difficulty
+	score := r.HiddenRelation + r.VisibleRelation + b.Personality.Modifier() + 1 + dice.IntN(100) + (4+dice.IntN(5))*difficulty
 	switch r.Treaty {
 	case data.TreatyPact:
 		score += 10
@@ -67,8 +67,8 @@ func betweenComputers(a, b *player.Player, difficulty int) {
 	}
 	// The 1.31 bilateral spell trade gives each participant a spell they
 	// already know. Avoid changing either player's research pool here.
-	if rand.N(20) == 0 {
-		b.AdjustDiplomaticRelation(a, 6+rand.N(5))
+	if dice.IntN(20) == 0 {
+		b.AdjustDiplomaticRelation(a, 6+dice.IntN(5))
 	}
 	if r.Treaty == data.TreatyWar && r.PeaceInterest > 100 {
 		a.SignTreaty(b, data.TreatyNone)
@@ -101,8 +101,8 @@ func moveTowardsWar(target, rival *player.Player, difficulty int) {
 		return
 	}
 	expansion := rival.Objective == player.Expansionist
-	if (r.Treaty == data.TreatyAlliance && (rand.N(4) == 0 || expansion && rand.N(2) == 0)) ||
-		(r.Treaty == data.TreatyPact && (rand.N(2) == 0 || expansion)) {
+	if (r.Treaty == data.TreatyAlliance && (dice.IntN(4) == 0 || expansion && dice.IntN(2) == 0)) ||
+		(r.Treaty == data.TreatyPact && (dice.IntN(2) == 0 || expansion)) {
 		rival.BreakTreaty(target)
 		r.VisibleRelation = min(30, r.VisibleRelation)
 		rival.PlayerRelations[target].VisibleRelation = r.VisibleRelation
@@ -115,12 +115,12 @@ func needForWar(world DiplomaticWorld, human, target, rival *player.Player) {
 		return
 	}
 	level := int(world.GetDifficulty())
-	if rival.Personality == player.Chaotic && rand.N(300) < level {
+	if rival.Personality == player.Chaotic && dice.IntN(300) < level {
 		rival.DeclareWar(target)
 		return
 	}
 	for i := range 2 {
-		if rand.N(20) != 0 {
+		if dice.IntN(20) != 0 {
 			continue
 		}
 		if i == 0 && (rival.Personality == player.Lawful || (rival.Objective != player.Militarist && rival.Objective != player.Expansionist)) {
@@ -136,12 +136,12 @@ func needForWar(world DiplomaticWorld, human, target, rival *player.Player) {
 		if relation.Treaty != data.TreatyWar || ally == rival || r.Treaty == data.TreatyAlliance {
 			continue
 		}
-		if partner := rival.PlayerRelations[ally]; partner != nil && partner.Treaty == data.TreatyAlliance && rand.N(10) == 0 {
+		if partner := rival.PlayerRelations[ally]; partner != nil && partner.Treaty == data.TreatyAlliance && dice.IntN(10) == 0 {
 			moveTowardsWar(target, rival, level)
 			return
 		}
 	}
-	if level >= 2 && warCount(human) < level && r.VisibleRelation < -30 && rand.N(15) < -r.VisibleRelation/10 {
+	if level >= 2 && warCount(human) < level && r.VisibleRelation < -30 && dice.IntN(15) < -r.VisibleRelation/10 {
 		moveTowardsWar(target, rival, level)
 	}
 }
@@ -187,7 +187,7 @@ func borderIncident(rival, visitor *player.Player, violation bool) string {
 		r.WarningCounter++
 		switch r.WarningCounter {
 		case 1:
-			rival.AdjustDiplomaticRelation(visitor, -1-rand.N(5))
+			rival.AdjustDiplomaticRelation(visitor, -1-dice.IntN(5))
 			return "Withdraw your soldiers at least three squares from my cities, or our treaty will end."
 		case 2:
 			return ""
@@ -199,9 +199,9 @@ func borderIncident(rival, visitor *player.Player, violation bool) string {
 		}
 	}
 	r.WarningCounter = 0
-	if rand.N(100) < 5 {
-		rival.AdjustDiplomaticRelation(visitor, -1-rand.N(5))
-		if rand.N(5) == 0 {
+	if dice.IntN(100) < 5 {
+		rival.AdjustDiplomaticRelation(visitor, -1-dice.IntN(5))
+		if dice.IntN(5) == 0 {
 			return "Keep your soldiers away from my cities."
 		}
 	}
@@ -212,10 +212,10 @@ func positiveEnvoy(human, rival *player.Player) *Envoy {
 	r := human.PlayerRelations[rival]
 	score := r.HiddenRelation + r.VisibleRelation + rival.Personality.Modifier()
 	var proposal *Envoy
-	if r.Treaty == data.TreatyNone && r.VisibleRelation > 15 && score+1+rand.N(100)+r.TreatyInterest >= 50 {
+	if r.Treaty == data.TreatyNone && r.VisibleRelation > 15 && score+1+dice.IntN(100)+r.TreatyInterest >= 50 {
 		proposal = &Envoy{Rival: rival, treaty: data.TreatyPact}
 	}
-	if (r.Treaty == data.TreatyPact || proposal != nil) && r.VisibleRelation > 50 && score+1+rand.N(100)+r.TreatyInterest >= 100 {
+	if (r.Treaty == data.TreatyPact || proposal != nil) && r.VisibleRelation > 50 && score+1+dice.IntN(100)+r.TreatyInterest >= 100 {
 		proposal = &Envoy{Rival: rival, treaty: data.TreatyAlliance}
 	}
 	if proposal != nil {
@@ -232,7 +232,7 @@ func positiveEnvoy(human, rival *player.Player) *Envoy {
 		if r.Treaty == data.TreatyAlliance {
 			modifier += 25
 		}
-		value := r.HiddenRelation + r.VisibleRelation/2 + rival.Personality.Modifier() + 2*modifier - 250 + 1 + rand.N(100)
+		value := r.HiddenRelation + r.VisibleRelation/2 + rival.Personality.Modifier() + 2*modifier - 250 + 1 + dice.IntN(100)
 		divisor := 100 - value
 		if value >= 0 {
 			divisor = max(50, 20000/(value+200))
@@ -257,15 +257,15 @@ func responseToPlayer(human, rival *player.Player, turn int) *Envoy {
 	v := r.ActionStrength
 	r.ActionStrength = 0
 	base := r.HiddenRelation + r.VisibleRelation + rival.Personality.Modifier()
-	if v < 0 && r.Treaty != data.TreatyWar && r.PeaceCounter == 0 && (r.Threats > 0 || 1+rand.N(75) < -2*v) {
+	if v < 0 && r.Treaty != data.TreatyWar && r.PeaceCounter == 0 && (r.Threats > 0 || 1+dice.IntN(75) < -2*v) {
 		if r.VisibleRelation <= -75 {
 			rival.DeclareWar(human)
-		} else if base+r.TreatyInterest-1-rand.N(100) <= -100 {
+		} else if base+r.TreatyInterest-1-dice.IntN(100) <= -100 {
 			if r.Threats > 0 {
 				r.Threats++
 			}
 			if r.Threats > 2 || r.Treaty == data.TreatyNone {
-				if 1+rand.N(100) < -(v + rival.Personality.Modifier()/2) {
+				if 1+dice.IntN(100) < -(v + rival.Personality.Modifier()/2) {
 					rival.DeclareWar(human)
 				}
 				r.Threats = 1
@@ -276,12 +276,12 @@ func responseToPlayer(human, rival *player.Player, turn int) *Envoy {
 		return nil
 	}
 	if r.Treaty == data.TreatyWar {
-		if v != 0 && 31+rand.N(100) < r.PeaceInterest && base+1+rand.N(100)+r.PeaceInterest >= 50 && rand.N(8) == 0 {
+		if v != 0 && 31+dice.IntN(100) < r.PeaceInterest && base+1+dice.IntN(100)+r.PeaceInterest >= 50 && dice.IntN(8) == 0 {
 			return &Envoy{Rival: rival, treaty: data.TreatyNone}
 		}
 		return nil
 	}
-	if rand.N(100)+1 < 2*v+3 && rand.N(4) == 0 {
+	if dice.IntN(100)+1 < 2*v+3 && dice.IntN(4) == 0 {
 		if r.Threats > 0 {
 			r.Threats = 0
 			return nil
@@ -291,9 +291,9 @@ func responseToPlayer(human, rival *player.Player, turn int) *Envoy {
 				return offer
 			}
 			count := population(rival)
-			if count > 0 && rival.Personality > player.Ruthless && rand.N(100) < population(human)*30/count && rand.N(8) == 0 {
-				if rand.N(4) != 0 {
-					offer.gold = min(rival.Gold, (count/(rand.N(3)+2)+turn)/25*25)
+			if count > 0 && rival.Personality > player.Ruthless && dice.IntN(100) < population(human)*30/count && dice.IntN(8) == 0 {
+				if dice.IntN(4) != 0 {
+					offer.gold = min(rival.Gold, (count/(dice.IntN(3)+2)+turn)/25*25)
 				} else if spells := offers(rival, human, 0, 1); len(spells) > 0 {
 					offer.spell = spells[0]
 				}
@@ -316,7 +316,7 @@ func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
 			continue
 		}
 		for _, b := range players {
-			if a == b || !active(b) || b.IsHuman() || !a.IsAwareOf(b) || !b.IsAwareOf(a) || rand.N(max(1, 15-2*level)) != 0 {
+			if a == b || !active(b) || b.IsHuman() || !a.IsAwareOf(b) || !b.IsAwareOf(a) || dice.IntN(max(1, 15-2*level)) != 0 {
 				continue
 			}
 			betweenComputers(a, b, level)

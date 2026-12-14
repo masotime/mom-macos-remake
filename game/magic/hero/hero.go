@@ -4,9 +4,9 @@ import (
     "fmt"
     "slices"
     "cmp"
-    "math/rand/v2"
 
     "github.com/kazzmir/master-of-magic/game/magic/units"
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/artifact"
     "github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -321,41 +321,42 @@ const (
     abilityChoiceAny
 )
 
-func selectAbility(kind abilityChoice) data.AbilityType {
-    anyChoices := []data.AbilityType{
-        data.AbilityCharmed,
-        data.AbilityLucky,
-        data.AbilityNoble,
+// Roll all fourteen slots, including the ineligible ones. The first eight
+// slots have one extra face each on the classic nine-bit die.
+func (hero *Hero) rollAbilities(kind abilityChoice, picks int, roll func(int) int) {
+    slots := [...]struct{
+        ability data.AbilityType
+        kind abilityChoice
+    }{
+        {data.AbilityLeadership, abilityChoiceFighter},
+        {data.AbilityLegendary, abilityChoiceFighter},
+        {data.AbilityArmsmaster, abilityChoiceFighter},
+        {data.AbilityBlademaster, abilityChoiceFighter},
+        {data.AbilityMight, abilityChoiceFighter},
+        {data.AbilityConstitution, abilityChoiceFighter},
+        {data.AbilityArcanePower, abilityChoiceMage},
+        {data.AbilityPrayermaster, abilityChoiceMage},
+        {data.AbilityCaster, abilityChoiceMage},
+        {data.AbilityNoble, abilityChoiceAny},
+        {data.AbilityCharmed, abilityChoiceAny},
+        {data.AbilityLucky, abilityChoiceAny},
+        {data.AbilityAgility, abilityChoiceFighter},
+        {data.AbilitySage, abilityChoiceMage},
     }
-
-    fighterChoices := []data.AbilityType{
-        data.AbilityAgility,
-        data.AbilityArmsmaster,
-        data.AbilityBlademaster,
-        data.AbilityConstitution,
-        data.AbilityLeadership,
-        data.AbilityLegendary,
-        data.AbilityMight,
+    for picks > 0 {
+        slot := slots[roll(len(slots))]
+        if kind != abilityChoiceAny && slot.kind != abilityChoiceAny && slot.kind != kind {
+            continue
+        }
+        if hero.applyPick(slot.ability) {
+            picks--
+        }
+        // MAGIC.EXE 0x48164 falls through to Agility at 0x4818a,
+        // including when Lucky was already present.
+        if slot.ability == data.AbilityLucky && kind != abilityChoiceMage && picks > 0 && hero.applyPick(data.AbilityAgility) {
+            picks--
+        }
     }
-
-    mageChoices := []data.AbilityType{
-        data.AbilityArcanePower,
-        data.AbilityCaster,
-        data.AbilityPrayermaster,
-        data.AbilitySage,
-    }
-
-    var use []data.AbilityType
-    switch kind {
-        case abilityChoiceFighter:
-            use = append(fighterChoices, anyChoices...)
-        case abilityChoiceMage:
-            use = append(mageChoices, anyChoices...)
-        case abilityChoiceAny:
-            use = append(append(fighterChoices, mageChoices...), anyChoices...)
-    }
-
-    return use[rand.N(len(use))]
 }
 
 func superVersion(ability data.AbilityType) data.AbilityType {
@@ -425,9 +426,7 @@ func (hero *Hero) applyPick(a data.AbilityType) bool {
 }
 
 func (hero *Hero) SetExtraAbilities() {
-    for range hero.HeroType.RandomAbilityCount() {
-        for !hero.applyPick(selectAbility(hero.HeroType.RandomAbilityType())) {}
-    }
+    hero.rollAbilities(hero.HeroType.RandomAbilityType(), hero.HeroType.RandomAbilityCount(), dice.IntN)
 }
 
 func (hero *Hero) IsFemale() bool {

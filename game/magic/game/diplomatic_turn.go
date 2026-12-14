@@ -2,10 +2,10 @@ package game
 
 import (
 	"cmp"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/diplomacy"
 )
 
@@ -59,7 +59,7 @@ func (model *GameModel) empireReactions() {
 			continue
 		}
 		army := other.LatestWizardPower().Army
-		if army > 0 && army < strength && 1+rand.N(100) >= strength*50/army && rand.N(20) == 0 {
+		if army > 0 && army < strength && 1+dice.IntN(100) >= strength*50/army && dice.IntN(20) == 0 {
 			other.AdjustDiplomaticRelation(human, -10)
 		}
 	}
@@ -69,10 +69,10 @@ func (model *GameModel) empireReactions() {
 		return
 	}
 	for _, p := range model.Players {
-		if p.IsNeutral() || p.Defeated || p.Banished || rand.N(4) != 0 {
+		if p.IsNeutral() || p.Defeated || p.Banished || dice.IntN(4) != 0 {
 			continue
 		}
-		penalty := 4 * ((excess / max(1, land+6-int(model.Settings.Difficulty))) * (1 + rand.N(4)) / 3)
+		penalty := 4 * ((excess / max(1, land+6-int(model.Settings.Difficulty))) * (1 + dice.IntN(4)) / 3)
 		if p.IsAI() {
 			penalty /= 2
 		}

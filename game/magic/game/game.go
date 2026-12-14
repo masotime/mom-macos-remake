@@ -4738,7 +4738,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     var cityBuildingLoss []buildinglib.Building
 
     if zone.City != nil && result != cityRuins && result != cityRazed && !zone.City.Outpost {
-        cityPopulationLoss, cityBuildingLoss = damageTown(zone.City, result, attacker.IsNeutral(), combatModel.CollateralDamage, rand.IntN)
+        cityPopulationLoss, cityBuildingLoss = damageTown(zone.City, result, attacker.IsNeutral(), combatModel.CollateralDamage, dice.IntN)
     }
 
     // Show end screen
@@ -6488,7 +6488,7 @@ func (game *Game) advanceCities(player *playerlib.Player) {
                 // automatically apply chaos channels to new normal units
                 // checking the race is probably redundant because a new unit built by the city will never be a hero nor fantastic
                 if overworldUnit.GetRace() != data.RaceHero && overworldUnit.GetRace() != data.RaceFantastic && player.HasEnchantment(data.EnchantmentDoomMastery) {
-                    overworldUnit.AddEnchantment(units.ChaosMutation(overworldUnit, rand.IntN))
+                    overworldUnit.AddEnchantment(units.ChaosMutation(overworldUnit, dice.IntN))
                 }
 
                 overworldUnit.AddExperience(newUnit.Experience)

@@ -2,11 +2,11 @@ package game
 
 import (
 	"image"
-	"math/rand/v2"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
@@ -18,7 +18,7 @@ func (g *Game) resolveTown(yield coroutine.YieldFunc, attacker *player.Player, s
 	result := cityCaptured
 	switch {
 	case attacker.IsNeutral() && !stack.IsEmpty() && stack.Units()[0].GetRace() == data.RaceFantastic:
-		result = g.Model.monsterVictory(stack, defender, town, rand.IntN)
+		result = g.Model.monsterVictory(stack, defender, town, dice.IntN)
 	case town.Outpost:
 		result = cityRazed
 	case attacker.IsHuman():

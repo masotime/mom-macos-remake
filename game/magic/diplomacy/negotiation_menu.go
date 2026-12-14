@@ -2,9 +2,9 @@ package diplomacy
 
 import (
 	"fmt"
-	"math/rand/v2"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 )
@@ -146,7 +146,7 @@ func (m *audienceMenu) tribute() {
 	m.page("What do you offer as tribute?")
 	for i, gold := range tributeAmounts(m.rival.Gold) {
 		m.AddItem(fmt.Sprintf("%d gold", gold), gold <= m.you.Gold, func() {
-			if m.giveGold(i, rand.N(3)+1) {
+			if m.giveGold(i, dice.IntN(3)+1) {
 				m.reply("I thank you for your gold.")
 			} else {
 				m.main()

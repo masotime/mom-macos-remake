@@ -6,6 +6,7 @@ import (
     "math/rand/v2"
 
     "github.com/kazzmir/master-of-magic/game/magic/artifact"
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
     "github.com/kazzmir/master-of-magic/game/magic/spellbook"
     "github.com/kazzmir/master-of-magic/game/magic/setup"
     "github.com/kazzmir/master-of-magic/game/magic/data"
@@ -215,7 +216,7 @@ func (game *Game) makeTreasure(e *maplib.ExtraEncounter, point data.PlanePoint, 
     plan := e.RollLegacyTreasure()
     t := Treasure{Point: point}
     if plan.Picks > 0 {
-        t.Treasures = specialTreasure(p.Wizard, e.Type, plan.Picks, rand.IntN)
+        t.Treasures = specialTreasure(p.Wizard, e.Type, plan.Picks, dice.IntN)
         if len(t.Treasures) != 0 {
             return t
         }
@@ -240,7 +241,7 @@ func (game *Game) makeTreasure(e *maplib.ExtraEncounter, point data.PlanePoint, 
         }
     }
     if plan.SpellRank >= 1 && plan.SpellRank <= 4 {
-        if s := treasureSpell(p.Wizard, p.KnownSpells, game.Model.allSpells, plan.SpellRank, rand.IntN); s.Valid() {
+        if s := treasureSpell(p.Wizard, p.KnownSpells, game.Model.allSpells, plan.SpellRank, dice.IntN); s.Valid() {
             t.Treasures = append(t.Treasures, &TreasureSpell{Spell: s})
         }
     }

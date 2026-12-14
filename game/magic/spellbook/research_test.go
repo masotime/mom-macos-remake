@@ -64,3 +64,16 @@ func TestWizardResearchDraw(t *testing.T) {
 		}
 	}
 }
+
+func TestResearchSlotsInSpellNumberOrder(t *testing.T) {
+	pool := Spells{Spells: []Spell{
+		{Name: "First in library", Index: 41, Magic: data.SorceryMagic},
+		{Name: "Later band", Index: 12, Magic: data.NatureMagic, Rarity: SpellRarityUncommon},
+		{Name: "Second slot", Index: 7, Magic: data.NatureMagic},
+		{Name: "First slot", Index: 1, Magic: data.NatureMagic},
+	}}
+	got := pool.ResearchChoices()
+	if len(got) != 3 || got[0].Index != 1 || got[1].Index != 7 || got[2].Index != 41 || pool.Spells[0].Index != 41 {
+		t.Fatal(got, pool)
+	}
+}

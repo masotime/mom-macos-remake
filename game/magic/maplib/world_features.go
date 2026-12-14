@@ -2,9 +2,9 @@ package maplib
 
 import (
 	"image"
-	"math/rand/v2"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 )
 
@@ -36,15 +36,15 @@ func (m *Map) placeDeposits() {
 	}
 	for y := 0; y < m.Height(); y += step {
 		for x := 0; x < m.Width(); x += step {
-			p := image.Pt(x+1+rand.IntN(2*step), y+1+rand.IntN(2*step))
+			p := image.Pt(x+1+dice.IntN(2*step), y+1+dice.IntN(2*step))
 			if !p.In(image.Rect(0, 0, m.Width(), m.Height())) || m.GetBonusTile(p.X, p.Y) != data.BonusNone ||
 				m.GetEncounter(p.X, p.Y) != nil || (m.CityProvider != nil && m.CityProvider.ContainsCity(p.X, p.Y, m.Plane)) {
 				continue
 			}
 			kind := m.baseType(p)
-			if kind == terrain.Grass || (kind == terrain.Forest && rand.IntN(2) == 0) {
+			if kind == terrain.Grass || (kind == terrain.Forest && dice.IntN(2) == 0) {
 				tile := terrain.TileMountain1
-				switch rand.IntN(7) {
+				switch dice.IntN(7) {
 				case 3, 4, 5:
 					tile = terrain.TileHills1
 				case 6:
@@ -67,9 +67,9 @@ func rollDeposit(kind terrain.TerrainType, myrror bool) data.BonusType {
 	case terrain.Forest:
 		return data.BonusWildGame
 	case terrain.Desert:
-		n := rand.IntN(9)
+		n := dice.IntN(9)
 		if myrror {
-			n = 5 + rand.IntN(5)
+			n = 5 + dice.IntN(5)
 		}
 		if n < 6 {
 			return data.BonusGem
@@ -92,7 +92,7 @@ func rollDeposit(kind terrain.TerrainType, myrror bool) data.BonusType {
 				weights = [6]int{1, 1, 1, 2, 3, 2}
 			}
 		}
-		n := rand.IntN(total)
+		n := dice.IntN(total)
 		for i, b := range [...]data.BonusType{data.BonusIronOre, data.BonusSilverOre, data.BonusCoal, data.BonusGoldOre, data.BonusMithrilOre, data.BonusAdamantiumOre} {
 			n -= weights[i]
 			if n < 0 {
@@ -133,7 +133,7 @@ func (m *Map) water(p image.Point) bool {
 }
 
 func (m *Map) tryRiver() bool {
-	p := image.Pt(5+rand.IntN(m.Width()-8), 5+rand.IntN(m.Height()-8))
+	p := image.Pt(5+dice.IntN(m.Width()-8), 5+dice.IntN(m.Height()-8))
 	if m.GetBonusTile(p.X, p.Y) != data.BonusNone {
 		return false
 	}
@@ -148,12 +148,12 @@ func (m *Map) tryRiver() bool {
 			}
 		}
 	}
-	downstream := rand.IntN(4)
+	downstream := dice.IntN(4)
 	path := []image.Point{p}
 	for attempt := 0; attempt < 30 && len(path) < 28; attempt++ {
 		d := downstream
-		if attempt > 0 && rand.IntN(2) == 0 {
-			d = (downstream + 3 + rand.IntN(3)) % 4
+		if attempt > 0 && dice.IntN(2) == 0 {
+			d = (downstream + 3 + dice.IntN(3)) % 4
 		}
 		q := p.Add(compass[d])
 		if !q.In(image.Rect(1, 1, m.Width()-1, m.Height()-1)) || m.GetBonusTile(q.X, q.Y) != data.BonusNone {

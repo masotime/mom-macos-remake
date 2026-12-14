@@ -7,7 +7,6 @@ import (
     "context"
     "slices"
     "cmp"
-    "math/rand/v2"
     "errors"
 
     "github.com/kazzmir/master-of-magic/lib/coroutine"
@@ -101,7 +100,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
     blocked := func (town *citylib.City) bool {
         return town != nil && town.Counters(spell, power, &player.Wizard)
     }
-    fizzled, reason := game.Model.counterSpell(player, spell, power, rand.IntN)
+    fizzled, reason := game.Model.counterSpell(player, spell, power, dice.IntN)
     if fizzled {
         if scale.HD && (reason.Owner == game.Model.GetHumanPlayer() || player == game.Model.GetHumanPlayer()) {
             game.showGlobalFizzle(reason, player, spell)
@@ -151,7 +150,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             game.doSummonUnit(player, units.GetUnitByName(spell.Name), spell)
         case "Floating Island":
             if player.IsAI() {
-                if pos, ok := ai.TileTarget(player, game.Model, spell, rand.IntN); ok {
+                if pos, ok := ai.TileTarget(player, game.Model, spell, dice.IntN); ok {
                     game.summonIsland(player, pos.X, pos.Y, pos.Plane)
                 }
                 return
@@ -197,7 +196,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             game.doCastUnitEnchantment(player, spell, data.UnitEnchantmentFlight)
         case "Chaos Channels":
             after := func (unit units.StackUnit) bool {
-                unit.AddEnchantment(units.ChaosMutation(unit, rand.IntN))
+                unit.AddEnchantment(units.ChaosMutation(unit, dice.IntN))
                 return true
             }
             game.doCastOnUnit(player, spell, data.UnitEnchantmentChaosChannelsDemonSkin.CastAnimationIndex(), noUnitEnchantmentCallback, after)
@@ -1712,7 +1711,7 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
         if locationType == LocationTypeEnemyCity {
             town = ai.EnemyTown(player, game.Model, spell)
         } else {
-            town, enchantment = ai.FriendlyTown(player, game.Model, spell, rand.IntN)
+            town, enchantment = ai.FriendlyTown(player, game.Model, spell, dice.IntN)
         }
         if town == nil || enchantment == data.CityEnchantmentNone || !before(town) { return }
         game.townReaction(player, town, spell)
@@ -1755,7 +1754,7 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
 
 func (game *Game) doCastNewCityBuilding(spell spellbook.Spell, player *playerlib.Player, locationType LocationType, newBuilding building.Building, errorMessage string, after CityCallback) {
     if player.IsAI() {
-        town, _ := ai.FriendlyTown(player, game.Model, spell, rand.IntN)
+        town, _ := ai.FriendlyTown(player, game.Model, spell, dice.IntN)
         if town == nil || town.Buildings.Contains(newBuilding) { return }
         town.AddBuilding(newBuilding)
         after(town)
@@ -1855,7 +1854,7 @@ func (game *Game) doCastOnMap(yield coroutine.YieldFunc, tileX int, tileY int, a
 func (game *Game) doCastSpellBlast(player *playerlib.Player) {
     var wizSelectionUiGroup *uilib.UIElementGroup
     onTargetSelectCallback := func(targetPlayer *playerlib.Player) bool {
-        ok, _ := attackWizard(player, targetPlayer, "Spell Blast", rand.IntN)
+        ok, _ := attackWizard(player, targetPlayer, "Spell Blast", dice.IntN)
         return ok
     }
 

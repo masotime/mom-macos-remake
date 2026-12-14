@@ -1,10 +1,9 @@
 package city
 
 import (
-	"math/rand/v2"
-
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 )
 
 // All intermediate growth calculations are in tens of people. Capacity
@@ -132,7 +131,7 @@ func (c *City) outpostChances() (int, int) {
 }
 
 func (c *City) GrowOutpost() CityEvent {
-	return c.growOutpost(rand.IntN)
+	return c.growOutpost(dice.IntN)
 }
 
 func (c *City) growOutpost(roll func(int) int) CityEvent {

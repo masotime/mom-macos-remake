@@ -10,6 +10,7 @@ import (
     "fmt"
     "cmp"
 
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
     "github.com/kazzmir/master-of-magic/game/magic/setup"
     "github.com/kazzmir/master-of-magic/game/magic/units"
     "github.com/kazzmir/master-of-magic/game/magic/data"
@@ -724,7 +725,7 @@ func (player *Player) preserveFigures() func() {
 func (player *Player) ComputePlunderedGold(city *citylib.City) int {
     if player.IsNeutral() {
         gold := 0
-        for range city.Citizens() { gold += 1 + rand.N(10) }
+        for range city.Citizens() { gold += 1 + dice.IntN(10) }
         return gold
     }
     totalPopulation := 0
@@ -1052,7 +1053,7 @@ func (player *Player) UpdateResearchCandidates() {
             offers.AddSpell(remaining.FindByName(spellbook.SpellOfMastery.Name))
             break
         }
-        spell := choices[rand.N(len(choices))]
+        spell := choices[dice.IntN(len(choices))]
         offers.AddSpell(spell)
         remaining.RemoveSpell(spell)
     }

@@ -2,10 +2,10 @@ package combat
 
 import (
 	"image"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 )
 
@@ -73,14 +73,14 @@ func (m *CombatModel) MoveMagicVortex(v *MagicVortex, actions AIUnitActionsInter
 		return
 	}
 	for range 3 {
-		step(m.vortexStep(v, rand.IntN))
+		step(m.vortexStep(v, dice.IntN))
 	}
 	// With no directed step the next round starts from this square.
 	v.hasPrevious = false
 }
 
 func (m *CombatModel) ApplyMagicVortexDamage(v *MagicVortex, indicators AddDamageIndicators) {
-	m.vortexDamage(v, indicators, rand.IntN, ComputeRoll)
+	m.vortexDamage(v, indicators, dice.IntN, ComputeRoll)
 }
 
 func (m *CombatModel) vortexDamage(v *MagicVortex, indicators AddDamageIndicators, roll func(int) int, dice func(int, int) int) {

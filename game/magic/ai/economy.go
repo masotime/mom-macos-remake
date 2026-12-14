@@ -2,9 +2,9 @@ package ai
 
 import (
 	"math"
-	"math/rand/v2"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
@@ -20,12 +20,12 @@ func (ai *Enemy2AI) ManageRealm(p *player.Player, world player.AIServices) {
 	if pickResearch && len(p.ResearchCandidateSpells.Spells) > 0 {
 		p.AIMagic.ReviewShares = 0
 	}
-	reviewMagic(p, turn, others, rand.IntN)
+	reviewMagic(p, turn, others, dice.IntN)
 	if pickResearch {
-		chooseResearch(p, others, world.ComputePower(p), rand.IntN)
+		chooseResearch(p, others, world.ComputePower(p), dice.IntN)
 	}
-	balanceReserves(p, turn, rand.IntN)
-	reviewTaxes(p, turn, world, rand.IntN)
+	balanceReserves(p, turn, dice.IntN)
+	reviewTaxes(p, turn, world, dice.IntN)
 	ai.ManageProduction(p, world)
 }
 

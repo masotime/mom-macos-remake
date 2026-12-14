@@ -1,9 +1,8 @@
 package spellbook
 
 import (
-    "math/rand/v2"
-
     "github.com/kazzmir/master-of-magic/game/magic/data"
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
 )
 
 type RetortOwner interface {
@@ -58,5 +57,5 @@ func GlobalDispelChance(action Spell, strength int, human bool, actor RetortOwne
 // Returns true if dispel is successful.
 // The original game uses the check in multiples of 250, and not as a percentage (https://masterofmagic.fandom.com/wiki/Casting_Cost#Dispelling_Magic)
 func RollDispelChance(chanceAgainst250 int) bool {
-    return rand.N(250) < chanceAgainst250
+    return dice.IntN(250) < chanceAgainst250
 }

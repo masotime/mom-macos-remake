@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -37,7 +38,7 @@ func consolidateBooks(w *setup.WizardCustom) {
 		if w.MagicLevel(a) == 0 || w.MagicLevel(b) == 0 {
 			continue
 		}
-		if rand.N(2) == 0 {
+		if dice.IntN(2) == 0 {
 			a, b = b, a
 		}
 		w.AddMagicLevel(a, w.MagicLevel(b))
@@ -93,22 +94,22 @@ func rollProfileRetort(w *setup.WizardCustom, left int) {
 func opponentProfile(slot setup.WizardSlot, difficulty data.DifficultySetting) setup.WizardCustom {
 	w := setup.WizardCustom{Name: slot.Name, Base: slot.Base, Portrait: slot.Portrait, Books: slices.Clone(slot.Books)}
 	w.EnableRetort(slot.ExtraRetort)
-	if difficulty > data.DifficultyAverage && rand.N(5) == 0 {
+	if difficulty > data.DifficultyAverage && dice.IntN(5) == 0 {
 		consolidateBooks(&w)
 	}
 	attempts, limit := 0, 11
 	switch difficulty {
 	case data.DifficultyAverage:
-		attempts = 1 + rand.N(3)
+		attempts = 1 + dice.IntN(3)
 	case data.DifficultyHard:
-		attempts, limit = 2+rand.N(3)+rand.N(3), 13
+		attempts, limit = 2+dice.IntN(3)+dice.IntN(3), 13
 	case data.DifficultyExtreme:
-		attempts, limit = 2+rand.N(4)+rand.N(4), 14
+		attempts, limit = 2+dice.IntN(4)+dice.IntN(4), 14
 	case data.DifficultyImpossible:
-		attempts, limit = 2+rand.N(5)+rand.N(5), 15
+		attempts, limit = 2+dice.IntN(5)+dice.IntN(5), 15
 	}
 	for i := range attempts {
-		replaceTrait(&w, i, rand.N(6))
+		replaceTrait(&w, i, dice.IntN(6))
 	}
 	realms := [...]data.MagicType{data.LifeMagic, data.DeathMagic, data.NatureMagic, data.SorceryMagic, data.ChaosMagic}
 	for {
@@ -116,8 +117,8 @@ func opponentProfile(slot setup.WizardSlot, difficulty data.DifficultySetting) s
 		if left <= 0 {
 			break
 		}
-		roll := rand.N(8)
-		n := min(2+rand.N(4), left, 12-w.TotalBooks())
+		roll := dice.IntN(8)
+		n := min(2+dice.IntN(4), left, 12-w.TotalBooks())
 		if roll >= len(realms) || n == 0 {
 			rollProfileRetort(&w, left)
 			continue

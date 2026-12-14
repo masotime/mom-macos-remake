@@ -5,15 +5,16 @@ import (
     "math/rand/v2"
 
     "github.com/kazzmir/master-of-magic/game/magic/data"
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
 )
 
 // The node itself counts toward the inclusive 5–10 / 10–20 aura sizes.
 func makeZone(plane data.Plane) []image.Point {
     var numPoints int
     if plane == data.PlaneMyrror {
-        numPoints = 10 + rand.IntN(11)
+        numPoints = 10 + dice.IntN(11)
     } else {
-        numPoints = 5 + rand.IntN(6)
+        numPoints = 5 + dice.IntN(6)
     }
 
     out := make([]image.Point, 0, numPoints)
@@ -77,6 +78,6 @@ func guardedNode(kind MagicNode, zone []image.Point, magicSetting data.MagicSett
         case MagicNodeChaos: site = EncounterTypeChaosNode
         case MagicNodeSorcery: site = EncounterTypeSorceryNode
     }
-    budget := len(zone) * len(zone) * (5 + rand.IntN(11)) * (int(magicSetting)+1) / 2
-    return &ExtraMagicNode{Kind: kind, Zone: zone}, populateEncounter(site, difficulty, plane, budget, rand.IntN)
+    budget := len(zone) * len(zone) * (5 + dice.IntN(11)) * (int(magicSetting)+1) / 2
+    return &ExtraMagicNode{Kind: kind, Zone: zone}, populateEncounter(site, difficulty, plane, budget, dice.IntN)
 }

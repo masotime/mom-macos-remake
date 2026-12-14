@@ -1,10 +1,9 @@
 package city
 
 import (
-	"math/rand/v2"
-
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
 
@@ -43,7 +42,7 @@ func (c *City) Counters(spell spellbook.Spell, cost int, owner spellbook.RetortO
 }
 
 func (c *City) MaybeDispelNightshade() {
-	c.dispelCurses(rand.IntN)
+	c.dispelCurses(dice.IntN)
 }
 
 func (c *City) dispelCurses(roll func(int) int) {

@@ -2,10 +2,10 @@ package combat
 
 import (
 	"fmt"
-	"math/rand/v2"
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -127,7 +127,7 @@ func (w *wounds) strike(a, d *ArmyUnit, kind artifact.Attack, typ units.Damage, 
 		return 0
 	}
 	w.immolate(a, d)
-	w.touches(a, d, kind, len(rolls), rand.N[int])
+	w.touches(a, d, kind, len(rolls), dice.IntN)
 	mods := a.strikeModifiers(d, kind)
 	if kind == artifact.Breath {
 		mods.Magic = data.ChaosMagic
@@ -174,6 +174,6 @@ func (w *wounds) gazeAt(a, d *ArmyUnit, figures int) {
 	// The combined gaze has conventional strength as well as the two
 	// saving throws. It alone gets the per-figure touch pass.
 	if a.HasAbility(data.AbilityDoomGaze) {
-		w.touches(a, d, artifact.OtherRanged, figures, rand.N[int])
+		w.touches(a, d, artifact.OtherRanged, figures, dice.IntN)
 	}
 }

@@ -1,9 +1,8 @@
 package game
 
 import (
-	"math/rand/v2"
-
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
@@ -130,7 +129,7 @@ func (m *GameModel) disenchant(caster *player.Player, spell spellbook.Spell, x, 
 }
 
 func (g *Game) cancelArea(caster *player.Player, s spellbook.Spell, x, y int, plane data.Plane) {
-	if g.Model.disenchant(caster, s, x, y, plane, rand.IntN) > 0 {
+	if g.Model.disenchant(caster, s, x, y, plane, dice.IntN) > 0 {
 		g.ResolveStackAt(x, y, plane)
 		g.RefreshUI()
 	}

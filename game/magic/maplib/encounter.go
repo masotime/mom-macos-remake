@@ -1,9 +1,8 @@
 package maplib
 
 import (
-	"math/rand/v2"
-
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/set"
 )
@@ -22,18 +21,18 @@ func makeEncounter(site EncounterType, difficulty data.DifficultySetting, weak b
 	var budget int
 	switch {
 	case site == EncounterTypePlaneTower:
-		budget = 700 + 50*rand.IntN(11)
+		budget = 700 + 50*dice.IntN(11)
 		plane = data.PlaneArcanus
 	case weak && plane == data.PlaneMyrror:
-		budget = 10 + 10*rand.IntN(20)
+		budget = 10 + 10*dice.IntN(20)
 	case weak:
-		budget = 10 + 10*rand.IntN(10)
+		budget = 10 + 10*dice.IntN(10)
 	case plane == data.PlaneMyrror:
-		budget = 200 + 100*rand.IntN(24)
+		budget = 200 + 100*dice.IntN(24)
 	default:
-		budget = 100 + 50*rand.IntN(29)
+		budget = 100 + 50*dice.IntN(29)
 	}
-	return populateEncounter(site, difficulty, plane, budget, rand.IntN)
+	return populateEncounter(site, difficulty, plane, budget, dice.IntN)
 }
 
 func guardRealm(site EncounterType, roll func(int) int) data.MagicType {
@@ -121,7 +120,7 @@ func populateEncounter(site EncounterType, difficulty data.DifficultySetting, pl
 // RollLegacyTreasure covers encounters from saves made before plans were stored.
 func (e *ExtraEncounter) RollLegacyTreasure() *TreasurePlan {
 	if e.Treasure == nil {
-		e.Treasure = rollTreasure(e.Type, max(e.Budget, 50), rand.IntN)
+		e.Treasure = rollTreasure(e.Type, max(e.Budget, 50), dice.IntN)
 	}
 	return e.Treasure
 }

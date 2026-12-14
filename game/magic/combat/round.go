@@ -2,9 +2,9 @@ package combat
 
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
-	"math/rand/v2"
 	"slices"
 )
 
@@ -101,12 +101,12 @@ func (m *CombatModel) NextTurn() {
 	if m.IsServer() {
 		for _, team := range teams {
 			if m.IsEnchantmentActive(data.CombatEnchantmentCallLightning, oppositeTeam(team)) && m.IsTeamAlive(oppositeTeam(team)) {
-				m.callLightning(m.GetArmyForTeam(team), rand.N[int])
+				m.callLightning(m.GetArmyForTeam(team), dice.IntN)
 			}
 		}
 		for _, team := range teams {
 			if m.IsEnchantmentActive(data.CombatEnchantmentWrack, oppositeTeam(team)) {
-				m.wrack(m.GetArmyForTeam(team), rand.N[int])
+				m.wrack(m.GetArmyForTeam(team), dice.IntN)
 			}
 		}
 	}
@@ -124,7 +124,7 @@ func (m *CombatModel) NextTurn() {
 				continue
 			}
 			// The 1.31 Terror roll adds the shared resistance bonus a second time.
-			if terror && rand.N(10)+1 > effectiveResistance(u, data.DeathMagic)+u.bonuses().resistance+1 {
+			if terror && dice.IntN(10)+1 > effectiveResistance(u, data.DeathMagic)+u.bonuses().resistance+1 {
 				u.MovesLeft = fraction.Zero()
 				m.RemoteUnitMovesLeft(u, u.MovesLeft)
 			}

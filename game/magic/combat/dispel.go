@@ -1,10 +1,10 @@
 package combat
 
 import (
-	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/lib/log"
 )
@@ -61,7 +61,7 @@ func (d battleDispel) check(name string, multiplier int, owner spellbook.RetortO
 }
 
 func (m *CombatModel) DoDisenchantArea(spells spellbook.Spells, caster ArmyPlayer, strength int) {
-	m.disenchantArea(caster, battleDispel{spells, strength, rand.IntN})
+	m.disenchantArea(caster, battleDispel{spells, strength, dice.IntN})
 }
 
 func (m *CombatModel) disenchantArea(caster ArmyPlayer, d battleDispel) {
@@ -161,7 +161,7 @@ func (m *CombatModel) applyBattleDispel(e *RemoteDispelEvent) {
 }
 
 func (m *CombatModel) DoDisenchantUnit(spells spellbook.Spells, u *ArmyUnit, owner ArmyPlayer, strength int) {
-	d := battleDispel{spells, strength, rand.IntN}
+	d := battleDispel{spells, strength, dice.IntN}
 	m.dispelSquare(u, d)
 	m.dispelBenefits(u, owner, d)
 }
@@ -208,7 +208,7 @@ func (m *CombatModel) dispelBenefits(u *ArmyUnit, owner ArmyPlayer, d battleDisp
 }
 
 func (m *CombatModel) DoDisenchantUnitCurses(spells spellbook.Spells, u *ArmyUnit, _ ArmyPlayer, strength int) {
-	m.dispelSquare(u, battleDispel{spells, strength, rand.IntN})
+	m.dispelSquare(u, battleDispel{spells, strength, dice.IntN})
 	m.clearCurses(u)
 }
 

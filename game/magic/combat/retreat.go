@@ -1,10 +1,10 @@
 package combat
 
 import (
-	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 )
 
 // On Intro and Easy the human avoids the random losses. Even then a
@@ -25,7 +25,7 @@ func canEscape(u *ArmyUnit, protected bool, roll func(int) int) bool {
 func (m *CombatModel) flee(army *Army) {
 	protected := m.CampaignDifficulty != nil && *m.CampaignDifficulty <= data.DifficultyEasy && army.Player.IsHuman()
 	for _, u := range slices.Clone(army.units) {
-		if !canEscape(u, protected, rand.IntN) {
+		if !canEscape(u, protected, dice.IntN) {
 			u.TakeDamage(u.GetHealth(), DamageNormal)
 			m.RemoveUnit(u)
 			m.DiedWhileFleeing++

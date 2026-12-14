@@ -2,11 +2,11 @@ package combat
 
 import (
 	"cmp"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
 
@@ -180,7 +180,7 @@ func (m *CombatModel) doAiCast(system SpellSystem, a *Army) bool {
 		return false
 	}
 	a.considered = true
-	s := m.planCast(a, nil, rand.IntN)
+	s := m.planCast(a, nil, dice.IntN)
 	if !s.Valid() {
 		return false
 	}
@@ -197,7 +197,7 @@ func (m *CombatModel) castUnitSpell(system SpellSystem, u *ArmyUnit) bool {
 		return false
 	}
 	a := m.GetArmy(u)
-	s := m.planCast(a, u, rand.IntN)
+	s := m.planCast(a, u, dice.IntN)
 	if !s.Valid() {
 		return false
 	}

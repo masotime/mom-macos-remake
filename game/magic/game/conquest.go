@@ -10,6 +10,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -348,7 +349,7 @@ func (p *GameModel) computerRazes(attacker, defender *player.Player, stack *play
 	if attacker.Personality == player.Chaotic {
 		score = max(score, 10)
 	}
-	return rand.N(100) < score
+	return dice.IntN(100) < score
 }
 
 func returnCapital(w *player.Player, town *city.City) {

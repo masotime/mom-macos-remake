@@ -2,10 +2,10 @@ package combat
 
 import (
 	"image"
-	"math/rand/v2"
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
@@ -21,7 +21,7 @@ func (m *CombatModel) spendMelee(u *ArmyUnit) {
 }
 
 func (m *CombatModel) crush(a *ArmyUnit, x, y, odds int) {
-	if a.Team == TeamAttacker && a.HasAbility(data.AbilityWallCrusher) && m.ContainsWall(x, y) && rand.N(odds) == 0 && m.DestroyWall(x, y) {
+	if a.Team == TeamAttacker && a.HasAbility(data.AbilityWallCrusher) && m.ContainsWall(x, y) && dice.IntN(odds) == 0 && m.DestroyWall(x, y) {
 		m.RemoteDestroyWall(x, y)
 		a.Paths = make(map[image.Point]pathfinding.Path)
 	}

@@ -78,3 +78,16 @@ See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismat
 ## Campaign continuity
 
 [What carries over from DOS saves and how to test it](saves.md).
+
+## Probability checks
+
+The generator in the English 1.31 executable (`WIZARDS.EXE` file offsets `0xffc7–0x10029`) takes nine bits, divides by the die size and keeps the remainder plus one. This gives the low faces an extra occurrence whenever the die size does not divide 512. A flat percentage or an unbiased ten-sided die changes play. Use [dice.IntN](../../game/magic/dice/roll.go) for zero-based classic checks. Each rule still determines which end wins. The [enumeration test](../../game/magic/dice/roll_test.go) checks all 512 inputs.
+
+| Situation | Successful raw results per 512 |
+| --- | ---: |
+| Base hero offer, no heroes or Fame | 18 |
+| Same offer, Famous with the resulting starting Fame | 36 |
+| Equal strength and cost on a standard dispel, no retorts | 262 |
+| Attack with three high successful faces out of ten | 153 |
+
+These rolls now cover campaign generation, city growth, offers, diplomacy, raids, tactical and strategic rolls, special attacks, spells and rival decisions. Independent rolls use the native random source. The tactical layout uses the local DOS seed. Native shuffles, sampling from arbitrary collections, cosmetic effects and alternate AI modes can still use Go randomness. This reproduces marginal die behavior, without promising the same sequence or a replay of a DOS seed.

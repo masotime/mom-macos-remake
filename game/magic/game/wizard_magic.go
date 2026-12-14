@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"math/rand/v2"
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
@@ -58,7 +57,7 @@ func (g *Game) strikeWizard(p, target *player.Player, s spellbook.Spell) (bool, 
 func (g *Game) resolveRivalMagic(p *player.Player, s spellbook.Spell, power int) bool {
 	switch s.Name {
 	case "Spell Blast", "Cruel Unminding", "Drain Power", "Subversion":
-		target := ai.WizardTarget(p, g.Model.Players, rand.IntN)
+		target := ai.WizardTarget(p, g.Model.Players, dice.IntN)
 		if ok, msg := g.strikeWizard(p, target, s); ok && target.IsHuman() {
 			g.Events <- &GameEventNotice{Message: fmt.Sprintf("%s cast %s. %s", p.Wizard.Name, s.DisplayName(), msg)}
 			g.RefreshUI()

@@ -1,9 +1,8 @@
 package combat
 
 import (
-	"math/rand/v2"
-
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
 
@@ -134,7 +133,7 @@ func (model *CombatModel) counterSpell(spell spellbook.Spell, army *Army, unit *
 
 // CheckDispel is the wizard-only check used by standalone combat clients.
 func (model *CombatModel) CheckDispel(spell spellbook.Spell, caster ArmyPlayer) bool {
-	return model.counterSpell(spell, model.GetArmyForPlayer(caster), nil, rand.N[int]) != unopposed
+	return model.counterSpell(spell, model.GetArmyForPlayer(caster), nil, dice.IntN) != unopposed
 }
 
 func combatDispelStrength(spell spellbook.Spell, army *Army, unit *ArmyUnit) int {

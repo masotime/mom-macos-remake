@@ -2,7 +2,7 @@ package player
 
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
-	"math/rand/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 )
 
 // An active peace timer is an undertaking by the other wizard not to
@@ -36,10 +36,10 @@ func (p *Player) SignTreaty(other *Player, treaty data.TreatyType) {
 	v := min(100, a.VisibleRelation+40)
 	a.VisibleRelation, b.VisibleRelation = v, v
 	if p.IsHuman() {
-		a.PeaceCounter = 8 + rand.N(6)
+		a.PeaceCounter = 8 + dice.IntN(6)
 	}
 	if other.IsHuman() {
-		b.PeaceCounter = 8 + rand.N(6)
+		b.PeaceCounter = 8 + dice.IntN(6)
 	}
 	for _, city := range p.Cities {
 		city.RemoveAllEnchantmentsByOwner(other.GetBanner())
@@ -78,7 +78,7 @@ func (p *Player) BreakTreaty(other *Player) {
 		b.StartingRelation = a.StartingRelation
 	}
 	if bonus > 0 {
-		a.VisibleRelation = max(-100, a.VisibleRelation-1-rand.N(20))
+		a.VisibleRelation = max(-100, a.VisibleRelation-1-dice.IntN(20))
 		b.VisibleRelation = a.VisibleRelation
 	}
 	for _, third := range p.GetKnownPlayers() {
@@ -102,7 +102,7 @@ func (p *Player) DeclareWar(other *Player) {
 		return
 	}
 	p.BreakTreaty(other)
-	value := -76 - rand.N(25)
+	value := -76 - dice.IntN(25)
 	for _, r := range []*Relationship{a, b} {
 		r.Treaty = data.TreatyWar
 		r.Hostility = HostilityWarlike
