@@ -253,12 +253,19 @@ func (game *Game) makeTreasure(e *maplib.ExtraEncounter, point data.PlanePoint, 
 }
 
 func (game *Game) findTreasureItem(w setup.WizardCustom, limit int) *artifact.Artifact {
+    return game.drawItem(w, limit, "")
+}
+
+func (game *Game) drawItem(w setup.WizardCustom, limit int, crafting string) *artifact.Artifact {
     pool := game.Model.ArtifactPool
     if pool.Len() > 0 {
         for range 50 {
             index := rand.IntN(pool.Len())
             a := pool.Slots[index]
             if !pool.IsAvailable(index) || a == nil || limit > 0 && (a.Cost < limit/2 || a.Cost > limit) {
+                continue
+            }
+            if crafting == "Enchant Item" && a.Major || crafting == "Create Artifact" && !a.Major {
                 continue
             }
             if slices.ContainsFunc(a.Requirements, func(r artifact.Requirement) bool {
@@ -271,7 +278,7 @@ func (game *Game) findTreasureItem(w setup.WizardCustom, limit int) *artifact.Ar
         }
     }
     if game.Cache != nil {
-        item := artifact.MakeTreasureArtifact(game.Cache, limit)
+        item := artifact.MakeRandomItem(game.Cache, limit, crafting == "Enchant Item")
         if item.Name != "" {
             return &item
         }

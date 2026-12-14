@@ -157,6 +157,9 @@ type Artifact struct {
     Powers []Power
     Requirements []Requirement
 
+    // The final ITEMDATA byte distinguishes major from minor powers.
+    Major bool
+
     // CatalogIndex is the ITEMDATA slot this artifact came from (0-249),
     // or NotPremade if it was crafted in play.
     CatalogIndex int
@@ -393,6 +396,12 @@ func MakeRandomArtifact(cache *lbx.LbxCache) Artifact {
 // MakeTreasureArtifact is the fallback after fifty unsuccessful catalog draws.
 // Only basic bonuses qualify. Each stat can appear once.
 func MakeTreasureArtifact(cache *lbx.LbxCache, target int) Artifact {
+    return MakeRandomItem(cache, target, false)
+}
+
+// MakeRandomItem is the fallback after fifty unsuccessful catalog draws.
+// Enchant Item may select up to two basic powers priced at most 200 each.
+func MakeRandomItem(cache *lbx.LbxCache, target int, minor bool) Artifact {
 
     // random number between min and max inclusive
     randRange := func(min, max int) int {
@@ -437,8 +446,12 @@ func MakeTreasureArtifact(cache *lbx.LbxCache, target int) Artifact {
         case ArtifactTypeSword, ArtifactTypeMace, ArtifactTypeStaff, ArtifactTypeWand:
             maxPowers = 4
     }
+    if minor {
+        maxPowers = 2
+    }
     var powers []Power
     for power, kinds := range compatibilities {
+        if minor && costs[power] > 200 { continue }
         if power.Type >= PowerTypeAttack && power.Type <= PowerTypeResistance && kinds.Contains(artifact.Type) {
             powers = append(powers, power)
         }
@@ -735,8 +748,7 @@ func ReadArtifacts(cache *lbx.LbxCache) ([]Artifact, error) {
             requirements = append(requirements, Requirement{MagicType: data.DeathMagic, Amount: int(deathRanksNeeded)})
         }
 
-        // The last byte seems to be some sort of flag
-        _, err = lbx.ReadByte(reader)
+        major, err := lbx.ReadByte(reader)
         if err != nil {
             return nil, fmt.Errorf("read error: %v", err)
         }
@@ -745,6 +757,7 @@ func ReadArtifacts(cache *lbx.LbxCache) ([]Artifact, error) {
             Name: string(name),
             Image: int(image),
             Cost: int(cost),
+            Major: major != 0,
             Type: artifactType,
             Powers: powers,
             Requirements: requirements,

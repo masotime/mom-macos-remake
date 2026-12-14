@@ -2568,8 +2568,8 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         vaultEvent := event.(*GameEventVault)
                         if vaultEvent.Player.IsHuman() {
                             game.doVault(yield, vaultEvent.CreatedArtifact)
-                        } else {
-                            // FIXME: give item to AI
+                        } else if p := vaultEvent.Player; p.AIBehavior != nil && vaultEvent.CreatedArtifact != nil {
+                            p.AIBehavior.HandleMerchantItem(p, vaultEvent.CreatedArtifact, 0)
                         }
                     case *GameEventShowRandomEvent:
                         randomEvent := event.(*GameEventShowRandomEvent)

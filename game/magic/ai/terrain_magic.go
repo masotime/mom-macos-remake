@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
@@ -18,6 +19,10 @@ func TileTarget(p *player.Player, world player.AIServices, s spellbook.Spell, ro
 		return improveTerrain(p, world, s.Name)
 	case "Corruption", "Raise Volcano":
 		return ruinTerrain(p, world, s.Name, roll)
+	case "Floating Island":
+		return island(p, world, roll)
+	case "Enchant Road":
+		return roadTown(p, world)
 	case "Warp Node":
 		return nodeTarget(p, world, hostileWizards(p, world.GetEnemies(p)), false)
 	case "Disenchant True", "Disenchant Area":
@@ -188,4 +193,85 @@ func dispelTarget(p *player.Player, world player.AIServices, roll func(int) int)
 		}
 	}
 	return target, best > 0
+}
+
+// Begin at a random own city. Search straight out from it on the four
+// cardinal rays. If that town is inland, try the remaining towns in order.
+func island(p *player.Player, world player.AIServices, roll func(int) int) (data.PlanePoint, bool) {
+	towns := p.GetCities()
+	if len(towns) > 0 {
+		start := roll(len(towns))
+		for i := range towns {
+			c := towns[(i+start)%len(towns)]
+			m := world.GetMap(c.Plane)
+			if m == nil {
+				continue
+			}
+			for d := 1; d < 10; d++ {
+				for _, dir := range []image.Point{{1, 0}, {0, 1}, {-1, 0}, {0, -1}} {
+					x, y := m.WrapX(c.X+dir.X*d), c.Y+dir.Y*d
+					if !p.IsTileExplored(x, y, c.Plane) || !m.IsWater(x, y) {
+						continue
+					}
+					if stack, owner := world.FindStack(x, y, c.Plane); stack != nil && (owner != p || stack.Size() >= 9) {
+						continue
+					}
+					return data.PlanePoint{X: x, Y: y, Plane: c.Plane}, true
+				}
+			}
+		}
+	}
+	return data.PlanePoint{}, false
+}
+
+func roadTown(p *player.Player, world player.AIServices) (data.PlanePoint, bool) {
+	best := 0
+	var pos data.PlanePoint
+	for _, c := range p.GetCities() {
+		m := world.GetMap(c.Plane)
+		score := garrison(p, c)
+		if m == nil || score <= best {
+			continue
+		}
+		have, enchanted := false, false
+		for y := max(0, c.Y-2); y <= min(m.Height()-1, c.Y+2); y++ {
+			for dx := -2; dx <= 2; dx++ {
+				if road, ok := m.ExtraMap[image.Pt(m.WrapX(c.X+dx), y)][maplib.ExtraKindRoad].(*maplib.ExtraRoad); ok {
+					have, enchanted = true, enchanted || road.Enchanted
+				}
+			}
+		}
+		if have && !enchanted {
+			best, pos = score, data.PlanePoint{X: c.X, Y: c.Y, Plane: c.Plane}
+		}
+	}
+	return pos, best > 0
+}
+
+// The DOS chooser looks for an Arcanus settler party outside a town.
+// The game still checks stacking, wards, terrain and Planar Seal at arrival.
+func ShiftTarget(p *player.Player, world player.AIServices) *player.UnitStack {
+	dst := world.GetMap(data.PlaneMyrror)
+	if dst == nil {
+		return nil
+	}
+	var target *player.UnitStack
+	best := 0
+	for _, s := range p.Stacks {
+		if s.IsEmpty() || s.Plane() != data.PlaneArcanus || p.FindCity(s.X(), s.Y(), s.Plane()) != nil {
+			continue
+		}
+		settler, ship := false, false
+		for _, u := range s.Units() {
+			settler = settler || u.HasAbility(data.AbilityCreateOutpost)
+			ship = ship || u.IsTransport()
+		}
+		if !settler || ship != dst.IsWater(s.X(), s.Y()) {
+			continue
+		}
+		if v := stackCombatStrength(s); v > best {
+			target, best = s, v
+		}
+	}
+	return target
 }

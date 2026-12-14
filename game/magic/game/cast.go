@@ -137,6 +137,12 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
              "Skeletons", "Wraiths":
             game.doSummonUnit(player, units.GetUnitByName(spell.Name))
         case "Floating Island":
+            if player.IsAI() {
+                if pos, ok := ai.TileTarget(player, game.Model, spell, rand.IntN); ok {
+                    game.summonIsland(player, pos.X, pos.Y, pos.Plane)
+                }
+                return
+            }
             selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
                 game.doCastFloatingIsland(yield, player, tileX, tileY)
             }
@@ -393,6 +399,12 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeFriendlyCity, SelectedFunc: selected}
 
         case "Plane Shift":
+            if player.IsAI() {
+                if stack := ai.ShiftTarget(player, game.Model); stack != nil {
+                    _ = game.PlaneShift(stack, player)
+                }
+                return
+            }
             selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
                 game.doCastOnMap(yield, tileX, tileY, 3, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
 
@@ -509,6 +521,16 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
 
         case "Resurrection":
             heroes := player.GetDeadHeroes()
+            if player.IsAI() {
+                if len(heroes) > 0 && player.FreeHeroSlots() > 0 {
+                    chosen := slices.MaxFunc(heroes, func(a,b *herolib.Hero) int { return cmp.Compare(a.GetLbxIndex(), b.GetLbxIndex()) })
+                    if player.AddHeroToFortress(chosen) {
+                        chosen.SetStatus(herolib.StatusEmployed)
+                        game.ResolveStackAt(chosen.GetX(), chosen.GetY(), chosen.GetPlane())
+                    }
+                }
+                return
+            }
             if len(heroes) == 0 {
                 game.Events <- &GameEventNotice{Message: "No dead heroes to resurrect"}
             } else if player.FreeHeroSlots() == 0 {
@@ -2289,13 +2311,19 @@ func (game *Game) doCastGlobalEnchantment(yield coroutine.YieldFunc, player *pla
     after()
 }
 
+func (game *Game) summonIsland(p *playerlib.Player, x, y int, plane data.Plane) {
+    u := units.MakeOverworldUnitFromUnit(units.FloatingIsland, x, y, plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
+    p.AddUnit(u)
+    p.DidSummonUnit(u)
+    p.LiftFog(x, y, 1, plane)
+    game.ResolveStackAt(x, y, plane)
+    game.discoverWizards(nil)
+}
+
 func (game *Game) doCastFloatingIsland(yield coroutine.YieldFunc, player *playerlib.Player, tileX int, tileY int) {
     update := func (x int, y int, frame int) {
         if frame == 5 {
-            overworldUnit := units.MakeOverworldUnitFromUnit(units.FloatingIsland, tileX, tileY, game.Model.CurrentMap().Plane, player.Wizard.Banner, player.MakeExperienceInfo(), player.MakeUnitEnchantmentProvider())
-            player.AddUnit(overworldUnit)
-            player.LiftFog(tileX, tileY, 1, game.Model.Plane)
-            game.discoverWizards(nil)
+            game.summonIsland(player, tileX, tileY, game.Model.Plane)
         }
     }
 
