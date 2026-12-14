@@ -39,7 +39,7 @@ func (m *CombatModel) deadTargets(a *Army, animate bool) []*ArmyUnit {
 }
 
 func (m *CombatModel) castingTarget(a *Army, s spellbook.Spell) (*ArmyUnit, bool) {
-	if !s.Valid() {
+	if !s.Valid() || !m.environmentAllows(s) {
 		return nil, false
 	}
 	team := m.GetTeamForArmy(a)
@@ -82,6 +82,8 @@ func (m *CombatModel) castingTarget(a *Army, s spellbook.Spell) (*ArmyUnit, bool
 		if m.Landscape == CombatLandscapeWater {
 			return nil, false
 		}
+		_, _, ok := m.spellSquare(a, s, nil)
+		return nil, ok
 	default:
 		switch s.SpellType {
 		case 1, 15:
@@ -230,4 +232,22 @@ func (m *CombatModel) chooseRevival(a *Army, targets []*ArmyUnit, action string,
 	default:
 		m.Events <- &CombatSelectTargets{Title: "Select a unit to " + action, Targets: targets, Select: selectTarget, Army: a}
 	}
+}
+
+// The human spell list checks flight and non-corporeality for water
+// battles. The separate AI scoring routine also excludes Phantom Warriors.
+func (m *CombatModel) environmentAllows(s spellbook.Spell) bool {
+	switch s.Name {
+	case "Magic Vortex":
+		return len(m.MagicVortexes) < 10
+	case "Earth Elemental", "Fire Elemental":
+		return m.Landscape != CombatLandscapeWater
+	}
+	return true
+}
+
+// Call Chaos checks the base unit and undead bit, unlike the single-target
+// overland spell. A repeat mutation can add a different ability.
+func channelableInBattle(u *ArmyUnit) bool {
+	return u.Unit.GetRawUnit().Race != data.RaceFantastic && !u.IsUndead()
 }

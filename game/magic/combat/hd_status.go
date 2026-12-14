@@ -25,6 +25,8 @@ func statusLine(u *ArmyUnit, limit int) string {
 	var labels []string
 	if u.IsWebbed() {
 		labels = append(labels, fmt.Sprintf("Web strength %d", u.WebHealth))
+	} else if u.HasCurse(data.UnitCurseWeb) && u.Unit != nil && u.Unit.IsFlying() {
+		labels = append(labels, "Grounded by Web")
 	}
 	for _, effect := range u.GetCurses() {
 		if effect != data.UnitCurseWeb {

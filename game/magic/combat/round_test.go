@@ -26,12 +26,19 @@ func TestRoundWebAndSelection(t *testing.T) {
 	}
 	m.NextTurn()
 	m.NextTurn()
-	if u.IsWebbed() || !u.IsFlying() || !u.MovesLeft.Equals(fraction.Zero()) {
+	if u.IsWebbed() || u.IsFlying() || statusText(u) != "Grounded by Web" || !u.MovesLeft.Equals(fraction.Zero()) {
 		t.Fatal("breakout", u.MovesLeft)
 	}
 	m.NextUnit()
 	if m.CurrentTurn != 4 || m.SelectedUnit != m.DefendingArmy.units[0] {
 		t.Fatal("next free round", m.CurrentTurn)
+	}
+	if u.MovesLeft.IsZero() || u.IsFlying() {
+		t.Fatal("should be walking")
+	}
+	u.RemoveCurse(data.UnitCurseWeb)
+	if !u.IsFlying() || statusText(u) != "" {
+		t.Fatal("dispelling the residue should restore flight")
 	}
 	for _, side := range []*Army{m.AttackingArmy, m.DefendingArmy} {
 		m.ApplyCurse(side.units[0], data.UnitCurseBlackSleep)

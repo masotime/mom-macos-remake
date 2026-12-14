@@ -1,0 +1,97 @@
+package combat
+
+import (
+	"image"
+	"math/rand/v2"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+func TestCracksCallHitsSquare(t *testing.T) {
+	for _, kind := range []units.Unit{units.GreatWyrm, units.Pegasai, units.PhantomWarrior} {
+		m := planningField(spellbook.Spells{})
+		m.CracksCallChance = 100
+		createCityWall(m.Tiles, TownCenterX, TownCenterY, 4)
+		target := m.WallTiles()[0]
+		u := m.DefendingArmy.AddUnit(units.MakeOverworldUnit(kind, 0, 0, data.PlaneArcanus))
+		u.Model, u.Team, u.X, u.Y = m, TeamDefender, target.X, target.Y
+		m.setTileUnit(u.X, u.Y, u)
+		s := spellbook.Spell{Name: "Cracks Call"}
+		m.doTileTargetSpell(&ProxySpellSystem{Model: m}, s, u.X, u.Y)
+		(&ProxyActions{Model: m}).DoProjectiles()
+		if m.ContainsWall(u.X, u.Y) || (u.GetHealth() == 0 && u.DeathReason() == DamageIrreversable) != kind.HasAbility(data.AbilityMerging) {
+			t.Errorf("%s wall %t removed %t", kind.Name, m.ContainsWall(u.X, u.Y), u.GetHealth() == 0)
+		}
+	}
+}
+
+func TestBattleMutationEligibility(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	u := m.AttackingArmy.units[0]
+	u.Unit.AddEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin)
+	if !channelableInBattle(u) || units.AcceptsOverlandSpell(u.Unit, spellbook.Spell{Name: "Chaos Channels"}) || channelableInBattle(m.DefendingArmy.units[2]) {
+		t.Fatal("battle mutation eligibility")
+	}
+}
+
+func TestVortexMovementAndLimits(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	v := &MagicVortex{X: 2, Y: 2}
+	if !m.vortexStepAllowed(v, 1, 1) || m.vortexStepAllowed(v, 4, 2) || m.vortexStepAllowed(v, 2, 2) {
+		t.Fatal("fourth move")
+	}
+	rng := rand.New(rand.NewPCG(123, 44))
+	for range 1000 {
+		next := m.vortexStep(v, rng.IntN)
+		if !m.vortexStepAllowed(v, next.X, next.Y) {
+			t.Fatal("off board")
+		}
+		// In a corner all legal choices can be too close. The original
+		// relaxes the previous-square check after fifty tries.
+		if v.hasPrevious && next == v.previous && v.X > 0 && v.Y > 0 && v.X < m.MaxWidth()-1 && v.Y < m.MaxHeight()-1 {
+			t.Fatal("doubled back")
+		}
+		v.previous, v.hasPrevious = image.Pt(v.X, v.Y), true
+		v.X, v.Y = next.X, next.Y
+	}
+	m.MagicVortexes = make([]*MagicVortex, 10)
+	if m.environmentAllows(spellbook.Spell{Name: "Magic Vortex"}) {
+		t.Fatal("limit")
+	}
+	m.Landscape = CombatLandscapeWater
+	if m.environmentAllows(spellbook.Spell{Name: "Earth Elemental"}) || !m.environmentAllows(spellbook.Spell{Name: "Phantom Warriors"}) {
+		t.Fatal("summon at sea")
+	}
+}
+
+func TestVortexImpactsAndSelection(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	u := m.SelectedUnit
+	m.SelectedUnit = nil
+	v := &MagicVortex{X: u.X, Y: u.Y}
+	m.Tiles[v.Y][v.X].InsideTown = true
+	roll := func(n int) int {
+		if n != 3 {
+			t.Fatalf("unexpected die %d", n)
+		}
+		return 1
+	}
+	m.vortexDamage(v, &FakeDamageIndicators{}, roll, ComputeRoll)
+	if u.GetDamage() != 5 || m.CollateralDamage != 5 || u.NormalDamage != 5 {
+		t.Fatal("central hit or city damage", u.GetDamage(), m.CollateralDamage)
+	}
+	u.AddEnchantment(data.UnitEnchantmentRighteousness)
+	m.vortexDamage(v, &FakeDamageIndicators{}, roll, ComputeRoll)
+	if u.GetDamage() != 5 {
+		t.Fatal("Righteousness")
+	}
+	u.RemoveEnchantment(data.UnitEnchantmentRighteousness)
+	m.vortexDamage(v, &FakeDamageIndicators{}, roll, ComputeRoll)
+	m.resumeAfterVortex(u)
+	if u.GetHealth() != 0 || m.SelectedUnit == u || m.SelectedUnit == nil {
+		t.Fatal("dead unit reselected")
+	}
+}

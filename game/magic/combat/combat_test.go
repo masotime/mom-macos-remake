@@ -1883,9 +1883,15 @@ func TestRemoteUnitCastProjectile(test *testing.T) {
         var remove Expecter
         remove.HandleEvent = func(event RemoteEvent, expectedId uint64, spellName string, model *CombatModel) {
             switch event.GetType() {
+                case RemoteTileTargetSpellType:
+                    tile := event.(*RemoteTileTargetSpellEvent)
+                    target := model.GetUnit(tile.X, tile.Y)
+                    if spellName == "Cracks Call" && tile.Spell == spellName && target != nil && target.Id == expectedId {
+                        didCastSpell = true
+                    }
                 case RemoteUnitTargetSpellType:
                     event := event.(*RemoteUnitTargetSpellEvent)
-                    if event.TargetId == expectedId && event.Spell == spellName {
+                    if spellName != "Cracks Call" && event.TargetId == expectedId && event.Spell == spellName {
                         didCastSpell = true
                     }
                 case RemoteRemoveUnitType:

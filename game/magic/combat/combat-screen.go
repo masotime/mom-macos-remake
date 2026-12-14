@@ -2944,8 +2944,7 @@ func (combat *CombatScreen) GetMagicVortexMoveTile(yield coroutine.YieldFunc, vo
 
         combat.MouseState = CombatNotOk
 
-        totalDistance := abs(vortex.X - combat.MouseTileX) + abs(vortex.Y - combat.MouseTileY)
-        if totalDistance == 1 && mouseY < scale.Scale(combat.hudTop()) {
+        if combat.Model.vortexStepAllowed(vortex, combat.MouseTileX, combat.MouseTileY) && mouseY < scale.Scale(combat.hudTop()) {
             combat.MouseState = CombatMoveOk
 
             if inputmanager.LeftClick() {
@@ -2962,7 +2961,7 @@ func (combat *CombatScreen) UpdateMagicVortexes(yield coroutine.YieldFunc, actio
     defer func(){
         // FIXME: the selected unit could have been killed here while moving the vortex
         // check if it is still alive before restoring it?
-        combat.Model.SelectedUnit = selectedUnit
+        combat.Model.resumeAfterVortex(selectedUnit)
     }()
 
     for _, vortex := range combat.Model.MagicVortexes {

@@ -33,7 +33,7 @@ func TestHDEscapeBattleReport(t *testing.T) {
 func TestHDWebStrengthTracksBreakout(t *testing.T) {
 	knights := units.MakeOverworldUnitFromUnit(units.DeathKnights, 0, 0, data.PlaneArcanus, data.BannerRed, &units.NoExperienceInfo{}, &units.NoEnchantments{})
 	u := &ArmyUnit{Unit: knights, Team: TeamDefender, Model: &CombatModel{DefendingArmy: &Army{}, AttackingArmy: &Army{}}, WebHealth: 12, Curses: []data.UnitEnchantment{data.UnitCurseWeb}}
-	for turn, want := range []string{"Web strength 12", "Web strength 3", ""} {
+	for turn, want := range []string{"Web strength 12", "Web strength 3", "Grounded by Web"} {
 		if got := statusText(u); got != want {
 			t.Fatalf("turn %d got %q, want %q", turn, got, want)
 		}

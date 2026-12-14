@@ -746,8 +746,9 @@ func (unit *ArmyUnit) ProcessWeb() {
     for _, a := range []data.AbilityType{data.AbilityFireBreath, data.AbilityLightningBreath, data.AbilityDoomGaze} {
         damage += int(unit.GetAbilityValue(a))
     }
-    unit.WebHealth -= damage
-    if unit.WebHealth <= 0 { unit.RemoveCurse(data.UnitCurseWeb) }
+    // Breaking the strands ends immobilization. The remaining spell
+    // bit still prevents flight until dispelled.
+    unit.WebHealth = max(0, unit.WebHealth-damage)
 }
 
 func (unit *ArmyUnit) ReduceInvulnerability(damage int) int {
@@ -1709,6 +1710,8 @@ type MagicVortex struct {
 
     MoveX float64
     MoveY float64
+    previous image.Point
+    hasPrevious bool
     Selected bool
 }
 
@@ -2243,7 +2246,7 @@ func (model *CombatModel) ContainsMagicVortex(x int, y int) bool {
 }
 
 func (model *CombatModel) CanMoveTo(unit *ArmyUnit, x int, y int, infiniteMovement bool) bool {
-    if unit.IsIslandBound() {
+    if unit.IsIslandBound() || model.ContainsMagicVortex(x, y) {
         return false
     }
 
@@ -3327,6 +3330,13 @@ func (model *CombatModel) doTileTargetSpell(spellSystem SpellSystem, spell spell
             model.CreateEarthToMud(x, y)
         case "Disrupt":
             model.AddProjectile(spellSystem.CreateDisruptProjectile(x, y))
+        case "Cracks Call":
+            if model.ContainsWall(x, y) {
+                model.AddProjectile(spellSystem.CreateDisruptProjectile(x, y))
+            }
+            if u := model.GetUnit(x, y); u != nil && !u.IsFlying() && !u.HasAbility(data.AbilityNonCorporeal) {
+                model.AddProjectile(spellSystem.CreateCracksCallProjectile(u))
+            }
     }
 }
 
@@ -3496,6 +3506,13 @@ func (model *CombatModel) doAnimateDeadUnit(army *Army, killedUnit *ArmyUnit, x 
 // Only a completed cast or a counter consumes resources. Cancelling target selection is free.
 func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitCaster *ArmyUnit, spell spellbook.Spell, castedCallback func(bool)){
 
+    if !model.environmentAllows(spell) {
+        if !army.IsAI() {
+            model.Events <- &CombatEventMessage{Message: "That spell cannot be cast here."}
+        }
+        return
+    }
+
     if !model.summonAllowed(army, spell) {
         if !army.IsAI() {
             model.Events <- &CombatEventMessage{Message: "There is no room for another unit."}
@@ -3545,10 +3562,6 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
     }
 
     healingTarget := targetNonDeath
-    chaosChannelsTarget := func (target *ArmyUnit) bool {
-        return target.Unit.GetRace() != data.RaceFantastic
-    }
-
     warpCreatureTarget := func (target *ArmyUnit) bool {
         if target.GetRace() == data.RaceFantastic {
             return false
@@ -3636,20 +3649,10 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
         case "Mass Healing":
             model.DoAllUnitsSpell(army, spell, TargetFriend, standardUnitTarget, targetNonDeath)
         case "Cracks Call":
-            model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.IsFlying() {
-                    return false
-                }
-
-                if target.HasAbility(data.AbilityNonCorporeal) {
-                    return false
-                }
-
-                if target.HasAbility(data.AbilityMerging) {
-                    return false
-                }
-
-                return true
+            model.DoTargetTileSpell(army, spell, model.IsInsideMap, func(x, y int){
+                model.doTileTargetSpell(spellSystem, spell, x, y)
+                model.RemoteTileTargetSpell(spell, x, y)
+                castedCallback(true)
             })
         case "Earth to Mud":
             model.DoTargetTileSpell(army, spell, func (x int, y int) bool { return true }, func (x int, y int){
@@ -3709,6 +3712,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
 
             model.DoTargetTileSpell(army, spell, unoccupied, func (x int, y int){
                 vortex := spellSystem.CreateMagicVortex(model.GetTeamForArmy(army), x, y)
+                vortex.Moved = true
                 vortex.Id = model.NextMagicVortexId()
                 model.MagicVortexes = append(model.MagicVortexes, vortex)
                 model.RemoteCreateMagicVortex(vortex.Team, x, y)
@@ -3955,14 +3959,14 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
 
                     // chaos channels
                     case 2:
-                        if chaosChannelsTarget(unit) {
+                        if channelableInBattle(unit) {
                             model.AddProjectile(spellSystem.CreateChaosChannelsProjectile(unit))
                             model.RemoteUnitTargetSpell(unit, spellbook.Spell{Name: "Chaos Channels"}, nil, army)
                         }
 
                     // warp creature
                     case 3:
-                        if warpCreatureTarget(unit) {
+                        if !unit.IsMagicImmune(data.ChaosMagic) {
                             model.AddProjectile(spellSystem.CreateWarpCreatureProjectile(unit, 0))
                             model.RemoteUnitTargetSpell(unit, spellbook.Spell{Name: "Warp Creature"}, nil, army)
                         }
@@ -4692,6 +4696,7 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
             event := event.(*RemoteCreateMagicVortexEvent)
             spellSystem.With(func (spellSystem SpellSystem) {
                 vortex := spellSystem.CreateMagicVortex(event.Team, event.X, event.Y)
+                vortex.Moved = true
                 vortex.Id = model.NextMagicVortexId()
                 model.MagicVortexes = append(model.MagicVortexes, vortex)
             })
@@ -4787,7 +4792,12 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
             unit := model.GetUnitById(event.Id)
             enchantment := event.Enchantment
             if unit != nil {
-                unit.AddEnchantment(enchantment)
+                switch enchantment {
+                    case data.UnitEnchantmentChaosChannelsDemonSkin, data.UnitEnchantmentChaosChannelsDemonWings, data.UnitEnchantmentChaosChannelsFireBreath:
+                        if !unit.Unit.HasEnchantment(enchantment) { unit.Unit.AddEnchantment(enchantment) }
+                    default:
+                        unit.AddEnchantment(enchantment)
+                }
             }
 
         case RemoteRemoveArmyEnchantmentType:
@@ -5902,10 +5912,12 @@ func (model *CombatModel) CreateWraithFormProjectileEffect() func(*ArmyUnit) {
 
 func (model *CombatModel) CreateChaosChannelsProjectileEffect() func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if units.AcceptsOverlandSpell(unit.Unit, spellbook.Spell{Name: "Chaos Channels"}) {
+        if channelableInBattle(unit) {
             choice := units.ChaosMutation(unit.Unit, rand.IntN)
-            unit.Unit.AddEnchantment(choice)
-            model.RemoteEnchantment(unit, choice)
+            if !unit.Unit.HasEnchantment(choice) {
+                unit.Unit.AddEnchantment(choice)
+                model.RemoteEnchantment(unit, choice)
+            }
         }
     })
 }
@@ -6178,108 +6190,8 @@ func (target *WallTarget) GetY() int {
     return target.Y
 }
 
-func (model *CombatModel) MoveMagicVortex(vortex *MagicVortex, actions AIUnitActionsInterface, damageIndicators AddDamageIndicators, doMove bool, moveX int, moveY int) {
-    // this is when the player/ai chooses an explicit tile to move the vortex to
-    if doMove {
-        path := pathfinding.Path{
-            image.Pt(moveX, moveY),
-        }
-
-        actions.MoveMagicVortex(vortex, path)
-        model.RemoteMoveMagicVortex(vortex, path)
-        model.ApplyMagicVortexDamage(vortex, damageIndicators)
-        return
-    }
-
-    lastX := -1
-    lastY := -1
-
-    // otherwise let the vortex move randomly 3 times, but not back to the last position
-    for range 3 {
-        // move in one of the 4 cardinal directions
-        choices := []image.Point{image.Pt(-1,0), image.Pt(1,0), image.Pt(0,-1), image.Pt(0,1)}
-
-        choices = slices.DeleteFunc(choices, func(p image.Point) bool {
-            newX := vortex.X + p.X
-            newY := vortex.Y + p.Y
-
-            if newX < 0 || newY < 0 || newY >= len(model.Tiles) || newX >= len(model.Tiles[newY]) {
-                return true
-            }
-
-            // cant move back to the last position
-            if newX == lastX && newY == lastY {
-                return true
-            }
-
-            return false
-        })
-
-        choice := choices[rand.N(len(choices))]
-
-        dx := choice.X
-        dy := choice.Y
-
-        path := pathfinding.Path{
-            image.Pt(vortex.X + dx, vortex.Y + dy),
-        }
-
-        lastX = vortex.X
-        lastY = vortex.Y
-
-        actions.MoveMagicVortex(vortex, path)
-        model.RemoteMoveMagicVortex(vortex, path)
-
-        model.ApplyMagicVortexDamage(vortex, damageIndicators)
-    }
-}
-
 func chance(percent int) bool {
     return rand.N(100) < percent
-}
-
-func (model *CombatModel) ApplyMagicVortexDamage(vortex *MagicVortex, damageIndicators AddDamageIndicators) {
-    // the unit at the new location takes 5 doom damage
-    // any adjacent damage has a 33% chance to take a 5 strength magic armor piercing attack
-    for dx := -1; dx <= 1; dx++ {
-        for dy := -1; dy <= 1; dy++ {
-
-            cx := vortex.X + dx
-            cy := vortex.Y + dy
-
-            unit := model.GetUnit(cx, cy)
-            if unit != nil {
-                switch {
-                    // the tile that the vortex is on applies 5 doom damage
-                    case dx == 0 && dy == 0:
-                        immune := unit.HasAbility(data.AbilityMagicImmunity) || unit.HasEnchantment(data.UnitEnchantmentRighteousness)
-                        if !immune {
-                            doomDamage := 5
-                            unit.TakeDamage(doomDamage, DamageNormal)
-                            model.RemoteDamage(unit, DamageNormal, doomDamage)
-                            damageIndicators.AddDamageIndicator(unit, doomDamage)
-                            model.RemoteDamageIndicator(unit, doomDamage)
-                        }
-                    case chance(33):
-                        // strength 5 magic armor piercing attack, assume tohit=30
-                        appliedDamge, _ := ApplyDamage(unit, []int{ComputeRoll(5, 30)}, units.DamageRangedMagical, DamageSourceSpell, DamageModifiers{ArmorPiercing: true, Magic: data.ChaosMagic})
-                        model.RemoteDamage(unit, DamageNormal, appliedDamge)
-                        damageIndicators.AddDamageIndicator(unit, appliedDamge)
-                        model.RemoteDamageIndicator(unit, appliedDamge)
-                }
-
-
-                if unit.GetHealth() <= 0 {
-                    model.KillUnit(unit)
-                }
-            }
-        }
-    }
-
-    if model.InsideTown(vortex.X, vortex.Y) {
-        // TODO: remote
-        model.CollateralDamage += 5
-    }
 }
 
 // returns true if the unit dies while moving (through a wall of fire)

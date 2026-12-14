@@ -110,6 +110,9 @@ func (u *ArmyUnit) targetRating(s spellbook.Spell, friendly bool) int {
 		if u.IsFlying() || u.HasAbility(data.AbilityNonCorporeal) || u.HasAbility(data.AbilityMerging) {
 			return -1
 		}
+		if u.Model.ContainsWall(u.X, u.Y) {
+			return u.battleValue() + 30
+		}
 		return u.battleValue()
 	}
 	if s.Name == "Web" {
@@ -242,6 +245,15 @@ func (m *CombatModel) DoAITargetUnitSpell(p ArmyPlayer, s spellbook.Spell, _ Tea
 func (m *CombatModel) spellSquare(a *Army, s spellbook.Spell, eligible func(int, int) bool) (int, int, bool) {
 	if len(m.Tiles) == 0 || (s.Name == "Earth to Mud" && m.Landscape == CombatLandscapeWater) {
 		return 0, 0, false
+	}
+	if s.Name == "Cracks Call" {
+		if u := m.magicTarget(a, s, oppositeTeam(m.GetTeamForArmy(a)), nil); u != nil {
+			return u.X, u.Y, true
+		}
+		if a == m.DefendingArmy {
+			return 0, 0, false
+		}
+		s.Name = "Disrupt"
 	}
 	type influence struct{ x, y, sign int }
 	var field []influence

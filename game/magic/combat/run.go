@@ -582,6 +582,8 @@ func Run(model *CombatModel) CombatState {
     for state == CombatStateRunning {
 
         // let magic vortexes move around randomly, the ai won't move them on its own
+        selected := model.SelectedUnit
+        model.SelectedUnit = nil
         for _, vortex := range model.MagicVortexes {
             if !vortex.Moved {
                 model.MoveMagicVortex(vortex, actions, &FakeDamageIndicators{}, false, 0, 0)
@@ -589,6 +591,7 @@ func Run(model *CombatModel) CombatState {
             }
         }
 
+        model.resumeAfterVortex(selected)
         model.Update(spellSystem, actions, false, 0, 0)
 
         stop := false
