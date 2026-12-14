@@ -37,7 +37,7 @@ func RetortHint(r data.Retort) string {
 	case data.RetortRunemaster:
 		effect = "Arcane spells cost 25% less and gain 25% more research. Your dispelling strength doubles."
 	case data.RetortCharismatic:
-		effect = "Hire mercenaries and buy artifacts from merchants for half the usual price."
+		effect = "Pay half for heroes, mercenaries and merchant items. Diplomatic gains double and penalties are halved."
 	case data.RetortNatureMastery, data.RetortSorceryMastery, data.RetortChaosMastery:
 		realm := map[data.Retort]string{data.RetortNatureMastery: "Nature", data.RetortSorceryMastery: "Sorcery", data.RetortChaosMastery: "Chaos"}[r]
 		effect = realm + " nodes give double power. " + realm + " spells cost 15% less, gain 15% more research and are harder to dispel."

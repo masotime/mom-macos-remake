@@ -1772,17 +1772,7 @@ func (game *Game) doSelectUnit(yield coroutine.YieldFunc, player *playerlib.Play
 }
 
 func (game *Game) doSummonHero(player *playerlib.Player, champion bool) {
-    var choices []*herolib.Hero
-    for _, hero := range player.HeroPool {
-        // torin is not summonable through this method
-        if hero.Status == herolib.StatusAvailable && hero.IsChampion() == champion && hero.HeroType != herolib.HeroTorin {
-            choices = append(choices, hero)
-        }
-    }
-
-    if len(choices) > 0 {
-        hero := choices[rand.N(len(choices))]
-
+    if hero := summonedHero(player, champion); hero != nil {
         summonEvent := GameEventSummonHero{
             Hero: hero,
             Player: player,

@@ -513,26 +513,14 @@ func (hero *Hero) GetRequiredFame() int {
     return hero.HeroType.GetRequiredFame()
 }
 
-// fee is halved if the hiring wizard is charismatic, handle that elsewhere
+func (hero *Hero) BaseHireFee() int {
+    return 100 + hero.HeroType.GetRequiredFame()*10
+}
+
+// Human players pay a surcharge for a trained hero.
 func (hero *Hero) GetHireFee() int {
-    base := 100 + hero.HeroType.GetRequiredFame() * 10
-
-    levelInt := 1
-
-    level := hero.GetHeroExperienceLevel()
-    switch level {
-        case units.ExperienceHero: levelInt = 1
-        case units.ExperienceMyrmidon: levelInt = 2
-        case units.ExperienceCaptain: levelInt = 3
-        case units.ExperienceCommander: levelInt = 4
-        case units.ExperienceChampionHero: levelInt = 5
-        case units.ExperienceLord: levelInt = 6
-        case units.ExperienceGrandLord: levelInt = 7
-        case units.ExperienceSuperHero: levelInt = 8
-        case units.ExperienceDemiGod: levelInt = 9
-    }
-
-    return base * (3 + levelInt) / 4
+    base := hero.BaseHireFee()
+    return base + base * int(hero.GetHeroExperienceLevel()) / 4
 }
 
 func (hero *Hero) AdjustHealth(amount int) {

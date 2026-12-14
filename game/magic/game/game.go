@@ -1867,57 +1867,6 @@ func (game *Game) doVault(yield coroutine.YieldFunc, newArtifact *artifact.Artif
     game.PopDrawer()
 }
 
-/* random chance to create a hire hero event
- */
-func (game *Game) maybeHireHero(player *playerlib.Player) {
-    if len(player.AliveHeroes()) >= 6 {
-        return
-    }
-    // chance as an integer between 0-100
-
-    // every 25 fame increases chance by 1
-    // every hero reduces chance by a fraction (1 hero = halve chance. 2 heroes = 1/3 chance)
-    chance := (3 + player.GetFame() / 25) / ((len(player.AliveHeroes()) + 3) / 2)
-    if player.Wizard.RetortEnabled(data.RetortFamous) {
-        chance *= 2
-    }
-
-    if chance > 10 {
-        chance = 10
-    }
-
-    if rand.N(100) < chance {
-        var heroCandidates []*herolib.Hero
-        for _, hero := range player.HeroPool {
-            // torin can never be hired
-            if hero.HeroType == herolib.HeroTorin {
-                continue
-            }
-
-            if hero.Status == herolib.StatusAvailable {
-                if hero.GetRequiredFame() <= player.GetFame() {
-                    heroCandidates = append(heroCandidates, hero)
-                }
-            }
-        }
-
-        if len(heroCandidates) > 0 {
-            hero := heroCandidates[rand.N(len(heroCandidates))]
-
-            fee := hero.GetHireFee()
-            if fee > player.Gold {
-                // hero gains a level if the player can't afford to hire them
-                hero.GainLevel(units.ExperienceChampionHero)
-            } else {
-                select {
-                    case game.Events <- &GameEventHireHero{Cost: fee, Hero: hero, Player: player}:
-                    default:
-                }
-            }
-        }
-    }
-}
-
 /* show the hire hero popup, and if the user clicks 'hire' then add the hero to the player's list of heroes
  */
 func (game *Game) doHireHero(yield coroutine.YieldFunc, cost int, hero *herolib.Hero, player *playerlib.Player, atFortress bool, point data.PlanePoint) {
@@ -1974,130 +1923,6 @@ func (game *Game) doHireHero(yield coroutine.YieldFunc, cost int, hero *herolib.
     yield()
 }
 
-/* random chance to create a hire mercenaries event
- */
-func (game *Game) maybeHireMercenaries(player *playerlib.Player) {
-    if game.Model.TurnNumber <= 30 {
-        return
-    }
-
-    fortressCity := player.FindFortressCity()
-    if fortressCity == nil {
-        return  // player is being banished
-    }
-
-    // chance to create an event
-    chance := 1 + player.GetFame() / 20
-    if player.Wizard.RetortEnabled(data.RetortFamous) {
-        chance *= 2
-    }
-    if chance > 10 {
-        chance = 10
-    }
-
-    if rand.N(100) >= chance {
-        return
-    }
-
-    // unit type
-    presentOnArcanus := false
-    presentOnMyrror := false
-    for _, city := range player.Cities {
-        if city.Plane == data.PlaneArcanus {
-            presentOnArcanus = true
-        }
-        if city.Plane == data.PlaneMyrror {
-            presentOnMyrror = true
-        }
-    }
-
-    var unitCandidates []*units.Unit
-    for _, unit := range units.AllUnits {
-        if unit.Race == data.RaceFantastic || unit.Race == data.RaceHero {
-            continue
-        }
-
-        if unit.IsSettlers() {
-            continue
-        }
-
-        if unit.Name == "Trireme" || unit.Name == "Galley" || unit.Name == "Warship" {
-            continue
-        }
-
-        isFromPresentPlane := false
-        if presentOnArcanus {
-            for _, race := range data.ArcanianRaces() {
-                if unit.Race == race {
-                    isFromPresentPlane = true
-                    break
-                }
-            }
-        }
-        if !isFromPresentPlane && presentOnMyrror {
-            for _, race := range data.MyrranRaces() {
-                if unit.Race == race {
-                    isFromPresentPlane = true
-                    break
-                }
-            }
-        }
-        if !isFromPresentPlane {
-            continue
-        }
-
-        unitCandidates = append(unitCandidates, &unit)
-    }
-    if len(unitCandidates) == 0 {
-        return
-    }
-
-    unit := unitCandidates[rand.IntN(len(unitCandidates))]
-
-    // number of units
-    count := 1
-    countRoll := rand.N(100) + player.GetFame()
-    switch {
-        case countRoll > 90: count = 3
-        case countRoll > 60: count = 2
-    }
-
-    // experience
-    level := 1
-    experience := 20
-    experienceRoll := rand.N(100) + player.GetFame()
-    switch {
-        case experienceRoll > 90:
-            level = 3
-            experience = 120
-        case experienceRoll > 60:
-            level = 2
-            experience = 60
-    }
-
-    // cost
-    cost := count * unit.ProductionCost * (level + 3) / 2
-    if player.Wizard.RetortEnabled(data.RetortCharismatic) {
-        cost /= 2
-    }
-    if player.Gold < cost {
-        return
-    }
-
-    // create units
-    var overworldUnits []*units.OverworldUnit
-    for range count {
-        overworldUnit := units.MakeOverworldUnitFromUnit(*unit, fortressCity.X, fortressCity.Y, fortressCity.Plane, player.Wizard.Banner, player.MakeExperienceInfo(), player.MakeUnitEnchantmentProvider())
-        overworldUnit.Experience = experience
-        overworldUnits = append(overworldUnits, overworldUnit)
-    }
-
-    select {
-        case game.Events <- &GameEventHireMercenaries{Cost: cost, Units: overworldUnits, Player: player}:
-        default:
-    }
-}
-
 /* show the hire mercenaries popup, and if the user clicks 'hire' then add the units to the player's list of units
  */
 func (game *Game) doHireMercenaries(yield coroutine.YieldFunc, cost int, units []*units.OverworldUnit, player *playerlib.Player) {
@@ -2132,19 +1957,8 @@ func (game *Game) doHireMercenaries(yield coroutine.YieldFunc, cost int, units [
     }
 }
 
-/* random chance to create a merchant event
- */
 func (game *Game) maybeBuyFromMerchant(player *playerlib.Player) {
-    // chance to create an event
-    chance := 2 + player.GetFame() / 25
-    if player.Wizard.RetortEnabled(data.RetortFamous) {
-        chance *= 2
-    }
-    if chance > 10 {
-        chance = 10
-    }
-
-    if rand.N(100) >= chance {
+    if player.IsAI() || rand.N(100) >= offerChance(player, 2 + player.GetFame() / 25) {
         return
     }
 
@@ -2169,12 +1983,8 @@ func (game *Game) maybeBuyFromMerchant(player *playerlib.Player) {
 
     artifact := artifactCandidates[rand.IntN(len(artifactCandidates))]
 
-    // cost
-    cost := artifact.Cost
-    if player.Wizard.RetortEnabled(data.RetortCharismatic) {
-        cost /= 2
-    }
-    if player.Gold < cost {
+    cost, ok := merchantPrice(player, artifact.Cost)
+    if !ok {
         return
     }
 
@@ -2677,11 +2487,24 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                     case *GameEventHireHero:
                         hire := event.(*GameEventHireHero)
                         player := hire.Player
+                        if hire.Cost > 0 {
+                            // This turn's merchant and mercenaries may have been paid
+                            // between queuing and presenting the hero.
+                            if _, ok := heroPrice(player, hire.Hero); !ok {
+                                if player.IsHuman() {
+                                    hire.Hero.GainLevel(units.ExperienceChampionHero)
+                                }
+                                break
+                            }
+                        }
                         if player.IsHuman() {
                             game.doHireHero(yield, hire.Cost, hire.Hero, player, true, data.PlanePoint{})
                         } else {
                             if player.AIBehavior != nil {
-                                player.AIBehavior.HandleHireHero(player, hire.Hero, 0, true, data.PlanePoint{})
+                                player.AIBehavior.HandleHireHero(player, hire.Hero, hire.Cost, true, data.PlanePoint{})
+                                if hire.Hero.Status == herolib.StatusEmployed {
+                                    game.ResolveStackAt(hire.Hero.GetX(), hire.Hero.GetY(), hire.Hero.GetPlane())
+                                }
                             }
                         }
                     case *GameEventHireMercenaries:
@@ -2692,6 +2515,10 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         } else {
                             if player.AIBehavior != nil {
                                 player.AIBehavior.HandleHireMercenaries(player, hire.Units, hire.Cost)
+                                if len(hire.Units) > 0 && player.FindStackByUnit(hire.Units[0]) != nil {
+                                    u := hire.Units[0]
+                                    game.ResolveStackAt(u.GetX(), u.GetY(), u.GetPlane())
+                                }
                             }
                         }
                     case *GameEventPauseWatchMode:
@@ -7745,9 +7572,11 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
         player.RemoveCity(city)
     }
 
-    game.maybeHireHero(player)
-    game.maybeHireMercenaries(player)
-    game.maybeBuyFromMerchant(player)
+    if !timeStop && !player.Defeated && !player.Banished && player.FindFortressCity() != nil {
+        game.maybeBuyFromMerchant(player)
+        game.maybeHireMercenaries(player)
+        game.maybeHireHero(player)
+    }
 
     player.UpdateFogVisibility()
 
