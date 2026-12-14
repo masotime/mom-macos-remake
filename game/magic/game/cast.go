@@ -18,6 +18,7 @@ import (
     herolib "github.com/kazzmir/master-of-magic/game/magic/hero"
     fontslib "github.com/kazzmir/master-of-magic/game/magic/fonts"
     "github.com/kazzmir/master-of-magic/game/magic/music"
+    "github.com/kazzmir/master-of-magic/game/magic/ai"
     "github.com/kazzmir/master-of-magic/game/magic/units"
     "github.com/kazzmir/master-of-magic/game/magic/maplib"
     "github.com/kazzmir/master-of-magic/game/magic/data"
@@ -1364,6 +1365,10 @@ func (game *Game) MakeSubversionUI(caster *playerlib.Player, spell spellbook.Spe
 }
 
 func (game *Game) doCastSpellWard(player *playerlib.Player, spell spellbook.Spell) {
+    if player.IsAI() {
+        game.doCastCityEnchantment(spell, player, LocationTypeFriendlyCity, data.CityEnchantmentNone)
+        return
+    }
     wards := []data.CityEnchantment{
         data.CityEnchantmentLifeWard, data.CityEnchantmentSorceryWard,
         data.CityEnchantmentNatureWard, data.CityEnchantmentDeathWard,
@@ -2056,6 +2061,23 @@ func (game *Game) doAddCityEnchantment(yield coroutine.YieldFunc, chosenCity *ci
 }
 
 func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playerlib.Player, locationType LocationType, enchantment data.CityEnchantment, before CityCallback, after CityCallback) {
+    if player.IsAI() {
+        var town *citylib.City
+        if locationType == LocationTypeEnemyCity {
+            town = ai.EnemyTown(player, game.Model, spell)
+        } else {
+            town, enchantment = ai.FriendlyTown(player, game.Model, spell, rand.IntN)
+        }
+        if town == nil || enchantment == data.CityEnchantmentNone || !before(town) { return }
+        town.AddEnchantment(enchantment, player.GetBanner())
+        after(town)
+        town.UpdateUnrest()
+        if town.GetBanner() == game.Model.GetHumanPlayer().GetBanner() {
+            game.Events <- &GameEventNotice{Message: fmt.Sprintf("%s cast %s on %s.", player.Wizard.Name, spell.DisplayName(), town.Name)}
+            game.RefreshUI()
+        }
+        return
+    }
     var selected func (yield coroutine.YieldFunc, tileX int, tileY int)
     selected = func (yield coroutine.YieldFunc, tileX int, tileY int) {
         // FIXME: Show this only for enemies if detect magic is active and the city is known to the human player
@@ -2076,14 +2098,22 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
         }
 
         game.doAddCityEnchantment(yield, chosenCity, player, spell, enchantment)
-
         after(chosenCity)
+        chosenCity.UpdateUnrest()
     }
 
     game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: locationType, SelectedFunc: selected}
 }
 
 func (game *Game) doCastNewCityBuilding(spell spellbook.Spell, player *playerlib.Player, locationType LocationType, newBuilding building.Building, errorMessage string, after CityCallback) {
+    if player.IsAI() {
+        town, _ := ai.FriendlyTown(player, game.Model, spell, rand.IntN)
+        if town == nil || town.Buildings.Contains(newBuilding) { return }
+        town.AddBuilding(newBuilding)
+        after(town)
+        town.UpdateUnrest()
+        return
+    }
     var selected func (yield coroutine.YieldFunc, tileX int, tileY int)
     selected = func (yield coroutine.YieldFunc, tileX int, tileY int) {
         // FIXME: Show this only for enemies if detect magic is active and the city is known to the human player

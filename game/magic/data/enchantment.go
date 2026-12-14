@@ -753,11 +753,11 @@ func (enchantment *CityEnchantment) UnmarshalJSON(data []byte) error {
         return err
     }
 
-    *enchantment = getCityEnchantmentByName(str)
+    *enchantment = GetCityEnchantmentByName(str)
     return nil
 }
 
-func getCityEnchantmentByName(name string) CityEnchantment {
+func GetCityEnchantmentByName(name string) CityEnchantment {
     switch name {
         case "Altar of Battle": return CityEnchantmentAltarOfBattle
         case "Astral Gate": return CityEnchantmentAstralGate
