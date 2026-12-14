@@ -1,0 +1,104 @@
+package game
+
+import (
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"testing"
+)
+
+func TestRivalWizardAttacks(t *testing.T) {
+	g, human, other, _ := conquestFixture()
+	human.Mana = 300
+	other.Mana = 100
+	other.DeclareWar(human)
+	if ai.WizardTarget(other, g.Model.Players, func(int) int { return 0 }) != nil {
+		t.Fatal("no spell to interrupt")
+	}
+	s := spellbook.Spell{Name: "Fire", Magic: data.ChaosMagic, CastCost: 100, Eligibility: spellbook.EligibilityOverlandOnly}
+	human.OrderSpell(s)
+	human.CastingSpellProgress = 51
+	if ai.WizardTarget(other, g.Model.Players, func(int) int { return 0 }) != nil {
+		t.Fatal("50 mana reserve")
+	}
+	human.CastingSpellProgress = 50
+	if ai.WizardTarget(other, g.Model.Players, func(int) int { return 0 }) != human {
+		t.Fatal("affordable blast")
+	}
+	human.PlayerRelations[other].PeaceCounter = 1
+	if ai.WizardTarget(other, g.Model.Players, func(int) int { return 0 }) != nil {
+		t.Fatal("truce")
+	}
+	human.PlayerRelations[other].PeaceCounter = 0
+	for _, tc := range []struct{ die, amount int }{{0, 10}, {19, 200}, {8, 90}, {13, 0}} {
+		before := human.Mana
+		ok, _ := attackWizard(other, human, "Drain Power", func(n int) int {
+			if n != 20 {
+				t.Fatal(n)
+			}
+			return tc.die
+		})
+		if !ok || before-human.Mana != tc.amount {
+			t.Fatal(tc, human.Mana)
+		}
+	}
+	g.doCastSpell(other, spellbook.Spell{Name: "Spell Blast", Magic: data.SorceryMagic})
+	if other.Mana != 50 || human.CastingSpell.Valid() {
+		t.Fatal("AI did not interrupt order")
+	}
+	if _, ok := (<-g.Events).(*GameEventNotice); !ok {
+		t.Error("human should learn of disruption")
+	}
+}
+
+func TestBlastPricesAndReturn(t *testing.T) {
+	_, p, q, _ := conquestFixture()
+	q.Wizard.Retorts = []data.Retort{data.RetortRunemaster}
+	q.OrderSpell(spellbook.Spell{Name: "Disjunction", CastCost: 100, OverrideCost: 140, SpellType: 20, Magic: data.ArcaneMagic, Eligibility: spellbook.EligibilityOverlandOnly})
+	q.CastingSpellProgress = 5
+	if q.SpellBlastPrice(false) != 40 || q.SpellBlastPrice(true) != 0 {
+		t.Fatal("original vs raw amount", q.CastingCost, q.SpellBlastPrice(false), q.SpellBlastPrice(true))
+	}
+	p.Mana = 39
+	if ok, _ := attackWizard(p, q, "Spell Blast", nil); ok || p.Mana != 39 || q.CastingSpell.Invalid() {
+		t.Error("insufficient funds")
+	}
+	p.Mana = 40
+	if ok, _ := attackWizard(p, q, "Spell Blast", nil); !ok || p.Mana != 0 || q.CastingSpell.Valid() {
+		t.Error("human blast")
+	}
+	p.OrderSpell(spellbook.Spell{Name: "Spell of Return", CastCost: 1000, Magic: data.ArcaneMagic, Eligibility: spellbook.EligibilityOverlandWhileBanished})
+	p.Banished = true
+	p.CastingSpellProgress = 125
+	q.Mana = 200
+	if ok, _ := attackWizard(q, p, "Spell Blast", nil); !ok || p.CastingSpell.Name != "Spell of Return" || p.CastingSpellProgress != 0 || q.Mana != 75 {
+		t.Fatal("Return should reset, not vanish")
+	}
+}
+
+func TestRivalGlobalTarget(t *testing.T) {
+	g, p, q, _ := conquestFixture()
+	p.AddEnchantment(data.EnchantmentSuppressMagic)
+	p.AddEnchantment(data.EnchantmentCrusade)
+	if r, e := ai.GlobalTarget(q, g.Model.Players, false); r != p || e != data.EnchantmentCrusade {
+		t.Fatalf("disjunction choice %v", e)
+	}
+	if r, e := ai.GlobalTarget(q, g.Model.Players, true); r != p || e != data.EnchantmentSuppressMagic {
+		t.Fatalf("binding choice %v", e)
+	}
+	p.RemoveEnchantment(data.EnchantmentSuppressMagic)
+	g.Model.allSpells.AddSpell(spellbook.Spell{Name: "Crusade", Magic: data.LifeMagic})
+	g.doCastSpell(q, spellbook.Spell{Name: "Spell Binding", CastCost: 500, Magic: data.SorceryMagic})
+	if p.HasEnchantment(data.EnchantmentCrusade) || !q.HasEnchantment(data.EnchantmentCrusade) {
+		t.Fatal("rival did not take the spell")
+	}
+}
+
+func TestEnchantmentRoundTrip(t *testing.T) {
+	for e := data.UnitEnchantmentGiantStrength; e <= data.UnitEnchantmentWraithForm; e++ {
+		s := spellbook.Spell{Name: e.SpellName()}
+		if s.Name != "Chaos Channels" && s.GetUnitEnchantment() != e {
+			t.Errorf("%v maps to %v", s.Name, s.GetUnitEnchantment())
+		}
+	}
+}

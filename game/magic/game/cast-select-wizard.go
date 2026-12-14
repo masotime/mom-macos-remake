@@ -134,7 +134,7 @@ func makeSelectSpellBlastTargetUI(finish context.CancelFunc, cache *lbx.LbxCache
                     )
                     // Draw current spell cost/progress
                     if currentMouseoverPlayer == target {
-                        fonts.BigOrange.PrintWrapCenter(screen, float64(x + 47), float64(y + 159), 120, scale.ScaleAmount, options.ColorScale, fmt.Sprintf("%d MP", target.CastingSpellProgress))
+                        fonts.BigOrange.PrintWrapCenter(screen, float64(x + 47), float64(y + 159), 120, scale.ScaleAmount, options.ColorScale, fmt.Sprintf("%d MP", target.SpellBlastPrice(false)))
                     }
                 }
             },

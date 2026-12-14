@@ -27,6 +27,20 @@ func (p *Player) OrderSpell(spell spellbook.Spell) {
 	}
 }
 
+// Spell Blast subtracts remaining cost from the original counter amount for
+// the human and from the raw spell record for an AI. The latter is signed.
+func (p *Player) SpellBlastPrice(computer bool) int {
+	s := p.CastingSpell
+	if !s.Valid() {
+		return 0
+	}
+	base := s.CastCost
+	if !computer {
+		base = s.CounterCost(p.ComputeEffectiveSpellCost(s, true))
+	}
+	return base - p.RemainingSpellCost()
+}
+
 func (p *Player) RemainingSpellCost() int {
 	if !p.CastingSpell.Valid() {
 		return 0

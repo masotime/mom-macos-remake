@@ -118,6 +118,8 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
         game.maybeDoNaturesWrath(player)
     }
 
+    if player.IsAI() && game.resolveRivalMagic(player, spell, power) { return }
+
     switch spell.Name {
         /*
             SUMMONING SPELLS
@@ -1352,49 +1354,13 @@ func (game *Game) makeGlobalEnchantmentSelectionUI(caster *playerlib.Player, spe
 
 func (game *Game) MakeSubversionUI(caster *playerlib.Player, spell spellbook.Spell) (*uilib.UIElementGroup, context.Context, error) {
     onTargetSelectCallback := func(targetPlayer *playerlib.Player) (bool, string) {
-        if targetPlayer.Defeated || targetPlayer.Banished {
-            return false, ""
-        }
-
-        targetPlayer.Subvert()
-
-        return true, fmt.Sprintf("%s has been subverted", targetPlayer.Wizard.Name)
+        return attackWizard(caster, targetPlayer, "Subversion", rand.IntN)
     }
-
     playersInGame := len(game.Model.Players)
     quit, cancel := context.WithCancel(context.Background())
     wizSelectionUiGroup := makeSelectTargetWizardUI(cancel, game.Cache, &game.ImageCache, "Choose target for a Subversion spell", 43, spell.Sound, caster, playersInGame, onTargetSelectCallback)
     return wizSelectionUiGroup, quit, nil
 
-    /*
-    knownPlayers := len(caster.GetKnownPlayers())
-    alive := 0
-    for _, player := range knownPlayers {
-        if !player.Defeated {
-            alive += 1
-        }
-    }
-
-    if alive == 0 {
-        return nil, nil, errors.New("No known players to subvert")
-    }
-
-    group := uilib.MakeGroup()
-
-    quit, cancel := context.WithCancel(context.Background())
-
-    const uiX = 30
-    const uiY = 10
-
-    group.AddElement(&uilib.UIElement{
-        Layer: 1,
-        Draw: func(element *uilib.UIElement, screen *ebiten.Image){
-            background, _ := game.ImageCache.GetImage("spellscr.lbx", 0, 0)
-        },
-    })
-
-    return group, quit, nil
-    */
 }
 
 func (game *Game) doCastSpellWard(player *playerlib.Player, spell spellbook.Spell) {
@@ -2323,13 +2289,10 @@ func (game *Game) doCastCorruption(yield coroutine.YieldFunc, tileX int, tileY i
 func (game *Game) doCastSpellBlast(player *playerlib.Player) {
     var wizSelectionUiGroup *uilib.UIElementGroup
     onTargetSelectCallback := func(targetPlayer *playerlib.Player) bool {
-        if targetPlayer.Defeated || targetPlayer.Banished || !targetPlayer.CastingSpell.Valid() || targetPlayer.CastingSpellProgress > player.Mana {
-            return false
-        }
-        player.Mana -= targetPlayer.CastingSpellProgress
-        targetPlayer.InterruptCastingSpell()
-        return true
+        ok, _ := attackWizard(player, targetPlayer, "Spell Blast", rand.IntN)
+        return ok
     }
+
     playersInGame := len(game.Model.Players)
     quit, cancel := context.WithCancel(context.Background())
     wizSelectionUiGroup = makeSelectSpellBlastTargetUI(cancel, game.Cache, &game.ImageCache, player, playersInGame, onTargetSelectCallback)
@@ -2341,14 +2304,9 @@ func (game *Game) doCastSpellBlast(player *playerlib.Player) {
 
 func (game *Game) doCastCruelUnminding(player *playerlib.Player, spell spellbook.Spell) {
     onTargetSelectCallback := func(targetPlayer *playerlib.Player) (bool, string) {
-        if targetPlayer.Defeated || targetPlayer.Banished {
-            return false, ""
-        }
-        targetSkill := targetPlayer.ComputeCastingSkill()
-        reduction := max(1, targetSkill * (rand.N(10) + 1) / 100)
-        actuallyReduced := targetPlayer.ReduceCastingSkill(reduction)
-        return true, fmt.Sprintf("%s loses %d points of casting ability", targetPlayer.Wizard.Name, actuallyReduced)
+        return attackWizard(player, targetPlayer, "Cruel Unminding", rand.IntN)
     }
+
     playersInGame := len(game.Model.Players)
     quit, cancel := context.WithCancel(context.Background())
     wizSelectionUiGroup := makeSelectTargetWizardUI(cancel, game.Cache, &game.ImageCache, "Select target for Cruel Unminding spell", 41, spell.Sound, player, playersInGame, onTargetSelectCallback)
@@ -2360,13 +2318,9 @@ func (game *Game) doCastCruelUnminding(player *playerlib.Player, spell spellbook
 
 func (game *Game) doCastDrainPower(player *playerlib.Player, spell spellbook.Spell) {
     onTargetSelectCallback := func(targetPlayer *playerlib.Player) (bool, string) {
-        if targetPlayer.Defeated || targetPlayer.Banished {
-            return false, ""
-        }
-        drainAmount := min(targetPlayer.Mana, 50 + rand.N(101)) // random 50-150, but don't drain more than the target has
-        targetPlayer.Mana -= drainAmount
-        return true, fmt.Sprintf("%s loses %d points of mana", targetPlayer.Wizard.Name, drainAmount)
+        return attackWizard(player, targetPlayer, "Drain Power", rand.IntN)
     }
+
     playersInGame := len(game.Model.Players)
     quit, cancel := context.WithCancel(context.Background())
     wizSelectionUiGroup := makeSelectTargetWizardUI(cancel, game.Cache, &game.ImageCache, "Select target for Drain Power spell", 42, spell.Sound, player, playersInGame, onTargetSelectCallback)

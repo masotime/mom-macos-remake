@@ -93,7 +93,7 @@ func (spell Spell) GetUnitEnchantment() data.UnitEnchantment {
         case "Righteousness": return data.UnitEnchantmentRighteousness
         case "Cloak of Fear": return data.UnitEnchantmentCloakOfFear
         case "True Sight": return data.UnitEnchantmentTrueSight
-        case "Pathfinding": return data.UnitEnchantmentPathFinding
+        case "Path Finding", "Pathfinding": return data.UnitEnchantmentPathFinding
         case "Flight": return data.UnitEnchantmentFlight
         /*
         // this is chaos channels, but we can only return one unit enchantment per spell
@@ -112,7 +112,7 @@ func (spell Spell) GetUnitEnchantment() data.UnitEnchantment {
         case "Stone Skin": return data.UnitEnchantmentStoneSkin
         case "Water Walking": return data.UnitEnchantmentWaterWalking
         case "Guardian Wind": return data.UnitEnchantmentGuardianWind
-        case "Invisiblity": return data.UnitEnchantmentInvisibility
+        case "Invisiblity", "Invisibility": return data.UnitEnchantmentInvisibility
         case "Magic Immunity": return data.UnitEnchantmentMagicImmunity
         case "Spell Lock": return data.UnitEnchantmentSpellLock
         case "Wind Walking": return data.UnitEnchantmentWindWalking

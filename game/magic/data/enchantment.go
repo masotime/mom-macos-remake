@@ -401,6 +401,9 @@ func (enchantment UnitEnchantment) UpkeepMana() int {
 // the equivalent spell that would have cast this spell
 func (enchantment UnitEnchantment) SpellName() string {
     switch enchantment {
+        // Preserve names used by the spell database separately from display labels.
+        case UnitEnchantmentInvisibility: return "Invisiblity"
+        case UnitEnchantmentLionHeart: return "Lionheart"
         case UnitEnchantmentChaosChannelsDemonWings,
              UnitEnchantmentChaosChannelsDemonSkin,
              UnitEnchantmentChaosChannelsFireBreath: return "Chaos Channels"

@@ -101,7 +101,7 @@ func hdWizardSelection(finish context.CancelFunc, cache *lbx.LbxCache, header st
 	}
 	known := caster.GetKnownPlayers()
 	selectable := func(p *player.Player) bool {
-		return p != nil && !p.Defeated && !p.Banished && (effect != 40 || p.CastingSpell.Valid() && p.CastingSpellProgress <= caster.Mana)
+		return p != nil && !p.Defeated && !p.Banished && (effect != 40 || p.CastingSpell.Valid() && p.SpellBlastPrice(false) <= caster.Mana)
 	}
 	available := slices.ContainsFunc(known, selectable)
 	group.AddElement(&ui.UIElement{Layer: layer - 1, Draw: func(_ *ui.UIElement, dst *ebiten.Image) {
@@ -173,7 +173,7 @@ func hdWizardSelection(finish context.CancelFunc, cache *lbx.LbxCache, header st
 						note = "No spell in progress"
 						if p.CastingSpell.Valid() {
 							note = p.CastingSpell.DisplayName()
-							price = fmt.Sprintf("%d MP", p.CastingSpellProgress)
+							price = fmt.Sprintf("%d MP", p.SpellBlastPrice(false))
 							if !enabled {
 								priceInk = skin.Negative
 								price += " needed"
