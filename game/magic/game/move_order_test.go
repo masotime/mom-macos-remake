@@ -5,7 +5,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
@@ -30,6 +32,41 @@ func routeWorld(raw ...units.Unit) (*Game, *player.Player, *player.UnitStack) {
 	}
 	p.SelectedStack = s
 	return g, p, s
+}
+
+func TestPreviewDestination(t *testing.T) {
+	g, p, s := routeWorld(units.Sprites)
+	m := g.Model
+	rival := &player.Player{}
+	m.Players = append(m.Players, rival)
+	pos := data.PlanePoint{X: 1, Y: 5, Plane: data.PlaneArcanus}
+	path := pathfinding.Path{{0, 5}, {1, 5}}
+	check := func(fog data.FogType, name string, attack bool) {
+		t.Helper()
+		p.ArcanusFog[1][5] = fog
+		got := m.travelPlan(p, s, path, true)
+		if got.destination != name || got.attack != attack {
+			t.Fatalf("got %q, attack %v, want %q, attack %v", got.destination, got.attack, name, attack)
+		}
+	}
+	rival.Cities = map[data.PlanePoint]*city.City{pos: {Name: "Coast"}}
+	check(data.FogTypeUnexplored, "Destination", false)
+	check(data.FogTypeExplored, "Coast", true)
+	p.Cities, rival.Cities = rival.Cities, nil
+	check(data.FogTypeVisible, "Coast", false)
+	p.Cities = nil
+	army := rival.AddStack(player.MakeUnitStack())
+	army.AddUnit(units.MakeOverworldUnit(units.NightStalker, 1, 5, pos.Plane))
+	check(data.FogTypeVisible, "Destination", false)
+	army.AddUnit(units.MakeOverworldUnit(units.OrcHalberdiers, 1, 5, pos.Plane))
+	check(data.FogTypeVisible, "Enemy army", true)
+	check(data.FogTypeExplored, "Destination", false)
+	rival.Stacks = nil
+	m.CurrentMap().ExtraMap[path[1]] = map[maplib.ExtraKind]maplib.ExtraTile{
+		maplib.ExtraKindEncounter: &maplib.ExtraEncounter{Type: maplib.EncounterTypeRuins},
+	}
+	check(data.FogTypeUnexplored, "Destination", false)
+	check(data.FogTypeExplored, "Ruins", false)
 }
 
 func TestTravelPlan(t *testing.T) {

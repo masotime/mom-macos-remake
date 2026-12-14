@@ -20,10 +20,10 @@ func gatherItems(m *combat.CombatModel, strategic bool, attacker, defender *play
 	var b battleItems
 	state := m.FinishState
 	if !strategic {
-		if state.IsWinner(combat.TeamAttacker) {
+		if state.HoldsField(combat.TeamAttacker) {
 			b.recipient = attacker
 		}
-		if state.IsWinner(combat.TeamDefender) {
+		if state.HoldsField(combat.TeamDefender) {
 			b.recipient = defender
 		}
 	}

@@ -28,7 +28,19 @@ const (
     CombatEndScreenResultLose
     CombatEndScreenResultRetreat
     CombatEndScreenResultMutualLoss
+    CombatEndScreenResultStalemate
 )
+
+func (state CombatState) ResultFor(team Team) CombatEndScreenResult {
+    switch {
+        case state == CombatStateStalemate: return CombatEndScreenResultStalemate
+        case state == CombatStateMutualLoss: return CombatEndScreenResultMutualLoss
+        case state.IsWinner(team): return CombatEndScreenResultWin
+        case state == CombatStateAttackerFlee || state == CombatStateDefenderFlee:
+            return CombatEndScreenResultRetreat
+    }
+    return CombatEndScreenResultLose
+}
 
 type CombatEndScreen struct {
     Result CombatEndScreenResult
@@ -87,22 +99,18 @@ func (end *CombatEndScreen) MakeUI() *uilib.UI {
 
     extraText := ""
     switch {
-        case end.Result == CombatEndScreenResultWin:
-            if end.Fame > 0 {
-                extraText = fmt.Sprintf("You gained %v fame", end.Fame)
-            } else if end.Fame < 0 {
-                extraText = fmt.Sprintf("You lost %v fame", -end.Fame)
-            }
-        case end.Result == CombatEndScreenResultLose && end.Fame > 0:
-            extraText = fmt.Sprintf("You lost %v fame", end.Fame)
-        case end.Result == CombatEndScreenResultRetreat && end.UnitsLost == 1 && end.Fame == 0:
-            extraText = "You lost 1 unit while fleeing"
-        case end.Result == CombatEndScreenResultRetreat && end.UnitsLost > 1 && end.Fame == 0:
-            extraText = fmt.Sprintf("You lost %v units while fleeing.", end.UnitsLost)
-        case end.Result == CombatEndScreenResultRetreat && end.UnitsLost == 1 && end.Fame > 0:
-            extraText = fmt.Sprintf("You lost %v fame and 1 unit while fleeing.", end.Fame)
-        case end.Result == CombatEndScreenResultRetreat && end.UnitsLost > 1 && end.Fame > 0:
-            extraText = fmt.Sprintf("You lost %v fame and %v units while fleeing", end.Fame, end.UnitsLost)
+        case end.Fame > 0:
+            extraText = fmt.Sprintf("You gained %v fame", end.Fame)
+        case end.Fame < 0:
+            extraText = fmt.Sprintf("You lost %v fame", -end.Fame)
+    }
+    if end.Result == CombatEndScreenResultRetreat && end.UnitsLost > 0 {
+        if extraText != "" { extraText += "  " }
+        if end.UnitsLost == 1 {
+            extraText += "1 unit lost while fleeing"
+        } else {
+            extraText += fmt.Sprintf("%d units lost while fleeing", end.UnitsLost)
+        }
     }
 
     closing := false
@@ -167,7 +175,7 @@ func (end *CombatEndScreen) MakeUI() *uilib.UI {
     switch end.Result {
         case CombatEndScreenResultWin:
             pic, _ = end.ImageCache.GetImage("scroll.lbx", 10, 0)
-        case CombatEndScreenResultLose, CombatEndScreenResultRetreat, CombatEndScreenResultMutualLoss:
+        case CombatEndScreenResultLose, CombatEndScreenResultRetreat, CombatEndScreenResultMutualLoss, CombatEndScreenResultStalemate:
             pic, _ = end.ImageCache.GetImage("scroll.lbx", 11, 0)
     }
 
@@ -198,6 +206,8 @@ func (end *CombatEndScreen) MakeUI() *uilib.UI {
         switch end.Result {
             case CombatEndScreenResultWin:
                 titleFont.PrintOptions(screen, titleX, titleY, fontOptions, "You are triumphant")
+            case CombatEndScreenResultStalemate:
+                titleFont.PrintOptions(screen, titleX, titleY, fontOptions, "Stalemate")
             case CombatEndScreenResultMutualLoss:
                 titleFont.PrintOptions(screen, titleX, titleY, fontOptions, "Both armies were lost")
             case CombatEndScreenResultLose:

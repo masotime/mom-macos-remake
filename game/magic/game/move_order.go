@@ -129,6 +129,28 @@ type travelOrder struct {
 	path         pathfinding.Path
 	today, turns int
 	uncertain    bool
+	destination  string
+	attack       bool
+}
+
+// Label only what can be seen on the map. A remembered city is a valid
+// destination even when its current defenders can no longer be observed.
+func (model *GameModel) describeDestination(owner *player.Player, pos image.Point, plane data.Plane) (string, bool) {
+	x, y := pos.X, pos.Y
+	if owner.GetFog(plane).GetFog(x, y) != data.FogTypeUnexplored {
+		if town, ruler := model.FindCity(x, y, plane); town != nil {
+			return town.Name, ruler != owner
+		}
+		for _, other := range model.Players {
+			if other != owner && owner.ObserveEnemyOn(other.ArmyAt(x, y, plane), plane) != nil {
+				return "Enemy army", true
+			}
+		}
+		if site := model.GetMap(plane).GetEncounter(x, y); site != nil {
+			return site.Type.Name(), false
+		}
+	}
+	return "Destination", false
 }
 
 // Movement checks for points before each step, so even half a point
@@ -170,6 +192,9 @@ func (model *GameModel) travelPlanOn(owner *player.Player, party *player.UnitSta
 		}
 		remaining = remaining.Subtract(cost)
 		here = next
+	}
+	if len(path) > 0 {
+		order.destination, order.attack = model.describeDestination(owner, here, plane)
 	}
 	return order
 }

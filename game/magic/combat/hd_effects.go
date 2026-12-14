@@ -178,6 +178,13 @@ func (end *CombatEndScreen) drawHDBattleEnd(dst *ebiten.Image, detail, lost stri
 	title := "Your army was defeated"
 	emblem := skin.Badge(skin.Armor)
 	switch result {
+	case CombatEndScreenResultStalemate:
+		title = "Stalemate"
+		explanation := fmt.Sprintf("Defenders hold after %d rounds", MAX_TURNS)
+		if detail != "" {
+			explanation += "  ·  " + detail
+		}
+		detail = explanation
 	case CombatEndScreenResultMutualLoss:
 		title = "Both armies were lost"
 	case CombatEndScreenResultWin:

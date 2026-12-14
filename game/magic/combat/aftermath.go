@@ -46,7 +46,7 @@ func (u *ArmyUnit) regenerate() {
 // Tally the original slots once. A lethal hit followed by a revival or a
 // successful recall is not a casualty. Temporary control ends here.
 func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
-	won := m.FinishState.IsWinner(side)
+	won := m.FinishState.HoldsField(side)
 	alive = army.Reserved
 	for _, u := range army.deployed {
 		if u.Summoned {
@@ -128,9 +128,9 @@ func (m *CombatModel) FinishCombat(state CombatState) {
 	d, ld := m.survivors(m.DefendingArmy, TeamDefender)
 	m.DefeatedAttackers, m.DefeatedDefenders = la, ld
 	switch {
-	case state.IsWinner(TeamAttacker):
+	case state.HoldsField(TeamAttacker):
 		m.raiseAfterBattle(m.AttackingArmy, m.DefendingArmy, data.MaxUnitsInStack-a)
-	case state.IsWinner(TeamDefender):
+	case state.HoldsField(TeamDefender):
 		m.raiseAfterBattle(m.DefendingArmy, m.AttackingArmy, data.MaxUnitsInStack-d)
 	}
 	m.DefendingArmy.Cleanup()

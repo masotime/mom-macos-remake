@@ -56,7 +56,11 @@ func (v *hdView) drawOrder(screen *ebiten.Image, stack *player.UnitStack, arriva
 	order := v.pending
 	x := v.center()
 	target := order.path[len(order.path)-1]
-	label(screen, "Confirm route", x, 469, 42, 376, true, gold)
+	title, action, hint := "Confirm route", "Move", "Enter to move"
+	if order.attack {
+		title, action, hint = "Confirm attack", "Attack", "Enter to attack"
+	}
+	label(screen, title, x, 469, 42, 376, true, gold)
 	leader := stack.Leader()
 	n := len(stack.ActiveUnits())
 	all := n == 0 || stack.HasSailingUnits(true)
@@ -80,7 +84,7 @@ func (v *hdView) drawOrder(screen *ebiten.Image, stack *player.UnitStack, arriva
 		group = fmt.Sprintf("%d units", n)
 	}
 	label(screen, group, x, 816, 34, 366, true, cream)
-	label(screen, fmt.Sprintf("Destination   (%d, %d)", target.X, target.Y), x, 876, 29, 366, false, celadon)
+	label(screen, fmt.Sprintf("%s   (%d, %d)", order.destination, target.X, target.Y), x, 876, 29, 366, false, celadon)
 	hdRule(screen, x, 929, 342)
 	steps := len(order.path)
 	duration := fmt.Sprintf("%d turns", order.turns)
@@ -110,9 +114,9 @@ func (v *hdView) drawOrder(screen *ebiten.Image, stack *player.UnitStack, arriva
 		label(screen, fmt.Sprintf("Expected arrival   ·   Turn %d", arrival), x, 1170, 26, 376, false, celadon)
 	}
 	hdRule(screen, x, 1221, 342)
-	label(screen, "Esc to cancel   ·   Enter to move", x, 1266, 23, 372, false, celadon)
+	label(screen, "Esc to cancel   ·   "+hint, x, 1266, 23, 372, false, celadon)
 	hdButton(screen, v.action(2), "Cancel", false, true)
-	hdButton(screen, v.action(3), "Move", true, true)
+	hdButton(screen, v.action(3), action, true, true)
 }
 
 // Unwrap each segment relative to its end so a seam crossing never draws

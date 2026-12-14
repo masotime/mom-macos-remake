@@ -8,11 +8,26 @@ import (
 	"testing"
 )
 
+func TestHDAmmo(t *testing.T) {
+	m := strategicFixture(true, units.Sprites, units.OrcHalberdiers)
+	a := m.AttackingArmy.units[0]
+	a.SetRangedAttacks(a.Unit.GetRangedAttacks())
+	for _, want := range []string{"Ammo  4/4", "Ammo  3/4", "Ammo  2/4", "Ammo  1/4", "Ammo  0/4"} {
+		if ranged, got := hudRanged(a); !ranged || got != want {
+			t.Fatalf("ranged %v, got %q, want %q", ranged, got, want)
+		}
+		a.UseRangeAttack()
+	}
+	if ranged, got := hudRanged(m.DefendingArmy.units[0]); ranged || got != "" {
+		t.Errorf("ordinary infantry shows ammunition %q", got)
+	}
+}
+
 func TestHDEscapeBattleReport(t *testing.T) {
 	old := scale.HD
 	scale.HD = true
 	defer func() { scale.HD = old }()
-	for _, result := range []CombatEndScreenResult{CombatEndScreenResultWin, CombatEndScreenResultLose, CombatEndScreenResultRetreat} {
+	for _, result := range []CombatEndScreenResult{CombatEndScreenResultWin, CombatEndScreenResultLose, CombatEndScreenResultRetreat, CombatEndScreenResultStalemate, CombatEndScreenResultMutualLoss} {
 		end := MakeCombatEndScreen(nil, result, 1, 2, 0, 0)
 		report := end.UI.GetHighestLayer()[0]
 		if report.Escape == nil {

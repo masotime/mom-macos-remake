@@ -49,6 +49,7 @@ const (
     CombatStateDefenderFlee
     CombatStateNoCombat
     CombatStateMutualLoss
+    CombatStateStalemate
 )
 
 func (state CombatState) IsWinner(team Team) bool {
@@ -62,6 +63,12 @@ func (state CombatState) IsWinner(team Team) bool {
     return false
 }
 
+// 1.31 resolves the field (recovery, trophies and credit for actual
+// casualties) for the defender after round 50. Neither army won the battle.
+func (state CombatState) HoldsField(team Team) bool {
+    return state.IsWinner(team) || (state == CombatStateStalemate && team == TeamDefender)
+}
+
 func (state CombatState) String() string {
     switch state {
         case CombatStateRunning: return "Running"
@@ -71,6 +78,7 @@ func (state CombatState) String() string {
         case CombatStateDefenderFlee: return "DefenderFlee"
         case CombatStateNoCombat: return "NoCombat"
         case CombatStateMutualLoss: return "MutualLoss"
+        case CombatStateStalemate: return "Stalemate"
     }
 
     return ""

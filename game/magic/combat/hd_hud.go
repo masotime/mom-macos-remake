@@ -154,13 +154,41 @@ func (combat *CombatScreen) drawHDSelected(dst *ebiten.Image, u *ArmyUnit) {
 	}
 	hudBorder(dst, box, clothColors[u.Unit.GetBanner()], 5)
 	hudBorder(dst, box.Inset(-2), hudBrass, 2)
-	hudLabel(dst, u.Unit.GetName(), 865, 1201, 42, 235, hudGold)
-	hudLabel(dst, hudAttack(u, u.CanRangeAttack()), 865, 1253, 33, 233, hudIvory)
+	hudLabel(dst, u.Unit.GetName(), 865, 1198, 41, 235, hudGold)
+	ranged, supply := hudRanged(u)
+	attackY, moveY := 1252, 1307
+	if supply != "" {
+		attackY, moveY = 1241, 1322
+		tint := hudMint
+		if ranged && !u.CanRangeAttack() {
+			tint = hudGold
+		}
+		hudLabel(dst, supply, 865, 1280, 31, 233, tint)
+	}
+	hudLabel(dst, hudAttack(u, ranged), 865, attackY, 33, 233, hudIvory)
 	movement, icon := unitview.Movement(u.IsFlying(), u.Unit.IsSailing(), u.IsSwimmer())
-	hudImage(dst, icon, image.Rect(773, 1284, 823, 1334))
-	hudLabel(dst, fmt.Sprintf("%s  %g", movement, u.MovesLeft.ToFloat()), 903, 1308, 33, 150, hudMint)
+	hudImage(dst, icon, image.Rect(773, moveY-21, 815, moveY+21))
+	hudLabel(dst, fmt.Sprintf("%s  %g", movement, u.MovesLeft.ToFloat()), 903, moveY, 33, 150, hudMint)
 
 	hudHealth(dst, u, image.Rect(580, 1358, 887, 1372))
+}
+
+// Keep the strength visible on the last shot. Magic attacks spend three
+// points of unit casting skill first, then draw on any ordinary ammunition.
+func hudRanged(u *ArmyUnit) (bool, string) {
+	kind := u.GetRangedAttackDamageType()
+	ranged := kind == units.DamageRangedMagical || kind == units.DamageRangedPhysical || kind == units.DamageRangedBoulder
+	supply := ""
+	if n := u.Unit.GetRangedAttacks(); n > 0 || u.GetRangedAttacks() > 0 {
+		supply = fmt.Sprintf("Ammo  %d/%d", u.GetRangedAttacks(), max(n, u.GetRangedAttacks()))
+	}
+	if skill := u.GetCastingSkill(); skill > 0 || u.Unit.GetCastingSkill() > 0 {
+		if supply != "" {
+			supply += "  ·  "
+		}
+		supply += fmt.Sprintf("MP  %d", int(skill))
+	}
+	return ranged, supply
 }
 
 func hudAttack(u *ArmyUnit, ranged bool) string {
@@ -214,6 +242,8 @@ func (combat *CombatScreen) drawHDBar(dst *ebiten.Image, player ArmyPlayer) {
 	combat.drawHDArmy(dst, player, combat.Model.AttackingArmy, false, combat.IsAttackerTurn())
 	combat.drawHDSelected(dst, combat.Model.SelectedUnit)
 	army := combat.Model.GetHumanArmy()
+	round := min(MAX_TURNS, max(1, combat.Model.CurrentTurn))
+	hudLabel(dst, fmt.Sprintf("Round  %d / %d", round, MAX_TURNS), 1540, 1197, 33, 250, hudMint)
 	for i, stat := range []struct {
 		name  string
 		icon  int
@@ -223,7 +253,7 @@ func (combat *CombatScreen) drawHDBar(dst *ebiten.Image, player ArmyPlayer) {
 		{"Mana", 8, fmt.Sprint(army.Player.GetMana())},
 		{"Range", 6, fmt.Sprintf("%g×", army.Range.ToFloat())},
 	} {
-		y := 1207 + 66*i
+		y := 1247 + 52*i
 		hudImage(dst, skin.Emblem(stat.icon), image.Rect(1411, y-25, 1461, y+25))
 		hudLabel(dst, stat.name, 1523, y, 34, 108, hudIvory)
 		hudLabel(dst, stat.value, 1630, y, 34, 96, hudGold)
@@ -244,16 +274,13 @@ func drawHDUnitInfo(dst *ebiten.Image, u *ArmyUnit) {
 	} else if rank != nil {
 		hudLabel(dst, rank.Name(), 1990, 99, 32, 396, hudMint)
 	}
-	ranged := u.Unit.GetRangedAttackDamageType()
-	withRanged := ranged == units.DamageRangedMagical || ranged == units.DamageRangedPhysical || ranged == units.DamageRangedBoulder
+	withRanged, supply := hudRanged(u)
 	hudLabel(dst, hudAttack(u, withRanged), 1990, 149, 34, 395, hudIvory)
 	hudLabel(dst, fmt.Sprintf("Defense  %d   ·   Resistance  %d", u.GetDefense(), u.GetResistance()), 1990, 193, 34, 395, hudIvory)
 	movement, _ := unitview.Movement(u.IsFlying(), u.Unit.IsSailing(), u.IsSwimmer())
 	detail := fmt.Sprintf("%s  %g left", movement, u.MovesLeft.ToFloat())
-	if shots := u.GetRangedAttacks(); shots > 0 {
-		detail += fmt.Sprintf("   ·   Ammo  %d", shots)
-	} else if skill := u.GetCastingSkill(); skill > 0 {
-		detail += fmt.Sprintf("   ·   MP  %d", int(skill))
+	if supply != "" {
+		detail += "   ·   " + supply
 	}
 	hudLabel(dst, detail, 1990, 237, 34, 395, hudMint)
 	hudHealth(dst, u, image.Rect(1792, 282, 2097, 296))

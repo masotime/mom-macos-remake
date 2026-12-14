@@ -45,8 +45,17 @@ func TestRetreatPolicyAndTimeLimit(t *testing.T) {
 		t.Fatal("neutral fled or lost last round")
 	}
 	m.CurrentTurn++
-	if m.FinalState() != CombatStateDefenderWin || m.AttackingArmy.units[0].GetHealth() <= 0 {
-		t.Fatal("timeout")
+	state := m.FinalState()
+	if state != CombatStateStalemate || m.FinishState != state || state.String() != "Stalemate" {
+		t.Fatalf("timeout = %v, finish = %v", state, m.FinishState)
+	}
+	for _, team := range []Team{TeamDefender, TeamAttacker} {
+		if state.IsWinner(team) || state.ResultFor(team) != CombatEndScreenResultStalemate || state.HoldsField(team) != (team == TeamDefender) {
+			t.Fatalf("wrong outcome for %v", team)
+		}
+	}
+	if m.AttackingArmy.units[0].GetHealth() <= 0 || m.DiedWhileFleeing != 0 || m.DefeatedAttackers != 0 || m.DefeatedDefenders != 0 {
+		t.Fatal("timeout inflicted losses")
 	}
 	m = strategicFixture(true, units.GreatDrake, units.HighMenSettlers)
 	m.DefendingArmy.Player.GetWizard().Banner = data.BannerRed

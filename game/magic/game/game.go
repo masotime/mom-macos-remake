@@ -4701,17 +4701,17 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     var raised []*combat.ArmyUnit
     humanCompany := defenderStack.Units()
     if attacker.IsHuman() { humanCompany = attackerStack.Units() }
-    if state.IsWinner(combat.TeamAttacker) {
+    if state.HoldsField(combat.TeamAttacker) {
         raised = joinRaised(combatModel, attacker, defender, attackerStack)
-    } else if state.IsWinner(combat.TeamDefender) {
+    } else if state.HoldsField(combat.TeamDefender) {
         raised = joinRaised(combatModel, defender, attacker, groups[0])
     }
     // Rebuild the view after changing ownership of captured troops.
     defenderStack = playerlib.CombinedArmy(groups)
 
     if landscape == combat.CombatLandscapeWater {
-        resolveFleet(attackerStack, state.IsWinner(combat.TeamDefender))
-        resolveFleet(defenderStack, state.IsWinner(combat.TeamAttacker))
+        resolveFleet(attackerStack, state.HoldsField(combat.TeamDefender))
+        resolveFleet(defenderStack, state.HoldsField(combat.TeamAttacker))
     }
 
     attackerStack.ExhaustMoves()
@@ -4725,12 +4725,12 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
     previousAttackerFame, previousDefenderFame := attacker.Fame, defender.Fame
     attackerFame, defenderFame := 0, 0
-    if !state.IsWinner(combat.TeamAttacker) { attackerFame = fallenHeroFame(attackerStack) }
-    if !state.IsWinner(combat.TeamDefender) { defenderFame = fallenHeroFame(defenderStack) }
+    if !state.HoldsField(combat.TeamAttacker) { attackerFame = fallenHeroFame(attackerStack) }
+    if !state.HoldsField(combat.TeamDefender) { defenderFame = fallenHeroFame(defenderStack) }
     items := gatherItems(combatModel, useStrategicCombat, attacker, defender, attackerStack, defenderStack)
     result := cityHeld
 
-    if state == combat.CombatStateAttackerWin || state == combat.CombatStateDefenderFlee {
+    if state.HoldsField(combat.TeamAttacker) {
         winner, loser := battleFame(attacker, defender, defenderStack, defeatedDefenders)
         if zone.City != nil {
             result = game.resolveTown(yield, attacker, attackerStack, defender, zone.City)
@@ -4739,7 +4739,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         }
         attackerFame += winner
         defenderFame += loser
-    } else if state == combat.CombatStateDefenderWin || state == combat.CombatStateAttackerFlee {
+    } else if state.HoldsField(combat.TeamDefender) {
         winner, loser := battleFame(defender, attacker, attackerStack, defeatedAttackers)
         defenderFame += winner
         attackerFame += loser
@@ -4757,31 +4757,18 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
     // Show end screen
     if useHuman {
-        result := combat.CombatEndScreenResultLose
-        humanAttacker := attacker.IsHuman()
+        humanTeam := combat.TeamDefender
         fame := defender.Fame - previousDefenderFame
-        if humanAttacker { fame = attacker.Fame - previousAttackerFame }
-
-        switch {
-            case state == combat.CombatStateMutualLoss:
-                result = combat.CombatEndScreenResultMutualLoss
-            case state == combat.CombatStateAttackerWin && humanAttacker,
-                 state == combat.CombatStateDefenderWin && !humanAttacker:
-                result = combat.CombatEndScreenResultWin
-            case state == combat.CombatStateAttackerFlee && humanAttacker,
-                 state == combat.CombatStateDefenderFlee && !humanAttacker:
-                result = combat.CombatEndScreenResultRetreat
+        if attacker.IsHuman() {
+            humanTeam = combat.TeamAttacker
+            fame = attacker.Fame - previousAttackerFame
         }
-
+        result := state.ResultFor(humanTeam)
         endScreen := combat.MakeCombatEndScreen(game.Cache, result, combatModel.DiedWhileFleeing, fame, cityPopulationLoss, len(cityBuildingLoss))
         if scale.HD {
             // Count the player's starting company before the post-battle
             // removals. Temporary summons never enter the overworld stack.
-            delta := defender.Fame - previousDefenderFame
-            if humanAttacker {
-                delta = attacker.Fame - previousAttackerFame
-            }
-            endScreen.ReportCompany(humanCompany, delta, raised)
+            endScreen.ReportCompany(humanCompany, fame, raised)
             endScreen.Items = items.report()
         }
 
@@ -4843,13 +4830,13 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     }
 
     // experience
-    if state == combat.CombatStateAttackerWin || state == combat.CombatStateDefenderFlee {
+    if state.HoldsField(combat.TeamAttacker) {
         for _, unit := range attackerStack.Units() {
             if unit.GetRace() != data.RaceFantastic {
                 game.AddExperience(attacker, unit, defeatedDefenders * 2)
             }
         }
-    } else if state == combat.CombatStateDefenderWin || state == combat.CombatStateAttackerFlee {
+    } else if state.HoldsField(combat.TeamDefender) {
         for _, unit := range defenderStack.Units() {
             if unit.GetRace() != data.RaceFantastic {
                 game.AddExperience(defender, unit, defeatedAttackers * 2)

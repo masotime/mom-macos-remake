@@ -458,22 +458,21 @@ func (engine *Engine) MakeBattleFunc() coroutine.AcceptYieldFunc {
         engine.Music.PushSong(randomChoose(musiclib.SongCombat1, musiclib.SongCombat2))
         defer engine.Music.PopSong()
 
-        for combatScreen.Update(yield) == combat.CombatStateRunning {
+        state := combatScreen.Update(yield)
+        for state == combat.CombatStateRunning {
             yield()
+            state = combatScreen.Update(yield)
         }
 
-        var endScreen *combat.CombatEndScreen
-
-        lastState := combatScreen.Update(yield)
-        if lastState == combat.CombatStateAttackerWin || lastState == combat.CombatStateDefenderFlee {
-            endScreen = combat.MakeCombatEndScreen(engine.Cache, combat.CombatEndScreenResultLose, 0, 0, 0, 0)
-            engine.Music.PushSong(musiclib.SongYouLose)
-        } else if lastState == combat.CombatStateDefenderWin {
-            endScreen = combat.MakeCombatEndScreen(engine.Cache, combat.CombatEndScreenResultWin, 0, 0, 0, 0)
+        result := state.ResultFor(combat.TeamDefender)
+        endScreen := combat.MakeCombatEndScreen(engine.Cache, result, 0, 0, 0, 0)
+        if result == combat.CombatEndScreenResultWin {
             engine.Music.PushSong(musiclib.SongYouWin)
+            defer engine.Music.PopSong()
+        } else if result != combat.CombatEndScreenResultStalemate {
+            engine.Music.PushSong(musiclib.SongYouLose)
+            defer engine.Music.PopSong()
         }
-
-        defer engine.Music.PopSong()
 
         engine.PushDrawer(func(screen *ebiten.Image) {
             combatScreen.Draw(screen)
@@ -549,8 +548,10 @@ func (engine *Engine) Update() error {
                 engine.CombatCoroutine = nil
                 engine.CombatScreen = nil
 
-                engine.Player.Level += 1
-                engine.Player.Money += engine.CurrentBattleReward
+                if lastState.IsWinner(combat.TeamDefender) {
+                    engine.Player.Level += 1
+                    engine.Player.Money += engine.CurrentBattleReward
+                }
 
                 var aliveUnits []units.StackUnit
                 for _, unit := range engine.Player.Units {
@@ -560,7 +561,9 @@ func (engine *Engine) Update() error {
                 }
 
                 engine.Player.Units = aliveUnits
-                if lastState != combat.CombatStateDefenderWin {
+                if lastState == combat.CombatStateStalemate {
+                    engine.GameMode = GameModeUI
+                } else if !lastState.IsWinner(combat.TeamDefender) {
                     log.Printf("All units lost, starting new game")
                     engine.GameMode = GameModeNewGameUI
                     engine.Player = player.MakePlayer(data.BannerGreen)

@@ -4183,9 +4183,9 @@ func (model *CombatModel) FinalState() CombatState {
         return state
     }
     if model.CurrentTurn > MAX_TURNS {
-        model.AddLogEvent("Combat exceeded maximum number of turns, defender wins")
-        model.FinishCombat(CombatStateDefenderWin)
-        return CombatStateDefenderWin
+        model.AddLogEvent("Stalemate. The defenders hold the field.")
+        model.FinishCombat(CombatStateStalemate)
+        return CombatStateStalemate
     }
 
     if !model.AttackingArmy.Fled && !model.DefendingArmy.Fled { model.checkRetreat() }

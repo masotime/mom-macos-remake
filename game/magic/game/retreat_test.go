@@ -55,7 +55,7 @@ func TestWithdrawOnTimeout(t *testing.T) {
 			t.Fatal("left conquered tile")
 		}
 	}
-	withdrawAttackers(p, s, 2, 4, combat.CombatStateDefenderWin)
+	withdrawAttackers(p, s, 2, 4, combat.CombatStateStalemate)
 	if u.GetX() != 2 {
 		t.Fatal("attacker still on occupied square")
 	}
