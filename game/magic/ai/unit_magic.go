@@ -10,27 +10,25 @@ import (
 // Prefer the most valuable field army, falling back to the capital garrison.
 // The ranking within that army uses printed upkeep, before retort discounts.
 func UnitTarget(p *player.Player, s spellbook.Spell) units.StackUnit {
-	var army *player.UnitStack
+	var army, garrison []units.StackUnit
 	best := 0
-	for _, stack := range p.Stacks {
-		if p.FindCity(stack.X(), stack.Y(), stack.Plane()) != nil {
+	for _, group := range ownArmies(p) {
+		if c := p.FindCity(group.at.X, group.at.Y, group.at.Plane); c != nil {
+			if c.HasFortress() {
+				garrison = group.troops
+			}
 			continue
 		}
-		if v := stackCombatStrength(stack); v > best {
-			army, best = stack, v
+		if v := ownStrength(group.troops); v > best {
+			army, best = group.troops, v
 		}
 	}
 	if army == nil {
-		if fort := p.FindFortressCity(); fort != nil {
-			army = p.FindStack(fort.X, fort.Y, fort.Plane)
-		}
-	}
-	if army == nil {
-		return nil
+		army = garrison
 	}
 	best = 0
 	var target units.StackUnit
-	for _, u := range army.Units() {
+	for _, u := range army {
 		raw := u.GetRawUnit()
 		if u.IsTransport() || raw.HasAbility(data.AbilityCreateOutpost) || raw.HasAbility(data.AbilityMeld) || !units.AcceptsOverlandSpell(u, s) {
 			continue

@@ -149,6 +149,10 @@ Only play observations and authored code go into Git. Local run `.build/campaign
 | 495–496 | Sent another Colossus with Water Walking from Honeypool toward Jollyville. The northern Colossus died at Eventon. **Stalemate at Jollyville** after 50 rounds. The fifth Colossus returned with 27/30 HP. | 8462–8513, `s08482`, `s08493`, fourth timeout in `play.log`, `s08512` |
 | 497–502 | Tried Eastway again. Summoned an Earth Elemental, targeted the back ranks and used Cracks Call. Lost the Colossus. A Diplomatic Marriage brought Bremen into Horus’s empire. | 8514–8560, `aim498`, `s08541`, `s08559` |
 | 503–512 | Learned Herb Mastery and chose Great Wyrm. Built up the Slingers in Ethridge and combined the sixth and seventh Colossi at Honeypool. Gave each Water Walking for a joint attack on Jollyville. | 8561–8657, `s08568`, `s08593`, `s08595`, `s08610`, `s08626`, `s08644` |
+| 513 | Began Herb Mastery. Won the rematch at Jollyville with both Colossi and an Earth Elemental. Used ranged attacks, advanced manually and finished on Auto. Gained 42 gold and two Fame. | 8658–8712, `s08662`, `s08670`, `s08703`, `s08705`, `s08707` |
+| 514–516 | Left Slingers at Jollyville and attacked Cornberry. Captured the town, bought Slingers and marched both Colossi around the coast to Eastway. | 8713–8767, `s08719`, `s08740`, `s08758` |
+| 517–518 | Horus broke through the two new garrisons and razed Jollyville and Cornberry in successive turns. Lost 41 and 132 gold. | 8768–8790, `s08775`, `s08777`, `s08787`, `s08789` |
+| 519–521 | **Stalemate at Eastway** after 50 rounds, with one Colossus killed. The other returned to (18, 28). Sent it east to meet reinforcements. Completed Herb Mastery and switched Ethridge to Trade Goods after the seventh Slingers unit. | 8791–8838, `s08792`, `s08802`, fifth timeout in `play.log`, `s08804`, `s08824`, `s08837` |
 
 ## Issues and rechecks
 

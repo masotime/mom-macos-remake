@@ -2,11 +2,12 @@ package ai
 
 import (
 	"cmp"
+	"slices"
+
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
-	"slices"
 )
 
 // Continents are separate on each plane. An absent entry represents ocean.
@@ -36,6 +37,51 @@ func militaryValue(u units.StackUnit) int {
 	return combat.FieldStrength(u)
 }
 
+func orderByRecruitment(roster []units.StackUnit) {
+	slices.SortStableFunc(roster, func(a, b units.StackUnit) int { return cmp.Compare(a.RecruitmentOrder(), b.RecruitmentOrder()) })
+}
+
+// The first unit opens the square's record. Later units below the
+// Barbarian Swordsmen index take a one-third reduction, even Catapults
+// and Barbarian Spearmen. Transports already contribute zero.
+func ownStrength(roster []units.StackUnit) int {
+	total := 0
+	for i, u := range roster {
+		n := militaryValue(u)
+		id := u.GetRawUnit().GetId()
+		if i > 0 && (u.IsHero() || id == units.Catapult.GetId() || id == units.BarbarianSpearmen.GetId()) {
+			n = 2 * n / 3
+		}
+		total += n
+	}
+	return total
+}
+
+type squareArmy struct {
+	at     data.PlanePoint
+	troops []units.StackUnit
+}
+
+// Orders can split one army between several Go stacks. Classic scans
+// troop records in order and makes one entry per square, on each plane.
+func ownArmies(p *player.Player) []squareArmy {
+	roster := slices.Collect(p.Units())
+	orderByRecruitment(roster)
+	index := make(map[data.PlanePoint]int)
+	var armies []squareArmy
+	for _, u := range roster {
+		pt := data.PlanePoint{X: u.GetX(), Y: u.GetY(), Plane: u.GetPlane()}
+		i, ok := index[pt]
+		if !ok {
+			i = len(armies)
+			index[pt] = i
+			armies = append(armies, squareArmy{at: pt})
+		}
+		armies[i].troops = append(armies[i].troops, u)
+	}
+	return armies
+}
+
 func surveyLand(p *player.Player, w player.AIServices, magic data.MagicSetting) continents {
 	out := continents{}
 	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
@@ -54,40 +100,23 @@ func surveyLand(p *player.Player, w player.AIServices, magic data.MagicSetting) 
 			if b == nil || !p.IsExplored(pt.X, pt.Y, plane) {
 				continue
 			}
-			b.opposing += defenderRating(m.GetEncounter(pt.X, pt.Y))
-		}
-	}
-	for _, s := range p.Stacks {
-		if s.IsEmpty() {
-			continue
-		}
-		if b := out.at(s.X(), s.Y(), s.Plane()); b != nil {
-			value := 0
-			for _, u := range s.Units() {
-				value += militaryValue(u)
-			}
-			b.own += value / 10
-		}
-	}
-	for _, other := range w.GetEnemies(p) {
-		if p.ProtectedFrom(other) {
-			continue
-		}
-		for s, z := range p.ObservedPositions(other) {
-			if b := out.at(s.X(), s.Y(), z); b != nil {
-				value := 0
-				for _, u := range s.Units() {
-					value += combat.FieldStrength(u)
-				}
-				b.opposing += value / 10
+			// The landmass survey uses monster cost. The decision to
+			// enter a lair separately estimates each guard in combat.
+			for _, guard := range m.GetEncounter(pt.X, pt.Y).Units {
+				b.opposing += guard.StrategicCost() / 10
 			}
 		}
 	}
-	// In 1.31 the city pass assigns rather than accumulates. The latest
-	// settlement sets the overhead, then the node pass adds to it.
-	for _, town := range p.GetCities() {
-		if b := out.at(town.X, town.Y, town.Plane); b != nil {
-			b.assets = townValue(town, 2*int(w.GetTurnNumber()))
+	out.countArmies(p, w.GetEnemies(p))
+	// The last known town on the continent assigns (rather than adds)
+	// the overhead. A foreign town assigns zero to our side.
+	for _, town := range w.AllCities() {
+		if b := out[town.GetPlanePoint()]; b != nil {
+			if p.FindCity(town.X, town.Y, town.Plane) == town {
+				b.assets = townValue(town, 2*int(w.GetTurnNumber()))
+			} else if p.GetFog(town.Plane).GetFog(town.X, town.Y) != data.FogTypeUnexplored {
+				b.assets = 0
+			}
 		}
 	}
 	for _, z := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
@@ -104,6 +133,34 @@ func surveyLand(p *player.Player, w player.AIServices, magic data.MagicSetting) 
 	return out
 }
 
+func (land continents) countArmies(p *player.Player, rivals []*player.Player) {
+	for _, a := range ownArmies(p) {
+		if b := land[a.at]; b != nil {
+			b.own += ownStrength(a.troops) / 10
+		}
+	}
+	// Enemy town garrisons are accounted for separately in 1.31.
+	// Combine visible field groups before truncating to tenths.
+	values := make(map[data.PlanePoint]int)
+	for _, other := range rivals {
+		if p.ProtectedFrom(other) {
+			continue
+		}
+		for s, z := range p.ObservedPositions(other) {
+			pt := data.PlanePoint{X: s.X(), Y: s.Y(), Plane: z}
+			if land[pt] == nil || other.FindCity(pt.X, pt.Y, z) != nil {
+				continue
+			}
+			for _, u := range s.Units() {
+				values[pt] += militaryValue(u)
+			}
+		}
+	}
+	for pt, n := range values {
+		land[pt].opposing += n / 10
+	}
+}
+
 // Order reductions from a single projection. Treasury reserves do not
 // postpone this decision. Changes to unrest affect the next projection.
 func trimForces(p *player.Player, turn uint64, land continents, gold, food, mana int) []units.StackUnit {
@@ -113,7 +170,7 @@ func trimForces(p *player.Player, turn uint64, land continents, gold, food, mana
 	}
 	var regular, summoned []candidate
 	roster := slices.Collect(p.Units())
-	slices.SortStableFunc(roster, func(a, b units.StackUnit) int { return cmp.Compare(a.RecruitmentOrder(), b.RecruitmentOrder()) })
+	orderByRecruitment(roster)
 	if gold < 0 || food < 0 || mana < 0 {
 		for _, u := range roster {
 			b := land.army(u)
