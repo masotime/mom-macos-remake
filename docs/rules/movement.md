@@ -46,3 +46,9 @@ Checks cover [boarding and pace](../../game/magic/player/transport_test.go) and 
 ### Repeated gate checks
 
 An intermittent Earth Gate regression test read an arbitrary city twice. The selected rider and remaining guard were in the right places. [GetCities](../../game/magic/player/player.go) now returns towns in founding order, with plane and coordinates for legacy ties. [The test](../../game/magic/game/planes_test.go) checks the origin by coordinates and separately checks ordering. The move still costs one point.
+
+## Arrival, selection and defending a shared square
+
+[Individual travel charges](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MainScr.c#L5834-L5930) survive arrival. The engine had exhausted every unit when the slowest ran out. A rider and a spearman can march one grassland together and the rider can then move on. If they have a longer route, the group waits together. Stop releases the unspent movement. Battles still use up movement.
+
+[Defenders](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L4980-L5014) include all of the owner's troops on that square and plane, even if [independent groups](../../game/magic/player/movement.go) are passing through it. The first or last group alone could be forced to defend, depending on who initiated combat. Reserve passenger slots, retreats and losses now use the whole garrison. Encounter guards stay separate. Pathfinding, boarding, portals and the step itself count the same troops against the nine-unit limit. A new recruit joins a stationary group. Selecting another group's portrait in the [sidebar](../../game/magic/game/hd_focus.go) switches to its orders. See [route checks](../../game/magic/game/move_order_test.go).

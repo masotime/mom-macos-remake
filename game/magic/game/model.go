@@ -847,7 +847,7 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
 
     // log.Printf("  moving stack %v to %v, %v", stack, to.X, to.Y)
     getStack := func(x int, y int) (playerlib.PathStack, bool) {
-        found := player.FindStack(x, y, stack.Plane())
+        found := player.ArmyAt(x, y, stack.Plane())
         return found, found != nil
     }
     terrainCost, ok := model.ComputeTerrainCost(stack, stack.X(), stack.Y(), to.X, to.Y, model.GetMap(stack.Plane()), getStack)
@@ -975,7 +975,7 @@ func (model *GameModel) FindEscapePosition(player *playerlib.Player, unit units.
             }
 
             // can not contain a friendly full stack
-            existing := player.FindStack(cx, cy, plane)
+            existing := player.ArmyAt(cx, cy, plane)
             if existing != nil && len(existing.Units()) >= data.MaxUnitsInStack {
                 continue
             }

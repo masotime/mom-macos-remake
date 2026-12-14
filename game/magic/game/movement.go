@@ -32,7 +32,11 @@ func (m *GameModel) FindPath(oldX, oldY, newX, newY int, owner *player.Player, s
 		}
 		pt := image.Pt(s.X(), s.Y())
 		if pt != start {
-			friendly[pt] = s.Travel()
+			if _, found := friendly[pt]; found {
+				friendly[pt] = owner.ArmyAt(pt.X, pt.Y, plane).Travel()
+			} else {
+				friendly[pt] = s.Travel()
+			}
 		}
 	}
 	cost := func(_, _, x, y int) float64 {

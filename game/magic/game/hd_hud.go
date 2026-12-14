@@ -250,7 +250,7 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 					break
 				}
 				r := v.slot(i)
-				badge(screen, r, unitPortrait(u), u.GetBanner().Color(), s.IsActive(u))
+				badge(screen, r, unitPortrait(u), u.GetBanner().Color(), s == stack && s.IsActive(u))
 				if u.GetHealth() < u.GetMaxHealth() {
 					fill(screen, bounds(r.Min.X+5, r.Min.Y+5, r.Dx()-10, 8), ink)
 					fill(screen, bounds(r.Min.X+5, r.Min.Y+5, (r.Dx()-10)*u.GetHealth()/u.GetMaxHealth(), 8), celadon)

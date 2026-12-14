@@ -125,3 +125,33 @@ func (s *UnitStack) Stranded() []units.StackUnit {
 	}
 	return out
 }
+
+// CombinedArmy is a snapshot of the groups on one square. The actual troops
+// still belong to their groups. Add and remove them through those groups.
+func CombinedArmy(groups []*UnitStack) *UnitStack {
+	switch len(groups) {
+	case 0:
+		return nil
+	case 1:
+		return groups[0]
+	}
+	var all []units.StackUnit
+	for _, group := range groups {
+		all = append(all, group.units...)
+	}
+	return MakeUnitStackFromUnits(all)
+}
+
+func (p *Player) ArmyAt(x, y int, plane data.Plane) *UnitStack {
+	return CombinedArmy(p.FindAllStacks(x, y, plane))
+}
+
+// New recruits and arrivals must not inherit another company's destination.
+func (p *Player) StationaryStack(x, y int, plane data.Plane, except *UnitStack) *UnitStack {
+	for _, s := range p.Stacks {
+		if s != except && len(s.CurrentPath) == 0 && s.X() == x && s.Y() == y && s.Plane() == plane {
+			return s
+		}
+	}
+	return nil
+}

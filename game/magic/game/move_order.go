@@ -41,7 +41,7 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 
 	var path pathfinding.Path
 	if gate {
-		if other := owner.FindStack(target.X, target.Y, plane); other != nil && other != stack && other.Size()+party.Size() > data.MaxUnitsInStack {
+		if other := owner.ArmyAt(target.X, target.Y, plane); other != nil && other != stack && other.Size()+party.Size() > data.MaxUnitsInStack {
 			game.Events <- &GameEventNotice{Message: "There is no room for the whole army at the destination."}
 			return
 		}
@@ -87,7 +87,7 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 		x, y := stack.X(), stack.Y()
 		stack.CurrentPath = nil
 		stack.UseMovement(fraction.FromInt(1))
-		other := owner.FindStack(target.X, target.Y, plane)
+		other := owner.StationaryStack(target.X, target.Y, plane, nil)
 		stack.SetX(target.X)
 		stack.SetY(target.Y)
 		stack.EnableMovers()
@@ -129,7 +129,7 @@ func (model *GameModel) travelPlan(owner *player.Player, party *player.UnitStack
 	}
 	speed := party.TravelSpeed()
 	getStack := func(x, y int) (player.PathStack, bool) {
-		s := owner.FindStack(m.WrapX(x), y, party.Plane())
+		s := owner.ArmyAt(m.WrapX(x), y, party.Plane())
 		return s, s != nil
 	}
 	for i, next := range path {
@@ -153,4 +153,43 @@ func (model *GameModel) travelPlan(owner *player.Player, party *player.UnitStack
 		here = next
 	}
 	return order
+}
+
+// Movement has already been charged per troop. Keep a continuing order
+// together at the end of a turn, but allow fast troops to leave on arrival.
+func (game *Game) finishMarch(p *player.Player, s *player.UnitStack) {
+	if !s.IsEmpty() && p.OwnsStack(s) {
+		x, y, plane := s.X(), s.Y(), s.Plane()
+		if len(s.CurrentPath) == 0 {
+			other := p.StationaryStack(x, y, plane, s)
+			if game.GetMap(plane).GetTile(x, y).Tile.IsWater() && len(s.Stranded()) > 0 {
+				// Boarding is explicit. Keep the passengers with the supporting
+				// fleet even if it was in the middle of a voyage.
+				for _, fleet := range p.FindAllStacks(x, y, plane) {
+					if fleet != s && p.OwnsStack(fleet) && fleet.Travel().Capacity > 0 {
+						s = p.MergeStacks(fleet, s)
+						if len(s.Stranded()) == 0 {
+							break
+						}
+					}
+				}
+			} else if other != nil {
+				s = p.MergeStacks(other, s)
+			}
+			s.EnableMovers()
+			s.DisableNonTransport()
+		}
+		p.RefreshGarrison(x, y, plane)
+	}
+	if s.OutOfMoves() || !p.OwnsStack(s) {
+		game.DoNextUnit(p)
+	}
+	game.RefreshUI()
+}
+
+func stopMarch(s *player.UnitStack) {
+	s.CurrentPath = nil
+	s.SetBuildRoadPath(nil)
+	s.EnableMovers()
+	s.DisableNonTransport()
 }

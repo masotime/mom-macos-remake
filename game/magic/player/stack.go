@@ -429,6 +429,11 @@ func (stack *UnitStack) Move(dx int, dy int, cost fraction.Fraction, normalize u
 
 // true if no unit has any moves left
 func (stack *UnitStack) OutOfMoves() bool {
+    // A pending march waits for its slowest participant. Stopping the
+    // march releases the remaining movement of its faster members.
+    if len(stack.CurrentPath) > 0 && stack.AnyOutOfMoves() {
+        return true
+    }
     for _, unit := range stack.units {
         if unit.GetBusy() == units.BusyStatusNone && unit.GetMovesLeft(true).GreaterThan(fraction.Zero()) {
             return false

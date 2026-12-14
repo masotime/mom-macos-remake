@@ -130,3 +130,77 @@ func TestMultiStepSameTurn(t *testing.T) {
 		t.Fatal("adjacent step was not queued")
 	}
 }
+
+func TestArriveOrWaitForInfantry(t *testing.T) {
+	for _, march := range []bool{true, false} {
+		g, p, s := routeWorld(units.HighMenCavalry, units.HighMenSwordsmen)
+		horse, foot := s.Units()[0], s.Units()[1]
+		s.UseMovement(fraction.FromInt(1))
+		if march {
+			s.CurrentPath = pathfinding.Path{{0, 5}}
+		}
+		g.finishMarch(p, s)
+		if !horse.GetMovesLeft(true).Equals(fraction.FromInt(1)) || !foot.GetMovesLeft(true).IsZero() {
+			t.Fatal("individual movement overwritten")
+		}
+		if march {
+			if p.SelectedStack != nil || !s.OutOfMoves() || len(s.CurrentPath) != 1 {
+				t.Fatal("unfinished group automatically split or reactivated")
+			}
+			stopMarch(s)
+		}
+		if !s.HasMoves() || !s.IsActive(horse) || s.IsActive(foot) || !s.GetRemainingMoves().Equals(fraction.FromInt(1)) {
+			t.Fatal("horse cannot continue after arrival")
+		}
+	}
+}
+
+func TestSharedTileKeepsSeparateOrders(t *testing.T) {
+	g, p, s := routeWorld(units.HighMenCavalry)
+	path := pathfinding.Path{{1, 5}}
+	other := p.AddStack(player.MakeUnitStackFromUnits([]units.StackUnit{units.MakeOverworldUnit(units.HighMenSwordsmen, 0, 5, s.Plane())}))
+	other.CurrentPath = path
+	s.SetX(0)
+	g.finishMarch(p, s)
+	reinforcement := units.MakeOverworldUnit(units.HighMenSpearmen, 0, 5, s.Plane())
+	p.AddUnit(reinforcement)
+	if p.SelectedStack != s || !s.ContainsUnit(reinforcement) || other.Size() != 1 || len(s.CurrentPath) != 0 || len(p.Stacks) != 2 {
+		t.Fatal("inherited passing orders")
+	}
+	g.clickPortrait(other, other.Units()[0])
+	if p.SelectedStack != other || len(other.ActiveUnits()) != 1 || !slices.Equal(other.CurrentPath, path) {
+		t.Fatal("HUD did not select the passing company")
+	}
+	for _, first := range []*player.UnitStack{s, other} {
+		defenders := player.CombinedArmy(defenseGroups(p, first))
+		if defenders.Size() != 3 || !defenders.ContainsUnit(reinforcement) {
+			t.Fatal("human and rival attacks should both meet the full garrison")
+		}
+	}
+	guards := player.MakeUnitStackFromUnits([]units.StackUnit{units.MakeOverworldUnit(units.OrcSpearmen, 0, 5, s.Plane())})
+	if player.CombinedArmy(defenseGroups(p, guards)) != guards {
+		t.Fatal("encounter included field army")
+	}
+}
+
+func TestSplitGarrisonLimit(t *testing.T) {
+	g, p, s := routeWorld(units.HighMenCavalry, units.HighMenSpearmen)
+	for range 2 {
+		other := player.MakeUnitStack()
+		for range 4 {
+			other.AddUnit(units.MakeOverworldUnit(units.OrcSpearmen, 0, 5, s.Plane()))
+		}
+		p.AddStack(other)
+	}
+	canMove := func() bool {
+		_, ok := g.Model.FindPath(29, 5, 0, 5, p, s, p.ArcanusFog)
+		return ok
+	}
+	if canMove() {
+		t.Fatal("tenth troop could enter split garrison")
+	}
+	s.RemoveUnit(s.Units()[0])
+	if !canMove() {
+		t.Fatal("ninth troop blocked")
+	}
+}

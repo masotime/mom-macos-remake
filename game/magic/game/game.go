@@ -3535,17 +3535,8 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
 
     stepsTaken := 0
     stopMoving := false
-    var mergeStack *playerlib.UnitStack
-    // kind of a hack, in case the stack couldn't move due to spell ward or something we attempt to merge
-    // the stack with whatever stack it is standing on
-    for _, otherStack := range player.FindAllStacks(stack.X(), stack.Y(), stack.Plane()) {
-        if otherStack != stack {
-            mergeStack = otherStack
-        }
-    }
-
     getStack := func(x int, y int) (playerlib.PathStack, bool) {
-        found := player.FindStack(mapUse.WrapX(x), y, stack.Plane())
+        found := player.ArmyAt(mapUse.WrapX(x), y, stack.Plane())
         return found, found != nil
     }
 
@@ -3611,7 +3602,6 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
                 player.DeclareWar(other)
             }
             stepsTaken = i + 1
-            mergeStack = player.FindStack(mapUse.WrapX(step.X), step.Y, stack.Plane())
 
             stack.Move(step.X - stack.X(), step.Y - stack.Y(), terrainCost, game.Model.GetNormalizeCoordinateFunc())
             game.showMovement(yield, oldX, oldY, stack, true)
@@ -3663,16 +3653,6 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
             // have to force the ui to refresh because we are not processing events here
             game.HudUI = game.MakeHudUI()
 
-            // some units in the stack might not have any moves left
-            /*
-            beforeActive := len(stack.ActiveUnits())
-            stack.EnableMovers()
-            afterActive := len(stack.ActiveUnits())
-            if afterActive > 0 && afterActive != beforeActive {
-                // stopMoving = true
-                break
-            }
-            */
         } else {
             // can't move, so abort the rest of the path
             stopMoving = true
@@ -3689,33 +3669,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
         if len(stack.CurrentPath) == 0 { finishRoadTravel(stack) }
     }
 
-    // there might be some units in the stack that can still move, but if they move as a group
-    // then all units should be out of moves once the unit with least amount of movement points is done
-    if stack.GetRemainingMoves().IsZero() {
-        stack.ExhaustMoves()
-        game.DoNextUnit(player)
-        game.RefreshUI()
-    }
-
-    // only merge stacks if both stacks are stopped, otherwise they can move through each other
-    if len(stack.CurrentPath) == 0 && mergeStack != nil && mergeStack != stack && mergeStack.X() == stack.X() && mergeStack.Y() == stack.Y() {
-        stack = player.MergeStacks(mergeStack, stack)
-        player.SelectedStack = stack
-        game.RefreshUI()
-    }
-
-    player.RefreshGarrison(stack.X(), stack.Y(), stack.Plane())
-
-    /*
-    if stepsTaken > 0 {
-        if stack.AnyOutOfMoves() {
-            stack.ExhaustMoves()
-            game.DoNextUnit(player)
-        }
-
-        game.RefreshUI()
-    }
-    */
+    game.finishMarch(player, stack)
 }
 
 // given a position on the screen in pixels, return true if the position is within the area of the ui designated for the overworld
@@ -3754,7 +3708,7 @@ func (game *Game) doPlayerUpdate(yield coroutine.YieldFunc, player *playerlib.Pl
         } else if clickedMap && !scale.Wide {
             // HD has a separate Stop route control. Clicking a selected
             // army again must not silently discard its remaining orders.
-            stack.CurrentPath = nil
+            stopMarch(stack)
         }
     } else if scale.Wide && clickedMap {
         // With no army selected on this plane, a click can inspect an
@@ -3813,7 +3767,7 @@ func (game *Game) doPlayerUpdate(yield coroutine.YieldFunc, player *playerlib.Pl
                                     game.doEnemyCityView(yield, city, player, otherPlayer)
                                 }
                             } else if player.IsVisible(tileX, tileY, game.Model.Plane) {
-                                enemyStack := player.ObserveEnemy(otherPlayer.FindStack(tileX, tileY, game.Model.Plane))
+                                enemyStack := player.ObserveEnemy(otherPlayer.ArmyAt(tileX, tileY, game.Model.Plane))
                                 if enemyStack != nil {
                                     quit := false
                                     clicked := func(unit unitview.UnitView){
@@ -4692,6 +4646,8 @@ func (game *Game) GetInfluenceMagic(x int, y int, plane data.Plane) data.MagicTy
  * this also shows the raze city ui so that fame can be incorporated based on whether the city is razed or not
  */
 func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player, attackerStack *playerlib.UnitStack, defender *playerlib.Player, defenderStack *playerlib.UnitStack, zone combat.ZoneType) combat.CombatState {
+    groups := defenseGroups(defender, defenderStack)
+    defenderStack = playerlib.CombinedArmy(groups)
     landscape := game.GetCombatLandscape(defenderStack.X(), defenderStack.Y(), defenderStack.Plane())
 
     // do graphic combat only if a human is involved
@@ -4785,8 +4741,10 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     if state.IsWinner(combat.TeamAttacker) {
         raised = joinRaised(combatModel, attacker, defender, attackerStack)
     } else if state.IsWinner(combat.TeamDefender) {
-        raised = joinRaised(combatModel, defender, attacker, defenderStack)
+        raised = joinRaised(combatModel, defender, attacker, groups[0])
     }
+    // Rebuild the view after changing ownership of captured troops.
+    defenderStack = playerlib.CombinedArmy(groups)
 
     if landscape == combat.CombatLandscapeWater {
         resolveFleet(attackerStack, state.IsWinner(combat.TeamDefender))
@@ -4794,12 +4752,12 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     }
 
     attackerStack.ExhaustMoves()
-    defenderStack.ExhaustMoves()
+    for _, group := range groups { group.ExhaustMoves() }
     if state == combat.CombatStateDefenderFlee {
         moves, lost := game.Model.planRetreat(defender, defenderStack, recalledDefenders)
         combatModel.DiedWhileFleeing += lost
         defeatedDefenders += lost
-        defer completeRetreat(defender, defenderStack, moves)
+        for _, group := range groups { defer completeRetreat(defender, group, moves) }
     }
 
     previousAttackerFame, previousDefenderFame := attacker.Fame, defender.Fame
@@ -4910,7 +4868,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     }
 
     killUnits(attacker, attackerStack)
-    killUnits(defender, defenderStack)
+    for _, group := range groups { killUnits(defender, group) }
+    defenderStack = playerlib.CombinedArmy(groups)
 
     undeadUnits := len(raised)
     if undeadUnits > 0 && useHuman && scale.HD {

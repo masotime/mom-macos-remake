@@ -57,6 +57,13 @@ func (game *Game) clickPortrait(stack *player.UnitStack, unit units.StackUnit) {
 		tick: game.Counter, stack: stack, unit: unit,
 		active: stack.ActiveUnits(), busy: unit.GetBusy(),
 	}
+	// A separate company can be here with its own pending march. Select
+	// that company first so commands never go to the wrong formation.
+	if p := game.Model.GetHumanPlayer(); p.SelectedStack != stack && p.OwnsStack(stack) {
+		p.SelectedStack = stack
+		game.RefreshUI()
+		return
+	}
 	if unit.GetBusy() != units.BusyStatusStasis {
 		stack.ToggleActive(unit)
 		game.RefreshUI()

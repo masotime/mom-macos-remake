@@ -192,7 +192,8 @@ func (game *Game) handleHD(yield coroutine.YieldFunc, p *player.Player) bool {
 	}
 	capital, stop := game.hd.travelControls(p.SelectedStack)
 	if selected(stop) {
-		p.SelectedStack.CurrentPath = nil
+		stopMarch(p.SelectedStack)
+		game.RefreshUI()
 		return true
 	}
 	if selected(capital) || game.hdShortcut(ebiten.KeyC) {

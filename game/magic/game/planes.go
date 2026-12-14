@@ -28,7 +28,7 @@ func (game *Game) checkPlaneShift(party *player.UnitStack, owner *player.Player)
 	if !tile.Valid() || tile.Tile.IsWater() && len(party.Stranded()) > 0 || tile.Tile.IsLand() && travel.Sailing && !travel.Flying {
 		return blocked
 	}
-	if other := info.FindFriendlyStack(x, y, dst, owner); other != nil && !travel.CanMerge(other.Travel()) {
+	if other := owner.ArmyAt(x, y, dst); other != nil && !travel.CanMerge(other.Travel()) {
 		return errors.New("There is no room for the whole army on the other plane.")
 	}
 	if c := owner.FindCity(x, y, dst); c != nil {
@@ -43,7 +43,7 @@ func (game *Game) checkPlaneShift(party *player.UnitStack, owner *player.Player)
 
 func (game *Game) crossPlanes(stack *player.UnitStack, owner *player.Player) {
 	x, y, src := stack.X(), stack.Y(), stack.Plane()
-	other := owner.FindStack(x, y, src.Opposite())
+	other := owner.StationaryStack(x, y, src.Opposite(), nil)
 	stack.CurrentPath = nil
 	stack.SetBuildRoadPath(nil)
 	stack.SetPlane(src.Opposite())

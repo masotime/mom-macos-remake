@@ -1654,7 +1654,7 @@ func (player *Player) UpdateUnitLocation(unit units.StackUnit, x int, y int, pla
     unit.SetY(y)
     unit.SetPlane(plane)
 
-    newStack := player.FindStack(unit.GetX(), unit.GetY(), unit.GetPlane())
+    newStack := player.StationaryStack(x, y, plane, nil)
     if newStack == nil {
         newStack = MakeUnitStack()
         player.Stacks = append(player.Stacks, newStack)
@@ -1766,7 +1766,7 @@ func (player *Player) CreateUnit(unit units.StackUnit) units.StackUnit {
 }
 
 func (player *Player) AddUnit(unit units.StackUnit) units.StackUnit {
-    stack := player.FindStack(unit.GetX(), unit.GetY(), unit.GetPlane())
+    stack := player.StationaryStack(unit.GetX(), unit.GetY(), unit.GetPlane(), nil)
     if stack == nil {
         stack = MakeUnitStack()
         player.Stacks = append(player.Stacks, stack)

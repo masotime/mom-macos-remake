@@ -51,3 +51,12 @@ func resolveFleet(stack *player.UnitStack, lost bool) {
 		u.AdjustHealth(-u.GetHealth())
 	}
 }
+
+// A square can contain several groups with different orders. Temporary
+// encounter guards are never part of the neutral player's standing army.
+func defenseGroups(owner *player.Player, contacted *player.UnitStack) []*player.UnitStack {
+	if !owner.OwnsStack(contacted) {
+		return []*player.UnitStack{contacted}
+	}
+	return owner.FindAllStacks(contacted.X(), contacted.Y(), contacted.Plane())
+}
