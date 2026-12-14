@@ -477,6 +477,12 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
         PlayerRelations: make(map[*Player]*Relationship), // will be initialized later
     }
 
+    // Before casts carried a locked price, native saves used the remaining
+    // Mastery research price as the casting price. Honor the original order
+    // once, so an ongoing cast neither auto-completes nor loses investment.
+    if player.CastingSpell.IsSpellOfMastery() && serialized.CastingCost == 0 && serialized.SpellOfMasteryCost > 0 {
+        player.CastingCost = serialized.SpellOfMasteryCost
+    }
     player.refreshMasteryResearch()
 
     // Version 1 stores the original picks before these two automatic grants.

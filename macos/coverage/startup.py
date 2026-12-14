@@ -586,9 +586,14 @@ def wizard_presets(out):
 
     with session(out/"delete-wizard",shared_home=home) as s:
         open_list(s)
-        s("select preset",0,0,"key=Delete",13,"confirm")
-        s("select preset",0,0,"key=Escape",6,"escape")
-        s("select preset",81,184,"left",13,"confirm-again")
+        confirm=s("select preset",0,0,"key=Delete",13,"confirm")
+        check(confirm["wizard"]["modal"],"Delete key did not open the dialog")
+        # Escape now uses the common seven-tick fade. Pressing Delete during
+        # that fade is correctly absorbed by the closing modal.
+        escaped=s("select preset",0,0,"key=Escape",13,"escape")
+        check(not escaped["wizard"]["modal"] and snapshots()==two,"Escape must keep both wizards")
+        reopened=s("select preset",81,184,"left",13,"confirm-again")
+        check(reopened["wizard"]["modal"],"Delete button did not reopen the dialog")
         s("select preset",202,119,"left",1)
         drag=s("select preset",202,151,"up-drag",14,"drag-out")
         check(drag["wizard"]["modal"] and snapshots()==two,"Dragging off Delete changed the list or closed the dialog")

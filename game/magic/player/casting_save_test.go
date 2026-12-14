@@ -44,3 +44,28 @@ func TestRestoreCastingOrder(t *testing.T) {
 		})
 	}
 }
+
+func TestLegacyMasteryOrder(t *testing.T) {
+	spell := spellbook.SpellOfMastery
+	spell.CastCost = 5000
+	spell.Eligibility = spellbook.EligibilityOverlandOnly
+	all := spellbook.Spells{Spells: []spellbook.Spell{spell}}
+	order := SerializedPlayer{CastingSpell: spell.Name, SpellOfMasteryCost: 38000, CastingSpellProgress: 37891}
+	p, _, _ := ReconstructPlayer(&order, nil, all, nil, nil)
+	if p.RemainingSpellCost() != 109 {
+		t.Fatal(p.CastingCost, p.CastingSpellProgress)
+	}
+	next := SerializePlayer(p)
+	if next.CastingCost != 38000 {
+		t.Fatal(next.CastingCost)
+	}
+	p.OrderSpell(spell)
+	if p.CastingCost != 5000 || p.RemainingSpellCost() != 5000 {
+		t.Fatal(p.CastingCost, p.CastingSpellProgress)
+	}
+	next = SerializePlayer(p)
+	q, _, _ := ReconstructPlayer(&next, nil, all, nil, nil)
+	if q.CastingCost != 5000 || q.SpellOfMasteryCost != 38000 {
+		t.Fatal(q.CastingCost, q.SpellOfMasteryCost)
+	}
+}
