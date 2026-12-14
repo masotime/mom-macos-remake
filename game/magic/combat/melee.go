@@ -28,7 +28,7 @@ const (
 )
 
 func (m *CombatModel) breachThreshold(a *ArmyUnit, x, y int) int {
-	if a.Team != TeamAttacker || !m.ContainsWall(x, y) || !a.HasAbility(data.AbilityWallCrusher) {
+	if a.controller() != TeamAttacker || !m.ContainsWall(x, y) || !a.HasAbility(data.AbilityWallCrusher) {
 		return 0
 	}
 	if max(abs(a.X-x), abs(a.Y-y)) > 1 {

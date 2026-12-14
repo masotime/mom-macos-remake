@@ -1320,7 +1320,7 @@ func (combat *CombatScreen) IsSelectingSpell() bool {
 func (combat *CombatScreen) IsAttackerTurn() bool {
     selected := combat.Model.SelectedUnit
     if selected != nil {
-        return combat.Model.GetArmy(selected) == combat.Model.AttackingArmy
+        return selected.controller() == TeamAttacker
     }
 
     return false
@@ -1329,7 +1329,7 @@ func (combat *CombatScreen) IsAttackerTurn() bool {
 func (combat *CombatScreen) IsDefenderTurn() bool {
     selected := combat.Model.SelectedUnit
     if selected != nil {
-        return combat.Model.GetArmy(selected) == combat.Model.DefendingArmy
+        return selected.controller() == TeamDefender
     }
 
     return false
@@ -2165,13 +2165,13 @@ func (combat *CombatScreen) doSelectUnit(yield coroutine.YieldFunc, selecter Tea
             combat.MouseState = CombatClickHud
         } else {
             unit := combat.Model.GetUnit(combat.MouseTileX, combat.MouseTileY)
-            if unit == nil || (selectTeam != TeamEither && unit.Team != selectTeam) || !canTargetMemo(unit){
+            if unit == nil || (selectTeam != TeamEither && unit.controller() != selectTeam) || !canTargetMemo(unit){
                 combat.MouseState = CombatNotOk
             }
 
             if unit != nil && canTargetMemo(unit) && inputmanager.LeftClick() && mouseY < scale.Scale(hudY) {
                 // log.Printf("Click unit at %v,%v -> %v", combat.MouseTileX, combat.MouseTileY, unit)
-                if selectTeam == TeamEither || unit.Team == selectTeam {
+                if selectTeam == TeamEither || unit.controller() == selectTeam {
                     selectTarget(unit)
 
                     // shouldn't need to set the mouse state here
@@ -3698,7 +3698,7 @@ func (combat *CombatScreen) Draw(screen *ebiten.Image){
 func (combat *CombatScreen) makeIsUnitVisibleFunc() func(*ArmyUnit) bool {
     teamHasIllusionImmunity := functional.Memoize(func(team Team) bool {
         army := combat.Model.GetArmyForTeam(team)
-        for _, unit := range army.units {
+        for _, unit := range combat.Model.controlledUnits(army) {
             if unit.HasAbility(data.AbilityIllusionsImmunity) {
                 return true
             }
@@ -3712,8 +3712,8 @@ func (combat *CombatScreen) makeIsUnitVisibleFunc() func(*ArmyUnit) bool {
             return true
         }
 
-        owner := combat.Model.GetArmy(unit)
-        return owner.Player.IsHuman() || teamHasIllusionImmunity(oppositeTeam(unit.Team)) || combat.Model.IsAdjacentToEnemy(unit)
+        owner := combat.Model.GetArmyForTeam(unit.controller())
+        return owner.Player.IsHuman() || teamHasIllusionImmunity(oppositeTeam(unit.controller())) || combat.Model.IsAdjacentToEnemy(unit)
     }
 }
 

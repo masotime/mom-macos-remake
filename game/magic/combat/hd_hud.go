@@ -164,6 +164,13 @@ func (combat *CombatScreen) drawHDArmy(dst *ebiten.Image, player ArmyPlayer, arm
 	}
 }
 
+func (u *ArmyUnit) orderLabel() string {
+	if u.Model.GetArmyForTeam(u.controller()).Player.IsHuman() {
+		return "Your orders"
+	}
+	return "Their orders"
+}
+
 func (combat *CombatScreen) drawHDSelected(dst *ebiten.Image, u *ArmyUnit) {
 	if u == nil || !combat.IsUnitVisible(u) {
 		return
@@ -173,6 +180,10 @@ func (combat *CombatScreen) drawHDSelected(dst *ebiten.Image, u *ArmyUnit) {
 	hudFill(dst, box, hudDark)
 	if portrait != nil {
 		hudImage(dst, portrait, box)
+	}
+	if u.controller() != u.Team {
+		hudFill(dst, image.Rect(box.Min.X, box.Max.Y-41, box.Max.X, box.Max.Y), hudDark)
+		hudLabel(dst, u.orderLabel(), box.Min.X+box.Dx()/2, box.Max.Y-23, 27, box.Dx()-13, hudGold)
 	}
 	hudBorder(dst, box, clothColors[u.Unit.GetBanner()], 5)
 	hudBorder(dst, box.Inset(-2), hudBrass, 2)

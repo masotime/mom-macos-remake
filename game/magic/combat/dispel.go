@@ -97,8 +97,8 @@ func (m *CombatModel) disenchantArea(caster ArmyPlayer, d battleDispel) {
 		}
 	}
 	// Capture both lists before any binding changes team.
-	friends := slices.Clone(m.GetArmyForPlayer(caster).units)
-	for _, u := range slices.Clone(foe.units) {
+	friends := slices.Clone(m.controlledUnits(m.GetArmyForPlayer(caster)))
+	for _, u := range slices.Clone(m.controlledUnits(foe)) {
 		if u.GetHealth() > 0 {
 			m.dispelSquare(u, d)
 			m.dispelBenefits(u, foe.Player, d)
@@ -204,6 +204,10 @@ func (m *CombatModel) dispelBenefits(u *ArmyUnit, owner ArmyPlayer, d battleDisp
 		if d.check(e.SpellName(), 1, owner.GetWizard()) {
 			remove(e)
 		}
+	}
+	if u.HasCurse(data.UnitCurseConfusion) && u.ConfusionAction == ConfusionActionEnemyControl && d.check("Confusion", 1, owner.GetWizard()) {
+		u.RemoveCurse(data.UnitCurseConfusion)
+		m.RemoteRemoveCurse(u, data.UnitCurseConfusion)
 	}
 }
 

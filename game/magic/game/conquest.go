@@ -15,6 +15,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
@@ -434,7 +435,7 @@ func fallenHeroFame(army *player.UnitStack) int {
 	return change
 }
 
-func battleFame(winner, loser *player.Player, army *player.UnitStack, killed int) (int, int) {
+func battleFame(winner, loser *player.Player, army *player.UnitStack, killed int, uncredited map[units.StackUnit]bool) (int, int) {
 	gain, loss := 0, 0
 	if killed >= 4 && !winner.IsNeutral() {
 		gain++
@@ -443,7 +444,7 @@ func battleFame(winner, loser *player.Player, army *player.UnitStack, killed int
 		}
 	}
 	for _, u := range army.Units() {
-		if u.GetHealth() <= 0 && u.GetRawUnit().StrategicCost() >= 600 {
+		if u.GetHealth() <= 0 && !uncredited[u] && u.GetRawUnit().StrategicCost() >= 600 {
 			gain++
 			break
 		}

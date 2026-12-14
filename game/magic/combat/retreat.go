@@ -103,24 +103,25 @@ func (m *CombatModel) checkRetreat() {
 		return
 	}
 	// FinalState is polled every frame. Reconsider when a unit has fallen
-	// or the round has changed.
-	mark := [3]int{m.CurrentTurn, len(other.units), len(human.units)}
+	// or control or the round has changed.
+	opponents, allies := m.controlledUnits(other), m.controlledUnits(human)
+	mark := [3]int{m.CurrentTurn, len(opponents), len(allies)}
 	if mark == m.retreatCheck {
 		return
 	}
 	m.retreatCheck = mark
 	hero, workers := false, true
-	for _, u := range other.units {
+	for _, u := range opponents {
 		hero = hero || u.Unit.IsHero()
 		workers = workers && (u.HasAbility(data.AbilityCreateOutpost) || u.HasAbility(data.AbilityConstruction))
 	}
 	if !hero && !workers {
 		return
 	}
-	strength := func(army *Army, needsTarget bool) int {
+	strength := func(roster []*ArmyUnit, needsTarget bool) int {
 		value, power := 0, 0
-		for _, u := range army.units {
-			if needsTarget && !slices.ContainsFunc(human.units, func(v *ArmyUnit) bool {
+		for _, u := range roster {
+			if needsTarget && !slices.ContainsFunc(allies, func(v *ArmyUnit) bool {
 				if v.IsInvisible() && !u.HasAbility(data.AbilityIllusionsImmunity) && !m.IsAdjacentToEnemy(u) {
 					return false
 				}
@@ -137,8 +138,8 @@ func (m *CombatModel) checkRetreat() {
 		}
 		return value
 	}
-	own := strength(other, true)
-	if own == 0 || strength(human, false) >= 4*own {
+	own := strength(opponents, true)
+	if own == 0 || strength(allies, false) >= 4*own {
 		other.Fled = true
 	}
 }

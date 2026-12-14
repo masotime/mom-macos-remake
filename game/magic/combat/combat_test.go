@@ -2615,7 +2615,9 @@ func TestConfusedMovementDeathInWallOfFire(test *testing.T) {
                     test: test,
                 }
 
-                model.Update(&ProxySpellSystem{Model: model}, actions, false, 0, 0)
+                // Select a reachable first destination deterministically. A
+                // failed 600-pair search is covered in control_test.go.
+                model.moveConfused(actions, func(int) int { return 9 })
 
                 if confused.GetHealth() != 0 || model.GetUnitById(confused.Id) != nil || army.GetKilledUnitById(confused.Id) != confused {
                     test.Error("Confused unit was not killed and moved into the killed-unit list")

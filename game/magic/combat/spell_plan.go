@@ -193,10 +193,10 @@ func (m *CombatModel) doAiCast(system SpellSystem, a *Army) bool {
 }
 
 func (m *CombatModel) castUnitSpell(system SpellSystem, u *ArmyUnit) bool {
-	if !u.CanCast() || !m.GetArmy(u).IsAI() {
+	if !u.CanCast() || !m.GetArmyForTeam(u.controller()).IsAI() {
 		return false
 	}
-	a := m.GetArmy(u)
+	a := m.GetArmyForTeam(u.controller())
 	s := m.planCast(a, u, dice.IntN)
 	if !s.Valid() {
 		return false

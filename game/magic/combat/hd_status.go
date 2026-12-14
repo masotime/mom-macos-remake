@@ -41,9 +41,16 @@ func statusLine(u *ArmyUnit, limit int) string {
 		}
 	}
 	for _, effect := range u.GetCurses() {
-		if effect != data.UnitCurseWeb {
-			labels = append(labels, skin.EffectLabel(effect))
+		switch effect {
+		case data.UnitCurseWeb:
+			continue
+		case data.UnitCurseConfusion:
+			if u.Model != nil && u.controller() != u.Team {
+				labels = append(labels, "Confusion · "+u.orderLabel())
+				continue
+			}
 		}
+		labels = append(labels, skin.EffectLabel(effect))
 	}
 	if len(labels) > limit {
 		return fmt.Sprintf("%s  +%d", strings.Join(labels[:limit], "  ·  "), len(labels)-limit)

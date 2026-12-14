@@ -18,6 +18,7 @@ func (u *ArmyUnit) RaiseFromDead() { u.revive(false) }
 
 func (u *ArmyUnit) revive(animate bool) {
 	u.Enchantments, u.Curses = nil, nil
+	u.ConfusionAction, u.confusionReversed = ConfusionActionNone, false
 	u.WebHealth, u.extraHits, u.UndeadDamage, u.IrreversableDamage = 0, 0, 0, 0
 	for _, e := range u.Unit.GetUpkeepEnchantments() {
 		u.Unit.RemoveEnchantment(e)
@@ -76,6 +77,14 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 		return u.HasCurse(data.UnitCurseConfusion)
 	})
 	for _, u := range army.deployed {
+		// 1.31 tallies experience from the controller at cleanup, even
+		// when the enemy's unit is lost for good (Combat.c:16404).
+		if !won && m.FinishState.HoldsField(u.controller()) && (u.HasCurse(data.UnitCurseConfusion) || u.HasCurse(data.UnitCurseCreatureBinding) || u.HasCurse(data.UnitCursePossession)) {
+			if army.Uncredited == nil {
+				army.Uncredited = make(map[units.StackUnit]bool)
+			}
+			army.Uncredited[u.Unit] = true
+		}
 		if u.Summoned {
 			u.Unit.AdjustHealth(-u.GetHealth())
 			lost++

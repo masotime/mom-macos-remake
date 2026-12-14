@@ -149,13 +149,16 @@ func TestBattleFame(t *testing.T) {
 	u := units.MakeOverworldUnit(units.GreatDrake, 0, 1, data.PlaneArcanus)
 	b.AddUnit(u)
 	b.Fame = 20
-	if gain, loss := battleFame(a, b, b.Stacks[0], 4); gain != 1 || loss != 0 {
+	if gain, loss := battleFame(a, b, b.Stacks[0], 4, nil); gain != 1 || loss != 0 {
 		t.Fatalf("survivors %d %d", gain, loss)
 	}
 	b.Fame++
 	u.Damage = u.GetMaxHealth()
-	if gain, loss := battleFame(a, b, b.Stacks[0], 4); gain != 2 || loss != -1 {
+	if gain, loss := battleFame(a, b, b.Stacks[0], 4, nil); gain != 2 || loss != -1 {
 		t.Fatalf("death %d %d", gain, loss)
+	}
+	if gain, loss := battleFame(a, b, b.Stacks[0], 3, map[units.StackUnit]bool{u: true}); gain != 0 || loss != 0 {
+		t.Fatalf("controlled Great Drake %d %d", gain, loss)
 	}
 }
 

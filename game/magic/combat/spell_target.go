@@ -210,7 +210,7 @@ func (m *CombatModel) magicTarget(army *Army, s spellbook.Spell, team Team, elig
 		if team != TeamEither && m.GetTeamForArmy(a) != team {
 			continue
 		}
-		for _, u := range a.units {
+		for _, u := range m.controlledUnits(a) {
 			if eligible != nil && !eligible(u) {
 				continue
 			}
@@ -255,7 +255,7 @@ func (m *CombatModel) spellSquare(a *Army, s spellbook.Spell, eligible func(int,
 			if team != a {
 				sign = 1
 			}
-			for _, u := range team.units {
+			for _, u := range m.controlledUnits(team) {
 				if team != a && !a.sees(u) {
 					continue
 				}
@@ -303,7 +303,14 @@ func (m *CombatModel) spellSquare(a *Army, s spellbook.Spell, eligible func(int,
 }
 
 func (a *Army) sees(u *ArmyUnit) bool {
-	return !u.IsInvisible() || slices.ContainsFunc(a.units, func(v *ArmyUnit) bool { return v.CanSee(u) })
+	if !u.IsInvisible() {
+		return true
+	}
+	viewers := a.units
+	if u.Model != nil {
+		viewers = u.Model.controlledUnits(a)
+	}
+	return slices.ContainsFunc(viewers, func(v *ArmyUnit) bool { return v.CanSee(u) })
 }
 
 func (m *CombatModel) DoAITargetTileSpell(p ArmyPlayer, s spellbook.Spell, _ Team, eligible func(int, int) bool, apply func(int, int)) {

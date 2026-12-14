@@ -38,9 +38,10 @@ func battleMode(own, enemy int) int {
 
 func (m *CombatModel) assess(army *Army) battleSituation {
 	enemy := m.GetOppositeArmyForPlayer(army.Player)
-	b := battleSituation{allies: len(army.units), enemies: len(enemy.units), enchantments: len(enemy.Enchantments), threats: make(map[data.MagicType]int)}
+	friends, foes := m.controlledUnits(army), m.controlledUnits(enemy)
+	b := battleSituation{allies: len(friends), enemies: len(foes), enchantments: len(enemy.Enchantments), threats: make(map[data.MagicType]int)}
 	own, theirs, total := 0, 0, 0
-	for _, u := range army.units {
+	for _, u := range friends {
 		if u.GetRace() != data.RaceFantastic {
 			b.normal++
 		}
@@ -63,7 +64,7 @@ func (m *CombatModel) assess(army *Army) battleSituation {
 		}
 		own += u.battleValue()
 	}
-	for _, u := range enemy.units {
+	for _, u := range foes {
 		n, r := u.Figures(), u.GetRangedAttackPower()
 		if u.CastingSkill > 0 || u.GetRangedAttackDamageType() == units.DamageRangedMagical {
 			b.leakable = true

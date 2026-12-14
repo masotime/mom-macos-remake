@@ -4651,8 +4651,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         game.Music.PopSong()
     }
 
-    defeatedDefenders = combatModel.DefeatedDefenders
-    defeatedAttackers = combatModel.DefeatedAttackers
+    defeatedDefenders = combatModel.DefeatedDefenders - len(defendingArmy.Uncredited)
+    defeatedAttackers = combatModel.DefeatedAttackers - len(attackingArmy.Uncredited)
 
     // FIXME: resolve the attacker/defender stack at the end of combat?
     for _, unit := range combatModel.AttackingArmy.RecalledUnits {
@@ -4700,7 +4700,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     result := cityHeld
 
     if state.HoldsField(combat.TeamAttacker) {
-        winner, loser := battleFame(attacker, defender, defenderStack, defeatedDefenders)
+        winner, loser := battleFame(attacker, defender, defenderStack, defeatedDefenders, defendingArmy.Uncredited)
         if zone.City != nil {
             result = game.resolveTown(yield, attacker, attackerStack, defender, zone.City)
             // Leave the combatants available for control changes and casualty accounting.
@@ -4710,7 +4710,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         defenderFame += loser
     } else if state.HoldsField(combat.TeamDefender) {
         game.Model.defendedTown(attacker, defender, zone.City)
-        winner, loser := battleFame(defender, attacker, attackerStack, defeatedAttackers)
+        winner, loser := battleFame(defender, attacker, attackerStack, defeatedAttackers, attackingArmy.Uncredited)
         defenderFame += winner
         attackerFame += loser
     }

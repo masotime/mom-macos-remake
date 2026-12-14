@@ -588,6 +588,7 @@ type ArmyUnit struct {
 
     // whether this unit is currently under the effects of the Confusion curse
     ConfusionAction ConfusionAction
+    confusionReversed bool // 1.31 controller changes retained across turns
 
     // number of times this unit was attacked this turn
     Attacked int
@@ -1067,7 +1068,14 @@ func (unit *ArmyUnit) AddCurse(curse data.UnitEnchantment) {
 func (unit *ArmyUnit) RemoveCurse(curse data.UnitEnchantment) {
     switch curse {
         case data.UnitCurseWeb: unit.WebHealth = 0
-        case data.UnitCurseConfusion: unit.ConfusionAction = ConfusionActionNone
+        case data.UnitCurseConfusion:
+            // Hostile dispel flips the controller, but 1.31 leaves the
+            // action in place for the winner check until next round.
+            if unit.ConfusionAction == ConfusionActionEnemyControl && unit.HasCurse(curse) {
+                unit.confusionReversed = !unit.confusionReversed
+            } else {
+                unit.ConfusionAction = ConfusionActionNone
+            }
     }
     unit.Curses = slices.DeleteFunc(unit.Curses, func(check data.UnitEnchantment) bool {
         return check == curse
@@ -1134,14 +1142,7 @@ func (unit *ArmyUnit) ResetTurnData(model *CombatModel) {
     unit.Casted = false
     unit.Attacked = 0
 
-    unit.ConfusionAction = ConfusionActionNone
-
-    if unit.HasCurse(data.UnitCurseConfusion) && model.IsLocalUnit(unit) {
-        actions := []ConfusionAction{ConfusionActionDoNothing, ConfusionActionMoveRandomly, ConfusionActionEnemyControl, ConfusionActionNone}
-        unit.ConfusionAction = actions[rand.N(len(actions))]
-
-        model.RemoteConfusionAction(unit, unit.ConfusionAction)
-    }
+    unit.rollConfusion(model, dice.IntN)
 }
 
 type DamageModifiers struct {
@@ -1429,6 +1430,8 @@ type Army struct {
     units []*ArmyUnit
     deployed []*ArmyUnit // Original slot order, unchanged by death, revival or control spells
     KilledUnits []*ArmyUnit
+    // Original losses controlled by the winner. Exclude these from kill XP and fame.
+    Uncredited map[units.StackUnit]bool
     RegeneratedUnits []*ArmyUnit
     considered bool
     Auto bool
@@ -2005,9 +2008,10 @@ func computeMoves(x1 int, y1 int, x2 int, y2 int) fraction.Fraction {
 func (model *CombatModel) ChooseNextUnit(team Team) *ArmyUnit {
     army, index := model.GetArmyForTeam(team), &model.TurnAttacker
     if team == TeamDefender { index = &model.TurnDefender }
-    for range army.units {
-        u := army.units[*index % len(army.units)]
-        *index = (*index + 1) % len(army.units)
+    available := model.controlledUnits(army)
+    for range available {
+        u := available[*index % len(available)]
+        *index = (*index + 1) % len(available)
         if u.LastTurn >= model.CurrentTurn { continue }
         if u.IsAsleep() || u.IsWebbed() || u.MovesLeft.Equals(fraction.Zero()) || u.ConfusionAction == ConfusionActionDoNothing {
             u.LastTurn = model.CurrentTurn
@@ -2020,11 +2024,12 @@ func (model *CombatModel) ChooseNextUnit(team Team) *ArmyUnit {
 }
 
 func (model *CombatModel) IsTeamAlive(team Team) bool {
-    switch team {
-        case TeamDefender: return len(model.DefendingArmy.units) > 0
-        case TeamAttacker: return len(model.AttackingArmy.units) > 0
+    for _, army := range []*Army{model.AttackingArmy, model.DefendingArmy} {
+        if army == nil { continue }
+        for _, u := range army.units {
+            if u.fieldTeam() == team { return true }
+        }
     }
-
     return false
 }
 
@@ -2385,6 +2390,7 @@ func (model *CombatModel) FindEmptyTile(side MapSide) (int, int, error) {
 }
 
 func (model *CombatModel) DoneTurn() {
+    model.exhaustControl(model.SelectedUnit)
     model.SelectedUnit.LastTurn = model.CurrentTurn
     model.NextUnit()
 }
@@ -2630,7 +2636,7 @@ func (model *CombatModel) canRangeAttack(attacker *ArmyUnit, defender *ArmyUnit)
         return false
     }
 
-    if attacker.Team == defender.Team && attacker.ConfusionAction != ConfusionActionEnemyControl {
+    if attacker.controller() == defender.controller() {
         return false
     }
 
@@ -2673,7 +2679,7 @@ func (model *CombatModel) canMeleeAttack(attacker *ArmyUnit, defender *ArmyUnit,
         }
     }
 
-    if attacker.Team == defender.Team && attacker.ConfusionAction != ConfusionActionEnemyControl {
+    if attacker.controller() == defender.controller() {
         return false
     }
 
@@ -2765,16 +2771,7 @@ func (model *CombatModel) RecallUnit(unit *ArmyUnit) {
 }
 
 func (model *CombatModel) IsRemoteUnit(unit *ArmyUnit) bool {
-    remoteDefender := (model.Remote != nil && !model.Remote.Attacker)
-    remoteAttacker := (model.Remote != nil && model.Remote.Attacker)
-
-    isConfused := unit.ConfusionAction == ConfusionActionEnemyControl
-
-    if unit.Team == TeamDefender {
-        return (remoteDefender && !isConfused) || (remoteAttacker && isConfused)
-    } else {
-        return (remoteAttacker && !isConfused) || (remoteDefender && isConfused)
-    }
+    return !model.IsLocalTeam(unit.controller())
 }
 
 func (model *CombatModel) IsServer() bool {
@@ -2802,7 +2799,7 @@ func (model *CombatModel) IsLocalTeam(team Team) bool {
 }
 
 func (model *CombatModel) PlayerControls(unit *ArmyUnit, player ArmyPlayer) bool {
-    return model.GetArmyForPlayer(player) == model.GetArmy(unit)
+    return player == model.GetArmyForTeam(unit.controller()).Player
 }
 
 func (model *CombatModel) InControl(player ArmyPlayer) bool {
@@ -2814,16 +2811,7 @@ func (model *CombatModel) InControl(player ArmyPlayer) bool {
 }
 
 func (model *CombatModel) IsAIControlled(unit *ArmyUnit) bool {
-    isConfused := unit.ConfusionAction == ConfusionActionEnemyControl
-
-    remoteDefender := (model.Remote != nil && !model.Remote.Attacker)
-    remoteAttacker := (model.Remote != nil && model.Remote.Attacker)
-
-    if unit.Team == TeamDefender {
-        return ((model.DefendingArmy.IsAI() || remoteDefender) && !isConfused) || ((model.AttackingArmy.IsAI() || remoteAttacker) && isConfused)
-    } else {
-        return ((model.AttackingArmy.IsAI() || remoteAttacker) && !isConfused) || ((model.DefendingArmy.IsAI() || remoteDefender) && isConfused)
-    }
+    return model.IsRemoteUnit(unit) || model.GetArmyForTeam(unit.controller()).IsAI()
 }
 
 func (model *CombatModel) IsAdjacentToEnemy(unit *ArmyUnit) bool {
@@ -2833,8 +2821,8 @@ func (model *CombatModel) IsAdjacentToEnemy(unit *ArmyUnit) bool {
             y := unit.Y + dy
 
             otherUnit := model.GetUnit(x, y)
-            // confused units can see their own teammates
-            if otherUnit != nil && (otherUnit.ConfusionAction == ConfusionActionEnemyControl || otherUnit.Team != unit.Team) {
+            // Adjacency follows the current combat controller.
+            if otherUnit != nil && otherUnit.controller() != unit.controller() {
                 return true
             }
         }
@@ -2996,15 +2984,9 @@ func (model *CombatModel) DoTargetTileSpell(army *Army, spell spellbook.Spell, v
  */
 func (model *CombatModel) DoAllUnitsSpell(army *Army, spell spellbook.Spell, targetKind Targeting, onTarget func(*ArmyUnit), canTarget func(*ArmyUnit) bool) {
     var units []*ArmyUnit
-
-    if army == model.DefendingArmy && targetKind == TargetEnemy {
-        units = model.AttackingArmy.units
-    } else if army == model.AttackingArmy && targetKind == TargetEnemy {
-        units = model.DefendingArmy.units
-    } else if army == model.DefendingArmy && targetKind == TargetFriend {
-        units = model.DefendingArmy.units
-    } else if army == model.AttackingArmy && targetKind == TargetFriend {
-        units = model.AttackingArmy.units
+    switch targetKind {
+        case TargetEnemy: units = model.controlledUnits(model.GetOppositeArmyForTeam(model.GetTeamForArmy(army)))
+        case TargetFriend: units = model.controlledUnits(army)
     }
 
     for _, unit := range slices.Clone(units) {
@@ -3712,7 +3694,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             })
         case "Call Chaos":
             otherArmy := model.GetOppositeArmyForPlayer(army.Player)
-            for _, unit := range otherArmy.units {
+            for _, unit := range model.controlledUnits(otherArmy) {
                 switch dice.IntN(8) {
                     // nothing
                     case 0:
@@ -4104,9 +4086,9 @@ func (model *CombatModel) GetHumanArmy() *Army {
 
 func (model *CombatModel) FinalState() CombatState {
 
-    if len(model.AttackingArmy.units) == 0 || len(model.DefendingArmy.units) == 0 {
+    if !model.IsTeamAlive(TeamAttacker) || !model.IsTeamAlive(TeamDefender) {
         state := CombatStateDefenderWin
-        if len(model.AttackingArmy.units) > 0 {
+        if model.IsTeamAlive(TeamAttacker) {
             state = CombatStateAttackerWin
             model.AddLogEvent("Attacker wins!")
         } else {
@@ -4154,55 +4136,7 @@ type CombatActionsInterface interface {
 }
 
 func (model *CombatModel) HandleConfusedUnit(actions CombatActionsInterface) {
-    if model.IsRemoteUnit(model.SelectedUnit) {
-        return
-    }
-
-    confusedUnit := model.SelectedUnit
-
-    // keep moving randomly until the unit is out of moves
-    for confusedUnit.MovesLeft.GreaterThan(fraction.Zero()) {
-        var points []image.Point
-        for x := -1; x <= 1; x++ {
-            for y := -1; y <= 1; y++ {
-                if x == 0 && y == 0 {
-                    continue
-                }
-
-                points = append(points, image.Pt(confusedUnit.X + x, confusedUnit.Y + y))
-            }
-        }
-
-        moved := false
-        for _, index := range rand.Perm(len(points)) {
-            point := points[index]
-            if model.TileIsEmpty(point.X, point.Y) && model.CanMoveTo(confusedUnit, point.X, point.Y, false) {
-                path, _ := model.FindPath(confusedUnit, point.X, point.Y, false)
-                path = path[1:]
-
-                model.RemoteMove(confusedUnit, path)
-                actions.MoveUnit(confusedUnit, path)
-
-                // the unit might have died due to walking over fire
-                if confusedUnit.GetHealth() == 0 {
-                    return
-                }
-
-                moved = true
-                break
-            }
-        }
-
-        // unable to move, just quit the loop
-        if !moved {
-            break
-        }
-    }
-
-    if model.SelectedUnit == confusedUnit {
-        model.RemoteDoneTurn(model.SelectedUnit)
-        model.DoneTurn()
-    }
+    model.moveConfused(actions, dice.IntN)
 }
 
 func (model *CombatModel) Update(spellSystem SpellSystem, actions CombatActionsInterface, actionSelect bool, actionTileX int, actionTileY int) {
@@ -4269,7 +4203,7 @@ func (model *CombatModel) Update(spellSystem SpellSystem, actions CombatActionsI
         }
     }
 
-    if model.SelectedUnit != nil && model.SelectedUnit.ConfusionAction == ConfusionActionMoveRandomly {
+    if model.SelectedUnit != nil && model.SelectedUnit.ConfusionAction == ConfusionActionMoveRandomly && !model.IsAIControlled(model.SelectedUnit) {
         model.HandleConfusedUnit(actions)
         return
     }
@@ -4277,7 +4211,7 @@ func (model *CombatModel) Update(spellSystem SpellSystem, actions CombatActionsI
     if model.SelectedUnit != nil && (model.IsAIControlled(model.SelectedUnit) || actions.SingleAuto()) {
         aiUnit := model.SelectedUnit
 
-        aiArmy := model.GetArmy(aiUnit)
+        aiArmy := model.GetArmyForTeam(aiUnit.controller())
 
         // remote side will send an update
         if model.IsAIControlled(aiUnit) && model.IsRemoteUnit(aiUnit) {
@@ -4322,14 +4256,7 @@ func (model *CombatModel) Update(spellSystem SpellSystem, actions CombatActionsI
             actions.RangeAttack(attacker, &WallTarget{X: actionTileX, Y: actionTileY})
         case 0:
             if model.TileIsEmpty(actionTileX, actionTileY) && model.CanMoveTo(attacker, actionTileX, actionTileY, actions.ExtraControl()) {
-                if attacker.CanTeleport() {
-                    model.RemoteTeleport(attacker, actionTileX, actionTileY)
-                    actions.Teleport(attacker, actionTileX, actionTileY, attacker.HasAbility(data.AbilityMerging))
-                } else {
-                    path, _ := model.FindPath(attacker, actionTileX, actionTileY, actions.ExtraControl())
-                    model.RemoteMove(attacker, path[1:])
-                    actions.MoveUnit(attacker, path[1:])
-                }
+                model.orderMove(actions, attacker, actionTileX, actionTileY, actions.ExtraControl())
             } else if defender := model.GetUnit(actionTileX, actionTileY); defender != nil {
                 if model.canRangeAttack(attacker, defender) {
                     model.RemoteRangeAttack(attacker, defender)
@@ -4407,7 +4334,7 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
             event := event.(*RemoteConfusionActionEvent)
             unit := model.GetUnitById(event.Id)
             if unit != nil {
-                unit.ConfusionAction = event.Action
+                unit.setConfusionAction(event.Action)
             }
 
         case RemoteCurseUnitType:
@@ -5880,7 +5807,7 @@ func (model *CombatModel) CreateWordOfRecallProjectileEffect() func(*ArmyUnit) {
 func (model *CombatModel) CreateDispelMagicProjectileEffect(caster ArmyPlayer, dispelStrength int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
         playerArmy := model.GetArmyForPlayer(caster)
-        unitArmy := model.GetArmy(unit)
+        unitArmy := model.GetArmyForTeam(unit.controller())
 
         if playerArmy == unitArmy {
             model.DoDisenchantUnitCurses(model.AllSpells, unit, model.GetOppositeArmyForPlayer(caster).Player, dispelStrength)

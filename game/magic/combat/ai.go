@@ -21,7 +21,7 @@ type AIUnitActionsInterface interface {
 }
 
 func (m *CombatModel) acted(u *ArmyUnit) {
-	if !m.GetArmy(u).Player.IsHuman() {
+	if !m.GetArmyForTeam(u.controller()).Player.IsHuman() {
 		m.aiImmobile = -1
 	}
 }
@@ -43,10 +43,8 @@ func (m *CombatModel) stuckRaid() bool {
 }
 
 func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u *ArmyUnit) {
-	other := m.GetOtherArmy(u)
-	if u.ConfusionAction == ConfusionActionEnemyControl {
-		other = m.GetArmy(u)
-	} else if m.castUnitSpell(spells, u) {
+	other := m.GetOppositeArmyForTeam(u.controller())
+	if m.castUnitSpell(spells, u) {
 		actions.DoProjectiles()
 		return
 	}
@@ -80,9 +78,9 @@ func heroAtRisk(u, d *ArmyUnit) bool {
 
 // The 1.31 routine assigns the most recent ranged strength, despite
 // its name suggesting a total. This affects the decision to sally out.
-func lastShooter(a *Army) int {
+func (m *CombatModel) lastShooter(a *Army) int {
 	n := 0
-	for _, u := range a.units {
+	for _, u := range m.controlledUnits(a) {
 		if u.CanRangeAttack() && u.GetRangedAttackPower() > 0 {
 			n = u.GetRangedAttackPower()
 		}
@@ -91,10 +89,10 @@ func lastShooter(a *Army) int {
 }
 
 func (m *CombatModel) holdWalls(u *ArmyUnit) bool {
-	if u.Team != TeamDefender || !m.InsideAnyWall(u.X, u.Y) {
+	if u.controller() != TeamDefender || !m.InsideAnyWall(u.X, u.Y) {
 		return false
 	}
-	if lastShooter(m.DefendingArmy) == 0 && lastShooter(m.AttackingArmy) > 30 {
+	if m.lastShooter(m.DefendingArmy) == 0 && m.lastShooter(m.AttackingArmy) > 30 {
 		return false
 	}
 	for _, v := range m.MagicVortexes {
@@ -125,7 +123,7 @@ func (m *CombatModel) targetPriority(u, d *ArmyUnit, shoot bool) int {
 		score -= 10
 	}
 	if score > 0 {
-		if u.Team == TeamDefender && m.Zone.GetMagic() != data.MagicNone && d.HasAbility(data.AbilityMeld) {
+		if u.controller() == TeamDefender && m.Zone.GetMagic() != data.MagicNone && d.HasAbility(data.AbilityMeld) {
 			score += 3
 		} else if u.GetDefense()/2 > max(d.GetMeleeAttackPower(), d.GetRangedAttackPower()) {
 			score -= 10
@@ -134,7 +132,7 @@ func (m *CombatModel) targetPriority(u, d *ArmyUnit, shoot bool) int {
 	if u.previousTarget == d {
 		score += 10
 	}
-	if !shoot && u.Team == TeamAttacker {
+	if !shoot && u.controller() == TeamAttacker {
 		if !u.CanTraverseWall() && m.ContainsWall(d.X, d.Y) {
 			if m.IsCityWallGate(d.X, d.Y) {
 				score += 5
@@ -160,12 +158,12 @@ func (m *CombatModel) targetPriority(u, d *ArmyUnit, shoot bool) int {
 }
 
 func (m *CombatModel) chooseOpponent(u *ArmyUnit, other *Army, shoot, cautious bool) *ArmyUnit {
-	own := m.GetArmy(u)
+	own := m.GetArmyForTeam(u.controller())
 	hold := !shoot && m.holdWalls(u)
 	var best *ArmyUnit
 	var candidates []*ArmyUnit
 	high := 0
-	for _, d := range other.units {
+	for _, d := range m.controlledUnits(other) {
 		if d == u || d.GetHealth() <= 0 || !m.IsInsideMap(d.X, d.Y) {
 			continue
 		}
@@ -191,7 +189,7 @@ func (m *CombatModel) chooseOpponent(u *ArmyUnit, other *Army, shoot, cautious b
 			best, high = d, v
 		}
 	}
-	if best == nil || (u.Team == TeamAttacker && m.InsideAnyWall(best.X, best.Y)) {
+	if best == nil || (u.controller() == TeamAttacker && m.InsideAnyWall(best.X, best.Y)) {
 		return best
 	}
 	// Prefer a nearer equivalent target, or concentrate melee attacks
@@ -206,7 +204,7 @@ func (m *CombatModel) chooseOpponent(u *ArmyUnit, other *Army, shoot, cautious b
 			best = d
 		}
 		if !shoot {
-			for _, friend := range own.units {
+			for _, friend := range m.controlledUnits(own) {
 				if friend == u {
 					break
 				}
@@ -301,12 +299,12 @@ func doAIMovementPathfinding(m *CombatModel, actions AIUnitActionsInterface, u *
 	// A preferred target behind a closed gate can have no legal
 	// approach. Finish the classic controller's unreachable gatekeeper
 	// branch without identifying hidden defenders or bypassing the wall.
-	if d != nil && u.Team == TeamAttacker && other == m.DefendingArmy &&
+	if d != nil && u.controller() == TeamAttacker && other == m.DefendingArmy &&
 		!u.CanTraverseWall() && !m.InsideCityWall(u.X, u.Y) && m.InsideCityWall(d.X, d.Y) {
 		x, y := m.GetCityGateCoordinates()
 		if m.IsCityWallGate(x, y) {
 			guard := m.GetUnit(x, y)
-			if guard != nil && guard != d && guard.Team == TeamDefender &&
+			if guard != nil && guard != d && guard.controller() == TeamDefender &&
 				m.AttackingArmy.sees(guard) && m.canMeleeAttack(u, guard, false) &&
 				(!u.Unit.IsHero() || m.aiImmobile >= 0 || !heroAtRisk(u, guard)) && engage(guard) {
 				u.previousTarget = guard
@@ -314,11 +312,11 @@ func doAIMovementPathfinding(m *CombatModel, actions AIUnitActionsInterface, u *
 			}
 		}
 	}
-	if u.Team == TeamDefender && m.InsideCityWall(u.X, u.Y) {
+	if u.controller() == TeamDefender && m.InsideCityWall(u.X, u.Y) {
 		x, y := m.GetCityGateCoordinates()
 		return x >= 0 && m.GetUnit(x, y) == nil && m.approach(u, actions, func(p image.Point) bool { return p.X == x && p.Y == y })
 	}
-	if u.Team == TeamAttacker && m.Zone.City != nil && !m.InsideTown(u.X, u.Y) {
+	if u.controller() == TeamAttacker && m.Zone.City != nil && !m.InsideTown(u.X, u.Y) {
 		return m.approach(u, actions, func(p image.Point) bool { return m.InsideTown(p.X, p.Y) })
 	}
 	return false
