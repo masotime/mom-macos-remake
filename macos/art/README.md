@@ -26,7 +26,7 @@ The examples below use the optional Alderkeep sample. Launch it with `open -n "d
 | **Armies** | Hover over a portrait to locate a stack. Right-click a unit for details. [View the roster](../../dist/Playtest/frames/braxcheck/armies.png). |
 | **T** in the development sample only | Launch with `-sample` for training. Direct the blue Spearmen or choose **Auto** to watch a battle. Neither training wizard knows combat spells. **Esc** returns to the map. Both armies are temporary. |
 | Unit portraits | Toggle the active units. Click an adjacent grassland tile to move. Use **Done** for each remaining group, then **Next Turn**. Choose a research spell when prompted. |
-| Distant destination | Left-click to preview a multi-turn order. Gold shows the steps available this turn, turquoise the rest. **Move** or **Enter** confirms. **Cancel**, right-click or **Esc** preserves the previous orders. Trips that finish this turn still take one click. |
+| Distant destination | Left-click to preview an order of two or more steps, including travel on roads, or a step queued for a later turn. Gold shows the steps available this turn, turquoise the rest. **Move** or **Enter** confirms. **Cancel**, right-click or **Esc** preserves the previous orders. One immediate step still takes one click. |
 | Check a route | Right-click an army in the field or choose it in **Armies**. The route ends at a gold ring. **Stop route** cancels the remaining steps. Travel time assumes uninterrupted movement, and unknown terrain can change the estimate. |
 | **G** or **Game** | Select a slot, type a name and choose **Save**. On the next launch, choose **Continue** or use **Load** to pick a slot. |
 

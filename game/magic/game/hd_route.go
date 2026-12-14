@@ -83,7 +83,11 @@ func (v *hdView) drawOrder(screen *ebiten.Image, stack *player.UnitStack, arriva
 	label(screen, fmt.Sprintf("Destination   (%d, %d)", target.X, target.Y), x, 876, 29, 366, false, celadon)
 	hdRule(screen, x, 929, 342)
 	steps := len(order.path)
-	label(screen, fmt.Sprintf("%s   ·   %d turns", tileCount(steps), order.turns), x, 987, 36, 366, true, cream)
+	duration := fmt.Sprintf("%d turns", order.turns)
+	if order.turns == 1 {
+		duration = "1 turn"
+	}
+	label(screen, tileCount(steps)+"   ·   "+duration, x, 987, 36, 366, true, cream)
 	for i, row := range []struct {
 		name  string
 		value int
@@ -100,6 +104,8 @@ func (v *hdView) drawOrder(screen *ebiten.Image, stack *player.UnitStack, arriva
 	}
 	if order.uncertain {
 		label(screen, "Unexplored terrain · Estimate", x, 1170, 25, 376, false, celadon)
+	} else if order.turns == 1 {
+		label(screen, "Expected arrival this turn", x, 1170, 26, 376, false, celadon)
 	} else {
 		label(screen, fmt.Sprintf("Expected arrival   ·   Turn %d", arrival), x, 1170, 26, 376, false, celadon)
 	}

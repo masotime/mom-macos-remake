@@ -56,7 +56,9 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 		}
 		if ask && len(path) > 0 {
 			order := game.Model.travelPlan(owner, party, path, now)
-			if order.today < len(path) && !game.confirmRoute(yield, order) {
+			// A road or fast unit can cross many squares in one turn. Only
+			// a single step that can happen immediately skips confirmation.
+			if (len(path) > 1 || order.today == 0) && !game.confirmRoute(yield, order) {
 				return
 			}
 		}

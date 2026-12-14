@@ -105,3 +105,28 @@ func TestTransportPreview(t *testing.T) {
 		t.Fatalf("passenger held up ship %+v", plan)
 	}
 }
+
+// A fast unit can travel several squares in a single turn. A mouse order
+// still needs confirmation, while a single adjacent step remains immediate.
+func TestMultiStepSameTurn(t *testing.T) {
+	g, p, s := routeWorld(units.HighMenCavalry)
+	m := g.Model.CurrentMap()
+	m.SetRoad(0, 5, false)
+	m.SetRoad(1, 5, false)
+	called := false
+	g.orderMove(func() error {
+		called = true
+		order := g.hd.pending
+		if order == nil || order.turns != 1 || order.today != 2 || len(order.path) != 2 {
+			t.Fatalf("wrong road estimate %+v", order)
+		}
+		return coroutine.CoroutineCancelled
+	}, p, image.Pt(1, 5), true)
+	if !called || len(s.CurrentPath) != 0 || len(g.Events) != 0 || s.X() != 29 {
+		t.Fatal("two steps went through unconfirmed")
+	}
+	g.orderMove(func() error { t.Fatal("adjacent road required confirmation"); return nil }, p, image.Pt(0, 5), true)
+	if len(s.CurrentPath) != 1 || len(g.Events) != 1 {
+		t.Fatal("adjacent step was not queued")
+	}
+}
