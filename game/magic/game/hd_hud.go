@@ -295,7 +295,7 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 		paint(screen, icon, bounds(cx-134, 985, 46, 46))
 		label(screen, fmt.Sprintf("%s   %.1f", movement, moves), cx+34, 1009, 33, 244, true, celadon)
 		hdButton(screen, v.centerUnit(), "Center on unit", false, true)
-		powers := computeUnitBuildPowers(stack)
+		powers, allowed := game.buildAction(p)
 		build := "Build"
 		if powers.Meld {
 			build = "Meld"
@@ -305,7 +305,7 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 			build = "Road"
 		}
 		for j, title := range []string{"Done", "Patrol", "Wait", build} {
-			enabled := j != 3 || powers.CreateOutpost || powers.BuildRoad || powers.Meld || powers.Purify
+			enabled := j != 3 || allowed
 			hdButton(screen, v.action(j), title, j == 0, enabled)
 		}
 	} else {

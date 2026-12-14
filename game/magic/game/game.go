@@ -416,6 +416,7 @@ func computeUnitBuildPowers(stack *playerlib.UnitStack) UnitBuildPowers {
     var powers UnitBuildPowers
 
     for _, check := range stack.ActiveUnits() {
+        if check.GetBusy() != units.BusyStatusNone || !check.GetMovesLeft(true).GreaterThan(fraction.Zero()) { continue }
         if check.HasAbility(data.AbilityCreateOutpost) {
             powers.CreateOutpost = true
         }
@@ -3976,6 +3977,8 @@ func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player
                 case *playerlib.AIMeldNodeDecision:
                     meld := decision.(*playerlib.AIMeldNodeDecision)
                     game.tryMeldNode(meld.Stack, player)
+                case *playerlib.AIMeldDecision:
+                    game.tryMeldNode(decision.(*playerlib.AIMeldDecision).Stack, player)
                 case *playerlib.AIPlaneShiftDecision:
                     shift := decision.(*playerlib.AIPlaneShiftDecision)
                     if !separateFrozenUnits(game.Model, player, shift.Stack) { continue }
@@ -4019,10 +4022,6 @@ func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player
                 stack.CurrentPath = game.Model.doAiMoveUnit(moveHandlers, player, stack)
                 if len(stack.CurrentPath) == 0 { finishRoadTravel(stack) }
             }
-        }
-
-        for _, stack := range slices.Clone(player.Stacks) {
-            game.tryMeldNode(stack, player)
         }
 
         player.AIBehavior.PostUpdate(player, game.Model)
@@ -5391,48 +5390,9 @@ func (game *Game) CreateOutpost(settlers units.StackUnit, player *playerlib.Play
     return newCity
 }
 
-func (game *Game) DoMeld(unit units.StackUnit, player *playerlib.Player, node *maplib.ExtraMagicNode) bool {
-    melded := node.Meld(player, unit.GetRawUnit())
-    // whether melding succeeded or not the melding unit is removed
-    player.RemoveUnit(unit)
-    return melded
-}
-
-// tryMeldNode melds the magic node the given stack is standing on, if the stack
-// contains a unit able to meld (a magic spirit) and the node is unowned by this
-// player and not warped. Returns true if a meld happened.
-func (game *Game) tryMeldNode(stack *playerlib.UnitStack, player *playerlib.Player) bool {
-    useMap := game.GetMap(stack.Plane())
-    if useMap == nil {
-        return false
-    }
-    if useMap.GetEncounter(stack.X(), stack.Y()) != nil {
-        return false
-    }
-    node := useMap.GetMagicNode(stack.X(), stack.Y())
-    if node == nil || node.Warped || node.MeldingWizard == player {
-        return false
-    }
-    for _, unit := range stack.Units() {
-        if unit.HasAbility(data.AbilityMeld) {
-            if game.DoMeld(unit, player, node) {
-                return true
-            }
-        }
-    }
-    return false
-}
-
 func (game *Game) DoBuildAction(player *playerlib.Player){
-    if player.SelectedStack != nil {
-        var powers UnitBuildPowers
-
-        if player.SelectedStack != nil {
-            powers = computeUnitBuildPowers(player.SelectedStack)
-        }
-
-        // if a stack has multiple units with different build powers, only do the first legal one found
-
+    powers, allowed := game.buildAction(player)
+    if allowed {
         if powers.CreateOutpost {
             // search for the settlers (the only unit with the create outpost ability
             for _, settlers := range player.SelectedStack.ActiveUnits() {
@@ -5445,16 +5405,9 @@ func (game *Game) DoBuildAction(player *playerlib.Player){
         }
 
         if powers.Meld {
-            node := game.GetMap(player.SelectedStack.Plane()).GetMagicNode(player.SelectedStack.X(), player.SelectedStack.Y())
-            if node != nil {
-                for _, melder := range player.SelectedStack.ActiveUnits() {
-                    if melder.HasAbility(data.AbilityMeld) && !node.Warped {
-                        game.DoMeld(melder, player, node)
-                        game.RefreshUI()
-                        return
-                    }
-                }
-            }
+            game.tryMeldNode(player.SelectedStack, player)
+            game.RefreshUI()
+            return
         }
 
         if powers.Purify {
@@ -6128,11 +6081,6 @@ func (game *Game) MakeHudUI() *uilib.UI {
             buildRect := util.ImageRect(280, 186, buildImages[0])
             buildCounter := uint64(0)
 
-            // hasCity := game.Model.ContainsCity(player.SelectedStack.X(), player.SelectedStack.Y(), player.SelectedStack.Plane())
-            node := game.GetMap(player.SelectedStack.Plane()).GetMagicNode(player.SelectedStack.X(), player.SelectedStack.Y())
-            isCorrupted := game.GetMap(player.SelectedStack.Plane()).HasCorruption(player.SelectedStack.X(), player.SelectedStack.Y())
-            canSettle := player.SelectedStack.ActiveUnitsHasAbility(data.AbilityCreateOutpost) && game.Model.IsSettlableLocation(player.SelectedStack.X(), player.SelectedStack.Y(), player.SelectedStack.Plane())
-
             elements = append(elements, &uilib.UIElement{
                 Rect: buildRect,
                 Draw: func(element *uilib.UIElement, screen *ebiten.Image){
@@ -6149,35 +6097,17 @@ func (game *Game) MakeHudUI() *uilib.UI {
                     var use *ebiten.Image
                     use = inactiveBuild[0]
 
-                    var powers UnitBuildPowers
-
-                    if player.SelectedStack != nil && !game.OnWaterTile(player.SelectedStack) {
-                        powers = computeUnitBuildPowers(player.SelectedStack)
-                    }
-
-                    if powers.CreateOutpost {
+                    powers, allowed := game.buildAction(player)
+                    switch {
+                    case powers.CreateOutpost && allowed:
                         use = buildImages[buildIndex]
-                        if !canSettle {
-                            use = inactiveBuild[0]
-                        }
-                    } else if powers.Meld {
+                    case powers.Meld:
                         use = meldImages[buildIndex]
-
-                        canMeld := false
-                        if node != nil && !node.Warped {
-                            canMeld = true
-                        }
-
-                        if !canMeld {
-                            matrix.ChangeHSV(0, 0, 1)
-                        }
-                    } else if powers.Purify {
-                        if isCorrupted {
-                            use = purifyImages[buildIndex]
-                        } else {
-                            use = inactivePurify
-                        }
-                    } else if powers.BuildRoad {
+                        if !allowed { matrix.ChangeHSV(0, 0, 1) }
+                    case powers.Purify:
+                        use = inactivePurify
+                        if allowed { use = purifyImages[buildIndex] }
+                    case powers.BuildRoad && allowed:
                         use = buildImages[buildIndex]
                     }
 
@@ -6191,34 +6121,9 @@ func (game *Game) MakeHudUI() *uilib.UI {
                 },
                 PlaySoundLeftClick: true,
                 LeftClick: func(this *uilib.UIElement){
-                    var powers UnitBuildPowers
-
-                    if player.SelectedStack != nil && !game.OnWaterTile(player.SelectedStack) {
-                        powers = computeUnitBuildPowers(player.SelectedStack)
-                    }
-
-                    if powers.CreateOutpost {
-                        // FIXME: check if we can build an outpost here
+                    if _, allowed := game.buildAction(player); allowed {
                         buildIndex = 1
-                    } else if powers.Meld {
-                        canMeld := false
-                        if node != nil && !node.Warped {
-                            canMeld = true
-                        }
-
-                        if canMeld {
-                            buildIndex = 1
-                        }
-                    } else if powers.Purify {
-                        if isCorrupted {
-                            buildIndex = 1
-                        }
-                    } else if powers.BuildRoad {
-                        // if !hasCity {
-                            buildIndex = 1
-                        // }
                     }
-
                 },
                 LeftClickRelease: func(this *uilib.UIElement){
                     // if couldn't left click, then release should do nothing

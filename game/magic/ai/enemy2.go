@@ -439,7 +439,7 @@ func (ai *Enemy2AI) ComputeGoals(self *playerlib.Player, aiServices playerlib.AI
     // capture magic nodes with spirits for extra magic power. The goal self-guards
     // (does nothing unless we know a spirit spell and there are reachable, cleared,
     // unowned nodes), so it is always available once we have a city to summon from.
-    if knowsSpiritSpell(self) {
+    if knowsSpiritSpell(self) || countMelders(self) > 0 {
         goals = append(goals, EnemyGoal{
             Goal: GoalMeldNodes,
             Weight: 0.55,
@@ -909,7 +909,7 @@ func stackHasMelder(stack *playerlib.UnitStack) bool {
 func melderUnits(stack *playerlib.UnitStack) []units.StackUnit {
     var out []units.StackUnit
     for _, unit := range stack.ActiveUnits() {
-        if unit.HasAbility(data.AbilityMeld) {
+        if unit.HasAbility(data.AbilityMeld) && unit.GetBusy() == units.BusyStatusNone && unit.GetMovesLeft(true).GreaterThan(fraction.Zero()) {
             out = append(out, unit)
         }
     }
@@ -2636,12 +2636,12 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
 
         case GoalMeldNodes:
             spiritSpell, knowSpirit := findSpiritSpell(self)
-            if !knowSpirit {
+            if !knowSpirit && countMelders(self) == 0 {
                 break
             }
 
-            // gather candidate target nodes: explored, cleared of guardians (no
-            // encounter), not warped, and not yet melded by anyone.
+            // A rival's spirit can be challenged even without a formal war.
+            // Only visible armies can disqualify an explored site.
             type nodeTarget struct {
                 X, Y int
                 Plane data.Plane
@@ -2662,7 +2662,10 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
                         continue
                     }
                     node := useMap.GetMagicNode(point.X, point.Y)
-                    if node == nil || node.Warped || node.MeldingWizard != nil {
+                    if node == nil || node.Warped || node.MeldingWizard == self {
+                        continue
+                    }
+                    if guard, owner := aiServices.FindStack(point.X, point.Y, plane); owner != self && self.ObserveEnemy(guard) != nil {
                         continue
                     }
                     targets = append(targets, nodeTarget{X: point.X, Y: point.Y, Plane: plane})
@@ -2671,7 +2674,7 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
 
             // claimed tracks nodes a spirit is already heading to this turn so
             // two spirits don't converge on the same node
-            claimed := make(map[image.Point]bool)
+            claimed := make(map[nodeTarget]bool)
 
             // move existing spirits onto nodes, or meld the one they stand on
             for _, stack := range self.Stacks {
@@ -2687,16 +2690,18 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
                     continue
                 }
 
-                // already standing on a meldable node? capture it.
+                spirits := melderUnits(stack)
+                if len(spirits) == 0 { continue }
                 if node := useMap.GetMagicNode(stack.X(), stack.Y()); node != nil &&
-                    !node.Warped && node.MeldingWizard == nil &&
+                    !node.Warped && node.MeldingWizard != self &&
                     useMap.GetEncounter(stack.X(), stack.Y()) == nil {
                     decisions = append(decisions, &playerlib.AIMeldNodeDecision{Stack: stack})
+                    claimed[nodeTarget{stack.X(),stack.Y(),stack.Plane()}] = true
                     ai.setActivity(stack, fmt.Sprintf("melding the node at (%d,%d)", stack.X(), stack.Y()))
                     continue
                 }
 
-                // otherwise head to the nearest reachable unclaimed target node
+                traveler := playerlib.MakeUnitStackFromUnits(spirits[:1])
                 var bestPath pathfinding.Path
                 var bestPoint image.Point
                 for _, target := range targets {
@@ -2704,10 +2709,10 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
                         continue
                     }
                     pt := image.Pt(target.X, target.Y)
-                    if claimed[pt] {
+                    if claimed[target] {
                         continue
                     }
-                    path, ok := aiServices.FindPath(stack.X(), stack.Y(), target.X, target.Y, self, stack, self.GetFog(stack.Plane()))
+                    path, ok := aiServices.FindPath(stack.X(), stack.Y(), target.X, target.Y, self, traveler, self.GetFog(stack.Plane()))
                     if !ok || len(path) == 0 {
                         continue
                     }
@@ -2718,11 +2723,11 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
                 }
 
                 if len(bestPath) > 0 {
-                    claimed[bestPoint] = true
+                    claimed[nodeTarget{bestPoint.X, bestPoint.Y, stack.Plane()}] = true
                     decisions = append(decisions, &playerlib.AIMoveStackDecision{
                         Stack: stack,
                         Path: bestPath,
-                        Units: melderUnits(stack),
+                        Units: spirits[:1],
                     })
                     ai.setActivity(stack, fmt.Sprintf("melding: traveling to node at (%d,%d)", bestPoint.X, bestPoint.Y))
                 }
@@ -2731,7 +2736,7 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
             // summon another spirit if there are still more open nodes than we
             // have spirits, we are not already casting, can pay the upkeep, can
             // actually cast overland, and have a city to summon into.
-            if aiServices.GetAggressiveAI() && len(targets) > countMelders(self) &&
+            if aiServices.GetAggressiveAI() && knowSpirit && len(targets) > countMelders(self) &&
                 self.CastingSpell.Invalid() &&
                 self.FindSummoningCity() != nil &&
                 self.ComputeOverworldCastingSkill() > 0 {

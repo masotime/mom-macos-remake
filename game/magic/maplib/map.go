@@ -14,6 +14,7 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/terrain"
     "github.com/kazzmir/master-of-magic/game/magic/util"
     "github.com/kazzmir/master-of-magic/game/magic/data"
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
     "github.com/kazzmir/master-of-magic/game/magic/scale"
     "github.com/kazzmir/master-of-magic/game/magic/units"
     "github.com/kazzmir/master-of-magic/game/magic/shaders"
@@ -486,43 +487,26 @@ func (node *ExtraMagicNode) DrawLayer2(screen *ebiten.Image, imageCache *util.Im
     }
 }
 
-func (node *ExtraMagicNode) Meld(meldingWizard Wizard, spirit units.Unit) bool {
-    if node.Warped {
-        return false
-    } else if node.MeldingWizard == nil {
-        node.MeldingWizard = meldingWizard
-        if spirit.Equals(units.GuardianSpirit) {
-            node.GuardianSpiritMeld = true
-        } else {
-            node.GuardianSpiritMeld = false
-        }
-
-        return true
-    } else {
-        // can't meld the same node twice
-        if node.MeldingWizard == meldingWizard {
-            return false
-        }
-
-        successful := true
-        // 25% chance to meld if guardian spirit already melded it
-        if node.GuardianSpiritMeld && rand.IntN(4) != 0 {
-            successful = false
-        }
-
-        if successful {
-            node.MeldingWizard = meldingWizard
-            if spirit.Equals(units.GuardianSpirit) {
-                node.GuardianSpiritMeld = true
-            } else {
-                node.GuardianSpiritMeld = false
-            }
-
-            return true
-        }
-
+// CanMeld permits a Guardian Spirit to reinforce its wizard's ordinary meld.
+func (node *ExtraMagicNode) CanMeld(owner Wizard, spirit units.Unit) bool {
+    if node == nil || node.Warped || owner == nil || !spirit.HasAbility(data.AbilityMeld) {
         return false
     }
+    return node.MeldingWizard != owner || (!node.GuardianSpiritMeld && spirit.Equals(units.GuardianSpirit))
+}
+
+func (node *ExtraMagicNode) Meld(owner Wizard, spirit units.Unit) bool {
+    return node.meld(owner, spirit, dice.IntN)
+}
+
+func (node *ExtraMagicNode) meld(owner Wizard, spirit units.Unit, roll func(int) int) bool {
+    if !node.CanMeld(owner, spirit) { return false }
+    if node.MeldingWizard != nil && node.MeldingWizard != owner && node.GuardianSpiritMeld && roll(100) >= 25 {
+        return false
+    }
+    node.MeldingWizard = owner
+    node.GuardianSpiritMeld = spirit.Equals(units.GuardianSpirit)
+    return true
 }
 
 func (node *ExtraMagicNode) GetPower(magicBonus float64) float64 {
