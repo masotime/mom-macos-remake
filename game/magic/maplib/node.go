@@ -65,7 +65,10 @@ func makeZone(plane data.Plane) []image.Point {
 }
 
 func MakeMagicNode(kind MagicNode, magicSetting data.MagicSetting, difficulty data.DifficultySetting, plane data.Plane) (*ExtraMagicNode, *ExtraEncounter) {
-    zone := makeZone(plane)
+    return guardedNode(kind, makeZone(plane), magicSetting, difficulty, plane)
+}
+
+func guardedNode(kind MagicNode, zone []image.Point, magicSetting data.MagicSetting, difficulty data.DifficultySetting, plane data.Plane) (*ExtraMagicNode, *ExtraEncounter) {
     rand.Shuffle(len(zone), func(i, j int) {
         zone[i], zone[j] = zone[j], zone[i]
     })

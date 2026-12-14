@@ -628,7 +628,7 @@ func (map_ *Map) resolveTileWithNeighbors(x int, y int, data *TerrainData, plane
 }
 
 func (map_ *Map) SetTerrainAt(x int, y int, terrainType TerrainType, data *TerrainData, plane data.Plane) {
-    if y >= 0 || y < map_.Rows() {
+    if y >= 0 && y < map_.Rows() {
         x = map_.WrapX(x)
 
         index := -1

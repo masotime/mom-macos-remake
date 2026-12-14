@@ -6,13 +6,10 @@ import (
     "flag"
     "io"
     "errors"
-    "math"
     "math/rand/v2"
     "os"
     "runtime"
     "time"
-    "slices"
-    "cmp"
     "bufio"
     "compress/gzip"
     "encoding/json"
@@ -32,7 +29,6 @@ import (
     "github.com/kazzmir/master-of-magic/lib/lbx"
     "github.com/kazzmir/master-of-magic/lib/system"
     "github.com/kazzmir/master-of-magic/lib/coroutine"
-    "github.com/kazzmir/master-of-magic/lib/fraction"
     introlib "github.com/kazzmir/master-of-magic/game/magic/intro"
     "github.com/kazzmir/master-of-magic/game/magic/audio"
     musiclib "github.com/kazzmir/master-of-magic/game/magic/music"
@@ -54,6 +50,7 @@ import (
     gamelib "github.com/kazzmir/master-of-magic/game/magic/game"
     citylib "github.com/kazzmir/master-of-magic/game/magic/city"
     buildinglib "github.com/kazzmir/master-of-magic/game/magic/building"
+    "github.com/kazzmir/master-of-magic/game/magic/maplib"
 
     "github.com/hajimehoshi/ebiten/v2"
     "github.com/hajimehoshi/ebiten/v2/ebitenutil"
@@ -263,83 +260,6 @@ func startingUnits(race data.Race) []units.Unit {
     }
 }
 
-func findCityLocation(game *gamelib.Game, startingPlane data.Plane, cityArea gamelib.CityValidArea) (int, int) {
-    allCities := game.Model.AllCities()
-    world := game.GetMap(startingPlane)
-
-    closestDistance := func(x, y int) int {
-        distance := -1
-
-        for _, city := range allCities {
-            if city.Plane == startingPlane {
-                d := world.TileDistance(x, y, city.X, city.Y)
-                if distance == -1 || d < distance {
-                    distance = d
-                }
-            }
-        }
-
-        if distance == -1 {
-            return 0
-        } else {
-            return distance
-        }
-    }
-
-    type CityLocation struct {
-        X, Y int
-        // distance to closest city
-        Distance int
-        Population int
-    }
-
-    var locations []CityLocation
-    for range 10 {
-        // x, y, ok := game.FindValidCityLocation(startingPlane)
-        x, y, ok := cityArea.FindLocation()
-        if ok {
-            distance := closestDistance(x, y)
-            // either there are no other cities nearby (distance=0) or the closest city is farther than 10 squares away
-            if distance == 0 || distance > 10 {
-                locations = append(locations, CityLocation{X: x, Y: y, Distance: distance, Population: game.Model.ComputeMaximumPopulation(x, y, startingPlane)})
-            }
-        }
-    }
-
-    // compute a weighted sum of distance to other cities and maximum population of the location
-    computeValue := func (point CityLocation) float64 {
-        distance := point.Distance
-        // assume a distance if no other cities are nearby
-        if distance == 0 {
-            distance = 150
-        }
-
-        return math.Log2(float64(distance)) * 2 + float64(point.Population) * 0.5
-    }
-
-    slices.SortFunc(locations, func(pointA, pointB CityLocation) int {
-        return cmp.Compare(computeValue(pointA), computeValue(pointB))
-    })
-
-    if len(locations) > 0 {
-        // choose furthest point
-        return locations[len(locations) - 1].X, locations[len(locations) - 1].Y
-    }
-
-    // If all ten samples were crowded, look for the most distant free
-    // site before putting a capital within reach of another starting army.
-    best := image.Pt(-1, -1)
-    greatest := -1
-    for point, free := range cityArea {
-        if free {
-            if d := closestDistance(point.X, point.Y); d > greatest {
-                greatest, best = d, point
-            }
-        }
-    }
-    return best.X, best.Y
-}
-
 func initializePlayer(game *gamelib.Game, wizard setup.WizardCustom, isHuman bool, arcanusCityArea gamelib.CityValidArea, myrrorCityArea gamelib.CityValidArea) *playerlib.Player {
     area := arcanusCityArea
     startingPlane := data.PlaneArcanus
@@ -366,16 +286,14 @@ func initializePlayer(game *gamelib.Game, wizard setup.WizardCustom, isHuman boo
     introCity.Plane = startingPlane
 
     for _, building := range []buildinglib.Building{buildinglib.BuildingSmithy, buildinglib.BuildingBarracks, buildinglib.BuildingBuildersHall} {
-        if introCity.GetBuildableBuildings().Contains(building) {
-            introCity.Buildings.Insert(building)
-        }
+        introCity.Buildings.Insert(building)
     }
 
     introCity.Buildings.Insert(buildinglib.BuildingFortress)
     introCity.Buildings.Insert(buildinglib.BuildingSummoningCircle)
     introCity.ProducingBuilding = buildinglib.BuildingHousing
     introCity.ProducingUnit = units.UnitNone
-    introCity.Farmers = 4
+    introCity.Farmers = 3
 
     introCity.ResetCitizens()
 
@@ -387,18 +305,7 @@ func initializePlayer(game *gamelib.Game, wizard setup.WizardCustom, isHuman boo
         player.AddUnit(recruit)
     }
 
-    // for debugging purposes, to start the game super powered
-    /*
-    if isHuman {
-        player.Admin = true
-        player.Mana = 90000
-        for range 3 {
-            player.AddUnit(units.MakeOverworldUnitFromUnit(units.GreatDrake, cityX, cityY, startingPlane, wizard.Banner, player.MakeExperienceInfo(), player.MakeUnitEnchantmentProvider()))
-        }
-    }
-    */
-
-    player.LiftFog(cityX, cityY, 3, introCity.Plane)
+    player.UpdateFogVisibility()
 
     if isHuman {
         if !game.Sample {
@@ -406,55 +313,6 @@ func initializePlayer(game *gamelib.Game, wizard setup.WizardCustom, isHuman boo
         }
         game.Camera.Center(cityX, cityY)
         game.Model.Plane = startingPlane
-    }
-
-    return player
-}
-
-func initializeNeutralPlayer(game *gamelib.Game, arcanusCityArea gamelib.CityValidArea, myrrorCityArea gamelib.CityValidArea) *playerlib.Player {
-    wizard := setup.WizardCustom{
-        Name: "Raiders",
-        Base: data.WizardMerlin, // doesn't really matter
-        Race: data.RaceBarbarian, // doesn't really matter
-        Banner: data.BannerBrown,
-    }
-
-    player := game.AddPlayer(wizard, false)
-    player.AIBehavior = ai.MakeRaiderAI()
-    player.TaxRate = fraction.Zero()
-
-    for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
-        randomRace := func() data.Race {
-            switch plane {
-                case data.PlaneArcanus: return randomChoose(data.ArcanianRaces()...)
-                case data.PlaneMyrror: return randomChoose(data.MyrranRaces()...)
-            }
-
-            return data.RaceNone
-        }
-
-        area := arcanusCityArea
-        if plane == data.PlaneMyrror {
-            area = myrrorCityArea
-        }
-
-        for range 5 {
-            cityX, cityY := findCityLocation(game, plane, area)
-
-            // should every neutral town be a random race, or should they all be related?
-            race := randomRace()
-            cityName := game.SuggestCityName(race)
-            city := citylib.MakeCity(cityName, cityX, cityY, race, game.Model.BuildingInfo, game.GetMap(plane), game.Model, player)
-            city.Population = rand.N(5) * 1000 + 2000
-            city.ProducingBuilding = buildinglib.BuildingHousing
-            city.Plane = plane
-            city.Farmers = city.Citizens()
-            city.ResetCitizens()
-
-            area[image.Pt(cityX, cityY)] = false
-
-            player.AddCity(city)
-        }
     }
 
     return player
@@ -648,6 +506,10 @@ func initializeGame(magic *MagicGame, settings setup.NewGameSettings, humanWizar
     }
 
     game.RefreshUI()
+    if game.Sample {
+        game.Model.ArcanusMap.FinishWorld(nil)
+        game.Model.MyrrorMap.FinishWorld(nil)
+    }
 
     arcanusCityArea := game.MakeCityValidArea(data.PlaneArcanus)
     myrrorCityArea := game.MakeCityValidArea(data.PlaneMyrror)
@@ -663,14 +525,25 @@ func initializeGame(magic *MagicGame, settings setup.NewGameSettings, humanWizar
         }
     }
 
+    var neutral *playerlib.Player
     if magic.Config.Raiders {
-        log.Printf("Create neutral player")
-        neutral := initializeNeutralPlayer(game, arcanusCityArea, myrrorCityArea)
-        log.Printf("done create neutral player with %v cities", len(neutral.Cities))
+        neutral = initializeNeutralPlayer(game, arcanusCityArea, myrrorCityArea)
+        log.Printf("Created %v neutral towns", len(neutral.Cities))
+    }
+    for _, world := range []*maplib.Map{game.Model.ArcanusMap, game.Model.MyrrorMap} {
+        var towns []image.Point
+        if neutral != nil {
+            for _, city := range neutral.Cities {
+                if city.Plane == world.Plane {
+                    towns = append(towns, image.Pt(city.X, city.Y))
+                }
+            }
+        }
+        if !game.Sample {
+            world.FinishWorld(towns)
+        }
     }
 
-    // hack
-    // human.Admin = true
     game.Model.CurrentPlayer = 0
     game.StartPlayerTurn(human)
     if game.Sample { game.PrepareCompany(human) }

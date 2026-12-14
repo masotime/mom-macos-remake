@@ -683,15 +683,13 @@ func (game *Game) MakeCityValidArea(plane data.Plane) CityValidArea {
     out := make(CityValidArea)
 
     mapUse := game.GetMap(plane)
-    continents := mapUse.Map.FindContinents()
-
-    for _, continent := range continents {
-        if continent.Size() > 100 {
-            for _, point := range continent.Values() {
-                tile := terrain.GetTile(mapUse.Map.Terrain[point.X][point.Y])
-                if point.Y > 3 && point.Y < mapUse.Map.Rows() - 3 && tile.IsLand() && !tile.IsMagic() && mapUse.GetEncounter(point.X, point.Y) == nil {
-                    out[point] = true
-                }
+    // The original accepts small islands too. Food and separation are
+    // evaluated when each capital or neutral settlement is placed.
+    for x := 3; x < mapUse.Width()-2; x++ {
+        for y := 3; y < mapUse.Height()-2; y++ {
+            tile := mapUse.GetTile(x, y)
+            if tile.Tile.IsLand() && !tile.Tile.IsMagic() && !tile.HasEncounter() {
+                out[image.Pt(x,y)] = true
             }
         }
     }

@@ -44,3 +44,5 @@ See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismat
 ## Exploration
 
 [Encounter generation, combat rewards and save compatibility](encounters.md).
+
+[World dimensions, land, resources, towers, starting towns and raiders](world.md).
