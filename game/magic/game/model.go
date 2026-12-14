@@ -154,6 +154,9 @@ func (model *GameModel) AddPlayer(wizard setup.WizardCustom, human bool) *player
     newPlayer.CastingSkillPower = computeInitialCastingSkillPower(newPlayer.Wizard.Books)
 
     newPlayer.InitializeResearchableSpells(&model.allSpells)
+    if !human {
+        addRivalSummons(newPlayer, model.allSpells, model.GetDifficulty())
+    }
     newPlayer.UpdateResearchCandidates()
 
     // log.Printf("Research spells: %v", newPlayer.ResearchPoolSpells)

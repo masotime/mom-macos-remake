@@ -266,6 +266,11 @@ func initializePlayer(game *gamelib.Game, wizard setup.WizardCustom, isHuman boo
         area = myrrorCityArea
     }
 
+    cityX, cityY := findCityLocation(game, startingPlane, area)
+    if !isHuman {
+        game.CheckRivalCapital(&wizard, cityX, cityY)
+    }
+
     player := game.AddPlayer(wizard, isHuman)
     if !game.Sample {
         player.Gold = 150
@@ -278,7 +283,6 @@ func initializePlayer(game *gamelib.Game, wizard setup.WizardCustom, isHuman boo
 
     cityName := game.SuggestCityName(player.Wizard.Race)
 
-    cityX, cityY := findCityLocation(game, startingPlane, area)
     if isHuman && game.Sample {
         cityX, cityY = game.PrepareValley(area)
         cityName = "Alderkeep"
@@ -524,13 +528,8 @@ func initializeGame(magic *MagicGame, settings setup.NewGameSettings, humanWizar
 
     human := initializePlayer(game, humanWizard, true, arcanusCityArea, myrrorCityArea)
 
-    for range settings.Opponents {
-        wizard, ok := game.ChooseWizard()
-        if ok {
-            initializePlayer(game, wizard, false, arcanusCityArea, myrrorCityArea)
-        } else {
-            log.Printf("Warning: unable to add another wizard to the game")
-        }
+    for _, wizard := range game.ChooseOpponents(humanWizard, settings.Opponents) {
+        initializePlayer(game, wizard, false, arcanusCityArea, myrrorCityArea)
     }
 
     var neutral *playerlib.Player
