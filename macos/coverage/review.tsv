@@ -21,6 +21,7 @@ combat/combat-screen.go	CombatScreen.NormalDraw	draw	upstream	fields,siege	The o
 combat/combat-screen.go	CombatScreen.NormalDraw	helper	upstream	fields,siege,battle,transitions	The wallDrawable callback is scheduled only in Classic. The three tile highlights have explicit HD arms.
 combat/combat-screen.go	(CombatScreen\.(DrawHighlightedTile|MakeInfoUI|MakeUI|NormalDraw|doSelectTile|doSelectUnit)|MakeCombatScreen)	source	layout	fields,battle,pointers	Tile size, cursor hotspot, button bounds and aim path offsets. Terrain, path steps, aim and controls have HD draws.
 combat/hd_effects.go	CombatScreen.createAura	source	timing	battle	Aura duration is synchronized to the original spell. The spell name selects HD particles.
+combat/hd_site.go	groundKey\.texture	source	native	fields,battle,siege	Procedural 160 px islands and joining roads. drawSite samples the generated NRGBA texture with a linear filter.
 combat/hd_spellfx.go	.*	source	timing	battle	Frame pointers identify impacts and preserve simulation callbacks. Graphics checks fail on drawUnknownEffect.
 combat/hd_.*	.*	draw	native	fields,battle,siege	Painted environment, Blender figure atlases, status icons, vector particles or full resolution shader passes.
 combat/hd_(figure|meadow|siege)\.go	.*	source	native	fields,battle,siege	Painted environment, Blender figure atlases, status icons, vector particles or full resolution shader passes.

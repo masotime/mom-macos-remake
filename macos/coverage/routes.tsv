@@ -20,7 +20,7 @@ game/magic/artifact/hd.go	ItemArt	2	HD art 2	8224f1ed36f6a4ee5c512fdd
 game/magic/artifact/hd.go	SlotArt	2	HD art 2	3379745e631a9e0dcba166b8
 game/magic/artifact/hd.go	drawItemDetail	12	HD art 12	c22ff31e25fa7406f4b3cf20
 game/magic/artifact/hd.go	powerImage	4	HD art 4	be7ebd810e169f11a25255e8
-game/magic/artifact/hd_catalog.go	addCatalogBar	6	HD art 6	2405c8650a96891770919e68
+game/magic/artifact/hd_catalog.go	addCatalogBar	6	HD art 6	213e8a6ed4f2fc1683bf4bfc
 game/magic/artifact/hd_catalog.go	addCategories	4	composition 1 / guarded 3	bd6398925b10462f8381d09c
 game/magic/artifact/hd_create.go	drawCategory	3	HD art 3	43726d2d10e00b3696ae2c65
 game/magic/artifact/hd_create.go	drawCreationCost	4	HD art 4	fcdbda34242a5de195b1adc2
@@ -52,11 +52,11 @@ game/magic/cityview/city-screen.go	CityScreen.Draw	37	composition 10 / guarded 1
 game/magic/cityview/city-screen.go	CityScreen.MakeResourceDialog	12	guarded 12	7554cde879f450d22360ebb8
 game/magic/cityview/city-screen.go	CityScreen.MakeUI	27	composition 5 / guarded 16 / layout 6	0d880f0579d65cc11982c097
 game/magic/cityview/city-screen.go	CityScreen.drawIcons	3	composition 2 / upstream 1	23f3bd79cfd5b2648a9c48f1
-game/magic/cityview/city-screen.go	SimplifiedView	21	composition 4 / guarded 17	47e2555bbe56841a6e4ff99b
+game/magic/cityview/city-screen.go	SimplifiedView	21	composition 4 / guarded 17	f92759f8e3d6790f31625183
 game/magic/cityview/city-screen.go	drawCityScape	27	composition 8 / guarded 19	ec2b259a0891cb2de0bfe08f
 game/magic/cityview/city-screen.go	makeCityScapeElement	4	composition 1 / guarded 1 / native 1 / upstream 1	2d1c81772454625ef74d8e96
-game/magic/cityview/enchantment.go	MakeEarthquakeView	6	composition 1 / guarded 3 / layout 1 / native 1	948076e75fc06300f0d3eac9
-game/magic/cityview/enchantment.go	MakeNewBuildingView	6	composition 1 / guarded 3 / layout 1 / native 1	1c0c0d25b36f35a8cc44c3d7
+game/magic/cityview/enchantment.go	MakeEarthquakeView	6	composition 1 / guarded 3 / layout 1 / native 1	94d3885db36964395b00f608
+game/magic/cityview/enchantment.go	MakeNewBuildingView	6	composition 1 / guarded 3 / layout 1 / native 1	6d3ede666f954de69c892d00
 game/magic/cityview/hd.go	citySprite.draw	2	composition 2	df2a623950d7337dc6ca3fa7
 game/magic/cityview/hd.go	drawArt	1	native 1	872d2948b9fa07f574d9fe84
 game/magic/cityview/hd.go	drawPreview	1	composition 1	85cfd407b6bbd569b384644f
@@ -103,9 +103,10 @@ game/magic/cityview/hd_resources.go	resourceReport	2	HD art 1 / composition 1	9b
 game/magic/cityview/hd_resources.go	resourceSymbol	4	HD art 4	3664283a282ca8de2dead7e7
 game/magic/cityview/hd_scout.go	DrawOutpost	13	HD art 12 / composition 1	96cdde8d7fb9afca5ff06fb6
 game/magic/cityview/hd_scout.go	DrawOutpostGuard	1	composition 1	f357dc6c84718a5b398f1e1d
-game/magic/cityview/hd_scout.go	drawScoutTown	13	HD art 13	88d2cd2cd66020d6673e67d1
+game/magic/cityview/hd_scout.go	drawScoutTown	17	HD art 17	63235e5b1a7dde56f9b6305f
 game/magic/cityview/hd_sky.go	drawDaybreak	3	composition 3	88f6418fee14b6f8a72946b4
 game/magic/cityview/hd_sky.go	init	1	native 1	9a832d94a5878d966a9a44f5
+game/magic/cityview/hd_unrest.go	CityScreen.unrestButton	15	HD art 15	c095e5e5d65456841b4a4d55
 game/magic/cityview/hdart/plots.go	Read	2	HD art 1 / native 1	bdffd74d4025c0ef4289a1be
 game/magic/cityview/hdart/plots.go	init	19	HD art 11 / composition 5 / native 3	0c57840166f27dae3d506099
 game/magic/cityview/hdart/population.go	init	9	HD art 3 / native 6	447a147d05da3e7af881e923
@@ -180,8 +181,8 @@ game/magic/combat/combat-screen.go	CombatScreen.DrawHealthBar	2	vector 2	a5679ae
 game/magic/combat/combat-screen.go	CombatScreen.DrawHighlightedTile	2	layout 1 / vector 1	17aead26c184cb7d2ff649ac
 game/magic/combat/combat-screen.go	CombatScreen.DrawWall	8	composition 3 / upstream 5	4c440b9f49e0c0b3a633b6f2
 game/magic/combat/combat-screen.go	CombatScreen.MakeInfoUI	18	guarded 18	92ce75951813b50be97a2689
-game/magic/combat/combat-screen.go	CombatScreen.MakeUI	44	HD art 2 / composition 3 / guarded 37 / layout 2	46964f4dd489675b26fbf93f
-game/magic/combat/combat-screen.go	CombatScreen.NormalDraw	61	HD art 2 / composition 21 / guarded 32 / layout 3 / metrics/vector 1 / upstream 2	7bcd310a0e1e71f6b30c54d3
+game/magic/combat/combat-screen.go	CombatScreen.MakeUI	45	HD art 2 / composition 4 / guarded 37 / layout 2	22f2fb47963410e383a306d0
+game/magic/combat/combat-screen.go	CombatScreen.NormalDraw	61	HD art 2 / composition 21 / guarded 32 / layout 3 / metrics/vector 1 / upstream 2	6f36ecc41b874ccb278ff1ce
 game/magic/combat/combat-screen.go	CombatScreen.ShowCombatInfo	13	composition 1 / guarded 12	12e652669bed6f33b41b78e2
 game/magic/combat/combat-screen.go	CombatScreen.ShowExtraHighlight	3	guarded 3	704f0f21a33d7d8e5c0aa931
 game/magic/combat/combat-screen.go	CombatScreen.ShowUnitInfo	32	composition 1 / guarded 31	456498213f909763de114a23
@@ -191,14 +192,14 @@ game/magic/combat/combat-screen.go	CombatScreen.createUnitProjectile	1	timing 1	
 game/magic/combat/combat-screen.go	CombatScreen.createUnitToUnitProjectile	2	timing 2	b3a347adeb8178fff95995fa
 game/magic/combat/combat-screen.go	CombatScreen.createVerticalSkyProjectile	2	timing 2	b3a347adeb8178fff95995fa
 game/magic/combat/combat-screen.go	CombatScreen.doCastEnchantment	5	composition 1 / guarded 4	374e5103cd5aa67ef1b36bee
-game/magic/combat/combat-screen.go	CombatScreen.doSelectTile	5	composition 2 / guarded 2 / layout 1	f72c2535bff5c694cfd814d3
-game/magic/combat/combat-screen.go	CombatScreen.doSelectUnit	5	composition 2 / guarded 2 / layout 1	459593f71d0c24329a5c36e0
+game/magic/combat/combat-screen.go	CombatScreen.doSelectTile	5	composition 2 / guarded 2 / layout 1	e964345d6d2f4eef57acbfe4
+game/magic/combat/combat-screen.go	CombatScreen.doSelectUnit	5	composition 2 / guarded 2 / layout 1	d2b3cbd0694a5e6bdda65253
 game/magic/combat/combat-screen.go	CombatScreen.hudTop	1	guarded 1	9696d31483175bb998dbb001
 game/magic/combat/combat-screen.go	MakeCombatFonts	3	metrics/vector 3	3691917125cfed57e459350e
 game/magic/combat/combat-screen.go	MakeCombatScreen	3	canvas 1 / guarded 1 / layout 1	7ff189a86820d31330676d2a
 game/magic/combat/end-screen.go	CombatEndScreen.Draw	1	composition 1	331fb25e7a00673ac9af497b
-game/magic/combat/end-screen.go	CombatEndScreen.MakeUI	16	composition 2 / guarded 14	41820ae57a7d6d20cc4c5dcd
-game/magic/combat/hd_effects.go	CombatEndScreen.drawHDBattleEnd	13	HD art 12 / composition 1	4ff057f71a5e4b46bb297977
+game/magic/combat/end-screen.go	CombatEndScreen.MakeUI	19	composition 2 / guarded 17	b4056a1c8f975e08db172644
+game/magic/combat/hd_effects.go	CombatEndScreen.drawHDBattleEnd	18	HD art 17 / composition 1	3724c5cb89fdf63fa5ebfebf
 game/magic/combat/hd_effects.go	CombatScreen.addHDEffects	9	HD art 9	02bd7d862213b0a458ffedd7
 game/magic/combat/hd_effects.go	CombatScreen.createAura	1	timing 1	d8e6901a735e958eeb3c709f
 game/magic/combat/hd_effects.go	CombatScreen.drawHDLandmark	2	native 2	5274de2001f4252d2a643ebf
@@ -216,10 +217,10 @@ game/magic/combat/hd_figure.go	uploadFormation	1	native 1	9d1d6c1c04cfdb261cb8f9
 game/magic/combat/hd_flare.go	init	1	shader 1	49c7f28e95d02a53e509292d
 game/magic/combat/hd_flare.go	radiance.flare	1	native 1	8236e3c85ddfc93788234175
 game/magic/combat/hd_flare.go	radiance.sigil	2	HD art 2	7153ff50c22b20de7fe43764
-game/magic/combat/hd_hud.go	CombatScreen.drawHDArmy	5	HD art 4 / vector 1	2576ae668cb7b799c8aa06ae
+game/magic/combat/hd_hud.go	CombatScreen.drawHDArmy	5	HD art 4 / vector 1	8c5e7e73585b72b356f5c252
 game/magic/combat/hd_hud.go	CombatScreen.drawHDBar	8	HD art 4 / composition 3 / native 1	2766fc6c7e76449005e79a2a
 game/magic/combat/hd_hud.go	CombatScreen.drawHDOverview	15	HD art 15	8e3916498489b11dcbe724e5
-game/magic/combat/hd_hud.go	CombatScreen.drawHDSelected	3	HD art 3	99bbf6969fa2903d60ac5761
+game/magic/combat/hd_hud.go	CombatScreen.drawHDSelected	3	HD art 3	4361287c7bea299f0c5660d8
 game/magic/combat/hd_hud.go	CombatScreen.drawHDTarget	2	HD art 2	6193bf0f81577de5ddc667c3
 game/magic/combat/hd_hud.go	CombatScreen.highlightCell	3	vector 3	f435adeb05df62f2198e78b6
 game/magic/combat/hd_hud.go	drawCastingRibbon	5	HD art 5	4ad3064744217448ba5e3b0d
@@ -230,8 +231,8 @@ game/magic/combat/hd_hud.go	hudImage	1	native 1	4145812f06dd812ce8c1c9b8
 game/magic/combat/hd_hud.go	hudLabel	2	metrics/vector 2	be0ee755edec6ceb6babd010
 game/magic/combat/hd_meadow.go	CombatScreen.drawTownRoads	1	native 1	d8246e99a376089424d074b5
 game/magic/combat/hd_meadow.go	battlefield	5	HD art 2 / native 3	b957cc16d1fdcc98f2f8c451
-game/magic/combat/hd_meadow.go	init	6	HD art 5 / native 1	7356a59e12cdbb46216e4451
-game/magic/combat/hd_meadow.go	meadowArt.drawGround	2	native 1 / vector 1	b0f4ea30453a86bf85bdbc75
+game/magic/combat/hd_meadow.go	init	7	HD art 5 / native 1 / shader 1	c78e2d338fd0ad6d784756cb
+game/magic/combat/hd_meadow.go	meadowArt.drawGround	4	composition 1 / native 2 / vector 1	063e9f80c29f2f22c70cf9d9
 game/magic/combat/hd_meadow.go	meadowArt.drawScenery	1	native 1	e84c8eb6fd23435ab83efeb0
 game/magic/combat/hd_meadow.go	readMeadow	1	native 1	4e7edebeb146bee64799fae7
 game/magic/combat/hd_pointer.go	CombatScreen.drawHDPointer	7	HD art 7	0b0beed1362df5ab65101c62
@@ -240,6 +241,9 @@ game/magic/combat/hd_siege.go	CombatScreen.drawParapet	3	HD art 1 / composition 
 game/magic/combat/hd_siege.go	drawBastion	1	composition 1	d3812a1af3c9b1c11a076271
 game/magic/combat/hd_siege.go	drawMasonry	1	native 1	2f82ef5aabdbb791bdb3dcc4
 game/magic/combat/hd_siege.go	init	3	HD art 1 / native 2	8893ab6d56f78bb5be2b84f3
+game/magic/combat/hd_site.go	CombatScreen.groundHint	3	HD art 3	9e453a9f3d924adc4f583e86
+game/magic/combat/hd_site.go	drawSite	4	native 1 / vector 3	94588eccde4cc97f750b91db
+game/magic/combat/hd_site.go	groundKey.texture	1	native 1	2c30a553d3fe1c4bf02ccfae
 game/magic/combat/hd_spellfx.go	CombatScreen.curseFrames	1	timing 1	59234b799835cb53cab3dae3
 game/magic/combat/hd_spellfx.go	CombatScreen.drawHDProjectile	4	composition 4	f646383b2c709a0cd566509c
 game/magic/combat/hd_spellfx.go	CombatScreen.impactFrames	1	timing 1	8e0f6998309945f3d0c700e2
@@ -254,13 +258,13 @@ game/magic/combat/model.go	makeTiles	4	upstream 4	e6f015d87feced26884a0c4d
 game/magic/combat/unit-view.go	MakeUnitView	11	HD art 3 / composition 1 / guarded 5 / layout 1 / native 1	8f13c0d39213d9bc4579bdc0
 game/magic/combat/unit-view.go	RenderUnitInfo	9	HD art 1 / composition 1 / guarded 7	bfc822ae8fea1b8e5b423f35
 game/magic/console/console.go	Console.Draw	3	unused 3	208f7f3caa8cb60a8b683d1c
-game/magic/diplomacy/diplomacy.go	ShowDiplomacyScreen	22	composition 2 / guarded 17 / metrics/vector 3	7da32c5e3beeaf111a30d288
+game/magic/diplomacy/diplomacy.go	ShowAudience	22	composition 2 / guarded 17 / metrics/vector 3	7da32c5e3beeaf111a30d288
 game/magic/diplomacy/diplomacy.go	Talk.AddItem	3	composition 1 / guarded 2	ee8b2745b20c1435e9e9158d
 game/magic/diplomacy/diplomacy.go	Talk.SetTitle	1	guarded 1	80202b428b13196217f21fdc
 game/magic/diplomacy/hd.go	Talk.describe	1	HD art 1	f28055f1c02dbf5f9dd0c81d
 game/magic/diplomacy/hd.go	Talk.showOffer	5	HD art 5	446661174ac9c68c0c61ea4d
 game/magic/diplomacy/hd.go	choiceArt	10	HD art 10	c4b3772eb2bcd0753f6db572
-game/magic/diplomacy/hd.go	drawAudience	16	HD art 15 / composition 1	ca8f35cb53d5a62eb66e80ee
+game/magic/diplomacy/hd.go	drawAudience	18	HD art 17 / composition 1	8b826bbb02aadf0b98de3173
 game/magic/diplomacy/hd.go	drawChoice	3	HD art 3	1919db95170ae354833e72fa
 game/magic/draw/draw.go	DrawBooks	7	upstream 7	00509644f1141ec3d7d6829f
 game/magic/fonts/fonts.go	Loader	1	metrics/vector 1	534d5750455b18c291cff51a
@@ -268,7 +272,7 @@ game/magic/fonts/fonts.go	MakeBannerFonts	2	metrics/vector 2	08f5b56249bfdf95f1f
 game/magic/fonts/fonts.go	MakeCityViewFonts	3	metrics/vector 3	2fc95ede0d52109a3eb2b0ae
 game/magic/fonts/fonts.go	MakeMagicViewFonts	6	metrics/vector 6	73afaf982ccb33a6d356d7bd
 game/magic/fonts/fonts.go	init	53	metrics/vector 53	3cfb83b612173cf2197a052b
-game/magic/game/cast-select-wizard.go	makeSelectSpellBlastTargetUI	16	guarded 16	99d7f66fe1bed58c8e1438ff
+game/magic/game/cast-select-wizard.go	makeSelectSpellBlastTargetUI	16	guarded 16	6f7c7bf3fded37f4896a9ef1
 game/magic/game/cast-select-wizard.go	makeSelectTargetWizardUI	15	guarded 15	1477fa9b8a8b516c73dcec7e
 game/magic/game/cast.go	Game.MakeDisjunctionUI	2	guarded 2	280493f7b7177a7bd2621c40
 game/magic/game/cast.go	Game.MakeResurrectionUI	7	guarded 7	c7336d40776ab80d0d8b7b81
@@ -278,9 +282,11 @@ game/magic/game/cast.go	Game.doCastOnMap	3	composition 1 / guarded 2	11583676447
 game/magic/game/cast.go	Game.doCastSpellWard	2	HD art 2	7c96185dcb99dd59161e19d3
 game/magic/game/cast.go	Game.doSelectUnit	3	composition 3	96757179ae08e15e67a57081
 game/magic/game/cast.go	Game.makeGlobalEnchantmentSelectionUI	17	guarded 17	40b23129b0cf7e150e655d70
-game/magic/game/cast.go	Game.selectLocationForSpell	16	composition 1 / layer 11 / metrics/vector 4	531d2c384acc4a86c5afbbbf
+game/magic/game/cast.go	Game.selectLocationForSpell	17	composition 2 / layer 11 / metrics/vector 4	261b4686519a21baad5c7845
 game/magic/game/cast.go	Game.showCastNewBuilding	1	composition 1	f30ce0115de54c3b34af939c
 game/magic/game/cast.go	Game.showCityEarthquake	1	composition 1	f30ce0115de54c3b34af939c
+game/magic/game/event_roll.go	Game.advanceEvents	1	composition 1	adfe470081adef7ce6453088
+game/magic/game/event_roll.go	Game.tryEvent	1	composition 1	3b18fac5bfd14cf8ba5ccb7f
 game/magic/game/game.go	Game.Draw	1	composition 1	b79662c0ff88ba319f360781
 game/magic/game/game.go	Game.DrawGame	10	composition 1 / guarded 9	7875a35e7d22aad57a55813b
 game/magic/game/game.go	Game.GetFogImage	1	canvas 1	9415a5982b514d36282b824f
@@ -297,24 +303,24 @@ game/magic/game/game.go	Game.confirmLairEncounter	4	guarded 3 / native 1	47d9b86
 game/magic/game/game.go	Game.confirmRazeTown	4	composition 2 / guarded 2	c60977d347e147d1003d4970
 game/magic/game/game.go	Game.doAiUpdate	2	composition 1 / guarded 1	5e0b01324414d7b5c6a3185a
 game/magic/game/game.go	Game.doArmyView	3	composition 2 / guarded 1	0ec7058d7f0caa30487d5b07
-game/magic/game/game.go	Game.doBanish	1	native 1	f7bef98c06b5511e11c4485d
+game/magic/game/game.go	Game.doBanish	1	native 1	585a87064e8ddfc4b10b1efd
 game/magic/game/game.go	Game.doCartographer	2	composition 1 / guarded 1	d41ce8218bc8ab4cd246c8d7
 game/magic/game/game.go	Game.doCityListView	3	composition 2 / guarded 1	d3a1dab5c84e33711506ed20
 game/magic/game/game.go	Game.doCityScreen	6	composition 2 / guarded 3 / native 1	1b6958e89e9decfb7dd1da5e
 game/magic/game/game.go	Game.doCombat	3	composition 2 / guarded 1	837f5d54b0118d5b92fbcc3b
 game/magic/game/game.go	Game.doDefaultItemEditor	1	composition 1	2675868c7ed96621110d0755
-game/magic/game/game.go	Game.doDiplomacy	1	composition 1	491d9193a7cca464bb82e103
 game/magic/game/game.go	Game.doEnemyCityView	2	composition 2	3f0bbc5826b05bf5d029f613
 game/magic/game/game.go	Game.doInput	9	canvas 1 / composition 3 / guarded 5	5076c7e90d2b16d47da4b43b
 game/magic/game/game.go	Game.doMagicView	1	composition 1	f0bba6f25e7b0c5e732d478a
 game/magic/game/game.go	Game.doRandomEvent	11	composition 2 / guarded 9	2acd9d45456b8e798d49343e
 game/magic/game/game.go	Game.doSummon	2	composition 2	4628148e47f09ce6bb925c54
 game/magic/game/game.go	Game.doTreasurePopup	8	composition 1 / guarded 7	ebfdd003b7aa928943d3aa53
-game/magic/game/game.go	Game.doVault	2	composition 2	08c6d7d0267a73b6c6603d6c
 game/magic/game/game.go	Game.makeTranquilityFizzleUI	9	guarded 9	8dbdaf9bd07993cd786cee1b
+game/magic/game/game.go	Game.showAudience	1	composition 1	491d9193a7cca464bb82e103
 game/magic/game/game.go	Game.showNewBuilding	15	guarded 14 / native 1	f9ba38a80248c6aed30f6935
 game/magic/game/game.go	Game.showOutpost	20	guarded 18 / native 2	21e0568cf80d4973ad81f319
 game/magic/game/game.go	Game.showScroll	10	guarded 10	c1dc88cc79367bacb8929f04
+game/magic/game/game.go	Game.vaultAt	2	composition 2	08c6d7d0267a73b6c6603d6c
 game/magic/game/game.go	GetCityImage	1	upstream 1	de657a713893313628957d1f
 game/magic/game/game.go	MakeGameWithModel	2	composition 1 / guarded 1	5c95f9867555181b8d501619
 game/magic/game/game.go	Overworld.DrawFog	31	composition 5 / upstream 26	ce632c190024b1ab5e45df66
@@ -322,9 +328,9 @@ game/magic/game/game.go	Overworld.DrawMinimap	1	upstream 1	5fb540c3cd3f008099ba0
 game/magic/game/game.go	Overworld.DrawOverworld	19	HD art 3 / composition 3 / guarded 11 / native 2	df2d02f196558a6fed7be3f1
 game/magic/game/hd_advisors.go	Game.decorateAdvisors	1	HD art 1	8a894addc19201f1e2e302fc
 game/magic/game/hd_advisors.go	Game.hdAdvisor	7	HD art 5 / canvas 1 / native 1	ca50d636608edc42e3acdb3b
-game/magic/game/hd_advisors.go	Game.hdAtlas	18	HD art 15 / canvas 1 / composition 1 / vector 1	f0019550aca5a20da91ece62
+game/magic/game/hd_advisors.go	Game.hdAtlas	17	HD art 15 / canvas 1 / composition 1	302b5818cb40d5b9ee738345
 game/magic/game/hd_advisors.go	decorateRates	1	HD art 1	4721c24d75e6febb44d9f885
-game/magic/game/hd_advisors.go	historyPlot	9	HD art 7 / vector 2	6c52c6af4b51c7fa63936618
+game/magic/game/hd_advisors.go	historyPlot	9	HD art 7 / vector 2	4e619ccc0ed83d7f44928ce5
 game/magic/game/hd_advisors.go	powerBars	7	HD art 7	602574c69fdd30b53955b733
 game/magic/game/hd_art.go	FramePanel	2	HD art 2	634f18d83e0f0ba7a51a9db3
 game/magic/game/hd_art.go	badge	2	HD art 2	d1b5a6d3397353783aacfb8d
@@ -337,6 +343,8 @@ game/magic/game/hd_art.go	init	1	shader 1	184ae02d8a547952f944057f
 game/magic/game/hd_art.go	label	2	metrics/vector 2	8ef87fa7636e7bed095a59d7
 game/magic/game/hd_art.go	mapBadge	3	HD art 2 / composition 1	e7ebed83217185cc399a4283
 game/magic/game/hd_art.go	paint	1	native 1	16f1d472481be0ce1d819288
+game/magic/game/hd_atlas.go	atlasGlyph	4	vector 4	31f94ae784227524314a37e0
+game/magic/game/hd_atlas.go	atlasLegend	1	HD art 1	7364712724b34fe57f012018
 game/magic/game/hd_discovery.go	Game.discovery	9	HD art 9	bcb21bf0b156775453e5d562
 game/magic/game/hd_discovery.go	drawAugury	7	HD art 7	03dd7a245433ef8103a5d0b5
 game/magic/game/hd_events.go	Game.drawActiveEvent	2	HD art 2	252c64ea124246e3f9436347
@@ -350,10 +358,10 @@ game/magic/game/hd_heroes.go	drawNamePanel	5	HD art 5	614257ec7538f0402d80702d
 game/magic/game/hd_heroes.go	drawVault	20	HD art 20	6c7e96754ad0abffd428d46f
 game/magic/game/hd_heroes.go	drawVaultHero	5	HD art 5	b4961ee40a3b3d9c827606ef
 game/magic/game/hd_heroes.go	drawVaultSlot	4	HD art 4	0cda3ced742f37971303cea4
-game/magic/game/hd_hud.go	Game.drawHD	18	HD art 10 / canvas 1 / composition 5 / native 2	cee0b5b0100fb98a02562b00
+game/magic/game/hd_hud.go	Game.drawHD	19	HD art 10 / canvas 1 / composition 5 / native 3	aaa0085d18af044e8628a64c
 game/magic/game/hd_hud.go	hdView.drawThinking	4	HD art 2 / canvas 1 / native 1	51a65a1deca18207051c1b6b
 game/magic/game/hd_hud.go	hdView.highlight	1	composition 1	4f8bc387451678061d0ce2bd
-game/magic/game/hd_mastery.go	Game.masteryEnd	4	canvas 2 / composition 1 / native 1	c9cc2f351210cf8fb597df60
+game/magic/game/hd_mastery.go	Game.finalScreen	4	canvas 2 / composition 1 / native 1	c9cc2f351210cf8fb597df60
 game/magic/game/hd_merchant.go	merchantOffer	12	HD art 12	7228bb951392f974536cf419
 game/magic/game/hd_minimap.go	Game.drawListMap	4	HD art 1 / canvas 1 / composition 1 / vector 1	6b39a4340383fad43550f57b
 game/magic/game/hd_minimap.go	drawInsetTerrain	5	HD art 1 / native 1 / vector 3	d7cdbab6df0761905b2c08b9
@@ -376,7 +384,7 @@ game/magic/game/hd_target.go	Game.hdEnchantmentSelection	13	HD art 13	cc93991678
 game/magic/game/hd_target.go	Game.hdFizzle	13	HD art 13	934b0b0edd0ff356df069e99
 game/magic/game/hd_target.go	hdResurrection	11	HD art 11	06ef96f9043ab8287bbf8c2b
 game/magic/game/hd_target.go	hdTargetFlare	4	HD art 1 / vector 3	69c190268bef23de0b38790c
-game/magic/game/hd_target.go	hdWizardSelection	10	HD art 10	6cbbfa3005a2fb2a130eb716
+game/magic/game/hd_target.go	hdWizardSelection	12	HD art 12	9672c15e19c72ba18d14f28d
 game/magic/game/hd_target.go	targetButton	1	HD art 1	189b2b22e04bd3077583bdec
 game/magic/game/hd_tasks.go	Game.pushTask	5	composition 1 / guarded 4	b75d09b4e35225121fa611a5
 game/magic/game/hd_treasure.go	describeTreasure	8	HD art 8	dd3f1b4dbf0fb8b37b175408
@@ -390,13 +398,17 @@ game/magic/game/learn-spell.go	Game.doLearnSpell	1	composition 1	5cf9b9375ba6239
 game/magic/game/learn-spell.go	Game.wizlabAnimation	11	guarded 11	22272bca16991015a0f7e2a8
 game/magic/game/mercenaries.go	MakeHireMercenariesScreenUI	20	HD art 5 / composition 1 / guarded 10 / layout 3 / native 1	03375e0d246dfad2377f7848
 game/magic/game/merchant.go	MakeMerchantScreenUI	9	guarded 9	39c2d1f32e35d4fc7570ac80
+game/magic/game/offers.go	Game.maybeHireHero	1	composition 1	fc8ce4708eb20cce48b81929
+game/magic/game/offers.go	summonedHero	2	composition 2	aaf3842a2c82e306170d0d5f
+game/magic/game/rival_orders.go	Game.orderRivalSpell	1	composition 1	fe7bab98b28ee7d78e30d0d5
 game/magic/game/road.go	Game.ShowRoadBuilder	17	composition 1 / layer 13 / metrics/vector 3	31227e7dbf4de70853ea6f5e
 game/magic/game/road.go	RoadMap.DrawLayer2	1	native 1	3d7164adb7661e0a162b4fcd
 game/magic/game/road.go	RoadMap.DrawTileLayer2	7	composition 2 / native 1 / vector 4	750f778b0542d5ede1200fcb
 game/magic/game/surveyor.go	Game.doSurveyor	43	composition 2 / layer 14 / metrics/vector 27	bd31fc42555104a58f3a9b7d
+game/magic/game/treasure.go	Game.findTreasureItem	1	composition 1	24f96751da01db8756554621
 game/magic/game/undead.go	MakeUndeadUI	17	canvas 2 / metrics/vector 1 / upstream 14	7840d2a5c5934af670e9cfd8
 game/magic/game/vault.go	Game.showItemPopup	1	native 1	1077a627f3bfa6f83101c368
-game/magic/game/vault.go	Game.showVaultScreen	35	HD art 2 / composition 8 / guarded 23 / layout 2	e599543ab260aedf0e7af159
+game/magic/game/vault.go	Game.vaultWithItem	35	HD art 2 / composition 8 / guarded 23 / layout 2	e599543ab260aedf0e7af159
 game/magic/gamemenu/hd.go	menuPainter.background	2	HD art 1 / native 1	5162c090f4c439952953f335
 game/magic/gamemenu/hd.go	menuPainter.box	2	vector 2	cfc4bca603c8f22f8b86da6a
 game/magic/gamemenu/hd.go	menuPainter.label	1	metrics/vector 1	fe6b786e4bb2b1c9f7875b53
@@ -407,15 +419,15 @@ game/magic/intro/frames.go	readHD	1	native 1	3ebeefa0d291d9099cfe70e2
 game/magic/intro/frames.go	stream	1	timing 1	5a2f5b8786fcfd666f83b488
 game/magic/intro/intro.go	Intro.Draw	1	native 1	235571c93e273bf98eef29ee
 game/magic/intro/intro.go	Intro.Update	2	canvas 1 / native 1	b0adc6d9fdf6e045aa9d64ba
-game/magic/magicview/hd.go	MagicScreen.drawHD	26	HD art 26	13b068ab031ff06b356ce3f4
+game/magic/magicview/hd.go	MagicScreen.drawHD	27	HD art 27	f11563564790cc29977d7c51
 game/magic/magicview/hd.go	changePage	2	HD art 2	ff4f10da87fa90e97508a124
-game/magic/magicview/hd.go	drawAlchemy	15	HD art 15	bffb5b4d9c20744ea32e000c
+game/magic/magicview/hd.go	drawAlchemy	17	HD art 17	10c07da7b94e70d6f77a5e5e
 game/magic/magicview/hd.go	drawPact	4	HD art 4	5aa455786483bf23409b6c9b
 game/magic/magicview/hd.go	drawRival	6	HD art 6	c58e47290ec657b98b48d06b
 game/magic/magicview/hd.go	showEnchantment	7	HD art 7	b67f5148c3288782ed7c29e1
 game/magic/magicview/view.go	MagicScreen.Draw	1	composition 1	5b058a026253d7dc6e3fb4b5
 game/magic/magicview/view.go	MagicScreen.MakeUI	59	HD art 1 / composition 4 / guarded 43 / layout 11	ee33dec16578750ae3956377
-game/magic/magicview/view.go	MakeTransmuteElements	25	composition 1 / guarded 17 / layout 7	d87d5c117c8d5cb0c8e14ff3
+game/magic/magicview/view.go	MakeTransmuteElements	23	composition 1 / guarded 15 / layout 7	82ee2a43e3fa462724035f53
 game/magic/main.go	MagicGame.Draw	8	canvas 1 / composition 5 / guarded 2	9d09b8ccebdcbe2ff7d3a0a6
 game/magic/main.go	loadData	5	composition 1 / guarded 4	902d629902c30fc8e3be776c
 game/magic/main.go	runGame	2	composition 1 / guarded 1	886dc0910b7d6e001d382c03
@@ -425,10 +437,10 @@ game/magic/mainview/hd.go	DrawClosing	3	HD art 2 / composition 1	4a4d6fb5bb2bfc3
 game/magic/mainview/hd.go	DrawDataPrompt	6	HD art 5 / composition 1	5f340e1db5c4be170e14bfe4
 game/magic/mainview/hd.go	MainScreen.drawHDTitle	6	HD art 5 / native 1	7ba1294891fa60ae7d6d3fe7
 game/magic/mainview/hd.go	creditText	1	HD art 1	8a68ae9b5f33d06cd3905d65
-game/magic/mainview/hd.go	drawHDPanel	5	HD art 2 / composition 2 / native 1	6ddd8dba2347fd8b62d43396
-game/magic/mainview/hd.go	drawMenuHint	5	HD art 5	3ac5fc8d71cb5c2c30ddfdde
+game/magic/mainview/hd.go	drawHDPanel	6	HD art 2 / composition 3 / native 1	7c4e94b58bcbfc5feedb3f65
+game/magic/mainview/hd.go	drawMenuHint	5	HD art 5	0363875b8a07b92d24d19bf8
 game/magic/mainview/view.go	MainScreen.Draw	1	composition 1	09ba00e4096ffa523e7fbff3
-game/magic/mainview/view.go	MainScreen.MakeUI	14	HD art 1 / composition 3 / guarded 10	ca0e980ead1115e4503d5c0b
+game/magic/mainview/view.go	MainScreen.MakeUI	14	HD art 1 / composition 3 / guarded 10	9f6570b7341e628fc59dd32d
 game/magic/mainview/view.go	MainScreen.RunGameScreen	1	composition 1	3983b2595338138bfdf8d060
 game/magic/mainview/view.go	MakeMainScreen	1	composition 1	d339e7e64e451e3483578078
 game/magic/maplib/hd_nodes.go	ExtraMagicNode.drawInfluence	1	native 1	cea4b18b50a971a940547329
@@ -471,12 +483,14 @@ game/magic/mastery/hd.go	shader	1	shader 1	6a23b5acb44a81241be42411
 game/magic/mastery/mastery.go	EndScreen	12	composition 1 / guarded 7 / timing 4	9697516a52907a9ccb6de565
 game/magic/mastery/mastery.go	LabVortexScreen	23	composition 1 / guarded 8 / timing 14	0f07f799999053c897c72fb1
 game/magic/mastery/mastery.go	ShowSpellOfMasteryScreen	7	composition 1 / guarded 2 / timing 4	2b760b46e2ab78d0be8290cd
-game/magic/mirror/hd.go	drawMirror	26	HD art 25 / composition 1	95347af1aab14c520d2a9fac
+game/magic/mirror/hd.go	drawMirror	28	HD art 27 / composition 1	5e030bc156f689b753b9cd2f
 game/magic/mirror/hd.go	hdMirror	1	composition 1	e03fcfe6fcecd9a77d69430c
 game/magic/mirror/mirror.go	MakeMirrorUI	13	guarded 13	a7509a5cd74c880074c4c386
 game/magic/mouse/mouse.go	GlobalMouse.Draw	1	composition 1	729a8aeb50320ea029d39221
 game/magic/mouse/mouse.go	GlobalMouse.SetImage	1	upstream 1	1e1c286c08a2eec705e175ca
 game/magic/scale/scale.go	DrawScaled	1	bridge 1	b3d7ba64c6744032c3c335b4
+game/magic/score/view.go	Pages.Draw	21	HD art 20 / composition 1	93acbc43bfb7834296f42380
+game/magic/score/view.go	Report.draw	21	HD art 21	01698c38c9241630a4ee022f
 game/magic/settings/hd.go	drawBindingPrompt	6	HD art 6	c0418a4de8395bc107a27ae8
 game/magic/settings/hd.go	drawVolume	5	HD art 5	32639709fc2143cfe4bdd59c
 game/magic/settings/hd.go	hotkey	4	HD art 4	e92d59a137b8aae319d6762f
@@ -487,7 +501,7 @@ game/magic/settings/keys.go	waitForKeyPress	5	composition 1 / guarded 4	cc452e00
 game/magic/settings/settings.go	MakeSettingsUI	15	HD art 2 / composition 1 / guarded 9 / layout 3	6b50dd13eb53142d04bb1ada
 game/magic/settings/settings.go	addCheckbox	4	guarded 4	1becbc42618f35c6078e671d
 game/magic/setup/hd.go	NewWizardScreen.hdNaming	5	HD art 5	943c1eac38ec28a7e07f1a58
-game/magic/setup/hd.go	NewWizardScreen.hdPicker	8	HD art 7 / composition 1	4f5ace611fc735bf39d12336
+game/magic/setup/hd.go	NewWizardScreen.hdPicker	9	HD art 8 / composition 1	b9fcc2b3452024c63dbbcad6
 game/magic/setup/hd.go	NewWizardScreen.hdWizard	1	composition 1	9994e21ff4f62a9294a434e3
 game/magic/setup/hd.go	drawPortrait	1	native 1	f5d2cc46c31636daf3d2c2e8
 game/magic/setup/hd.go	frame	4	HD art 4	e6607c956ba95b5e83226dfe
@@ -578,8 +592,8 @@ game/magic/skin/weather.go	Atmosphere	1	native 1	9814065607ffbff6b13e3704
 game/magic/skin/weather.go	init	1	shader 1	0fecca9cb9b0f376eec35fdb
 game/magic/skin/wonders.go	init	4	HD art 1 / composition 1 / native 2	9b7ad273e725c9c4580f7461
 game/magic/spellbook/hd.go	castIndex	8	HD art 8	a5543921e98f28df3ab4e696
-game/magic/spellbook/hd.go	drawCastFooter	2	HD art 2	83cba498d0c2508dbdbe3867
-game/magic/spellbook/hd.go	drawCastPage	10	HD art 10	8a7111fc50487bd17dd09cba
+game/magic/spellbook/hd.go	drawCastFooter	3	HD art 3	a8d1fb3bbad3c1fa86f7ba62
+game/magic/spellbook/hd.go	drawCastPage	10	HD art 10	f2217aa01e266e7f7e435930
 game/magic/spellbook/hd.go	drawEmptyCastBook	6	HD art 6	a3623a479bfa1777d406f336
 game/magic/spellbook/hd.go	drawSchoolButton	6	HD art 6	66cc1c146baf1ae0144a6a1a
 game/magic/spellbook/hd.go	drawStudy	23	HD art 23	6f98042b421caf20306f8904
@@ -587,12 +601,12 @@ game/magic/spellbook/hd.go	knownSchools	8	HD art 8	dac5dc79a9591c784d9d9e9a
 game/magic/spellbook/hd.go	pageLight	1	HD art 1	227995724596293f86c443b0
 game/magic/spellbook/hd.go	parchment	2	HD art 1 / native 1	8688c26b7702cade39e1bea0
 game/magic/spellbook/hd.go	researchNote	9	HD art 9	9abe806626be6da07b6e0160
-game/magic/spellbook/hd_power.go	powerPicker	13	HD art 13	37a46329468f7c2916cd4e03
-game/magic/spellbook/spell.go	MakeSpellBookCastUI	56	HD art 5 / canvas 1 / composition 5 / guarded 21 / layout 6 / metrics/vector 8 / upstream 9 / vector 1	2ccfeffb58773d5429c37b6e
+game/magic/spellbook/hd_power.go	powerPicker	15	HD art 15	3c6ebd7f350e75b98667e3f1
+game/magic/spellbook/spell.go	MakeSpellBookCastUI	56	HD art 5 / canvas 1 / composition 5 / guarded 21 / layout 6 / metrics/vector 8 / upstream 9 / vector 1	3217f55100b57c830534b9c9
 game/magic/spellbook/spell.go	ShowSpellBook	45	HD art 3 / canvas 1 / composition 4 / guarded 17 / layout 4 / metrics/vector 14 / timing 1 / upstream 1	a18e663f6a4deb4c95866cba
 game/magic/spellbook/spell.go	makeAdditionalPowerElements	13	metrics/vector 2 / upstream 11	0f131f6a8514899bb5fa4b01
 game/magic/summon/hd.go	Summon.ShowHero	1	HD art 1	13a1bdf87a1a3b2f557c0363
-game/magic/summon/hd.go	Summon.drawHD	14	HD art 12 / native 1 / vector 1	6711e06f7cbc92d1640a5133
+game/magic/summon/hd.go	Summon.drawHD	16	HD art 14 / native 1 / vector 1	e8969649b12e01614648a879
 game/magic/summon/hd.go	arrival	1	HD art 1	20bb2a46c35e3b6c30ab7fd8
 game/magic/summon/summon.go	MakeSummonArtifact	1	guarded 1	2eef288b00f357fcdf556471
 game/magic/summon/summon.go	MakeSummonHero	1	guarded 1	135a61298747e74eb08f1d3e
