@@ -1,0 +1,127 @@
+package game
+
+import (
+	"image"
+	"slices"
+
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/fraction"
+)
+
+var _ ai.CampaignWorld = (*GameModel)(nil)
+
+// Check the whole order before splitting. Other decisions in this month
+// may have consumed a unit, joined a tower garrison or detached a crew.
+func (g *Game) fieldParty(p *player.Player, s *player.UnitStack, members []units.StackUnit) *player.UnitStack {
+	if s == nil || s.IsEmpty() || len(members) == 0 || len(members) > s.Size() {
+		return nil
+	}
+	for i, u := range members {
+		if u == nil || slices.Contains(members[:i], u) || p.FindStackByUnit(u) != s || u.GetMovesLeft(true).IsZero() || (u.GetBusy() != units.BusyStatusNone && u.GetBusy() != units.BusyStatusPatrol) || len(u.GetBuildRoadPath()) > 0 {
+			return nil
+		}
+	}
+	if len(members) < s.Size() && g.OnWaterTile(s) {
+		var rest []units.StackUnit
+		for _, u := range s.Units() {
+			if !slices.Contains(members, u) {
+				rest = append(rest, u)
+			}
+		}
+		if len(player.MakeUnitStackFromUnits(rest).Stranded()) != 0 || len(player.MakeUnitStackFromUnits(members).Stranded()) != 0 {
+			return nil
+		}
+	}
+	party := p.SplitStack(s, members)
+	for _, u := range members {
+		u.SetBusy(units.BusyStatusNone)
+	}
+	party.EnableMovers()
+	party.CurrentPath = nil
+	return party
+}
+
+func (g *Game) applyFieldOrder(p *player.Player, o *ai.FieldOrder) {
+	if len(o.Members) == 0 {
+		return
+	}
+	s := p.FindStackByUnit(o.Members[0])
+	x, y, z := o.From.X, o.From.Y, o.From.Plane
+	if s == nil || s.X() != x || s.Y() != y || s.Plane() != z {
+		return
+	}
+	m := g.GetMap(z)
+	switch o.Action {
+	case ai.March:
+		if len(o.Route) == 0 || m.WrapDistance(image.Pt(x, y), o.Route[0]) != 1 {
+			return
+		}
+	case ai.FoundTown:
+		if len(o.Members) != 1 || !o.Members[0].HasAbility(data.AbilityCreateOutpost) || !g.Model.IsSettlableLocation(x, y, z) {
+			return
+		}
+	case ai.ClaimNode:
+		if len(o.Members) != 1 || !o.Members[0].HasAbility(data.AbilityMeld) {
+			return
+		}
+	case ai.Cleanse:
+		if !m.HasCorruption(x, y) {
+			return
+		}
+		for _, u := range o.Members {
+			if !u.HasAbility(data.AbilityPurify) {
+				return
+			}
+		}
+	case ai.LayRoad:
+		for _, u := range o.Members {
+			if !u.HasAbility(data.AbilityConstruction) {
+				return
+			}
+		}
+	case ai.EnterTower:
+		if !m.HasOpenTower(x, y) {
+			return
+		}
+	default:
+		return
+	}
+	party := g.fieldParty(p, s, o.Members)
+	if party == nil {
+		return
+	}
+	switch o.Action {
+	case ai.March:
+		party.CurrentPath = o.Route
+	case ai.FoundTown:
+		g.settleStack(p, party)
+	case ai.ClaimNode:
+		g.tryMeldNode(party, p)
+	case ai.Cleanse:
+		for _, u := range o.Members {
+			u.SetBusy(units.BusyStatusPurify)
+			u.SetMovesLeft(true, fraction.Zero())
+		}
+		party.EnableMovers()
+	case ai.LayRoad:
+		path := g.FindRoadPath(x, y, o.Target.X, o.Target.Y, p, party, p.GetFog(z))
+		// A road to a foreign town ends at the connection, never by
+		// entering or attacking the town. Existing roads need no work.
+		for len(path) > 0 {
+			end := path[len(path)-1]
+			if !m.ContainsRoad(end.X, end.Y) && !g.Model.ContainsCity(end.X, end.Y, z) {
+				break
+			}
+			path = path[:len(path)-1]
+		}
+		if len(path) > 0 {
+			party.SetBuildRoadPath(path)
+			g.MaybeBuildRoads(party, p)
+		}
+	case ai.EnterTower:
+		_ = g.PlaneShift(party, p)
+	}
+}

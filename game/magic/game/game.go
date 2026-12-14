@@ -3925,19 +3925,27 @@ func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player
 
         // log.Printf("AI %v Decisions: %v", player.Wizard.Name, decisions)
 
+        if _, classic := player.AIBehavior.(*ai.Enemy2AI); classic && !game.Model.GetAggressiveAI() {
+            for _, stack := range player.Stacks {
+                // Renew military orders. A road section already underway
+                // still belongs to its engineer between turns.
+                if !slices.ContainsFunc(stack.Units(), func(u units.StackUnit) bool { return len(u.GetBuildRoadPath()) > 0 }) {
+                    stack.CurrentPath = nil
+                }
+            }
+        }
         for _, decision := range decisions {
             switch decision.(type) {
+                case *ai.FieldOrder:
+                    game.applyFieldOrder(player, decision.(*ai.FieldOrder))
                 case *playerlib.AIMoveStackDecision:
-                    moveDecision := decision.(*playerlib.AIMoveStackDecision)
-                    useStack := moveDecision.Stack
-
-                    if len(moveDecision.Units) > 0 && len(moveDecision.Units) != len(moveDecision.Stack.Units()) {
-                        useStack = player.SplitStack(moveDecision.Stack, moveDecision.Units)
+                    move := decision.(*playerlib.AIMoveStackDecision)
+                    if move.Stack == nil || move.Stack.IsEmpty() || len(move.Path) == 0 { continue }
+                    party := move.Units
+                    if len(party) == 0 { party = move.Stack.Units() }
+                    if group := game.fieldParty(player, move.Stack, party); group != nil {
+                        group.CurrentPath = move.Path
                     }
-
-                    useStack.CurrentPath = moveDecision.Path
-
-                // mainly for the raider ai
                 case *playerlib.AICreateUnitDecision:
                     create := decision.(*playerlib.AICreateUnitDecision)
                     log.Printf("ai %v creating %+v", player.Wizard.Name, create)

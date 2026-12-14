@@ -31,6 +31,7 @@ import (
     buildinglib "github.com/kazzmir/master-of-magic/game/magic/building"
     herolib "github.com/kazzmir/master-of-magic/game/magic/hero"
     "github.com/kazzmir/master-of-magic/game/magic/artifact"
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
     "github.com/kazzmir/master-of-magic/game/magic/pathfinding"
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/maplib"
@@ -3116,7 +3117,14 @@ func (ai *Enemy2AI) Update(self *playerlib.Player, aiServices playerlib.AIServic
     // clear the per-turn settler-production reservations so DefendCities can see
     // which cities BuildCities has earmarked for a settler this turn
     ai.reservedSettlerCities = make(map[*citylib.City]bool)
+    var plan *fieldPlan
+    if world, ok := aiServices.(CampaignWorld); ok && !aiServices.GetAggressiveAI() {
+        plan = newFieldPlan(ai, self, world, dice.IntN)
+        plan.specialists()
+    }
+
     for _, goal := range goals {
+        if plan != nil && (goal.Goal == GoalBuildCities || goal.Goal == GoalConnectCities || goal.Goal == GoalMeldNodes) { continue }
         goalDecisions, info := ai.GoalDecisions(self, aiServices, goal, seenGoals, &aiData)
         decisions = append(decisions, goalDecisions...)
         ai.LastGoalDebug = append(ai.LastGoalDebug, info)
@@ -3137,6 +3145,9 @@ func (ai *Enemy2AI) Update(self *playerlib.Player, aiServices playerlib.AIServic
         }
     }
 
+    if plan != nil {
+        return plan.followUp(decisions)
+    }
     return decisions
 }
 
@@ -3169,22 +3180,17 @@ func (ai *Enemy2AI) MovedStack(stack *playerlib.UnitStack, path pathfinding.Path
 func (ai *Enemy2AI) PostUpdate(self *playerlib.Player, aiServices playerlib.AIServices) {
 
     // merge stacks that are on top of each other
-    type Location struct {
-        X, Y int
-        Plane data.Plane
-    }
-
-    var stackLocations []Location
-
-    for _, stack := range self.Stacks {
-        stackLocations = append(stackLocations, Location{X: stack.X(), Y: stack.Y(), Plane: stack.Plane()})
-    }
-
-    for _, location := range stackLocations {
-        stacks := self.FindAllStacks(location.X, location.Y, location.Plane)
-        for len(stacks) > 1 {
-            self.MergeStacks(stacks[0], stacks[1])
-            stacks = self.FindAllStacks(location.X, location.Y, location.Plane)
+    // A crew can still be on its way along an existing road to
+    // the next work site. Merging it into another party loses the
+    // intermediate steps or gives the entire party the road order.
+    local := make(map[data.PlanePoint]*playerlib.UnitStack)
+    for _, stack := range slices.Clone(self.Stacks) {
+        if stack.IsEmpty() || stackBusyBuildingRoad(stack) { continue }
+        pt := data.PlanePoint{X: stack.X(), Y: stack.Y(), Plane: stack.Plane()}
+        if other := local[pt]; other != nil && other.Size()+stack.Size() <= data.MaxUnitsInStack {
+            self.MergeStacks(other, stack)
+        } else {
+            local[pt] = stack
         }
     }
 

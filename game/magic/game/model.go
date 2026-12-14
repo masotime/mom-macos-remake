@@ -265,6 +265,10 @@ func (model *GameModel) FindStack(x int, y int, plane data.Plane) (*playerlib.Un
     return nil, nil
 }
 
+func (model *GameModel) WorldMagic() data.MagicSetting {
+    return model.Settings.Magic
+}
+
 func (model *GameModel) GetDifficulty() data.DifficultySetting {
     return model.Settings.Difficulty
 }
@@ -743,8 +747,16 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
 
     to := path[0]
     path = path[1:]
+    world := model.GetMap(stack.Plane())
+    to.X = world.WrapX(to.X)
+    if to.Y < 0 || to.Y >= world.Height() || world.WrapDistance(image.Pt(stack.X(), stack.Y()), to) != 1 {
+        // A saved itinerary or a disrupted road job may have lost a leg.
+        // Replan instead of stepping directly to a distant work site.
+        stack.SetBuildRoadPath(nil)
+        player.AIBehavior.InvalidMove(stack)
+        return nil
+    }
 
-    // log.Printf("  moving stack %v to %v, %v", stack, to.X, to.Y)
     getStack := func(x int, y int) (playerlib.PathStack, bool) {
         found := player.ArmyAt(x, y, stack.Plane())
         return found, found != nil
