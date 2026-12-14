@@ -134,7 +134,7 @@ type CombatDoSingleAuto struct {
 // FIXME: kind of ugly to need a specific event like this for one projectile type
 type CombatEventCreateLightningBolt struct {
     Target *ArmyUnit
-    Strength int
+    Damage int
 }
 
 type CombatUpdates struct {
@@ -2313,7 +2313,10 @@ func (combat *CombatScreen) ProcessEvents(yield coroutine.YieldFunc) CombatUpdat
                         combat.UI.AddElement(uilib.MakeErrorElement(combat.UI, combat.Cache, &combat.ImageCache, use.Message, func(){ yield() }))
                     case *CombatEventCreateLightningBolt:
                         bolt := event.(*CombatEventCreateLightningBolt)
-                        combat.Model.AddProjectile(combat.CreateLightningBoltProjectile(bolt.Target, bolt.Strength))
+                        visual := combat.CreateLightningBoltProjectile(bolt.Target, 8)
+                        // Round effects have already resolved, including kills.
+                        visual.Effect = func(target *ArmyUnit) { combat.AddDamageIndicator(target, bolt.Damage) }
+                        combat.Model.AddProjectile(visual)
                         sounds.Insert(LightningBoltSound)
                     case *CombatEventSummonUnit:
                         summon := event.(*CombatEventSummonUnit)

@@ -2745,7 +2745,7 @@ func TestRemoteTurnEnchantments(test *testing.T) {
                             unit := affected.units[0]
                             unit.Unit.AdjustHealth(1 - unit.GetHealth())
                         }
-                        if affected.units[0].GetResistance() != 0 || affected.units[1].GetResistance() < 10 {
+                        if affected.units[0].GetResistance() != -1 || affected.units[1].GetResistance() < 10 {
                             test.Fatal("Incorrect low/high resistance setup")
                         }
                     }
@@ -2776,8 +2776,8 @@ func TestRemoteTurnEnchantments(test *testing.T) {
                                 }
                                 if vulnerable != nil {
                                     damage := healthBefore - vulnerable.GetHealth()
-                                    if damage < 0 || damage > figuresBefore {
-                                        test.Errorf("Wrack damage = %d, want between 0 and %d", damage, figuresBefore)
+                                    if damage != min(healthBefore, figuresBefore * figuresBefore) {
+                                        test.Errorf("Wrack damage = %d, expected %d failed saves squared, capped at %d HP", damage, figuresBefore, healthBefore)
                                     }
                                 }
                             case data.CombatEnchantmentTerror:
@@ -2802,8 +2802,8 @@ func TestRemoteTurnEnchantments(test *testing.T) {
                             if scenario.enchantment == data.CombatEnchantmentManaLeak {
                                 expectedMana = max(0, expectedMana - 5 * round)
                             }
-                            if affected.ManaPool != expectedMana || affected.Player.GetMana() != expectedMana {
-                                test.Errorf("Round %d: affected mana pool/player = %d/%d, want %d", round, affected.ManaPool, affected.Player.GetMana(), expectedMana)
+                            if affected.ManaPool != scenario.mana || affected.Player.GetMana() != expectedMana {
+                                test.Errorf("Round %d: affected skill/mana = %d/%d, want %d/%d", round, affected.ManaPool, affected.Player.GetMana(), scenario.mana, expectedMana)
                             }
                             for index, id := range ids {
                                 unit := model.GetUnitById(id)

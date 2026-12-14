@@ -84,6 +84,7 @@ type StackUnit interface {
     GetVisibleCount() int
     VisibleFigures() int
     GetMovementSpeed(bool) fraction.Fraction
+    CombatMovementSpeed([]data.UnitEnchantment) fraction.Fraction
     GetProductionCost() int
     GetRangedAttackPower() int
     GetRangedMagicalRealm() data.MagicType

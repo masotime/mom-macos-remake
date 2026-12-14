@@ -621,8 +621,26 @@ func (unit *OverworldUnit) GetBaseMovementSpeed(overworld bool) int {
     return unit.Unit.GetMovementSpeed(overworld)
 }
 
+// Combat applies item moves and Wind Mastery before the Flight and
+// mutation minima. Process the combined list once, so Haste is last.
+func (unit *OverworldUnit) CombatMovementSpeed(enchantments []data.UnitEnchantment) fraction.Fraction {
+    base := unit.GetBaseMovementSpeed(false)
+    for _, item := range unit.Parent.GetArtifacts() {
+        if item != nil { base += item.MovementBonus() }
+    }
+    moves := fraction.FromInt(base)
+    if unit.IsTransport() {
+        own := unit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentWindMastery)
+        rival := unit.GlobalEnchantments.HasRivalEnchantment(data.EnchantmentWindMastery)
+        if own && !rival { moves = fraction.Make(3 * base, 2) }
+        if rival && !own { moves = fraction.Make(base, 2) }
+    }
+    return unit.MovementSpeedEnchantmentBonus(moves, enchantments)
+}
+
 // pass in overworld=true if calculating movement on the overworld map, false if in combat
 func (unit *OverworldUnit) GetMovementSpeed(overworld bool) fraction.Fraction {
+    if !overworld { return unit.CombatMovementSpeed(unit.Parent.GetEnchantments()) }
     base := fraction.FromInt(unit.GetBaseMovementSpeed(overworld))
 
     base = unit.MovementSpeedEnchantmentBonus(base, unit.Enchantments)

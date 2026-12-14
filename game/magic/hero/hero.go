@@ -866,6 +866,7 @@ func (hero *Hero) GetUpkeepGold() int {
 }
 
 func (hero *Hero) GetMovementSpeed(overworld bool) fraction.Fraction {
+    if !overworld { return hero.CombatMovementSpeed(hero.GetEnchantments()) }
     base := fraction.FromInt(hero.OverworldUnit.GetBaseMovementSpeed(overworld))
     speed := hero.OverworldUnit.MovementSpeedEnchantmentBonus(base, hero.GetEnchantments())
     for _, item := range hero.Equipment {

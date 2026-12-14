@@ -748,11 +748,16 @@ func (unit *ArmyUnit) CanNegateWeaponImmunity() bool {
 }
 
 func (unit *ArmyUnit) ProcessWeb() {
-    if unit.WebHealth > 0 {
-        damage := max(unit.GetMeleeAttackPower(), unit.GetRangedAttackPower())
-        damage += int(unit.GetAbilityValue(data.AbilityFireBreath))
-        unit.WebHealth -= damage
+    if !unit.IsWebbed() { return }
+    damage := unit.GetMeleeAttackPower()
+    if unit.GetRangedAttackDamageType() == units.DamageRangedPhysical {
+        damage = max(damage, unit.GetRangedAttackPower())
     }
+    for _, a := range []data.AbilityType{data.AbilityFireBreath, data.AbilityLightningBreath, data.AbilityDoomGaze} {
+        damage += int(unit.GetAbilityValue(a))
+    }
+    unit.WebHealth -= damage
+    if unit.WebHealth <= 0 { unit.RemoveCurse(data.UnitCurseWeb) }
 }
 
 func (unit *ArmyUnit) ReduceInvulnerability(damage int) int {
@@ -966,125 +971,6 @@ func (unit *ArmyUnit) UnderNodeInfluence() bool {
     return realm != data.MagicNone && realm == unit.Model.Influence
 }
 
-func (unit *ArmyUnit) GetAbilityValue(ability data.AbilityType) float32 {
-    if ability == data.AbilityFireBreath && unit.Unit.HasEnchantment(data.UnitEnchantmentChaosChannelsFireBreath) {
-        return 2
-    }
-    // metal fires adds 1 to thrown attacks
-    if ability == data.AbilityThrown {
-        value := unit.Unit.GetAbilityValue(ability)
-        if value > 0 {
-            modifier := float32(0)
-
-            if unit.UnderNodeInfluence() {
-                modifier += 2
-            }
-
-            for _, enchantment := range unit.Enchantments {
-                modifier += float32(unit.Unit.MeleeEnchantmentBonus(enchantment))
-            }
-
-            shattered := false
-
-            for _, curse := range unit.Curses {
-                switch curse {
-                    case data.UnitCurseMindStorm: modifier -= 5
-                    case data.UnitCurseShatter: shattered = true
-                }
-            }
-
-            if unit.Model.IsEnchantmentActive(data.CombatEnchantmentBlackPrayer, oppositeTeam(unit.Team)) {
-                modifier -= 1
-            }
-
-            // count metal fires, but only if flame blade is not active
-            if unit.Unit.GetRace() != data.RaceFantastic && unit.Model.IsEnchantmentActive(data.CombatEnchantmentMetalFires, unit.Team) && !unit.HasEnchantment(data.UnitEnchantmentFlameBlade) {
-                modifier += 1
-            }
-
-            if unit.Unit.GetRace() == data.RaceFantastic && unit.Model.IsEnchantmentActive(data.CombatEnchantmentDarkness, TeamEither) {
-                switch unit.GetRealm() {
-                    case data.DeathMagic: modifier += 1
-                    case data.LifeMagic: modifier -= 1
-                }
-            }
-
-            modifier += float32(unit.Model.GetLeadershipBonus(unit)) / 2
-
-            final := value + modifier
-
-            if shattered && final > 0 {
-                return 1
-            }
-
-            return max(0, final)
-        }
-    }
-
-    if ability == data.AbilityFireBreath || ability == data.AbilityLightningBreath {
-        value := unit.Unit.GetAbilityValue(ability)
-        if value > 0 {
-            modifier := float32(0)
-
-            shattered := false
-
-            if unit.UnderNodeInfluence() {
-                modifier += 2
-            }
-
-            for _, curse := range unit.Curses {
-                switch curse {
-                    case data.UnitCurseMindStorm: modifier -= 5
-                    case data.UnitCurseShatter: shattered = true
-                }
-            }
-
-            if unit.Unit.GetRace() == data.RaceFantastic && unit.Model.IsEnchantmentActive(data.CombatEnchantmentDarkness, TeamEither) {
-                switch unit.GetRealm() {
-                    case data.DeathMagic: modifier += 1
-                    case data.LifeMagic: modifier -= 1
-                }
-            }
-
-            modifier += float32(unit.Model.GetLeadershipBonus(unit)) / 2
-
-            final := value + modifier
-
-            if shattered && final > 0 {
-                return 1
-            }
-
-            return max(0, final)
-        }
-
-        return value
-    }
-
-    if ability == data.AbilityPoisonTouch /* || ability == data.AbilityLifeSteal */ || ability == data.AbilityStoningTouch ||
-       ability == data.AbilityDispelEvil || ability == data.AbilityDeathTouch /* || ability == data.AbilityDestruction */ {
-
-        // FIXME: how does the value get used for dispel evil, death touch, destruction?
-        // FIXME: life steal is already negative, so subtracting 1 would make it even more powerful
-
-        value := unit.Unit.GetAbilityValue(ability)
-        if value > 0 {
-            modifier := float32(0)
-
-            if unit.Model.IsEnchantmentActive(data.CombatEnchantmentBlackPrayer, oppositeTeam(unit.Team)) {
-                modifier -= 1
-            }
-
-            return max(0, value + modifier)
-        }
-
-        return value
-    }
-
-    // FIXME: add magic influence to doom gaze (and maybe other gazes)
-
-    return unit.Unit.GetAbilityValue(ability)
-}
-
 func (unit *ArmyUnit) GetCounterAttackToHit(defender *ArmyUnit) int {
     base := unit.GetToHitMelee(defender)
     // if somehow the unit already has <10% tohit then just return that
@@ -1144,10 +1030,16 @@ type UnitResistance interface {
 
 // get the resistance of the unit, taking into account enchantments and curses that apply to the specific magic type
 func GetResistanceFor(unit UnitResistance, magic data.MagicType) int {
+    value := effectiveResistance(unit, magic)
+    if magic == data.DeathMagic && unit.HasAbility(data.AbilityDeathImmunity) { value += 50 }
+    return value
+}
+
+// Individual spells check Death Immunity before the effective resistance
+// roll where appropriate. Terror uses the raw save, including Charmed.
+func effectiveResistance(unit UnitResistance, magic data.MagicType) int {
     resistance := unit.GetResistance()
-    // ArmyUnit includes Charmed in its combat stat. Overland rolls receive
-    // the same protection without doubling it on the battlefield.
-    if _, fighting := unit.(*ArmyUnit); !fighting && unit.HasAbility(data.AbilityCharmed) {
+    if unit.HasAbility(data.AbilityCharmed) {
         resistance += 30
     }
     if magic != data.MagicNone {
@@ -1157,9 +1049,6 @@ func GetResistanceFor(unit UnitResistance, magic data.MagicType) int {
         if unit.HasEnchantment(data.UnitEnchantmentResistMagic) {
             resistance += 5
         }
-    }
-    if magic == data.DeathMagic && unit.HasAbility(data.AbilityDeathImmunity) {
-        resistance += 50
     }
     if magic == data.DeathMagic || magic == data.ChaosMagic {
         if unit.HasEnchantment(data.UnitEnchantmentBless) {
@@ -1177,65 +1066,6 @@ func GetResistanceFor(unit UnitResistance, magic data.MagicType) int {
         }
     }
     return resistance
-}
-
-func (unit *ArmyUnit) GetResistance() int {
-    modifier := 0
-
-    // magic node influencing fantastic creatures
-    if unit.UnderNodeInfluence() {
-        modifier += 2
-    }
-
-    // charmed heroes have +30 resistance during battle
-    if unit.HasAbility(data.AbilityCharmed) {
-        modifier += 30
-    }
-
-    for _, enchantment := range unit.Enchantments {
-        modifier += unit.Unit.ResistanceEnchantmentBonus(enchantment)
-    }
-
-    modifier += unit.GetHolyBonusModifier()
-
-    for _, curse := range unit.Curses {
-        switch curse {
-            case data.UnitCurseMindStorm: modifier -= 5
-            // FIXME: it could be the case that warp creature sets the base resistance to 0, but leaves the modifier alone
-            // should the various enchantments in effect still apply if the unit has warp creature resistance?
-            case data.UnitCurseWarpCreatureResistance: return 0
-        }
-    }
-
-    hasRighteousness := unit.HasEnchantment(data.UnitEnchantmentRighteousness)
-
-    if !hasRighteousness && unit.Model.IsEnchantmentActive(data.CombatEnchantmentBlackPrayer, oppositeTeam(unit.Team)) {
-        modifier -= 2
-    }
-
-    if unit.Model.IsEnchantmentActive(data.CombatEnchantmentHighPrayer, unit.Team) ||
-       unit.Model.IsEnchantmentActive(data.CombatEnchantmentPrayer, unit.Team) {
-        modifier += 3
-    }
-
-    if unit.Unit.GetRace() == data.RaceFantastic && unit.Model.IsEnchantmentActive(data.CombatEnchantmentDarkness, TeamEither) {
-        switch unit.GetRealm() {
-            case data.DeathMagic: modifier += 1
-            case data.LifeMagic:
-                if !hasRighteousness {
-                    modifier -= 1
-                }
-        }
-    }
-
-    if unit.Unit.GetRace() == data.RaceFantastic && unit.Model.IsEnchantmentActive(data.CombatEnchantmentTrueLight, TeamEither) {
-        switch unit.GetRealm() {
-            case data.LifeMagic: modifier += 1
-            case data.DeathMagic: modifier -= 1
-        }
-    }
-
-    return max(0, unit.Unit.GetResistance() + modifier)
 }
 
 // get defense against a specific magic type
@@ -1265,207 +1095,6 @@ func GetDefenseFor(unit UnitDamage, magic data.MagicType) int {
     }
 
     return base + modifier
-}
-
-func (unit *ArmyUnit) GetDefense() int {
-    if unit.HasEnchantment(data.UnitEnchantmentBerserk) {
-        return 0
-    }
-
-    modifier := 0
-
-    // magic node influencing fantastic creatures
-    if unit.UnderNodeInfluence() {
-        modifier += 2
-    }
-
-    // Battle setup applies permanent mutations a second time in 1.31.
-    if unit.Unit.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin) {
-        modifier += 3
-    }
-
-    for _, enchantment := range unit.Enchantments {
-        modifier += unit.Unit.DefenseEnchantmentBonus(enchantment)
-    }
-
-    modifier += unit.GetHolyBonusModifier()
-
-    warpCreatureDefense := false
-
-    for _, curse := range unit.Curses {
-        switch curse {
-            case data.UnitCurseMindStorm: modifier -= 5
-            case data.UnitCurseVertigo: modifier -= 1
-            case data.UnitCurseWarpCreatureDefense: warpCreatureDefense = true
-        }
-    }
-
-    if unit.Model.IsEnchantmentActive(data.CombatEnchantmentHighPrayer, unit.Team) {
-        modifier += 2
-    }
-
-    if unit.Model.IsEnchantmentActive(data.CombatEnchantmentBlackPrayer, oppositeTeam(unit.Team)) {
-        modifier -= 1
-    }
-
-    if unit.Unit.GetRace() == data.RaceFantastic && unit.Model.IsEnchantmentActive(data.CombatEnchantmentDarkness, TeamEither) {
-        switch unit.GetRealm() {
-            case data.DeathMagic: modifier += 1
-            case data.LifeMagic: modifier -= 1
-        }
-    }
-
-    if unit.Unit.GetRace() == data.RaceFantastic && unit.Model.IsEnchantmentActive(data.CombatEnchantmentTrueLight, TeamEither) {
-        switch unit.GetRealm() {
-            case data.LifeMagic: modifier += 1
-            case data.DeathMagic: modifier -= 1
-        }
-    }
-
-    final := unit.Unit.GetDefense() + modifier
-    if warpCreatureDefense {
-        final /= 2
-    }
-
-    return max(0, final)
-}
-
-func (unit *ArmyUnit) GetRangedAttackPower() int {
-    if unit.Unit.GetRangedAttackPower() == 0 {
-        return 0
-    }
-
-    modifier := 0
-
-    // magic node influencing fantastic creatures
-    if unit.UnderNodeInfluence() {
-        modifier += 2
-    }
-
-    for _, enchantment := range unit.Enchantments {
-        modifier += unit.Unit.RangedEnchantmentBonus(enchantment)
-    }
-
-    shattered := false
-
-    for _, curse := range unit.Curses {
-        switch curse {
-            case data.UnitCurseMindStorm: modifier -= 5
-            case data.UnitCurseWeakness:
-                if unit.Unit.GetRangedAttackDamageType() == units.DamageRangedPhysical {
-                    modifier -= 2
-                }
-            case data.UnitCurseShatter: shattered = true
-        }
-    }
-
-    if unit.Unit.GetRace() != data.RaceFantastic && unit.Model.IsEnchantmentActive(data.CombatEnchantmentMetalFires, unit.Team) && !unit.HasEnchantment(data.UnitEnchantmentFlameBlade) {
-        if unit.GetRangedAttackDamageType() == units.DamageRangedPhysical {
-            modifier += 1
-        }
-    }
-
-    modifier += unit.Model.GetLeadershipBonus(unit) / 2
-
-    final := unit.Unit.GetRangedAttackPower() + modifier
-
-    if shattered && final > 0 {
-        return 1
-    }
-
-    return max(0, final)
-}
-
-func (unit *ArmyUnit) GetHolyBonusModifier() int {
-    holyBonus := 0
-    army := unit.Model.GetArmy(unit)
-    for _, unit := range army.GetUnits() {
-        if unit.HasAbility(data.AbilityHolyBonus) {
-            value := int(unit.GetAbilityValue(data.AbilityHolyBonus))
-            holyBonus = max(holyBonus, value)
-        }
-    }
-
-    return holyBonus
-}
-
-func (unit *ArmyUnit) GetMeleeAttackPower() int {
-    modifier := 0
-
-    // magic node influencing fantastic creatures
-    if unit.UnderNodeInfluence() {
-        modifier += 2
-    }
-
-    for _, enchantment := range unit.Enchantments {
-        modifier += unit.Unit.MeleeEnchantmentBonus(enchantment)
-    }
-
-    modifier += unit.GetHolyBonusModifier()
-
-    shattered := false
-    warpCreatureMelee := false
-
-    for _, curse := range unit.Curses {
-        switch curse {
-            case data.UnitCurseMindStorm: modifier -= 5
-            case data.UnitCurseWeakness: modifier -= 2
-            case data.UnitCurseShatter: shattered = true
-            case data.UnitCurseWarpCreatureMelee: warpCreatureMelee = true
-        }
-    }
-
-    if unit.Model.IsEnchantmentActive(data.CombatEnchantmentHighPrayer, unit.Team) {
-        if unit.Unit.GetMeleeAttackPower() > 0 {
-            modifier += 2
-        }
-    }
-
-    if (unit.Unit.GetRace() == data.RaceFantastic && unit.GetRealm() == data.DeathMagic) &&
-        unit.Model.IsEnchantmentActive(data.CombatEnchantmentDarkness, TeamEither) {
-        modifier += 1
-    }
-
-    if (unit.Unit.GetRace() == data.RaceFantastic && unit.GetRealm() == data.LifeMagic) &&
-        unit.Model.IsEnchantmentActive(data.CombatEnchantmentDarkness, TeamEither) {
-        modifier -= 1
-    }
-
-    if unit.Unit.GetRace() != data.RaceFantastic && unit.Model.IsEnchantmentActive(data.CombatEnchantmentMetalFires, unit.Team) && !unit.HasEnchantment(data.UnitEnchantmentFlameBlade) {
-        if unit.Unit.GetMeleeAttackPower() > 0 {
-            modifier += 1
-        }
-    }
-
-    if unit.Unit.GetRace() == data.RaceFantastic && unit.Model.IsEnchantmentActive(data.CombatEnchantmentTrueLight, TeamEither) {
-        switch unit.GetRealm() {
-            case data.LifeMagic: modifier += 1
-            case data.DeathMagic: modifier -= 1
-        }
-    }
-
-    if unit.Model.IsEnchantmentActive(data.CombatEnchantmentBlackPrayer, oppositeTeam(unit.Team)) {
-        modifier -= 1
-    }
-
-    berserkModifier := 1
-    if unit.HasEnchantment(data.UnitEnchantmentBerserk) {
-        berserkModifier = 2
-    }
-
-    modifier += unit.Model.GetLeadershipBonus(unit)
-
-    final := (unit.Unit.GetMeleeAttackPower() + modifier) * berserkModifier
-
-    if shattered && final > 0 {
-        return 1
-    }
-
-    if warpCreatureMelee {
-        final /= 2
-    }
-
-    return max(0, final)
 }
 
 func (unit *ArmyUnit) HasAbility(ability data.AbilityType) bool {
@@ -1619,20 +1248,12 @@ func (unit *ArmyUnit) CanCast() bool {
 }
 
 func (unit *ArmyUnit) GetMovementSpeed() fraction.Fraction {
-    modifier := fraction.Zero()
-    base := unit.Unit.GetMovementSpeed(false)
-
-    base = unit.Unit.MovementSpeedEnchantmentBonus(base, unit.Enchantments)
-
+    if unit.IsWebbed() || unit.IsAsleep() { return fraction.Zero() }
+    speed := unit.Unit.CombatMovementSpeed(unit.GetEnchantments())
     if unit.Model.IsEnchantmentActive(data.CombatEnchantmentEntangle, oppositeTeam(unit.Team)) {
-        unaffected := unit.IsFlying() || unit.HasAbility(data.AbilityNonCorporeal)
-
-        if !unaffected {
-            modifier = modifier.Subtract(fraction.FromInt(1))
-        }
+        speed = speed.Subtract(fraction.FromInt(1))
     }
-
-    return fraction.Zero().Max(base.Add(modifier))
+    return fraction.Zero().Max(speed)
 }
 
 func (unit *ArmyUnit) ResetTurnData(model *CombatModel) {
@@ -2361,6 +1982,8 @@ type CombatLogEvent struct {
 }
 
 type CombatModel struct {
+    bonuses [2]armyBonuses
+    bonusesReady bool
     SelectedUnit *ArmyUnit
     DefendingArmy *Army
     AttackingArmy *Army
@@ -2457,7 +2080,7 @@ func MakeCombatModel(allSpells spellbook.Spells, defendingArmy *Army, attackingA
     model.Initialize(allSpells, overworldX, overworldY)
 
     model.NextTurn()
-    model.SelectedUnit = model.ChooseNextUnit(TeamDefender)
+    model.NextUnit()
 
     return model
 }
@@ -2608,6 +2231,7 @@ func (model *CombatModel) Initialize(allSpells spellbook.Spells, overworldX int,
         unit.InitializeSpells(allSpells, model.AttackingArmy.Player, false)
         model.setTileUnit(unit.X, unit.Y, unit)
     }
+    model.refreshBonuses()
 
     /*
     if model.Remote != nil {
@@ -2674,168 +2298,20 @@ func computeMoves(x1 int, y1 int, x2 int, y2 int) fraction.Fraction {
  * the unit's LastTurn is less than the current turn
  */
 func (model *CombatModel) ChooseNextUnit(team Team) *ArmyUnit {
-
-    switch team {
-        case TeamAttacker:
-            for range model.AttackingArmy.units {
-                unit := model.AttackingArmy.units[model.TurnAttacker % len(model.AttackingArmy.units)]
-                model.TurnAttacker = (model.TurnAttacker + 1) % len(model.AttackingArmy.units)
-
-                if unit.IsAsleep() || unit.ConfusionAction == ConfusionActionDoNothing {
-                    unit.LastTurn = model.CurrentTurn
-                }
-
-                if unit.LastTurn < model.CurrentTurn {
-
-                    // spend a turn to remove the web
-                    if unit.IsWebbed() {
-                        unit.ProcessWeb()
-                        continue
-                    }
-
-                    unit.Paths = make(map[image.Point]pathfinding.Path)
-                    return unit
-                }
-            }
-            return nil
-        case TeamDefender:
-            for range model.DefendingArmy.units {
-                unit := model.DefendingArmy.units[model.TurnDefender % len(model.DefendingArmy.units)]
-                model.TurnDefender = (model.TurnDefender + 1) % len(model.DefendingArmy.units)
-
-                if unit.IsAsleep() || unit.ConfusionAction == ConfusionActionDoNothing {
-                    unit.LastTurn = model.CurrentTurn
-                }
-
-                if unit.LastTurn < model.CurrentTurn {
-                    if unit.IsWebbed() {
-                        unit.ProcessWeb()
-                        continue
-                    }
-
-                    unit.Paths = make(map[image.Point]pathfinding.Path)
-                    return unit
-                }
-            }
-            return nil
+    army, index := model.GetArmyForTeam(team), &model.TurnAttacker
+    if team == TeamDefender { index = &model.TurnDefender }
+    for range army.units {
+        u := army.units[*index % len(army.units)]
+        *index = (*index + 1) % len(army.units)
+        if u.LastTurn >= model.CurrentTurn { continue }
+        if u.IsAsleep() || u.IsWebbed() || u.MovesLeft.Equals(fraction.Zero()) || u.ConfusionAction == ConfusionActionDoNothing {
+            u.LastTurn = model.CurrentTurn
+            continue
+        }
+        u.Paths = make(map[image.Point]pathfinding.Path)
+        return u
     }
-
     return nil
-}
-
-func (model *CombatModel) NextTurn() {
-    model.CurrentTurn += 1
-
-    model.DefendingArmy.Casted = false
-    model.AttackingArmy.Casted = false
-
-    defenderLeakMana := false
-
-    for _, vortex := range model.MagicVortexes {
-        vortex.Moved = false
-    }
-
-    if model.IsEnchantmentActive(data.CombatEnchantmentManaLeak, TeamAttacker) {
-        model.DefendingArmy.ManaPool = max(0, model.DefendingArmy.ManaPool - 5)
-        model.DefendingArmy.Player.UseMana(5)
-        defenderLeakMana = true
-    }
-
-    defenderTerror := model.IsEnchantmentActive(data.CombatEnchantmentTerror, TeamAttacker)
-    defenderWrack := model.IsEnchantmentActive(data.CombatEnchantmentWrack, TeamAttacker)
-
-    /* reset movement */
-    for _, unit := range slices.Clone(model.DefendingArmy.units) {
-        unit.ResetTurnData(model)
-
-        if model.IsServer() {
-
-            if defenderLeakMana {
-                unit.CastingSkill = max(0, unit.CastingSkill - 5)
-                model.RemoteUnitCastSkill(unit, -5)
-            }
-
-            if defenderTerror {
-                if rand.N(10) + 1 > unit.GetResistance() + 1 {
-                    unit.MovesLeft = fraction.Zero()
-                    model.RemoteUnitMovesLeft(unit, fraction.Zero())
-                }
-            }
-
-            if unit.HasAbility(data.AbilityRegeneration) {
-                unit.Heal(1)
-                model.RemoteHeal(unit, 1)
-            }
-
-            if defenderWrack {
-                damage := 0
-                for range unit.Figures() {
-                    if rand.N(10) + 1 > unit.GetResistance() + 1 {
-                        damage += 1
-                    }
-                }
-                unit.TakeDamage(damage, DamageNormal)
-                model.RemoteDamage(unit, DamageNormal, damage)
-                if unit.GetHealth() <= 0 {
-                    model.KillUnit(unit)
-                }
-            }
-        }
-    }
-
-    attackerLeakMana := false
-
-    if model.IsEnchantmentActive(data.CombatEnchantmentManaLeak, TeamDefender) {
-        model.AttackingArmy.ManaPool = max(0, model.AttackingArmy.ManaPool - 5)
-        model.AttackingArmy.Player.UseMana(5)
-        attackerLeakMana = true
-    }
-
-    attackerTerror := model.IsEnchantmentActive(data.CombatEnchantmentTerror, TeamDefender)
-    attackerWrack := model.IsEnchantmentActive(data.CombatEnchantmentWrack, TeamDefender)
-
-    for _, unit := range slices.Clone(model.AttackingArmy.units) {
-        // increase collateral damage to the town for each unit that is within the town area
-        if model.InsideTown(unit.X, unit.Y) {
-            model.CollateralDamage += 1
-        }
-
-        unit.ResetTurnData(model)
-
-        if model.IsServer() {
-
-            if attackerLeakMana {
-                unit.CastingSkill = max(0, unit.CastingSkill - 5)
-                model.RemoteUnitCastSkill(unit, -5)
-            }
-
-            if attackerTerror {
-                if rand.N(10) + 1 > unit.GetResistance() + 1 {
-                    unit.MovesLeft = fraction.Zero()
-                    model.RemoteUnitMovesLeft(unit, fraction.Zero())
-                }
-            }
-
-            if unit.HasAbility(data.AbilityRegeneration) {
-                unit.Heal(1)
-                model.RemoteHeal(unit, 1)
-            }
-
-            if attackerWrack {
-                damage := 0
-                for range unit.Figures() {
-                    if rand.N(10) + 1 > unit.GetResistance() + 1 {
-                        damage += 1
-                    }
-                }
-                unit.TakeDamage(damage, DamageNormal)
-                model.RemoteDamage(unit, DamageNormal, damage)
-                if unit.GetHealth() <= 0 {
-                    model.KillUnit(unit)
-                }
-            }
-        }
-    }
 }
 
 func (model *CombatModel) IsTeamAlive(team Team) bool {
@@ -2845,42 +2321,6 @@ func (model *CombatModel) IsTeamAlive(team Team) bool {
     }
 
     return false
-}
-
-// one side finished its turn
-func (model *CombatModel) FinishTurn(team Team) {
-    if model.IsTeamAlive(team) && model.IsEnchantmentActive(data.CombatEnchantmentCallLightning, team) {
-        switch {
-            case team == TeamDefender && model.IsServer(): model.doCallLightning(model.AttackingArmy)
-            case team == TeamAttacker && model.IsServer(): model.doCallLightning(model.DefendingArmy)
-        }
-    }
-}
-
-func (model *CombatModel) doCallLightning(army *Army) {
-    /* not sure about this
-    units := slices.DeleteFunc(slices.Clone(army.Units), func (unit *ArmyUnit) bool {
-        // even though call lightning is a nature enchantment, the lightning bolts themselves are chaos in nature
-        return unit.IsMagicImmune(data.ChaosMagic)
-    })
-    */
-
-    if len(army.units) == 0 {
-        return
-    }
-
-    count := rand.N(3) + 3
-
-    for range count {
-        choice := rand.N(len(army.units))
-
-        model.Events <- &CombatEventCreateLightningBolt{
-            Target: army.units[choice],
-            Strength: 8,
-        }
-
-        model.RemoteCreateLightningBolt(army.units[choice])
-    }
 }
 
 func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, canTraverseWall bool, isFlying bool) (pathfinding.Path, bool) {
@@ -3278,35 +2718,25 @@ func (model *CombatModel) DoneTurn() {
 }
 
 func (model *CombatModel) NextUnit() {
-
-    var nextChoice *ArmyUnit
-    for range 2 {
-        // find a unit on the same team
-        nextChoice = model.ChooseNextUnit(model.Turn)
-        if nextChoice == nil {
-            model.FinishTurn(model.Turn)
-            // if there are no available units then the team must be out of moves, so try the next team
-            model.Turn = oppositeTeam(model.Turn)
-            nextChoice = model.ChooseNextUnit(model.Turn)
-
-            if nextChoice == nil {
-                // if the other team still has nothing available then the entire turn has finished
-                // so go to the next turn and try again
-                model.NextTurn()
-                model.SelectedUnit = nil
+    model.SelectedUnit = nil
+    for model.CurrentTurn <= MAX_TURNS && model.IsTeamAlive(TeamDefender) && model.IsTeamAlive(TeamAttacker) {
+        for range 2 {
+            if u := model.ChooseNextUnit(model.Turn); u != nil {
+                model.SelectedUnit = u
+                return
             }
+            model.Turn = oppositeTeam(model.Turn)
         }
-
-        // found something so break the loop
-        if nextChoice != nil {
-            break
+        // Both armies can be immobilized for more than one turn.
+        if model.CurrentTurn == MAX_TURNS {
+            model.CurrentTurn++
+            return
         }
+        model.Turn = TeamDefender
+        model.NextTurn()
     }
-
-    model.SelectedUnit = nextChoice
 }
 
-// return true if x,y is within the bounds of the enclosed wall of fire space
 func (model *CombatModel) InsideWallOfFire(x int, y int) bool {
     if x < 0 || y < 0 || y >= len(model.Tiles) || x >= len(model.Tiles[0]) {
         return false
@@ -3615,7 +3045,7 @@ func (model *CombatModel) doTouchAttack(attacker *ArmyUnit, defender *ArmyUnit, 
     if attacker.HasAbility(data.AbilityPoisonTouch) && !defender.HasAbility(data.AbilityPoisonImmunity) {
         damage := 0
         for range int(attacker.GetAbilityValue(data.AbilityPoisonTouch)) {
-            if rand.N(10) + 1 > defender.GetResistance() {
+            if rand.N(10) + 1 > GetResistanceFor(defender, data.MagicNone) {
                 damage += 1
             }
         }
@@ -6331,23 +5761,6 @@ func (model *CombatModel) GetHumanArmy() *Army {
     } else {
         return model.DefendingArmy
     }
-}
-
-// get leadership bonus for the given team, which is some positive integer if
-// there is an alive hero on the team with the leadership ability
-// dont apply bonus to fantastic creatures or units that already have leadership ability
-func (model *CombatModel) GetLeadershipBonus(unit *ArmyUnit) int {
-    if unit.GetRace() == data.RaceFantastic {
-        return 0
-    }
-
-    army := model.GetArmy(unit)
-    bonus := 0
-    for _, unit := range army.units {
-        bonus = max(bonus, int(unit.GetAbilityValue(data.AbilityLeadership)), int(unit.GetAbilityValue(data.AbilitySuperLeadership)))
-    }
-
-    return bonus
 }
 
 func (model *CombatModel) FinalState() CombatState {
