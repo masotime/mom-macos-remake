@@ -500,7 +500,7 @@ func (model *GameModel) DoRandomEvents() {
 
                         // remove all global enchantments
                         for _, player := range model.Players {
-                            player.GlobalEnchantments.Clear()
+                            player.ClearEnchantments()
                         }
 
                         return MakeDisjunctionEvent(model.TurnNumber), nil

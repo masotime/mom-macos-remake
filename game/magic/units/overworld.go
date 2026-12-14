@@ -63,6 +63,7 @@ func (busy *BusyStatus) UnmarshalJSON(data []byte) error {
 }
 
 type EnchantmentProvider interface {
+    ExtraHitPoints() int
     HasEnchantmentOnly(data.UnitEnchantment) bool
 }
 
@@ -135,7 +136,9 @@ type OverworldUnit struct {
 }
 
 func (unit *OverworldUnit) SetEnchantmentProvider(provider EnchantmentProvider) {
+    oldHits := unit.GetFullHitPoints()
     unit.ExtraEnchantments = provider
+    if unit.Parent != nil { RestoreFigureDamage(unit.Parent, oldHits) }
 }
 
 func (unit *OverworldUnit) AddEnchantment(enchantment data.UnitEnchantment) {
@@ -229,6 +232,9 @@ func (unit *OverworldUnit) GetAbilityValue(ability data.AbilityType) float32 {
 }
 
 func (unit *OverworldUnit) RemoveEnchantment(toRemove data.UnitEnchantment) {
+    if unit.ExtraEnchantments == nil && unit.Parent != nil && unit.GetDamage() > 0 {
+        defer RestoreFigureDamage(unit.Parent, unit.GetFullHitPoints())
+    }
     unit.Enchantments = slices.DeleteFunc(unit.Enchantments, func(enchantment data.UnitEnchantment) bool {
         return enchantment == toRemove
     })
@@ -899,19 +905,6 @@ func (unit *OverworldUnit) GetBaseResistance() int {
     return base
 }
 
-func (unit *OverworldUnit) GetFullHitPoints() int {
-    base := unit.GetBaseHitPoints()
-    for _, enchantment := range unit.Enchantments {
-        base += unit.HitPointsEnchantmentBonus(enchantment)
-    }
-
-    if unit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentCharmOfLife) {
-        base = int(math.Ceil(float64(base) * 1.25))
-    }
-
-    return base
-}
-
 func (unit *OverworldUnit) HitPointsEnchantmentBonus(enchantment data.UnitEnchantment) int {
     switch enchantment {
         case data.UnitEnchantmentBlackChannels: return 1
@@ -926,6 +919,7 @@ func (unit *OverworldUnit) GetHitPoints() int {
 
 func (unit *OverworldUnit) GetBaseHitPoints() int {
     base := unit.Unit.GetHitPoints()
+    if unit.Parent != nil && unit.Parent.IsHero() { return base }
 
     level := unit.GetExperienceLevel()
     switch level {

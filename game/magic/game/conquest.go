@@ -181,7 +181,7 @@ func (m *GameModel) eliminate(winner, loser *player.Player) {
 	}
 	loser.Defeated, loser.Banished = true, false
 	loser.InterruptCastingSpell()
-	loser.GlobalEnchantments.Clear()
+	loser.ClearEnchantments()
 	if !winner.IsNeutral() {
 		winner.Gold += loser.Gold / 2
 	}

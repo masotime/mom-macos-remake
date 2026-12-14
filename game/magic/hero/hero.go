@@ -5,7 +5,6 @@ import (
     "slices"
     "cmp"
     "math/rand/v2"
-    "math"
 
     "github.com/kazzmir/master-of-magic/game/magic/units"
     "github.com/kazzmir/master-of-magic/game/magic/data"
@@ -1264,17 +1263,7 @@ func (hero *Hero) GetResistance() int {
 }
 
 func (hero *Hero) GetFullHitPoints() int {
-    base := hero.GetBaseHitPoints()
-
-    for _, enchantment := range hero.GetEnchantments() {
-        base += hero.HitPointsEnchantmentBonus(enchantment)
-    }
-
-    if hero.OverworldUnit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentCharmOfLife) {
-        base = int(math.Ceil(float64(base) * 1.25))
-    }
-
-    return base + hero.GetAbilityHealth()
+    return hero.OverworldUnit.GetFullHitPoints()
 }
 
 func (hero *Hero) GetHitPoints() int {

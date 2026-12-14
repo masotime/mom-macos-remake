@@ -347,6 +347,7 @@ type RemoteHealEvent struct {
     Type RemoteType `json:"type"`
     Id uint64 `json:"id"`
     Heal int `json:"heal"`
+    Drain bool `json:"drain,omitempty"`
 }
 
 func (remote *RemoteHealEvent) GetType() RemoteType {

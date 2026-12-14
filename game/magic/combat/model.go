@@ -584,6 +584,7 @@ type ArmyUnit struct {
     Casted bool
 
     // track total damage applied to this unit
+    extraHits int
     NormalDamage int
     IrreversableDamage int
     UndeadDamage int
@@ -884,36 +885,11 @@ func (unit *ArmyUnit) GetBaseResistance() int {
     return unit.Unit.GetBaseResistance()
 }
 
-func (unit *ArmyUnit) GetFullHitPoints() int {
-    base := unit.GetBaseHitPoints()
-    for _, enchantment := range unit.Enchantments {
-        base += unit.Unit.HitPointsEnchantmentBonus(enchantment)
-    }
-    return base
-}
-
-func (unit *ArmyUnit) GetHealth() int {
-    return unit.GetMaxHealth() - unit.GetDamage()
-}
-
-func (unit *ArmyUnit) GetMaxHealth() int {
-    return unit.GetFullHitPoints() * unit.GetCount()
-}
-
-func (unit *ArmyUnit) GetHitPoints() int {
-    return (unit.GetMaxHealth() - unit.GetDamage()) / unit.GetCount()
-    /*
-    base := unit.Unit.GetHitPoints()
-
-    for _, enchantment := range unit.Enchantments {
-        base += unit.Unit.HitPointsEnchantmentBonus(enchantment)
-    }
-
-    return base
-    */
-
-    // return unit.Unit.GetHealth() / unit.Unit.GetCount()
-}
+func (unit *ArmyUnit) GetFullHitPoints() int { return unit.Unit.GetFullHitPoints() }
+func (unit *ArmyUnit) GetHealth() int { return unit.Unit.GetHealth() }
+func (unit *ArmyUnit) GetMaxHealth() int { return unit.Unit.GetMaxHealth() }
+func (unit *ArmyUnit) GetHitPoints() int { return unit.GetFullHitPoints() }
+func (unit *ArmyUnit) ExtraHitPoints() int { return unit.extraHits }
 
 func (unit *ArmyUnit) GetRangedAttackDamageType() units.Damage {
     return unit.Unit.GetRangedAttackDamageType()
@@ -1160,11 +1136,13 @@ func (unit *ArmyUnit) GetEnchantments() []data.UnitEnchantment {
 }
 
 func (unit *ArmyUnit) RemoveEnchantment(enchantment data.UnitEnchantment) {
+    oldHits := unit.GetFullHitPoints()
     unit.Enchantments = slices.DeleteFunc(unit.Enchantments, func(check data.UnitEnchantment) bool {
         return enchantment == check
     })
 
     unit.Unit.RemoveEnchantment(enchantment)
+    units.RestoreFigureDamage(unit.Unit, oldHits)
 }
 
 func (unit *ArmyUnit) AddEnchantment(enchantment data.UnitEnchantment) {
@@ -1173,7 +1151,9 @@ func (unit *ArmyUnit) AddEnchantment(enchantment data.UnitEnchantment) {
         return
     }
 
+    oldHits := unit.GetFullHitPoints()
     unit.Enchantments = append(unit.Enchantments, enchantment)
+    units.RestoreFigureDamage(unit.Unit, oldHits)
 }
 
 func (unit *ArmyUnit) CanCast() bool {
@@ -1307,11 +1287,6 @@ func (unit *ArmyUnit) TakeDamage(damage int, damageType DamageType) int {
     }
 
     return lost
-}
-
-func (unit *ArmyUnit) Heal(amount int){
-    maxHeal := unit.GetDamage() - unit.IrreversableDamage
-    unit.Unit.AdjustHealth(max(0, min(amount, maxHeal)))
 }
 
 // apply damage to each individual figure such that each figure gets to individually block damage.
@@ -1582,6 +1557,7 @@ func (army *Army) AddUnit(unit units.StackUnit) *ArmyUnit {
     }
     // Warning: it is imperative that unit.SetEnchantmentProvider(nil) is called when combat ends
     unit.SetEnchantmentProvider(armyUnit)
+    armyUnit.NormalDamage = unit.GetDamage()
     army.Cleanups = append(army.Cleanups, func(){
         unit.SetEnchantmentProvider(nil)
     })
@@ -2850,8 +2826,7 @@ func (model *CombatModel) doTouchAttack(attacker *ArmyUnit, defender *ArmyUnit, 
                 damageFuncs = append(damageFuncs, func() int {
                     defender.TakeDamage(damage, DamageUndead)
                     model.RemoteDamage(defender, DamageUndead, damage)
-                    attacker.Heal(damage)
-                    model.RemoteHeal(attacker, damage)
+                    model.drainHealing(attacker, damage)
                     model.AddLogEvent(fmt.Sprintf("%v steals %v life from %v. HP now %v", attacker.Unit.GetName(), damage, defender.Unit.GetName(), defender.GetHealth()))
 
                     model.Observer.LifeStealTouchAttack(attacker, defender, damage)
@@ -5797,7 +5772,7 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
             event := event.(*RemoteHealEvent)
             unit := model.GetUnitById(event.Id)
             if unit != nil {
-                unit.Heal(event.Heal)
+                unit.heal(event.Heal, event.Drain)
             }
         case RemoteSyncType:
             model.Synchronization -= 1
@@ -6287,11 +6262,16 @@ func (model *CombatModel) RemoteManaPool(army *Army, amount int) error {
 }
 
 func (model *CombatModel) RemoteHeal(unit *ArmyUnit, heal int) error {
+    return model.remoteHealing(unit, heal, false)
+}
+
+func (model *CombatModel) remoteHealing(unit *ArmyUnit, heal int, drain bool) error {
     if model.Remote != nil {
         event := RemoteHealEvent{
             Id: unit.Id,
             Type: RemoteHealType,
             Heal: heal,
+            Drain: drain,
         }
 
         err := model.Remote.SendEvent(&event)
@@ -6776,7 +6756,7 @@ func (model *CombatModel) CreateBanishProjectileEffect(reduceResistance int, dam
 
         for range unit.Figures() {
             if rand.N(10) + 1 > resistance {
-                damage += unit.Unit.GetHitPoints()
+                damage += unit.GetFullHitPoints()
             }
         }
 
@@ -6863,7 +6843,7 @@ func (model *CombatModel) CreateDispelEvilProjectileEffect(damageIndicator AddDa
         damage := 0
         for range unit.Figures() {
             if rand.N(10)+1 > defenderResistance {
-                damage += unit.Unit.GetHitPoints()
+                damage += unit.GetFullHitPoints()
             }
         }
 
@@ -6945,8 +6925,7 @@ func (model *CombatModel) CreateLifeDrainProjectileEffect(reduceResistance int, 
             damageIndicator.AddDamageIndicator(unit, damage)
             model.RemoteDamageIndicator(unit, damage)
             if unitCaster != nil {
-                unitCaster.Heal(damage)
-                model.RemoteHeal(unitCaster, damage)
+                model.drainHealing(unitCaster, damage)
             } else {
                 army := model.GetArmyForPlayer(player)
                 army.ManaPool += damage * 3
@@ -7265,7 +7244,7 @@ func (model *CombatModel) CreatePetrifyProjectileEffect(damageIndicator AddDamag
         damage := 0
         for range unit.Figures() {
             if rand.N(10)+1 > GetResistanceFor(unit, data.NatureMagic) - reduceResistance {
-                damage += unit.Unit.GetHitPoints()
+                damage += unit.GetFullHitPoints()
             }
         }
 
@@ -7296,7 +7275,7 @@ func (model *CombatModel) CreateHolyWordProjectileEffect(damageIndicator AddDama
         damage := 0
         for range unit.Figures() {
             if rand.N(10)+1 > resistance {
-                damage += unit.Unit.GetHitPoints()
+                damage += unit.GetFullHitPoints()
             }
         }
 
@@ -7324,7 +7303,7 @@ func (model *CombatModel) CreateDeathSpellProjectileEffect(damageIndicator AddDa
 
         for range unit.Figures() {
             if rand.N(10)+1 > resistance {
-                damage += unit.Unit.GetHitPoints()
+                damage += unit.GetFullHitPoints()
             }
         }
 
@@ -7345,7 +7324,7 @@ func (model *CombatModel) CreateWordOfDeathProjectileEffect(damageIndicator AddD
 
         for range unit.Figures() {
             if rand.N(10)+1 > resistance {
-                damage += unit.Unit.GetHitPoints()
+                damage += unit.GetFullHitPoints()
             }
         }
 

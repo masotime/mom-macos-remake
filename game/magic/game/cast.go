@@ -687,7 +687,7 @@ func (game *Game) castGlobalEnchantment(enchantment data.Enchantment, player *pl
         game.Events <- &GameEventCastGlobalEnchantment{Player: player, Enchantment: enchantment, After: func(){
             game.ApplyGlobalEnchantment(enchantment, player)
         }}
-        player.GlobalEnchantments.Insert(enchantment)
+        player.AddEnchantment(enchantment)
         game.RefreshUI()
     }
 }

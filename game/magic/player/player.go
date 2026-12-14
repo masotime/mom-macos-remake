@@ -668,11 +668,37 @@ func (player *Player) HasEnchantment(enchantment data.Enchantment) bool {
 }
 
 func (player *Player) AddEnchantment(enchantment data.Enchantment) {
+    if enchantment == data.EnchantmentCharmOfLife && !player.HasEnchantment(enchantment) {
+        defer player.preserveFigures()()
+    }
     player.GlobalEnchantments.Insert(enchantment)
 }
 
 func (player *Player) RemoveEnchantment(enchantment data.Enchantment) {
+    if player.HasEnchantment(enchantment) && (enchantment == data.EnchantmentCharmOfLife || enchantment == data.EnchantmentCrusade) {
+        defer player.preserveFigures()()
+    }
     player.GlobalEnchantments.Remove(enchantment)
+}
+
+func (player *Player) ClearEnchantments() {
+    player.RemoveEnchantment(data.EnchantmentCharmOfLife)
+    player.RemoveEnchantment(data.EnchantmentCrusade)
+    player.GlobalEnchantments.Clear()
+}
+
+func (player *Player) preserveFigures() func() {
+    type wound struct {
+        unit units.StackUnit
+        hits int
+    }
+    var injured []wound
+    for unit := range player.Units() {
+        if unit.GetDamage() > 0 { injured = append(injured, wound{unit, unit.GetFullHitPoints()}) }
+    }
+    return func() {
+        for _, w := range injured { units.RestoreFigureDamage(w.unit, w.hits) }
+    }
 }
 
 // how much gold is stored in this city relative to the player's overall wealth
