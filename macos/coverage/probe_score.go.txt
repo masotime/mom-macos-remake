@@ -36,6 +36,9 @@ func (q *audit) scores() {
 		pages.Entries = append(pages.Entries, e)
 	}
 	q.centered("SC04", pages.Draw)
+	unranked := score.Results(score.Report{Entry: score.Entry{Points: -211}}, true)
+	unranked.Report = nil
+	q.centered("SC06", unranked.Draw)
 	defer panelSession()()
 	files := &testSlots{slots: map[string]serialize.SaveMetadata{gamemenu.RecoveryFile: {Name: "Aldwyn the Wise · September 1423", Date: time.Date(2026, 12, 12, 8, 0, 0, 0, time.Local)}}}
 	title := mainview.MakeMainScreen(q.Cache, files, q.Music, q.Settings)

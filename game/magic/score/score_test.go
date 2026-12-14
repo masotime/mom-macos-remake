@@ -56,3 +56,30 @@ func TestHall(t *testing.T) {
 		t.Fatal(err, string(raw))
 	}
 }
+
+func TestUnrankedResults(t *testing.T) {
+	t.Chdir(t.TempDir())
+	// A late Mastery victory can earn fewer than zero points.
+	r := Report{Won: true, Mastery: true, Turn: 1355, Spells: 55, Citizens: 93, Banished: 2, Fame: 24}
+	r.Calculate(data.DifficultyAverage, true)
+	pages := Results(r, true)
+	if r.TimeBonus != -710 || r.Points != -211 || r.Percent() != -2 || pages.Notice != "Only positive scores enter the Hall of Fame." || len(pages.Entries) != 0 {
+		t.Fatal(r, pages)
+	}
+	if _, err := os.Stat(File); !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 10; i++ {
+		r.Points = i * 100
+		if page := Results(r, true); page.Notice != "" || page.Highlight != 0 {
+			t.Fatal(page)
+		}
+	}
+	r.Points = 100
+	if p := Results(r, true); p.Notice != "Beat 100 points to enter the top ten." || p.Highlight != -1 {
+		t.Fatal(p)
+	}
+	if h, pos, err := Record(filepath.Join("missing", File), r.Entry); err == nil || pos != -1 || len(h) != 0 {
+		t.Fatal("displayed an unsaved score", h, pos, err)
+	}
+}

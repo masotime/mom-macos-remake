@@ -43,6 +43,10 @@ func Results(report Report, save bool) *Pages {
 	if err != nil {
 		log.Printf("Hall of Fame: %v", err)
 		pages.Notice = "Could not save this score"
+	} else if report.Points <= 0 {
+		pages.Notice = "Only positive scores enter the Hall of Fame."
+	} else if pages.Highlight < 0 && len(pages.Entries) == 10 {
+		pages.Notice = fmt.Sprintf("Beat %d points to enter the top ten.", pages.Entries[9].Points)
 	}
 	return pages
 }
@@ -67,10 +71,14 @@ func (p *Pages) Draw(dst *ebiten.Image) {
 	}
 	skin.Center(dst, "Hall of Fame", image.Rect(50, 4, 270, 26), 17, skin.Gold, 1)
 	skin.Line(dst, 17, 27, 286, 1)
-	if len(p.Entries) == 0 && p.Notice == "" {
+	if len(p.Entries) == 0 {
 		skin.Icon(dst, skin.Badge(skin.Medal), 138, 55, 44, 1)
-		skin.Center(dst, "Your ten highest scores will appear here.", image.Rect(25, 104, 295, 125), 10, skin.Cream, 1)
-	} else if len(p.Entries) > 0 {
+		message := p.Notice
+		if message == "" {
+			message = "Your ten highest scores will appear here."
+		}
+		skin.Center(dst, message, image.Rect(25, 104, 295, 125), 10, skin.Cream, 1)
+	} else {
 		for _, c := range []struct {
 			label string
 			x, w  int
@@ -96,8 +104,8 @@ func (p *Pages) Draw(dst *ebiten.Image) {
 		}
 	}
 	skin.Line(dst, 17, 172, 286, 1)
-	label := "8,000 points earns a 100% rating"
-	if p.Notice != "" {
+	label := "8,000 points earn a 100% rating"
+	if p.Notice != "" && len(p.Entries) > 0 {
 		label = p.Notice
 	}
 	skin.Text(dst, label, image.Rect(18, 175, 206, 191), 8, skin.Quiet, 1)

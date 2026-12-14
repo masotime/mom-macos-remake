@@ -91,15 +91,15 @@ func Record(path string, e Entry) (Hall, int, error) {
 	if pos == 10 {
 		return h, -1, nil
 	}
-	h = slices.Insert(h, pos, e)
-	h = h[:min(len(h), 10)]
-	raw, err := json.MarshalIndent(h, "", "  ")
+	next := slices.Insert(slices.Clone(h), pos, e)
+	next = next[:min(len(next), 10)]
+	raw, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
-		return h, pos, err
+		return h, -1, err
 	}
 	f, err := os.CreateTemp(filepath.Dir(path), ".hall-of-fame-*")
 	if err != nil {
-		return h, pos, err
+		return h, -1, err
 	}
 	defer os.Remove(f.Name())
 	_, err = f.Write(raw)
@@ -110,5 +110,8 @@ func Record(path string, e Entry) (Hall, int, error) {
 	if err == nil {
 		err = os.Rename(f.Name(), path)
 	}
-	return h, pos, err
+	if err != nil {
+		return h, -1, err
+	}
+	return next, pos, nil
 }
