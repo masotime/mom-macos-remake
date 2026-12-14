@@ -191,22 +191,7 @@ func (g *Game) lostTransport(p *player.Player) []string {
 		if m == nil || m.Data == nil || !m.GetTile(s.X(), s.Y()).Tile.IsWater() {
 			continue
 		}
-		capacity := 0
-		for _, u := range s.Units() {
-			if u.HasAbility(data.AbilityWindWalking) {
-				capacity = s.Size()
-				break
-			}
-			capacity += int(u.GetAbilityValue(data.AbilityTransport))
-		}
-		for _, u := range slices.Clone(s.Units()) {
-			if !u.IsLandWalker() {
-				continue
-			}
-			if capacity > 0 {
-				capacity--
-				continue
-			}
+		for _, u := range s.Stranded() {
 			p.RemoveUnit(u)
 			notices = append(notices, u.GetName()+" was stranded at sea.")
 		}

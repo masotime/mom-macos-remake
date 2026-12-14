@@ -96,10 +96,12 @@ func doAI(model *CombatModel, spellSystem SpellSystem, aiActions AIUnitActionsIn
     }
 
     moved := false
-    if aiUnit.CanTeleport() {
-        moved = doAIMovementTeleport(model, aiActions, aiUnit, otherArmy)
-    } else {
-        moved = doAIMovementPathfinding(model, aiActions, aiUnit, otherArmy)
+    if !aiUnit.IsIslandBound() {
+        if aiUnit.CanTeleport() {
+            moved = doAIMovementTeleport(model, aiActions, aiUnit, otherArmy)
+        } else {
+            moved = doAIMovementPathfinding(model, aiActions, aiUnit, otherArmy)
+        }
     }
 
     if !moved {
@@ -322,7 +324,7 @@ func doAIMovementPathfinding(model *CombatModel, aiActions AIUnitActionsInterfac
                 }
             }
 
-            if lastIndex >= 1 && lastIndex <= len(path) {
+            if lastIndex > 1 && lastIndex <= len(path) {
                 model.RemoteMove(aiUnit, path[1:lastIndex])
                 aiActions.MoveUnit(aiUnit, path[1:lastIndex])
                 return true

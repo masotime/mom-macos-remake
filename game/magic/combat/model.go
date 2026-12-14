@@ -564,6 +564,7 @@ const (
 )
 
 type ArmyUnit struct {
+    OnFloatingIsland bool
     // unique id to identify the unit, for use in networked combat
     Id uint64
 
@@ -776,6 +777,12 @@ func (unit *ArmyUnit) CanSee(other *ArmyUnit) bool {
     }
 
     return true
+}
+
+// Walking troops can fight from a Floating Island. Check movement types
+// at the time of the order because a combat spell can confer Flight.
+func (unit *ArmyUnit) IsIslandBound() bool {
+    return unit.OnFloatingIsland && !unit.IsFlying() && !unit.IsSwimmer() && !unit.HasAbility(data.AbilityNonCorporeal)
 }
 
 func (unit *ArmyUnit) IsSwimmer() bool {
@@ -1513,6 +1520,9 @@ func (unit *ArmyUnit) CanTraverseWall() bool {
 }
 
 func (unit *ArmyUnit) CanFollowPath(path pathfinding.Path, infiniteMovement bool) bool {
+    if unit.IsIslandBound() {
+        return false
+    }
     movesLeft := unit.MovesLeft
 
     /*
@@ -3014,6 +3024,9 @@ func (model *CombatModel) ContainsMagicVortex(x int, y int) bool {
 }
 
 func (model *CombatModel) CanMoveTo(unit *ArmyUnit, x int, y int, infiniteMovement bool) bool {
+    if unit.IsIslandBound() {
+        return false
+    }
 
     if unit.CanTeleport() {
         return distance(float64(unit.X), float64(unit.Y), float64(x), float64(y)) <= 10
@@ -8609,6 +8622,9 @@ func (model *CombatModel) MoveUnit(mover *ArmyUnit, targetX int, targetY int) bo
     // already dead
     if mover.GetHealth() <= 0 {
         return true
+    }
+    if mover.IsIslandBound() {
+        return false
     }
 
     if !model.IsInsideMap(targetX, targetY) {

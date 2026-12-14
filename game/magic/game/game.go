@@ -4761,32 +4761,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     // skip the battle screen entirely and auto-resolve if the human has enabled 'Strategic Combat Only'
     useStrategicCombat := useHuman && !game.WatchMode && wantsStrategicCombat(attacker) && wantsStrategicCombat(defender)
 
-    createArmy := func (player *playerlib.Player, stack *playerlib.UnitStack) *combat.Army {
-        army := combat.Army{
-            Player: player,
-        }
-
-        for _, unit := range stack.Units() {
-            // flying units always get added to battle
-            if !unit.IsFlying() {
-                if landscape == combat.CombatLandscapeWater && unit.IsLandWalker() {
-                    continue
-                }
-
-                // dont add sailing units to non-water combat
-                if landscape != combat.CombatLandscapeWater && unit.IsSailing() {
-                    continue
-                }
-            }
-
-            army.AddUnit(unit)
-        }
-
-        return &army
-    }
-
-    attackingArmy := createArmy(attacker, attackerStack)
-    defendingArmy := createArmy(defender, defenderStack)
+    attackingArmy := battleArmy(attacker, attackerStack, landscape)
+    defendingArmy := battleArmy(defender, defenderStack, landscape)
 
     var state combat.CombatState
     var defeatedDefenders int
@@ -4816,8 +4792,15 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
     popCombatScreen := false
 
-    if useStrategicCombat {
+    if len(attackingArmy.GetUnits()) == 0 || len(defendingArmy.GetUnits()) == 0 {
+        state = combat.CombatStateDefenderWin
+        if len(attackingArmy.GetUnits()) > 0 {
+            state = combat.CombatStateAttackerWin
+        }
+        combatModel.FinishCombat(state)
+    } else if useStrategicCombat {
         state, defeatedAttackers, defeatedDefenders = combat.DoStrategicCombat(attackingArmy, defendingArmy)
+        combatModel.FinishCombat(state)
     } else if useHuman || game.WatchMode {
         if !scale.HD { defer mouse.Mouse.SetImage(game.MouseData.Normal) }
 
@@ -4864,6 +4847,11 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     }
 
     // returns the fame that should be added to the winner and loser. the loser fame is negative
+    if landscape == combat.CombatLandscapeWater {
+        resolveFleet(attackerStack, state.IsWinner(combat.TeamDefender))
+        resolveFleet(defenderStack, state.IsWinner(combat.TeamAttacker))
+    }
+
     previousAttackerFame, previousDefenderFame := attacker.Fame, defender.Fame
     attackerFame := fallenHeroFame(attackerStack)
     defenderFame := fallenHeroFame(defenderStack)
@@ -4977,7 +4965,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     relocateUnits(defender, recalledDefenders)
 
     // remove dead units
-    killUnits := func (player *playerlib.Player, stack *playerlib.UnitStack, landscape combat.CombatLandscape){
+    killUnits := func (player *playerlib.Player, stack *playerlib.UnitStack){
         // first remove sailing units
         for _, unit := range stack.Units() {
             if unit.IsSailing() && unit.GetHealth() <= 0 {
@@ -4985,18 +4973,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
             }
         }
 
-        transport := stack.HasSailingUnits(false)
-
         for _, unit := range stack.Units() {
-            dead := unit.GetHealth() <= 0
-
-            // if combat was on water and there are no sailing ships left then all units should die
-            // FIXME: handle the case that there were originally two ships and one died, thus not being able to transport some units
-            if landscape == combat.CombatLandscapeWater && unit.IsLandWalker() && !transport {
-                dead = true
-            }
-
-            if dead {
+            if unit.GetHealth() <= 0 {
                 player.RemoveUnit(unit)
 
                 if unit.IsHero() {
@@ -5018,8 +4996,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         }
     }
 
-    killUnits(attacker, attackerStack, landscape)
-    killUnits(defender, defenderStack, landscape)
+    killUnits(attacker, attackerStack)
+    killUnits(defender, defenderStack)
 
     var undeadUnits int
 

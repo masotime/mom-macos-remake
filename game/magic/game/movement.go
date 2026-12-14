@@ -106,7 +106,7 @@ func stepCost(party, other player.TravelMode, world *maplib.Map, x, y int) (frac
 		return fraction.FromInt(1), true
 	}
 	if party.Sailing {
-		if tile.Tile.IsLand() || party.Riders > party.Capacity {
+		if tile.Tile.IsLand() || party.Riders-party.Heroes > party.Capacity || (other.Capacity > 0 && !party.CanBoard(other)) {
 			return fraction.Zero(), false
 		}
 	} else {

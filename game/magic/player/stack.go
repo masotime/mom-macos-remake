@@ -159,8 +159,8 @@ func (stack *UnitStack) SplitActiveUnits() *UnitStack {
 
 func (stack *UnitStack) ActiveUnits() []units.StackUnit {
     out := make([]units.StackUnit, 0, len(stack.active))
-    for unit, active := range stack.active {
-        if active {
+    for _, unit := range stack.units {
+        if stack.active[unit] {
             out = append(out, unit)
         }
     }
@@ -170,8 +170,8 @@ func (stack *UnitStack) ActiveUnits() []units.StackUnit {
 
 func (stack *UnitStack) InactiveUnits() []units.StackUnit {
     var inactive []units.StackUnit
-    for unit, active := range stack.active {
-        if !active {
+    for _, unit := range stack.units {
+        if !stack.active[unit] {
             inactive = append(inactive, unit)
         }
     }
@@ -420,15 +420,10 @@ func (stack *UnitStack) DisableNonTransport() {
 }
 
 func (stack *UnitStack) Move(dx int, dy int, cost fraction.Fraction, normalize units.NormalizeCoordinateFunc){
-    transport := stack.HasSailingUnits(true)
     for _, unit := range stack.units {
-        unitCost := cost
-        // land walking units that are being transported do not use up any movement points
-        if unit.IsLandWalker() && transport {
-            unitCost = fraction.Zero()
-        }
-
-        unit.Move(dx, dy, unitCost, normalize)
+        // The carrier sets the pace. Passengers spend movement too,
+        // which can leave them unable to disembark until next month.
+        unit.Move(dx, dy, cost, normalize)
     }
 }
 
@@ -444,41 +439,11 @@ func (stack *UnitStack) OutOfMoves() bool {
 }
 
 func (stack *UnitStack) AnyOutOfMoves() bool {
-    // A walker may spend its last point boarding. Like Move and
-    // GetRemainingMoves, only charge the active ship for its passage.
-    transport := stack.HasSailingUnits(true)
-    for _, unit := range stack.units {
-        if transport && unit.IsLandWalker() {
-            continue
-        }
-        if unit.GetBusy() == units.BusyStatusNone && unit.GetMovesLeft(true).Equals(fraction.Zero()) {
-            return true
-        }
-    }
-
-    return false
+    return stack.GetRemainingMoves().IsZero()
 }
 
 func (stack *UnitStack) GetRemainingMoves() fraction.Fraction {
-    hasMoves := false
-    moves := fraction.Make(10000, 1)
-    transport := stack.HasSailingUnits(true)
-    for _, unit := range stack.units {
-        // ignore units being transported
-        if transport && unit.IsLandWalker() {
-            continue
-        }
-        if unit.GetBusy() == units.BusyStatusNone && stack.active[unit] && unit.GetMovesLeft(true).LessThan(moves) {
-            moves = unit.GetMovesLeft(true)
-            hasMoves = true
-        }
-    }
-
-    if !hasMoves {
-        return fraction.Zero()
-    } else {
-        return moves
-    }
+    return stack.travelAllowance(false)
 }
 
 // true if any unit in the stack has moves left

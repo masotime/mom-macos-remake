@@ -1,0 +1,51 @@
+package game
+
+import (
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+func floatingIsland(u units.StackUnit) bool {
+	raw := u.GetRawUnit()
+	return raw.Equals(units.FloatingIsland)
+}
+
+func battleArmy(owner *player.Player, stack *player.UnitStack, landscape combat.CombatLandscape) *combat.Army {
+	army := &combat.Army{Player: owner}
+	water := landscape == combat.CombatLandscapeWater
+	island, wind := false, false
+	if water {
+		for _, u := range stack.Units() {
+			island = island || floatingIsland(u)
+			wind = wind || u.HasAbility(data.AbilityWindWalking)
+		}
+	}
+	for _, u := range stack.Units() {
+		if floatingIsland(u) || !water && u.IsSailing() && !u.IsFlying() {
+			continue
+		}
+		if water && u.IsLandWalker() && !island && !wind {
+			continue
+		}
+		bound := island && u.IsLandWalker()
+		army.AddUnit(u).OnFloatingIsland = bound
+	}
+	return army
+}
+
+// Resolve before awarding fame and removing casualties, while we can
+// still see which ships and Wind Walkers survived the battle.
+func resolveFleet(stack *player.UnitStack, lost bool) {
+	if lost {
+		for _, u := range stack.Units() {
+			if floatingIsland(u) {
+				u.AdjustHealth(-u.GetHealth())
+			}
+		}
+	}
+	for _, u := range stack.Stranded() {
+		u.AdjustHealth(-u.GetHealth())
+	}
+}

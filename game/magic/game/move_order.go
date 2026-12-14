@@ -117,12 +117,7 @@ func (model *GameModel) travelPlan(owner *player.Player, party *player.UnitStack
 	if !now || party.AnyOutOfMoves() {
 		remaining = fraction.Zero()
 	}
-	speed := fraction.Zero()
-	for i, u := range party.ActiveUnits() {
-		if n := u.GetMovementSpeed(true); i == 0 || n.LessThan(speed) {
-			speed = n
-		}
-	}
+	speed := party.TravelSpeed()
 	getStack := func(x, y int) (player.PathStack, bool) {
 		s := owner.FindStack(m.WrapX(x), y, party.Plane())
 		return s, s != nil
