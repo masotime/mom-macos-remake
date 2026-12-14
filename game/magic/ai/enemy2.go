@@ -3182,15 +3182,19 @@ func (ai *Enemy2AI) PostUpdate(self *playerlib.Player, aiServices playerlib.AISe
         }
     }
 
-    // make sure food is balanced at the end
-    self.RebalanceFood()
+    if aiServices.GetAggressiveAI() {
+        self.RebalanceFood()
+    }
 }
 
 func (ai *Enemy2AI) PreTurn(player *playerlib.Player) {
 }
 
 func (ai *Enemy2AI) NewTurn(player *playerlib.Player) {
-    // maybe make this dynamic based on gold and current unrest levels
+    ai.Attacking = make(map[*playerlib.UnitStack]bool)
+}
+
+func (ai *Enemy2AI) aggressiveEconomy(player *playerlib.Player) {
     player.TaxRate = fraction.FromInt(1)
 
     // make sure cities have enough farmers
@@ -3214,8 +3218,6 @@ func (ai *Enemy2AI) NewTurn(player *playerlib.Player) {
     if player.Gold < 50 && player.Mana > 200 {
         ai.ConvertManaToGold(player)
     }
-
-    ai.Attacking = make(map[*playerlib.UnitStack]bool)
 }
 
 func (ai *Enemy2AI) ConvertManaToGold(self *playerlib.Player) {

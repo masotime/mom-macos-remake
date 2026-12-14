@@ -25,6 +25,13 @@ import (
 )
 
 // in the magic screen, power is distributed across the 3 categories
+// AIMagicPlan persists both independent reconsideration timers across saves.
+type AIMagicPlan struct {
+    Strategy int
+    ReviewStrategy int
+    ReviewShares int
+}
+
 type PowerDistribution struct {
     Mana float64
     Research float64
@@ -360,6 +367,7 @@ type Player struct {
     unmetRelations map[data.BannerType]*Relationship
     Personality Personality
     Objective Objective
+    AIMagic AIMagicPlan
 
     // possible heros that can be employed. some heroes might be dead
     HeroPool map[herolib.HeroType]*herolib.Hero

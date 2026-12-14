@@ -1,11 +1,14 @@
 package game
 
 import (
+	"encoding/json"
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/fraction"
 	"testing"
 )
 
@@ -34,5 +37,38 @@ func TestGovernorOncePerTown(t *testing.T) {
 	}
 	if c.ProducingBuilding != building.BuildingBarracks || c.Production != 20 {
 		t.Fatal("lost project")
+	}
+}
+
+func TestGovernorTaxesAndResume(t *testing.T) {
+	m, p, _ := raidWorld()
+	p.Wizard.Banner = data.BannerRed
+	gov := ai.MakeEnemy2AI()
+	p.AIBehavior = gov
+	c := p.GetCities()[0]
+	c.Population = 7000
+	c.Farmers = 0
+	c.ResetCitizens()
+	p.ResearchPoolSpells.AddSpell(spellbook.Spell{Name: "Earth Lore", Index: 1})
+	p.Gold, p.Mana = 20, 20
+	for _, want := range []fraction.Fraction{fraction.Make(3, 2), fraction.FromInt(2), fraction.FromInt(2)} {
+		gov.ManageRealm(p, m)
+		if !p.TaxRate.Equals(want) || c.Rebels != c.ComputeUnrest() || c.Workers+c.Rebels+c.Farmers != c.Citizens() {
+			t.Fatalf("rate %v, want %v, %d rebels", p.TaxRate, want, c.Rebels)
+		}
+	}
+	snapshot := SerializeModel(m, "Rivals", nil)
+	raw, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restored SerializedGame
+	if err := json.Unmarshal(raw, &restored); err != nil {
+		t.Fatal(err)
+	}
+	loaded := MakeModelFromSerialized(&restored, nil, nil, spellbook.Spells{}, m.ArtifactPool, m.BuildingInfo, m.ArcanusMap.Data)
+	q := loaded.Players[1]
+	if p.AIMagic.ReviewStrategy < 14 || p.AIMagic.ReviewShares < 14 || p.AIMagic != q.AIMagic || !p.TaxRate.Equals(q.TaxRate) || p.PowerDistribution != q.PowerDistribution {
+		t.Fatalf("plan %+v became %+v", p.AIMagic, q.AIMagic)
 	}
 }

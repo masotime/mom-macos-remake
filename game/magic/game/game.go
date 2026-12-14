@@ -7334,7 +7334,7 @@ func (game *Game) DoNextTurn(){
         if aiPlayer.AIBehavior != nil {
             aiPlayer.AIBehavior.NewTurn(aiPlayer)
             if governor, ok := aiPlayer.AIBehavior.(*ai.Enemy2AI); ok {
-                governor.ManageProduction(aiPlayer, game.Model)
+                governor.ManageRealm(aiPlayer, game.Model)
             }
         }
     }
