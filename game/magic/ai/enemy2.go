@@ -161,6 +161,7 @@ type CityKey struct {
 // EnemyCityInfo is the AI's remembered knowledge about an enemy city it has
 // scouted, so it can march on it later even after losing sight of the tile.
 type EnemyCityInfo struct {
+    Owner *playerlib.Player
     X, Y int
     Plane data.Plane
 }
@@ -1246,6 +1247,9 @@ func aiEnemiesNearby(self *playerlib.Player, aiServices playerlib.AIServices, x 
     }
 
     for _, enemyPlayer := range aiServices.GetEnemies(self) {
+        if self.ProtectedFrom(enemyPlayer) {
+            continue
+        }
         for _, enemyStack := range enemyPlayer.Stacks {
             if enemyStack.Plane() != plane {
                 continue
@@ -1427,7 +1431,7 @@ func (ai *Enemy2AI) updateScoutMemory(self *playerlib.Player, aiServices playerl
                 continue
             }
             key := CityKey{X: city.X, Y: city.Y, Plane: city.Plane}
-            ai.KnownEnemyCities[key] = &EnemyCityInfo{X: city.X, Y: city.Y, Plane: city.Plane}
+            ai.KnownEnemyCities[key] = &EnemyCityInfo{Owner: enemy, X: city.X, Y: city.Y, Plane: city.Plane}
         }
     }
 
@@ -1669,7 +1673,9 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
             var possibleTarget []*playerlib.UnitStack
             var possibleCities []*citylib.City
             for _, enemyPlayer := range aiServices.GetEnemies(self) {
-                // FIXME: if there is a diplomatic treaty with the enemy then do not attack them
+                if enemyPlayer.ProtectedFrom(self) {
+                    continue
+                }
 
                 for _, enemyStack := range enemyPlayer.Stacks {
                     if self.IsVisible(enemyStack.X(), enemyStack.Y(), enemyStack.Plane()) {
@@ -1687,6 +1693,9 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
 
             hasUnseenKnownCity := false
             for _, known := range ai.KnownEnemyCities {
+                if known.Owner != nil && known.Owner.ProtectedFrom(self) {
+                    continue
+                }
                 if !self.IsVisible(known.X, known.Y, known.Plane) {
                     hasUnseenKnownCity = true
                     break
@@ -1750,6 +1759,9 @@ func (ai *Enemy2AI) GoalDecisions(self *playerlib.Player, aiServices playerlib.A
                         // weak stacks blindly into an unknown garrison.
                         if len(shortestPath) == 0 && stackPower >= knobs.rememberedCityMinPower() {
                             for _, known := range ai.KnownEnemyCities {
+                                if known.Owner != nil && known.Owner.ProtectedFrom(self) {
+                                    continue
+                                }
                                 if known.Plane != stack.Plane() {
                                     continue
                                 }

@@ -1841,6 +1841,11 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
             }
         }
 
+        if model.protectedTarget(player, mapUse.WrapX(to.X), to.Y, stack.Plane()) != nil {
+            // Recheck paths made before the agreement, including scout moves.
+            player.AIBehavior.InvalidMove(stack)
+            return nil
+        }
         newCity, _ := model.FindCity(to.X, to.Y, stack.Plane())
         if newCity != nil {
             for _, unit := range stack.ActiveUnits() {

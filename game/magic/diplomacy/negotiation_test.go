@@ -1,0 +1,148 @@
+package diplomacy
+
+import (
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+)
+
+func bargaining() negotiation {
+	human := player.MakePlayer(setup.WizardCustom{Banner: data.BannerRed}, true, 4, 4, nil, nil)
+	ai := player.MakePlayer(setup.WizardCustom{Banner: data.BannerGreen}, false, 4, 4, nil, nil)
+	return newNegotiation(human, ai, 1405, nil)
+}
+
+func TestTreatyThresholdAndConsideration(t *testing.T) {
+	n := bargaining()
+	for _, tt := range []struct {
+		kind             proposal
+		threshold, price int
+	}{{pact, 10, 75}, {alliance, 50, 125}} {
+		n.opinion.VisibleRelation = tt.threshold
+		if n.consider(tt.kind, nil).accepted || n.opinion.TreatyInterest != 0 {
+			t.Fatal("threshold roll or interest changed")
+		}
+		n.opinion.VisibleRelation++
+		if d, ok := n.difficulty(tt.kind, nil); !ok || d != tt.price {
+			t.Fatalf("proposal %v %d, %v", tt.kind, d, ok)
+		}
+	}
+	n.opinion.TreatyInterest = 100
+	n.rival.Personality = player.Lawful
+	n.invading, n.defending = 100, 100
+	if got := n.proposalScore(125, 12); got != 128 {
+		t.Errorf("proposal %d", got)
+	}
+	r := n.consider(alliance, nil)
+	if !r.accepted || !n.sign(alliance, nil, r) || n.opinion.Treaty != data.TreatyAlliance || n.mirror.Treaty != data.TreatyAlliance {
+		t.Fatal("mutual alliance")
+	}
+	if n.opinion.TreatyInterest < 40 || n.opinion.TreatyInterest > 69 || n.opinion.TradeInterest != -10 {
+		t.Fatal("interest changes")
+	}
+}
+
+func TestPeaceAndWar(t *testing.T) {
+	n := bargaining()
+	n.you.DeclareWar(n.rival)
+	if !n.impatient() || n.opinion.VisibleRelation > -76 || n.opinion.VisibleRelation != n.mirror.VisibleRelation || n.mirror.Treaty != data.TreatyWar {
+		t.Fatal("war state")
+	}
+	if _, ok := n.difficulty(alliance, nil); ok {
+		t.Fatal("alliance during war")
+	}
+	if d, ok := n.difficulty(peace, nil); !ok || d != 60 {
+		t.Fatal("peace during war")
+	}
+	old := n.opinion.VisibleRelation
+	n.you.SignTreaty(n.rival, data.TreatyNone)
+	turns := n.opinion.PeaceCounter
+	if n.opinion.Treaty != data.TreatyNone || n.mirror.Treaty != data.TreatyNone || n.mirror.VisibleRelation != old+40 || turns < 8 || turns > 13 || !n.you.ProtectedFrom(n.rival) {
+		t.Errorf("peace %+v", n.opinion)
+	}
+	for i := range turns {
+		n.you.UpdateRelationsWith(n.rival, uint64(i), 2)
+		if n.opinion.PeaceCounter != turns-i-1 || n.opinion.VisibleRelation != n.mirror.VisibleRelation {
+			t.Fatal("counter or drift")
+		}
+	}
+	if n.you.ProtectedFrom(n.rival) {
+		t.Fatal("truce stuck")
+	}
+}
+
+func TestConditionalPactPayment(t *testing.T) {
+	n := bargaining()
+	n.opinion.VisibleRelation = 11
+	n.you.Gold = 49
+	if n.sign(pact, nil, response{gold: 50}) || n.opinion.Treaty != data.TreatyNone || n.you.Gold != 49 {
+		t.Fatal("invalid payment accepted")
+	}
+	n.you.Gold = 50
+	if !n.sign(pact, nil, response{gold: 50}) || n.you.Gold != 0 || n.rival.Gold != 50 || !n.rival.ProtectedFrom(n.you) || !n.you.ProtectedFrom(n.rival) {
+		t.Fatal("pact not honored")
+	}
+	n.you.BreakTreaty(n.rival)
+	if n.you.ProtectedFrom(n.rival) || n.rival.ProtectedFrom(n.you) {
+		t.Fatal("pact still in force")
+	}
+}
+
+func TestTributeAndSpells(t *testing.T) {
+	n := bargaining()
+	n.you.Gold, n.rival.Gold = 125, 125
+	n.you.Wizard.EnableRetort(data.RetortCharismatic)
+	if !n.giveGold(3, 3) || n.opinion.VisibleRelation != 9 || n.mirror.VisibleRelation != 9 || n.you.Gold != 0 || n.rival.Gold != 250 {
+		t.Fatalf("gold tribute %+v", n)
+	}
+	if n.giveGold(0, 3) {
+		t.Fatal("overdraft")
+	}
+	n.you.Wizard.AddMagicLevel(data.NatureMagic, 1)
+	n.rival.Wizard.AddMagicLevel(data.NatureMagic, 1)
+	a := spellbook.Spell{Name: "Test A", Magic: data.NatureMagic, ResearchCost: 300}
+	b := spellbook.Spell{Name: "Test B", Magic: data.NatureMagic, ResearchCost: 150}
+	n.you.KnownSpells.AddSpell(a)
+	n.rival.KnownSpells.AddSpell(b)
+	if spellValue(n.you, b) != 225 {
+		t.Error("unknown")
+	}
+	n.you.ResearchPoolSpells.AddSpell(b)
+	if spellValue(n.you, b) != 150 {
+		t.Error("pool")
+	}
+	n.you.ResearchCandidateSpells.AddSpell(b)
+	if spellValue(n.you, b) != 135 {
+		t.Error("candidate")
+	}
+	choices := n.exchanges()
+	if len(choices) != 1 || len(choices[0].payments) != 1 || choices[0].receive.Name != b.Name || choices[0].payments[0].Name != a.Name {
+		t.Fatal("choices reversed")
+	}
+	if n.exchange(choices[0], b) || !n.exchange(choices[0], a) || !n.rival.KnownSpells.Contains(a) || !n.you.KnownSpells.Contains(b) || n.exchange(choices[0], a) {
+		t.Fatal("exchange validation or transfer failed")
+	}
+	if n.opinion.VisibleRelation != 19 {
+		t.Fatalf("more valuable gift with Charismatic: %+v", n.opinion)
+	}
+}
+
+func TestThirdPartyRequests(t *testing.T) {
+	n := bargaining()
+	n.opinion.VisibleRelation = 65
+	other := player.MakePlayer(setup.WizardCustom{Banner: data.BannerBlue}, false, 4, 4, nil, nil)
+	n.rival.SignTreaty(other, data.TreatyAlliance)
+	if _, ok := n.difficulty(breakAlliance, other); ok {
+		t.Error("revealed unknown third party")
+	}
+	n.you.AwarePlayer(other)
+	if !n.sign(breakAlliance, other, response{accepted: true}) || n.rival.ProtectedFrom(other) {
+		t.Fatal("alliance not broken")
+	}
+	if !n.sign(attackRival, other, response{accepted: true}) || other.PlayerRelations[n.rival].Treaty != data.TreatyWar {
+		t.Fatal("third party war")
+	}
+}

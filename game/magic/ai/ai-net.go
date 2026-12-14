@@ -451,7 +451,9 @@ func (ai *EnemyNetAI) DoAttackEnemies(self *playerlib.Player, aiServices playerl
     var possibleTarget []*playerlib.UnitStack
     var possibleCities []*citylib.City
     for _, enemyPlayer := range aiServices.GetEnemies(self) {
-        // FIXME: if there is a diplomatic treaty with the enemy then do not attack them
+        if enemyPlayer.ProtectedFrom(self) {
+            continue
+        }
 
         for _, enemyStack := range enemyPlayer.Stacks {
             if self.IsVisible(enemyStack.X(), enemyStack.Y(), enemyStack.Plane()) {

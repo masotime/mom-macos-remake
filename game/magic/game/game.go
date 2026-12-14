@@ -1059,7 +1059,7 @@ func (game *Game) EnterDiplomacy(player *playerlib.Player, enemy *playerlib.Play
 }
 
 func (game *Game) doDiplomacy(yield coroutine.YieldFunc, player *playerlib.Player, enemy *playerlib.Player) {
-    logic, draw := diplomacy.ShowDiplomacyScreen(game.Cache, player, enemy, 1400 + int(game.Model.TurnNumber / 12))
+    logic, draw := diplomacy.ShowDiplomacyScreen(game.Cache, player, enemy, 1400 + int(game.Model.TurnNumber / 12), game.Model)
 
     game.PushDrawer(func (screen *ebiten.Image){
         draw(screen)
@@ -3700,6 +3700,13 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
                 break quitMoving
             }
 
+            if other := game.Model.protectedTarget(player, mapUse.WrapX(step.X), step.Y, stack.Plane()); other != nil {
+                if !game.confirmTreatyBreach(yield, other) {
+                    stopMoving = true
+                    break quitMoving
+                }
+                player.DeclareWar(other)
+            }
             stepsTaken = i + 1
             mergeStack = player.FindStack(mapUse.WrapX(step.X), step.Y, stack.Plane())
 

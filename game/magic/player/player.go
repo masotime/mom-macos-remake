@@ -533,6 +533,9 @@ func (player *Player) LatestWizardPower() WizardPower {
 
 // this player should now be aware of the other player
 func (player *Player) AwarePlayer(other *Player) {
+    if player.PlayerRelations == nil {
+        player.PlayerRelations = make(map[*Player]*Relationship)
+    }
     _, ok := player.PlayerRelations[other]
     if !ok {
         relation := player.reaction(other)

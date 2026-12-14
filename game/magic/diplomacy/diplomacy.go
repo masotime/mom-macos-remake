@@ -5,7 +5,6 @@ import (
     "fmt"
     "image"
     "image/color"
-    "math/rand/v2"
 
     "github.com/kazzmir/master-of-magic/lib/coroutine"
     "github.com/kazzmir/master-of-magic/lib/lbx"
@@ -13,7 +12,6 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/util"
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/scale"
-    "github.com/kazzmir/master-of-magic/game/magic/spellbook"
     "github.com/kazzmir/master-of-magic/game/magic/music"
     playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
     uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
@@ -217,7 +215,7 @@ func GetSong(player *playerlib.Player, enemy *playerlib.Player) music.Song {
 
 /* player is talking to enemy
  */
-func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerlib.Player, gameYear int) (func (coroutine.YieldFunc), func (*ebiten.Image)) {
+func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerlib.Player, gameYear int, worlds ...World) (func (coroutine.YieldFunc), func (*ebiten.Image)) {
 
     imageCache := util.MakeImageCache(cache)
 
@@ -281,7 +279,12 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
         case data.WizardKali: animationIndex = 13
     }
 
-    relationship, hasRelationship := enemy.GetDiplomaticRelation(player)
+    var world World
+    if len(worlds) > 0 {
+        world = worlds[0]
+    }
+    session := newNegotiation(player, enemy, gameYear, world)
+    relationship := session.opinion
 
     var wizardAnimation *util.Animation
     var makeCutoutMask util.ImageTransformFunc
@@ -316,7 +319,6 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
     }
 
     var talkMain func()
-    var talkTributeSpells func()
 
     clickedOnce := false
 
@@ -346,198 +348,13 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
 
     doTalk := true
 
-    var talkTribute func()
-
-    willTrade := false
-
-    updateWillTrade := func() {
-        if hasRelationship && rand.N(100) < relationship.TradeInterest {
-            willTrade = true
-        } else {
-            willTrade = false
-        }
+    menu := &audienceMenu{
+        Talk: &talk,
+        negotiation: session,
+        speak: func(){doTalk = true},
+        exit: func(){quit = true},
     }
-
-    updateWillTrade()
-
-    makeTalkTradeSpell := func(spell spellbook.Spell) func(){
-
-        var choices spellbook.Spells
-        for _, spell := range enemy.KnownSpells.Spells {
-            if player.Wizard.CanAcquireSpell(spell) && !player.KnownSpells.Contains(spell) {
-                choices.AddSpell(spell)
-            }
-        }
-
-        if len(choices.Spells) == 0 {
-            return talkMain
-        }
-
-        choice := rand.N(len(choices.Spells))
-
-        return func(){
-            doTalk = true
-            talk.Clear()
-            if scale.HD {
-                talk.showOffer(spell, choices.Spells[choice])
-            } else {
-                talk.SetTitle(fmt.Sprintf("I will trade you %v", choices.Spells[choice].Name))
-            }
-            talk.AddItem("Yes", true, func(){
-                player.LearnSpell(choices.Spells[choice])
-                enemy.LearnSpell(spell)
-
-                relationship.TradeInterest = max(-100, relationship.TradeInterest - 20)
-                updateWillTrade()
-
-                talkMain()
-            })
-            talk.addExit("Forget It", talkMain)
-        }
-    }
-
-    talkSpells := func(){
-        doTalk = true
-        talk.Clear()
-
-        talk.SetTitle("What spell do you wish to exchange?")
-
-        var choices spellbook.Spells
-        for _, spell := range player.KnownSpells.Spells {
-            if enemy.Wizard.CanAcquireSpell(spell) && !enemy.KnownSpells.Contains(spell) {
-                choices.AddSpell(spell)
-            }
-        }
-
-        for i, index := range rand.Perm(len(choices.Spells)) {
-            talk.addSpell(choices.Spells[index], makeTalkTradeSpell(choices.Spells[index]))
-            if i >= 4 {
-                break
-            }
-        }
-
-        talk.addExit("Forget It", talkMain)
-    }
-
-    talkEnterPact := func(){
-        doTalk = true
-        talk.Clear()
-        talk.SetTitle(fmt.Sprintf("Let it be known that in the year %v, %v and I have entered into a wizard pact.", gameYear, player.Wizard.Name))
-        ui.AddDelay(140, talkMain)
-    }
-
-    talkEnterAlliance := func(){
-        doTalk = true
-        talk.Clear()
-        talk.SetTitle(fmt.Sprintf("Let it be known that in the year %v, %v and I have entered into an alliance.", gameYear, player.Wizard.Name))
-        ui.AddDelay(140, talkMain)
-    }
-
-    talkEnterPeaceTreaty := func(){
-        doTalk = true
-        talk.Clear()
-        talk.SetTitle(fmt.Sprintf("Let it be known that in the year %v, %v and I have entered into a peace treaty.", gameYear, player.Wizard.Name))
-        ui.AddDelay(140, talkMain)
-    }
-
-    talkTreaty := func(){
-        doTalk = true
-        talk.Clear()
-        talk.SetTitle("Which treaty do you propose?")
-        talk.AddItem("Wizard Pact", true, func(){
-            enemy.PactWithPlayer(player)
-            player.PactWithPlayer(enemy)
-            talkEnterPact()
-        })
-        talk.AddItem("Alliance", true, func(){
-            enemy.AllianceWithPlayer(player)
-            player.AllianceWithPlayer(enemy)
-            talkEnterAlliance()
-        })
-        talk.AddItem("Peace Treaty", true, func(){
-            if hasRelationship {
-                relationship.PeaceCounter = 50
-                talkEnterPeaceTreaty()
-            }
-        })
-        talk.AddItem("Declaration of War on Another Wizard", !scale.HD, func(){})
-        talk.AddItem("Break Alliance With Another Wizard", !scale.HD, func(){})
-        talk.addExit("Forget It", talkMain)
-    }
-
-    talkMain = func(){
-        doTalk = true
-        talk.Clear()
-
-        talk.SetTitle("How may I serve you?")
-
-        talk.AddItem("Propose Treaty", true, talkTreaty)
-        talk.AddItem("Threaten/Break Treaty", false, func(){})
-        talk.AddItem("Offer Tribute", true, talkTribute)
-        if scale.HD && (!hasOffer(player, enemy) || !hasOffer(enemy, player)) {
-            talk.AddItem("No spells to exchange", false, func(){})
-        } else {
-            talk.AddItem("Exchange spells", willTrade, talkSpells)
-        }
-        talk.addExit("Good Bye", func(){
-            quit = true
-        })
-    }
-
-    talkThanksTribute := func(){
-        doTalk = true
-        talk.Clear()
-        talk.SetTitle(fmt.Sprintf("I thank you, gracious %v, for your tribute.", player.Wizard.Name))
-        enemy.AdjustDiplomaticRelation(player, 5)
-        player.AdjustDiplomaticRelation(enemy, 5)
-        ui.AddDelay(140, talkMain)
-    }
-
-    talkTributeSpells = func(){
-        doTalk = true
-        talk.Clear()
-        talk.SetTitle("What do you offer as tribute?")
-
-        var choices spellbook.Spells
-        for _, spell := range player.KnownSpells.Spells {
-            if enemy.Wizard.CanAcquireSpell(spell) && !enemy.KnownSpells.Contains(spell) {
-                choices.AddSpell(spell)
-            }
-        }
-
-        for i, index := range rand.Perm(len(choices.Spells)) {
-            talk.addSpell(choices.Spells[index], func(){
-                log.Printf("Grant spell %v to %v", choices.Spells[index].Name, enemy.Wizard.Name)
-                enemy.LearnSpell(choices.Spells[index])
-                talkThanksTribute()
-            })
-            if i >= 4 {
-                break
-            }
-        }
-
-        talk.addExit("Forget It", talkTribute)
-    }
-
-    talkTribute = func(){
-        doTalk = true
-        talk.Clear()
-        talk.SetTitle("What do you offer as tribute?")
-        gold := int(float64(player.Gold) * 0.1)
-        if gold > 5 {
-            talk.AddItem(fmt.Sprintf("%v gold", gold), true, func(){
-                player.Gold -= gold
-                enemy.Gold += gold
-                talkThanksTribute()
-            })
-        }
-        if scale.HD && !hasOffer(player, enemy) {
-            talk.AddItem("No spells to offer", false, func(){})
-        } else {
-            talk.AddItem("Spells", true, talkTributeSpells)
-        }
-        talk.addExit("Forget It", talkMain)
-    }
+    talkMain = menu.main
 
     talk.Clear()
     talk.SetTitle(fmt.Sprintf("Hail, mighty %v. I bear greetings and words of wisdom.", player.Wizard.Name))
@@ -563,7 +380,6 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
                 wizardAnimation.Next()
             }
 
-            // if rand.N(100) == 0 {
             if doTalk {
                 doTalk = false
                 spoke = counter
@@ -596,7 +412,7 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
         // choose eye color based on relationship
         eyes := 10
         eyeChoice := 5
-        if hasRelationship {
+        if relationship != nil {
             eyeChoice = (relationship.VisibleRelation + 100) * eyes / 200
             if eyeChoice > eyes {
                 eyeChoice = eyes

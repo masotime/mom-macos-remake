@@ -76,7 +76,7 @@ func (r *Relationship) recoverInterest() {
 		}
 		return value
 	}
-	r.TreatyInterest = advance(r.TreatyInterest)
+	r.TreatyInterest = max(-200, min(120, advance(r.TreatyInterest)))
 	r.TradeInterest = advance(r.TradeInterest)
 	r.PeaceInterest = max(-200, min(200, advance(r.PeaceInterest)))
 	r.PeaceCounter = max(0, r.PeaceCounter-1)
