@@ -52,7 +52,11 @@ func TestGreatMeteorPopulationUnits(t *testing.T) {
 		citizens, units, buildings int
 		want                       string
 	}{
-		{13, 0, 15, "13,000 residents, 0 units and 15 buildings"},
+		{13, 0, 15, "13,000 residents and 15 buildings."},
+		{0, 2, 1, "The city lost 2 units and 1 building."},
+		{0, 1, 0, "The city lost 1 unit."},
+		{1, 0, 0, "The city lost 1,000 residents."},
+		{0, 0, 1, "The city lost 1 building."},
 		{1, 1, 1, "1,000 residents, 1 unit and 1 building."},
 		{0, 0, 0, "No lives or buildings were lost."},
 	} {
@@ -72,5 +76,23 @@ func TestMineDepletionKeepsMineralName(t *testing.T) {
 	}
 	if world.RemoveBonus(35, 51) != data.BonusNone {
 		t.Fatal("removed the same mineral twice")
+	}
+}
+
+func TestEventHeadingsAndQuakeDamage(t *testing.T) {
+	e := MakeEarthquakeEvent(0, "Kingsport", 0, 1, 0)
+	if got := eventBody("Earthquake", "News from Iris\n"+e.Message); got != "News from Iris\nA quake struck Kingsport. The city lost 1 unit." {
+		t.Fatal(got)
+	}
+	e = MakeEarthquakeEvent(0, "Kingsport", 2000, 0, 1)
+	if got := eventBody("Earthquake", e.Message); got != "A quake struck Kingsport. The city lost 2,000 residents and 1 building." {
+		t.Fatal(got)
+	}
+	if got := eventBody("Plague", "PLAGUE! Albion suffers."); got != "Albion suffers." {
+		t.Fatal(got)
+	}
+	named := "A meteor struck Ah! Ha. The city lost 1 building."
+	if eventBody("Great Meteor", named) != named {
+		t.Fatal("lost part of name")
 	}
 }

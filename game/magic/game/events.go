@@ -3,6 +3,7 @@ package game
 import (
     "fmt"
     "slices"
+    "strings"
 
     "github.com/kazzmir/master-of-magic/lib/lbx"
     "github.com/kazzmir/master-of-magic/game/magic/data"
@@ -198,11 +199,32 @@ func MakeDonationEvent(year uint64, amount int, target *playerlib.Player) *Rando
     }
 }
 
-func MakeEarthquakeEvent(year uint64, cityName string, people int, units int, buildings int) *RandomEvent {
-    message := fmt.Sprintf("Earthquake! A violent quake struck %v, killing %v people and %v units, and destroying %v buildings.", cityName, people, units, buildings)
-    if people == 0 && units == 0 && buildings == 0 {
-        message = fmt.Sprintf("Earthquake! A quake struck %s. No lives or buildings were lost.", cityName)
+// Both disasters report the units that died, not the figures damaged.
+// Preserve the losses that occurred and omit categories with no losses.
+func townLosses(residents, troops, buildings int) string {
+    var losses []string
+    add := func(n int, name string) {
+        if n <= 0 { return }
+        value := fmt.Sprintf("%d", n)
+        if n >= 1000 { value = fmt.Sprintf("%d,%03d", n/1000, n%1000) }
+        if n != 1 { name += "s" }
+        losses = append(losses, value + " " + name)
     }
+    add(residents, "resident")
+    add(troops, "unit")
+    add(buildings, "building")
+    if len(losses) == 0 {
+        return "No lives or buildings were lost."
+    }
+    last := len(losses)-1
+    if last == 0 {
+        return "The city lost " + losses[0] + "."
+    }
+    return "The city lost " + strings.Join(losses[:last], ", ") + " and " + losses[last] + "."
+}
+
+func MakeEarthquakeEvent(year uint64, cityName string, people int, units int, buildings int) *RandomEvent {
+    message := fmt.Sprintf("Earthquake! A quake struck %s. %s", cityName, townLosses(people, units, buildings))
     return &RandomEvent{
         Type: RandomEventEarthquake,
         BirthYear: year,
@@ -227,19 +249,7 @@ func MakeGiftEvent(year uint64, name string, target *playerlib.Player) *RandomEv
 
 // doCallTheVoid returns citizen groups, each representing 1,000 people.
 func MakeGreatMeteorEvent(year uint64, city string, citizens int, units int, buildings int) *RandomEvent {
-    message := fmt.Sprintf("A meteor struck %s. ", city)
-    if citizens == 0 && units == 0 && buildings == 0 {
-        message += "No lives or buildings were lost."
-    } else {
-        residents := "0"
-        if citizens > 0 {
-            residents = fmt.Sprintf("%d,000", citizens)
-        }
-        unitName, buildingName := "units", "buildings"
-        if units == 1 { unitName = "unit" }
-        if buildings == 1 { buildingName = "building" }
-        message += fmt.Sprintf("The city lost %s residents, %d %s and %d %s.", residents, units, unitName, buildings, buildingName)
-    }
+    message := fmt.Sprintf("A meteor struck %s. %s", city, townLosses(citizens*1000, units, buildings))
     return &RandomEvent{
         Type: RandomEventGreatMeteor,
         BirthYear: year,

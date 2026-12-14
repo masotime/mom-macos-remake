@@ -15,8 +15,8 @@ func (q *audit) news() {
 		MakeBadMoonEvent(1), MakeConjunctionChaosEvent(1), MakeConjunctionNatureEvent(1),
 		MakeConjunctionSorceryEvent(1), MakeDepletionEvent(1, data.BonusAdamantiumOre, c.Name),
 		MakeDiplomaticMarriageEvent(1, &c), MakeDisjunctionEvent(1),
-		MakeDonationEvent(1, 547, p), MakeEarthquakeEvent(1, c.Name, 2000, 4, 3), MakeGiftEvent(1, "The Star of the Golden Dawn", p),
-		MakeGoodMoonEvent(1), MakeGreatMeteorEvent(1, c.Name, 3, 4, 2), MakeManaShortEvent(1),
+		MakeDonationEvent(1, 547, p), MakeEarthquakeEvent(1, c.Name, 0, 1, 3), MakeGiftEvent(1, "The Star of the Golden Dawn", p),
+		MakeGoodMoonEvent(1), MakeGreatMeteorEvent(1, c.Name, 0, 2, 1), MakeManaShortEvent(1),
 		MakeNewMineralsEvent(1, data.BonusAdamantiumOre, &c), MakePiracyEvent(1, 328, p), MakePlagueEvent(1, &c),
 		MakePopulationBoomEvent(1, &c), MakeRebellionEvent(1, &c),
 	}
@@ -26,6 +26,9 @@ func (q *audit) news() {
 	for i, e := range list {
 		if e.Type != AllRandomEvents()[i] {
 			panic("check event order")
+		}
+		if e.Type == RandomEventEarthquake || e.Type == RandomEventGreatMeteor {
+			e.Message = "News from Arlen\n" + e.Message
 		}
 		id := fmt.Sprintf("J%02d", e.Type)
 		for _, start := range []bool{true, false} {

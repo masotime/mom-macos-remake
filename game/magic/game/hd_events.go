@@ -36,6 +36,21 @@ var eventIllustrations = map[RandomEventType]eventIllustration{
 	RandomEventRebellion:          {"Rebellion", skin.NewsRebellion, skin.NewsNone},
 }
 
+// Only trim the event heading duplicated by the panel. Third-party
+// reports have an attribution before it, and names may contain punctuation.
+func eventBody(heading, message string) string {
+	prefix := ""
+	if strings.HasPrefix(message, "News from ") {
+		if from, rest, ok := strings.Cut(message, "\n"); ok {
+			prefix, message = from+"\n", rest
+		}
+	}
+	if title, body, found := strings.Cut(message, "! "); found && len(body) > 0 && strings.EqualFold(heading, title) {
+		message = body
+	}
+	return prefix + message
+}
+
 // A single presentation for event starts and ends. Retain the actual names,
 // amounts and effects from the engine, including an AI wizard's notices.
 func drawEventNews(dst *ebiten.Image, event RandomEventType, message string, start bool, a float32) {
@@ -43,9 +58,7 @@ func drawEventNews(dst *ebiten.Image, event RandomEventType, message string, sta
 	if !ok {
 		ill = eventIllustration{"News from the realm", skin.NewsCourier, skin.NewsNone}
 	}
-	if title, body, found := strings.Cut(message, "! "); found && len(title) < 32 && len(body) > 0 {
-		message = body
-	}
+	message = eventBody(ill.title, message)
 	if !start {
 		ill.title += "  ·  Ended"
 		if ill.ending != skin.NewsNone {
