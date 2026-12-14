@@ -62,3 +62,7 @@ See [diplomacy and AI dispositions](diplomacy.md) for realm alignment, Charismat
 ## Opposing wizards
 
 [Research and spell decisions](rivals.md), [economy and production](economy.md#rival-production), [contacts and treaties](diplomacy.md).
+
+## Spell resolution
+
+[Counterspells, Nightshade, area dispels and global enchantments](dispels.md).

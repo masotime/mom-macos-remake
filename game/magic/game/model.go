@@ -1006,6 +1006,13 @@ func (model *GameModel) GetAllGlobalEnchantments() map[data.BannerType]*set.Set[
 }
 
 
+func (model *GameModel) DispelOwner(banner data.BannerType) spellbook.RetortOwner {
+    for _, player := range model.Players {
+        if player.GetBanner() == banner { return &player.Wizard }
+    }
+    return nil
+}
+
 func (model *GameModel) GetSpellByName(name string) spellbook.Spell {
     return model.allSpells.FindByName(name)
 }

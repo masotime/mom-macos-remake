@@ -19,27 +19,40 @@ func HasMastery(owner RetortOwner, realm data.MagicType) bool {
     return false
 }
 
-// Returns dispel chance against 250.
-// TargetSpellCost may be either a base cost or an effective cost (https://masterofmagic.fandom.com/wiki/Casting_Cost#Dispelling_Magic)
-// If checkTargetSpellOwnerRetorts is true, then Archmage and Mastery retorts will be taken into consideration for dispel resistance
-// Runemaster is handled at the callsites where dispelling actually takes place
-func ComputeDispelChance(dispelStrength int, targetSpellCost int, targetSpellRealm data.MagicType, targetSpellOwner RetortOwner) int {
-
-    dispelResistanceModifier := 1
-
-    if targetSpellOwner.RetortEnabled(data.RetortArchmage) {
-        dispelResistanceModifier += 1
+// The two resistance bonuses are additive. A node has no caster.
+func DispelDifficulty(cost int, realm data.MagicType, caster RetortOwner) int {
+    multiplier := 1
+    if caster != nil {
+        if caster.RetortEnabled(data.RetortArchmage) { multiplier++ }
+        if HasMastery(caster, realm) { multiplier++ }
     }
+    return max(0, cost) * multiplier
+}
 
-    if HasMastery(targetSpellOwner, targetSpellRealm) {
-        dispelResistanceModifier += 1
-    }
-    if dispelStrength <= 0 {
-        return 0
-    }
+// 1.31 stores the larger of raw database cost and actual order price.
+// A variable spell records the chosen strength before discounts.
+func (s Spell) CounterCost(paid int) int {
+    if s.OverrideCost > 0 { return s.OverrideCost }
+    return max(s.CastCost, paid)
+}
 
-    // The original game uses the check in multiples of 250, and not as a percentage (https://masterofmagic.fandom.com/wiki/Casting_Cost#Dispelling_Magic)
-    return (250 * dispelStrength) / (dispelStrength + (targetSpellCost * dispelResistanceModifier))
+func ComputeDispelChance(strength int, cost int, realm data.MagicType, caster RetortOwner) int {
+    if strength <= 0 { return 0 }
+    return 250 * strength / (strength + DispelDifficulty(cost, realm, caster))
+}
+
+// The human global enchantment screen multiplies an already rounded
+// threshold by the defender's retorts, using the attacking spell's realm.
+// AI targeting takes a separate path with the usual resistance formula.
+func GlobalDispelChance(action Spell, strength int, human bool, actor RetortOwner, target Spell, owner RetortOwner) int {
+    if action.Name == "Disjunction True" { strength *= 3 }
+    if human {
+        if action.Name == "Spell Binding" { strength *= 20 }
+        threshold := ComputeDispelChance(strength, target.CastCost, target.Magic, nil)
+        return min(250, DispelDifficulty(threshold, action.Magic, owner))
+    }
+    if action.Name != "Spell Binding" && actor != nil && actor.RetortEnabled(data.RetortRunemaster) { strength *= 2 }
+    return ComputeDispelChance(strength, target.CastCost, target.Magic, owner)
 }
 
 // Returns true if dispel is successful.

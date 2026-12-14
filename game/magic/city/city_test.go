@@ -890,36 +890,18 @@ func TestNightshadeDispel(test *testing.T) {
     city := MakeCity("Schleswig", 10, 10, data.RaceBarbarian, nil, &Catchment{Map: testMap, GoldBonus: 30}, &NoCities{}, &reign)
     city.Buildings.Insert(buildinglib.BuildingShrine)
 
-    weakSpell := spellbook.Spell{
-        Eligibility: spellbook.EligibilityOverlandOnly,
-        CastCost: 1,
+    if city.EffectiveNightshade() != 3 {
+        test.Fatal("combine three healthy plants")
     }
-
-    count := 0
-    for range 10 {
-        if city.CheckDispelNightshade(weakSpell) {
-            count += 1
-        }
+    if !city.Counters(spellbook.Spell{Magic: data.ChaosMagic}, 0, nil) {
+        test.Fatal("no resistance")
     }
-
-    if count < 8 {
-        test.Errorf("Weak spell should have been dispelled most of the time, but was only dispelled %v out of 10", count)
+    if city.Counters(spellbook.Spell{Magic: data.ChaosMagic}, 1000000, nil) {
+        test.Fatal("chance must round down to zero")
     }
-
-    strongSpell := spellbook.Spell{
-        Eligibility: spellbook.EligibilityOverlandOnly,
-        CastCost: 1000000,
-    }
-
-    count = 0
-    for range 10 {
-        if city.CheckDispelNightshade(strongSpell) {
-            count += 1
-        }
-    }
-
-    if count > 1 {
-        test.Errorf("Strong spell should have been dispelled rarely, but was dispelled %v out of 10", count)
+    city.AddEnchantment(data.CityEnchantmentSorceryWard, data.BannerBlue)
+    if !city.Counters(spellbook.Spell{Magic: data.SorceryMagic}, 1000000, nil) {
+        test.Fatal("matching ward stops even a strong spell")
     }
 }
 
@@ -927,6 +909,21 @@ type NoCitiesWithSpell struct {
     NoCities
 
     Spells map[string]spellbook.Spell
+}
+
+func (p *NoCitiesWithSpell) GetSpellByName(name string) spellbook.Spell {
+    return p.Spells[name]
+}
+
+type nightshadeMage struct{}
+
+func (nightshadeMage) RetortEnabled(r data.Retort) bool {
+    return r == data.RetortArchmage || r == data.RetortChaosMastery
+}
+
+func (p *NoCitiesWithSpell) DispelOwner(banner data.BannerType) spellbook.RetortOwner {
+    if banner == data.BannerRed { return nightshadeMage{} }
+    return nil
 }
 
 func TestNightshadeDispelTurn(test *testing.T) {
@@ -937,6 +934,7 @@ func TestNightshadeDispelTurn(test *testing.T) {
     }
 
     noCities.Spells["Chaos Rift"] = spellbook.Spell{
+        Magic: data.ChaosMagic,
         Eligibility: spellbook.EligibilityOverlandOnly,
         CastCost: 40,
     }
@@ -957,9 +955,15 @@ func TestNightshadeDispelTurn(test *testing.T) {
     }
 
     // it should only take 1-3 attempts to dispel, but lets make super sure
-    for range 1000 {
-        city.MaybeDispelNightshade()
+    // Three deposits against 40 mana with two defenses gives 178/250.
+    city.dispelCurses(func(n int) int {
+        if n != 250 { test.Fatal(n) }
+        return 178
+    })
+    if !city.HasEnchantment(data.CityEnchantmentChaosRift) {
+        test.Fatal("defender failed to respect the casting wizard's retorts")
     }
+    city.dispelCurses(func(int) int { return 177 })
 
     if city.HasEnchantment(data.CityEnchantmentChaosRift) {
         test.Errorf("City should not have chaos rift enchantment")

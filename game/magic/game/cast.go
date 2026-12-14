@@ -96,9 +96,11 @@ type FizzleReason struct {
 }
 
 func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
-    // FIXME: if the player is AI then invoke some callback that the AI will use to select targets instead of using the GameEventSelectLocationForSpell
-
-    fizzled, reason := game.checkInstantFizzleForCastSpell(player, spell)
+    power := spell.CounterCost(player.ComputeEffectiveSpellCost(spell, true))
+    blocked := func (town *citylib.City) bool {
+        return town != nil && town.Counters(spell, power, &player.Wizard)
+    }
+    fizzled, reason := game.Model.counterSpell(player, spell, power, rand.IntN)
     if fizzled {
         if scale.HD && (reason.Owner == game.Model.GetHumanPlayer() || player == game.Model.GetHumanPlayer()) {
             game.showGlobalFizzle(reason, player, spell)
@@ -328,56 +330,22 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
         /*
             TOWN CURSES
         */
-        case "Chaos Rift":
+        case "Chaos Rift", "Cursed Lands", "Famine", "Pestilence", "Evil Presence":
+            curse := map[string]data.CityEnchantment{
+                "Chaos Rift": data.CityEnchantmentChaosRift, "Cursed Lands": data.CityEnchantmentCursedLands,
+                "Famine": data.CityEnchantmentFamine, "Pestilence": data.CityEnchantmentPestilence,
+                "Evil Presence": data.CityEnchantmentEvilPresence,
+            }[spell.Name]
             before := func (city *citylib.City) bool {
-                if city.CheckDispel(spell) {
+                if blocked(city) {
                     game.ShowFizzleSpell(spell, player)
                     return false
                 }
                 return true
             }
-            game.doCastCityEnchantmentFull(spell, player, LocationTypeEnemyCity, data.CityEnchantmentChaosRift, before, noCityCallback)
-        case "Cursed Lands":
-            before := func (city *citylib.City) bool {
-                if city.CheckDispel(spell) {
-                    game.ShowFizzleSpell(spell, player)
-                    return false
-                }
-                return true
-            }
-            game.doCastCityEnchantmentFull(spell, player, LocationTypeEnemyCity, data.CityEnchantmentCursedLands, before, noCityCallback)
-        case "Famine":
-            before := func (city *citylib.City) bool {
-                if city.CheckDispel(spell) {
-                    game.ShowFizzleSpell(spell, player)
-                    return false
-                }
-                return true
-            }
-            game.doCastCityEnchantmentFull(spell, player, LocationTypeEnemyCity, data.CityEnchantmentFamine, before, noCityCallback)
-        case "Pestilence":
-            before := func (city *citylib.City) bool {
-                if city.CheckDispel(spell) {
-                    game.ShowFizzleSpell(spell, player)
-                    return false
-                }
-                return true
-            }
-            game.doCastCityEnchantmentFull(spell, player, LocationTypeEnemyCity, data.CityEnchantmentPestilence, before, noCityCallback)
-        case "Evil Presence":
-            before := func (city *citylib.City) bool {
-                if city.CheckDispel(spell) {
-                    game.ShowFizzleSpell(spell, player)
-                    return false
-                }
-                return true
-            }
-            game.doCastCityEnchantmentFull(spell, player, LocationTypeEnemyCity, data.CityEnchantmentEvilPresence, before, noCityCallback)
+            game.doCastCityEnchantmentFull(spell, player, LocationTypeEnemyCity, curse, before, noCityCallback)
 
-
-        /*
-            GLOBAL ENCHANTMENTS
-        */
+        // Global enchantments
         case "Aura of Majesty":
             game.castGlobalEnchantment(data.EnchantmentAuraOfMajesty, player)
         case "Time Stop":
@@ -497,14 +465,14 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                         continue
                     }
 
-                    for _, stack := range owner.Stacks {
+                    for _, stack := range slices.Clone(owner.Stacks) {
 
                         city := cityStackInfo.FindCity(stack.X(), stack.Y(), stack.Plane())
-                        if city != nil && !city.CanTarget(spell) {
+                        if blocked(city) {
                             continue
                         }
 
-                        for _, unit := range stack.Units() {
+                        for _, unit := range slices.Clone(stack.Units()) {
                             ignore := unit.GetRace() == data.RaceFantastic
 
                             if unit.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonWings) ||
@@ -533,9 +501,8 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 stack, owner := game.Model.FindStack(tileX, tileY, game.Model.Plane)
                 if stack != nil {
 
-                    // FIXME: I think this check isn't needed because the SelectLocationForSpell should prevent selecting a city tile
                     city, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
-                    if city != nil && !city.CanTarget(spell) {
+                    if blocked(city) {
                         game.ShowFizzleSpell(spell, player)
                         return
                     }
@@ -544,7 +511,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
 
                     game.doCastOnMap(yield, tileX, tileY, 14, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
 
-                    for _, unit := range stack.Units() {
+                    for _, unit := range slices.Clone(stack.Units()) {
                         if rand.N(10) + 1 > combat.GetResistanceFor(unit, data.DeathMagic) - 1 {
                             owner.RemoveUnit(unit)
                         }
@@ -561,14 +528,8 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 stack, _ := game.Model.FindStack(tileX, tileY, game.Model.Plane)
                 if stack != nil {
 
-                    // FIXME: I think this check isn't needed because the SelectLocationForSpell should prevent selecting a city tile
                     city, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
-                    if city != nil && !city.CanTarget(spell) {
-                        game.ShowFizzleSpell(spell, player)
-                        return
-                    }
-
-                    if city != nil && city.CheckDispel(spell) {
+                    if blocked(city) {
                         game.ShowFizzleSpell(spell, player)
                         return
                     }
@@ -593,14 +554,14 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 cityStackInfo := game.Model.ComputeCityStackInfo()
 
                 for _, player := range game.Model.Players {
-                    for _, stack := range player.Stacks {
+                    for _, stack := range slices.Clone(player.Stacks) {
 
                         city := cityStackInfo.FindCity(stack.X(), stack.Y(), stack.Plane())
-                        if city != nil && !city.CanTarget(spell) {
+                        if blocked(city) {
                             continue
                         }
 
-                        for _, unit := range stack.Units() {
+                        for _, unit := range slices.Clone(stack.Units()) {
                             if unit.GetRace() == data.RaceFantastic {
 
                                 if unit.HasEnchantment(data.UnitEnchantmentSpellLock) ||
@@ -675,7 +636,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
                 city, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
                 if city != nil {
-                    if city.CheckDispel(spell) {
+                    if blocked(city) {
                         game.ShowFizzleSpell(spell, player)
                         return
                     }
@@ -685,7 +646,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
 
                 game.doCastOnMap(yield, tileX, tileY, 10, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
 
-                for _, unit := range enemyStack.Units() {
+                for _, unit := range slices.Clone(enemyStack.Units()) {
                     combat.ApplyAreaDamage(&UnitDamageWrapper{StackUnit: unit}, 6, units.DamageCold, 0)
                     if unit.GetHealth() <= 0 {
                         enemy.RemoveUnit(unit)
@@ -699,7 +660,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
         case "Fire Storm":
             selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
                 city, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
-                if city != nil && city.CheckDispel(spell) {
+                if blocked(city) {
                     game.ShowFizzleSpell(spell, player)
                     return
                 }
@@ -708,7 +669,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
 
                 game.doCastOnMap(yield, tileX, tileY, 6, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
 
-                for _, unit := range enemyStack.Units() {
+                for _, unit := range slices.Clone(enemyStack.Units()) {
                     combat.ApplyAreaDamage(&UnitDamageWrapper{StackUnit: unit}, 8, units.DamageImmolation, 0)
                     if unit.GetHealth() <= 0 {
                         enemy.RemoveUnit(unit)
@@ -742,7 +703,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
                 chosenCity, owner := game.Model.FindCity(tileX, tileY, game.Model.Plane)
 
-                if chosenCity.CheckDispel(spell) {
+                if blocked(chosenCity) {
                     game.ShowFizzleSpell(spell, player)
                     return
                 }
@@ -766,7 +727,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 chosenCity, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
 
                 // unclear if chaos ward makes the spell fizzle or if this tile just can't be selected
-                if chosenCity != nil && chosenCity.CheckDispel(spell) {
+                if blocked(chosenCity) {
                     game.ShowFizzleSpell(spell, player)
                     return
                 }
@@ -783,7 +744,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 chosenCity, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
 
                 // FIXME: it's not obvious if Chaos Ward prevents Corruption from being cast on city center. Left it here because it sounds logical
-                if chosenCity != nil && chosenCity.CheckDispel(spell) {
+                if blocked(chosenCity) {
                     game.ShowFizzleSpell(spell, player)
                     return
                 }
@@ -796,19 +757,11 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 game.doCastWarpNode(yield, tileX, tileY, player, spell.Sound)
             }
             game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeEnemyMeldedNode, SelectedFunc: selected}
-        case "Disenchant Area":
-
+        case "Disenchant Area", "Disenchant True":
             selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                game.doDisenchantArea(yield, player, spell, false, tileX, tileY)
+                game.doCastOnMap(yield, tileX, tileY, 9, spell.Sound, spell.Name, func (x int, y int, animationFrame int){})
+                game.cancelArea(player, spell, tileX, tileY, game.Model.Plane)
             }
-
-            game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeDisenchant, SelectedFunc: selected}
-        case "Disenchant True":
-
-            selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
-                game.doDisenchantArea(yield, player, spell, true, tileX, tileY)
-            }
-
             game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeDisenchant, SelectedFunc: selected}
         case "Wall of Stone":
             after := func (city *citylib.City) bool {
@@ -1055,6 +1008,7 @@ func (game *Game) MakeResurrectionUI(caster *playerlib.Player, heroes []*herolib
 type SelectedEnchantmentFunc func(data.Enchantment, *playerlib.Player, *string, image.Rectangle, *util.AlphaFadeFunc)
 
 func (game *Game) MakeSpellBindingUI(caster *playerlib.Player, spell spellbook.Spell) (*uilib.UIElementGroup, context.Context, error) {
+    strength := spell.CounterCost(caster.ComputeEffectiveSpellCost(spell, true))
     var group *uilib.UIElementGroup
     var quit context.Context
     var cancel context.CancelFunc
@@ -1081,26 +1035,13 @@ func (game *Game) MakeSpellBindingUI(caster *playerlib.Player, spell spellbook.S
     }
 
     selectedEnchantment := func (enchantment data.Enchantment, owner *playerlib.Player, uiTitle *string, faceRect image.Rectangle, fader *util.AlphaFadeFunc) {
-        dispelStrength := 20000
-
-        allSpells := game.AllSpells()
-        targetSpell := allSpells.FindByName(enchantment.String())
-
         sound, err := audio.LoadSound(game.Cache, spell.Sound)
         if err == nil {
             sound.Play()
         }
 
         group.AddElement(createSparksElement(faceRect, fader))
-        success := false
-
-        if spellbook.RollDispelChance(spellbook.ComputeDispelChance(dispelStrength, targetSpell.Cost(true), targetSpell.Magic, &owner.Wizard)) {
-            success = true
-            owner.RemoveEnchantment(enchantment)
-            caster.AddEnchantment(enchantment)
-
-            game.ApplyGlobalEnchantment(enchantment, caster)
-        }
+        success := game.dispelGlobal(caster, spell, strength, owner, enchantment)
 
         group.AddDelay(60, func(){
             if success {
@@ -1124,15 +1065,7 @@ func (game *Game) MakeSpellBindingUI(caster *playerlib.Player, spell spellbook.S
 }
 
 func (game *Game) MakeDisjunctionUI(caster *playerlib.Player, spell spellbook.Spell) (*uilib.UIElementGroup, context.Context, error) {
-    dispelStrength := spell.Cost(true)
-    if spell.Name == "Disjunction True" {
-        dispelStrength *= 3
-    }
-
-    if caster.Wizard.RetortEnabled(data.RetortRunemaster) {
-        dispelStrength *= 2
-    }
-
+    strength := spell.CounterCost(caster.ComputeEffectiveSpellCost(spell, true))
     var quit context.Context
     var cancel context.CancelFunc
     var group *uilib.UIElementGroup
@@ -1159,9 +1092,6 @@ func (game *Game) MakeDisjunctionUI(caster *playerlib.Player, spell spellbook.Sp
     }
 
     selectedEnchantment := func (enchantment data.Enchantment, owner *playerlib.Player, uiTitle *string, faceRect image.Rectangle, fader *util.AlphaFadeFunc) {
-        allSpells := game.AllSpells()
-        targetSpell := allSpells.FindByName(enchantment.String())
-
         group.AddElement(createSparksElement(faceRect, fader))
         // FIXME: verify this sound
         sound, err := audio.LoadSound(game.Cache, 29)
@@ -1169,13 +1099,7 @@ func (game *Game) MakeDisjunctionUI(caster *playerlib.Player, spell spellbook.Sp
             sound.Play()
         }
 
-        success := false
-
-        if spellbook.RollDispelChance(spellbook.ComputeDispelChance(dispelStrength, targetSpell.Cost(true), targetSpell.Magic, &owner.Wizard)) {
-            // show an animation/play a sound?
-            owner.RemoveEnchantment(enchantment)
-            success = true
-        }
+        success := game.dispelGlobal(caster, spell, strength, owner, enchantment)
 
         group.AddDelay(60, func(){
             if success {
@@ -1473,41 +1397,6 @@ func (game *Game) MakeSubversionUI(caster *playerlib.Player, spell spellbook.Spe
     */
 }
 
-// Returns true if the spell is rolled to be instantly fizzled on cast (caused by spells like Life Force)
-// also returns the reason why the fizzle occurred (due to tranquility, supress magic, etc
-func (game *Game) checkInstantFizzleForCastSpell(player *playerlib.Player, spell spellbook.Spell) (bool, FizzleReason) {
-    var dispelChances []FizzleReason
-
-    for _, checkingPlayer := range game.Model.Players {
-
-        // Tranquility effect: if it's a chaos spell, it should either resist a strength 500 dispel check or fizzle right away.
-        if spell.IsOfRealm(data.ChaosMagic) {
-            // FIXME: Not sure if multiple instances of Tranquility stack or are checked separately.
-            if checkingPlayer != player && checkingPlayer.HasEnchantment(data.EnchantmentTranquility) {
-                dispelChances = append(dispelChances, FizzleReason{Owner: checkingPlayer, Enchantment: data.EnchantmentTranquility})
-            }
-        }
-        // Life Force effect: if it's a death spell, it should either resist a strength 500 dispel check or fizzle right away.
-        if spell.IsOfRealm(data.DeathMagic) {
-            // FIXME: Not sure if multiple instances of Life Force stack or are checked separately.
-            if checkingPlayer != player && checkingPlayer.HasEnchantment(data.EnchantmentLifeForce) {
-                dispelChances = append(dispelChances, FizzleReason{Owner: checkingPlayer, Enchantment: data.EnchantmentLifeForce})
-            }
-        }
-
-        if checkingPlayer != player && checkingPlayer.HasEnchantment(data.EnchantmentSuppressMagic) {
-            dispelChances = append(dispelChances, FizzleReason{Owner: checkingPlayer, Enchantment: data.EnchantmentSuppressMagic})
-        }
-    }
-
-    for _, reason := range dispelChances {
-        if spellbook.RollDispelChance(spellbook.ComputeDispelChance(500, spell.Cost(true), spell.Magic, &player.Wizard)) {
-            return true, reason
-        }
-    }
-    return false, FizzleReason{}
-}
-
 func (game *Game) doCastSpellWard(player *playerlib.Player, spell spellbook.Spell) {
     wards := []data.CityEnchantment{
         data.CityEnchantmentLifeWard, data.CityEnchantmentSorceryWard,
@@ -1574,67 +1463,6 @@ func (game *Game) doCastSpellWard(player *playerlib.Player, spell spellbook.Spel
     }
 
     game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeFriendlyCity, SelectedFunc: selectCity}
-}
-
-func (game *Game) doDisenchantArea(yield coroutine.YieldFunc, player *playerlib.Player, spell spellbook.Spell, disenchantTrue bool, tileX int, tileY int) {
-    game.doCastOnMap(yield, tileX, tileY, 9, spell.Sound, spell.Name, func (x int, y int, animationFrame int){})
-
-    disenchantStrength := spell.Cost(true)
-    if disenchantTrue {
-        // strength is 3x mana cost
-        disenchantStrength = spell.Cost(true) * 3
-    }
-
-    if player.Wizard.RetortEnabled(data.RetortRunemaster) {
-        disenchantStrength *= 2
-    }
-
-    allSpells := game.AllSpells()
-
-    city, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
-    if city != nil {
-        for _, enchantment := range city.Enchantments.Values() {
-            if enchantment.Owner != player.GetBanner() {
-                spell := allSpells.FindByName(enchantment.Enchantment.SpellName())
-                cost := spell.Cost(true)
-                dispellChance := spellbook.ComputeDispelChance(disenchantStrength, cost, spell.Magic, &game.GetPlayerByBanner(enchantment.Owner).Wizard)
-                if spellbook.RollDispelChance(dispellChance) {
-                    city.RemoveEnchantments(enchantment.Enchantment)
-                }
-            }
-        }
-    }
-
-    stack, owner := game.Model.FindStack(tileX, tileY, game.Model.Plane)
-    if stack != nil && owner != player {
-        for _, unit := range stack.Units() {
-            var toRemove []data.UnitEnchantment
-            for _, enchantment := range unit.GetEnchantments() {
-                spell := allSpells.FindByName(enchantment.SpellName())
-                cost := spell.Cost(true)
-                dispellChance := spellbook.ComputeDispelChance(disenchantStrength, cost, spell.Magic, &owner.Wizard)
-                if rand.N(100) < dispellChance {
-                    toRemove = append(toRemove, enchantment)
-                }
-            }
-
-            for _, enchantment := range toRemove {
-                unit.RemoveEnchantment(enchantment)
-            }
-        }
-    }
-
-    mapUse := game.GetMap(game.Model.Plane)
-    magicNode := mapUse.GetMagicNode(tileX, tileY)
-    if magicNode != nil && magicNode.Warped && magicNode.WarpedOwner != player {
-        warpNode := allSpells.FindByName("Warp Node")
-        cost := warpNode.Cost(true)
-        dispellChance := spellbook.ComputeDispelChance(disenchantStrength, cost, warpNode.Magic, &game.GetPlayerByBanner(magicNode.WarpedOwner.GetBanner()).Wizard)
-
-        if rand.N(100) < dispellChance {
-            magicNode.Warped = false
-        }
-    }
 }
 
 func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, animationIndex int, before UnitEnchantmentCallback, after UnitEnchantmentCallback) {

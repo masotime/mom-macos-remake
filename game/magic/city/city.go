@@ -892,58 +892,6 @@ func (city *City) ComputeUnrest() int {
     return min(city.Citizens(), max(0, rebels - pacified - min(4, guards / 2)))
 }
 
-// true if the spell should be dispelled during casting
-func (city *City) CheckDispel(spell spellbook.Spell) bool {
-    switch spell.Name {
-        case "Chaos Rift", "Call the Void", "Raise Volcano", "Corruption":
-            if city.HasAnyOfEnchantments(data.CityEnchantmentConsecration, data.CityEnchantmentChaosWard) {
-                return true
-            }
-
-            return city.CheckDispelNightshade(spell)
-        case "Cursed Lands", "Famine", "Evil Presence", "Pestilence":
-            if city.HasAnyOfEnchantments(data.CityEnchantmentConsecration, data.CityEnchantmentDeathWard) {
-                return true
-            }
-            return city.CheckDispelNightshade(spell)
-        case "Ice Storm", "Stasis", "Fire Storm", "Black Wind":
-            return city.CheckDispelNightshade(spell)
-    }
-
-    return false
-}
-
-func (city *City) CheckDispelNightshade(spell spellbook.Spell) bool {
-    tiles := city.EffectiveNightshade()
-    if tiles == 0 {
-        return false
-    }
-
-    nightshadeStrength := 100 * tiles
-
-    dispelChance := 1000 * nightshadeStrength / (nightshadeStrength + spell.Cost(true))
-    return rand.N(1000) < dispelChance
-}
-
-// returns the number of nightshade tiles that contribute to the city dispelling enemy wizards spells
-func (city *City) EffectiveNightshade() int {
-    if city.Buildings.Contains(buildinglib.BuildingShrine) || city.Buildings.Contains(buildinglib.BuildingSagesGuild) {
-        catchment := city.GetCatchmentArea()
-        count := 0
-        for _, tile := range catchment {
-            // if the tile is corrupted there will be no nightshade bonus on it
-            if tile.GetBonus() == data.BonusNightshade {
-                count += 1
-            }
-        }
-
-        return count
-    }
-
-    // if no shrine or sages guild, then there is no effective nightshade
-    return 0
-}
-
 /* returns the maximum number of citizens. population is citizens * 1000
  */
 func (city *City) MaximumCitySize() int {
@@ -1451,26 +1399,6 @@ func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
     city.ResetCitizens()
 
     return cityEvents
-}
-
-func (city *City) MaybeDispelNightshade() {
-    if city.EffectiveNightshade() > 0 {
-
-        var toRemove []Enchantment
-        for _, enchantment := range city.Enchantments.Values() {
-            // if this is an enemy enchantment then attempt to dispel it
-            if enchantment.Owner != city.ReignProvider.GetBanner() {
-                spell := city.CityServices.GetSpellByName(enchantment.Enchantment.SpellName())
-                if city.CheckDispelNightshade(spell) {
-                    toRemove = append(toRemove, enchantment)
-                }
-            }
-        }
-
-        for _, enchantment := range toRemove {
-            city.CancelEnchantment(enchantment.Enchantment, enchantment.Owner)
-        }
-    }
 }
 
 func (city *City) AllowedBuildings(what buildinglib.Building) []buildinglib.Building {

@@ -2603,6 +2603,9 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                                 after = func(){}
                             }
                             game.doCastGlobalEnchantment(yield, player, castGlobal.Enchantment, after)
+                        } else if castGlobal.After != nil {
+                            // Detect Magic controls the animation. Hidden casts still take effect.
+                            castGlobal.After()
                         }
                     case *GameEventSelectLocationForSpell:
                         selectLocation := event.(*GameEventSelectLocationForSpell)
@@ -7152,69 +7155,35 @@ func (game *Game) doMeteorStorm() {
         return
     }
 
-    affectedPlayers := set.NewSet[*playerlib.Player]()
-    for _, player := range game.Model.Players {
-        if player.Defeated {
-            continue
-        }
-
-        // add every other player to the affected set.
-        // if another player also cast meteor storm, then ultimately the current player will also
-        // be added to the set, meaning both players' meteor storms affects the other
-        if player.HasEnchantment(data.EnchantmentMeteorStorm) {
-            for _, otherPlayer := range game.Model.Players {
-                if otherPlayer != player {
-                    affectedPlayers.Insert(otherPlayer)
-                }
-            }
-        }
-    }
-
+    // One pass per caster, including the caster's own field armies.
+    // The original monthly counter check always supplies player zero.
+    human := game.Model.GetHumanPlayer()
+    cost := 0
+    if human.CastingSpell.Valid() { cost = human.CastingSpell.CounterCost(human.CastingCost) }
+    spell := spellbook.Spell{Name: "Meteor Storm", Magic: data.ChaosMagic}
     entityInfo := game.Model.ComputeCityStackInfo()
 
-    for _, player := range game.Model.Players {
-        if player.Defeated {
-            continue
-        }
-
-        // non-garrisoned units take immolation damage
-        var toRemove []units.StackUnit
-        for unit := range player.Units() {
-            if entityInfo.FindCity(unit.GetX(), unit.GetY(), unit.GetPlane()) == nil {
-                immolate(unit)
-                if unit.GetHealth() <= 0 {
-                    toRemove = append(toRemove, unit)
+    for _, caster := range game.Model.Players {
+        if caster.Defeated || !caster.HasEnchantment(data.EnchantmentMeteorStorm) { continue }
+        for _, player := range game.Model.Players {
+            if player.Defeated { continue }
+            for _, unit := range slices.Collect(player.Units()) {
+                if entityInfo.FindCity(unit.GetX(), unit.GetY(), unit.GetPlane()) == nil {
+                    immolate(unit)
+                    if unit.GetHealth() <= 0 { player.RemoveUnit(unit) }
                 }
             }
-        }
-
-        for _, unit := range toRemove {
-            player.RemoveUnit(unit)
-        }
-
-        if affectedPlayers.Contains(player) {
-            var removeCities []*citylib.City
+            if player == caster { continue }
             for _, city := range player.Cities {
-                // chaos ward and consecration protect the city
-                if city.HasEnchantment(data.CityEnchantmentChaosWard) || city.HasEnchantment(data.CityEnchantmentConsecration) {
-                    continue
-                }
-
-                // destroy all outposts
+                if city.Counters(spell, cost, &human.Wizard) { continue }
                 if city.Outpost {
-                    removeCities = append(removeCities, city)
+                    player.RemoveCity(city)
                     continue
                 }
-
                 city.DamageBuildings(1, rand.IntN)
-            }
-
-            for _, city := range removeCities {
-                player.RemoveCity(city)
             }
         }
     }
-
 }
 
 // stolen from combat/model.go
