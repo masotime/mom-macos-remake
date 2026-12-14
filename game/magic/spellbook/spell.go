@@ -736,8 +736,19 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
         }
     }
 
+    var closeBook uilib.UIClickElementFunc
+    if !pickResearchSpell {
+        closing := false
+        closeBook = func(*uilib.UIElement) {
+            if closing { return }
+            closing = true
+            getAlpha = ui.MakeFadeOut(fadeSpeed)
+            ui.AddDelay(fadeSpeed, func(){ quit = true })
+        }
+    }
     elements = append(elements, &uilib.UIElement{
         Rect: rect,
+        Escape: closeBook,
         Inside: func (this *uilib.UIElement, x int, y int){
             posX = x
             posY = y
@@ -816,15 +827,7 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
                 }
             }
         },
-        NotLeftClicked: func(this *uilib.UIElement){
-            if !pickResearchSpell {
-                getAlpha = ui.MakeFadeOut(fadeSpeed)
-                ui.AddDelay(fadeSpeed, func(){
-                    // ui.RemoveElements(elements)
-                    quit = true
-                })
-            }
-        },
+        NotLeftClicked: closeBook,
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
                 drawStudy(screen, halfPages, showLeftPage, showRightPage, knownSpells, researchingSpell, learnedSpell, researchProgress, actualResearch, castingSkill, spellDescriptions, caster, pickResearchSpell, researchSpellIndex, getAlpha())
@@ -1886,12 +1889,12 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
 
     cancelRect := image.Rect(0, 0, 18, 25).Add(image.Pt(170, 170))
     if scale.HD { cancelRect = image.Rect(150,174,208,193) }
+    closeBook := func(*uilib.UIElement){ shutdown(Spell{}, false) }
     elements = append(elements, &uilib.UIElement{
         Rect: cancelRect,
         Layer: 1,
-        LeftClick: func(this *uilib.UIElement){
-            shutdown(Spell{}, false)
-        },
+        LeftClick: closeBook,
+        Escape: closeBook,
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD { uilib.DrawHDButton(screen, cancelRect, "Close", false, getAlpha()) }
             // vector.StrokeRect(screen, float32(cancelRect.Min.X), float32(cancelRect.Min.Y), float32(cancelRect.Dx()), float32(cancelRect.Dy()), 1, color.RGBA{R: 255, G: 255, B: 255, A: 255}, false)

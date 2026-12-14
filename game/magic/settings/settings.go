@@ -99,15 +99,15 @@ func MakeSettingsUI(yield coroutine.YieldFunc, parentUI *uilib.UI, cache *lbx.Lb
 
     ok, _ := imageCache.GetImage("load.lbx", 4, 0)
 
+    done := func(*uilib.UIElement){
+        getAlpha = group.MakeFadeOut(7)
+        group.AddDelay(7, cancel)
+    }
     group.AddElement(&uilib.UIElement{
         Layer: settingsLayer,
         Rect: util.ImageRect(266, 176, ok),
-        LeftClick: func(element *uilib.UIElement){
-            getAlpha = group.MakeFadeOut(7)
-            group.AddDelay(7, func(){
-                cancel()
-            })
-        },
+        LeftClick: done,
+        Escape: done,
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
                 uilib.DrawHDButton(screen, element.Rect, "OK", settingsHover(element.Rect), getAlpha())

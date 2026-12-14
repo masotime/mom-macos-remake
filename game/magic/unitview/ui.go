@@ -258,6 +258,13 @@ func MakeGenericContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, di
 
     okRect := util.ImageRect(257, 169, buttonBackgrounds[0])
     okIndex := 0
+    closing := false
+    closeCard := func(*uilib.UIElement){
+        if closing { return }
+        closing = true
+        getAlpha = ui.MakeFadeOut(fadeSpeed)
+        ui.AddDelay(fadeSpeed, func(){ ui.RemoveGroup(uiGroup) })
+    }
     uiGroup.AddElement(&uilib.UIElement{
         Layer: 1,
         Order: 1,
@@ -265,13 +272,8 @@ func MakeGenericContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, di
         LeftClick: func(this *uilib.UIElement){
             okIndex = 1
         },
-        LeftClickRelease: func(this *uilib.UIElement){
-            getAlpha = ui.MakeFadeOut(fadeSpeed)
-
-            ui.AddDelay(fadeSpeed, func(){
-                ui.RemoveGroup(uiGroup)
-            })
-        },
+        LeftClickRelease: closeCard,
+        Escape: closeCard,
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
                 uilib.DrawHDButton(screen, element.Rect, "OK", okIndex != 0, getAlpha())

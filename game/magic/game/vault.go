@@ -405,6 +405,13 @@ func (game *Game) showVaultScreen(createdArtifact *artifact.Artifact, player *pl
         okImages, _ := imageCache.GetImages("armylist.lbx", 8)
         index := 0
         rect := util.ImageRect(237, 177, okImages[index])
+        closeVault := func(*uilib.UIElement){
+            // Keep the vault open until the carried item is placed.
+            if selectedItem.Item == nil {
+                index = 0
+                quit = true
+            }
+        }
         return &uilib.UIElement{
             Rect: rect,
             PlaySoundLeftClick: true,
@@ -413,13 +420,8 @@ func (game *Game) showVaultScreen(createdArtifact *artifact.Artifact, player *pl
                     index = 1
                 }
             },
-            LeftClickRelease: func(element *uilib.UIElement){
-                if selectedItem.Item == nil {
-                    index = 0
-                    // can't quit the screen while holding an item
-                    quit = true
-                }
-            },
+            LeftClickRelease: closeVault,
+            Escape: closeVault,
             Draw: func(element *uilib.UIElement, screen *ebiten.Image){
                 var options ebiten.DrawImageOptions
                 options.GeoM.Translate(float64(rect.Min.X), float64(rect.Min.Y))

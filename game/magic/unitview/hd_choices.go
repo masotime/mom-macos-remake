@@ -26,7 +26,8 @@ func hdUnitChoices(ui *uilib.UI, stack []UnitView, title string, clicked func(Un
 		a = ui.MakeFadeOut(7)
 		ui.AddDelay(7, func() { ui.RemoveElements(elements); clicked(unit) })
 	}
-	elements = append(elements, &uilib.UIElement{Layer: 1, Rect: box, LeftClick: func(*uilib.UIElement) { choose(nil) }, Draw: func(_ *uilib.UIElement, dst *ebiten.Image) {
+	cancel := func(*uilib.UIElement) { choose(nil) }
+	elements = append(elements, &uilib.UIElement{Layer: 1, Rect: box, LeftClick: cancel, Escape: cancel, Draw: func(_ *uilib.UIElement, dst *ebiten.Image) {
 		uilib.DrawHDPanel(dst, box, a())
 		skin.Center(dst, title, image.Rect(45, top+1, 275, top+19), 11, skin.Gold, a())
 		skin.Center(dst, "Cancel", image.Rect(70, box.Max.Y-17, 250, box.Max.Y-2), 8.6, skin.Quiet, a())

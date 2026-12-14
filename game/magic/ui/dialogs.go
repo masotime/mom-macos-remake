@@ -186,13 +186,15 @@ func MakeErrorElement(ui UIContainer, cache *lbx.LbxCache, imageCache *util.Imag
 
 func MakeErrorElementWithLayer(ui UIContainer, cache *lbx.LbxCache, imageCache *util.ImageCache, message string, layer UILayer, clicked func()) *UIElement {
     if scale.HD {
+        dismiss := func(this *UIElement){
+            ui.RemoveElement(this)
+            if clicked != nil { clicked() }
+        }
         return &UIElement{
             Rect: image.Rect(0, 0, data.ScreenWidth, data.ScreenHeight),
             Layer: layer,
-            LeftClick: func(this *UIElement){
-                ui.RemoveElement(this)
-                if clicked != nil { clicked() }
-            },
+            LeftClick: dismiss,
+            Escape: dismiss,
             Draw: func(_ *UIElement, dst *ebiten.Image){
                 DrawHDMessage(dst, "Notice", message, 1)
             },
@@ -254,7 +256,7 @@ func MakeConfirmDialog(container UIContainer, cache *lbx.LbxCache, imageCache *u
 
 func MakeConfirmDialogWithLayer(container UIContainer, cache *lbx.LbxCache, imageCache *util.ImageCache, layer UILayer, message string, center bool, confirm func(), cancel func()) []*UIElement {
     if scale.HD {
-        return MakeHDDecision(container, layer, message, center, nil, Selection{Name: "No", Action: cancel}, Selection{Name: "Yes", Action: confirm})
+        return MakeHDDecision(container, layer, message, center, nil, Selection{Name: "No", Action: cancel, Cancel: true}, Selection{Name: "Yes", Action: confirm})
     }
     // a button that says 'Yes'
     yesButtons, _ := imageCache.GetImages("resource.lbx", 3)
@@ -406,7 +408,7 @@ func MakeLairConfirmDialog(ui UIContainer, cache *lbx.LbxCache, imageCache *util
 
 func MakeLairConfirmDialogWithLayer(ui UIContainer, cache *lbx.LbxCache, imageCache *util.ImageCache, lairPicture *util.Animation, layer UILayer, message string, confirm func(), cancel func()) []*UIElement {
     if scale.HD {
-        return MakeHDDecision(ui, layer, message, true, lairPicture, Selection{Name: "Leave", Action: cancel}, Selection{Name: "Enter", Action: confirm})
+        return MakeHDDecision(ui, layer, message, true, lairPicture, Selection{Name: "Leave", Action: cancel, Cancel: true}, Selection{Name: "Enter", Action: confirm})
     }
     confirmX := 67
     confirmY := 40
@@ -611,6 +613,7 @@ type Selection struct {
     Hotkey string
     Icon *ebiten.Image
     Selected bool
+    Cancel bool // safe Escape action for MakeHDDecision
 }
 
 type SelectionFonts struct {

@@ -179,7 +179,12 @@ func (e *UIElement) OnModalKeys(f UIKeyFunc) { e.modalKeys = f }
 
 // A modal shortcut must not also issue an order to the underlying map.
 func (ui *UI) routeModalKeys(keys []ebiten.Key) bool {
+	escape := slices.Contains(keys, ebiten.KeyEscape)
 	for _, e := range slices.Backward(ui.GetHighestLayer()) {
+		if escape && e.Escape != nil {
+			e.Escape(e)
+			return true
+		}
 		if e.modalKeys != nil {
 			e.modalKeys(keys)
 			return true

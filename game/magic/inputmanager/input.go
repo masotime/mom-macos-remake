@@ -123,6 +123,12 @@ func Update() {
     theInputManager.Update()
 }
 
+// DismissNotice advances an informational screen with no choice to make.
+func DismissNotice() bool {
+    return LeftClick() || inpututil.IsKeyJustPressed(ebiten.KeyEscape) ||
+        inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyEnter)
+}
+
 func LeftClick() bool {
     if !updated {
         log.Fatal("InputManager.Update() not called")

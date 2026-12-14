@@ -101,6 +101,9 @@ func MakeHDDecision(c UIContainer, layer UILayer, message string, center bool, p
 	}
 	elements = append(elements, shield)
 	for i, choice := range choices {
+		if choice.Cancel || len(choices) == 1 {
+			shield.Escape = func(*UIElement) { decide(choice.Action) }
+		}
 		cx := 160 + (2*i+1-len(choices))*43
 		y := d.panel.Max.Y - 25
 		pressed := false

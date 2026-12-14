@@ -1312,7 +1312,7 @@ func (game *Game) showNewBuilding(yield coroutine.YieldFunc, city *citylib.City,
         if quit {
             quitCounter += 1
         } else {
-            if inputmanager.LeftClick() || inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+            if inputmanager.DismissNotice() {
                 quit = true
                 getAlpha = util.MakeFadeOut(7, &game.Counter)
             }
@@ -1423,7 +1423,7 @@ func (game *Game) showScroll(yield coroutine.YieldFunc, title string, text strin
     for !quit {
         game.Counter += 1
 
-        if inputmanager.LeftClick() || inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+        if inputmanager.DismissNotice() {
             quit = true
         }
 
@@ -1506,10 +1506,10 @@ func (game *Game) showOutpost(yield coroutine.YieldFunc, city *citylib.City, sta
     } else {
         cityview.AddOutpostSpells(group, city, rect, &game.Help, game.Cache, &game.ImageCache)
     }
+    closeOutpost := func(*uilib.UIElement){ quit = true }
     group.AddElement(&uilib.UIElement{
-        LeftClick: func(element *uilib.UIElement){
-            quit = true
-        },
+        LeftClick: closeOutpost,
+        Escape: closeOutpost,
         Order: 0,
         Layer: 1,
         Rect: rect,
@@ -1738,8 +1738,7 @@ func (game *Game) doSummon(yield coroutine.YieldFunc, summonObject *summon.Summo
     defer game.PopDrawer()
 
     for summonObject.Update() == summon.SummonStateRunning {
-        leftClick := inputmanager.LeftClick()
-        if leftClick {
+        if inputmanager.DismissNotice() {
             break
         }
 
@@ -2413,7 +2412,7 @@ func (game *Game) doRandomEvent(yield coroutine.YieldFunc, event *RandomEvent, s
 
     for !quit {
         game.Counter += 1
-        if inputmanager.LeftClick() {
+        if inputmanager.DismissNotice() {
             quit = true
         }
         if yield() != nil {
@@ -4829,12 +4828,12 @@ func (game *Game) doTreasurePopup(yield coroutine.YieldFunc, player *playerlib.P
 
     getAlpha := util.MakeFadeIn(7, &game.Counter)
 
+    dismiss := func(*uilib.UIElement){ uiDone = true }
     element := &uilib.UIElement{
         Layer: 2,
         Rect: image.Rect(0, 0, data.ScreenWidth, data.ScreenHeight),
-        LeftClick: func (element *uilib.UIElement){
-            uiDone = true
-        },
+        LeftClick: dismiss,
+        Escape: dismiss,
         Draw: func (element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
                 drawTreasure(screen, treasure, getAlpha())

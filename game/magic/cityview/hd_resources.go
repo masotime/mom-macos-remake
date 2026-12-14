@@ -169,7 +169,7 @@ func resourceReport(ui *uilib.UI, title string, resources []ResourceUsage) []*ui
 		ui.AddDelay(7, func() { ui.RemoveElements(all) })
 	}
 	all = append(all, &uilib.UIElement{
-		Layer: 1, Rect: image.Rect(0, 0, 320, 200), LeftClick: close,
+		Layer: 1, Rect: image.Rect(0, 0, 320, 200), LeftClick: close, Escape: close,
 		Scroll: func(_ *uilib.UIElement, _, dy float64) {
 			if dy < 0 {
 				page = min(page+1, pages-1)

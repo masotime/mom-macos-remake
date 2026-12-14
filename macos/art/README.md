@@ -19,6 +19,7 @@ The examples below use the optional Alderkeep sample. Launch it with `open -n "d
 | Minimap | Click to recenter the view or drag the light rectangle to pan. The focus follows the pointer across the map seam. |
 | Map hover | The lower corner compares tile yields with a city's maximum population, production and gold bonuses. Special resources, scouting and settlement restrictions appear when relevant. The panel moves aside to keep your target clear. |
 | **Info → Surveyor** | Open the full survey and hover over a square to inspect it. **Cancel** or **Esc** returns to the map. |
+| **Esc** | Close the topmost help page, book, report, unit card or menu. Esc backs out of cancellable orders and confirmation dialogs. Required decisions such as picking research or deciding a captured city's fate still need a choice. Place any carried vault item before closing. |
 | **C** or **Capital** | Inspect the buildings and citizens. Look for the orange forge, sparks and moving smoke in the Smithy. Hover over a building to identify it. Use **OK** to return. |
 | **Change** in the capital | Inspect [buildings](../../dist/Playtest/frames/ports/unchanged.png) or [recruits](../../dist/Playtest/frames/order/knights.png). Right-click a choice or ability for help. **OK**, Enter or a double-click applies the selection. **Cancel** or Escape keeps the current project. |
 | **Cities** | Left-click a city to visit it. Right-click its row to choose production. [View the city list](../../dist/Playtest/frames/populace/list.png). |

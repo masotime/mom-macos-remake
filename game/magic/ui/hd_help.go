@@ -237,6 +237,7 @@ func makeHDHelp(container UIContainer, layer UILayer, art *ebiten.Image, first h
 		Draw:       func(_ *UIElement, dst *ebiten.Image) { page.draw(dst, opacity(), int(math.Round(offset))) },
 		LeftClick:  closePage,
 		RightClick: closePage,
+		Escape:     closePage,
 		Scroll:     func(_ *UIElement, _, dy float64) { offset = min(float64(page.overflow), max(0, offset-9*dy)) },
 	}
 }

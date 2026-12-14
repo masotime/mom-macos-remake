@@ -260,6 +260,11 @@ func MakeTransmuteElements(ui *uilib.UI, smallFont *font.Font, player *playerlib
     }
 
     // cancel button
+    cancelAlchemy := func(*uilib.UIElement){
+        if finished { return }
+        cancelIndex = 0
+        finish()
+    }
     group.AddElement(&uilib.UIElement{
         Rect: cancelRect,
         Layer: 1,
@@ -267,13 +272,8 @@ func MakeTransmuteElements(ui *uilib.UI, smallFont *font.Font, player *playerlib
         LeftClick: func(element *uilib.UIElement){
             cancelIndex = 1
         },
-        LeftClickRelease: func(element *uilib.UIElement){
-            if finished {
-                return
-            }
-            cancelIndex = 0
-            finish()
-        },
+        LeftClickRelease: cancelAlchemy,
+        Escape: cancelAlchemy,
         RightClick: func(element *uilib.UIElement){
             helpEntries := help.GetEntries(371)
             if helpEntries != nil {
@@ -705,12 +705,12 @@ func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.
     // ok button
     okRect := image.Rect(296, 185, 316, 195)
     if scale.HD { okRect = returnButton }
+    done := func(*uilib.UIElement){ magic.State = MagicScreenStateDone }
     group.AddElement(&uilib.UIElement{
         Rect: okRect,
         PlaySoundLeftClick: true,
-        LeftClick: func(element *uilib.UIElement){
-            magic.State = MagicScreenStateDone
-        },
+        LeftClick: done,
+        Escape: done,
         RightClick: func(element *uilib.UIElement){
             helpEntries := help.GetEntries(248)
             if helpEntries != nil {

@@ -244,12 +244,12 @@ func MakeKeysUI(yield coroutine.YieldFunc, parentUI *uilib.UI, cache *lbx.LbxCac
 
     makeCloseButton := func(x int, y int, label string) *uilib.UIElement {
         rect := image.Rect(x, y, x + 40, y + 13)
+        closeKeys := func(*uilib.UIElement){ cancel() }
         return &uilib.UIElement{
             Layer: keysLayer,
             Rect: rect,
-            LeftClick: func(element *uilib.UIElement){
-                cancel()
-            },
+            LeftClick: closeKeys,
+            Escape: closeKeys,
             Draw: func(element *uilib.UIElement, screen *ebiten.Image){
                 if scale.HD {
                     uilib.DrawHDButton(screen, rect, label, settingsHover(rect), 1)

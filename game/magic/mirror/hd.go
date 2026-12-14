@@ -31,6 +31,7 @@ func hdMirror(ui *uilib.UI, p *playerlib.Player, showResources bool, rel *player
 		ui.AddDelay(7, func() { ui.RemoveElement(e) })
 	}
 	e.LeftClick, e.NotLeftClicked, e.RightClick = close, close, close
+	e.Escape = close
 	e.Draw = func(_ *uilib.UIElement, dst *ebiten.Image) {
 		drawMirror(dst, p, showResources, rel, fade())
 	}
@@ -105,5 +106,5 @@ func drawMirror(dst *ebiten.Image, p *playerlib.Player, showResources bool, rel 
 		skin.Icon(dst, skin.UnitPortrait(h), x+2, y+1, 13, a)
 		skin.Text(dst, h.GetFullName(), image.Rect(x+17, y, x+99, y+15), 7.6, skin.Cream, a)
 	}
-	skin.Center(dst, "Click to return", image.Rect(80, 174, 240, 190), 7.8, skin.Quiet, a)
+	skin.Center(dst, "Click or Esc to return", image.Rect(80, 174, 240, 190), 7.8, skin.Quiet, a)
 }

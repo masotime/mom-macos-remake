@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/kazzmir/master-of-magic/game/magic/camera"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -62,13 +63,18 @@ func (game *Game) hdAdvisor(yield coroutine.YieldFunc, history bool) {
 	} else {
 		powerBars(surface, players)
 	}
-	skin.Center(surface, "Click to return", image.Rect(86, 179, 234, 194), 7.6, skin.Quiet, 1)
+	skin.Center(surface, "Click or Esc to return", image.Rect(86, 179, 234, 194), 7.6, skin.Quiet, 1)
+	dismiss := func(*uilib.UIElement) {
+		fade = group.MakeFadeOut(7)
+		group.AddDelay(7, cancel)
+	}
 	group.AddElement(&uilib.UIElement{Layer: 1, Rect: image.Rect(0, 0, 320, 200),
+		LeftClick: dismiss, Escape: dismiss,
 		Draw: func(_ *uilib.UIElement, dst *ebiten.Image) {
 			var opts ebiten.DrawImageOptions
 			opts.ColorScale.ScaleAlpha(fade())
 			dst.DrawImage(surface, &opts)
-		}, LeftClick: func(*uilib.UIElement) { fade = group.MakeFadeOut(7); group.AddDelay(7, cancel) },
+		},
 	})
 	game.doRunUI(yield, group, quit)
 }
@@ -276,7 +282,7 @@ func (game *Game) hdAtlas(yield coroutine.YieldFunc) {
 	})
 	defer game.PopDrawer()
 	for yield() == nil {
-		if inputmanager.RightClick() {
+		if inputmanager.RightClick() || inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 			return
 		}
 		if inputmanager.LeftClick() {

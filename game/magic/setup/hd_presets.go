@@ -122,7 +122,7 @@ func (p *presetPicker) confirmDelete() {
 		p.s.State, p.s.UI = p.page()
 	}
 	message := fmt.Sprintf("Delete the preset for %s?\nSaved games will be kept.", target.label)
-	elements := uilib.MakeHDDecision(p.ui, 1, message, true, nil, uilib.Selection{Name: "Cancel"}, uilib.Selection{Name: "Delete", Action: remove})
+	elements := uilib.MakeHDDecision(p.ui, 1, message, true, nil, uilib.Selection{Name: "Cancel", Cancel: true}, uilib.Selection{Name: "Delete", Action: remove})
 	elements[0].OnModalKeys(func(keys []ebiten.Key) {
 		if slices.Contains(keys, ebiten.KeyEscape) {
 			p.ui.RemoveElements(elements)

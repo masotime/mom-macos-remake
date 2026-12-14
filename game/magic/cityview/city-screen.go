@@ -990,12 +990,12 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
     if err == nil {
         okX := 286
         okY := 188
+        done := func(*uilib.UIElement){ cityScreen.State = CityScreenStateDone }
         group.AddElement(&uilib.UIElement{
             Rect: image.Rect(okX, okY, okX + okButton.Bounds().Dx(), okY + okButton.Bounds().Dy()),
             PlaySoundLeftClick: true,
-            LeftClick: func(element *uilib.UIElement) {
-                cityScreen.State = CityScreenStateDone
-            },
+            LeftClick: done,
+            Escape: done,
             RightClick: func(element *uilib.UIElement) {
                 helpEntries := help.GetEntries(307)
                 if helpEntries != nil {
@@ -2732,6 +2732,9 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
     currentUnitName := ""
 
     ui := &uilib.UI{
+        HandleKeys: func(keys []ebiten.Key){
+            if slices.Contains(keys, ebiten.KeyEscape) { quit = true }
+        },
         LeftClick: func(){
             quit = true
         },

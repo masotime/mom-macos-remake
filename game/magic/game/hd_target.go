@@ -24,9 +24,9 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
 
-func targetButton(group *ui.UIElementGroup, layer ui.UILayer, box image.Rectangle, label string, fader *util.AlphaFadeFunc, enabled func() bool, act func()) {
+func targetButton(group *ui.UIElementGroup, layer ui.UILayer, box image.Rectangle, label string, fader *util.AlphaFadeFunc, enabled func() bool, act func()) *ui.UIElement {
 	pressed := false
-	group.AddElement(&ui.UIElement{
+	button := &ui.UIElement{
 		Layer: layer, Rect: box,
 		LeftClick: func(*ui.UIElement) { pressed = enabled() },
 		LeftClickRelease: func(*ui.UIElement) {
@@ -42,7 +42,14 @@ func targetButton(group *ui.UIElementGroup, layer ui.UILayer, box image.Rectangl
 			}
 			ui.DrawHDButton(dst, e.Rect, label, pressed, a)
 		},
-	})
+	}
+	group.AddElement(button)
+	return button
+}
+
+func targetCancel(group *ui.UIElementGroup, layer ui.UILayer, box image.Rectangle, fader *util.AlphaFadeFunc, enabled func() bool, cancel func()) {
+	button := targetButton(group, layer, box, "Cancel", fader, enabled, cancel)
+	button.Escape = button.LeftClickRelease
 }
 
 // Use the selected portrait's actual bounds. Glowing arcs travel in opposite
@@ -192,7 +199,7 @@ func hdWizardSelection(finish context.CancelFunc, cache *lbx.LbxCache, header st
 			},
 		})
 	}
-	targetButton(group, layer, image.Rect(238, 166, 287, 182), "Cancel", &fader, func() bool { return ready }, func() { ready = false; finish() })
+	targetCancel(group, layer, image.Rect(238, 166, 287, 182), &fader, func() bool { return ready }, func() { ready = false; finish() })
 	return group
 }
 
@@ -232,7 +239,7 @@ func hdResurrection(group *ui.UIElementGroup, heroes []*hero.Hero, choose func(*
 			},
 		})
 	}
-	targetButton(group, layer, image.Rect(59, 166, 111, 182), "Cancel", &fade, func() bool { return true }, cancel)
+	targetCancel(group, layer, image.Rect(59, 166, 111, 182), &fade, func() bool { return true }, cancel)
 }
 
 type globalChoice struct {
@@ -337,7 +344,7 @@ func (game *Game) hdEnchantmentSelection(caster *player.Player, spell spellbook.
 		targetButton(group, layer, image.Rect(33, 167, 84, 183), "Previous", &fade, func() bool { return ready && page > 0 }, func() { move(-1) })
 		targetButton(group, layer, image.Rect(125, 167, 176, 183), "Next", &fade, func() bool { return ready && page < last }, func() { move(1) })
 	}
-	targetButton(group, layer, image.Rect(235, 167, 286, 183), "Cancel", &fade, func() bool { return ready }, func() { ready = false; cancel() })
+	targetCancel(group, layer, image.Rect(235, 167, 286, 183), &fade, func() bool { return ready }, func() { ready = false; cancel() })
 	return group, quit, cancel, nil
 }
 
@@ -358,16 +365,17 @@ func (game *Game) hdFizzle(reason FizzleReason, caster *player.Player, spell spe
 	interrupted := person(caster) + " " + spell.DisplayName() + " fizzled."
 	caption := owner + " " + cause + " blocked the spell."
 	closing := false
+	dismiss := func(*ui.UIElement) {
+		if closing {
+			return
+		}
+		closing = true
+		fade = group.MakeFadeOut(7)
+		group.AddDelay(7, cancel)
+	}
 	group.AddElement(&ui.UIElement{
 		Layer: 1, Rect: image.Rect(0, 0, 320, 200),
-		LeftClick: func(*ui.UIElement) {
-			if closing {
-				return
-			}
-			closing = true
-			fade = group.MakeFadeOut(7)
-			group.AddDelay(7, cancel)
-		},
+		LeftClick: dismiss, Escape: dismiss,
 		Draw: func(_ *ui.UIElement, dst *ebiten.Image) {
 			a := fade()
 			ui.DrawHDPanel(dst, image.Rect(22, 51, 298, 149), a)
@@ -377,7 +385,7 @@ func (game *Game) hdFizzle(reason FizzleReason, caster *player.Player, spell spe
 			skin.Line(dst, 117, 85, 138, a)
 			skin.Text(dst, interrupted, image.Rect(117, 89, 285, 106), 9, skin.Cream, a)
 			skin.Text(dst, caption, image.Rect(117, 107, 285, 121), 8, skin.Cream, a)
-			skin.Text(dst, "Click to continue", image.Rect(117, 125, 273, 139), 7.3, skin.Quiet, a)
+			skin.Text(dst, "Click or Esc to continue", image.Rect(117, 125, 273, 139), 7.3, skin.Quiet, a)
 			skin.Icon(dst, skin.BrokenWand(), 251, 57, 31, a)
 			skin.Motes(dst, image.Pt(scale.Scale(266), scale.Scale(81)), scale.Scale(24), scale.Scale(20), float64(group.Counter), color.NRGBA{192, 126, 248, 255}, a)
 		},

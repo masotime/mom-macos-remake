@@ -313,9 +313,10 @@ func (view *CityListScreen) MakeUI() *uilib.UI {
     }
 
     okButtons, _ := view.ImageCache.GetImages("reload.lbx", 22)
-    elements = append(elements, makeButton(239, 183, okButtons[0], okButtons[1], func(){
-        view.State = CityListScreenStateDone
-    }))
+    done := func(){ view.State = CityListScreenStateDone }
+    okButton := makeButton(239, 183, okButtons[0], okButtons[1], done)
+    okButton.Escape = func(*uilib.UIElement){ done() }
+    elements = append(elements, okButton)
 
     upArrows, _ := view.ImageCache.GetImages("armylist.lbx", 1)
     downArrows, _ := view.ImageCache.GetImages("armylist.lbx", 2)

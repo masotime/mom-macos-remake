@@ -30,15 +30,16 @@ func (game *Game) raisedCompany(yield coroutine.YieldFunc, raised []*combat.Army
 	if len(raised) == 1 {
 		caption = "One company has risen from the dead."
 	}
+	dismiss := func(_ *uilib.UIElement) {
+		if !closing {
+			closing = true
+			fade = group.MakeFadeOut(7)
+			group.AddDelay(7, cancel)
+		}
+	}
 	group.AddElement(&uilib.UIElement{
 		Layer: 1, Rect: image.Rect(0, 0, 320, 200),
-		LeftClick: func(_ *uilib.UIElement) {
-			if !closing {
-				closing = true
-				fade = group.MakeFadeOut(7)
-				group.AddDelay(7, cancel)
-			}
-		},
+		LeftClick: dismiss, Escape: dismiss,
 		Draw: func(_ *uilib.UIElement, dst *ebiten.Image) {
 			a := fade()
 			skin.Fill(dst, image.Rect(0, 0, 320, 200), color.NRGBA{0, 5, 12, 133}, a)
@@ -66,7 +67,7 @@ func (game *Game) raisedCompany(yield coroutine.YieldFunc, raised []*combat.Army
 				skin.Center(dst, u.Unit.GetName(), image.Rect(x-step/2+1, baseline, x+step/2-1, baseline+10), 7.1, skin.Cream, glow)
 			}
 			skin.Center(dst, caption, image.Rect(48, 129, 272, 144), 8.5, skin.Cream, a)
-			skin.Center(dst, "Click to continue", image.Rect(65, 151, 255, 164), 7.5, skin.Quiet, a)
+			skin.Center(dst, "Click or Esc to continue", image.Rect(65, 151, 255, 164), 7.5, skin.Quiet, a)
 		},
 	})
 	game.doRunUI(yield, group, quit)

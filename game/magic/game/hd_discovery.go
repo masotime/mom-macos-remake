@@ -33,7 +33,7 @@ func (game *Game) discovery(yield coroutine.YieldFunc, wizard setup.WizardCustom
 		if yield() != nil {
 			return
 		}
-		if inputmanager.LeftClick() {
+		if inputmanager.DismissNotice() {
 			break
 		}
 	}

@@ -91,16 +91,17 @@ func (combat *CombatScreen) addHDEffects(group *uilib.UIElementGroup, effects []
 	}
 	a := group.MakeFadeIn(7)
 	closing := false
+	dismiss := func(*uilib.UIElement) {
+		if closing {
+			return
+		}
+		closing = true
+		a = group.MakeFadeOut(7)
+		group.AddDelay(7, remove)
+	}
 	group.AddElement(&uilib.UIElement{
 		Layer: 1, Rect: image.Rect(0, 0, 320, 200),
-		LeftClick: func(*uilib.UIElement) {
-			if closing {
-				return
-			}
-			closing = true
-			a = group.MakeFadeOut(7)
-			group.AddDelay(7, remove)
-		},
+		LeftClick: dismiss, Escape: dismiss,
 		Draw: func(_ *uilib.UIElement, dst *ebiten.Image) {
 			alpha := a()
 			height := max(69, min(156, 44+((len(effects)+1)/2)*15))
@@ -127,7 +128,7 @@ func (combat *CombatScreen) addHDEffects(group *uilib.UIElementGroup, effects []
 				skin.Icon(dst, skin.Symbol(name), xx, yy, dy-1, alpha)
 				skin.Text(dst, effect, image.Rect(xx+dy+2, yy, xx+116, yy+dy), min(8, float64(dy)), skin.Cream, alpha)
 			}
-			skin.Center(dst, "Click to return", image.Rect(45, y+height-16, 275, y+height-4), 6, skin.Quiet, alpha)
+			skin.Center(dst, "Click or Esc to return", image.Rect(45, y+height-16, 275, y+height-4), 6, skin.Quiet, alpha)
 		},
 	})
 }
@@ -194,7 +195,7 @@ func (end *CombatEndScreen) drawHDBattleEnd(dst *ebiten.Image, detail, lost stri
 		skin.Center(dst, "Fallen in battle", image.Rect(52, top+104, 268, top+117), 8.7, skin.Gold, a)
 		drawCasualties(dst, fallen, top+119, a)
 	}
-	skin.Center(dst, "Click to continue", image.Rect(50, bottom-18, 270, bottom-6), 6.7, skin.Quiet, a)
+	skin.Center(dst, "Click or Esc to continue", image.Rect(50, bottom-18, 270, bottom-6), 6.7, skin.Quiet, a)
 }
 
 // Place names beside their portraits when the full company is lost.

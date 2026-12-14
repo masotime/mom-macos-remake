@@ -50,6 +50,8 @@ type UIContainer interface {
 type UIElement struct {
     // Only active on the top layer, before shortcuts on the parent screen.
     modalKeys UIKeyFunc
+    // Optional, explicitly safe dismissal. Independent of pointer focus.
+    Escape UIClickElementFunc
     Rect image.Rectangle
     // fires if the mouse is not inside this element
     NotInside UINotInsideElementFunc
@@ -560,7 +562,18 @@ func (ui *UI) StandardUpdate() {
 
     if !ui.Disabled {
         keys := inpututil.AppendJustPressedKeys(nil)
-        if len(keys) > 0 && !ui.routeModalKeys(keys) {
+        if len(keys) > 0 && ui.routeModalKeys(keys) {
+            if slices.Contains(keys, ebiten.KeyEscape) {
+                // A held button (possibly destructive) must not act on
+                // release after the keyboard has cancelled its dialog.
+                for _, e := range ui.LeftClickedElements {
+                    e.isPressed = false
+                }
+                ui.LeftClickedElements = nil
+                ui.doubleClickCandidates = nil
+                return
+            }
+        } else if len(keys) > 0 {
             if ui.HandleKeys != nil {
                 ui.HandleKeys(keys)
             }

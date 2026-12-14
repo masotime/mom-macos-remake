@@ -243,9 +243,10 @@ func (view *ArmyScreen) MakeUI() *uilib.UI {
     }))
 
     okButtons, _ := view.ImageCache.GetImages("armylist.lbx", 4)
-    ui.AddElement(makeButton("OK", 273, 183, okButtons[0], okButtons[1], func(){
-        view.State = ArmyScreenStateDone
-    }))
+    done := func(){ view.State = ArmyScreenStateDone }
+    okButton := makeButton("OK", 273, 183, okButtons[0], okButtons[1], done)
+    okButton.Escape = func(*uilib.UIElement){ done() }
+    ui.AddElement(okButton)
 
     scrollUnitsUp := func(){
         if view.FirstRow > 0 {

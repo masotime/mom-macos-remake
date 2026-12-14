@@ -397,12 +397,12 @@ func MakeGameMenuUI(cache *lbx.LbxCache, gameLoader GameLoader, saver GameSaver,
     }))
 
     // ok
-    group.AddElement(makeButton(4, 231, 171, func(){
+    closeMenu := makeButton(4, 231, 171, func(){
         getAlpha = group.MakeFadeOut(7)
-        group.AddDelay(7, func(){
-            cancel()
-        })
-    }))
+        group.AddDelay(7, cancel)
+    })
+    closeMenu.Escape = closeMenu.LeftClick
+    group.AddElement(closeMenu)
 
     return group, quit
 }
