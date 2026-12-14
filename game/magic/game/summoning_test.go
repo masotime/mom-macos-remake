@@ -1,0 +1,110 @@
+package game
+
+import (
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"testing"
+)
+
+func lostHero(t *testing.T, p *player.Player, ty hero.HeroType) *hero.Hero {
+	t.Helper()
+	h := p.HeroPool[ty]
+	if !p.AddHero(h, 2, 3, data.PlaneArcanus) {
+		t.Fatal("hire")
+	}
+	h.AddExperience(47)
+	h.SetName("Fallow")
+	h.AddEnchantment(data.UnitEnchantmentBless)
+	h.Equipment[0] = &artifact.Artifact{Name: "Token"}
+	h.AdjustHealth(-h.GetHealth())
+	p.RemoveUnit(h)
+	return h
+}
+
+func TestResurrectionAtMovedCircle(t *testing.T) {
+	g, p, _, _ := turnWorld()
+	p.GetCities()[0].AddBuilding(building.BuildingFortress)
+	altar := city.MakeCity("Altar", 7, 3, data.RaceOrc, g.Model.BuildingInfo, g.Model.MyrrorMap, g.Model, p)
+	altar.Plane = data.PlaneMyrror
+	p.AddCity(altar)
+	h := lostHero(t, p, hero.HeroBrax)
+	torin := lostHero(t, p, hero.HeroTorin)
+	spell := spellbook.Spell{Name: "Resurrection"}
+	g.doCastSpell(p, spell)
+	if h.Status != hero.StatusDead || p.UnitCount() != 0 {
+		t.Fatal("consumed hero without circle")
+	}
+	altar.AddBuilding(building.BuildingSummoningCircle)
+	g.doCastSpell(p, spell)
+	if h.Status != hero.StatusEmployed || h.GetPlanePoint() != altar.GetPlanePoint() || g.Model.Plane != altar.Plane || torin.Status != hero.StatusDead {
+		t.Fatal("automatic resurrection", h.Status, h.GetPlanePoint())
+	}
+	if h.GetName() != "Fallow" || h.GetExperience() != 47 || h.GetHealth() != h.GetMaxHealth() || h.HasEnchantment(data.UnitEnchantmentBless) || h.Equipment[0] != nil || h.GetMovesLeft(true).IsZero() {
+		t.Fatal("incorrect restored record")
+	}
+	anim := 0
+	for len(g.Events) > 0 {
+		switch (<-g.Events).(type) {
+		case *GameEventRunUI:
+			t.Fatal("no choice necessary")
+		case *GameEventInvokeRoutine:
+			anim++
+		}
+	}
+	if anim != 1 {
+		t.Fatal("animation count", anim)
+	}
+	g.doIncarnation(p)
+	if e, ok := (<-g.Events).(*GameEventHireHero); !ok || e.Hero != torin || !e.Summoned {
+		t.Fatal("dead Chosen requires Incarnation")
+	}
+}
+
+func TestRivalRestoresLastDeadRank(t *testing.T) {
+	for _, warlord := range []bool{false, true} {
+		g, _, p, _ := turnWorld()
+		c := p.GetCities()[0]
+		c.AddBuilding(building.BuildingFortress)
+		want := 20
+		if warlord {
+			p.Wizard.Retorts = []data.Retort{data.RetortWarlord}
+			want = 60
+		}
+		h := lostHero(t, p, hero.HeroFang)
+		other := lostHero(t, p, hero.HeroBrax)
+		lostHero(t, p, hero.HeroTorin)
+		p.Wizard.Retorts = nil
+		if h.GetExperience() != want || h.GetHealth() != 0 {
+			t.Fatal("recorded rank", h.GetExperience(), h.GetHealth())
+		}
+		g.doCastSpell(p, spellbook.Spell{Name: "Resurrection"})
+		if h.Status != hero.StatusEmployed || other.Status != hero.StatusDead || h.GetPlanePoint() != c.GetPlanePoint() || h.GetExperience() != want || h.GetHealth() != h.GetMaxHealth() {
+			t.Fatal("rival resurrection", h.Status, h.GetExperience(), h.GetPlanePoint())
+		}
+	}
+}
+
+func TestSummonCapacity(t *testing.T) {
+	g, p, rival, n := turnWorld()
+	for i := range 980 {
+		// Count units of every owner, including raiders.
+		if g.Model.canSummon(rival) != (i < 950) || !g.Model.canSummon(p) {
+			t.Fatal("at", i)
+		}
+		u := units.MakeOverworldUnit(units.OrcSpearmen, 0, 0, data.PlaneArcanus)
+		n.Stacks = append(n.Stacks, player.MakeUnitStackFromUnits([]units.StackUnit{u}))
+	}
+	g.doCastSpell(p, spellbook.Spell{Name: "Incarnation"})
+	if g.Model.canSummon(p) || len(g.Events) == 0 {
+		t.Fatal("missing cap")
+	}
+	if _, ok := (<-g.Events).(*GameEventNotice); !ok {
+		t.Fatal("missing warning")
+	}
+}

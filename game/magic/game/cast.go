@@ -126,6 +126,12 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
         return
     }
 
+    if spell.IsSummoning() || spell.Name == "Resurrection" || spell.Name == "Summon Hero" || spell.Name == "Summon Champion" || spell.Name == "Incarnation" {
+        if !game.Model.canSummon(player) {
+            game.summoningNotice(player, "Too many units in the world to complete this spell.")
+            return
+        }
+    }
     if player.IsAI() && game.resolveRivalMagic(player, spell, power) { return }
 
     switch spell.Name {
@@ -398,31 +404,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             }
 
         case "Resurrection":
-            heroes := player.GetDeadHeroes()
-            if player.IsAI() {
-                if len(heroes) > 0 && player.FreeHeroSlots() > 0 {
-                    chosen := slices.MaxFunc(heroes, func(a,b *herolib.Hero) int { return cmp.Compare(a.GetLbxIndex(), b.GetLbxIndex()) })
-                    if player.AddHeroToFortress(chosen) {
-                        chosen.SetStatus(herolib.StatusEmployed)
-                        game.ResolveStackAt(chosen.GetX(), chosen.GetY(), chosen.GetPlane())
-                    }
-                }
-                return
-            }
-            if len(heroes) == 0 {
-                game.Events <- &GameEventNotice{Message: "No dead heroes to resurrect"}
-            } else if player.FreeHeroSlots() == 0 {
-                game.Events <- &GameEventNotice{Message: "No free hero slots to resurrect hero"}
-            } else {
-                // show selection box for all dead heroes
-
-                group, quit := game.MakeResurrectionUI(player, heroes, spell.Sound)
-
-                game.Events <- &GameEventRunUI{
-                    Group: group,
-                    Quit: quit,
-                }
-            }
+            game.resurrection(player, spell.Sound)
 
         case "Earthquake", "Call the Void":
             if player.IsAI() {
@@ -609,20 +591,7 @@ func (game *Game) MakeResurrectionUI(caster *playerlib.Player, heroes []*herolib
     choose := func(hero *herolib.Hero) {
         if quit.Err() != nil { return }
         cancel()
-        hero.SetStatus(herolib.StatusEmployed)
-        caster.AddHeroToSummoningCircle(hero)
-        game.ResolveStackAt(hero.GetX(), hero.GetY(), hero.GetPlane())
-
-        summoningCity := caster.FindSummoningCity()
-        if summoningCity != nil {
-            game.Model.Plane = summoningCity.Plane
-            game.Events <- &GameEventInvokeRoutine{
-                Routine: func (yield coroutine.YieldFunc) {
-                    game.doCastOnMap(yield, summoningCity.X, summoningCity.Y, 3, resurrectionSound, "Resurrection", func (x int, y int, animationFrame int) {})
-                    game.RefreshUI()
-                },
-            }
-        }
+        game.restoreHero(caster, hero, resurrectionSound)
     }
     if scale.HD {
         hdResurrection(group, heroes, choose, cancel)
@@ -1272,52 +1241,6 @@ func (game *Game) doSelectUnit(yield coroutine.YieldFunc, player *playerlib.Play
     }
 
     return chosen
-}
-
-func (game *Game) doSummonHero(player *playerlib.Player, champion bool) {
-    if hero := summonedHero(player, champion); hero != nil {
-        summonEvent := GameEventSummonHero{
-            Hero: hero,
-            Player: player,
-            Champion: champion,
-            Female: hero.IsFemale(),
-        }
-
-        select {
-            case game.Events <- &summonEvent:
-            default:
-        }
-
-        event := GameEventHireHero{
-            Hero: hero,
-            Player: player,
-            Cost: 0,
-        }
-
-        select {
-            case game.Events <- &event:
-            default:
-        }
-
-        game.RefreshUI()
-    }
-}
-
-func (game *Game) doIncarnation(player *playerlib.Player) {
-    for _, hero := range player.HeroPool {
-        if hero.HeroType == herolib.HeroTorin && hero.Status != herolib.StatusEmployed {
-            event := GameEventHireHero{
-                Hero: hero,
-                Player: player,
-                Cost: 0,
-            }
-
-            select {
-                case game.Events <- &event:
-                default:
-            }
-        }
-    }
 }
 
 func (game *Game) doSummonUnit(player *playerlib.Player, unit units.Unit, spell spellbook.Spell) {

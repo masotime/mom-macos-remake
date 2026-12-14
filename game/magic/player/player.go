@@ -511,6 +511,9 @@ func (player *Player) GetDeadHeroes() []*herolib.Hero {
         }
     }
 
+    slices.SortFunc(dead, func (a, b *herolib.Hero) int {
+        return cmp.Compare(a.GetLbxIndex(), b.GetLbxIndex())
+    })
     return dead
 }
 
@@ -779,11 +782,16 @@ func (player *Player) AddHero(hero *herolib.Hero, x int, y int, plane data.Plane
             player.Heroes[i] = hero
             if player.HeroPool == nil { player.HeroPool = make(map[herolib.HeroType]*herolib.Hero) }
             player.HeroPool[hero.HeroType] = hero
-            hero.SetStatus(herolib.StatusEmployed)
-
-            // Preserve earned experience. Warlord and Crusade shift the rank,
-            // so converting the old rank to the new owner's thresholds loses XP.
+            // Preserve earned experience. Warlord and Crusade shift rank without spending XP.
             experience := hero.GetExperience()
+            if hero.Status == herolib.StatusDead {
+                clear(hero.Equipment[:])
+                if player.IsAI() {
+                    // Older HD saves also stored fractional progress for rivals.
+                    experience = units.GetHeroExperienceLevel(experience, false, false).ExperienceRequired(false, false)
+                }
+            }
+            hero.SetStatus(herolib.StatusEmployed)
             experienceInfo := player.MakeExperienceInfo()
 
             hero.OverworldUnit = units.MakeOverworldUnitFromUnit(hero.GetRawUnit(), x, y, plane, player.Wizard.Banner, experienceInfo, player.MakeUnitEnchantmentProvider())
@@ -1694,6 +1702,12 @@ func (player *Player) RemoveUnit(unit units.StackUnit) {
             if player.Heroes[i].Status == herolib.StatusEmployed {
                 player.Heroes[i].SetStatus(herolib.StatusAvailable)
                 player.Heroes[i].ResetOwner()
+            } else if h := player.Heroes[i]; h.Status == herolib.StatusDead && player.IsAI() {
+                // DOS records the rank at death, including active rank bonuses.
+                // Only the human hero names table stores exact XP.
+                h.Experience = h.GetHeroExperienceLevel().ExperienceRequired(false, false)
+                h.ResetOwner()
+                h.Damage = h.GetMaxHealth()
             }
             player.Heroes[i] = nil
         }

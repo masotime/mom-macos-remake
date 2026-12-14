@@ -157,6 +157,7 @@ type GameEventTreasure struct {
 }
 
 type GameEventHireHero struct {
+    Summoned bool
     Hero *herolib.Hero
     Player *playerlib.Player
     Cost int
@@ -1860,13 +1861,14 @@ func (game *Game) doHireHero(yield coroutine.YieldFunc, cost int, hero *herolib.
 
                 game.ResolveStackAt(hero.GetX(), hero.GetY(), hero.GetPlane())
 
-                if player.SelectedStack == nil {
-                    player.SelectedStack = player.FindStack(hero.GetX(), hero.GetY(), hero.GetPlane())
+                if stack := player.FindStackByUnit(hero); stack != nil && (player.SelectedStack == nil || cost == 0) {
+                    player.SetSelectedStack(stack)
+                    if cost == 0 { game.centerOnUnit(stack) }
                 }
 
                 game.RefreshUI()
             }
-        } else {
+        } else if cost > 0 {
             hero.GainLevel(units.ExperienceChampionHero)
         }
     }
@@ -2461,7 +2463,13 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                             }
                         }
                         if player.IsHuman() {
-                            game.doHireHero(yield, hire.Cost, hire.Hero, player, true, data.PlanePoint{})
+                            if !hire.Summoned {
+                                game.doHireHero(yield, hire.Cost, hire.Hero, player, true, data.PlanePoint{})
+                            } else if town := player.FindSummoningCity(); town != nil {
+                                game.doHireHero(yield, hire.Cost, hire.Hero, player, false, town.GetPlanePoint())
+                            } else {
+                                game.summoningNotice(player, "No Summoning Circle available.")
+                            }
                         } else {
                             if player.AIBehavior != nil {
                                 player.AIBehavior.HandleHireHero(player, hire.Hero, hire.Cost, true, data.PlanePoint{})
