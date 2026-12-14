@@ -367,6 +367,7 @@ func drawCastPage(dst *ebiten.Image, p Page, side int, hover, current Spell, spe
 		}
 		ink := skin.Ink
 		detail := sp.Magic.String()
+		price := manaQuote(sp, cost)
 		if overland {
 			when := castDuration(caster, cost, sp.Name == current.Name)
 			detail += "  ·  " + when
@@ -375,17 +376,21 @@ func drawCastPage(dst *ebiten.Image, p Page, side int, hover, current Spell, spe
 			}
 		} else if n := charges[sp]; n > 0 {
 			detail += fmt.Sprintf("  ·  %d available", n)
-		} else if !canCast(sp) {
-			detail += "  ·  Unavailable"
-			ink = secondaryInk
+			price = "1 charge"
+		} else {
+			if book, ok := caster.(BattleBook); ok {
+				var skill string
+				price, skill = book.quote(sp, cost)
+				detail += "  ·  " + skill
+			}
+			if !canCast(sp) {
+				detail += "  ·  Unavailable"
+				ink = secondaryInk
+			}
 		}
 		skin.Icon(dst, skin.Charm(sp.Name, skin.School(sp.Magic)), x+2, y+3, 13, a)
 		skin.Text(dst, sp.DisplayName(), image.Rect(x+18, y, x+92, y+11), 8.5, ink, a)
-		price := manaQuote(sp, cost)
-		if !overland && charges[sp] > 0 {
-			price = "1 charge"
-		}
-		if current.Name == sp.Name {
+		if overland && current.Name == sp.Name {
 			price = fmt.Sprintf("%d MP", cost)
 		}
 		if overland && itemSpell(sp) && current.Name != sp.Name {

@@ -1534,10 +1534,9 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
                 return
             }
 
-            // the lower of the mana pool (casting skill) or the wizard's mana divided by the range
-            minimumMana := army.availableSkill()
+            book := army.battleBook()
 
-            spellUI := spellbook.MakeSpellBookCastUI(ui, combat.Cache, player.GetKnownSpells().CombatSpells(defendingCity), make(map[spellbook.Spell]int), minimumMana, spellbook.Spell{}, 0, false, player, &spellPage, func (spell spellbook.Spell, picked bool){
+            spellUI := spellbook.MakeSpellBookCastUI(ui, combat.Cache, player.GetKnownSpells().CombatSpells(defendingCity), make(map[spellbook.Spell]int), book.AvailableSkill(), spellbook.Spell{}, 0, false, book, &spellPage, func (spell spellbook.Spell, picked bool){
                 if picked {
                     // player mana and skill should go down accordingly
                     combat.Model.InvokeSpell(combat, army, nil, spell, func(success bool){

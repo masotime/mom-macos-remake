@@ -1225,8 +1225,11 @@ func (player *Player) ComputeEffectiveSpellCost(spell spellbook.Spell, overland 
     if overland && player.CastingCost > 0 && spell.Name == player.CastingSpell.Name {
         return player.CastingCost
     }
-    omens := player.GlobalEnchantmentsProvider != nil && player.GlobalEnchantmentsProvider.HasEnchantment(data.EnchantmentEvilOmens)
-    return spellbook.ComputeSpellCost(&player.Wizard, spell, overland, omens)
+    return spellbook.ComputeSpellCost(&player.Wizard, spell, overland, player.EvilOmensActive())
+}
+
+func (player *Player) EvilOmensActive() bool {
+    return player.GlobalEnchantmentsProvider != nil && player.GlobalEnchantmentsProvider.HasEnchantment(data.EnchantmentEvilOmens)
 }
 
 func (player *Player) GoldPerTurn() int {

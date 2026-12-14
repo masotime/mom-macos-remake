@@ -159,7 +159,7 @@ func (spell Spell) BaseCost(overland bool) int {
 
 func (spell Spell) baseCost(overland, evilOmens bool) int {
     cost := spell.CastCost
-    if evilOmens && !spell.IsVariableCost() && (spell.Magic == data.LifeMagic || spell.Magic == data.NatureMagic) {
+    if evilOmens && (spell.Magic == data.LifeMagic || spell.Magic == data.NatureMagic) {
         cost = cost * 3 / 2
     }
     if overland {

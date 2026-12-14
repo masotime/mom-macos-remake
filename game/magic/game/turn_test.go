@@ -35,6 +35,28 @@ func turnWorld() (*Game, *player.Player, *player.Player, *player.Player) {
 	return g, p, q, n
 }
 
+func TestPopulationChangeTitle(t *testing.T) {
+	for _, tc := range []struct {
+		n, farmers int
+		want       string
+	}{{6000, 0, "POPULATION DECLINE"}, {5999, 5, "CITY GROWTH"}} {
+		g, p, _, _ := turnWorld()
+		c := p.GetCities()[0]
+		c.Population, c.Farmers = tc.n, tc.farmers
+		c.Workers = c.Citizens() - c.Farmers
+		g.advanceCities(p)
+		got := ""
+		for len(g.Events) != 0 {
+			if scroll, ok := (<-g.Events).(*GameEventScroll); ok {
+				got = scroll.Title
+			}
+		}
+		if got != tc.want {
+			t.Errorf("%d -> %d population, got %q, want %q", tc.n, c.Population, got, tc.want)
+		}
+	}
+}
+
 func TestSharedMonth(t *testing.T) {
 	g, p, q, n := turnWorld()
 	m := g.Model

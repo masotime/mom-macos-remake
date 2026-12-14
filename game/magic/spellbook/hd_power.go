@@ -75,6 +75,9 @@ func powerPicker(s Spell, world bool, maximum int, caster SpellCaster, charges i
 			skin.Fill(dst, image.Rect(fill.Max.X-1, bar.Min.Y-2, fill.Max.X+1, bar.Max.Y+2), skin.Gold, a)
 			cost := caster.ComputeEffectiveSpellCost(chargedSpell(s, world, power), world)
 			quote := fmt.Sprintf("Casting cost    %d MP", cost)
+			if book, ok := caster.(BattleBook); ok && !world {
+				quote = fmt.Sprintf("%d skill   ·   %d MP", cost, CombatMana(cost, book.Range))
+			}
 			if !world && charges > 0 {
 				quote = fmt.Sprintf("1 charge   ·   %d available", charges)
 			}

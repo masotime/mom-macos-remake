@@ -6412,13 +6412,13 @@ func (game *Game) advanceCities(player *playerlib.Player) {
                 if player.IsHuman() {
                     growthEvent := event.(*citylib.CityEventPopulationGrowth)
 
-                    verb := "grown"
+                    title, verb := "CITY GROWTH", "grown"
                     if !growthEvent.Grow {
-                        verb = "shrunk"
+                        title, verb = "POPULATION DECLINE", "shrunk"
                     }
 
                     scrollEvent := GameEventScroll{
-                        Title: "CITY GROWTH",
+                        Title: title,
                         Text: fmt.Sprintf("%v has %v to a population of %v.", city.Name, verb, cityview.PopulationText(city.Population)),
                     }
 

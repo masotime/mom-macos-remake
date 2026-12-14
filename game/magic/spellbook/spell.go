@@ -267,7 +267,7 @@ func SpellBonus(wizard Wizard, spell Spell) int {
 func ComputeSpellCost(wizard Wizard, spell Spell, overland bool, hasEvilOmens bool) int {
     cost := spell.OverrideCost
     if cost == 0 {
-        cost = spell.baseCost(overland, hasEvilOmens)
+        cost = spell.baseCost(overland, hasEvilOmens && !spell.IsVariableCost())
     }
     bonus := SpellBonus(wizard, spell)
     if wizard.RetortEnabled(data.RetortArtificer) && (spell.Name == "Enchant Item" || spell.Name == "Create Artifact") {
@@ -1372,11 +1372,11 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
             }
 
             // it could be the cast that the spell was granted by a charge, so the spellbook doesn't have it
-            if spells.Contains(spell) {
-                return caster.ComputeEffectiveSpellCost(spell, overland) <= castingSkill
-            } else {
-                return false
+            if !spells.Contains(spell) { return false }
+            if book, ok := caster.(BattleBook); ok {
+                return book.required(spell) <= book.AvailableSkill()
             }
+            return caster.ComputeEffectiveSpellCost(spell, false) <= castingSkill
 
         }
 
@@ -1741,22 +1741,12 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
             // on the overland the user might take multiple turns to cast the spell, but the cost can be anything
             extraStrength := spell.Cost(overland) * 4
             if !overland {
-                // in combat, the cost of the spell cannot exceed the casting skill
-                // maximum additional strength is whatever the casting skill is minus the cost of the spell
-                // extraStrength = min(spell.Cost(overland) * 4, castingSkill - spell.Cost(overland))
-
-                // the extra strength that can be put into variable spells is based on the final casting skill
-                // of the caster that has to take the cost modifiers into account
-                for extraStrength > 0 {
-                    spell.OverrideCost = spell.BaseCost(overland) + extraStrength
-                    if caster.ComputeEffectiveSpellCost(spell, overland) <= castingSkill {
-                        break
-                    }
-
-                    extraStrength -= 1
+                if book, ok := caster.(BattleBook); ok {
+                    extraStrength = book.extraPower(spell)
+                } else {
+                    // Heroes and creatures pay from their own skill.
+                    extraStrength = min(extraStrength, castingSkill - spell.BaseCost(false))
                 }
-
-                spell.OverrideCost = 0
             }
 
             if extraStrength > 0 {

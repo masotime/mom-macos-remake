@@ -14,11 +14,20 @@ func initialSkill(p ArmyPlayer) int {
 	return p.ComputeCastingSkill()
 }
 
-func (army *Army) availableSkill() int {
-	if army.Range.Numerator <= 0 {
-		return 0
+func (army *Army) battleBook() spellbook.BattleBook {
+	p := army.Player
+	book := spellbook.BattleBook{
+		SpellCaster: p, Wizard: p.GetWizard(), Skill: army.ManaPool,
+		Reserve: p.GetMana(), Range: army.Range,
 	}
-	return max(0, min(army.ManaPool, army.Player.GetMana()*army.Range.Denominator/army.Range.Numerator))
+	if world, ok := p.(interface{ EvilOmensActive() bool }); ok {
+		book.EvilOmens = world.EvilOmensActive()
+	}
+	return book
+}
+
+func (army *Army) availableSkill() int {
+	return spellbook.AvailableCombatSkill(army.ManaPool, army.Player.GetMana(), army.Range)
 }
 
 // Pick strength before applying discounts. The classic AI spends full strength
@@ -55,7 +64,7 @@ func (model *CombatModel) payWizard(army *Army, spell spellbook.Spell, result co
 		// The node failure branch uses the infused total before discounts.
 		cost = spell.Cost(false)
 	}
-	mana := int(float64(cost) * army.Range.ToFloat())
+	mana := spellbook.CombatMana(cost, army.Range)
 	army.ManaPool = max(0, army.ManaPool-cost)
 	army.Player.UseMana(mana)
 	army.Casted = true
