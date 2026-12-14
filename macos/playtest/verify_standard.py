@@ -67,12 +67,36 @@ def verify_origin(origin, binary):
                 "Supply the recorded campaign binary with --binary")
 
 
+def checkpoint(run, row, requests):
+    """Mirror the recorder gate, then independently match the file to that turn."""
+    i = row["step"]
+    name = row["action"]["Save"]
+    if not name:
+        require("saved" not in row, f"Unrequested save at {i}")
+        return None
+    require(name not in requests and re.fullmatch(r"[a-zA-Z0-9_-]+", name), f"Bad checkpoint name at {i}")
+    requests.add(name)
+    path = run/(name+".magic-save")
+    require(row.get("player") == 0 and "cities" in row, f"Checkpoint outside a human turn at {i}")
+    if not row["wide"] or row["depth"] != 1 or row["pending"]:
+        require("saved" not in row and not path.exists(), f"Unexpected save during an event at {i}")
+        return None
+    require(row.get("saved") == name and path.is_file(), f"Missing checkpoint {name} at {i}")
+    with gzip.open(path) as f:
+        state = json.load(f)
+    p = state["players"][0]
+    require(p["human"] and state["current-player"] == 0 and state["turn"] == row["turn"]
+            and p["gold"] == row["gold"][0] and p["mana"] == row["mana"][0]
+            and len(p["cities"]) == len(row["cities"]), f"Checkpoint mismatch at {i}")
+    return state
+
+
 def verify(run, binary, in_progress=False):
     verify_origin(json.loads((run/"origin.json").read_bytes()), binary)
     inputs = sorted((run/"in").glob("*.json"))
     replies = sorted((run/"out").glob("*.json"))
     require(inputs and len(inputs) == len(replies), "Wait for the last input to finish")
-    seen, saves = set(), set()
+    seen, requests, declined = set(), set(), []
     menu = options = wizard = started = finished = ended = False
     ticks = turn = 0
     capital = None
@@ -109,22 +133,21 @@ def verify(run, binary, in_progress=False):
             seen.add(shot)
             if started and "game.endCampaign" in trace and not finished:
                 finished = shot
-        name = action["Save"]
-        require(row.get("saved", "") == name, f"Missing checkpoint at {i}")
-        if name:
-            require(name not in saves and re.fullmatch(r"[\w-]+", name), "Bad checkpoint name")
-            path = run/(name+".magic-save")
-            require(path.is_file(), f"Missing {path.name}")
-            saves.add(name)
-            if capital is None:
-                with gzip.open(path) as f:
-                    capital = verify_start(json.load(f))
-                require(started and turn == 0 and row["cities"][0][0] == capital,
-                        "Checkpoint disconnected from opening")
+        state = checkpoint(run, row, requests)
+        if action["Save"] and state is None:
+            require(capital and not finished and shot and trace and not action["Button"] and not ended,
+                    f"Unconfirmed checkpoint at {i}")
+            declined.append((i, action["Save"], trace[0]))
+        elif state is not None and capital is None:
+            capital = verify_start(state)
+            require(started and turn == 0 and row["cities"][0][0] == capital,
+                    "Checkpoint disconnected from opening")
     require(capital and (finished or (in_progress and not ended)),
             "Missing January checkpoint or campaign score screen")
+    for i, name, screen in declined:
+        print(f"Recorder declined {name} at step {i} during {screen}. No checkpoint written.")
     print(f"{capital}, turn {turn+1}, {len(inputs):,} commands, {len(seen):,} captures, "
-          f"{len(saves)} saves, {ticks:,} ticks")
+          f"{len(requests)-len(declined)} verified saves, {ticks:,} ticks")
     print(f"Inspect the score at {finished}.png" if finished else "Still in progress")
 
 

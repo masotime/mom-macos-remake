@@ -84,7 +84,10 @@ class Run:
             except ProcessLookupError: raise RuntimeError((self.d/"play.log").read_text()[-1200:])
             time.sleep(.006)
         self.idx=idx+1
-        return json.loads(answer.read_text())
+        reply = json.loads(answer.read_text())
+        if save and reply.get("saved") != save:
+            print(f"Recorder declined {save} at step {idx}. Request a new save on the world map.", file=sys.stderr)
+        return reply
 
     def execute(self, command):
         if command=="?": return self.last()
