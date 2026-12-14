@@ -6557,18 +6557,6 @@ func (game *Game) ActiveConjunctionName() (string, color.Color) {
     return "", color.RGBA{}
 }
 
-func computeUnitPower(unit units.StackUnit) int {
-    power := 0
-
-    power += unit.GetMaxHealth()
-    power += unit.GetDefense()
-    power += unit.GetResistance()
-    power += unit.GetRangedAttackPower() * unit.GetCount()
-    power += unit.GetMeleeAttackPower() * unit.GetCount()
-
-    return power
-}
-
 func (game *Game) logTurn() {
     if game.WatchMode {
         log.Printf("---- End of Year %v Summary ----", game.Model.TurnNumber - 1)

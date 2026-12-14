@@ -339,11 +339,11 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             }
         case "Spell of Return":
             if player.IsAI() {
-                if home := returnDestination(player); home != nil {
+                if home := ai.FortressDestination(player); home != nil {
                     returnCapital(player, home)
                     human := game.Model.GetHumanPlayer()
                     if human.IsHuman() && human.IsAwareOf(player) {
-                        game.Events <- &GameEventNotice{Message: player.Wizard.Name + " has returned from banishment."}
+                        game.Events <- &GameEventNotice{Message: returnNotice(human, player, home)}
                     }
                 }
                 return

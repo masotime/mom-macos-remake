@@ -1,7 +1,6 @@
 package game
 
 import (
-	"cmp"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -404,27 +403,12 @@ func returnCapital(w *player.Player, town *city.City) {
 	w.UpdateUnrest()
 }
 
-// Use the strongest garrison. Prefer a real town to an outpost and give
-// an undefended empire a fallback instead of stranding it outside the world.
-func returnDestination(w *player.Player) *city.City {
-	var best *city.City
-	highest := -1
-	for _, c := range w.Cities {
-		score := 0
-		for _, u := range w.GetUnits(c.X, c.Y, c.Plane) {
-			score += computeUnitPower(u)
-		}
-		if best != nil && best.Outpost != c.Outpost {
-			if c.Outpost {
-				continue
-			}
-		} else if best != nil && cmp.Or(cmp.Compare(score, highest), cmp.Compare(c.Population, best.Population),
-			cmp.Compare(best.Plane, c.Plane), cmp.Compare(best.Y, c.Y), cmp.Compare(best.X, c.X)) <= 0 {
-			continue
-		}
-		best, highest = c, score
+func returnNotice(viewer, wizard *player.Player, home *city.City) string {
+	msg := wizard.Wizard.Name + " has returned from banishment."
+	if viewer.IsVisible(home.X, home.Y, home.Plane) {
+		msg += fmt.Sprintf("\nNew fortress at %s on %s (%d, %d).", home.Name, home.Plane, home.X, home.Y)
 	}
-	return best
+	return msg
 }
 
 func fallenHeroFame(army *player.UnitStack) int {

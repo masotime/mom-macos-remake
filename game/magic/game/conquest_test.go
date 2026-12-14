@@ -261,3 +261,36 @@ func TestCircleReturnNotice(t *testing.T) {
 		}
 	}
 }
+
+func TestReturnFortressScouting(t *testing.T) {
+	for _, visible := range []bool{false, true} {
+		g, h, p, _ := conquestFixture()
+		p.Wizard.Name = "Lia"
+		p.Banished = true
+		h.AwarePlayer(p)
+		old := conquestTown(p, 2, false)
+		dest := conquestTown(p, 3, false)
+		old.Founded, dest.Founded = 1, 2
+		dest.Name = "Cairn"
+		z := data.PlaneArcanus
+		makeUnit := func(raw units.Unit, x int) units.StackUnit {
+			return p.AddUnit(units.MakeOverworldUnitFromUnit(raw, x, 1, z, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+		}
+		makeUnit(units.OrcCavalry, 2)
+		makeUnit(units.OrcSpearmen, 3)
+		u := makeUnit(units.GreatDrake, 3)
+		p.SplitStack(p.FindStackByUnit(u), []units.StackUnit{u})
+		h.ExploreFogSquare(3, 1, 1, z)
+		if visible {
+			h.LiftFogSquare(3, 1, 1, z)
+		}
+		g.doCastSpell(p, g.Model.allSpells.FindByName("Spell of Return"))
+		if p.Banished || p.FindFortressCity() != dest || p.FindSummoningCity() != dest || len(g.Events) != 1 {
+			t.Fatal("wrong strongest town or return event", visible, len(g.Events))
+		}
+		n, ok := (<-g.Events).(*GameEventNotice)
+		if !ok || !strings.Contains(n.Message, "Lia") || strings.Contains(n.Message, "Cairn") != visible || strings.Contains(n.Message, "(3, 1)") != visible {
+			t.Fatal("fortress information", visible, n)
+		}
+	}
+}

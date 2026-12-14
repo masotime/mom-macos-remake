@@ -1,11 +1,15 @@
 package ai
 
 import (
+	"cmp"
+	"slices"
+
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 func townValue(c *city.City, fortress int) int {
@@ -45,13 +49,48 @@ func EnemyTown(p *player.Player, world player.AIServices, s spellbook.Spell) *ci
 	return target
 }
 
+// 1.31 builds one strength total per town, including troops under
+// separate orders. The first unit opens the record. Later units below
+// the Barbarian Swordsmen index take a one-third reduction, even the
+// Catapult and Barbarian Spearmen. Transports already contribute zero.
 func garrison(p *player.Player, c *city.City) int {
-	if c != nil {
-		if stack := p.FindStack(c.X, c.Y, c.Plane); stack != nil {
-			return stackCombatStrength(stack)
+	if c == nil {
+		return 0
+	}
+	guards := p.GetUnits(c.X, c.Y, c.Plane)
+	slices.SortStableFunc(guards, func(a, b units.StackUnit) int {
+		return cmp.Compare(a.RecruitmentOrder(), b.RecruitmentOrder())
+	})
+	total := 0
+	for i, u := range guards {
+		n := militaryValue(u)
+		id := u.GetRawUnit().GetId()
+		if i > 0 && (u.IsHero() || id == units.Catapult.GetId() || id == units.BarbarianSpearmen.GetId()) {
+			n = 2 * n / 3
+		}
+		total += n
+	}
+	return total
+}
+
+// FortressDestination serves both Move Fortress and Spell of Return.
+// Keep the first match in founding order on ties. During exile there is
+// no old fortress to beat. Allow a return even with no defenders anywhere.
+func FortressDestination(p *player.Player) *city.City {
+	home := p.FindFortressCity()
+	best := garrison(p, home)
+	if home == nil {
+		best = -1
+	}
+	var target *city.City
+	for _, c := range p.GetCities() {
+		if c != home {
+			if score := garrison(p, c); score > best {
+				target, best = c, score
+			}
 		}
 	}
-	return 0
+	return target
 }
 
 func ward(c *city.City, first, second data.MagicType, roll func(int) int) data.CityEnchantment {
@@ -83,7 +122,7 @@ func FriendlyTown(p *player.Player, world player.AIServices, s spellbook.Spell, 
 	var first, second data.MagicType
 	switch s.Name {
 	case "Move Fortress":
-		best = garrison(p, p.FindFortressCity())
+		return FortressDestination(p), effect
 	case "Spell Ward", "Consecration":
 		for _, other := range world.GetEnemies(p) {
 			if other.IsHuman() {
@@ -103,11 +142,6 @@ func FriendlyTown(p *player.Player, world player.AIServices, s spellbook.Spell, 
 		value := townValue(c, 2*int(world.GetTurnNumber()))
 		choice := enchant
 		switch s.Name {
-		case "Move Fortress":
-			if c.HasFortress() {
-				continue
-			}
-			value = garrison(p, c)
 		case "Wall of Stone":
 			if c.Buildings.Contains(building.BuildingCityWalls) {
 				continue

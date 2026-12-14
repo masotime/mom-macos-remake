@@ -1,6 +1,9 @@
 package ai
 
 import (
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"slices"
 	"testing"
 
@@ -71,5 +74,49 @@ func TestContinentThreshold(t *testing.T) {
 		if b.margin() != pair[1] {
 			t.Fatalf("margin %+v got %d", b, b.margin())
 		}
+	}
+}
+
+func TestFortressGarrison(t *testing.T) {
+	p := testPlayer()
+	home := testCity("First", 3, 4)
+	other := testCity("Second", 1, 4)
+	home.Founded, other.Founded = 1, 2
+	home.Population, other.Population = 1000, 13000
+	// Put the oldest unit in its own group. It must still be the
+	// first entry when tallying the special unit types.
+	add := func(raw units.Unit, x int) units.StackUnit {
+		return p.AddUnit(units.MakeOverworldUnit(raw, x, 4, data.PlaneArcanus))
+	}
+	catapult := add(units.Catapult, home.X)
+	barbarian := add(units.BarbarianSpearmen, home.X)
+	add(units.Trireme, home.X)
+	add(units.OrcEngineers, home.X)
+	add(units.OrcSettlers, home.X)
+	p.SplitStack(p.FindStackByUnit(catapult), []units.StackUnit{catapult})
+	if n, want := garrison(p, home), combat.FieldStrength(catapult)+2*combat.FieldStrength(barbarian)/3; n != want || n == 0 {
+		t.Fatal("company order or noncombatant", n, want)
+	}
+	add(units.Catapult, other.X)
+	add(units.BarbarianSpearmen, other.X)
+	p.AddCity(other)
+	p.AddCity(home)
+	if dest := FortressDestination(p); dest != home {
+		t.Fatal("tie should retain earlier town")
+	}
+	other.AddBuilding(building.BuildingFortress)
+	if dest := FortressDestination(p); dest != nil {
+		t.Fatal("no move on equal strength")
+	}
+	barbarian.AdjustHealth(1 - barbarian.GetHealth())
+	if dest := FortressDestination(p); dest != nil {
+		t.Fatal("move to a weaker garrison")
+	}
+	catapult.AdjustHealth(1 - catapult.GetHealth())
+	other.RemoveBuilding(building.BuildingFortress)
+	home.AddBuilding(building.BuildingFortress)
+	dest, _ := FriendlyTown(p, nil, spellbook.Spell{Name: "Move Fortress"}, nil)
+	if dest != other {
+		t.Fatal("did not prefer undamaged company")
 	}
 }

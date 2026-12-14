@@ -31,9 +31,15 @@ func TestRivalUtilityTargets(t *testing.T) {
 		t.Fatal("no island across seam")
 	}
 	armyMember(p, units.OrcCavalry, 0)
+	w.SetRoad(13, 4, false)
+	g.doCastSpell(p, spellbook.Spell{Name: "Enchant Road"})
+	if w.ExtraMap[image.Pt(13, 4)][maplib.ExtraKindRoad].(*maplib.ExtraRoad).Enchanted {
+		t.Fatal("nearby road alone should not qualify the town")
+	}
+	w.SetRoad(1, 4, true)
 	w.SetRoad(0, 4, false)
 	g.doCastSpell(p, spellbook.Spell{Name: "Enchant Road"})
-	if !w.ExtraMap[image.Pt(0, 4)][maplib.ExtraKindRoad].(*maplib.ExtraRoad).Enchanted {
+	if !w.ExtraMap[image.Pt(0, 4)][maplib.ExtraKindRoad].(*maplib.ExtraRoad).Enchanted || !w.ExtraMap[image.Pt(13, 4)][maplib.ExtraKindRoad].(*maplib.ExtraRoad).Enchanted {
 		t.Fatal("garrison roads")
 	}
 	armyMember(p, units.OrcSettlers, 2)

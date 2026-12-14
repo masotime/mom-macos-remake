@@ -233,15 +233,10 @@ func roadTown(p *player.Player, world player.AIServices) (data.PlanePoint, bool)
 		if m == nil || score <= best {
 			continue
 		}
-		have, enchanted := false, false
-		for y := max(0, c.Y-2); y <= min(m.Height()-1, c.Y+2); y++ {
-			for dx := -2; dx <= 2; dx++ {
-				if road, ok := m.ExtraMap[image.Pt(m.WrapX(c.X+dx), y)][maplib.ExtraKindRoad].(*maplib.ExtraRoad); ok {
-					have, enchanted = true, enchanted || road.Enchanted
-				}
-			}
-		}
-		if have && !enchanted {
+		// The original picker repeats the center square test for
+		// each offset. The actual spell still enchants the full area.
+		road, _ := m.ExtraMap[image.Pt(c.X, c.Y)][maplib.ExtraKindRoad].(*maplib.ExtraRoad)
+		if road != nil && !road.Enchanted {
 			best, pos = score, data.PlanePoint{X: c.X, Y: c.Y, Plane: c.Plane}
 		}
 	}
