@@ -13,7 +13,7 @@ func hostileWizards(p *player.Player, others []*player.Player) []*player.Player 
 		if other == p || other.Defeated || other.IsNeutral() || other.ProtectedFrom(p) {
 			continue
 		}
-		if r, ok := p.GetDiplomaticRelation(other); ok && (r.Hostility >= player.HostilityWarlike || r.Treaty == data.TreatyWar) && r.PeaceCounter == 0 {
+		if r, ok := p.GetDiplomaticRelation(other); ok && (r.Hostility >= player.HostilityAnnoyed || r.Treaty == data.TreatyWar) && r.PeaceCounter == 0 {
 			foes = append(foes, other)
 		}
 	}

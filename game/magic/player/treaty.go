@@ -31,6 +31,8 @@ func (p *Player) SignTreaty(other *Player, treaty data.TreatyType) {
 	if treaty != data.TreatyNone {
 		return
 	}
+	p.postponeHostility()
+	other.postponeHostility()
 	v := min(100, a.VisibleRelation+40)
 	a.VisibleRelation, b.VisibleRelation = v, v
 	if p.IsHuman() {
@@ -66,6 +68,8 @@ func (p *Player) BreakTreaty(other *Player) {
 	if p.Personality == Lawful {
 		bonus *= 2
 	}
+	p.postponeHostility()
+	other.postponeHostility()
 	// 1.31 subtracts a negative modifier here. Keep this counterintuitive
 	// interaction without reproducing signed byte overflow.
 	a.HiddenRelation += bonus
@@ -101,7 +105,7 @@ func (p *Player) DeclareWar(other *Player) {
 	value := -76 - rand.N(25)
 	for _, r := range []*Relationship{a, b} {
 		r.Treaty = data.TreatyWar
-		r.Hostility = HostilityJihad
+		r.Hostility = HostilityWarlike
 		r.StartingRelation = max(-100, r.StartingRelation-5)
 		r.VisibleRelation = value
 		r.PeaceInterest = -130

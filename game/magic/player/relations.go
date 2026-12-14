@@ -202,11 +202,14 @@ func (p *Player) react(actor *Player, amount int, turn uint64, difficulty int, a
 	switch r.Treaty {
 	case data.TreatyWar:
 		r.VisibleRelation = min(-25, r.VisibleRelation)
+		r.Hostility = HostilityWarlike
 	case data.TreatyAlliance:
+		r.Hostility = HostilityNone
 	default:
 		r.VisibleRelation = min(65, r.VisibleRelation)
 	}
 	back.VisibleRelation = r.VisibleRelation
+	p.postponeHostility()
 }
 
 // Subversion targets the victim's relations with contacted computer wizards.

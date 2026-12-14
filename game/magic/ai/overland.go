@@ -155,8 +155,7 @@ func (a *spellPlan) attackWeight() int {
 	if idx < 0 {
 		return 0
 	}
-	adjustment := [...]int{0, 40, 20, 10, 10, -40, -20}
-	return max(0, (weights[idx]+adjustment[a.p.Personality])/4)
+	return max(0, (weights[idx]+a.p.Personality.WarModifier())/4)
 }
 
 func (a *spellPlan) disenchantWeight() int {

@@ -124,6 +124,17 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 			i = neutralSlot
 		} else {
 			expected := save.PlayerData[i]
+			if p.HostilityReview != int(int16(expected.ReevaluateHostilityCountdown)) {
+				t.Fatal("hostility timer", i)
+			}
+			for j, other := range m.Players[:save.NumPlayers] {
+				if i == j || expected.Diplomacy.Contacted[j] == 0 {
+					continue
+				}
+				if r, ok := p.GetDiplomaticRelation(other); !ok || int(r.Hostility) != int(expected.Hostility[j]) {
+					t.Fatal("hostility", i, j)
+				}
+			}
 			if save.Fortresses[i].Active == 0 {
 				if p.Banished != (expected.CastingSpellIndex == 214) || p.Defeated == p.Banished {
 					t.Fatal("inactive fortress", i)

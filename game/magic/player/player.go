@@ -226,6 +226,7 @@ type AIBehavior interface {
 type Hostility int
 const (
     HostilityNone Hostility = iota
+    _ // the 1.31 hostility scale skips one
     HostilityAnnoyed
     HostilityWarlike
     HostilityJihad
@@ -379,6 +380,7 @@ type Player struct {
     Personality Personality
     Objective Objective
     AIMagic AIMagicPlan
+    HostilityReview int
 
     // possible heros that can be employed. some heroes might be dead
     HeroPool map[herolib.HeroType]*herolib.Hero

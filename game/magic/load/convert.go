@@ -774,8 +774,6 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
     // NominalSkill
     // Diplomacy
     // SpellCastingSkill
-    // Hostility
-    // ReevaluateHostilityCountdown
     // PeaceDuration
     // TargetWizard
     // PrimaryRealm
@@ -803,6 +801,7 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         Human: human,
         AIBehavior: aiBehavior,
         PowerHistory: importRatings(game.Model.TurnNumber, playerData),
+        HostilityReview: int(int16(playerData.ReevaluateHostilityCountdown)),
         AIMagic: playerlib.AIMagicPlan{
             Strategy: int(playerData.MagicStrategy),
             ReviewStrategy: int(playerData.ReevaluateMagicStrategyCountdown),
@@ -1235,6 +1234,7 @@ func setupRelations(player *playerlib.Player, index int, playerData *PlayerData,
                 relation.VisibleRelation = int(playerData.Diplomacy.VisibleRelations[contactIndex])
                 relation.HiddenRelation = int(playerData.Diplomacy.HiddenRelations[contactIndex])
                 relation.PeaceCounter = int(playerData.PeaceDuration[contactIndex])
+                if contactIndex < len(playerData.Hostility) { relation.Hostility = playerlib.Hostility(playerData.Hostility[contactIndex]) }
                 relation.Treaty = convertTreatyType(playerData.Diplomacy.DiplomacyStatus[contactIndex])
 
                 /*

@@ -4583,6 +4583,9 @@ func (game *Game) GetInfluenceMagic(x int, y int, plane data.Plane) data.MagicTy
  * this also shows the raze city ui so that fame can be incorporated based on whether the city is razed or not
  */
 func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player, attackerStack *playerlib.UnitStack, defender *playerlib.Player, defenderStack *playerlib.UnitStack, zone combat.ZoneType) combat.CombatState {
+    if attacker != nil && defender != nil {
+        defender.AttackedBy(attacker)
+    }
     groups := defenseGroups(defender, defenderStack)
     defenderStack = playerlib.CombinedArmy(groups)
     landscape := game.GetCombatLandscape(defenderStack.X(), defenderStack.Y(), defenderStack.Plane())

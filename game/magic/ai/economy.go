@@ -135,10 +135,10 @@ func magicStrategy(p *player.Player, others []*player.Player) int {
 	counter := p.KnownSpells.FindByName("Spell Blast").Valid() || p.KnownSpells.FindByName("Drain Power").Valid() || p.KnownSpells.FindByName("Cruel Unminding").Valid()
 	for _, other := range others {
 		r, _ := p.GetDiplomaticRelation(other)
-		if r != nil && r.Hostility >= player.HostilityJihad {
+		if r != nil && r.Hostility >= player.HostilityWarlike {
 			strategy = hostileMagic
 		}
-		if counter && other.IsHuman() && (other.CastingSpell.IsSpellOfMastery() || (r != nil && r.Hostility == player.HostilityWarlike && p.CastingSpell.CastCost >= 250)) {
+		if counter && other.IsHuman() && (other.CastingSpell.IsSpellOfMastery() || (r != nil && r.Hostility == player.HostilityAnnoyed && p.CastingSpell.CastCost >= 250)) {
 			return disruptWizard
 		}
 	}

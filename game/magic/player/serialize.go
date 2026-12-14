@@ -116,6 +116,7 @@ type SerializedPlayer struct {
     Personality Personality `json:"personality,omitempty"`
     Objective Objective `json:"objective,omitempty"`
     AIMagic AIMagicPlan `json:"ai-magic,omitzero"`
+    HostilityReview int `json:"hostility-review,omitempty"`
     UnmetRelations map[data.BannerType]*Relationship `json:"unmet-relations,omitempty"`
     PlayerRelations map[data.BannerType]Relationship `json:"player-relations,omitempty"`
 }
@@ -290,6 +291,7 @@ func SerializePlayer(player *Player) SerializedPlayer {
         Personality: player.Personality,
         Objective: player.Objective,
         AIMagic: player.AIMagic,
+        HostilityReview: player.HostilityReview,
     }
 }
 
@@ -467,6 +469,7 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
         Personality: serialized.Personality,
         Objective: serialized.Objective,
         AIMagic: serialized.AIMagic,
+        HostilityReview: serialized.HostilityReview,
         unmetRelations: copyUnmet(serialized.UnmetRelations),
         PlayerRelations: make(map[*Player]*Relationship), // will be initialized later
     }

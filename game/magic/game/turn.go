@@ -195,6 +195,9 @@ func (g *Game) prepareRivals() {
 		if p.AIBehavior != nil {
 			p.AIBehavior.PreTurn(p)
 		}
+		if _, ok := p.AIBehavior.(*ai.Enemy2AI); ok && !m.GetAggressiveAI() {
+			p.ReviewHostility(m.TurnNumber, m.Players)
+		}
 		hadOrder := p.CastingSpell.Valid()
 		g.StartPlayerTurn(p)
 		if p.AIBehavior != nil {
