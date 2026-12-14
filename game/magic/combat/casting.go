@@ -1,6 +1,8 @@
 package combat
 
 import (
+	"fmt"
+
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -86,6 +88,38 @@ func (model *CombatModel) payWizard(army *Army, spell spellbook.Spell, result co
 	army.Player.UseMana(mana)
 	army.Casted = true
 	model.RemoteUseMana(army, cost, mana)
+}
+
+// The payment callback consumes an item charge, the unit's own skill,
+// or both wizard resources. Report the actual deduction, including the
+// range and node rules, without quoting the spell a second time.
+func (model *CombatModel) finishCounter(army *Army, caster *ArmyUnit, spell spellbook.Spell, result counterResult, pay func(bool)) {
+	if army.IsAI() {
+		pay(false)
+		return
+	}
+	var cost string
+	if caster == nil {
+		skill, mana := army.ManaPool, army.Player.GetMana()
+		pay(false)
+		cost = fmt.Sprintf("Spent %d casting skill and %d mana.", skill-army.ManaPool, mana-army.Player.GetMana())
+	} else {
+		base := spell
+		base.OverrideCost = 0
+		charges, skill := caster.SpellCharges[base], caster.CastingSkill
+		pay(false)
+		if caster.SpellCharges[base] < charges {
+			cost = fmt.Sprintf("%s spent one charge.", caster.Unit.GetName())
+		} else {
+			cost = fmt.Sprintf("%s spent %g casting skill.", caster.Unit.GetName(), skill-caster.CastingSkill)
+		}
+	}
+	source := "Counter Magic"
+	if result == counteredByNode {
+		source = "The " + model.Zone.GetMagic().String() + " node"
+	}
+	message := source + " stopped " + spell.DisplayName() + ".\n" + cost
+	model.Events <- &CombatEventMessage{Message: message}
 }
 
 func (model *CombatModel) weakenCounter(army *Army) {

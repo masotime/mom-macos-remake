@@ -180,3 +180,54 @@ func TestBattleCasterAvailability(t *testing.T) {
 	u.Casted = false
 	check(true, false, true)
 }
+
+func TestCounterNoticeUsesActualPayment(t *testing.T) {
+	p := makeTestCombatPlayer(true)
+	p.Wizard.Retorts = []data.Retort{data.RetortRunemaster}
+	a := &Army{Player: p, Range: fraction.Make(3, 2)}
+	m := &CombatModel{AttackingArmy: a, Zone: ZoneType{Encounter: ZoneChaosNode}, Events: make(chan CombatEvent, 4)}
+	s := spellbook.Spell{Name: "Disenchant True", SpellType: 18, CastCost: 10, OverrideCost: 48, Magic: data.ArcaneMagic}
+	check := func(want string) {
+		t.Helper()
+		if len(m.Events) != 1 {
+			t.Fatalf("got %d notices", len(m.Events))
+		}
+		if e, ok := (<-m.Events).(*CombatEventMessage); !ok || e.Message != want {
+			t.Fatalf("expected %q, got %#v", want, e)
+		}
+	}
+	for _, tc := range []struct {
+		result  counterResult
+		message string
+	}{
+		{counteredByArmy, "Counter Magic stopped Disenchant True.\nSpent 36 casting skill and 54 mana."},
+		{counteredByNode, "The Chaos node stopped Disenchant True.\nSpent 48 casting skill and 72 mana."},
+	} {
+		p.Mana, a.ManaPool, a.Casted = 81, 48, false
+		m.finishCounter(a, nil, s, tc.result, func(ok bool) {
+			if ok || a.Casted {
+				t.Fatal("counter succeeded or charged twice")
+			}
+			m.payWizard(a, s, tc.result)
+		})
+		check(tc.message)
+	}
+	u := a.AddUnit(units.MakeOverworldUnitFromUnit(units.OrcMagicians, 0, 0, data.PlaneArcanus, data.BannerGreen, &units.NoExperienceInfo{}, &units.NoEnchantments{}))
+	base := spellbook.Spell{Name: "Fireball", CastCost: 15, SpellType: 18}
+	boosted := base
+	boosted.OverrideCost = 20
+	u.SpellCharges = map[spellbook.Spell]int{base: 1}
+	u.CastingSkill = 24
+	for _, cost := range []string{"one charge", "20 casting skill"} {
+		m.finishCounter(a, u, boosted, counteredByArmy, func(ok bool) { m.doUnitCast(u, boosted) })
+		check("Counter Magic stopped Fireball.\nMagicians spent " + cost + ".")
+	}
+	if p.Mana != 9 || u.CastingSkill != 4 {
+		t.Fatal("unit used wrong resources")
+	}
+	a.Auto = true
+	m.finishCounter(a, u, base, counteredByNode, func(ok bool) { m.doUnitCast(u, base) })
+	if len(m.Events) != 0 || u.CastingSkill != 0 {
+		t.Fatal("auto must pay without prompting")
+	}
+}

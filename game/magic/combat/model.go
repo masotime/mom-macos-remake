@@ -3368,12 +3368,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
         }
     }
     if result != unopposed {
-        if !army.IsAI() {
-            model.Events <- &CombatEventMessage{
-                Message: fmt.Sprintf("%v fizzled", spell.Name),
-            }
-        }
-        castedCallback(false)
+        model.finishCounter(army, unitCaster, spell, result, castedCallback)
         return
     }
 
