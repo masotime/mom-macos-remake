@@ -1,0 +1,115 @@
+package combat
+
+import (
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+func TestAttackAccuracy(t *testing.T) {
+	m := strategicFixture(true, units.HighMenBowmen, units.HalflingSwordsmen)
+	u, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+	m.DefendingArmy.AddEnchantment(data.CombatEnchantmentPrayer)
+	if u.GetToHitMelee(d) != 10 || u.attackChance(d, artifact.Missile, 2, false) != 30 {
+		t.Fatal("Lucky and Prayer defend against melee")
+	}
+	u.Unit.SetWeaponBonus(data.WeaponMythril)
+	u.AddEnchantment(data.UnitEnchantmentHolyWeapon)
+	if u.GetToHitMelee(d) != 30 || u.attackChance(d, artifact.Missile, 2, false) != 50 {
+		t.Fatal("physical weapons", u.GetToHitMelee(d), u.attackChance(d, artifact.Missile, 2, false))
+	}
+	for _, k := range []artifact.Attack{artifact.MagicShot, artifact.Breath, artifact.Thrown} {
+		if u.attackChance(d, k, 6, false) != 30 {
+			t.Fatalf("weapon bonus leaked into attack %d", k)
+		}
+	}
+	for r, expected := range map[int]int{3: 40, 5: 40, 6: 30, 9: 20, 18: 10} {
+		if u.attackChance(d, artifact.Missile, r, false) != expected {
+			t.Fatalf("distance %d", r)
+		}
+	}
+	m.DefendingArmy.AddEnchantment(data.CombatEnchantmentWarpReality)
+	if u.attackChance(d, artifact.Missile, 1, false) != 30 {
+		t.Fatal("warp reality")
+	}
+	u.AddCurse(data.UnitCurseVertigo)
+	u.Attacked = 6
+	if u.GetCounterAttackToHit(d) != 10 {
+		t.Fatal("counterattack floor")
+	}
+	if blurHits(9, func(int) int { return 9 }) != 4 {
+		t.Fatal("Blur rechecked the wrong number of hits")
+	}
+}
+
+func TestGearAttackTypes(t *testing.T) {
+	m := strategicFixture(true, units.HighMenBowmen, units.HighMenSpearmen)
+	h := hero.MakeHeroSimple(hero.HeroZaldron)
+	u, d := m.AttackingArmy.AddUnit(h), m.DefendingArmy.units[0]
+	u.Model, u.Team = m, TeamAttacker
+	starting := u.GetToHitMelee(d)
+	sword := &artifact.Artifact{Type: artifact.ArtifactTypeSword, Powers: []artifact.Power{
+		{Type: artifact.PowerTypeToHit, Amount: 2}, {Type: artifact.PowerTypeAbility1, Ability: data.ItemAbilityLightning},
+		{Type: artifact.PowerTypeAbility2, Ability: data.ItemAbilityChaos},
+	}}
+	h.Equipment[0] = sword
+	if u.GetToHitMelee(d) != starting+20 || u.attackChance(d, artifact.MagicShot, 9, false) != starting {
+		t.Fatal("wrong weapon bonus")
+	}
+	if u.strikeModifiers(d, artifact.MagicShot).ArmorPiercing || !u.strikeModifiers(d, artifact.Melee).ArmorPiercing {
+		t.Fatal("wrong slot")
+	}
+	if got := u.strikeRolls(d, artifact.Melee, 0, 1, 9, false)[0]; got != 4 {
+		t.Fatal("Chaos attack", got)
+	}
+}
+
+func TestDefensePools(t *testing.T) {
+	m := strategicFixture(true, units.HighMenBowmen, units.HighMenSwordsmen)
+	d := m.DefendingArmy.units[0]
+	d.AddEnchantment(data.UnitEnchantmentWraithForm)
+	base := d.GetDefense()
+	if !d.HasAbility(data.AbilityLargeShield) {
+		t.Fatal("fixture")
+	}
+	for _, kind := range []units.Damage{units.DamageRangedPhysical, units.DamageRangedBoulder, units.DamageMeleePhysical} {
+		if defenseDice(d, kind, DamageSourceNormal, DamageModifiers{ArmorPiercing: true, WallDefense: 3}) != 13 {
+			t.Fatal("weapon immunity after piercing", kind)
+		}
+	}
+	if defenseDice(d, units.DamageThrown, DamageSourceNormal, DamageModifiers{}) != base+2 {
+		t.Fatal("throw")
+	}
+	d.AddEnchantment(data.UnitEnchantmentBless)
+	d.AddEnchantment(data.UnitEnchantmentElementalArmor)
+	p := DamageModifiers{Magic: data.ChaosMagic}
+	if defenseDice(d, units.DamageMeleePhysical, DamageSourceFantastic, p) != base+3 || defenseDice(d, units.DamageRangedMagical, DamageSourceFantastic, p) != base+15 {
+		t.Fatal("melee and magical protection")
+	}
+	d.AddEnchantment(data.UnitEnchantmentMagicImmunity)
+	if defenseDice(d, units.DamageRangedMagical, DamageSourceNormal, p) != 50 {
+		t.Fatal("magic immunity")
+	}
+	p.Illusion = true
+	if defenseDice(d, units.DamageRangedMagical, DamageSourceNormal, p) != 0 {
+		t.Fatal("illusion")
+	}
+}
+
+func TestInvulnerabilityAtFigureBoundary(t *testing.T) {
+	m := strategicFixture(true, units.HighMenBowmen, units.HighMenSpearmen)
+	u, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+	d.AddEnchantment(data.UnitEnchantmentInvulnerability)
+	p := DamageModifiers{Illusion: true}
+	if n, lost := ApplyDamage(d, []int{7}, units.DamageRangedPhysical, DamageSourceNormal, p); n != 2 || lost != 2 {
+		t.Fatal("expected two figures", n, lost)
+	}
+	d.AddCurse(data.UnitCurseBlackSleep)
+	rolls := u.strikeRolls(d, artifact.Missile, 9, 1, 4, false)
+	if n, _ := ApplyDamage(d, rolls, units.DamageRangedPhysical, DamageSourceNormal, u.strikeModifiers(d, artifact.Missile)); n != 4 {
+		t.Fatal("sleep", n)
+	}
+}

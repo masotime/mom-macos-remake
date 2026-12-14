@@ -12,6 +12,7 @@ const (
 	MagicShot
 	Thrown
 	OtherRanged
+	Breath
 )
 
 func (a *Artifact) Supports(attack Attack) bool {

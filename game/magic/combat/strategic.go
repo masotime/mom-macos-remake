@@ -6,7 +6,6 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
-	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 // Strength and effective hits use different scales. Keep them separate until
@@ -29,33 +28,6 @@ func threat(power, figures, scale int) int {
 		return scale * figures * 4 / 3
 	}
 	return scale * figures * max(0, power-2)
-}
-
-// The active item slot matters. A bow's special attacks do not transfer
-// to the wielder's melee attack. Jewellery applies to both.
-func (u *ArmyUnit) attackItem(ability data.ItemAbility, ranged bool) bool {
-	for _, it := range u.GetArtifacts() {
-		if it == nil || !it.HasItemAbility(ability) {
-			continue
-		}
-		switch it.Type {
-		case artifact.ArtifactTypeMisc:
-			return true
-		case artifact.ArtifactTypeSword, artifact.ArtifactTypeAxe, artifact.ArtifactTypeMace:
-			if !ranged {
-				return true
-			}
-		case artifact.ArtifactTypeBow:
-			if ranged && u.GetRangedAttackDamageType() == units.DamageRangedPhysical {
-				return true
-			}
-		case artifact.ArtifactTypeStaff, artifact.ArtifactTypeWand:
-			if ranged && u.GetRangedAttackDamageType() == units.DamageRangedMagical {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func (u *ArmyUnit) strategicStrength(ranged bool) int {
@@ -81,17 +53,12 @@ func (u *ArmyUnit) strategicStrength(ranged bool) int {
 		}
 		total += threat(extra, n, 30)
 	}
-	item := func(a data.ItemAbility) bool { return u.attackItem(a, ranged) }
-	has := func(a data.AbilityType, from data.ItemAbility) bool {
-		if item(from) {
-			return true
-		}
-		if !u.Unit.HasItemAbility(from) {
-			return u.HasAbility(a)
-		}
-		raw := u.Unit.GetRawUnit()
-		return raw.HasAbility(a)
+	kind := artifact.Melee
+	if ranged {
+		kind = u.shotType()
 	}
+	item := func(a data.ItemAbility) bool { return u.itemPower(kind, a) }
+	has := func(a data.AbilityType, from data.ItemAbility) bool { return u.attackAbility(kind, a, from) }
 	if item(data.ItemAbilityChaos) {
 		total *= 2
 	} else if has(data.AbilityArmorPiercing, data.ItemAbilityLightning) {

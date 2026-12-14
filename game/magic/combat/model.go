@@ -971,57 +971,6 @@ func (unit *ArmyUnit) UnderNodeInfluence() bool {
     return realm != data.MagicNone && realm == unit.Model.Influence
 }
 
-func (unit *ArmyUnit) GetCounterAttackToHit(defender *ArmyUnit) int {
-    base := unit.GetToHitMelee(defender)
-    // if somehow the unit already has <10% tohit then just return that
-    if base < 10 {
-        return base
-    }
-
-    // for every 2 attacks against this unit, reduce tohit by 10%
-    reduction := 10 * (unit.Attacked / 2)
-
-    // tohit cannot go below 10%
-    return max(10, base - reduction)
-}
-
-// FIXME: needs a type passed in (melee, ranged, etc)
-func (unit *ArmyUnit) GetToHitMelee(defender *ArmyUnit) int {
-    modifier := 0
-
-    if unit.Model.IsEnchantmentActive(data.CombatEnchantmentHighPrayer, unit.Team) ||
-       unit.Model.IsEnchantmentActive(data.CombatEnchantmentPrayer, unit.Team) {
-        modifier += 10
-    }
-
-    if unit.HasCurse(data.UnitCurseVertigo) {
-        modifier -= 20
-    }
-
-    if defender.HasAbility(data.AbilityLucky) {
-        modifier -= 10
-    }
-
-    if defender.IsInvisible() && !unit.HasAbility(data.AbilityIllusionsImmunity) {
-        modifier -= 10
-    }
-
-    // FIXME: blur doesn't affect to hit, instead it directly reduces damage points
-    if unit.Model.IsEnchantmentActive(data.CombatEnchantmentBlur, oppositeTeam(unit.Team)) {
-        modifier -= 10
-    }
-
-    if unit.Model.IsEnchantmentActive(data.CombatEnchantmentWarpReality, TeamEither) {
-        // all non chaos fantastic units get -10 to hit
-        isChaos := unit.Unit.GetRace() == data.RaceFantastic && unit.GetRealm() == data.ChaosMagic
-        if !isChaos {
-            modifier -= 10
-        }
-    }
-
-    return max(0, unit.Unit.GetToHitMelee() + modifier)
-}
-
 type UnitResistance interface {
     GetResistance() int
     HasEnchantment(data.UnitEnchantment) bool
@@ -1273,6 +1222,7 @@ func (unit *ArmyUnit) ResetTurnData(model *CombatModel) {
 }
 
 type DamageModifiers struct {
+    Unblockable bool
     // 50% less defense
     ArmorPiercing bool
     // 100% less defense
@@ -1309,112 +1259,6 @@ type UnitDamage interface {
     Figures() int
 }
 
-func ComputeDefense(unit UnitDamage, damage units.Damage, source DamageSource, modifiers DamageModifiers) int {
-    if unit.IsAsleep() {
-        return 0
-    }
-
-    toDefend := unit.ToDefend(modifiers)
-    var defenseRolls int
-
-    hasImmunity := false
-
-    switch damage {
-        case units.DamageRangedMagical:
-            defenseRolls = GetDefenseFor(unit, modifiers.Magic)
-            if unit.HasAbility(data.AbilityLargeShield) {
-                defenseRolls += 2
-            }
-
-            if unit.IsMagicImmune(modifiers.Magic) {
-                hasImmunity = true
-            }
-        case units.DamageRangedPhysical:
-            defenseRolls = unit.GetDefense()
-            if unit.HasAbility(data.AbilityLargeShield) {
-                defenseRolls += 2
-            }
-
-            if unit.HasAbility(data.AbilityMissileImmunity) {
-                hasImmunity = true
-            }
-        case units.DamageImmolation:
-            defenseRolls = GetDefenseFor(unit, data.ChaosMagic)
-            if unit.HasAbility(data.AbilityLargeShield) {
-                defenseRolls += 2
-            }
-
-            if unit.HasAbility(data.AbilityMagicImmunity) || unit.HasEnchantment(data.UnitEnchantmentRighteousness) {
-                // always completely immune to immolation
-                return 1000
-            }
-
-            if unit.HasAbility(data.AbilityFireImmunity) {
-                hasImmunity = true
-            }
-
-        case units.DamageFire:
-            defenseRolls = GetDefenseFor(unit, modifiers.Magic)
-            if unit.HasAbility(data.AbilityLargeShield) {
-                defenseRolls += 2
-            }
-
-            if unit.HasAbility(data.AbilityMagicImmunity) || unit.HasAbility(data.AbilityFireImmunity) {
-                hasImmunity = true
-            }
-        case units.DamageCold:
-            defenseRolls = GetDefenseFor(unit, data.NatureMagic)
-            if unit.HasAbility(data.AbilityLargeShield) {
-                defenseRolls += 2
-            }
-
-            if unit.HasAbility(data.AbilityMagicImmunity) || unit.HasAbility(data.AbilityColdImmunity) {
-                hasImmunity = true
-            }
-        case units.DamageThrown:
-            defenseRolls = unit.GetDefense()
-            if unit.HasAbility(data.AbilityLargeShield) {
-                defenseRolls += 2
-            }
-        default:
-            defenseRolls = unit.GetDefense()
-    }
-
-    switch damage {
-        case units.DamageMeleePhysical, units.DamageRangedPhysical, units.DamageThrown:
-            if unit.HasAbility(data.AbilityWeaponImmunity) && !modifiers.NegateWeaponImmunity && source == DamageSourceNormal {
-                defenseRolls = max(defenseRolls, 10)
-            }
-    }
-
-    if modifiers.ArmorPiercing {
-        defenseRolls /= 2
-    }
-
-    // after armor piercing, wall defense is applied
-    switch damage {
-        case units.DamageRangedMagical,
-             units.DamageRangedPhysical,
-             units.DamageMeleePhysical:
-            defenseRolls += modifiers.WallDefense
-    }
-
-    if hasImmunity {
-        defenseRolls = 50
-    }
-
-    if modifiers.Illusion && !unit.HasAbility(data.AbilityIllusionsImmunity) {
-        defenseRolls = 0
-    }
-
-    // log.Info("Unit has %v defense", defenseRolls)
-
-    defense := ComputeRoll(defenseRolls, toDefend)
-
-    return defense
-}
-
-// returns the damage reason why this unit died, which is the largest source of damage
 func (unit *ArmyUnit) DeathReason() DamageType {
     if unit.NormalDamage >= unit.IrreversableDamage && unit.NormalDamage >= unit.UndeadDamage {
         return DamageNormal
@@ -1503,19 +1347,18 @@ func ApplyAreaDamage(unit UnitDamage, attackStrength int, damageType units.Damag
 // returns damage taken and the number of visible figures lost
 func ApplyDamage(unit UnitDamage, damageRolls []int, damageType units.Damage, source DamageSource, modifiers DamageModifiers) (int, int) {
     isMagic := damageType == units.DamageRangedMagical || damageType == units.DamageFire || damageType == units.DamageCold
-    if isMagic && unit.HasAbility(data.AbilityMagicImmunity) {
+    if source == DamageSourceSpell && isMagic && unit.HasAbility(data.AbilityMagicImmunity) {
         return 0, 0
     }
 
     taken := 0
     lost := 0
     for _, damage := range damageRolls {
-        damage = unit.ReduceInvulnerability(damage)
-
         for damage > 0 && unit.GetHealth() > 0 {
-            // compute defense, apply damage to lead figure. if lead figure dies, apply damage to next figure
-            defense := ComputeDefense(unit, damageType, source, modifiers)
-            damage -= defense
+            if !modifiers.Unblockable && (source == DamageSourceSpell || !unit.IsAsleep()) {
+                defense := ComputeDefense(unit, damageType, source, modifiers)
+                damage = unit.ReduceInvulnerability(damage - defense)
+            }
 
             if damage > 0 {
                 // log.Printf("Applying %v damage to %v. Max health %v, count %v, figures %v", damage, unit, unit.GetMaxHealth(), unit.GetCount(), unit.Figures())
@@ -1602,59 +1445,6 @@ func (unit *ArmyUnit) GetRangedAttacks() int {
 
 func (unit *ArmyUnit) SetRangedAttacks(attacks int) {
     unit.RangedAttacks = attacks
-}
-
-// given the distance to the target in tiles, return the amount of range damage done
-func (unit *ArmyUnit) ComputeRangeDamage(defender *ArmyUnit, tileDistance int) int {
-
-    toHit := unit.GetToHitMelee(defender)
-
-    // FIXME: if the unit has Holy Weapon and this is a magic ranged attack then the +10% to-hit should not apply
-
-    // magical attacks don't suffer a to-hit penalty
-    if unit.Unit.GetRangedAttackDamageType() != units.DamageRangedMagical {
-
-        if unit.HasAbility(data.AbilityLongRange) {
-            if tileDistance >= 3 {
-                toHit -= 10
-            }
-        } else {
-            if tileDistance >= 3 && tileDistance <= 5 {
-                toHit -= 10
-            } else if tileDistance >= 6 && tileDistance <= 8 {
-                toHit -= 20
-            } else if tileDistance > 8 {
-                toHit = 10
-            }
-        }
-
-    }
-
-    return defender.ReduceInvulnerability(ComputeRoll(unit.GetRangedAttackPower(), toHit))
-}
-
-func (unit *ArmyUnit) ComputeMeleeDamage(defender *ArmyUnit, fearFigure int, counterAttack bool) ([]int, bool) {
-
-    if unit.GetMeleeAttackPower() == 0 {
-        return nil, false
-    }
-
-    var rolls []int
-
-    hit := false
-    for range unit.Figures() - fearFigure {
-        // even if all figures fail to cause damage, it still counts as a hit for touch purposes
-        hit = true
-
-        toHit := unit.GetToHitMelee(defender)
-        if counterAttack {
-            // counter attack to-hit might be penalized
-            toHit = unit.GetCounterAttackToHit(defender)
-        }
-        rolls = append(rolls, ComputeRoll(unit.GetMeleeAttackPower(), toHit))
-    }
-
-    return rolls, hit
 }
 
 // return how many units should become afraid
@@ -2911,16 +2701,11 @@ func (model *CombatModel) doBreathAttack(attacker *ArmyUnit, defender *ArmyUnit)
         // FIXME: the tohit value here should not include the Holy Weapon bonus
 
         damage = append(damage, func() int {
-            fireDamage := 0
-            lost := 0
-            // one breath attack per figure
-            for range attacker.Figures() {
-                attackerDamage := ComputeRoll(strength, attacker.GetToHitMelee(defender))
-                moreDamage, moreLost := ApplyDamage(defender, []int{attackerDamage}, units.DamageFire, attacker.GetDamageSource(), DamageModifiers{Magic: data.ChaosMagic})
-                fireDamage += moreDamage
-                lost += moreLost
-            }
-            model.RemoteDamage(defender, DamageNormal, fireDamage)
+            rolls := attacker.strikeRolls(defender, artifact.Breath, 0, attacker.Figures(), strength, false)
+            mods := attacker.strikeModifiers(defender, artifact.Breath)
+            mods.Magic = data.ChaosMagic
+            fireDamage, _ := ApplyDamage(defender, rolls, units.DamageFire, attacker.GetDamageSource(), mods)
+            model.RemoteDamage(defender, mods.DamageType, fireDamage)
             model.AddLogEvent(fmt.Sprintf("%v uses fire breath on %v for %v damage", attacker.Unit.GetName(), defender.Unit.GetName(), fireDamage))
             // damage += fireDamage
             model.Observer.FireBreathAttack(attacker, defender, fireDamage)
@@ -2933,15 +2718,11 @@ func (model *CombatModel) doBreathAttack(attacker *ArmyUnit, defender *ArmyUnit)
         hit = true
 
         damage = append(damage, func() int {
-            lightningDamage := 0
-            lost := 0
-            for range attacker.Figures() {
-                attackerDamage := ComputeRoll(strength, attacker.GetToHitMelee(defender))
-                moreLightningDamage, mostLost := ApplyDamage(defender, []int{attackerDamage}, units.DamageRangedMagical, attacker.GetDamageSource(), DamageModifiers{ArmorPiercing: true, Magic: data.ChaosMagic})
-                lightningDamage += moreLightningDamage
-                lost += mostLost
-            }
-            model.RemoteDamage(defender, DamageNormal, lightningDamage)
+            rolls := attacker.strikeRolls(defender, artifact.Breath, 0, attacker.Figures(), strength, false)
+            mods := attacker.strikeModifiers(defender, artifact.Breath)
+            mods.Magic, mods.ArmorPiercing = data.ChaosMagic, true
+            lightningDamage, _ := ApplyDamage(defender, rolls, units.DamageRangedMagical, attacker.GetDamageSource(), mods)
+            model.RemoteDamage(defender, mods.DamageType, lightningDamage)
             model.AddLogEvent(fmt.Sprintf("%v uses lightning breath on %v for %v damage", attacker.Unit.GetName(), defender.Unit.GetName(), lightningDamage))
             // damage += lightningDamage
             model.Observer.LightningBreathAttack(attacker, defender, lightningDamage)
@@ -3010,23 +2791,6 @@ func (model *CombatModel) doGazeAttack(attacker *ArmyUnit, defender *ArmyUnit) (
     }
 
     return damage, irreversableDamage, hit
-}
-
-func (model *CombatModel) doThrowAttack(attacker *ArmyUnit, defender *ArmyUnit) ([]int, bool) {
-    if attacker.HasAbility(data.AbilityThrown) {
-        strength := int(attacker.GetAbilityValue(data.AbilityThrown))
-        var rolls []int
-        for range attacker.Figures() {
-            if rand.N(100) < attacker.GetToHitMelee(defender) {
-                // damage += defender.ApplyDamage(strength, units.DamageThrown, false)
-                rolls = append(rolls, strength)
-            }
-        }
-
-        return rolls, true
-    }
-
-    return nil, false
 }
 
 func (model *CombatModel) immolationDamage(attacker *ArmyUnit, defender *ArmyUnit) int {
@@ -3246,19 +3010,7 @@ func (model *CombatModel) ApplyImmolationDamage(defender *ArmyUnit, immolationDa
 }
 
 func (model *CombatModel) ApplyMeleeDamage(attacker *ArmyUnit, defender *ArmyUnit, damageRolls []int) int {
-    modifiers := DamageModifiers{
-        WallDefense: model.ComputeWallDefense(attacker, defender),
-        ArmorPiercing: attacker.HasAbility(data.AbilityArmorPiercing),
-        Illusion: attacker.HasAbility(data.AbilityIllusion),
-        NegateWeaponImmunity: attacker.CanNegateWeaponImmunity(),
-        EldritchWeapon: attacker.HasEnchantment(data.UnitEnchantmentEldritchWeapon),
-        DamageType: DamageNormal,
-    }
-
-    if attacker.HasAbility(data.AbilityCreateUndead) {
-        modifiers.DamageType = DamageUndead
-    }
-
+    modifiers := attacker.strikeModifiers(defender, artifact.Melee)
     hurt, _ := ApplyDamage(defender, damageRolls, units.DamageMeleePhysical, attacker.GetDamageSource(), modifiers)
     model.RemoteDamage(defender, modifiers.DamageType, hurt)
     model.AddLogEvent(fmt.Sprintf("%v damage rolls %v, %v took %v damage. HP now %v", attacker.Unit.GetName(), damageRolls, defender.Unit.GetName(), hurt, defender.GetHealth()))
@@ -3535,12 +3287,7 @@ func (model *CombatModel) meleeAttack(attacker *ArmyUnit, defender *ArmyUnit) (i
                 }
 
                 if len(throwRolls) > 0 {
-                    modifiers := DamageModifiers{
-                        ArmorPiercing: attacker.HasAbility(data.AbilityArmorPiercing),
-                        NegateWeaponImmunity: attacker.CanNegateWeaponImmunity(),
-                        EldritchWeapon: attacker.HasEnchantment(data.UnitEnchantmentEldritchWeapon),
-                    }
-
+                    modifiers := attacker.strikeModifiers(defender, artifact.Thrown)
                     damage, _ := ApplyDamage(defender, throwRolls, units.DamageThrown, attacker.GetDamageSource(), modifiers)
                     model.RemoteDamage(defender, modifiers.DamageType, damage)
 
@@ -7946,19 +7693,7 @@ func (model *CombatModel) CreateRangeAttackEffect(attacker *ArmyUnit, damageIndi
         tileDistance := computeTileDistance(attacker.X, attacker.Y, defender.X, defender.Y)
 
         damage := attacker.ComputeRangeDamage(defender, tileDistance)
-
-        modifiers := DamageModifiers{
-            WallDefense: model.ComputeWallDefense(attacker, defender),
-            ArmorPiercing: attacker.HasAbility(data.AbilityArmorPiercing),
-            Illusion: attacker.HasAbility(data.AbilityIllusion),
-            NegateWeaponImmunity: attacker.CanNegateWeaponImmunity(),
-            EldritchWeapon: attacker.HasEnchantment(data.UnitEnchantmentEldritchWeapon),
-        }
-
-        if attacker.GetRangedAttackDamageType() == units.DamageRangedMagical {
-            modifiers.Magic = attacker.GetRangedMagicRealm()
-        }
-
+        modifiers := attacker.strikeModifiers(defender, attacker.shotType())
         appliedDamage, _ := ApplyDamage(defender, []int{damage}, attacker.GetRangedAttackDamageType(), attacker.GetDamageSource(), modifiers)
 
         if appliedDamage > 0 {
