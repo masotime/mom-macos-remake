@@ -13,19 +13,31 @@ import (
 
 // Preview a split or embarkation using a private selection. Units remain in
 // their original stacks with their current orders until the player agrees.
-func movingParty(stack *player.UnitStack) (*player.UnitStack, bool) {
+func movingParty(stack *player.UnitStack, inPort bool) (*player.UnitStack, bool) {
 	active := stack.ActiveUnits()
-	if len(active) > 0 && !stack.HasSailingUnits(true) {
-		return player.MakeUnitStackFromUnits(active), true
+	now := len(active) != 0
+	if !stack.HasSailingUnits(now) {
+		if now {
+			return player.MakeUnitStackFromUnits(active), true
+		}
+		return player.MakeUnitStackFromUnits(stack.Units()), false
 	}
-	party := player.MakeUnitStackFromUnits(stack.Units())
-	if len(active) > 0 {
-		for _, unit := range stack.Units() {
-			party.SetActive(unit, stack.IsActive(unit))
+
+	// UNITSTK.Build_Moveable_Stack leaves the garrison in the city.
+	// At sea, include passengers even when out of moves, but a second
+	// ship must be selected to join the voyage.
+	party := player.MakeUnitStack()
+	for _, u := range stack.Units() {
+		if u.IsTransport() {
+			if !now || stack.IsActive(u) {
+				party.AddUnit(u)
+			}
+		} else if !inPort {
+			party.AddUnit(u)
+			party.SetActive(u, false)
 		}
 	}
-	party.DisableNonTransport()
-	return party, len(active) > 0
+	return party, now
 }
 
 // Preview a departure through a tower without moving the actual troops
@@ -46,8 +58,8 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 	if target.Y < 0 || target.Y >= game.GetMap(plane).Height() {
 		return
 	}
-	party, now := movingParty(stack)
 	from := owner.FindCity(stack.X(), stack.Y(), plane)
+	party, now := movingParty(stack, from != nil)
 	to := owner.FindCity(target.X, target.Y, plane)
 	gate := now && from != nil && to != nil && from != to && from.HasEnchantment(data.CityEnchantmentEarthGate) && to.HasEnchantment(data.CityEnchantmentEarthGate) && party.GetRemainingMoves().GreaterThan(fraction.Zero())
 
@@ -80,19 +92,21 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 		}
 	}
 
-	if now {
-		if game.wouldStrandPassengers(stack, party) {
+	if stack.Size() != party.Size() {
+		left := leftBehind(stack, party)
+		if game.OnWaterTile(stack) && len(left.Stranded()) != 0 {
 			game.Events <- &GameEventNotice{Message: "Some units would be left at sea without a transport."}
 			return
 		}
-		if stack.HasSailingUnits(true) {
-			stack.DisableNonTransport()
-		} else if inactive := stack.InactiveUnits(); len(inactive) > 0 {
-			stack.RemoveUnits(inactive)
-			left := owner.AddStack(player.MakeUnitStackFromUnits(inactive))
-			left.CurrentPath = stack.CurrentPath
-			game.RefreshUI()
-		}
+		stack.RemoveUnits(left.Units())
+		left.EnableMovers()
+		left.DisableNonTransport()
+		left.CurrentPath = stack.CurrentPath
+		owner.AddStack(left)
+		game.RefreshUI()
+	}
+	if now {
+		stack.DisableNonTransport()
 	}
 	if stack.Plane() != plane {
 		stack.SetPlane(plane)
@@ -126,6 +140,7 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 }
 
 type travelOrder struct {
+	party        *player.UnitStack
 	path         pathfinding.Path
 	today, turns int
 	uncertain    bool
@@ -160,7 +175,7 @@ func (model *GameModel) travelPlan(owner *player.Player, party *player.UnitStack
 }
 
 func (model *GameModel) travelPlanOn(owner *player.Player, party *player.UnitStack, path pathfinding.Path, now bool, plane data.Plane) travelOrder {
-	order := travelOrder{path: path, turns: 1}
+	order := travelOrder{party: party, path: path, turns: 1}
 	m := model.GetMap(plane)
 	fog := owner.GetFog(plane)
 	here := image.Pt(party.X(), party.Y())

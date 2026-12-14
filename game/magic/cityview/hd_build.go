@@ -87,7 +87,7 @@ func (b *BuildScreen) projectHelp(option productionOption, descriptions *buildin
 	var abilities []string
 	for _, a := range u.GetAbilities() {
 		if a.Ability == data.AbilityTransport {
-			entry.Text += " Move land units onto this ship to board. Select the passengers to go ashore."
+			entry.Text += fmt.Sprintf(" Carries %d land units. Heroes use no berths. Sail first, then board from shore. Select passengers to go ashore.", int(a.Value))
 		} else {
 			abilities = append(abilities, a.Name())
 		}

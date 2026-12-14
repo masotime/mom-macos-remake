@@ -90,3 +90,26 @@ func TestBoardingAndPartialShipLoss(t *testing.T) {
 		t.Fatal("a Wind Walker should save the group")
 	}
 }
+
+func TestFreeBerthsMatchBoarding(t *testing.T) {
+	for _, tc := range []struct {
+		fleet TravelMode
+		free  int
+	}{
+		{transportParty(units.Galley).Travel(), 5},
+		{transportParty(units.Trireme, units.Trireme, units.OrcSpearmen).Travel(), 2},
+		{transportParty(units.Trireme, units.OrcSpearmen, units.OrcSpearmen).Travel(), 0},
+		{TravelMode{Ships: 1, Capacity: 5, Riders: 3, Heroes: 3, Count: 4}, 5},
+		{TravelMode{Ships: 1, Capacity: 5, Riders: 3, Heroes: 3, Count: 8}, 1},
+		{TravelMode{Ships: 1, Capacity: 8, Count: 9}, 0},
+	} {
+		if got := tc.fleet.FreeBerths(); got != tc.free {
+			t.Errorf("%+v has %d free, want %d", tc.fleet, got, tc.free)
+		}
+		for n := 1; n <= 9; n++ {
+			if (TravelMode{Riders: n, Count: n}).CanBoard(tc.fleet) != (n <= tc.free) {
+				t.Errorf("boarding %d into %+v disagrees with free berths", n, tc.fleet)
+			}
+		}
+	}
+}

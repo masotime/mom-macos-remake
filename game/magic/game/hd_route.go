@@ -52,7 +52,7 @@ func tileCount(n int) string {
 	return fmt.Sprintf("%d tiles", n)
 }
 
-func (v *hdView) drawOrder(screen *ebiten.Image, stack *player.UnitStack, arrival int) {
+func (v *hdView) drawOrder(screen *ebiten.Image, arrival int) {
 	order := v.pending
 	x := v.center()
 	target := order.path[len(order.path)-1]
@@ -61,18 +61,12 @@ func (v *hdView) drawOrder(screen *ebiten.Image, stack *player.UnitStack, arriva
 		title, action, hint = "Confirm attack", "Attack", "Enter to attack"
 	}
 	label(screen, title, x, 469, 42, 376, true, gold)
+	stack := order.party
 	leader := stack.Leader()
-	n := len(stack.ActiveUnits())
-	all := n == 0 || stack.HasSailingUnits(true)
-	if all {
-		n = len(stack.Units())
-	}
+	n := stack.Size()
 	size := min(144, 250/((n+2)/3), 366/min(n, 3))
 	i := 0
 	for _, u := range stack.Units() {
-		if !all && !stack.IsActive(u) {
-			continue
-		}
 		row := i / 3
 		left := x - size*min(3, n-3*row)/2
 		top := 653 - size*((n+2)/3)/2

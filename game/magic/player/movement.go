@@ -48,11 +48,20 @@ func (m TravelMode) CanMerge(other TravelMode) bool {
 	return m.Count+other.Count <= data.MaxUnitsInStack
 }
 
-func (m TravelMode) CanBoard(other TravelMode) bool {
-	// MainScr checks all non-swimming ships, then discounts only the
-	// first ship. Heroes require water transport but occupy no berth.
+// MainScr checks all non-swimming ships, then discounts only the first
+// ship. Heroes require water transport but occupy no berth.
+func (m TravelMode) berthsLeft(other TravelMode) int {
 	load := m.Riders + other.Riders - m.Heroes - other.Heroes + max(0, m.Ships+other.Ships-1)
-	return m.CanMerge(other) && other.Capacity > 0 && load <= m.Capacity+other.Capacity
+	return m.Capacity + other.Capacity - load
+}
+
+// FreeBerths counts ordinary land units that can still join this fleet.
+func (m TravelMode) FreeBerths() int {
+	return max(0, min(data.MaxUnitsInStack-m.Count, m.berthsLeft(TravelMode{})))
+}
+
+func (m TravelMode) CanBoard(other TravelMode) bool {
+	return m.CanMerge(other) && other.Capacity > 0 && m.berthsLeft(other) >= 0
 }
 
 // Army_Moves2 uses the first participating carrier, even when the

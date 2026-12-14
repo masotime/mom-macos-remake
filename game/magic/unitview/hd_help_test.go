@@ -47,3 +47,12 @@ func TestShipMovement(t *testing.T) {
 		t.Fatal("ships, swimmers and flying units need separate cues")
 	}
 }
+
+func TestTransportCaption(t *testing.T) {
+	for capacity, name := range map[int]string{0: "Transport", 2: "Transport 2", 3: "Transport 3", 5: "Transport 5", 8: "Transport 8"} {
+		a := data.MakeAbilityValue(data.AbilityTransport, float32(capacity))
+		if a.Name() != name || skin.Symbol(a.Name()) != skin.Symbol("Transport") || AbilityHelp(nil, a)[0].Headline != name {
+			t.Errorf("carrier capacity %d missing from name, icon or help", capacity)
+		}
+	}
+}

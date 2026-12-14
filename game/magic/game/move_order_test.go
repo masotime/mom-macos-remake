@@ -75,7 +75,7 @@ func TestTravelPlan(t *testing.T) {
 	path := pathfinding.Path{{0, 5}, {1, 5}, {2, 6}}
 	check := func(wantToday, wantTurns int, uncertain bool) {
 		t.Helper()
-		party, now := movingParty(s)
+		party, now := movingParty(s, false)
 		got := g.Model.travelPlan(p, party, path, now)
 		if got.today != wantToday || got.turns != wantTurns || got.uncertain != uncertain {
 			t.Fatalf("plan %+v, want %d today, %d turns, uncertain %v", got, wantToday, wantTurns, uncertain)
@@ -133,7 +133,7 @@ func TestTransportPreview(t *testing.T) {
 	for _, x := range []int{29, 0, 1} {
 		g.Model.CurrentMap().Map.Terrain[x][5] = 1
 	}
-	party, now := movingParty(s)
+	party, now := movingParty(s, false)
 	if !now || !party.IsActive(boat) || party.IsActive(walker) || !s.IsActive(walker) {
 		t.Fatal("preview changed passenger selection")
 	}
@@ -239,5 +239,58 @@ func TestSplitGarrisonLimit(t *testing.T) {
 	s.RemoveUnit(s.Units()[0])
 	if !canMove() {
 		t.Fatal("ninth troop blocked")
+	}
+}
+
+func TestDepartPort(t *testing.T) {
+	for _, now := range []bool{true, false} {
+		g, p, s := routeWorld(units.HighMenSpearmen, units.Galley, units.Trireme)
+		pos := data.PlanePoint{X: 29, Y: 5, Plane: data.PlaneArcanus}
+		p.Cities = map[data.PlanePoint]*city.City{pos: {Name: "Harbor"}}
+		guard, galley, trireme := s.Units()[0], s.Units()[1], s.Units()[2]
+		for _, x := range []int{0, 1} {
+			g.Model.CurrentMap().Map.Terrain[x][5] = 1
+		}
+		s.SetActive(trireme, false)
+		guard.SetBusy(units.BusyStatusPatrol)
+		s.SetActive(guard, false)
+		if !now {
+			s.ExhaustMoves()
+			s.EnableMovers()
+		}
+		want := 1
+		if !now {
+			want = 2
+		}
+		called := false
+		g.orderMove(func() error {
+			called = true
+			party := g.hd.pending.party
+			if party.Size() != want || party.Leader() != galley || party.ContainsUnit(guard) {
+				t.Fatal("preview included the garrison or a spare ship")
+			}
+			return coroutine.CoroutineCancelled
+		}, p, image.Pt(1, 5), true)
+		if !called || len(p.Stacks) != 1 || s.Size() != 3 {
+			t.Fatal("cancel split the group")
+		}
+		g.orderMove(func() error { t.Fatal("unexpected input"); return nil }, p, image.Pt(0, 5), false)
+		if len(p.Stacks) != 2 || s.Size() != want || !s.ContainsUnit(galley) || !p.Stacks[1].ContainsUnit(guard) || guard.GetBusy() != units.BusyStatusPatrol || p.Stacks[1].IsActive(guard) || len(s.CurrentPath) != 1 {
+			t.Fatal("leaving port took the garrison or changed its orders")
+		}
+		if p.Stacks[1].ContainsUnit(trireme) != now {
+			t.Fatal("vessel selection lost")
+		}
+	}
+}
+
+func TestSailSeparately(t *testing.T) {
+	_, _, s := routeWorld(units.HighMenSpearmen, units.Galley, units.Trireme)
+	passenger, spare := s.Units()[0], s.Units()[2]
+	s.SetActive(spare, false)
+	s.DisableNonTransport()
+	party, now := movingParty(s, false)
+	if !now || party.Size() != 2 || !party.ContainsUnit(passenger) || party.ContainsUnit(spare) || len(leftBehind(s, party).Stranded()) > 0 {
+		t.Fatal("passenger should travel with the selected ship")
 	}
 }

@@ -7,9 +7,14 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 )
 
-func (game *Game) wouldStrandPassengers(stack, party *player.UnitStack) bool {
-	return stack.Size() != party.Size() && game.OnWaterTile(stack) &&
-		len(player.MakeUnitStackFromUnits(stack.InactiveUnits()).Stranded()) != 0
+func leftBehind(stack, party *player.UnitStack) *player.UnitStack {
+	left := player.MakeUnitStack()
+	for _, u := range stack.Units() {
+		if !party.ContainsUnit(u) {
+			left.AddUnit(u)
+		}
+	}
+	return left
 }
 
 func (game *Game) checkPlaneShift(party *player.UnitStack, owner *player.Player) error {
@@ -88,7 +93,7 @@ func (game *Game) travelBetweenPlanes() {
 			return
 		}
 	}
-	if game.wouldStrandPassengers(stack, party) {
+	if game.OnWaterTile(stack) && len(leftBehind(stack, party).Stranded()) != 0 {
 		return
 	}
 	if err := game.checkPlaneShift(party, owner); err != nil {

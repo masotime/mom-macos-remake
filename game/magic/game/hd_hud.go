@@ -10,6 +10,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/cityview"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	"github.com/kazzmir/master-of-magic/game/magic/unitview"
@@ -197,7 +198,7 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 	v.drawInset(screen, world)
 	if v.pending != nil {
 		hdRule(screen, cx, 386, 378)
-		v.drawOrder(screen, p.SelectedStack, int(game.Model.TurnNumber)+v.pending.turns)
+		v.drawOrder(screen, int(game.Model.TurnNumber)+v.pending.turns)
 		return
 	}
 	hdButton(screen, v.minus(), "−", false, v.zoomLevel() > hdMinZoom)
@@ -231,14 +232,21 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 	}
 	stack := p.SelectedStack
 	if stack != nil {
+		stacks := p.FindAllStacks(stack.X(), stack.Y(), stack.Plane())
 		selected := "Field Army"
-		if city, _ := game.Model.FindCity(stack.X(), stack.Y(), stack.Plane()); city != nil {
+		city, _ := game.Model.FindCity(stack.X(), stack.Y(), stack.Plane())
+		if city != nil {
 			selected = city.Name
+		} else if stack.HasSailingUnits(false) {
+			free := player.CombinedArmy(stacks).Travel().FreeBerths()
+			selected = fmt.Sprintf("Fleet  ·  %d berths free", free)
+			if free == 1 {
+				selected = "Fleet  ·  1 berth free"
+			}
 		}
 		label(screen, selected, cx, 540, 30, 372, true, gold)
 		i := 0
 		hovered := ""
-		stacks := p.FindAllStacks(stack.X(), stack.Y(), stack.Plane())
 		active := len(stack.ActiveUnits())
 		sailing := stack.HasSailingUnits(true)
 		passengers := 0
@@ -253,7 +261,7 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 					fill(screen, bounds(r.Min.X+5, r.Min.Y+5, r.Dx()-10, 8), ink)
 					fill(screen, bounds(r.Min.X+5, r.Min.Y+5, (r.Dx()-10)*u.GetHealth()/u.GetMaxHealth(), 8), celadon)
 				}
-				aboard := s == stack && sailing && u.IsLandWalker()
+				aboard := s == stack && city == nil && sailing && u.IsLandWalker()
 				if aboard {
 					passengers++
 				}
@@ -279,7 +287,9 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 		}
 		if hovered == "" {
 			hovered = fmt.Sprintf("%d of %d units selected", active, i)
-			if passengers > 0 {
+			if city != nil && sailing {
+				hovered = "Sail first, then board from shore"
+			} else if passengers > 0 {
 				hovered = fmt.Sprintf("%d selected  ·  %d aboard", active, passengers)
 			}
 			if path := stack.CurrentPath; len(path) > 0 {

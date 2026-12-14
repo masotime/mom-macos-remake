@@ -66,7 +66,7 @@ func AbilityHelp(help *helplib.Help, ability data.Ability) []helplib.HelpEntry {
 		return []helplib.HelpEntry{{Headline: name, Text: "This hero needs no gold upkeep and adds 10 gold to your treasury each turn."}}
 	case data.AbilityTransport:
 		// No help record exists for ships.
-		return []helplib.HelpEntry{{Headline: name, Text: "Move land units onto this ship to board. The ship can carry them across water even if they spent their last move boarding. Select the passengers to go ashore."}}
+		return []helplib.HelpEntry{{Headline: name, Text: "The number shows how many land units this ship can carry. Heroes need no berth. Each extra ship in the fleet takes one berth. All units count toward the limit of nine. Sail out of port, then move troops onto the ship. Select passengers with moves left to go ashore."}}
 	}
 	return help.GetEntriesByName(name)
 }

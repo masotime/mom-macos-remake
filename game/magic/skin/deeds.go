@@ -149,7 +149,7 @@ func lookupName(name string) string {
 	case strings.HasPrefix(k, "fireball spell"):
 		return "fireball"
 	}
-	for _, prefix := range []string{"thrown", "caster", "scouting", "life steal"} {
+	for _, prefix := range []string{"thrown", "caster", "scouting", "life steal", "transport"} {
 		if strings.HasPrefix(k, prefix+" ") {
 			return prefix
 		}

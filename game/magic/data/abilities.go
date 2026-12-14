@@ -400,7 +400,11 @@ func (ability Ability) Name() string {
         case AbilityTeleporting: return "Teleporting"
         case AbilityThrown: return fmt.Sprintf("Thrown %v", int(ability.Value))
         case AbilityToHit: return fmt.Sprintf("+%v To Hit", ability.Value/10)
-        case AbilityTransport: return "Transport"
+        case AbilityTransport:
+            if ability.Value > 0 {
+                return fmt.Sprintf("Transport %d", int(ability.Value))
+            }
+            return "Transport"
         case AbilityWallCrusher: return "Wall Crusher"
         case AbilityWeaponImmunity: return "Weapon Immunity"
         case AbilityWebSpell: return "Web Spell"
