@@ -111,7 +111,7 @@ func drawVaultHero(dst *ebiten.Image, r image.Rectangle, h *herolib.Hero, held *
 	x, y := r.Max.X+6, r.Min.Y
 	skin.Text(dst, h.GetName(), image.Rect(x, y, x+84, y+12), 7.7, skin.Gold, 1)
 	if held != nil {
-		label := "Item teleport"
+		label := fmt.Sprintf("Teleport · %d mana", itemTransferCost)
 		tint := skin.Negative
 		if local {
 			label = "Same location"

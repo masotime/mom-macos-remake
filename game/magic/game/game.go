@@ -175,6 +175,7 @@ type GameEventMerchant struct {
 }
 
 type GameEventVault struct {
+    Award *data.PlanePoint
     CreatedArtifact *artifact.Artifact
     Player *playerlib.Player
 }
@@ -1796,7 +1797,12 @@ func (game *Game) doGameMenu(yield coroutine.YieldFunc) {
 }
 
 func (game *Game) doVault(yield coroutine.YieldFunc, newArtifact *artifact.Artifact) {
-    vaultLogic, vaultDrawer := game.showVaultScreen(newArtifact, game.Model.GetHumanPlayer())
+    game.vaultAt(yield, newArtifact, nil)
+}
+
+func (game *Game) vaultAt(yield coroutine.YieldFunc, newArtifact *artifact.Artifact, award *data.PlanePoint) {
+    p := game.Model.GetHumanPlayer()
+    vaultLogic, vaultDrawer := game.vaultWithItem(pickup(p, newArtifact, award), p)
 
     drawer := game.LastDrawer()
 
@@ -2562,7 +2568,7 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                     case *GameEventVault:
                         vaultEvent := event.(*GameEventVault)
                         if vaultEvent.Player.IsHuman() {
-                            game.doVault(yield, vaultEvent.CreatedArtifact)
+                            game.vaultAt(yield, vaultEvent.CreatedArtifact, vaultEvent.Award)
                         } else if p := vaultEvent.Player; p.AIBehavior != nil && vaultEvent.CreatedArtifact != nil {
                             p.AIBehavior.HandleMerchantItem(p, vaultEvent.CreatedArtifact, 0)
                         }
@@ -4498,7 +4504,7 @@ func (game *Game) ApplyTreasure(yield coroutine.YieldFunc, player *playerlib.Pla
             case *TreasureMagicalItem:
                 magicalItem := item.(*TreasureMagicalItem)
                 if player.IsHuman() {
-                    game.doVault(yield, magicalItem.Artifact)
+                    game.vaultAt(yield, magicalItem.Artifact, &treasure.Point)
                 } else {
                     if player.AIBehavior != nil {
                         // there is a light impedance mismatch between giving a treasure item and invoking the merchant item function
@@ -4823,7 +4829,11 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
     if len(items.pool) > 0 {
         if items.recipient.IsHuman() {
-            for _, item := range items.pool { game.doVault(yield, item) }
+            // In 1.31 only the attacking winner receives items at
+            // the battlefield. Defender trophies start at the vault.
+            var award *data.PlanePoint
+            if items.recipient == attacker { award = &data.PlanePoint{X: x, Y: y, Plane: plane} }
+            for _, item := range items.pool { game.vaultAt(yield, item, award) }
         } else {
             ai.DistributeItems(items.recipient, items.pool...)
         }

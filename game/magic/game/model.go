@@ -661,10 +661,11 @@ func (model *GameModel) RefreshUI() {
 // create a vault event for all items the hero owned, and return vault events for each item
 func (model *GameModel) distributeEquipment(player *playerlib.Player, hero *herolib.Hero) []*GameEventVault {
     var events []*GameEventVault
+    point := hero.GetPlanePoint()
 
     for index, item := range hero.Equipment {
         if item != nil {
-            events = append(events, &GameEventVault{CreatedArtifact: item, Player: player})
+            events = append(events, &GameEventVault{CreatedArtifact: item, Player: player, Award: &point})
         }
 
         // no matter what the hero loses the item

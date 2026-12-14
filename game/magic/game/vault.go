@@ -69,6 +69,10 @@ func (game *Game) showItemPopup(item *artifact.Artifact, cache *lbx.LbxCache, im
 }
 
 func (game *Game) showVaultScreen(createdArtifact *artifact.Artifact, player *playerlib.Player) (func(coroutine.YieldFunc), func (*ebiten.Image)) {
+    return game.vaultWithItem(pickup(player, createdArtifact, nil), player)
+}
+
+func (game *Game) vaultWithItem(selectedItem carriedItem, player *playerlib.Player) (func(coroutine.YieldFunc), func (*ebiten.Image)) {
     if !scale.HD { defer mouse.Mouse.SetImage(game.MouseData.Normal) }
 
     imageCache := util.MakeImageCache(game.Cache)
@@ -85,25 +89,6 @@ func (game *Game) showVaultScreen(createdArtifact *artifact.Artifact, player *pl
     if err != nil {
         log.Printf("Error: could not load help.lbx: %v", err)
         return func(yield coroutine.YieldFunc){}, func (*ebiten.Image){}
-    }
-
-    // mouse should turn into createdArtifact picture
-
-    type ItemLocation struct {
-        Item *artifact.Artifact
-        Location data.PlanePoint
-    }
-
-    var fortressLocation data.PlanePoint
-
-    fortressCity := player.FindFortressCity()
-    if fortressCity != nil {
-        fortressLocation = fortressCity.GetPlanePoint()
-    }
-
-    selectedItem := ItemLocation{
-        Item: createdArtifact,
-        Location: fortressLocation,
     }
 
     ui := &uilib.UI{
@@ -164,8 +149,7 @@ func (game *Game) showVaultScreen(createdArtifact *artifact.Artifact, player *pl
             Rect: rect,
             PlaySoundLeftClick: true,
             LeftClick: func(element *uilib.UIElement){
-                selectedItem.Item, player.VaultEquipment[index] = player.VaultEquipment[index], selectedItem.Item
-                selectedItem.Location = fortressLocation
+                selectedItem.store(player, index)
 
                 updateMouse()
             },
@@ -275,7 +259,7 @@ func (game *Game) showVaultScreen(createdArtifact *artifact.Artifact, player *pl
                 return false
             }
 
-            return hero.GetPlanePoint() == selectedItem.Location
+            return selectedItem.transferCost(hero) == 0
         }
 
         elements = append(elements, &uilib.UIElement{
@@ -333,39 +317,26 @@ func (game *Game) showVaultScreen(createdArtifact *artifact.Artifact, player *pl
                 },
                 PlaySoundLeftClick: true,
                 LeftClick: func(element *uilib.UIElement){
-                    // if the slot is incompatible with the selected item then do not allow a swap
-                    if selectedItem.Item == nil || slot.CompatibleWith(selectedItem.Item.Type) {
-
-                        doSwap := func() {
-                            selectedItem.Item, hero.Equipment[slotIndex] = hero.Equipment[slotIndex], selectedItem.Item
-                            selectedItem.Location = hero.GetPlanePoint()
-
-                            updateMouse()
-                        }
-
-                        // putting an item into a hero slot might cost mana if the hero is not at the same location
-                        // as the item. The player can pay a cost to teleport the item to the hero
-                        if isSameLocation() || selectedItem.Item == nil {
-                            doSwap()
-                        } else {
-                            teleportCost := 20
-
-                            if player.Mana < teleportCost {
-                                ui.AddElement(uilib.MakeErrorElement(ui, game.Cache, &imageCache, "Not enough mana to teleport item", func(){}))
-                            } else {
-
-                                yes := func() {
-                                    doSwap()
-                                    player.Mana -= teleportCost
-                                }
-
-                                no := func(){}
-
-                                group := uilib.MakeGroup()
-                                group.AddElements(uilib.MakeConfirmDialog(group, game.Cache, &imageCache, fmt.Sprintf("Do you wish to make this transfer at a cost of %v mana crystals?", teleportCost), true, yes, no))
-                                ui.AddGroup(group)
-                            }
-                        }
+                    if selectedItem.Item != nil && !slot.CompatibleWith(selectedItem.Item.Type) { return }
+                    if !game.Model.safeToSwap(player, hero, slotIndex, selectedItem.Item) {
+                        ui.AddElement(uilib.MakeErrorElement(ui, game.Cache, &imageCache, "Removing this item would leave troops stranded at sea.", func(){}))
+                        return
+                    }
+                    doSwap := func() {
+                        if selectedItem.equip(game.Model, player, hero, slotIndex) { updateMouse() }
+                    }
+                    cost := selectedItem.transferCost(hero)
+                    switch {
+                    case cost == 0:
+                        doSwap()
+                    case player.Mana < cost:
+                        ui.AddElement(uilib.MakeErrorElement(ui, game.Cache, &imageCache, "Not enough mana to teleport item", func(){}))
+                    default:
+                        group := uilib.MakeGroup()
+                        close := func() { ui.RemoveGroup(group) }
+                        yes := func() { doSwap(); close() }
+                        group.AddElements(uilib.MakeConfirmDialog(group, game.Cache, &imageCache, fmt.Sprintf("Teleport this item for %v mana crystals?", cost), true, yes, close))
+                        ui.AddGroup(group)
                     }
                 },
                 Draw: func(element *uilib.UIElement, screen *ebiten.Image){
