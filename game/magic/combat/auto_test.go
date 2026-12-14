@@ -81,3 +81,49 @@ func TestAutoDoesNotSpendRemainingMovesAfterTakingControl(t *testing.T) {
 		t.Fatalf("after takeover: %d attacks, %v moves, last turn %d", a.attacks, u.MovesLeft, u.LastTurn)
 	}
 }
+
+func TestCommandWindow(t *testing.T) {
+	m := strategicFixture(true, units.Colossus, units.HighMenBowmen)
+	s := CombatScreen{Model: m}
+	p := m.AttackingArmy.Player
+	m.SelectedUnit = m.DefendingArmy.GetUnits()[0]
+	if s.canIssueCommand(p, false) || !s.canIssueCommand(p, true) {
+		t.Fatal("opponent commands")
+	}
+	m.SelectedUnit = m.AttackingArmy.GetUnits()[0]
+	if !s.canIssueCommand(p, false) {
+		t.Fatal("own turn")
+	}
+	m.AttackingArmy.Auto = true
+	if s.canIssueCommand(p, false) {
+		t.Fatal("Auto running")
+	}
+	m.AttackingArmy.Auto = false
+	s.ButtonsDisabled = true
+	if s.canIssueCommand(p, false) || s.canIssueCommand(p, true) {
+		t.Fatal("targeting")
+	}
+	s.ButtonsDisabled = false
+	for _, result := range []CombatState{CombatStateAttackerWin, CombatStateDefenderWin, CombatStateStalemate, CombatStateDefenderFlee} {
+		m.FinishState = result
+		if s.canIssueCommand(p, false) || s.canIssueCommand(p, true) {
+			t.Fatal(result)
+		}
+	}
+}
+
+func TestFieldResult(t *testing.T) {
+	for state, want := range map[CombatState]string{
+		CombatStateRunning:      "",
+		CombatStateAttackerWin:  "Attackers won",
+		CombatStateDefenderWin:  "Defenders won",
+		CombatStateStalemate:    "Stalemate",
+		CombatStateAttackerFlee: "Attackers retreated",
+		CombatStateDefenderFlee: "Defenders retreated",
+		CombatStateMutualLoss:   "Both armies lost",
+	} {
+		if got := fieldResult(state); got != want {
+			t.Errorf("%v got %q, want %q", state, got, want)
+		}
+	}
+}

@@ -1335,6 +1335,14 @@ func (combat *CombatScreen) IsDefenderTurn() bool {
     return false
 }
 
+// A press that began during the opponent's move cannot become a
+// command for the next friendly unit. Info remains available to inspect.
+func (combat *CombatScreen) canIssueCommand(player ArmyPlayer, info bool) bool {
+    if combat.ButtonsDisabled || combat.Model.FinishState != CombatStateRunning { return false }
+    if info { return true }
+    return combat.Model.InControl(player) && !combat.Model.IsAIControlled(combat.Model.SelectedUnit)
+}
+
 func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
     var elements []*uilib.UIElement
 
@@ -1474,7 +1482,7 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
         buttons, _ := combat.ImageCache.GetImages("compix.lbx", lbxIndex)
         buttonDisabled, _ := combat.ImageCache.GetImage("compix.lbx", buttonDisabledIndex, 0)
         rect := image.Rect(0, 0, buttons[0].Bounds().Dx(), buttons[0].Bounds().Dy()).Add(image.Point{int(buttonX) + buttons[0].Bounds().Dx() * x, int(buttonY) + buttons[0].Bounds().Dy() * y})
-        index := 0
+        var pressedFor *ArmyUnit
         var options colorm.DrawImageOptions
         options.GeoM.Translate(float64(rect.Min.X), float64(rect.Min.Y))
         options.GeoM = scale.ScaleGeom(options.GeoM)
@@ -1483,31 +1491,32 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
             a, u := combat.Model.GetArmyForPlayer(player), combat.Model.SelectedUnit
             return a.Casted && (u == nil || !u.CanCast())
         }
+        info := lbxIndex == 20
+        enabled := func() bool { return combat.canIssueCommand(player, info) && !spent() }
         return &uilib.UIElement{
             Rect: rect,
             LeftClick: func(element *uilib.UIElement){
-                if combat.ButtonsDisabled || spent() {
-                    return
-                }
-
-                index = 1
+                pressedFor = nil
+                if enabled() { pressedFor = combat.Model.SelectedUnit }
             },
             LeftClickRelease: func(element *uilib.UIElement){
-                index = 0
-                if combat.ButtonsDisabled || spent() {
-                    return
+                u := pressedFor
+                pressedFor = nil
+                if enabled() && (info || u != nil && u == combat.Model.SelectedUnit) {
+                    action()
                 }
-                action()
             },
             Draw: func(element *uilib.UIElement, screen *ebiten.Image){
+                index := 0
+                if element.Pressed() && enabled() { index = 1 }
                 if scale.HD {
                     labels := [3][2]string{{"Spell", "Wait"}, {"Info", "Auto"}, {"Flee", "Done"}}
-                    combat.drawHDCommand(screen, rect, labels[y][x], index != 0, spent())
+                    combat.drawHDCommand(screen, rect, labels[y][x], index != 0, spent(), !enabled())
                     return
                 }
                 var extraColor colorm.ColorM
                 alterColor(&extraColor)
-                if combat.ButtonsDisabled || spent() {
+                if !enabled() {
                     colorm.DrawImage(screen, buttonDisabled, extraColor, &options)
                 } else {
                     colorm.DrawImage(screen, buttons[index], extraColor, &options)
@@ -1996,7 +2005,7 @@ func (combat *CombatScreen) doSelectTile(yield coroutine.YieldFunc, selecter Tea
         },
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
-                combat.drawHDCommand(screen, cancelRect, "Cancel", cancelIndex != 0, false)
+                combat.drawHDCommand(screen, cancelRect, "Cancel", cancelIndex != 0, false, false)
                 return
             }
             var options ebiten.DrawImageOptions
@@ -2112,7 +2121,7 @@ func (combat *CombatScreen) doSelectUnit(yield coroutine.YieldFunc, selecter Tea
         },
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
-                combat.drawHDCommand(screen, cancelRect, "Cancel", cancelIndex != 0, false)
+                combat.drawHDCommand(screen, cancelRect, "Cancel", cancelIndex != 0, false, false)
                 return
             }
             var options ebiten.DrawImageOptions
@@ -3683,7 +3692,7 @@ func (combat *CombatScreen) DrawWall(screen *ebiten.Image, x int, y int, tilePos
 
 func (combat *CombatScreen) Draw(screen *ebiten.Image){
     combat.Drawer(screen)
-    if scale.HD { combat.drawHDPointer(screen) }
+    if scale.HD && combat.Model.FinishState == CombatStateRunning { combat.drawHDPointer(screen) }
 }
 
 func (combat *CombatScreen) makeIsUnitVisibleFunc() func(*ArmyUnit) bool {
@@ -4380,6 +4389,13 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
         } else {
             scale.DrawScaled(screen, frame, &unitOptions)
         }
+    }
+
+    // The battlefield remains behind the occupation and result dialogs.
+    // Modal UI, hotkeys, projectiles and damage labels stop with combat.
+    if combat.Model.FinishState != CombatStateRunning {
+        if scale.HD { combat.drawHDBar(screen, combat.Model.GetHumanArmy().Player) }
+        return
     }
 
     if combat.ExtraHighlightedUnit != nil {

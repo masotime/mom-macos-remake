@@ -520,6 +520,23 @@ func (ui *UI) DrawFromLayer(screen *ebiten.Image, first UILayer) {
     }
 }
 
+func (element *UIElement) Pressed() bool { return element.isPressed }
+
+// A movement or combat animation can yield for many frames without
+// updating the UI. The corresponding mouse-up may have passed by the
+// next update. Never dispatch that release on a later, unrelated click.
+func (ui *UI) finishPress(pressed, released, held bool) {
+    if held && !pressed && !released { return }
+    pending := ui.LeftClickedElements
+    ui.LeftClickedElements = nil
+    for _, element := range pending {
+        element.isPressed = false
+        if released && !pressed && element.LeftClickRelease != nil {
+            element.LeftClickRelease(element)
+        }
+    }
+}
+
 func (ui *UI) StandardUpdate() {
     ui.Counter += 1
 
@@ -566,10 +583,7 @@ func (ui *UI) StandardUpdate() {
             if slices.Contains(keys, ebiten.KeyEscape) {
                 // A held button (possibly destructive) must not act on
                 // release after the keyboard has cancelled its dialog.
-                for _, e := range ui.LeftClickedElements {
-                    e.isPressed = false
-                }
-                ui.LeftClickedElements = nil
+                ui.finishPress(false, false, false)
                 ui.doubleClickCandidates = nil
                 return
             }
@@ -633,15 +647,8 @@ func (ui *UI) StandardUpdate() {
     }
     */
 
-    if leftClickReleased {
-        for _, element := range ui.LeftClickedElements {
-            element.isPressed = false
-            if element.LeftClickRelease != nil {
-                element.LeftClickRelease(element)
-            }
-        }
-
-        ui.LeftClickedElements = nil
+    if len(ui.LeftClickedElements) > 0 {
+        ui.finishPress(leftClick, leftClickReleased, ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft))
     }
 
     var keepDoubleClick []doubleClick
@@ -698,6 +705,7 @@ func (ui *UI) StandardUpdate() {
 
                 // might release the click on the same tick, due to touch input
                 if leftClickReleased {
+                    element.isPressed = false
                     if element.LeftClickRelease != nil {
                         element.LeftClickRelease(element)
                     }

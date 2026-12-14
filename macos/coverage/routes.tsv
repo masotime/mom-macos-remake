@@ -181,8 +181,8 @@ game/magic/combat/combat-screen.go	CombatScreen.DrawHealthBar	2	vector 2	a5679ae
 game/magic/combat/combat-screen.go	CombatScreen.DrawHighlightedTile	2	layout 1 / vector 1	17aead26c184cb7d2ff649ac
 game/magic/combat/combat-screen.go	CombatScreen.DrawWall	8	composition 3 / upstream 5	4c440b9f49e0c0b3a633b6f2
 game/magic/combat/combat-screen.go	CombatScreen.MakeInfoUI	18	guarded 18	92ce75951813b50be97a2689
-game/magic/combat/combat-screen.go	CombatScreen.MakeUI	45	HD art 2 / composition 4 / guarded 37 / layout 2	22f2fb47963410e383a306d0
-game/magic/combat/combat-screen.go	CombatScreen.NormalDraw	61	HD art 2 / composition 21 / guarded 32 / layout 3 / metrics/vector 1 / upstream 2	6f36ecc41b874ccb278ff1ce
+game/magic/combat/combat-screen.go	CombatScreen.MakeUI	45	HD art 2 / composition 4 / guarded 37 / layout 2	d8ac0f20c18f15a753f0f450
+game/magic/combat/combat-screen.go	CombatScreen.NormalDraw	62	HD art 2 / composition 22 / guarded 32 / layout 3 / metrics/vector 1 / upstream 2	b59c638ef7841c29e44a086b
 game/magic/combat/combat-screen.go	CombatScreen.ShowCombatInfo	13	composition 1 / guarded 12	12e652669bed6f33b41b78e2
 game/magic/combat/combat-screen.go	CombatScreen.ShowExtraHighlight	3	guarded 3	704f0f21a33d7d8e5c0aa931
 game/magic/combat/combat-screen.go	CombatScreen.ShowUnitInfo	32	composition 1 / guarded 31	456498213f909763de114a23
@@ -192,8 +192,8 @@ game/magic/combat/combat-screen.go	CombatScreen.createUnitProjectile	1	timing 1	
 game/magic/combat/combat-screen.go	CombatScreen.createUnitToUnitProjectile	2	timing 2	b3a347adeb8178fff95995fa
 game/magic/combat/combat-screen.go	CombatScreen.createVerticalSkyProjectile	2	timing 2	b3a347adeb8178fff95995fa
 game/magic/combat/combat-screen.go	CombatScreen.doCastEnchantment	5	composition 1 / guarded 4	374e5103cd5aa67ef1b36bee
-game/magic/combat/combat-screen.go	CombatScreen.doSelectTile	5	composition 2 / guarded 2 / layout 1	e964345d6d2f4eef57acbfe4
-game/magic/combat/combat-screen.go	CombatScreen.doSelectUnit	5	composition 2 / guarded 2 / layout 1	d2b3cbd0694a5e6bdda65253
+game/magic/combat/combat-screen.go	CombatScreen.doSelectTile	5	composition 2 / guarded 2 / layout 1	11649d92cc2444e10dd178a5
+game/magic/combat/combat-screen.go	CombatScreen.doSelectUnit	5	composition 2 / guarded 2 / layout 1	82157c168878334e28628628
 game/magic/combat/combat-screen.go	CombatScreen.hudTop	1	guarded 1	9696d31483175bb998dbb001
 game/magic/combat/combat-screen.go	MakeCombatFonts	3	metrics/vector 3	3691917125cfed57e459350e
 game/magic/combat/combat-screen.go	MakeCombatScreen	3	canvas 1 / guarded 1 / layout 1	7ff189a86820d31330676d2a
@@ -218,7 +218,7 @@ game/magic/combat/hd_flare.go	init	1	shader 1	49c7f28e95d02a53e509292d
 game/magic/combat/hd_flare.go	radiance.flare	1	native 1	8236e3c85ddfc93788234175
 game/magic/combat/hd_flare.go	radiance.sigil	2	HD art 2	7153ff50c22b20de7fe43764
 game/magic/combat/hd_hud.go	CombatScreen.drawHDArmy	5	HD art 4 / vector 1	8c5e7e73585b72b356f5c252
-game/magic/combat/hd_hud.go	CombatScreen.drawHDBar	8	HD art 4 / composition 3 / native 1	2766fc6c7e76449005e79a2a
+game/magic/combat/hd_hud.go	CombatScreen.drawHDBar	10	HD art 4 / composition 5 / native 1	e597b634cf69a8a31e5d8e24
 game/magic/combat/hd_hud.go	CombatScreen.drawHDOverview	15	HD art 15	8e3916498489b11dcbe724e5
 game/magic/combat/hd_hud.go	CombatScreen.drawHDSelected	3	HD art 3	4361287c7bea299f0c5660d8
 game/magic/combat/hd_hud.go	CombatScreen.drawHDTarget	2	HD art 2	6193bf0f81577de5ddc667c3

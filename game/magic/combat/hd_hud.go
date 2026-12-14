@@ -74,7 +74,7 @@ func drawHDAuto(dst *ebiten.Image) {
 
 // Keep all six original hitboxes. The single-step Auto command is available
 // via the game's existing keyboard modifier and gets its own visual state.
-func (combat *CombatScreen) drawHDCommand(dst *ebiten.Image, rect image.Rectangle, name string, pressed, spent bool) {
+func (combat *CombatScreen) drawHDCommand(dst *ebiten.Image, rect image.Rectangle, name string, pressed, spent, disabled bool) {
 	r := scale.ScaleRect(rect)
 	lit := image.Pt(inputmanager.MousePosition()).In(r)
 	bg, border, ink := color.RGBA{19, 47, 51, 255}, hudBrass, hudIvory
@@ -93,7 +93,7 @@ func (combat *CombatScreen) drawHDCommand(dst *ebiten.Image, rect image.Rectangl
 	if spent {
 		name = "Cast used"
 	}
-	if spent || combat.ButtonsDisabled && name != "Cancel" {
+	if disabled {
 		bg, border, ink = hudDark, color.RGBA{83, 86, 69, 255}, color.RGBA{115, 129, 125, 255}
 	}
 	r = r.Inset(3)
@@ -246,6 +246,24 @@ func hudHealth(dst *ebiten.Image, u *ArmyUnit, bar image.Rectangle) {
 	hudLabel(dst, fmt.Sprintf("%d/%d", life, maximum), right+54, bar.Min.Y+3, 29, 86, hudIvory)
 }
 
+func fieldResult(state CombatState) string {
+	switch state {
+	case CombatStateStalemate:
+		return "Stalemate"
+	case CombatStateAttackerWin:
+		return "Attackers won"
+	case CombatStateDefenderWin:
+		return "Defenders won"
+	case CombatStateAttackerFlee:
+		return "Attackers retreated"
+	case CombatStateDefenderFlee:
+		return "Defenders retreated"
+	case CombatStateMutualLoss:
+		return "Both armies lost"
+	}
+	return ""
+}
+
 // The whole region occupied by the painted command bar excludes tile input,
 // including during direct control of a Magic Vortex.
 const hdBarTop = 164
@@ -257,6 +275,14 @@ func (combat *CombatScreen) drawHDBar(dst *ebiten.Image, player ArmyPlayer) {
 	hudImage(dst, skin.Leather().SubImage(image.Rect(25, 630, 995, 735)).(*ebiten.Image), bar)
 	hudBorder(dst, bar, hudBrass, 4)
 	hudBorder(dst, bar.Inset(9), hudBrass, 1)
+	if state := combat.Model.FinishState; state != CombatStateRunning {
+		combat.drawHDArmy(dst, player, combat.Model.DefendingArmy, true, false)
+		combat.drawHDArmy(dst, player, combat.Model.AttackingArmy, false, false)
+		round := min(MAX_TURNS, max(1, combat.Model.CurrentTurn))
+		hudLabel(dst, fmt.Sprintf("Final round  %d / %d", round, MAX_TURNS), 1120, 1235, 38, 920, hudMint)
+		hudLabel(dst, fieldResult(state), 1120, 1304, 52, 920, hudGold)
+		return
+	}
 	for _, x := range []int{548, 994, 1387, 1692} {
 		hudFill(dst, image.Rect(x, 1186, x+2, 1364), hudBrass)
 	}
