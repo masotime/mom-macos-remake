@@ -1,12 +1,19 @@
 """Make a separate HD binary. Never install QA input hooks in the app."""
+import argparse
 from pathlib import Path
 import json
 import subprocess
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--campaign", action="store_true", help="Keep the opening and omit the debug panel injector")
+campaign = parser.parse_args().campaign
 
 here = Path(__file__).resolve().parent
 root = here.parents[1]
 work = root / ".build/campaign"
 work.mkdir(parents=True, exist_ok=True)
+generated = work/"normal" if campaign else work
+generated.mkdir(exist_ok=True)
 base = root / "game/magic"
 changes = {str(base/"playtest.go"): str(here/"driver.go.txt")}
 
@@ -15,18 +22,18 @@ def overlay(path, pairs, extra=""):
     for old, new in pairs:
         assert old in source, (path, old)
         source = source.replace(old, new)
-    target = work / path.replace("/", "_")
+    target = generated / path.replace("/", "_")
     target.write_text(source+extra)
     changes[str(base/path)] = str(target)
 
-changes[str(base/"game/playtest_review.go")] = str(here/"review.go.txt")
-hook = "func (game *Game) Update(yield coroutine.YieldFunc) GameState {"
-overlay("game/game.go", [(hook, hook+"\n    game.review(yield)")])
+intro = []
+if not campaign:
+    changes[str(base/"game/playtest_review.go")] = str(here/"review.go.txt")
+    hook = "func (game *Game) Update(yield coroutine.YieldFunc) GameState {"
+    overlay("game/game.go", [(hook, hook+"\n    game.review(yield)")])
+    intro.append(('if config.LoadSave == "" {\n        game.Music.PlaySong(musiclib.SongIntro)', 'if !testTitle && config.LoadSave == "" {\n        game.Music.PlaySong(musiclib.SongIntro)'))
 
-overlay("main.go", [
-    # The campaign recorder opts into the sample explicitly. The optional
-    # title-only mode still starts at the same menu, without waiting for the film.
-    ('if config.LoadSave == "" {\n        game.Music.PlaySong(musiclib.SongIntro)', 'if !testTitle && config.LoadSave == "" {\n        game.Music.PlaySong(musiclib.SongIntro)'),
+overlay("main.go", intro + [
     ('menu := mainview.MakeMainScreen(', 'test.stage = "main.runMainMenu"\n    menu := mainview.MakeMainScreen('),
     ('        game.Drawer = newGame.Draw', '        test.stage = "main.runNewGame"\n        game.Drawer = newGame.Draw'),
     ('        game.Drawer = newWizard.Draw', '''        game.Drawer = func(screen *ebiten.Image) {
@@ -67,5 +74,7 @@ overlay("ui/ui.go", [click,
     ("inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight)", "inputmanager.RightClick()")])
 # The HD vault already reads inputmanager and still needs inpututil for Escape.
 overlay("game/learn-spell.go", [click, ('"github.com/hajimehoshi/ebiten/v2/inpututil"', '"github.com/kazzmir/master-of-magic/game/magic/inputmanager"')])
-(work/"overlay.json").write_text(json.dumps({"Replace":changes},indent=2))
-subprocess.run(["go","build","-mod=readonly","-overlay",work/"overlay.json","-ldflags","-X main.edition=HD","-o",work/"play","./game/magic"],cwd=root,check=True)
+manifest = work/("campaign-overlay.json" if campaign else "overlay.json")
+binary = work/("campaign-player" if campaign else "play")
+manifest.write_text(json.dumps({"Replace":changes},indent=2))
+subprocess.run(["go","build","-mod=readonly","-overlay",manifest,"-ldflags","-X main.edition=HD","-o",binary,"./game/magic"],cwd=root,check=True)

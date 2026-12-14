@@ -1,5 +1,6 @@
 """Local player for isolated UI runs. Run build.py first. See README."""
 from pathlib import Path
+import hashlib
 import json
 import os
 import re
@@ -15,19 +16,28 @@ class Run:
         assert re.fullmatch(r"[a-zA-Z0-9_-]+",name)
         self.d = base/name
 
-    def start(self, *args):
+    def start(self, *args, campaign=False):
+        binary = base/("campaign-player" if campaign else "play")
+        if campaign:
+            if args:
+                raise ValueError("Start a clean campaign from the menu without flags")
+            os.environ["MOM_PLAYTEST_TITLE"] = "1"
+            os.environ.pop("MOM_PLAYTEST_REVIEW", None)
         if "-load" in args:
             args = list(args)
             i = args.index("-load")+1
             args[i] = str(Path(args[i]).resolve(strict=True))
         elif not args and os.getenv("MOM_PLAYTEST_TITLE") != "1":
             args = ("-sample",)
+        command = [binary.name, "-music=false", "-data", str(data), *args]
+        fingerprint = hashlib.sha256(binary.read_bytes()).hexdigest()
         self.d.mkdir()
         for subdir in ("in","out","captures","home"):
             (self.d/subdir).mkdir(mode=0o700)
         # Keep the replay origin explicit for future UI comparisons.
         origin = Path(args[args.index("-load")+1]).stem if "-load" in args else ""
         (self.d/"origin.json").write_text(json.dumps(dict(
+            command=command, binary_sha256=fingerprint, campaign=campaign,
             checkpoint=origin, title=os.getenv("MOM_PLAYTEST_TITLE")=="1", panels=os.getenv("MOM_PLAYTEST_REVIEW",""))))
         os.chdir(self.d)
         os.environ["HOME"]=str(self.d/"home")
@@ -36,7 +46,7 @@ class Run:
         with open("play.log","w") as log:
             os.dup2(log.fileno(),1)
             os.dup2(log.fileno(),2)
-        os.execv(base/"play",["play","-music=false","-data",str(data),*args])
+        os.execv(binary,command)
 
     def last(self):
         files = sorted((self.d/"out").glob("*.json"))
@@ -68,6 +78,9 @@ class Run:
             if time.monotonic()>limit:
                 raise TimeoutError((self.d/"play.log").read_text()[-900:])
             try: os.kill(int((self.d/"pid").read_text()),0)
+            # A sandboxed controller can write to the run directory yet have
+            # no permission to signal the app. Use the bounded file wait.
+            except PermissionError: pass
             except ProcessLookupError: raise RuntimeError((self.d/"play.log").read_text()[-1200:])
             time.sleep(.006)
         self.idx=idx+1
@@ -95,6 +108,7 @@ def brief(r):
 
 if __name__=="__main__":
     run=Run(sys.argv[1])
+    if sys.argv[2]=="campaign": run.start(*sys.argv[3:],campaign=True)
     if sys.argv[2]=="start": run.start(*sys.argv[3:])
     for command in sys.argv[2:]:
         r=run.execute(command)

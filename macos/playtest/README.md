@@ -6,6 +6,22 @@
 
 Use [the surface register](surfaces.tsv) to find a screen by its in-game name, issue ID, capture or source path. [The campaign journal](journal.md) tracks turns and decisions. The local inspection gallery lives in `dist/Playtest/index.html`. Open the gallery in a browser, filter by name or ID and click a frame to inspect the original 2560 × 1440 image.
 
+## Start a regular campaign
+
+Run these commands from the repository root after building the HD app. Choose a new identifier for each run. Leave the second command running and send input from another terminal.
+
+```sh
+python3 macos/playtest/build.py --campaign
+python3 macos/playtest/play.py winter01 campaign
+```
+
+```sh
+python3 macos/playtest/play.py winter01 w,36,opening
+python3 macos/playtest/play.py winter01 l,1280,720,50,title
+```
+
+The campaign command accepts no launch flags. Its separate binary retains the opening and excludes the debug panel injector. Only the music and window settings change for the isolated run. Use New Game on the title screen. Keep the run folder under `.build/campaign/` private, including the argument list and binary digest in `origin.json`, captures, input, replies, local settings and saves. The historical `start` command below still defaults to the boosted sample.
+
 ## What the evidence means
 
 - **quest** is the continuous campaign in the existing HD sample. Its starting state is the one in `game/magic/main.go` and `game/magic/game/hd_sample.go`. The campaign recorder explicitly passes `-sample` for a new quest. Its first scene is the overworld at Alderkeep. The [normal launch](../opening/README.md) plays the opening and waits at the title screen.
