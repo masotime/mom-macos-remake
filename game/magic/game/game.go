@@ -5698,6 +5698,7 @@ func (game *Game) CreateOutpost(settlers units.StackUnit, player *playerlib.Play
     player.SelectedStack = nil
     game.RefreshUI()
     player.AddCity(newCity)
+    player.LiftFogSquare(newCity.X, newCity.Y, 2, newCity.Plane)
 
     stack := player.FindStack(newCity.X, newCity.Y, newCity.Plane)
 
@@ -7219,6 +7220,13 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
     player.MovedStacksThisTurn = 0
     player.SuppressAutoNextTurn = false
 
+    // January 1400 opens with the reserves and troops from setup. The
+    // first monthly settlement is due only after everyone has acted.
+    if game.Model.TurnNumber == 0 && !game.Sample {
+        game.selectTurnStack(player)
+        return
+    }
+
     disbandedMessages := game.DisbandUnits(player)
 
     if player.IsHuman() && len(disbandedMessages) > 0 {
@@ -7320,6 +7328,9 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
                     }
                 case *citylib.CityEventNewBuilding:
                     newBuilding := event.(*citylib.CityEventNewBuilding)
+                    if newBuilding.Building == buildinglib.BuildingOracle {
+                        player.ExploreFogSquare(city.X, city.Y, 6, city.Plane)
+                    }
 
                     if player.IsHuman() {
                         select {
@@ -7455,7 +7466,10 @@ func (game *Game) StartPlayerTurn(player *playerlib.Player) {
 
     game.discoverWizards(nil)
 
-    // game.CenterCamera(player.Cities[0].X, player.Cities[0].Y)
+    game.selectTurnStack(player)
+}
+
+func (game *Game) selectTurnStack(player *playerlib.Player) {
     game.DoNextUnit(player)
     if player.IsHuman() {
         game.RefreshUI()

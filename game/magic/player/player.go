@@ -1446,6 +1446,20 @@ func (player *Player) LiftFog(x int, y int, radius int, plane data.Plane){
 
 }
 
+// Watch already explored territory without revealing new terrain.
+func (player *Player) scoutKnown(x, y, sight int, plane data.Plane) {
+    fog := player.GetFog(plane)
+    if len(fog) == 0 { return }
+    for dx := -sight; dx <= sight; dx++ {
+        column := fog[player.WrapX(x+dx)]
+        for my := max(0, y-sight); my <= min(len(column)-1, y+sight); my++ {
+            if column[my] == data.FogTypeExplored {
+                column[my] = data.FogTypeVisible
+            }
+        }
+    }
+}
+
 func (player *Player) UpdateFogVisibility() {
     // fog should have already been lifted when this enchantment was cast
     if player.GlobalEnchantments.Contains(data.EnchantmentNatureAwareness) {
@@ -1471,11 +1485,15 @@ func (player *Player) UpdateFogVisibility() {
 
     // make tiles visible
     for unit := range player.Units() {
-        player.LiftFogSquare(unit.GetX(), unit.GetY(), unit.GetSightRange(), unit.GetPlane())
+        sight := unit.GetSightRange()
+        player.LiftFogSquare(unit.GetX(), unit.GetY(), sight, unit.GetPlane())
+        if unit.GetBusy() == units.BusyStatusPatrol && !unit.IsFlying() && !unit.HasAbility(data.AbilityWindWalking) {
+            player.scoutKnown(unit.GetX(), unit.GetY(), sight+1, unit.GetPlane())
+        }
     }
 
     for _, city := range player.Cities {
-        player.LiftFogSquare(city.X, city.Y, city.GetSightRange(), city.Plane)
+        player.scoutKnown(city.X, city.Y, city.GetSightRange(), city.Plane)
     }
 }
 

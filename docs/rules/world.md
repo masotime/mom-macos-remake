@@ -30,3 +30,12 @@ Run `go test ./game/magic ./game/magic/maplib -run 'TestSettlementGeneration|Tes
 | Large | 100 | 24.75 | 34.84 |
 
 These counts describe a randomized test run with four Arcanus capitals. They are not fixed quotas.
+
+## January 1400
+
+[Setup reserves](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/INITGAME.c#L229), [starting magic](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/INITGAME.c#L868), [initial exploration](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L6080), [scouting](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Explore.c#L346) and [Oracle construction](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/NEXTTURN.c#L2488) give separate rules for the opening position and the next monthly settlement.
+
+- Previously each wizard started at zero, then earned income, experience, production and growth immediately and could even get an offer. [New Game](../../game/magic/main.go) now gives the human **125 / 100 / 75 / 50 / 25** gold from Intro through Impossible. The remake's extra Extreme setting uses 25. All rival wizards get 150. Mana starts at zero. Skill is ready immediately. [Turn processing](../../game/magic/game/game.go) defers the first monthly settlement until all participants have had a turn.
+- The starting view omitted the distinction between the 21 explored squares and all 25 squares within sight. Only the central nine and twelve edge squares are exposed. Fog here operates on whole tiles. The twelve partial DOS fringe tiles count as explored, as in [the DOS exploration check](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Explore.c#L649). There is no extra ring of uncovered terrain.
+- [Visibility](../../game/magic/player/player.go) now lets walls watch known territory at radius three and ground patrols watch one extra tile. Flying and Wind Walking have a minimum sight of two. Oracle construction explores radius six, then watches radius four even with Nature's Eye, which normally reveals and watches radius five.
+- [Settlement tests](../../game/magic/settlements_test.go) now actually enter turn zero for all four players. They check gold, mana, casting skill, stack readiness, zero experience, 4,000 population and both fog maps, then verify patrol, walls and Wind Walking.

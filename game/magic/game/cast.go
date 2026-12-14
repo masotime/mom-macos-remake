@@ -308,6 +308,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             game.doCastCityEnchantment(spell, player, LocationTypeFriendlyCity, data.CityEnchantmentGaiasBlessing)
         case "Nature's Eye":
             after := func (city *citylib.City) bool {
+                player.ExploreFogSquare(city.X, city.Y, 5, city.Plane)
                 player.UpdateFogVisibility()
                 game.discoverWizards(nil)
                 return true

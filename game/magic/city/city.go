@@ -1737,14 +1737,16 @@ func (city *City) AllowedUnits(what buildinglib.Building) []units.Unit {
 }
 
 func (city *City) GetSightRange() int {
-    if city.HasEnchantment(data.CityEnchantmentNaturesEye) {
-        return 5
-    }
-
+    // Oracle sets the final scouting radius, even with Nature's Eye.
     if city.Buildings.Contains(buildinglib.BuildingOracle) {
         return 4
     }
-
+    if city.HasEnchantment(data.CityEnchantmentNaturesEye) {
+        return 5
+    }
+    if city.HasWall() {
+        return 3
+    }
     return 2
 }
 

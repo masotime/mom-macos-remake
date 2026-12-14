@@ -11,6 +11,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
 
@@ -47,6 +48,32 @@ func TestSettlementGeneration(t *testing.T) {
 			w := setup.WizardCustom{Base: data.WizardBase(i), Race: race, Banner: []data.BannerType{data.BannerBlue, data.BannerGreen, data.BannerYellow, data.BannerRed}[i]}
 			w.AddMagicLevel(data.NatureMagic, 11)
 			p := initializePlayer(g, w, i == 0, aa, ma)
+			g.StartPlayerTurn(p)
+			want := 150
+			if i == 0 {
+				want = 75
+			}
+			if p.Gold != want || p.Mana != 0 || p.RemainingCastingSkill != 22 || p.SelectedStack == nil || !p.SelectedStack.HasMoves() {
+				t.Fatalf("before first move for %s: gold %d mana %d skill %d stack %p", race, p.Gold, p.Mana, p.RemainingCastingSkill, p.SelectedStack)
+			}
+			for u := range p.Units() {
+				if u.GetExperience() != 0 {
+					t.Fatal("free starting experience", u.GetName())
+				}
+			}
+			visible := 0
+			for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+				for _, column := range p.GetFog(plane) {
+					for _, state := range column {
+						if state != data.FogTypeUnexplored {
+							visible++
+						}
+					}
+				}
+			}
+			if visible != 21 {
+				t.Fatal("opening map visibility", visible)
+			}
 			c := p.FindFortressCity()
 			if c == nil || c.Population != 4000 || !c.Buildings.Contains(building.BuildingSmithy) || len(p.Stacks) != 1 || p.Stacks[0].Size() != 2 {
 				t.Fatal("starting city or army", size, race)
@@ -61,6 +88,34 @@ func TestSettlementGeneration(t *testing.T) {
 				t.Fatal("invalid capital", pt)
 			}
 			capitals = append(capitals, pt)
+			if i == 0 {
+				p.ExploreFogSquare(c.X+3, c.Y, 0, c.Plane)
+				c.Buildings.Insert(building.BuildingCityWalls)
+				p.UpdateFogVisibility()
+				if !p.IsVisible(c.X+3, c.Y, c.Plane) || p.IsExplored(c.X-3, c.Y, c.Plane) {
+					t.Error("walls must scout only known squares")
+				}
+				c.Buildings.Remove(building.BuildingCityWalls)
+				u := p.Stacks[0].Units()[0]
+				u.SetX(c.X + 3)
+				p.ExploreFogSquare(c.X+5, c.Y, 0, c.Plane)
+				u.SetBusy(units.BusyStatusPatrol)
+				p.UpdateFogVisibility()
+				if !p.IsVisible(c.X+5, c.Y, c.Plane) || p.IsExplored(c.X+5, c.Y+1, c.Plane) {
+					t.Error("patrol must see known squares one tile farther")
+				}
+				u.SetBusy(units.BusyStatusNone)
+				p.UpdateFogVisibility()
+				if p.IsVisible(c.X+5, c.Y, c.Plane) {
+					t.Error("patrol bonus stuck")
+				}
+				u.AddEnchantment(data.UnitEnchantmentWindWalking)
+				p.UpdateFogVisibility()
+				if !p.IsVisible(c.X+5, c.Y+1, c.Plane) {
+					t.Error("wind walking did not extend sight")
+				}
+				u.SetX(c.X)
+			}
 		}
 		neutral := initializeNeutralPlayer(g, aa, ma)
 		guards := 0

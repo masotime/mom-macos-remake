@@ -1012,16 +1012,11 @@ func (unit *OverworldUnit) GetArtifacts() []*artifact.Artifact {
 }
 
 func (unit *OverworldUnit) GetSightRange() int {
-    scouting := unit.Parent.GetAbilityValue(data.AbilityScouting)
-    if scouting >= 2 {
-        return int(scouting)
+    sight := max(1, int(unit.Parent.GetAbilityValue(data.AbilityScouting)))
+    if unit.Parent.IsFlying() || unit.Parent.HasAbility(data.AbilityWindWalking) {
+        return max(2, sight)
     }
-
-    if unit.IsFlying() {
-        return 2
-    }
-
-    return 1
+    return sight
 }
 
 func (unit *OverworldUnit) SetBuildRoadPath(path pathfinding.Path) {

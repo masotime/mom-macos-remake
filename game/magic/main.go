@@ -269,6 +269,14 @@ func initializePlayer(game *gamelib.Game, wizard setup.WizardCustom, isHuman boo
     }
 
     player := game.AddPlayer(wizard, isHuman)
+    if !game.Sample {
+        player.Gold = 150
+        if isHuman {
+            // Extreme is the remake's extra rung between Hard and Impossible.
+            player.Gold = 25 * (5 - min(4, int(game.Model.GetDifficulty())))
+        }
+        player.RemainingCastingSkill = player.ComputeCastingSkill()
+    }
 
     cityName := game.SuggestCityName(player.Wizard.Race)
 
@@ -305,7 +313,9 @@ func initializePlayer(game *gamelib.Game, wizard setup.WizardCustom, isHuman boo
         player.AddUnit(recruit)
     }
 
-    player.UpdateFogVisibility()
+    // The DOS start marks the central nine squares and twelve edge
+    // squares, leaving all four corners of the catchment undiscovered.
+    player.LiftFog(cityX, cityY, 2, startingPlane)
 
     if isHuman {
         if !game.Sample {
