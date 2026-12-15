@@ -158,7 +158,7 @@ func (u *ArmyUnit) strikeModifiers(d *ArmyUnit, kind artifact.Attack) DamageModi
 		ArmorPiercing:        u.attackAbility(kind, data.AbilityArmorPiercing, data.ItemAbilityLightning),
 		Illusion:             u.attackAbility(kind, data.AbilityIllusion, data.ItemAbilityPhantasmal),
 		NegateWeaponImmunity: u.CanNegateWeaponImmunity(),
-		EldritchWeapon:       (kind == artifact.Melee || kind == artifact.Thrown || kind == artifact.Missile) && u.HasEnchantment(data.UnitEnchantmentEldritchWeapon),
+		EldritchWeapon:       (kind == artifact.Melee || kind == artifact.Thrown || kind == artifact.Missile) && (u.retained.eldritch || u.HasEnchantment(data.UnitEnchantmentEldritchWeapon)),
 		Unblockable:          d.IsAsleep() || u.itemPower(kind, data.ItemAbilityChaos),
 	}
 	switch kind {

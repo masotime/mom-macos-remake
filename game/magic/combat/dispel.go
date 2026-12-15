@@ -171,7 +171,7 @@ func (m *CombatModel) DoDisenchantUnit(spells spellbook.Spells, u *ArmyUnit, own
 func (m *CombatModel) dispelBenefits(u *ArmyUnit, owner ArmyPlayer, d battleDispel) {
 	permanent := u.Unit.GetUpkeepEnchantments()
 	remove := func(e data.UnitEnchantment) {
-		u.RemoveEnchantment(e)
+		u.dispelEnchantment(e)
 		m.RemoteRemoveEnchantment(u, e)
 	}
 	if slices.Contains(permanent, data.UnitEnchantmentSpellLock) {
@@ -236,5 +236,51 @@ func (m *CombatModel) clearCurses(u *ArmyUnit) {
 	if bound {
 		m.SwitchTeams(u)
 		m.RemoteSwitchTeams(u)
+	}
+}
+
+// 1.31 recalculates numbers from scratch but ORs these flags onto the
+// existing battle record. They survive dispel and revival for this fight.
+// Keep them separate from both active enchantments and the campaign unit.
+type retainedTraits struct {
+	abilities                   []data.Ability
+	swimming, magical, eldritch bool
+}
+
+func hasTrait(list []data.Ability, kind data.AbilityType) bool {
+	return slices.ContainsFunc(list, func(a data.Ability) bool { return a.Ability == kind })
+}
+
+func (u *ArmyUnit) retainTraits(e data.UnitEnchantment) {
+	switch e {
+	case data.UnitEnchantmentWaterWalking, data.UnitEnchantmentWraithForm:
+		u.retained.swimming = true
+	case data.UnitEnchantmentEldritchWeapon:
+		u.retained.eldritch = true
+		u.retained.magical = true
+	case data.UnitEnchantmentFlameBlade:
+		u.retained.magical = true
+	case data.UnitEnchantmentHolyWeapon:
+		if slices.Contains(u.Unit.GetEnchantments(), e) {
+			u.retained.magical = true
+		}
+	case data.UnitEnchantmentBlackChannels, data.UnitEnchantmentTrueSight,
+		data.UnitEnchantmentInvulnerability, data.UnitEnchantmentGuardianWind,
+		data.UnitEnchantmentMagicImmunity, data.UnitEnchantmentImmolation:
+		// Only the flags below survive, never the numeric bonuses.
+	default:
+		return
+	}
+	for _, a := range e.Abilities() {
+		if !hasTrait(u.retained.abilities, a.Ability) {
+			u.retained.abilities = append(u.retained.abilities, a)
+		}
+	}
+}
+
+func (u *ArmyUnit) dispelEnchantment(e data.UnitEnchantment) {
+	if u.HasEnchantment(e) {
+		u.retainTraits(e)
+		u.RemoveEnchantment(e)
 	}
 }

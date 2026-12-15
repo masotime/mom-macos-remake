@@ -76,3 +76,24 @@ func TestWingAndFlightMinimum(t *testing.T) {
 		}
 	}
 }
+
+func TestUndeadAndBlackChannelsImmunities(t *testing.T) {
+	unit := MakeOverworldUnit(HighMenSpearmen, 0, 0, data.PlaneArcanus)
+	unit.SetUndead()
+	check := func(channelled bool) {
+		t.Helper()
+		if !unit.HasAbility(data.AbilityDeathImmunity) {
+			t.Error("undead lost Death immunity")
+		}
+		for _, a := range []data.AbilityType{data.AbilityIllusionsImmunity, data.AbilityColdImmunity, data.AbilityPoisonImmunity} {
+			if unit.HasAbility(a) != channelled {
+				t.Errorf("ability %v with Black Channels %v", a, channelled)
+			}
+		}
+	}
+	check(false)
+	unit.AddEnchantment(data.UnitEnchantmentBlackChannels)
+	check(true)
+	unit.RemoveEnchantment(data.UnitEnchantmentBlackChannels)
+	check(false)
+}

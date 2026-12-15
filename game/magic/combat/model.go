@@ -591,6 +591,7 @@ type ArmyUnit struct {
     confusionReversed bool // 1.31 controller changes retained across turns
     statsReversed bool // controller when special stats were last applied
     awaitingStats bool // newly summoned with regular stats only
+    retained retainedTraits
 
     // number of times this unit was attacked this turn
     Attacked int
@@ -690,7 +691,7 @@ func (unit *ArmyUnit) GetDamageSource() DamageSource {
 
 func (unit *ArmyUnit) CanNegateWeaponImmunity() bool {
     // any non-normal weapon
-    if unit.GetWeaponBonus() != data.WeaponNone {
+    if unit.retained.magical || unit.GetWeaponBonus() != data.WeaponNone {
         return true
     }
 
@@ -760,7 +761,7 @@ func (unit *ArmyUnit) IsIslandBound() bool {
 }
 
 func (unit *ArmyUnit) IsSwimmer() bool {
-    return unit.Unit.IsSwimmer()
+    return unit.retained.swimming || unit.Unit.IsSwimmer() || unit.HasEnchantment(data.UnitEnchantmentWraithForm)
 }
 
 func (unit *ArmyUnit) GetAbilities() []data.Ability {
@@ -769,7 +770,13 @@ func (unit *ArmyUnit) GetAbilities() []data.Ability {
         enchantmentAbilities = append(enchantmentAbilities, enchantment.Abilities()...)
     }
 
-    return append(unit.Unit.GetAbilities(), enchantmentAbilities...)
+    abilities := slices.Concat(unit.Unit.GetAbilities(), enchantmentAbilities)
+    for _, a := range unit.retained.abilities {
+        if !hasTrait(abilities, a.Ability) {
+            abilities = append(abilities, a)
+        }
+    }
+    return abilities
 }
 
 func (unit *ArmyUnit) GetArtifactSlots() []artifact.ArtifactSlot {
@@ -999,7 +1006,7 @@ func GetDefenseFor(unit UnitDamage, magic data.MagicType) int {
 }
 
 func (unit *ArmyUnit) HasAbility(ability data.AbilityType) bool {
-    if unit.Unit.HasAbility(ability) {
+    if unit.Unit.HasAbility(ability) || hasTrait(unit.retained.abilities, ability) {
         return true
     }
 
@@ -4521,7 +4528,7 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
             enchantment := event.Enchantment
 
             if unit != nil {
-                unit.RemoveEnchantment(enchantment)
+                unit.dispelEnchantment(enchantment)
             }
 
         case RemoteDestroyWallType:

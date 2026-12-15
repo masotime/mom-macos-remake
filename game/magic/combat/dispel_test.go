@@ -96,3 +96,55 @@ func TestCombatCurseDispel(t *testing.T) {
 		t.Fatal("residual confusion")
 	}
 }
+
+func TestDispelLeavesOnlyBattleFlags(t *testing.T) {
+	m, _, d := dispelFixture()
+	u := m.DefendingArmy.AddUnit(units.MakeOverworldUnit(units.HighMenSpearmen, 0, 0, data.PlaneArcanus))
+	u.Model, u.Team = m, TeamDefender
+	u.Unit.SetUndead()
+	before := u.GetDefense()
+	u.Unit.AddEnchantment(data.UnitEnchantmentBlackChannels)
+	if u.GetDefense() <= before {
+		t.Fatal("no initial Black Channels bonus")
+	}
+	for _, e := range []data.UnitEnchantment{
+		data.UnitEnchantmentBlackChannels, data.UnitEnchantmentGuardianWind, data.UnitEnchantmentWraithForm,
+		data.UnitEnchantmentEldritchWeapon, data.UnitEnchantmentMagicImmunity, data.UnitEnchantmentImmolation,
+		data.UnitEnchantmentInvisibility,
+	} {
+		d.spells.Spells = append(d.spells.Spells, spellbook.Spell{Name: e.SpellName(), CastCost: 10})
+		if e != data.UnitEnchantmentBlackChannels {
+			u.AddEnchantment(e)
+		}
+	}
+	d.roll = func(int) int { return 0 }
+	m.dispelBenefits(u, m.DefendingArmy.Player, d)
+	if len(u.GetEnchantments()) != 0 || u.GetDefense() != before || u.IsInvisible() {
+		t.Fatalf("surviving effects %v, defense %d vs %d", u.GetEnchantments(), u.GetDefense(), before)
+	}
+	for _, a := range []data.AbilityType{data.AbilityColdImmunity, data.AbilityIllusionsImmunity, data.AbilityPoisonImmunity,
+		data.AbilityMissileImmunity, data.AbilityMagicImmunity, data.AbilityNonCorporeal, data.AbilityWeaponImmunity, data.AbilityImmolation} {
+		if !u.HasAbility(a) || !hasTrait(u.GetAbilities(), a) || u.Unit.HasAbility(a) {
+			t.Errorf("battle-only flag %v, battle %v, overland %v", a, u.HasAbility(a), u.Unit.HasAbility(a))
+		}
+	}
+	if !u.IsSwimmer() || !u.CanNegateWeaponImmunity() || !u.retained.eldritch || !u.Unit.HasAbility(data.AbilityDeathImmunity) {
+		t.Fatal("lost a movement, weapon or undead property")
+	}
+	next := (&Army{}).AddUnit(u.Unit)
+	next.Model, next.Team = m, TeamDefender
+	if next.HasAbility(data.AbilityColdImmunity) || next.IsSwimmer() || next.CanNegateWeaponImmunity() {
+		t.Fatal("dispelled flags survived into another battle")
+	}
+}
+
+func TestRaiseDeadCarriesBattleFlags(t *testing.T) {
+	_, u, _ := dispelFixture()
+	u.Unit.AddEnchantment(data.UnitEnchantmentTrueSight)
+	u.AddEnchantment(data.UnitEnchantmentWaterWalking)
+	u.AddEnchantment(data.UnitEnchantmentRegeneration)
+	u.RaiseFromDead()
+	if len(u.GetEnchantments()) != 0 || !u.IsSwimmer() || !u.HasAbility(data.AbilityIllusionsImmunity) || u.HasAbility(data.AbilityRegeneration) {
+		t.Fatal("wrong spell residue on revived unit")
+	}
+}

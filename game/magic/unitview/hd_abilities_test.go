@@ -83,6 +83,12 @@ func TestAllRanksAndEffects(t *testing.T) {
 		u.Experience = 60
 		if undead {
 			u.SetUndead()
+			checkCard(u)
+			before := len(cardEntries(u, false, &topics))
+			u.AddEnchantment(data.UnitEnchantmentBlackChannels)
+			if len(cardEntries(u, false, &topics)) != before+4 {
+				t.Fatal("expected Black Channels and three additional immunities")
+			}
 		} else {
 			u.AddEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin)
 		}

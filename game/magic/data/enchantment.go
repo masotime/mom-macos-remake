@@ -335,6 +335,8 @@ func (enchantment UnitEnchantment) IsCurse() bool {
 // granted abilities, if any
 func (enchantment UnitEnchantment) Abilities() []Ability {
     switch enchantment {
+        case UnitEnchantmentBlackChannels:
+            return []Ability{MakeAbility(AbilityIllusionsImmunity), MakeAbility(AbilityColdImmunity), MakeAbility(AbilityPoisonImmunity)}
         case UnitEnchantmentImmolation: return []Ability{MakeAbility(AbilityImmolation)}
         case UnitEnchantmentCloakOfFear: return []Ability{MakeAbility(AbilityCauseFear)}
         case UnitEnchantmentTrueSight: return []Ability{MakeAbility(AbilityIllusionsImmunity)}

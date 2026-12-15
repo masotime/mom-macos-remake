@@ -17,6 +17,9 @@ func (m *CombatModel) erase(u *ArmyUnit) {
 func (u *ArmyUnit) RaiseFromDead() { u.revive(false) }
 
 func (u *ArmyUnit) revive(animate bool) {
+	for _, e := range u.GetEnchantments() {
+		u.retainTraits(e)
+	}
 	u.Enchantments, u.Curses = nil, nil
 	u.ConfusionAction, u.confusionReversed = ConfusionActionNone, false
 	u.WebHealth, u.extraHits, u.UndeadDamage, u.IrreversableDamage = 0, 0, 0, 0

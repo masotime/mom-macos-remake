@@ -531,10 +531,8 @@ func (unit *OverworldUnit) HasAbility(ability data.AbilityType) bool {
         return true
     }
 
-    // undead units automatically get all these abilities
-    if unit.IsUndead() &&
-       (ability == data.AbilityDeathImmunity || ability == data.AbilityPoisonImmunity ||
-        ability == data.AbilityIllusionsImmunity || ability == data.AbilityColdImmunity) {
+    // Reanimation changes realm. Black Channels supplies the other immunities.
+    if unit.IsUndead() && ability == data.AbilityDeathImmunity {
         return true
     }
 
@@ -935,14 +933,13 @@ func (unit *OverworldUnit) GetBaseHitPoints() int {
 }
 
 func (unit *OverworldUnit) GetAbilities() []data.Ability {
-    // FIXME: should the added death abilities from being undead be added here?
-
+    // Unit cards have a separate row for undead status.
     var enchantmentAbilities []data.Ability
     for _, enchantment := range unit.Enchantments {
         enchantmentAbilities = append(enchantmentAbilities, enchantment.Abilities()...)
     }
 
-    return append(unit.Unit.GetAbilities(), enchantmentAbilities...)
+    return slices.Concat(unit.Unit.GetAbilities(), enchantmentAbilities)
 }
 
 func MakeOverworldUnit(unit Unit, x int, y int, plane data.Plane) *OverworldUnit {
