@@ -21,23 +21,23 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
-const foundingTicks = 252
+const FoundingTicks = 252
 
 func (g *Game) foundSettlement(yield coroutine.YieldFunc, town *city.City) {
 	tick := 0
 	naming := false
 	start := g.Counter
-	// Keep the seven caravan poses local to this ceremony.
+	// Keep the wagon and its crew local to this ceremony.
 	images := util.MakeImageCache(g.Cache)
 	g.PushDrawer(func(dst *ebiten.Image) {
 		t := tick
 		if naming {
-			t = foundingTicks + int(g.Counter-start)
+			t = FoundingTicks + int(g.Counter-start)
 		}
-		drawFounding(dst, &images, town, t)
+		DrawFounding(dst, &images, town, t)
 	})
 	defer g.PopDrawer()
-	for ; tick < foundingTicks; tick++ {
+	for ; tick < FoundingTicks; tick++ {
 		if yield() != nil {
 			return
 		}
@@ -56,7 +56,7 @@ func (g *Game) foundSettlement(yield coroutine.YieldFunc, town *city.City) {
 
 var groundShadow = color.NRGBA{24, 14, 28, 255}
 
-func drawFounding(dst *ebiten.Image, cache *util.ImageCache, town *city.City, tick int) {
+func DrawFounding(dst *ebiten.Image, cache *util.ImageCache, town *city.City, tick int) {
 	t := float64(tick)
 	land := skin.FirstLight
 	sun := color.NRGBA{255, 182, 92, 255}
@@ -77,11 +77,20 @@ func drawFounding(dst *ebiten.Image, cache *util.ImageCache, town *city.City, ti
 	if n >= 2 {
 		buildDwelling(dst, town, 1, 219, 132, 65, t-82)
 	}
+	// The traveler emerges through the rear of the covered wagon.
+	if tick < 144 {
+		// Contents of the cart stay behind the canvas until they emerge
+		// at its open rear, even through small gaps beside the driver.
+		rear := image.Rect(scale.Scale(133), 0, dst.Bounds().Max.X, dst.Bounds().Max.Y)
+		plantStandard(dst.SubImage(rear).(*ebiten.Image), cache, town, tick)
+	}
 	drawCaravan(dst, cache, town, tick)
+	if tick >= 144 {
+		plantStandard(dst, cache, town, tick)
+	}
 	if n >= 3 {
 		buildDwelling(dst, town, 2, 77, 145, 76, t-111)
 	}
-	raiseStandard(dst, town.GetBanner(), tick)
 	for j := range 41 {
 		seed := float64(j) * 45.7
 		life := math.Mod(t*.0035+seed*.08, 1)
@@ -89,7 +98,7 @@ func drawFounding(dst *ebiten.Image, cache *util.ImageCache, town *city.City, ti
 		y := 144 + 18*math.Cos(seed*5) - life*36
 		skin.Spark(dst, x, y, .48+.32*math.Sin(seed*4), sun, sceneEase(40, 180, t)*math.Sin(math.Pi*life))
 	}
-	b := sceneEase(134, 172, t)
+	b := sceneEase(178, 207, t)
 	skin.CaptionShade(dst, 136, float32(b))
 	text := float32(b * (1 - sceneEase(228, 252, t)))
 	skin.Center(dst, "A new outpost", image.Rect(44, 154, 276, 179), 16, skin.Gold, text)
@@ -183,29 +192,90 @@ func drawCaravan(dst *ebiten.Image, cache *util.ImageCache, town *city.City, tic
 	dst.DrawImage(wagon, &op)
 }
 
-func raiseStandard(dst *ebiten.Image, banner data.BannerType, tick int) {
+const (
+	crewAppears   = 122
+	beginPlant    = 170
+	standardLands = 182
+)
+
+type arrival struct {
+	x, foot, tipX, tipY, poleX, base float64
+	frame                            int
+}
+
+func arrivalAt(tick int) arrival {
 	t := float64(tick)
-	if t < 119 {
+	walk := min(1, max(0, (t-crewAppears)/(beginPlant-crewAppears)))
+	step := sceneEase(125, 139, t)
+	x := 135 + 25*walk
+	y := 125 + 3*step + 6*walk - 1.2*math.Sin(math.Pi*step)
+	frame := (max(0, tick-crewAppears) / 3) % 8
+	if tick >= beginPlant {
+		frame = min(15, 8+(tick-beginPlant)/3)
+	}
+	// The hand is 0.59 m ahead of the feet at 5.2 logical units per m.
+	// A short lift precedes the downstroke. Once planted the post never
+	// moves, even as the traveler relaxes and the name editor opens.
+	lift := 1.1 + 1.34*sceneEase(beginPlant, 176, t) - 2.44*sceneEase(176, standardLands, t)
+	// Pivot about the palm to clear the low wagon canopy.
+	dx, dy := math.Sincos(1.49 * (1 - sceneEase(126, 151, t)))
+	handX, handY := x+3.07, y-4.7-lift
+	return arrival{
+		x: x - 1.4*sceneEase(186, 197, t), foot: y, frame: frame,
+		tipX: handX - 12.3*dx, tipY: handY - 12.3*dy,
+		poleX: handX + 4.7*dx, base: handY + 4.7*dy,
+	}
+}
+
+func plantStandard(dst *ebiten.Image, cache *util.ImageCache, town *city.City, tick int) {
+	if tick < crewAppears {
 		return
 	}
-	rise := sceneEase(119, 159, t)
-	x, y := scale.Scale(float32(166)), scale.Scale(float32(122))
-	top := y - scale.Scale(float32(91*rise))
-	pole := scale.Scale(float32(1))
-	skin.Mist(dst, 166, 122, 16, 4, groundShadow, rise*.87)
-	vector.StrokeLine(dst, x, y, x, top, pole*2.1, color.NRGBA{62, 26, 11, 255}, true)
-	vector.StrokeLine(dst, x-pole*.4, y, x-pole*.4, top, pole*.8, skin.Gold, true)
-	vector.FillCircle(dst, x, top, pole*1.82, skin.Brass, true)
-	vector.FillCircle(dst, x-pole*.41, top-pole*.45, pole*.93, skin.Cream, true)
-	lift := sceneEase(151, 205, t)
-	if lift <= 0 {
+	p := arrivalAt(tick)
+	frame := unitview.FounderFrame(cache, town.Race, town.GetBanner(), p.frame)
+	if frame == nil {
 		return
 	}
-	left := int(x + .7*pole)
-	base := int(y - float32(33+57*lift)*pole)
-	width := int(scale.Scale(65. * sceneEase(151, 168, t)))
-	if width > 0 {
-		setup.DrawBannerCloth(dst, image.Rect(left, base, left+width, base+int(pole*31)), banner, uint64(tick))
+	t := float64(tick)
+	step := sceneEase(126, 139, t)
+	skin.Mist(dst, p.x, p.foot, 6.6, 1.69, groundShadow, .87*step)
+	skin.Mist(dst, p.poleX+1.9, p.foot, 4, 1.21, groundShadow, .56*step)
+	// The reference point in the orthographic atlas is (88,144).
+	op := ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+	op.GeoM.Translate(-88, -144)
+	op.GeoM.Scale(.114, .114)
+	op.GeoM.Translate(p.x, p.foot)
+	op.GeoM = scale.ScaleGeom(op.GeoM)
+	if town.Plane == data.PlaneMyrror {
+		op.ColorScale.Scale(.92, .83, 1, 1)
 	}
-	labStar(dst, 166, 31, 2.4, skin.Gold, math.Exp(-math.Pow((t-205)/14, 2)))
+	dst.DrawImage(frame, &op)
+
+	x0, y0 := scale.Scale2(float32(p.poleX), float32(p.base))
+	x1, y1 := scale.Scale2(float32(p.tipX), float32(p.tipY))
+	pole := scale.Scale(float32(.41))
+	vector.StrokeLine(dst, x0, y0, x1, y1, pole*1.6, color.NRGBA{56, 29, 12, 255}, true)
+	vector.StrokeLine(dst, x0-pole*.2, y0, x1-pole*.2, y1, pole*.52, skin.Gold, true)
+	vector.FillCircle(dst, x1, y1, pole*1.44, skin.Brass, true)
+	vector.FillCircle(dst, x1-.34*pole, y1-.52*pole, pole*.69, skin.Cream, true)
+	// Carry the flag furled along the shaft until it is planted.
+	open := sceneEase(standardLands, 201, t)
+	if open < 1 {
+		dx, dy := x0-x1, y0-y1
+		vector.StrokeLine(dst, x1+.06*dx, y1+.06*dy, x1+.31*dx, y1+.31*dy, pole*float32(3.6-2.6*open), unitview.BannerCloth(town.GetBanner()), true)
+	}
+	if width := int(scale.Scale(8.4 * open)); width > 0 {
+		left, up := int(x1+.36*pole), int(y1+pole)
+		setup.DrawBannerCloth(dst, image.Rect(left, up, left+width, up+scale.Scale(6)), town.GetBanner(), uint64(tick))
+	}
+
+	age := (t - standardLands) / 16
+	if age >= 0 && age < 1 {
+		for j := range 15 {
+			a := float64(j) * 2.39996
+			x := p.poleX + math.Cos(a)*age*5
+			y := p.base - age*(1-age)*(4+6*math.Sin(a*3))
+			skin.Mist(dst, x, y, .72+1.5*age, .61+age, skin.Cream, .46*(1-age))
+		}
+	}
 }
