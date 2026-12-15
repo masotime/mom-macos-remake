@@ -8,9 +8,11 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/help"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
 )
 
@@ -166,4 +168,48 @@ func portraitRetorts(u *uilib.UI, current func() *WizardCustom) {
 		labels.Draw(dst, w.Retorts, r, true, 1)
 	}
 	u.AddElement(field)
+}
+
+// Report the committed count. A hover preview must not change the library,
+// reroll a spell, or select an extra book when a player opens help.
+func (s *NewWizardScreen) shelfHelp(school data.MagicType) help.HelpEntry {
+	w := &s.CustomWizard
+	n := w.MagicLevel(school)
+	if n == 0 {
+		return help.HelpEntry{Headline: "No " + school.String() + " books selected", Text: "One book opens research. With two, choose a starting spell. Each book above seven adds 10% to research and cuts casting costs by 10% in this realm. Ten books unlock all 40 spells."}
+	}
+	title := fmt.Sprintf("%d %s book", n, school)
+	if n > 1 {
+		title += "s"
+	}
+	choice := MakeChooseSpellInfo(s.Spells, school, n)
+	var body string
+	switch {
+	case choice.UncommonMax > 0:
+		body = fmt.Sprintf("Start with all common spells. Choose %d uncommon spells and %d rare spell.", choice.UncommonMax, choice.RareMax)
+	case choice.CommonMax == 0:
+		body = "No starting spells in this realm."
+	case choice.CommonMax == 1:
+		body = "Choose 1 common starting spell."
+	default:
+		body = fmt.Sprintf("Choose %d common starting spells.", choice.CommonMax)
+	}
+	limits := spellbook.ResearchLimits(n)
+	total := limits[0] + limits[1] + limits[2] + limits[3]
+	if total == 40 {
+		body += "\x14All 40 spells are available through starting choices and research."
+	} else {
+		body += fmt.Sprintf("\x14Library of %d spells including starting picks · %d common, %d uncommon, %d rare, %d very rare.", total, limits[0], limits[1], limits[2], limits[3])
+	}
+	ordinary := spellbook.Spell{Magic: school, Section: spellbook.SectionUnitSpell}
+	cast := spellbook.SpellBonus(w, ordinary)
+	research := spellbook.ResearchIncome(w, ordinary, 100) - 100
+	if cast > 0 || research > 0 {
+		body += fmt.Sprintf("\x14Casting discount %d%%  ·  Research bonus %d%%", cast, research)
+	}
+	if w.RetortEnabled(data.RetortConjurer) {
+		summon := spellbook.Spell{Magic: school, Section: spellbook.SectionSummoning}
+		body += fmt.Sprintf("\x14With Conjurer, creature summons cost %d%% less and gain %d%% more research.", spellbook.SpellBonus(w, summon), spellbook.ResearchIncome(w, summon, 100)-100)
+	}
+	return help.HelpEntry{Headline: title, Text: body}
 }

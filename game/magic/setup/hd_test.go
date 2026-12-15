@@ -167,3 +167,37 @@ func TestChoosePortrait(t *testing.T) {
 		t.Fatalf("changed the draft while switching portraits: %+v", *w)
 	}
 }
+
+func TestShelfHelp(t *testing.T) {
+	s := &NewWizardScreen{}
+	for _, tt := range []struct {
+		n                     int
+		picks, library, bonus string
+	}{
+		{0, "No Death books", "Ten books", ""},
+		{1, "No starting spells", "4 spells", ""},
+		{2, "1 common starting spell", "8 spells", ""},
+		{7, "6 common starting spells", "29 spells", ""},
+		{8, "7 common starting spells", "33 spells", "10%"},
+		{10, "9 common starting spells", "All 40 spells", "30%"},
+		{11, "2 uncommon spells and 1 rare spell", "All 40 spells", "40%"},
+	} {
+		s.CustomWizard.SetMagicLevel(data.DeathMagic, tt.n)
+		e := s.shelfHelp(data.DeathMagic)
+		if !strings.Contains(e.Headline+e.Text, tt.picks) || !strings.Contains(e.Text, tt.library) || !strings.Contains(e.Text, tt.bonus) {
+			t.Error(tt, e)
+		}
+	}
+	s.CustomWizard.SetMagicLevel(data.DeathMagic, 0)
+	s.CustomWizard.SetMagicLevel(data.NatureMagic, 8)
+	s.CustomWizard.Retorts = []data.Retort{data.RetortNatureMastery, data.RetortConjurer}
+	e := s.shelfHelp(data.NatureMagic)
+	for _, expected := range []string{"discount 25%", "bonus 25%", "50% less", "50% more"} {
+		if !strings.Contains(e.Text, expected) {
+			t.Error(e, expected)
+		}
+	}
+	if s.CustomWizard.TotalBooks() != 8 || len(s.CustomWizard.StartingSpells.Spells) > 0 {
+		t.Fatal("help modified the wizard")
+	}
+}

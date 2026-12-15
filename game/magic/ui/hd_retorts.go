@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -9,9 +10,36 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/font"
 )
 
+// CreationHint also explains a disabled choice before spending picks.
+// In-game profiles can have retorts earned as treasure without these books.
+func CreationHint(r data.Retort) string {
+	if r < 0 || r >= data.RetortNone {
+		return ""
+	}
+	return r.String() + "\n" + creationCost(r) + "\n" + retortEffect(r)
+}
+
+func creationCost(r data.Retort) string {
+	cost := fmt.Sprintf("%d pick", r.PickCost())
+	if r.PickCost() != 1 {
+		cost += "s"
+	}
+	if need := r.BookRequirement(); need != "" {
+		cost += " · Requires " + need
+	}
+	return cost
+}
+
 // Brief rules for the current engine. Right-click in the editor still opens
 // the full help entry. Only explain effects that are implemented here.
 func RetortHint(r data.Retort) string {
+	if effect := retortEffect(r); effect != "" {
+		return r.String() + "\n" + effect
+	}
+	return ""
+}
+
+func retortEffect(r data.Retort) string {
 	var effect string
 	switch r {
 	case data.RetortAlchemy:
@@ -48,7 +76,7 @@ func RetortHint(r data.Retort) string {
 	default:
 		return ""
 	}
-	return r.String() + "\n" + effect
+	return effect
 }
 
 // A portrait or Mirror card contains several individually hoverable names.

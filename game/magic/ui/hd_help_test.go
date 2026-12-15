@@ -37,7 +37,7 @@ func TestHelpArtworkAndBounds(t *testing.T) {
 		display := hdInstructions(h)
 		if display != h {
 			updated = append(updated, i)
-			if display.Lbx != h.Lbx || display.LbxIndex != h.LbxIndex || display.AppendHelpIndex != h.AppendHelpIndex || strings.Count(display.Text, "\x14") < strings.Count(h.Text, "\x14") && i == 206 {
+			if display.Lbx != h.Lbx || display.LbxIndex != h.LbxIndex || display.AppendHelpIndex != h.AppendHelpIndex || strings.Count(display.Text, "\x14") < strings.Count(h.Text, "\x14") {
 				t.Errorf("%d %s lost links or spell metadata", i, h.Headline)
 			}
 		}
@@ -71,7 +71,7 @@ func TestHelpArtworkAndBounds(t *testing.T) {
 			}
 		}
 	}
-	if want := []int{206, 230, 237, 249, 262, 263, 264, 270, 271, 295, 296, 297, 298, 299, 300, 301, 302, 350, 352, 355, 359, 361, 372, 383, 387, 393, 394, 395, 510, 631, 638, 639, 756}; !slices.Equal(updated, want) {
+	if want := []int{5, 124, 130, 175, 206, 230, 237, 249, 262, 263, 264, 270, 271, 295, 296, 297, 298, 299, 300, 301, 302, 350, 352, 355, 359, 361, 372, 383, 387, 393, 394, 395, 453, 472, 473, 493, 510, 553, 631, 638, 639, 693, 694, 695, 696, 697, 698, 699, 700, 701, 702, 703, 704, 705, 706, 707, 708, 709, 710, 756}; !slices.Equal(updated, want) {
 		t.Errorf("HD instructions for %v, want %v", updated, want)
 	}
 	t.Logf("%d topics, %d with archive references, %d illustrated", total, requested, painted)

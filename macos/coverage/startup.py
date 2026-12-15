@@ -341,6 +341,9 @@ def shelves(out):
             check(w["books"]==books and w["abilities"]==ability,(shot,w))
             return info
         step(0,0,"","empty",{})
+        step(215,75,"","runemaster-hint",{},ticks=45)
+        step(215,75,"right","runemaster-help",{},ticks=16)
+        step(160,107,"left","close-runemaster",{},ticks=16)
         step(226,103,"","preview",{})
         step(198,103,"left","press",{},ticks=1)
         step(233,103,"hold","drag",{})
@@ -349,6 +352,8 @@ def shelves(out):
         step(269,151,"","capped",six)
         step(218,151,"left","mixed",dict(Life=6,Nature=4))
         step(260,41,"left","nature-mastery",dict(Life=6,Nature=4),"Nature Mastery")
+        step(218,151,"right","nature-bonus",dict(Life=6,Nature=4),"Nature Mastery",16)
+        step(160,107,"left","close-nature",dict(Life=6,Nature=4),"Nature Mastery",16)
         # Pass through an ineligible count while dragging. Only the release
         # may invalidate a selected ability. Releasing outside cancels.
         step(195,151,"left","reduction",dict(Life=6,Nature=4),"Nature Mastery",1)
@@ -359,7 +364,12 @@ def shelves(out):
         step(191,151,"left","clear-nature",six)
         step(212,103,"left","fewer",{"Life":3})
         step(191,103,"left","clear-all",{})
+        step(261,119,"left","ten",{"Death":10})
+        step(261,119,"right","ten-library",{"Death":10},ticks=16)
+        step(160,107,"left","close-ten",{"Death":10},ticks=16)
         step(269,119,"left","eleven",{"Death":11})
+        step(269,119,"right","eleven-library",{"Death":11},ticks=16)
+        step(160,107,"left","close-eleven",{"Death":11},ticks=16)
         step(191,119,"left","clear-death",{})
         step(219,135,"right","chaos-help",{},ticks=16)
         step(160,107,"left","close-help",{},ticks=16)

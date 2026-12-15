@@ -45,61 +45,7 @@ type WizardSlot struct {
 
 // some abilities can only be selected if other properties of the wizard are set
 func SatisifiedDependencies(retort data.Retort, wizard *WizardCustom) bool {
-    switch retort {
-        case data.RetortAlchemy: return true
-        case data.RetortWarlord: return true
-        case data.RetortChanneler: return true
-        case data.RetortArchmage:
-            // need at least 4 books of some magic type
-            for _, book := range wizard.Books {
-                if book.Count >= 4 {
-                    return true
-                }
-            }
-            return false
-        case data.RetortArtificer: return true
-        case data.RetortConjurer: return true
-        case data.RetortSageMaster:
-            // need at least 2 books of different magic types
-            count := 0
-            for _, book := range wizard.Books {
-                if book.Count > 0 {
-                    count += 1
-                }
-            }
-            return count >= 2
-        case data.RetortMyrran: return true
-        case data.RetortDivinePower: return wizard.MagicLevel(data.LifeMagic) >= 4
-        case data.RetortFamous: return true
-        case data.RetortRunemaster:
-            // need at least 3 books of different magic types with 2 picks per type
-            count := 0
-            for _, book := range wizard.Books {
-                if book.Count >= 2 {
-                    count += 1
-                }
-            }
-            return count >= 3
-        case data.RetortCharismatic: return true
-        case data.RetortChaosMastery: return wizard.MagicLevel(data.ChaosMagic) >= 4
-        case data.RetortNatureMastery: return wizard.MagicLevel(data.NatureMagic) >= 4
-        case data.RetortSorceryMastery: return wizard.MagicLevel(data.SorceryMagic) >= 4
-        case data.RetortInfernalPower: return wizard.MagicLevel(data.DeathMagic) >= 4
-        case data.RetortManaFocusing:
-            // need at least 4 books of some magic type
-            for _, book := range wizard.Books {
-                if book.Count >= 4 {
-                    return true
-                }
-            }
-            return false
-        case data.RetortNodeMastery:
-            // one pick in chaos, nature, and sorcery
-            return wizard.MagicLevel(data.ChaosMagic) >= 1 && wizard.MagicLevel(data.NatureMagic) >= 1 && wizard.MagicLevel(data.SorceryMagic) >= 1
-        case data.RetortNone: return true
-    }
-
-    return true
+    return retort.HasRequiredBooks(wizard.Books)
 }
 
 type NewWizardScreenState int
@@ -1147,7 +1093,11 @@ func (screen *NewWizardScreen) MakeCustomWizardBooksUI(previousUI UIFunc) *uilib
         }
         help := func(*uilib.UIElement) {
             if entries := screen.Help.GetEntriesByName(book.Help); len(entries) > 0 {
-                group.AddElement(uilib.MakeHelpElement(group, screen.LbxCache, &imageCache, entries[0]))
+                var details []helplib.HelpEntry
+                if scale.HD {
+                    details = append(details, screen.shelfHelp(bookMagic))
+                }
+                group.AddElement(uilib.MakeHelpElement(group, screen.LbxCache, &imageCache, entries[0], details...))
             }
         }
         if scale.HD {
@@ -1308,7 +1258,7 @@ func (screen *NewWizardScreen) MakeCustomWizardBooksUI(previousUI UIFunc) *uilib
             Rect: area,
             Tooltip: func(*uilib.UIElement) (string, *font.Font) {
                 if !scale.HD { return "", nil }
-                return uilib.RetortHint(ability.Ability), nil
+                return uilib.CreationHint(ability.Ability), nil
             },
             LeftClick: func(this *uilib.UIElement){
                 if screen.CustomWizard.RetortEnabled(ability.Ability) || isAbilityAvailable(ability.Ability) {

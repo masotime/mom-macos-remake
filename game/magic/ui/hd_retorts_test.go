@@ -54,3 +54,19 @@ func TestRetortHitBoxes(t *testing.T) {
 		}
 	}
 }
+
+func TestRetortCreationHints(t *testing.T) {
+	for r := data.RetortAlchemy; r < data.RetortNone; r++ {
+		lines := strings.Split(CreationHint(r), "\n")
+		if len(lines) != 3 || lines[0] != r.String() || !strings.Contains(lines[1], "pick") || !strings.HasSuffix(RetortHint(r), lines[2]) {
+			t.Errorf("%s creation hint %q", r, lines)
+		}
+		locked := !r.HasRequiredBooks(nil)
+		if strings.Contains(lines[1], "Requires") != locked || (r.DependencyExplanation() != "") != locked {
+			t.Errorf("%v missing or incorrect requirement", r)
+		}
+	}
+	if CreationHint(data.RetortNone) != "" || !strings.Contains(CreationHint(data.RetortMyrran), "3 picks") || !strings.Contains(CreationHint(data.RetortRunemaster), "2 books in each of 3 realms") {
+		t.Error("creation hint prices or realm counts")
+	}
+}

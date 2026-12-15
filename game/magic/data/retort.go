@@ -41,31 +41,6 @@ func (retort *Retort) UnmarshalJSON(data []byte) error {
     return nil
 }
 
-func (retort Retort) DependencyExplanation() string {
-    switch retort {
-        case RetortAlchemy: return ""
-        case RetortWarlord: return ""
-        case RetortChanneler: return ""
-        case RetortArchmage: return "To select Archmage you need: 4 picks in any Realm of Magic"
-        case RetortArtificer: return ""
-        case RetortConjurer: return ""
-        case RetortSageMaster: return "To select Sage Master you need: 1 pick in any 2 Realms of Magic"
-        case RetortMyrran: return ""
-        case RetortDivinePower: return "To select Divine Power you need: 4 picks in Life Magic"
-        case RetortFamous: return ""
-        case RetortRunemaster: return "To select Runemaster you need: 2 picks in any 3 Realms of Magic"
-        case RetortCharismatic: return ""
-        case RetortChaosMastery: return "To select Chaos Mastery you need: 4 picks in Chaos Magic"
-        case RetortNatureMastery: return "To select Nature Mastery you need: 4 picks in Nature Magic"
-        case RetortSorceryMastery: return "To select Sorcery Mastery you need: 4 picks in Sorcery Magic"
-        case RetortInfernalPower: return "To select Infernal Power you need: 4 picks in Death Magic"
-        case RetortManaFocusing: return "To select Mana Focusing you need: 4 picks in any Realm of Magic"
-        case RetortNodeMastery: return "To select Node Mastery you need: 1 pick in Chaos Magic, 1 pick in Nature Magic, 1 pick in Sorcery Magic"
-        case RetortNone: return ""
-        default: return ""
-    }
-}
-
 func retortFromString(str string) Retort {
     switch str {
         case "Alchemy": return RetortAlchemy

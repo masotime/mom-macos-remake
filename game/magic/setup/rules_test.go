@@ -104,3 +104,68 @@ func TestExternalSpellRequirements(t *testing.T) {
 		}
 	}
 }
+
+func TestCreationRetortsForEveryBookAllocation(t *testing.T) {
+	var books [data.ArcaneMagic]data.WizardBook
+	visited := 0
+	var allocate func(data.MagicType, int)
+	allocate = func(realm data.MagicType, remaining int) {
+		if realm < data.ArcaneMagic {
+			for n := 0; n <= remaining; n++ {
+				books[realm] = data.WizardBook{Magic: realm, Count: n}
+				allocate(realm+1, remaining-n)
+			}
+			return
+		}
+		life, death := books[data.LifeMagic].Count, books[data.DeathMagic].Count
+		if life > 0 && death > 0 {
+			return
+		}
+		visited++
+		nature, chaos, sorcery := books[data.NatureMagic].Count, books[data.ChaosMagic].Count, books[data.SorceryMagic].Count
+		singles, pairs := 0, 0
+		for _, b := range books {
+			if b.Count >= 1 {
+				singles++
+			}
+			if b.Count >= 2 {
+				pairs++
+			}
+		}
+		w := WizardCustom{Books: books[data.LifeMagic:]}
+		for r := data.RetortAlchemy; r < data.RetortNone; r++ {
+			want := true
+			switch r {
+			case data.RetortArchmage, data.RetortManaFocusing:
+				want = max(life, death, chaos, sorcery, nature) >= 4
+			case data.RetortSageMaster:
+				want = singles >= 2
+			case data.RetortRunemaster:
+				want = pairs >= 3
+			case data.RetortDivinePower:
+				want = life >= 4
+			case data.RetortInfernalPower:
+				want = death >= 4
+			case data.RetortChaosMastery:
+				want = chaos >= 4
+			case data.RetortSorceryMastery:
+				want = sorcery >= 4
+			case data.RetortNatureMastery:
+				want = nature >= 4
+			case data.RetortNodeMastery:
+				want = min(chaos, nature, sorcery) > 0
+			}
+			if r.HasRequiredBooks(w.Books) != want || w.canSelectRetort(r, remaining) != (want && remaining >= r.PickCost()) {
+				t.Fatalf("%v, %v, %d picks remaining, prerequisite should be %t", r, w.Books, remaining, want)
+			}
+		}
+	}
+	allocate(data.LifeMagic, 11)
+	if visited != 2366 {
+		t.Fatalf("checked %d legal book allocations", visited)
+	}
+	repeated := []data.WizardBook{{Magic: data.ChaosMagic, Count: 2}, {Magic: data.ChaosMagic, Count: 2}, {Magic: data.ArcaneMagic, Count: 2}}
+	if data.RetortSageMaster.HasRequiredBooks(repeated) || data.RetortRunemaster.HasRequiredBooks(repeated) {
+		t.Fatal("counted Arcane or duplicate records as distinct realms")
+	}
+}

@@ -87,6 +87,8 @@ func hdInstructions(e help.HelpEntry) help.HelpEntry {
 		replace("Click on a file name", "Choose a slot, then click Load to resume the game in that slot. To save your current game, choose a slot, edit the name and click Save.")
 	case "TREATIES":
 		replace("the peace symbol", "Beside each wizard, a sealed scroll means a wizard pact, clasped hands mean an alliance and a blade means war. The background shows the other wizard’s banner color. Point to a symbol to see the treaty and the other wizard’s name.")
+	default:
+		e.Text = ruleDescription(e)
 	}
 	return e
 }
