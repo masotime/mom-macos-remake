@@ -1,0 +1,238 @@
+package studio
+
+import (
+	"image"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/game"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/lbx"
+)
+
+type rig struct {
+	*App
+	t *testing.T
+}
+
+func viewer(t *testing.T, s Scene) rig {
+	cache := &lbx.LbxCache{}
+	if s != Combat {
+		cache = classic(t)
+	}
+	a, e := New(cache, s)
+	if e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(a.Close)
+	d := rig{a, t}
+	d.send(input{})
+	return d
+}
+
+func (d rig) send(in input) {
+	d.t.Helper()
+	if err := d.handle(in); err != nil {
+		d.t.Fatal(err)
+	}
+}
+
+func (d rig) click(x, y int) {
+	d.t.Helper()
+	d.send(input{pointer: image.Pt(x, y), click: true, down: true})
+}
+func (d rig) pickName(x, y int, name string) {
+	d.t.Helper()
+	d.click(x, y)
+	if d.menu == nil {
+		d.t.Fatal("no list at", x, y)
+	}
+	d.send(input{text: name})
+	if len(d.menu.matches) == 0 {
+		d.t.Fatal("no match for", name)
+	}
+	d.send(input{enter: true})
+	if d.menu != nil {
+		d.t.Fatal("list still open")
+	}
+}
+
+func TestSelectionAndTiming(t *testing.T) {
+	d := viewer(t, Discovery)
+	checkLayout(t, d.App)
+	d.click(2330, 1130) // reveal button
+	if d.playing || d.tick != game.DiscoveryTicks+55 {
+		t.Fatal("reveal", d.tick)
+	}
+	d.pickName(2210, 193, "Ariel")
+	d.pickName(2210, 330, "from books")
+	d.pickName(2210, 470, "Chaos")
+	d.pickName(2210, 610, "very rare")
+	a := d.stage.take
+	if a.Spell.Magic != data.ChaosMagic || a.Spell.Rarity != spellbook.SpellRarityVeryRare ||
+		a.Wizard != data.WizardAriel || d.stage.familiar != data.LifeMagic || d.tick != 187 || d.playing {
+		t.Fatal("changed the wrong option", a.Spell.Name, d.tick)
+	}
+	d.click(2490, 746) // cycle remains in the selected rarity band
+	b := d.stage.take.Spell
+	if b.Name == a.Spell.Name || b.Magic != a.Spell.Magic || b.Rarity != a.Spell.Rarity {
+		t.Fatal("band")
+	}
+	d.pickName(2200, 740, "summoning circle")
+	if d.stage.take.Spell.Magic != data.ArcaneMagic {
+		t.Fatal("jump between realms")
+	}
+	d.pickName(2200, 880, "lair")
+	if d.stage.book.Turns() != 0 || d.tick != 187 {
+		t.Fatal("treasure preview")
+	}
+	d.click(994, 57)
+	if d.stage.take.Scene != Outpost || d.tick != 182 {
+		t.Fatal("paused on an empty scene")
+	}
+	checkLayout(t, d.App)
+	d.pickName(2170, 206, "Draconian")
+	d.pickName(2170, 330, "Myrror")
+	d.pickName(2170, 464, "purple")
+	if d.stage.town.Race != data.RaceDraconian || d.stage.town.Plane != data.PlaneMyrror || d.stage.town.GetBanner() != data.BannerPurple {
+		t.Fatal("wrong settlers")
+	}
+	d.click(720, 55)
+	if d.stage.take.Scene != Discovery || !d.stage.take.Treasure || d.tick != 69 {
+		t.Fatal("lost previous choices")
+	}
+}
+
+func TestRosterPicker(t *testing.T) {
+	d := viewer(t, Combat)
+	d.click(400, 720) // pause
+	d.click(2200, 200)
+	d.send(input{text: "does not exist", enter: true})
+	if d.menu == nil || len(d.menu.matches) != 0 {
+		t.Fatal("empty result should stay open")
+	}
+	d.send(input{cancel: true})
+	if d.menu != nil || d.playing {
+		t.Fatal("cancel")
+	}
+	d.pickName(2200, 200, "high men spearmen")
+	if !d.stage.take.Actor.Equals(units.HighMenSpearmen) || d.stage.take.View.Motion == combat.Shoot {
+		t.Fatal("unsupported action", d.stage.take.Actor.Race, d.stage.take.Actor.Name, d.stage.take.View.Motion)
+	}
+	d.pickName(2200, 330, "longbowmen")
+	d.send(input{swap: true})
+	if !d.stage.take.Actor.Equals(units.Longbowmen) || !d.stage.take.Target.Equals(units.HighMenSpearmen) ||
+		d.stage.take.Banner != data.BannerRed {
+		t.Fatal("swap")
+	}
+	d.pickName(2090, 735, "2 of")
+	d.pickName(2375, 735, "sea")
+	if d.stage.take.View.Figures != 2 || d.stage.take.View.Terrain != "sea" {
+		t.Fatal("compact picker")
+	}
+	d.click(2200, 200)
+	d.click(2514, list.Max.Y-1)
+	d.send(input{pointer: image.Pt(2514, list.Max.Y-1)})
+	p := d.menu
+	if p.first != len(p.matches)-visible || p.cur < p.first {
+		t.Fatal("scroll to end", p.first, p.cur)
+	}
+	d.click(2200, list.Max.Y-12)
+	if !d.stage.take.Actor.Equals(units.AllUnits[len(units.AllUnits)-1]) {
+		t.Fatal("last unit")
+	}
+	d.click(2200, 330)
+	d.send(input{home: true})
+	d.send(input{vertical: 1, enter: true})
+	if !d.stage.take.Target.Equals(units.AllUnits[1]) {
+		t.Fatal("keyboard pick")
+	}
+}
+
+func TestTransport(t *testing.T) {
+	d := viewer(t, Combat)
+	d.click(40, 1300)
+	d.send(input{down: true, pointer: image.Pt(960, 1280)})
+	if d.playing || !d.scrubbing || d.tick != 36 {
+		t.Fatal("scrub", d.tick)
+	}
+	d.send(input{pointer: image.Pt(2600, 1388)})
+	if !d.playing || d.scrubbing || d.tick != 71 {
+		t.Fatal("release")
+	}
+	d.send(input{})
+	if d.tick != 0 {
+		t.Fatal("wrap")
+	}
+	d.send(input{loop: true})
+	d.send(input{end: true})
+	d.send(input{step: -1})
+	d.send(input{space: true})
+	d.send(input{})
+	d.send(input{})
+	if d.tick != 71 || d.playing {
+		t.Fatal("one-shot")
+	}
+	d.send(input{replay: true})
+	d.send(input{speed: true})
+	d.send(input{})
+	if d.tick != 0 {
+		t.Fatal("half speed")
+	}
+	d.send(input{})
+	if d.tick != 1 {
+		t.Fatal("halved frame advance")
+	}
+	d.send(input{focus: true})
+	d.click(2205, 191)
+	if !d.focus || d.playing || d.menu != nil {
+		t.Fatal("invisible click target")
+	}
+	d.send(input{cancel: true})
+	if d.focus {
+		t.Fatal("escape focus")
+	}
+	d.send(input{step: -1})
+	d.send(input{step: -1})
+	if d.tick != 0 {
+		t.Fatal("rewind")
+	}
+}
+
+func TestFrameStopsAndLayout(t *testing.T) {
+	d := viewer(t, Combat)
+	for m := combat.Rest; m <= combat.Rotate; m++ {
+		a := d.stage.take
+		a.View.Motion = m
+		if err := d.Inspect(a, 0); err != nil {
+			t.Fatal(err)
+		}
+		checkLayout(t, d.App)
+	}
+	for i := 0; i < game.FoundingTicks; i++ {
+		if !game.FoundingDetail(i).In(image.Rect(0, 0, 320, 200)) {
+			t.Fatal(i)
+		}
+	}
+}
+
+func checkLayout(t *testing.T, a *App) {
+	t.Helper()
+	for _, m := range a.stage.marks {
+		if m.tick < 0 || m.tick >= a.stage.length || a.stage.phase(m.tick) != m.name {
+			t.Fatal(m)
+		}
+	}
+	for i, c := range a.ui {
+		if c.box.Empty() || !c.box.In(image.Rect(0, 0, 2560, 1440)) || c.box.Overlaps(picture) || c.box.Overlaps(trackbar) {
+			t.Fatal("bounds", c)
+		}
+		for _, other := range a.ui[:i] {
+			if c.box.Overlaps(other.box) {
+				t.Fatal("overlap", c, other)
+			}
+		}
+	}
+}

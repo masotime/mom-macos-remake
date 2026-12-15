@@ -160,13 +160,27 @@ func buildDwelling(dst *ebiten.Image, town *city.City, index int, x, y, size, el
 
 // Follow the ruts up to the fork and turn off the road. Use the same
 // directional renders and gait as the founding race's tactical model.
+func caravanPosition(tick int) (x, y, path, turn float64) {
+	t := float64(tick)
+	path = min(1, t/78)
+	turn = sceneEase(70, 122, t)
+	return 139 + 25*path - turn*32, 220 - 83*path - turn*9, path, turn
+}
+
+// FoundingDetail follows the real wagon in the preview's inspection window,
+// then shifts toward the settler without changing the main composition.
+func FoundingDetail(tick int) image.Rectangle {
+	x, y, _, turn := caravanPosition(tick)
+	walk := sceneEase(125, 170, float64(tick))
+	cx := int(math.Round(x + 4*turn + 17*walk))
+	cy := min(184, int(math.Round(y-11+4*turn+5*walk)))
+	return image.Rect(cx-31, cy-16, cx+31, cy+16)
+}
+
 func drawCaravan(dst *ebiten.Image, cache *util.ImageCache, town *city.City, tick int) {
 	settler := &units.OverworldUnit{Unit: units.GetSettlerUnit(town.Race), Banner: town.GetBanner()}
 	t := float64(tick)
-	path := min(1, t/78)
-	turn := sceneEase(70, 122, t)
-	x := 139 + 25*path - turn*32
-	y := 220 - 83*path - turn*9
+	x, y, path, turn := caravanPosition(tick)
 	facing := units.FacingUp
 	if turn > 0 {
 		facing = units.FacingUpLeft

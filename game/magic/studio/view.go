@@ -1,0 +1,391 @@
+package studio
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"math"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/game"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+var (
+	picture   = image.Rect(40, 110, 1880, 1260)
+	rail      = image.Rect(1920, 0, 2560, 1440)
+	trackbar  = image.Rect(40, 1268, 1880, 1332)
+	closeList = image.Rect(2390, 24, 2524, 90)
+	list      = image.Rect(1954, 208, 2494, 208+visible*rowHeight)
+	scrollBar = image.Rect(2495, list.Min.Y, 2536, list.Max.Y)
+	ink       = color.NRGBA{5, 16, 22, 255}
+	sea       = color.NRGBA{11, 38, 43, 255}
+	teal      = color.NRGBA{13, 55, 59, 255}
+	rule      = color.NRGBA{57, 91, 89, 255}
+	accent    = color.NRGBA{119, 220, 198, 255}
+)
+
+const rowHeight = 86
+
+type action int
+
+const (
+	play action = iota
+	restart
+	step
+	repeat
+	speed
+	mute
+	focus
+	swap
+	jump
+	scenario
+	motion
+	selectItem
+)
+
+type control struct {
+	box          image.Rectangle
+	action       action
+	index, delta int
+	title        string
+}
+
+func box(x, y, width, height int) image.Rectangle { return image.Rect(x, y, x+width, y+height) }
+
+func (a *App) buildUI() {
+	a.fields = a.stage.fields()
+	a.ui = a.ui[:0]
+	add := func(r image.Rectangle, act action, k int, title string) {
+		a.ui = append(a.ui, control{box: r, action: act, index: k, title: title})
+	}
+	fieldAt := func(index, x, y, width int) {
+		r := box(x, y+40, width, 82)
+		if width > 400 {
+			add(box(x, r.Min.Y, 60, 82), selectItem, index, "")
+			a.ui[len(a.ui)-1].delta = -1
+			add(box(x+width-60, r.Min.Y, 60, 82), selectItem, index, "")
+			a.ui[len(a.ui)-1].delta = 1
+			r.Min.X += 60
+			r.Max.X -= 60
+		}
+		add(r, selectItem, index, "")
+	}
+	if a.stage.take.Scene == Combat {
+		x := 475
+		for i, f := range a.fields {
+			switch i {
+			case 0, 1:
+				fieldAt(i, 1956, 113+138*i, 568)
+			case 2:
+				for _, v := range f.items {
+					add(box(x, 24, 150, 64), motion, v.key, v.title)
+					x += 157
+				}
+			case 3:
+				fieldAt(i, 1956, 389, 568)
+			default:
+				fieldAt(i, 1956+((i-4)%2)*294, 527+138*((i-4)/2), 274)
+			}
+		}
+		add(box(2358, 25, 166, 64), swap, 0, "Swap   X")
+	} else {
+		add(box(547, 24, 304, 64), scenario, int(Discovery), "Spell discovery")
+		add(box(860, 24, 308, 64), scenario, int(Outpost), "Outpost founding")
+		for i := range a.fields {
+			fieldAt(i, 1956, 113+138*i, 568)
+		}
+	}
+	x := 40
+	for _, v := range []struct {
+		act   action
+		w, k  int
+		title string
+	}{
+		{play, 172, 0, "Play"}, {step, 78, -1, ""}, {step, 78, 1, ""}, {restart, 158, 0, "Replay"},
+		{repeat, 132, 0, "Loop"}, {speed, 116, 0, ""}, {mute, 185, 0, "Sound"}, {focus, 188, 0, "Focus   F"},
+	} {
+		add(box(x, 1340, v.w, 72), v.act, v.k, v.title)
+		x += v.w + 12
+	}
+	start := 1022
+	if a.stage.take.Scene == Outpost {
+		start = 694
+	}
+	for i, m := range a.stage.marks {
+		add(box(1956+294*(i%2), start+72*(i/2), 274, 62), jump, m.tick, m.name)
+	}
+}
+
+func fill(dst *ebiten.Image, r image.Rectangle, c color.NRGBA) {
+	vector.FillRect(dst, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), c, false)
+}
+func frame(dst *ebiten.Image, r image.Rectangle, c color.NRGBA) {
+	vector.StrokeRect(dst, float32(r.Min.X+1), float32(r.Min.Y+1), float32(r.Dx()-2), float32(r.Dy()-2), 2, c, false)
+}
+func text(dst *ebiten.Image, r image.Rectangle, s string, size int, c color.NRGBA, center bool) {
+	skin.PixelLabel(dst, s, r, float64(size)/scale.ScaleAmount, c, 1, center)
+}
+func paint(dst, src *ebiten.Image, r image.Rectangle) {
+	if src == nil {
+		return
+	}
+	var op ebiten.DrawImageOptions
+	op.Filter = ebiten.FilterLinear
+	op.GeoM.Scale(float64(r.Dx())/float64(src.Bounds().Dx()), float64(r.Dy())/float64(src.Bounds().Dy()))
+	op.GeoM.Translate(float64(r.Min.X), float64(r.Min.Y))
+	dst.DrawImage(src, &op)
+}
+
+func arrow(dst *ebiten.Image, r image.Rectangle, delta int, c color.NRGBA) {
+	x, y := float32(r.Min.X+r.Dx()/2), float32(r.Min.Y+r.Dy()/2)
+	d := float32(delta) * 5
+	vector.StrokeLine(dst, x-d, y-10, x+d, y, 3, c, true)
+	vector.StrokeLine(dst, x-d, y+10, x+d, y, 3, c, true)
+}
+
+func (a *App) Draw(dst *ebiten.Image) {
+	if a.panel == nil {
+		a.panel = ebiten.NewImage(2240, 1400)
+	}
+	if err := a.stage.DrawFrame(a.panel, a.tick); err != nil {
+		a.renderError = err
+		return
+	}
+	if a.focus {
+		game.FramePanel(dst, a.panel)
+		return
+	}
+	dst.Fill(ink)
+	paint(dst, a.panel, picture)
+	frame(dst, picture.Inset(-2), skin.Brass)
+	paint(dst, skin.Leather(), rail)
+	fill(dst, rail, color.NRGBA{2, 21, 26, 192})
+	fill(dst, box(1920, 0, 2, 1440), skin.Brass)
+	app, group := "Cutscene Studio", "Cast & spell"
+	if a.stage.take.Scene == Outpost {
+		group = "Founding party"
+	}
+	if a.stage.take.Scene == Combat {
+		app, group = "Combat Studio", "Combatants"
+	}
+	text(dst, box(40, 8, 438, 92), app, 58, skin.Cream, false)
+	if a.menu == nil {
+		text(dst, box(1956, 8, 400, 90), group, 47, skin.Gold, false)
+		fill(dst, box(1956, 100, 568, 2), rule)
+		a.drawDetails(dst)
+	}
+	text(dst, box(1592, 20, 288, 72), a.stage.phase(a.tick), 37, accent, true)
+	for _, c := range a.ui {
+		if a.menu == nil || c.box.Min.X < rail.Min.X {
+			a.drawControl(dst, c)
+		}
+	}
+	a.drawTimeline(dst)
+	if a.menu != nil {
+		a.drawList(dst)
+	}
+}
+
+func (a *App) drawDetails(dst *ebiten.Image) {
+	s := a.stage
+	y := 956
+	if s.take.Scene == Outpost {
+		y = 628
+		text(dst, box(1956, 935, 568, 62), "Wagon detail", 36, skin.Gold, false)
+		area := box(1956, 1004, 568, 294)
+		inset := scale.ScaleRect(game.FoundingDetail(a.tick))
+		paint(dst, a.panel.SubImage(inset).(*ebiten.Image), area)
+		frame(dst, area.Inset(-2), skin.Brass)
+	}
+	fill(dst, box(1956, y-7, 568, 2), rule)
+	text(dst, box(1956, y, 568, 57), "Jump to frame", 36, skin.Gold, false)
+	fill(dst, box(1956, 1332, 568, 2), rule)
+	text(dst, box(1956, 1346, 568, 37), "Space   Play / pause      ·      Arrows   Step", 27, skin.Quiet, false)
+	text(dst, box(1956, 1385, 568, 37), "R   Replay     L   Loop     S   Speed     M   Sound", 26, skin.Quiet, false)
+}
+
+func (a *App) drawTimeline(dst *ebiten.Image) {
+	s := a.stage
+	x := func(frame int) int {
+		return trackbar.Min.X + int(math.Round(float64(frame)*float64(trackbar.Dx())/float64(s.length-1)))
+	}
+	head := x(a.tick)
+	fill(dst, box(trackbar.Min.X, 1296, trackbar.Dx(), 8), rule)
+	fill(dst, box(trackbar.Min.X, 1296, head-trackbar.Min.X, 8), accent)
+	for _, m := range s.marks {
+		fill(dst, box(x(m.tick)-1, 1288, 3, 24), skin.Brass)
+	}
+	vector.FillCircle(dst, float32(head), 1300, 13, skin.Gold, true)
+	label := fmt.Sprintf("%.2f / %.2f s", float64(a.tick)/60, float64(s.length)/60)
+	info := fmt.Sprintf("Frame %03d / %03d", a.tick, s.length-1)
+	if s.take.Scene == Combat {
+		pose, facing := s.battle.Pose(s.take.View, a.tick)
+		label = fmt.Sprintf("Pose %02d   ·   %s", pose, directions[facing])
+	}
+	text(dst, box(1270, 1340, 298, 72), label, 32, skin.Quiet, true)
+	text(dst, box(1580, 1340, 300, 72), info, 33, skin.Cream, true)
+}
+
+func (a *App) drawControl(dst *ebiten.Image, c control) {
+	r := c.box
+	active := false
+	hover := a.menu == nil && a.cursor.In(r)
+	s := a.stage
+	label := c.title
+	switch c.action {
+	case scenario:
+		active = Scene(c.index) == s.take.Scene
+	case motion:
+		active = combat.Motion(c.index) == s.take.View.Motion
+	case play:
+		if a.playing {
+			label = "Pause"
+		}
+		active = true
+	case repeat:
+		active = a.loop
+	case speed:
+		label = fmt.Sprintf("%g×", 1/float64(a.divisor))
+		active = a.divisor != 1
+	case mute:
+		active = a.audible && a.divisor == 1
+		if a.sound.err != nil {
+			label = "No audio"
+			active = false
+		} else if !a.audible {
+			label = "Muted"
+		} else if a.divisor != 1 {
+			label = "Audio at 1×"
+		}
+	case jump:
+		active = c.title == s.phase(a.tick)
+	}
+	bg, stroke, fg := sea, rule, skin.Cream
+	if active {
+		bg, stroke, fg = skin.Selected, skin.Brass, skin.Gold
+	}
+	if hover {
+		bg, stroke = teal, skin.Gold
+	}
+	fill(dst, r, bg)
+	frame(dst, r, stroke)
+	switch c.action {
+	case step:
+		arrow(dst, r, c.index, fg)
+	case selectItem:
+		f := a.fields[c.index]
+		if c.delta != 0 {
+			arrow(dst, r, c.delta, skin.Gold)
+			return
+		}
+		offset := 0
+		if r.Dx() > 300 {
+			offset = 60
+		}
+		text(dst, box(r.Min.X-offset, r.Min.Y-44, r.Dx(), 42), f.label, 29, skin.Quiet, false)
+		a.drawItem(dst, f.label, f.items[f.selected], r, true)
+	case jump:
+		text(dst, box(r.Min.X+13, r.Min.Y, 177, r.Dy()), label, 29, fg, false)
+		text(dst, box(r.Max.X-75, r.Min.Y, 66, r.Dy()), fmt.Sprintf("%03d", c.index), 24, skin.Quiet, true)
+	default:
+		text(dst, r.Inset(8), label, 34, fg, true)
+	}
+}
+
+func (a *App) drawItem(dst *ebiten.Image, label string, v item, r image.Rectangle, caret bool) {
+	var pic *ebiten.Image
+	switch label {
+	case "Wizard":
+		pic = skin.Wizard(v.key)
+	case "Familiar":
+		realm := data.MagicType(v.key)
+		if v.key == 0 {
+			realm = a.stage.wizard.FamiliarRealm()
+		}
+		if realm == data.LifeMagic {
+			pic = skin.Watcher()
+		} else {
+			pic = skin.Familiar(realm)
+		}
+	case "Realm":
+		pic = skin.School(data.MagicType(v.key))
+	case "Unit", "Opponent":
+		u := units.AllUnits[v.key]
+		pic = skin.RosterPortrait(u.LbxFile, u.Index)
+	case "Spell":
+		pic = skin.School(a.stage.spells.Spells[v.key].Magic)
+	}
+	area := r.Inset(12)
+	if pic != nil {
+		icon := box(r.Min.X+10, r.Min.Y+10, r.Dy()-20, r.Dy()-20)
+		scale := math.Min(float64(icon.Dx())/float64(pic.Bounds().Dx()), float64(icon.Dy())/float64(pic.Bounds().Dy()))
+		w, h := int(float64(pic.Bounds().Dx())*scale), int(float64(pic.Bounds().Dy())*scale)
+		paint(dst, pic, box(icon.Min.X+(icon.Dx()-w)/2, icon.Min.Y+(icon.Dy()-h)/2, w, h))
+		area.Min.X = icon.Max.X + 15
+	}
+	if strings.Contains(strings.ToLower(label), "banner") {
+		tint := data.BannerType(v.key).Color()
+		fill(dst, box(area.Min.X+2, area.Min.Y+5, 17, area.Dy()-10), color.NRGBA{tint.R, tint.G, tint.B, 255})
+		area.Min.X += 34
+	}
+	if caret {
+		x, y := float32(r.Max.X-26), float32(r.Min.Y+r.Dy()/2)
+		vector.StrokeLine(dst, x-9, y-5, x, y+5, 3, skin.Gold, true)
+		vector.StrokeLine(dst, x+9, y-5, x, y+5, 3, skin.Gold, true)
+		area.Max.X -= 36
+	}
+	if v.detail != "" {
+		text(dst, box(area.Min.X, r.Min.Y+2, area.Dx(), 43), v.title, 34, skin.Cream, false)
+		text(dst, box(area.Min.X, r.Min.Y+43, area.Dx(), 34), v.detail, 26, skin.Quiet, false)
+	} else {
+		text(dst, area, v.title, 35, skin.Cream, false)
+	}
+}
+
+func (a *App) drawList(dst *ebiten.Image) {
+	p := a.menu
+	text(dst, box(1956, 12, 414, 85), p.field.label, 45, skin.Gold, false)
+	frame(dst, closeList, rule)
+	text(dst, closeList, "Back", 32, skin.Cream, true)
+	search := box(1954, 104, 570, 80)
+	fill(dst, search, ink)
+	frame(dst, search, accent)
+	q, c := p.query+"|", skin.Cream
+	if p.query == "" {
+		q, c = "Type to filter…", skin.Quiet
+	}
+	text(dst, search.Inset(14), q, 34, c, false)
+	n := len(p.matches)
+	if n == 0 {
+		text(dst, box(1954, 265, 570, 80), "No matches", 38, skin.Quiet, true)
+	}
+	for i := p.first; i < min(n, p.first+visible); i++ {
+		r := box(list.Min.X, list.Min.Y+(i-p.first)*rowHeight, list.Dx(), rowHeight-4)
+		k := p.matches[i]
+		shade := sea
+		if k == p.field.selected {
+			shade = skin.Selected
+		}
+		if a.cursor.In(r) {
+			shade = teal
+		}
+		fill(dst, r, shade)
+		if i == p.cur || a.cursor.In(r) {
+			frame(dst, r, skin.Gold)
+		}
+		a.drawItem(dst, p.field.label, p.field.items[k], r, false)
+	}
+	if n > visible {
+		u := float64(scrollBar.Dy()) / float64(n)
+		fill(dst, box(2509, scrollBar.Min.Y, 11, scrollBar.Dy()), rule)
+		fill(dst, box(2507, scrollBar.Min.Y+int(u*float64(p.first)), 15, int(u*visible)), skin.Brass)
+	}
+	text(dst, box(1954, 1348, 570, 70), fmt.Sprintf("%d results    ·    Enter to select    ·    Esc to close", n), 28, skin.Quiet, true)
+}

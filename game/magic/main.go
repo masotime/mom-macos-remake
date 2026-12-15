@@ -44,6 +44,7 @@ import (
     playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
     mouselib "github.com/kazzmir/master-of-magic/lib/mouse"
     "github.com/kazzmir/master-of-magic/game/magic/mainview"
+    "github.com/kazzmir/master-of-magic/game/magic/studio"
     gamelib "github.com/kazzmir/master-of-magic/game/magic/game"
     citylib "github.com/kazzmir/master-of-magic/game/magic/city"
     buildinglib "github.com/kazzmir/master-of-magic/game/magic/building"
@@ -59,6 +60,7 @@ import (
 type DrawFunc func(*ebiten.Image)
 
 type GameConfig struct {
+    Sandbox string `yaml:"-"`
     DataPath string `yaml:"datapath"`
     StartGame bool `yaml:"startgame"`
     StartSample bool `yaml:"-"`
@@ -1037,7 +1039,7 @@ func loadGameConfigFromFile(path string) GameConfig {
 // if -config "path" is given then load the config from the given file
 // but cli arguments override the config file settings
 func loadGameConfig() GameConfig {
-    var dataPath string
+    var dataPath, sandbox string
     var startGame, startSample bool
     var trace bool
     var enableMusic bool
@@ -1047,6 +1049,7 @@ func loadGameConfig() GameConfig {
     var aiMode string
     var config string
 
+    flag.StringVar(&sandbox, "sandbox", "", "open a standalone HD preview: cutscenes or combat")
     flag.StringVar(&dataPath, "data", "", "path to master of magic lbx data files. Give either a directory or a zip file. Data is searched for in the current directory if not given.")
     flag.BoolVar(&enableMusic, "music", true, "enable music and the opening soundtrack")
     flag.BoolVar(&startSample, "sample", false, "open the Alderkeep demonstration (HD only)")
@@ -1065,6 +1068,7 @@ func loadGameConfig() GameConfig {
         out = loadGameConfigFromFile(config)
     }
 
+    out.Sandbox = sandbox
     flag.Visit(func (f *flag.Flag) {
         switch {
             case f.Name == "data" && dataPath != "": out.DataPath = dataPath
@@ -1091,6 +1095,12 @@ func main() {
         font.EnableHD()
     }
     config := loadGameConfig()
+    if config.Sandbox != "" {
+        if err := studio.Run(config.Sandbox, config.DataPath, config.EnableMusic); err != nil {
+            log.Fatal(err)
+        }
+        return
+    }
     options := &ebiten.RunGameOptions{}
     if runtime.GOOS == "darwin" {
         options.GraphicsLibrary = ebiten.GraphicsLibraryMetal

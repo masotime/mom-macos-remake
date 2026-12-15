@@ -1,0 +1,291 @@
+// Package studio lets artists and players inspect the live HD renderers
+// without creating a game, opening a save or advancing a simulation.
+package studio
+
+import (
+	"fmt"
+	"image"
+	"slices"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/game"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/game/magic/unitview"
+	"github.com/kazzmir/master-of-magic/game/magic/util"
+	"github.com/kazzmir/master-of-magic/lib/lbx"
+)
+
+type Scene int
+
+const (
+	Discovery Scene = iota
+	Outpost
+	Combat
+)
+
+// Take is a reproducible set of inputs. The UI and the local frame checker
+// both use SetTake. A zero Familiar follows the chosen wizard's spellbooks.
+type Take struct {
+	Scene    Scene
+	Wizard   data.WizardBase
+	Familiar data.MagicType
+	Spell    spellbook.Spell
+	Treasure bool
+
+	Race   data.Race
+	Plane  data.Plane
+	Banner data.BannerType
+
+	Actor, Target units.Unit
+	Other         data.BannerType
+	View          combat.RehearsalView
+}
+
+type Stage struct {
+	take         Take
+	cache        *lbx.LbxCache
+	spells       spellbook.Spells
+	descriptions []string
+	wizards      []setup.WizardSlot
+	wizard       setup.WizardCustom
+	familiar     data.MagicType
+	book         *spellbook.Inscription
+	images       util.ImageCache
+	town         *city.City
+	battle       *combat.Rehearsal
+	marks        []mark
+	length       int
+	sound        score
+}
+
+func newStage(cache *lbx.LbxCache, scene Scene) (*Stage, error) {
+	if cache == nil {
+		return nil, fmt.Errorf("could not find Classic data (use -data or MOM_DATA)")
+	}
+	s := &Stage{cache: cache, images: util.MakeImageCache(cache)}
+	t := Take{Scene: scene, Banner: data.BannerBlue, Other: data.BannerRed, Race: data.RaceHighElf,
+		Actor: units.Longbowmen, Target: units.GuardianSpirit,
+		View: combat.RehearsalView{Facing: units.FacingRight, Motion: combat.Shoot, Framing: combat.Pair, Terrain: "meadow", Zoom: 3, Figures: units.Longbowmen.GetVisibleCount()}}
+	if scene != Combat {
+		var err error
+		s.spells, err = spellbook.ReadSpellsFromCache(cache)
+		if err != nil {
+			return nil, err
+		}
+		s.descriptions, err = spellbook.ReadSpellDescriptionsFromCache(cache)
+		if err != nil {
+			return nil, err
+		}
+		for _, slot := range setup.DefaultWizardSlots() {
+			if len(slot.Books) > 0 {
+				s.wizards = append(s.wizards, slot)
+			}
+		}
+		t.Spell = s.spells.FindByName("Summoning Circle")
+		t.Wizard = data.WizardMerlin
+		t.Familiar = data.LifeMagic
+	}
+	if err := s.SetTake(t); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *Stage) Take() Take                { return s.take }
+func (s *Stage) Spells() []spellbook.Spell { return slices.Clone(s.spells.Spells) }
+func (s *Stage) Duration() int             { return s.length }
+
+func (s *Stage) closeScene() {
+	if s.book != nil {
+		s.book.Close()
+		s.book = nil
+	}
+	if s.battle != nil {
+		s.battle.Close()
+		s.battle = nil
+	}
+	s.town = nil
+	s.images.Clear()
+}
+
+// The reference wizard knows part of the book. Keep the same neighboring
+// spells across takes and let the live sorter, costs, pagination and reveal
+// decide where a new spell belongs. Three city spells precede Summoning
+// Circle, putting it in the last row on the right for the opening example.
+func sampleBook(all spellbook.Spells, learned spellbook.Spell) (pool, known, choices spellbook.Spells) {
+	limits := map[spellbook.Section]int{
+		spellbook.SectionSummoning: 4, spellbook.SectionSpecial: 7, spellbook.SectionCitySpell: 3,
+		spellbook.SectionEnchantment: 6, spellbook.SectionUnitSpell: 8, spellbook.SectionCombatSpell: 8,
+	}
+	for _, sp := range all.Spells {
+		if !sp.Valid() || sp.Index == learned.Index || limits[sp.Section] == 0 {
+			continue
+		}
+		limits[sp.Section]--
+		pool.AddSpell(sp)
+		if limits[sp.Section]%3 == 0 {
+			known.AddSpell(sp)
+		} else if len(choices.Spells) < 8 {
+			choices.AddSpell(sp)
+		}
+	}
+	known.AddSpell(learned)
+	return
+}
+
+type reader struct{ *player.Player }
+
+const researchRate = 32
+
+func (*reader) ComputeTurnsToCast(cost int) int { return (cost + researchRate - 1) / researchRate }
+
+func (s *Stage) study(t Take) error {
+	i := slices.IndexFunc(s.wizards, func(w setup.WizardSlot) bool { return w.Base == t.Wizard })
+	if i < 0 || !t.Spell.Valid() {
+		return fmt.Errorf("unknown wizard or spell")
+	}
+	w := s.wizards[i]
+	s.wizard = setup.WizardCustom{Name: w.Name, Base: w.Base, Books: w.Books, Retorts: []data.Retort{w.ExtraRetort}}
+	s.familiar = t.Familiar
+	if s.familiar == data.MagicNone {
+		s.familiar = s.wizard.FamiliarRealm()
+	}
+	caster := &reader{&player.Player{Wizard: s.wizard}}
+	pool, known, choices := sampleBook(s.spells, t.Spell)
+	pages := spellbook.StudyPages(pool, choices, t.Spell, !t.Treasure, researchRate, caster)
+	s.book = spellbook.NewInscription(pages, known, t.Spell, !t.Treasure, researchRate, researchRate, s.descriptions, caster)
+	if s.book.Duration() == 0 {
+		return fmt.Errorf("no spellbook row for %s", t.Spell.Name)
+	}
+	s.length = game.DiscoveryTicks + s.book.Duration()
+	if s.book.Turns() > 0 {
+		s.length += 90
+	} // hold the final, normally interactive research spread
+	return nil
+}
+
+// SetTake only rebinds combat textures when either unit or banner changes.
+// Timeline scrubbing is independent of resource loading and audio playback.
+func (s *Stage) SetTake(t Take) error {
+	prev := s.take
+	if s.battle != nil && t.Scene == Combat && prev.Actor.Equals(t.Actor) && prev.Target.Equals(t.Target) &&
+		t.Banner == prev.Banner && t.Other == prev.Other {
+		s.length = t.View.Motion.Ticks()
+	} else {
+		s.closeScene()
+		switch t.Scene {
+		case Discovery:
+			if err := s.study(t); err != nil {
+				return err
+			}
+		case Outpost:
+			s.town = &city.City{Population: 300, Race: t.Race, Plane: t.Plane, ReignProvider: &player.Player{Wizard: setup.WizardCustom{Banner: t.Banner}}}
+			s.length = game.FoundingTicks
+		case Combat:
+			s.battle = combat.NewRehearsal(t.Actor, t.Target, t.Banner, t.Other)
+			s.length = t.View.Motion.Ticks()
+		default:
+			return fmt.Errorf("unknown scene %d", t.Scene)
+		}
+	}
+	s.take = t
+	s.marks = s.chapters()
+	return nil
+}
+
+func (s *Stage) DrawFrame(dst *ebiten.Image, tick int) error {
+	if dst.Bounds() != image.Rect(0, 0, 2240, 1400) {
+		return fmt.Errorf("expected a 2240 by 1400 HD panel")
+	}
+	tick = max(0, min(tick, s.length-1))
+	dst.Clear()
+	t := s.take
+	switch t.Scene {
+	case Discovery:
+		if tick < game.DiscoveryTicks {
+			game.DrawDiscovery(dst, t.Wizard, s.familiar, t.Spell, tick)
+		} else {
+			s.book.Draw(dst, tick-game.DiscoveryTicks)
+		}
+	case Outpost:
+		game.DrawFounding(dst, &s.images, s.town, tick)
+	case Combat:
+		if !s.battle.Draw(dst, t.View, tick) {
+			return fmt.Errorf("missing formation for %s or %s", t.Actor.Name, t.Target.Name)
+		}
+	}
+	return nil
+}
+
+// Each chapter starts at "start". Its button jumps to a representative
+// frame inside the movement, past the blackout or empty first pose.
+type mark struct {
+	start, tick int
+	name        string
+}
+
+func (s *Stage) chapters() []mark {
+	switch s.take.Scene {
+	case Outpost:
+		return []mark{{0, 36, "Arrival"}, {50, 92, "Construction"}, {122, 140, "Disembark"}, {150, 162, "Walk"}, {170, 182, "Plant flag"}, {191, 213, "Outpost"}}
+	case Discovery:
+		const book = game.DiscoveryTicks
+		a := []mark{{0, 0, "Fade"}, {game.DiscoveryFade, 69, "Laboratory"}, {book, book + 18, "Runes"}, {book + 32, book + 55, "Revelation"}, {book + 70, book + 82, "Inscription"}}
+		if s.book.Turns() == 0 {
+			return a
+		}
+		for i := 70; i < s.book.Duration(); i++ {
+			if s.book.Phase(i) != "Page turn" {
+				continue
+			}
+			span := (s.book.Duration() - i) / s.book.Turns()
+			for j := range s.book.Turns() {
+				start := book + i + j*span
+				a = append(a, mark{start, start + span*(2+j)/5, fmt.Sprintf("Page turn %d", j+1)})
+			}
+			break
+		}
+		return append(a, mark{book + s.book.Duration(), book + s.book.Duration(), "Research"})
+	}
+	switch s.take.View.Motion {
+	case combat.Strike:
+		return []mark{{0, 0, "Ready"}, {15, 21, "Wind-up"}, {29, 30, "Strike"}, {36, 39, "Recovery"}}
+	case combat.Guard:
+		return []mark{{0, 0, "Ready"}, {9, 16, "Defend"}, {30, 30, "Impact"}, {45, 46, "Recovery"}}
+	case combat.Shoot:
+		return []mark{{0, 0, "Ready"}, {10, 14, "Aim"}, {19, 22, "Release"}, {29, 32, "Flight"}, {42, 44, "Impact"}, {52, 54, "Recovery"}}
+	case combat.Rotate:
+		var marks []mark
+		for i := range 8 {
+			marks = append(marks, mark{i * 24, i * 24, directions[(i+int(s.take.View.Facing))%8]})
+		}
+		return marks
+	case combat.Walk:
+		var marks []mark
+		for i := range 6 {
+			marks = append(marks, mark{i * 4, i * 4, fmt.Sprintf("Pose %d", i+1)})
+		}
+		return marks
+	case combat.Emerge:
+		return []mark{{0, 0, "Hidden"}, {3, 24, "Rising"}, {3 * unitview.MergeDepth, 50, "On ground"}}
+	}
+	return []mark{{0, 0, s.take.View.Motion.String()}}
+}
+
+func (s *Stage) phase(tick int) string {
+	if s.take.Scene == Combat && s.take.View.Motion == combat.Walk {
+		tick %= 24
+	}
+	for _, m := range slices.Backward(s.marks) {
+		if tick >= m.start {
+			return m.name
+		}
+	}
+	return ""
+}
