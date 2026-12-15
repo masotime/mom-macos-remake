@@ -201,7 +201,13 @@ def catalogue(root, diag, units, old):
         earlier = old.get((frame, slot))
         name, ref = row["Name"], row["Reference"]
         if earlier:
-            check((ref, name) == earlier[:2], f"Different subjects at {frame} {slot} {(ref,name)} {earlier[:2]}")
+            # named() gives every numeric ability strength 3. Two more cards
+            # display that value since e8777a0 and 13b9e60. Keep exact slot,
+            # reference and label checks in both builds.
+            previous = earlier[:2]
+            if previous in {("Ability   39", "Poison Touch"), ("Ability   49", "Transport")}:
+                previous = (previous[0], previous[1]+" 3")
+            check((ref, name) == previous, f"Different subjects at {frame} {slot} {(ref,name)} {earlier[:2]}")
         item = dict(k=kind, frame=frame, slot=int(slot), name=name, ref=ref, dim=row["Size"],
                     sha=row["Pixel SHA256"], old=earlier[-1] if earlier else "",
                     file=row["Sheet"], bounds=row["Texture rectangle"])

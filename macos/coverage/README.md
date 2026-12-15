@@ -2,6 +2,8 @@
 
 **13 December 2026 · Apple silicon · Metal · 2560 × 1440**
 
+> The retained tables below describe the earlier graphics release. For the [Classic 1.31 audit](../../docs/rules/README.md) and [Freya’s campaign](../../docs/rules/campaign.md), use the [second local gallery](../../dist/Classic%20131%20Coverage/index.html). It keeps the same historical baseline. Its new captures include [one guard](../../dist/Classic%20131%20Coverage/index.html#frame/QA01), [a complete pair](../../dist/Classic%20131%20Coverage/index.html#frame/QA02), [Fame](../../dist/Classic%20131%20Coverage/index.html#frame/QA03) and [a stalemate](../../dist/Classic%20131%20Coverage/index.html#frame/QD10).
+
 [Play HD](../../dist/Master%20of%20Magic%20HD.app) · [Compare builds](../../dist/Coverage/index.html) · [Browse all checks](../../dist/Coverage/index.html#check/overview) · [Screen guide](guide.md) · [Campaign replays](replays.md) · [Gameplay controls and income](gameplay.md) · [Change notes](changes.md) · [Files and hashes](changed-files.tsv)
 
 This pass follows the [turn 1,356 campaign](../playtest/README.md). It starts with the HD build that won that campaign. The two builds in the new gallery use the same local English GOG data. The new checks set up specific game states, render the real screens on Metal and exercise selected controls. They cover outcomes a single campaign cannot have together, including both victory and defeat. The original playthrough, stock archives and save collection remain separate.
@@ -165,6 +167,21 @@ If the register flags a changed signature, inspect the new call and its HD and C
 For a **paired** comparison, keep the pre-audit sources at `.build/coverage/original`. Additionally run `suite.py --before --out "$stage/before"` and scan its PNGs into `"$stage/before/pixels.tsv"`. Drop `--current` from both export and report. The baseline adapters in [render.py](render.py) account for particular earlier APIs, including old site IDs, the old failure notice, the two outer app messages and the earlier help-art lookup. They target this December baseline. They may need adapting for a different historical revision.
 
 For this release, `.build/coverage/release` holds the staging data. `report.py --keep-index` also refreshes [groups.tsv](groups.tsv), [frames.tsv](frames.tsv), [formations.tsv](formations.tsv), [icons.tsv](icons.tsv), [assets.tsv](assets.tsv) and [totals.json](totals.json). `guide.py` generates [guide.md](guide.md) from the retained table and published gallery. `report.py --inventory` generates [changed-files.tsv](changed-files.tsv) from the pre-audit clone and current files, excluding itself and caches. The diff covers `game`, `lib`, `macos`, `data`, `ebitenui` and the two Go module files. Build products and personal saves are outside that inventory.
+
+## Classic 1.31 follow-up
+
+The engine at `7358390` completed 46 Metal batches with 1,988 captures in 81 groups, including three groups that only record diagnostics. The graphics register reviewed 3,994 sites. The test processes entered blocks containing 2,255 of them. The other entries have a source review and a reason for exclusion or a reference to an alternate caller. None of the captured intervals drew a traced archive image. The pixel checker found no clusters at or above seven corners at any of its four scales. Both checks have the [limits described above](#block-patterns-and-geographic-accuracy).
+
+The [ability probe](probe_catalogue.go.txt) uses a sample value of three. Poison Touch and Transport gained visible amounts in the gameplay audit. [The comparison](evidence.py) requires the old and new labels at the matching ability numbers, without discarding numeric suffixes from the catalogue. Verification of the second gallery checked 6,810 PNGs across both builds, previews and pose sheets, including checksums and dimensions.
+
+Run these checks locally with the gallery and its corresponding app. The app check is specific to the signed build. Leave off `--app` after rebuilding. The retained Git tables still describe the December 13 release, so `--project` applies only there.
+
+```sh
+out="dist/Classic 131 Coverage"
+python3 macos/coverage/verify.py --out "$out" --app "dist/Master of Magic HD.app"
+python3 macos/coverage/check_gallery.py --out "$out" --scene frame/QD10
+python3 macos/coverage/check_gallery.py --out "$out" --scene frame/QA11 --size 420,920
+```
 
 ## Delivered build and limits
 
