@@ -153,12 +153,18 @@ func arrow(dst *ebiten.Image, r image.Rectangle, delta int, c color.NRGBA) {
 }
 
 func (a *App) Draw(dst *ebiten.Image) {
-	if a.panel == nil {
-		a.panel = ebiten.NewImage(2240, 1400)
-	}
-	if err := a.stage.DrawFrame(a.panel, a.tick); err != nil {
-		a.renderError = err
-		return
+	// Painting the inspector should never require running the storm or
+	// re-tessellating a page while paused. A changed take can have the
+	// same frame number, especially when comparing wizards or rarities.
+	if a.panel == nil || a.panelTick != a.tick || a.panelRevision != a.stage.revision {
+		if a.panel == nil {
+			a.panel = ebiten.NewImage(2240, 1400)
+		}
+		if err := a.stage.DrawFrame(a.panel, a.tick); err != nil {
+			a.renderError = err
+			return
+		}
+		a.panelTick, a.panelRevision = a.tick, a.stage.revision
 	}
 	if a.focus {
 		game.FramePanel(dst, a.panel)

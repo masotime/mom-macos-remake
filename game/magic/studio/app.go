@@ -66,6 +66,9 @@ func Run(mode, path string, sound bool) error {
 	size := max(1, min(120, (width-48)/16, (height-96)/9))
 	ebiten.SetWindowSize(size*16, size*9)
 	ebiten.SetWindowTitle(title)
+	// Both tools can stay open. Suspend playback and the audio device
+	// for the inactive studio so its loop cannot play over the other one.
+	ebiten.SetRunnableOnUnfocused(false)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	options := &ebiten.RunGameOptions{}
 	if runtime.GOOS == "darwin" {
@@ -75,12 +78,14 @@ func Run(mode, path string, sound bool) error {
 }
 
 type App struct {
-	stage  *Stage
-	panel  *ebiten.Image
-	fields []field
-	ui     []control
-	menu   *picker
-	sound  monitor
+	stage         *Stage
+	panel         *ebiten.Image
+	panelTick     int
+	panelRevision uint64
+	fields        []field
+	ui            []control
+	menu          *picker
+	sound         monitor
 
 	tick, sub, divisor            int
 	playing, loop, focus, audible bool

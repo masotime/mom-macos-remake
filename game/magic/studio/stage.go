@@ -50,6 +50,7 @@ type Take struct {
 
 type Stage struct {
 	take         Take
+	revision     uint64
 	cache        *lbx.LbxCache
 	spells       spellbook.Spells
 	descriptions []string
@@ -196,6 +197,7 @@ func (s *Stage) SetTake(t Take) error {
 		}
 	}
 	s.take = t
+	s.revision++
 	if t.FullMusic && t.Scene != Combat {
 		// Soundtrack reports any audio error in the player. A missing
 		// score should still leave a working visual preview.
