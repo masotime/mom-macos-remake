@@ -104,3 +104,26 @@ func TestExistingTownForecast(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+func TestRiverOutletsInSurveyAndTown(t *testing.T) {
+	g, _ := navigationWorld()
+	m := g.Model.CurrentMap()
+	c := &city.City{X: 6, Y: 5, Plane: m.Plane, CatchmentProvider: m}
+	m.Data.Tiles[1].Tile = terrain.TileLake
+	m.Map.Terrain[6][4] = 1
+	m.Map.Terrain[8][5] = 2
+	for id, want := range map[int]int{0xc9: 12, 0xe8: 12, 0x1c4: 10, 0x1d9: 10} {
+		m.Data.Tiles[2].Tile = terrain.GetTile(id)
+		if s, n := m.Survey(6, 5, nil), c.BaseFoodLevel(); s.Population != want || n != want {
+			t.Errorf("outlet %#x, survey %d, town %d, want %d", id, s.Population, n, want)
+		}
+	}
+
+	m.Data.Tiles[2].Tile = terrain.GetTile(0xc9)
+	neighbor := &city.City{X: 10, Y: 5, Plane: m.Plane}
+	g.Model.Players[0].Cities = map[data.PlanePoint]*city.City{neighbor.GetPlanePoint(): neighbor}
+	// Share two forests and the two-food outlet. Keep fractions until the end.
+	if m.Survey(6, 5, nil).Population != 10 || c.BaseFoodLevel() != 10 {
+		t.Fatal("shared outlet counted at full value")
+	}
+}

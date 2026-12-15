@@ -624,11 +624,12 @@ func (tile *FullTile) FoodBonus() fraction.Fraction {
         return fraction.Zero()
     }
 
-    if tile.Tile.IsLakeWithFlow() {
+    // 1.31 groups flowing lakes and the first series of coastal outlets
+    // with rivers. Other outlets and still lakes give ordinary shore food.
+    index := tile.Tile.Index(data.PlaneArcanus)
+    if tile.Tile.IsLakeWithFlow() || (index >= terrain.IndexShore2FStart && index <= terrain.IndexShore2FEnd) {
         return fraction.FromInt(2)
     }
-    // FIXME: Shore with two river deltas = 2
-    // FIXME: Shore with single river delta surrounded by ocean = 2
 
     switch tile.Tile.TerrainType() {
         case terrain.Ocean: return fraction.Zero()
@@ -643,9 +644,8 @@ func (tile *FullTile) FoodBonus() fraction.Fraction {
         case terrain.ChaosNode: return fraction.Zero()
         case terrain.Hill: return fraction.Make(1, 2)
         case terrain.Volcano: return fraction.Zero()
-        case terrain.Lake: return fraction.Zero()
         case terrain.River: return fraction.FromInt(2)
-        case terrain.Shore: return fraction.Make(1, 2)
+        case terrain.Lake, terrain.Shore: return fraction.Make(1, 2)
     }
 
     return fraction.Zero()

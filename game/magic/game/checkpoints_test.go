@@ -58,7 +58,7 @@ func TestCampaignCheckpoints(t *testing.T) {
 			if loaded == nil || !loaded.HasSavedMapView() {
 				t.Fatal("HD campaign or saved map view was not restored")
 			}
-			cities, count := checkLoadedArmies(t, loaded)
+			cities, count := checkLoadedSettlementsAndArmies(t, loaded)
 			towns += cities
 			troops += count
 			var out bytes.Buffer
@@ -93,10 +93,19 @@ func TestCampaignCheckpoints(t *testing.T) {
 	t.Logf("checked %d saves, %d cities, %d troops", saves, towns, troops)
 }
 
-func checkLoadedArmies(t *testing.T, loaded *Game) (towns, troops int) {
+func checkLoadedSettlementsAndArmies(t *testing.T, loaded *Game) (towns, troops int) {
 	t.Helper()
 	for _, p := range loaded.Model.Players {
-		towns += len(p.GetCities())
+		for _, c := range p.GetCities() {
+			towns++
+			// The site forecast assumes no local enchantments or buildings.
+			site := loaded.Model.GetMap(c.Plane).Survey(c.X, c.Y, nil)
+			bare := *c
+			bare.Enchantments = nil
+			if want := min(25, bare.BaseFoodLevel()+bare.ComputeWildGame()); site.Population != want {
+				t.Errorf("%s site capacity %d, catchment %d", c.Name, site.Population, want)
+			}
+		}
 		seen := make(map[units.StackUnit]bool)
 		for _, army := range p.Stacks {
 			if army.Size() < 1 || army.Size() > 9 {
