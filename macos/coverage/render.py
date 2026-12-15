@@ -229,6 +229,9 @@ func HelpPicture(h help.HelpEntry)*ebiten.Image{
     if replay:
         from journey import install
         install(game,build,inject,replace)
+        if opt.journey:
+            from journey import observe_route
+            observe_route(game, inject)
     if opt.startup:
         from startup import inputs
         inputs(game,build,inject,replace)

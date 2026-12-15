@@ -25,7 +25,7 @@ NAMES = {
     "traits":"Immunities", "close-card":"Close inspection", "combat-cast":"Combat spellbook",
     "true-light":"Cast True Light", "illuminated":"After casting", "active-info":"Active enchantment",
     "auto":"Automatic combat", "clash":"First exchange", "fight":"Battle report", "loss-return":"Return to the map",
-    "handover":"Next turn", "ritual":"Victory ritual", "menu":"Main menu",
+    "handover":"Next turn", "ritual":"Victory ritual", "hall":"Hall of Fame", "menu":"Main menu",
 }
 
 
@@ -43,6 +43,8 @@ def page(log, totals):
             if key=="victory" and shot.startswith(("throne-","vortex-")):
                 if "main.runMainMenu" in phase:
                     heading="Return to the menu"
+                elif "game.endCampaign" in phase:
+                    heading="Campaign score"
                 elif "mastery.EndScreen" in phase:
                     heading="Victory"
                 else:

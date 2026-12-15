@@ -105,6 +105,40 @@ func observeUpdate(path string) {
     replace[str(game/"journey.go")] = str(path)
 
 
+def observe_route(game, inject):
+    """Observe the rendered tile and result page only in the private replay."""
+    inject(game/"inputmanager/input.go", [], """
+var VisibleRider [2]int
+var EndingPage string
+""")
+    draw = "            if !combat.drawGuardFormation(screen, unit, unitOptions, dying, use) {"
+    inject(game/"combat/combat-screen.go", [(draw, """
+            if !unit.Moving && unit.Unit.GetName() == "Death Knights" {
+                x, y := int(scale.Scale(tx)), int(scale.Scale(ty))
+                if !scale.Wide {
+                    x += scale.PanelX
+                    y += scale.PanelY
+                }
+                inputmanager.VisibleRider = [2]int{x,y}
+            }
+""" + draw)])
+    inject(game/"score/view.go", [('func (p *Pages) Draw(dst *ebiten.Image) {', """
+func (p *Pages) Draw(dst *ebiten.Image) {
+    inputmanager.EndingPage = "hall"
+    if p.Report != nil { inputmanager.EndingPage = "score" }
+""")])
+    inject(game/"journey.go", [
+        ('game.render(test.frame)', '''inputmanager.VisibleRider = [2]int{}
+    inputmanager.EndingPage = ""
+    game.render(test.frame)'''),
+        ('info["rendered"] = rendered', '''info["rendered"] = rendered
+    info["routeVersion"] = 2
+    if inputmanager.VisibleRider != [2]int{} { info["rider"] = inputmanager.VisibleRider }
+    if inputmanager.EndingPage != "" { info["endPage"] = inputmanager.EndingPage }'''),
+        ('c.Workers, c.Farmers}', 'c.Workers, c.Farmers, c.WorkRemaining()}'),
+    ])
+
+
 def digest(path):
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
@@ -176,6 +210,17 @@ def return_from_battle(send, command):
     return send(wait(1, command["Shot"]))
 
 
+def advance_result(state):
+    """Only click a visible results button after the Mastery film."""
+    trace = state.get("trace") or []
+    if "game.endCampaign" not in trace or "game.doSpellOfMasteryVictory" not in trace:
+        return None
+    if state.get("endPage") == "score":
+        return dict(X=1925, Y=1305, Button="left", Ticks=22, Shot="hall", Save="")
+    if state.get("endPage") == "hall":
+        return dict(X=1985, Y=1305, Button="left", Ticks=22, Shot="menu", Save="")
+
+
 def run(case, out):
     file, row = origin(case)
     d = out/case
@@ -229,8 +274,12 @@ def run(case, out):
                 r = send(wait(2,"ritual"))
                 phase, frame = "vortex", 0
                 for k in range(36):
-                    if r.get("menu"):
-                        send(wait(22,"menu"))
+                    if r.get("endPage") == "score":
+                        for expected in ("hall", "menu"):
+                            command = advance_result(r)
+                            if not command or command["Shot"] != expected:
+                                raise ValueError(f"Expected a button for {expected}")
+                            r = send(command)
                         break
                     if any("EndScreen" in name for name in r["trace"] or []) and phase!="throne":
                         phase, frame = "throne", 0
@@ -242,6 +291,12 @@ def run(case, out):
                 if case == "temple":
                     send(wait(24, "ready"))
                 for step, command in commands(case):
+                    if step == 58:
+                        # The defender can move before the first human order.
+                        # Right-click the tile actually drawn on the last frame.
+                        if not r.get("rider"):
+                            raise ValueError("No Death Knights in view after Info")
+                        command["X"], command["Y"] = r["rider"]
                     r = return_from_battle(send, command) if step == 70 else send(command)
                     if step == 55:
                         for _ in range(30):
@@ -309,9 +364,14 @@ def milestones(case, frames):
             check(seen(name,"skin/recruits.png") and seen(name,"cityview/hdart/district.png"), name)
         check(frames["chosen"]["cities"][0][4]=="Granary" and frames["chosen"]["cities"][0][5]>1, "Project")
         check(frames["buy"]["gold"][0] == 280 and seen("buy","skin/leather.png") > seen("chosen","skin/leather.png"), "Confirmation")
-        # ProducingTurnsLeft reaches zero when the bar is fully funded.
-        # The city view shows the next turn when construction resolves.
-        check(frames["decision"]["gold"][0]==120 and frames["decision"]["cities"][0][4:6]==["Granary",0], "Purchase")
+        # Version 2 reports the delivery turn and remaining production
+        # separately. The published gallery predates that distinction.
+        project = frames["decision"]["cities"][0]
+        if frames["decision"].get("routeVersion") == 2:
+            check(project[5] == 1 and project[8] == 0, "Granary due next turn")
+        else:
+            check(project[5] == 0, "Granary funded")
+        check(frames["decision"]["gold"][0]==120 and project[4]=="Granary", "Purchase")
         check(frames["after-buy"]["wide"] and frames["after-buy"]["depth"] == 1, "City did not close")
     elif case=="temple":
         check(phase("ruins","confirmLairEncounter") and phase("temple","doCombat"), "Fallen Temple")
@@ -331,6 +391,9 @@ def milestones(case, frames):
         check(phase("ritual","doSpellOfMasteryVictory") and phase("ritual","LabVortexScreen"), "Campaign victory")
         check(len(frames["ritual"]["cities"])==4 and frames["ritual"]["turn"]==1355, "Wrong campaign")
         check(any(phase(k,"mastery.EndScreen") for k in frames), "Victory screen")
+        if frames["ready"].get("routeVersion") == 2:
+            check(frames["hall"].get("endPage") == "hall" and phase("hall", "game.endCampaign"), "Hall of Fame")
+            check(any(f.get("endPage") == "score" for f in frames.values()), "Campaign score")
         check(frames["menu"].get("menu") and phase("menu","main.runMainMenu") and seen("menu","skin/spire.png"), "Postgame menu")
 
 
@@ -350,6 +413,7 @@ def verify(out, write=False):
         replies = sorted((d/"out").glob("*.json"))
         check(len(inputs)==len(replies)>0 and not list(d.rglob("*.magic-save")), f"Driver files {case}")
         ticks, count, updates, frames, art = 0, 0, 0, {}, set()
+        previous = {}
         for i,(a,b) in enumerate(zip(inputs,replies)):
             cmd = json.loads(a.read_bytes())
             r = json.loads(b.read_bytes())
@@ -359,9 +423,19 @@ def verify(out, write=False):
             ticks += cmd["Ticks"]
             check(r["ticks"]==ticks==r["rendered"] and not r["legacy"] and not r["ended"] and not cmd["Save"], label)
             check(i or r["turn"]+1 == int(row["turn"]), label)
+            if write or previous.get("routeVersion") == 2:
+                check(r.get("routeVersion") == 2, "Missing route observations")
             if case=="victory":
-                check((i==1 and cmd["Button"]=="left" and cmd["X"]==2302 and cmd["Y"]==1312) or
-                      (i!=1 and not cmd["Button"]), "Only End Turn may be clicked")
+                expected = advance_result(previous)
+                if i == 1:
+                    check(cmd == dict(X=2302,Y=1312,Button="left",Ticks=64,Shot="handover",Save=""), "End Turn")
+                elif expected:
+                    check(cmd == expected, "Wrong result button")
+                else:
+                    check(not cmd["Button"], "Unexpected input during the ritual")
+            if case == "temple" and shot == "rider-card" and r.get("routeVersion") == 2:
+                check(cmd["Button"] == "right" and [cmd["X"], cmd["Y"]] == previous.get("rider"), "Inspect visible tile")
+            previous = r
             hits=sum(r["textures"].values())
             prepared=sum(r["updates"].values())
             count+=hits
