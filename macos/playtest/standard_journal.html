@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'">
+<title>Freya’s campaign · Master of Magic HD</title>
+<style>
+:root{color-scheme:dark;--ink:#f6f0dd;--muted:#a5c3be;--gold:#f6ca7b;--line:#2b4648;--deep:#081617;--panel:#0e2022;--sel:#153736}
+*{box-sizing:border-box}
+body{margin:0;background:var(--deep);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1680px;padding:0 3vw 4vh;margin:auto}
+header,nav,.bar,.actions,.stats{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px}
+header{justify-content:space-between;padding:22px 0 18px;border-bottom:1px solid #706047}
+header span{display:block;margin-top:2px}
+h1,h2{font:normal 2.25rem/1.1 Georgia,serif;color:var(--gold);margin:0}
+h2{font-size:1.52rem;line-height:1.22;margin:14px 0 6px}
+strong,.meta{font-weight:600;color:var(--gold)}
+a{color:var(--gold);text-decoration-color:#87754f;text-underline-offset:4px}
+button,input,select{color:inherit;background:var(--panel);border:1px solid #416060;font:inherit;border-radius:5px;padding:6px 12px;max-width:100%}
+button,select{cursor:pointer}
+button:disabled{color:#66928d;cursor:auto}
+button:hover:enabled,a:hover,select:hover{color:#fff5d4;border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+nav{font-size:.93rem;padding:14px 0;gap:8px}
+nav a{padding:4px 8px}
+nav a:first-child{padding-left:0}
+nav .right{margin-left:auto}
+.grid{display:grid;grid-template-columns:minmax(300px,25%) minmax(0,1fr);gap:26px;align-items:start}
+aside{position:sticky;top:12px;display:flex;flex-direction:column;min-height:0;max-height:calc(100dvh - 190px)}
+aside input{width:100%;padding:9px 12px}
+.modes{display:flex;gap:4px;margin-bottom:9px}
+.modes button{flex:1;padding:8px 4px;font-size:.9rem}
+[aria-pressed=true]{background:var(--sel);color:var(--gold);border-color:#bc9c62}
+#count,.meta{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;padding:8px 0}
+#count,.stats,.muted,.caption{color:var(--muted)}
+#list{overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--line);scrollbar-color:#39615d transparent}
+#list button{text-align:left;width:100%;display:block;background:transparent;border:0;border-left:3px solid transparent;border-bottom:1px solid var(--line);border-radius:0;padding:12px 12px 12px 14px}
+#list button:hover{background:var(--panel)}
+#list button[aria-current]{background:var(--sel);border-left-color:var(--gold)}
+#list button:focus-visible{outline-offset:-3px}
+#list span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#list small{color:var(--muted);display:block;font-variant-numeric:tabular-nums;line-height:1.6}
+#list button[aria-current] small{color:var(--gold)}
+article{min-width:0;overflow-wrap:anywhere}
+#notice{margin-bottom:10px;background:#302818;border-left:3px solid var(--gold);padding:9px 16px}
+#frame{display:block;background:#030b0d;border:1px solid #857147}
+img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;max-height:57vh}
+.bar{gap:7px;padding:12px 0;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line)}
+.bar button{padding:3px 10px;font-size:1.15rem}
+.bar input{flex:1;min-width:74px;accent-color:var(--gold);cursor:pointer;padding:0}
+.bar select{max-width:50%;font-size:.9rem}
+.caption{font-variant-numeric:tabular-nums;padding-right:6px;white-space:nowrap}
+.stats{font-size:.87rem;line-height:1.2;margin-top:11px;gap:8px 18px;font-variant-numeric:tabular-nums}
+.stats span:first-child{color:var(--gold)}
+#note{max-width:100ch;margin:7px 0 12px}
+.actions{font-size:.9rem;gap:8px}
+.actions button{padding:4px 9px}
+.actions a{margin-right:10px}
+#refs{margin:14px 0 8px}
+[hidden]{display:none!important}
+@media(max-width:900px){
+ main{padding:0 14px 20px}header{padding:16px 0}h1{font-size:1.95rem}
+ nav{gap:6px}nav .right{margin:0}
+ .grid{display:flex;flex-direction:column;gap:12px}
+ aside,article{width:100%;position:static}
+ aside{max-height:none;display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+ .modes,#list{grid-column:1 / -1;margin:0}
+ #list{display:flex;overflow:auto;scroll-snap-type:x proximity}
+ #list button{flex:0 0 min(68vw,260px);scroll-snap-align:start;padding:6px 9px}
+ #count{letter-spacing:0;font-size:.7rem}
+ #list span{font-size:.89rem}
+ .bar select{flex:1 0 100%;max-width:100%;width:100%}
+ .bar input{min-width:50px}
+}
+@media(max-height:600px) and (min-width:901px){aside{max-height:82vh}}
+</style>
+<main>
+<header>
+ <div><h1>Freya’s campaign</h1><span>High Elves · Average · Three opponents · 1400–1450</span></div>
+ <div><strong>Victory by conquest</strong><span>609 turns · 1,082 points · 13% rating</span></div>
+</header>
+<nav aria-label="Highlights">
+ <a href="#solstice131/freya">Opening</a><a href="#solstice131/initial">January 1400</a>
+ <a href="#solstice131/s08995">Exile</a><a href="#solstice131/s09101">Return</a>
+ <a href="#solstice131/s09716">Last stalemate</a><a href="#solstice131/s09744">Scorecard</a>
+ <a class="right" href="../../docs/rules/campaign.md">Journal</a>
+ <a href="../../docs/rules/README.md">Rules audit</a><a href="captures.tsv">Capture list</a>
+</nav>
+<div class="grid">
+<aside aria-label="Find evidence">
+ <div class="modes" role="group" aria-label="View">
+  <button id="campaign">Campaign</button><button id="draws">Stalemates</button><button id="replays">Replays</button>
+ </div>
+ <input type="search" id="query" placeholder="Turn, capture, save or phrase" aria-label="Search by turn (T28), command (#246), capture, save or phrase">
+ <div id="count" role="status"></div>
+ <div id="list"></div>
+</aside>
+<article aria-label="Campaign evidence">
+ <div id="notice" hidden></div>
+ <a id="frame" target="_blank" rel="noopener" title="Open the original 2560 × 1440 capture in a new tab"><img id="photo" alt=""></a>
+ <div class="bar">
+  <button id="prev" aria-label="Previous capture" title="Previous capture (left arrow)">←</button>
+  <button id="next" aria-label="Next capture" title="Next capture (right arrow)">→</button>
+  <span class="caption" id="number"></span>
+  <input type="range" id="seek" aria-label="Capture within this entry" min="0" value="0">
+  <select id="pick" aria-label="Go to a capture"></select>
+ </div>
+ <div class="stats" id="stats" aria-live="polite"></div>
+ <h2 id="title"></h2>
+ <p id="note"></p>
+ <div id="links" class="actions"></div>
+ <div id="refs" class="actions"></div>
+</article>
+</div>
+</main>
+<script id="data" type="application/json">__JOURNAL__</script>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const db = JSON.parse(byId("data").textContent);
+const live = db.frames[db.run];
+const key = f => f.run + "/" + f.name;
+const lower = s => s.toLowerCase();
+const saves = new Map(live.filter(f => f.save).map(f => [f.save,f]));
+const original = live.filter(f => f.draw);
+const chapters = db.chapters.map(c => ({
+  ...c, deck:live.filter(f => c.start <= f.step && f.step <= c.end),
+  label:c.turns === "Opening" ? "Opening" : "Turn " + c.turns
+}));
+const checks = db.fixes.map(fix => ({
+  ...fix, deck:fix.runs.flatMap(name => db.frames[name]),
+  label:"Replay · " + fix.runs.map(name => "T" + saves.get(db.frames[name][0].from).turn).join(" / ")
+}));
+const modes = {
+  campaign:chapters,
+  draws:original.map(f => ({
+    ...chapters.find(c => c.deck.includes(f)), label:"Turn " + f.turn + " · Stalemate",
+    title:f.draw.town, featured:[f.name]
+  })),
+  replays:checks
+};
+let mode = "campaign", current, frame, shown = [];
+const query = byId("query"), list = byId("list"), pick = byId("pick"), seek = byId("seek");
+const corrected = "#verifyBattle131/timeout";
+
+function link(parent, label, href) {
+  const a = document.createElement("a");
+  a.href = href; a.textContent = label;
+  parent.append(a);
+}
+function button(parent, label, action) {
+  const b = document.createElement("button");
+  b.textContent = label; b.onclick = action;
+  parent.append(b);
+  return b;
+}
+function first(c) {
+  if (mode === "replays" && c.featured.includes("timeout")) return c.deck.find(f => f.name === "timeout");
+  if (mode === "replays" && c.runs.includes("verifyUnrest131")) return c.deck.find(f => f.name === "after");
+  if (mode === "campaign" && c.turns === "Opening") return c.deck.find(f => f.name === "freya");
+  if (mode === "campaign" && c.turns === "609") return c.deck.find(f => f.name === db.score);
+  return c.deck.find(f => c.featured.includes(f.name)) || c.deck[0];
+}
+function match(c, q) {
+  if (!q) return first(c);
+  const turn = q.match(/^(?:t(?:urn)?\s*)?(\d+)$/);
+  const step = q.match(/^(?:#|command\s*)(\d+)$/);
+  if (turn) return c.deck.find(f => f.turn === Number(turn[1]));
+  if (step) return c.deck.find(f => f.step === Number(step[1]));
+  const found = c.deck.find(f => [f.name,f.save,f.from,key(f)].some(v => v && lower(v) === q));
+  if (found) return found;
+  if (lower(c.title + " " + c.note).includes(q)) return first(c);
+  return c.deck.find(f => lower([key(f), f.from, f.save, ...f.trace].join(" ")).includes(q));
+}
+function mark(reveal) {
+  for (const item of shown) {
+    if (item.c === current) {
+      item.button.setAttribute("aria-current", "true");
+      if (reveal) {
+        const rect = item.button.getBoundingClientRect(), box = list.getBoundingClientRect();
+        if (rect.top < box.top || rect.bottom > box.bottom)
+          list.scrollTop += rect.top - box.top - (box.height - rect.height)/2;
+        if (rect.left < box.left || rect.right > box.right)
+          list.scrollLeft += rect.left - box.left;
+      }
+    } else item.button.removeAttribute("aria-current");
+  }
+}
+function populate() {
+  for (const name in modes) byId(name).setAttribute("aria-pressed", String(mode === name));
+  const q = lower(query.value.trim()).replace(/\.(png|magic-save)$/,"");
+  list.replaceChildren();
+  shown = [];
+  for (const c of modes[mode]) {
+    const dest = match(c,q);
+    if (!dest) continue;
+    const b = button(list,"",() => select(c,dest));
+    const sub = document.createElement("small"), title = document.createElement("span");
+    sub.textContent = c.label + (q ? " · " + dest.name : " · " + c.deck.length + " captures");
+    title.textContent = c.title;
+    b.append(sub,title);
+    shown.push({c,button:b,dest});
+  }
+  if (!shown.length) list.textContent = "No match in this view. Try T28 or #246 in Campaign.";
+  byId("count").textContent = shown.length + " of " + modes[mode].length;
+  mark(false);
+}
+function select(c, f) {
+  if (current !== c) {
+    current = c;
+    pick.replaceChildren();
+    c.deck.forEach((item,i) => {
+      const name = (item.run === db.run ? "" : item.run + "/") + item.name;
+      const tag = item.draw ? " · Stalemate" : item.save ? " · Saved" : "";
+      pick.add(new Option(name + " · #" + item.step + tag, i));
+    });
+    seek.max = c.deck.length-1;
+    byId("title").textContent = c.title;
+    byId("note").textContent = c.note;
+    const refs = byId("refs");
+    refs.replaceChildren();
+    for (const item of c.deck) {
+      if (!c.featured.includes(item.name)) continue;
+      const label = c.runs?.length > 1 ? key(item) : item.name;
+      const b = button(refs,label,() => show(item));
+      b.dataset.key = key(item);
+    }
+  }
+  mark(true);
+  show(f);
+}
+function show(f) {
+  frame = f;
+  const i = current.deck.indexOf(f), total = current.deck.length;
+  const src = "frames/" + key(f) + ".png";
+  byId("photo").src = byId("frame").href = src;
+  byId("photo").alt = current.title + " · " + f.name;
+  byId("number").textContent = (i+1) + " / " + total;
+  seek.value = pick.value = i;
+  byId("prev").disabled = i === 0;
+  byId("next").disabled = i === total-1;
+  for (const b of byId("refs").children) b.setAttribute("aria-pressed",String(b.dataset.key === key(f)));
+  const notice = byId("notice"), links = byId("links");
+  notice.replaceChildren(); links.replaceChildren();
+  notice.hidden = !f.draw && !f.from;
+  if (f.draw) {
+    notice.textContent = "Stalemate at " + f.draw.town + " · Defenders held after 50 rounds. The original defeat caption was incorrect. ";
+    link(notice,"See the corrected turn 28 replay",corrected);
+  } else if (f.from) {
+    notice.textContent = "Separate replay · " + f.run + " · ";
+    link(notice,"Original checkpoint " + f.from, "#" + key(saves.get(f.from)));
+    for (const [label,path] of current.links) link(links,label,"../../" + path);
+    if (key(f) === corrected.slice(1)) link(links,"Original turn 28 report","#"+key(original[0]));
+  }
+  const stats = [f.turn ? "Turn " + f.turn : "Menu", "Command " + f.step];
+  if (f.draw) stats.push("Log line " + f.draw.line);
+  if (f.save) stats.push("Saved as " + f.save);
+  if (f.gold != null) stats.push(f.gold + " gold",f.mana + " mana",f.towns + (f.towns === 1 ? " town" : " towns"));
+  if (f.trace.length) stats.push(f.trace[0]);
+  byId("stats").replaceChildren(...stats.map(text => {
+    const s = document.createElement("span"); s.textContent = text; return s;
+  }));
+  if (location.hash !== "#" + key(f)) history.replaceState(null,"","#" + key(f));
+}
+function view(name, entry, dest) {
+  mode = name; query.value = "";
+  populate();
+  select(entry, dest || first(entry));
+}
+function navigate() {
+  const target = location.hash.slice(1);
+  const name = target.split("/")[0];
+  const f = Object.hasOwn(db.frames, name) && db.frames[name].find(item => key(item) === target);
+  if (!f) {
+    view("campaign", chapters[0]);
+    if (target) byId("count").textContent = "Unknown link";
+    return;
+  }
+  const group = name === db.run ? "campaign" : "replays";
+  const options = modes[group].filter(c => c.deck.includes(f));
+  view(group,options.find(c => c.featured.includes(f.name)) || options[0],f);
+}
+for (const name in modes) {
+  byId(name).onclick = () => {
+    const c = modes[name].find(c => c.deck.includes(frame)) || modes[name][0];
+    view(name,c, name === "campaign" && c.deck.includes(frame) ? frame : null);
+  };
+}
+query.oninput = populate;
+query.onkeydown = e => {
+  if (e.key === "Enter" && shown.length) shown[0].button.click();
+  if (e.key === "Escape") {e.preventDefault();query.value = ""; populate(); mark(true);}
+};
+pick.onchange = () => show(current.deck[pick.selectedIndex]);
+seek.oninput = () => show(current.deck[Number(seek.value)]);
+byId("prev").onclick = () => show(current.deck[pick.selectedIndex-1]);
+byId("next").onclick = () => show(current.deck[pick.selectedIndex+1]);
+addEventListener("keydown", e => {
+  if (e.target.matches("input,select") || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (e.key === "ArrowLeft") byId("prev").click();
+  if (e.key === "ArrowRight") byId("next").click();
+});
+addEventListener("hashchange",navigate);
+navigate();
+</script>
+</html>

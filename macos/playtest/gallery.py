@@ -34,6 +34,12 @@ def framesize(path):
         return struct.unpack(">II", fp.read(8))
 
 
+if sys.platform == "darwin":
+    clonefile = ctypes.CDLL(None).clonefile
+    clonefile.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32]
+    clonefile.restype = ctypes.c_int
+
+
 def archive(path, copy):
     copy.parent.mkdir(parents=True, exist_ok=True)
     if copy.exists():
@@ -165,8 +171,4 @@ def build():
 
 
 if __name__=="__main__":
-    if sys.platform=="darwin":
-        clonefile=ctypes.CDLL(None).clonefile
-        clonefile.argtypes=[ctypes.c_char_p,ctypes.c_char_p,ctypes.c_uint32]
-        clonefile.restype=ctypes.c_int
     build()

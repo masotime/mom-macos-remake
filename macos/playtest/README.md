@@ -1,5 +1,7 @@
 # HD campaign playtest
 
+> For the unassisted Classic 1.31 run, see [Freya’s campaign](../../docs/rules/campaign.md) and the [local evidence viewer](#browse-the-unassisted-campaign).
+>
 > This is the historical campaign record. The subsequent [source and artwork audit](../coverage/README.md) addresses its graphics gaps. Use the [current gallery](../../dist/Coverage/index.html) and [screen guide](../coverage/guide.md) for the rebuilt HD edition. The frame IDs and file hashes below belong to the campaign build.
 
 **Merlin won by Spell of Mastery on turn 1,356.** The [change log](changes.md) groups the fixes and notes the remaining gaps. [Changed files](changed-files.tsv) lists the source changes and artwork. The recorded evidence consists of 743 entries, 3,580 native captures and a command history for the whole campaign.
@@ -35,6 +37,21 @@ Use `--in-progress` on a paused recorder to check a partial journal. Keep the or
 For a different run, omit `--expect-stalemates` or supply its own count. On a completed run the verifier lists the line numbers of the tactical round limits when `play.log` is available. It recognizes both the old timeout message and the corrected stalemate message. An expected count requires the log. Winner messages alone cannot identify the human side or distinguish strategic battles.
 
 Each requested save has to match the recorder's [map and event checks](driver.go.txt). The opening checkpoint is mandatory. After that, if a frame-only request falls during an event, the verifier requires the screenshot, the matching event trace and the absence of a save. It reports each refusal separately. For every successful save it opens the compressed file and compares the recorded human turn, gold, mana and city count. To check the verifier with synthetic records, run `python3 -m unittest discover -s macos/playtest -p test_verify_standard.py`.
+
+### Browse the unassisted campaign
+
+On the recording machine, keep the original campaign executable, `.build/campaign/solstice131`, and the separate verification runs named in the journal. The [indexer](standard_journal.py) runs the verification above. It joins the journal and the recording by command number, checks every named capture and save in the command ranges, matches all seven stalemates to log lines, and links verification runs to their source checkpoints.
+
+```sh
+python3 -m unittest discover -s macos/playtest -p 'test_*.py'
+python3 macos/playtest/standard_journal.py
+python3 macos/playtest/check_standard_journal.py
+open "dist/Freya 131/index.html"
+```
+
+If the original executable has moved, pass `--binary PATH` to the indexer. The browser check uses an isolated Chrome profile. The HTML, original PNGs and SHA-256 manifest stay in ignored `dist`. The index includes the recorded checkpoint names without copying saves or archives. Keep the viewer and all recordings out of Git.
+
+For a stable link, use `#run/capture` on the index. Try `#solstice131/s09716` for the stalemate on turn 608 or `#solstice131/s09744` for the conquest score on 609. The arrow keys step through the captures in an entry. The **Replays** view switches to the follow-up checks. Each one can have different rolls and orders from the live campaign.
 
 ### Recheck saved turns after changing the engine
 
