@@ -19,7 +19,6 @@ game/game.go	Game\.MakeHudUI	replaced layer	HD retains map command input. The Cl
 game/game.go	Overworld\.DrawFog	classic caller	HD overworld and list maps use hdFog. This is the loop over Classic fog tiles.
 game/hd_sample.go	Game\.trainingBattle	alternate caller	Optional shortcut to the same CombatScreen.Draw used by staged battles. No separate battle assets.
 game/hd_watch.go	Game\.hdWatchUI	alternate caller	The default StandardDraw wrapper is replaced by the HD spectator layout. The watch fixture covers list, speed and map controls.
-game/learn-spell.go	Game\.doLearnSpell	alternate caller	The market probe invokes wizlabAnimation directly with a late research result.
 game/road.go	Game\.ShowRoadBuilder	replaced layer	Road jobs retain their own logic. Their panel and the overland HUD are drawn by the HD world task drawer.
 game/surveyor.go	Game\.doSurveyor	replaced layer	Survey data and controls flow through the HD world drawer. The legacy parent UI and HUD are below its overlay cutoff.
 game/undead.go	MakeUndeadUI	classic caller	Game.doCombat calls raisedCompany in HD. Checked one raised company and multiple rows.

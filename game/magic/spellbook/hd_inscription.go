@@ -12,7 +12,13 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
+// The first high bell after the book opens swells into the second.
+// Light the spiral just before it and finish the line on the next note.
 const (
+	SpiralStart      = 25
+	decodeStart      = 30
+	decodeEnd        = 55
+	SpiralEnd        = 67
 	inscriptionTicks = 96
 	rewardTicks      = 120 // Leave a little longer to read before returning to the map.
 	leafTicks        = 22
@@ -163,9 +169,9 @@ func (b *Inscription) Duration() int {
 
 func (b *Inscription) Phase(tick int) string {
 	switch {
-	case tick < 32:
+	case tick < SpiralStart:
 		return "Runes"
-	case tick < 70:
+	case tick < SpiralEnd:
 		return "Revelation"
 	case b.Turns() == 0 || tick < inscriptionTicks:
 		return "Inscription"
@@ -210,7 +216,7 @@ func (b *Inscription) Draw(dst *ebiten.Image, tick int) {
 	book := b.spread(0)
 	dst.DrawImage(book, nil)
 	inkHelix(dst, book, b.row, b.spell, tick)
-	dark := max(0, 1-float32(tick+1)/8)
+	dark := max(0, .6-float32(tick)*.12)
 	if b.Turns() == 0 {
 		dark = max(dark, min(1, 1-float32(rewardTicks-tick)/9))
 	}
@@ -219,15 +225,24 @@ func (b *Inscription) Draw(dst *ebiten.Image, tick int) {
 	}
 }
 
-func showInscription(yield coroutine.YieldFunc, draw *func(*ebiten.Image), pages []Page, known Spells, learned Spell, choose bool, rate float64, skill int, descs []string, caster SpellCaster) bool {
+// InscriptionClock advances the book from the playback position of the
+// same cue used for the laboratory. Silent and frame-stepped runs use nil.
+type InscriptionClock func(tick int) int
+
+func showInscription(yield coroutine.YieldFunc, draw *func(*ebiten.Image), pages []Page, known Spells, learned Spell, choose bool, rate float64, skill int, descs []string, caster SpellCaster, next InscriptionClock) bool {
 	seq := NewInscription(pages, known, learned, choose, rate, skill, descs, caster)
 	defer seq.Close()
 	if seq.Duration() == 0 {
 		return choose
 	}
 	tick := 0
+	if next != nil {
+		// If the last laboratory frame overran the beat, carry its
+		// position through to the first displayed book frame.
+		tick = next(0)
+	}
 	*draw = func(dst *ebiten.Image) { seq.Draw(dst, tick) }
-	for ; tick < seq.Duration(); tick++ {
+	for tick < seq.Duration() {
 		if yield() != nil {
 			return false
 		}
@@ -235,7 +250,14 @@ func showInscription(yield coroutine.YieldFunc, draw *func(*ebiten.Image), pages
 			if tick >= inscriptionTicks || seq.Turns() == 0 {
 				break
 			}
-			tick = inscriptionTicks - 1
+			// A second, distinct press can fast-forward to the page
+			// turn. From here the paper runs ahead of the score.
+			next = nil
+			tick = inscriptionTicks
+		} else if next != nil {
+			tick = next(tick)
+		} else {
+			tick++
 		}
 	}
 	return seq.Turns() > 0
@@ -244,12 +266,12 @@ func showInscription(yield coroutine.YieldFunc, draw *func(*ebiten.Image), pages
 // The paired blue-white comets start at the middle of the line. The rune
 // layer disappears between their tips, leaving the printed entry behind.
 func decodeFraction(tick int) float64 {
-	u := min(1, max(0, float64(tick-39)/29))
+	u := min(1, max(0, float64(tick-decodeStart)/(decodeEnd-decodeStart)))
 	return u * u * (3 - 2*u)
 }
 
 func inkHelix(dst, book *ebiten.Image, row image.Rectangle, sp Spell, tick int) {
-	if tick >= 77 {
+	if tick >= SpiralEnd {
 		return
 	}
 	u := decodeFraction(tick)
@@ -257,7 +279,7 @@ func inkHelix(dst, book *ebiten.Image, row image.Rectangle, sp Spell, tick int) 
 	if u < 1 {
 		mask := dst.SubImage(clip).(*ebiten.Image)
 		parchment(mask, image.Rect(0, 0, 320, 200), 1)
-		pulse := .5 - .5*math.Cos(math.Pi*min(1, float64(tick)/34))
+		pulse := .5 - .5*math.Cos(math.Pi*min(1, float64(tick)/decodeStart))
 		color := color.NRGBA{uint8(95 + 12*pulse), uint8(62 + 72*pulse), uint8(35 + 162*pulse), 255}
 		drawRunes(mask, row, sp.Index, color, .79)
 		if u > 0 {
@@ -267,11 +289,11 @@ func inkHelix(dst, book *ebiten.Image, row image.Rectangle, sp Spell, tick int) 
 			dst.SubImage(clip).(*ebiten.Image).DrawImage(book, nil)
 		}
 	}
-	if tick < 31 {
+	if tick < SpiralStart {
 		return
 	}
-	t := float64(tick - 31)
-	strength := min(1, t/6, (46-t)/10)
+	t := float64(tick - SpiralStart)
+	strength := min(1, t/(decodeStart-SpiralStart), float64(SpiralEnd-tick)/10)
 	cx, cy := float64(row.Min.X+row.Max.X)/2, float64(row.Min.Y+row.Max.Y)/2
 	tint := color.NRGBA{40, 112, 255, 255}
 	cobalt := color.NRGBA{29, 68, 180, 255}

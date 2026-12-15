@@ -28,7 +28,9 @@ func (c invocation) squall() {
 	}
 	for i := 0; i < 1+int(3*c.power); i++ {
 		n := float64(i)
-		v := (c.t - 26 - 21*n) / 4.3
+		// All storms break on the brass accent. Rarer spells also
+		// get earlier flashes on the preceding chords.
+		v := (c.t + DiscoveryFade - DiscoveryPeak + 106.4*n) / 4.3
 		amp := math.Exp(-v * v)
 		if amp < .02 {
 			continue
@@ -158,7 +160,7 @@ func (c invocation) armillary(near bool) {
 	}
 	for i := range int(math.Round(c.power * 3)) {
 		n := float64(i)
-		bloom := sceneEase(14+n*7, 36+n*7, c.t)
+		bloom := sceneEase(14+n*106, 48+n*106, c.t)
 		if bloom == 0 {
 			continue
 		}

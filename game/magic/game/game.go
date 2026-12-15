@@ -5059,15 +5059,15 @@ func (game *Game) ShowApprenticeUI(yield coroutine.YieldFunc, player *playerlib.
 }
 
 func (game *Game) ResearchNewSpell(yield coroutine.YieldFunc, player *playerlib.Player, learned spellbook.Spell){
+    var cue *musiclib.CuePlayer
     if learned.Valid() {
         if !scale.HD || len(player.ResearchCandidateSpells.Spells) == 0 {
             game.doLearnSpell(yield, player, learned)
             learned = spellbook.Spell{}
         } else {
-            PrepareDiscovery(player.Wizard.Base, player.Wizard.FamiliarRealm())
-            game.Music.PushSong(musiclib.SongLearnSpell)
+            cue = game.pushLearnSpell(player.Wizard)
             defer game.Music.PopSong()
-            game.wizlabAnimation(yield, player.Wizard, learned)
+            game.wizlabAnimation(yield, player.Wizard, learned, cue)
         }
     }
     newDrawer := func (screen *ebiten.Image){
@@ -5080,7 +5080,7 @@ func (game *Game) ResearchNewSpell(yield coroutine.YieldFunc, player *playerlib.
 
     if len(player.ResearchCandidateSpells.Spells) > 0 {
         power := game.Model.ComputePower(player)
-        spellbook.ShowSpellBook(yield, game.Cache, player.ResearchPoolSpells, player.KnownSpells, player.ResearchCandidateSpells, spellbook.Spell{}, 0, player.SpellResearchPerTurn(power), player.ComputeOverworldCastingSkill(), learned, true, &player.ResearchingSpell, player, &newDrawer)
+        spellbook.ShowSpellBook(yield, game.Cache, player.ResearchPoolSpells, player.KnownSpells, player.ResearchCandidateSpells, spellbook.Spell{}, 0, player.SpellResearchPerTurn(power), player.ComputeOverworldCastingSkill(), learned, true, &player.ResearchingSpell, player, &newDrawer, discoveryClock(cue))
     }
 }
 

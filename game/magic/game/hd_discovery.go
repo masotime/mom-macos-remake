@@ -7,6 +7,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/music"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
@@ -15,45 +16,84 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
-// Sixty updates per second. Start the music over a short fade of the
-// previous view, then yield to the book at the second blackout.
+// Cue 40 runs at 120 XMI ticks per second. The final harp run begins
+// around 629, the brass peaks at 798 and the upward sweep ends at 850.
+// Keep all visual times relative to the start of the music, including
+// the fade out of the previous view.
 const (
 	DiscoveryFade  = 14
-	DiscoveryTicks = 132
+	DiscoveryClimb = 315
+	DiscoveryPeak  = 399
+	DiscoveryTicks = 425
+	DiscoveryBlend = 14
 )
 
-func (game *Game) discovery(yield coroutine.YieldFunc, wizard setup.WizardCustom, sp spellbook.Spell) {
+// DiscoverySkip keeps the lab moving from its current pose while the
+// score crossfades into the resolution. A zero value plays the full film.
+type DiscoverySkip struct {
+	offset  int
+	fromMap bool
+}
+
+func (s *DiscoverySkip) Advance(cue *music.CuePlayer, tick int, skip bool) int {
+	if !skip || s.offset != 0 || tick >= DiscoveryTicks-DiscoveryBlend {
+		return cue.NextFrame(tick)
+	}
+	dest := cue.SkipTo(tick, DiscoveryTicks, DiscoveryBlend)
+	s.offset = dest - tick
+	s.fromMap = tick < DiscoveryFade
+	return dest
+}
+
+func (s DiscoverySkip) pose(tick int) int {
+	return tick - s.offset
+}
+
+func discoveryClock(cue *music.CuePlayer) spellbook.InscriptionClock {
+	if cue == nil {
+		return nil
+	}
+	return func(tick int) int {
+		return cue.NextFrame(DiscoveryTicks+tick) - DiscoveryTicks
+	}
+}
+
+func (game *Game) discovery(yield coroutine.YieldFunc, wizard setup.WizardCustom, sp spellbook.Spell, cue *music.CuePlayer) {
+	var skip DiscoverySkip
 	tick := 0
 	previous := game.LastDrawer()
 	fade := func(dst *ebiten.Image) {
 		if previous != nil {
 			previous(dst)
 		}
-		DiscoveryBlackout(dst, tick)
+		DiscoveryBlackout(dst, skip.pose(tick))
 	}
 	if game.FullWidth() {
 		game.pushFilm(fade)
 	} else {
 		game.PushDrawer(fade)
 	}
-	for ; tick < DiscoveryFade; tick++ {
-		if yield() != nil || inputmanager.DismissNotice() {
+	// Skipping during the first fade should never flash the laboratory.
+	for tick < DiscoveryFade || (skip.fromMap && tick < DiscoveryTicks) {
+		if yield() != nil {
 			game.PopDrawer()
 			return
 		}
+		tick = skip.Advance(cue, tick, inputmanager.DismissNotice())
 	}
 	game.PopDrawer()
+	if tick >= DiscoveryTicks {
+		return
+	}
 	game.PushDrawer(func(dst *ebiten.Image) {
-		DrawDiscovery(dst, wizard.Base, wizard.FamiliarRealm(), sp, tick)
+		skip.Draw(dst, wizard.Base, wizard.FamiliarRealm(), sp, tick)
 	})
 	defer game.PopDrawer()
-	for ; tick < DiscoveryTicks; tick++ {
+	for tick < DiscoveryTicks {
 		if yield() != nil {
 			return
 		}
-		if inputmanager.DismissNotice() {
-			tick = max(tick, DiscoveryTicks-9)
-		}
+		tick = skip.Advance(cue, tick, inputmanager.DismissNotice())
 	}
 }
 

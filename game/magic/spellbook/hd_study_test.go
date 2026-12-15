@@ -211,10 +211,10 @@ func TestInscriptionRoutes(t *testing.T) {
 		}
 		seq.Close()
 	}
-	if decodeFraction(38) != 0 || decodeFraction(69) != 1 {
+	if decodeFraction(30) != 0 || decodeFraction(43) < .5 || decodeFraction(54) >= 1 || decodeFraction(55) != 1 {
 		t.Fatal("ink leaked before the spiral or failed to settle")
 	}
-	for i := 1; i < 77; i++ {
+	for i := 1; i < SpiralEnd; i++ {
 		if decodeFraction(i) < decodeFraction(i-1) {
 			t.Fatal("ink reversed")
 		}

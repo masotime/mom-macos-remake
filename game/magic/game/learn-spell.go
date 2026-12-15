@@ -15,12 +15,22 @@ import (
     "github.com/hajimehoshi/ebiten/v2/inpututil"
 )
 
-func (game *Game) wizlabAnimation(yield coroutine.YieldFunc, wizard setup.WizardCustom, learned spellbook.Spell){
+// Both research and rewards keep the same player through the book.
+func (game *Game) pushLearnSpell(wizard setup.WizardCustom) *music.CuePlayer {
+    if scale.HD {
+        PrepareDiscovery(wizard.Base, wizard.FamiliarRealm())
+        return game.Music.PushDiscovery()
+    }
+    game.Music.PushSong(music.SongLearnSpell)
+    return nil
+}
+
+func (game *Game) wizlabAnimation(yield coroutine.YieldFunc, wizard setup.WizardCustom, learned spellbook.Spell, cue *music.CuePlayer){
     mouse.Mouse.Disable()
     defer mouse.Mouse.Enable()
 
     if scale.HD {
-        game.discovery(yield, wizard, learned)
+        game.discovery(yield, wizard, learned, cue)
         return
     }
 
@@ -115,12 +125,9 @@ func (game *Game) wizlabAnimation(yield coroutine.YieldFunc, wizard setup.Wizard
 }
 
 func (game *Game) doLearnSpell(yield coroutine.YieldFunc, player *playerlib.Player, learnedSpell spellbook.Spell){
-    if scale.HD {
-        PrepareDiscovery(player.Wizard.Base, player.Wizard.FamiliarRealm())
-    }
-    game.Music.PushSong(music.SongLearnSpell)
+    cue := game.pushLearnSpell(player.Wizard)
     defer game.Music.PopSong()
-    game.wizlabAnimation(yield, player.Wizard, learnedSpell)
+    game.wizlabAnimation(yield, player.Wizard, learnedSpell, cue)
 
     newDrawer := func (screen *ebiten.Image){
     }
@@ -132,5 +139,5 @@ func (game *Game) doLearnSpell(yield coroutine.YieldFunc, player *playerlib.Play
 
     power := game.Model.ComputePower(player)
     // show new spell being learned
-    spellbook.ShowSpellBook(yield, game.Cache, player.ResearchPoolSpells, player.KnownSpells, player.ResearchCandidateSpells, spellbook.Spell{}, 0, player.SpellResearchPerTurn(power), player.ComputeCastingSkill(), learnedSpell, false, nil, player, &newDrawer)
+    spellbook.ShowSpellBook(yield, game.Cache, player.ResearchPoolSpells, player.KnownSpells, player.ResearchCandidateSpells, spellbook.Spell{}, 0, player.SpellResearchPerTurn(power), player.ComputeCastingSkill(), learnedSpell, false, nil, player, &newDrawer, discoveryClock(cue))
 }

@@ -52,7 +52,7 @@ func (q *audit) study() {
 				spellbook.ShowSpellBook(y, q.Cache, known, known, research, learning, 71, 19.5, 34, learned, false, nil, &caster, &draw)
 			}, func(t int) bool {
 				elapsed = t
-				if t == 55 {
+				if t == 44 {
 					q.centered("MS02", draw)
 				}
 				if t > 120 {

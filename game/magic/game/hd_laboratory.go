@@ -59,20 +59,37 @@ type invocation struct {
 	color                 color.NRGBA
 }
 
+// The chords are about 26.6 frames apart. Follow the gentle pulses of
+// the strings, open up with the rising harp, then bloom over the brass.
+func discoveryLight(tick int, power float64) float64 {
+	frame := float64(tick)
+	beat := .5 + .5*math.Cos(2*math.Pi*frame/26.6)
+	build := sceneEase(159, DiscoveryPeak, frame)
+	rush := sceneEase(DiscoveryClimb, DiscoveryTicks-10, frame)
+	accent := math.Exp(-math.Pow((frame-DiscoveryPeak)/10, 2))
+	return .08 + .28*build + (.33+.16*build)*beat + .46*rush + (.35+.29*power)*accent
+}
+
+// DrawDiscovery renders a frame on the uninterrupted timeline.
+func DrawDiscovery(dst *ebiten.Image, wizard data.WizardBase, familiar data.MagicType, sp spellbook.Spell, tick int) {
+	DiscoverySkip{}.Draw(dst, wizard, familiar, sp, tick)
+}
+
 // The floor line, figure scale and source of the column are registered
 // in the original 320 by 200 coordinate space. Every effect is a function
 // of the requested frame, including the particles and weather.
-func DrawDiscovery(dst *ebiten.Image, wizard data.WizardBase, familiar data.MagicType, sp spellbook.Spell, tick int) {
-	t := float64(tick - DiscoveryFade)
+func (s DiscoverySkip) Draw(dst *ebiten.Image, wizard data.WizardBase, familiar data.MagicType, sp spellbook.Spell, tick int) {
+	pose := s.pose(tick)
+	t := float64(pose - DiscoveryFade)
 	stage := image.Rect(0, 0, 320, 200)
 	skin.Image(dst, skin.Laboratory(), stage, 1)
-	if tick < DiscoveryFade {
-		DiscoveryBlackout(dst, tick)
+	if pose < DiscoveryFade || s.fromMap {
+		DiscoveryBlackout(dst, pose)
 		return
 	}
-	rise := sceneEase(-10, 22, t)
+	rise := sceneEase(-10, 37, t)
 	power := float64(sp.Rarity) / float64(spellbook.SpellRarityVeryRare)
-	flare := math.Exp(-math.Pow((t-32)/10, 2)) + (.39+.61*power)*math.Exp(-math.Pow((t-88)/11, 2))
+	flare := discoveryLight(pose, power)
 	c := invocation{dst, sp.Magic, t, power, rise, flare, skin.SpellLight(sp.Magic)}
 	skin.Fill(dst, stage, color.NRGBA{3, 5, 24, 255}, float32(.32-.08*flare))
 	c.lightRoom()
@@ -90,7 +107,8 @@ func DrawDiscovery(dst *ebiten.Image, wizard data.WizardBase, familiar data.Magi
 	c.stars()
 	c.weather()
 	c.companion(familiar)
-	fade := sceneEase(0, 13, t) * (1 - sceneEase(DiscoveryTicks-DiscoveryFade-13, DiscoveryTicks-DiscoveryFade-1, t))
+	// The blackout stays on the beat even when a click shortened the shot.
+	fade := sceneEase(0, 13, t) * (1 - sceneEase(DiscoveryTicks-10, DiscoveryTicks-1, float64(tick)))
 	skin.Fill(dst, stage, color.NRGBA{A: 255}, float32(1-fade))
 }
 
@@ -124,7 +142,8 @@ func (c invocation) cast(w data.WizardBase) {
 	portrait := skin.CastingWizard(w)
 	if c.realm == data.SorceryMagic {
 		for i := range 1 + int(math.Round(3*c.power)) {
-			u := (t - float64(i)*13) / 98
+			// Three waves, with the last reflections converging on the crest.
+			u := math.Mod(t-float64(i)*13, 150) / 142
 			if u <= 0 || u >= 1 {
 				continue
 			}
@@ -185,13 +204,17 @@ func (c invocation) charm() {
 // Two helical streams at different depths. More valuable spells have
 // additional fast outer satellites and larger, longer starbursts.
 func (c invocation) stars() {
+	// Accelerate the trails during the harp glissando. Integrating the
+	// extra speed keeps each particle on its original path.
+	rush := max(0, c.t+DiscoveryFade-DiscoveryClimb)
+	flight := c.t + .0057*rush*rush
 	for i := 0; i < 76+int(54*c.power); i++ {
 		s := float64(i) * 2.399963
-		z := math.Mod(.010*c.t+.0012*c.t*math.Sin(s*3.17)+float64(i)*.618034, 1)
+		z := math.Mod(.010*flight+.0012*flight*math.Sin(s*3.17)+float64(i)*.618034, 1)
 		if z > c.rise {
 			continue
 		}
-		phi := 6.1*z + 1.719*s + c.t*.044
+		phi := 6.1*z + 1.719*s + flight*.044
 		r := (9 + 23*z + 6*c.power) * (.83 + .19*math.Sin(s*4.15))
 		if i%6 == 0 {
 			r += 2 + 6*c.power

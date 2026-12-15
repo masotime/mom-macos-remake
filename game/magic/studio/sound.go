@@ -5,7 +5,6 @@ import (
 	"math"
 	"time"
 
-	audiolib "github.com/hajimehoshi/ebiten/v2/audio"
 	"github.com/kazzmir/master-of-magic/game/magic/audio"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
@@ -112,8 +111,15 @@ func (s *Stage) Soundtrack() ([]byte, error) {
 }
 
 type monitor struct {
-	player *audiolib.Player
+	player *music.CuePlayer
 	err    error
+}
+
+func (a *App) score() *music.CuePlayer {
+	if a.stage.take.Scene != Discovery || !a.audible || a.divisor != 1 || a.sound.err != nil {
+		return nil
+	}
+	return a.sound.player
 }
 
 func (m *monitor) close() {
@@ -140,8 +146,10 @@ func (m *monitor) sync(s *Stage, tick int, active bool) {
 		if err != nil || len(buf) == 0 {
 			return
 		}
-		m.player = audio.Context.NewPlayerF32FromBytes(buf)
-		m.player.SetBufferSize(30 * time.Millisecond)
+		m.player, m.err = music.NewCuePlayer(buf)
+		if m.err != nil {
+			return
+		}
 		m.player.SetVolume(.55)
 	}
 	m.player.Pause()

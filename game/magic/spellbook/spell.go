@@ -293,7 +293,7 @@ func ResearchIncome(wizard Wizard, spell Spell, points int) int {
  *
  * This function does all 3, which makes it kind of ugly and has too many parameters.
  */
-func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spells, knownSpells Spells, researchSpells Spells, researchingSpell Spell, researchProgress int, researchPoints float64, castingSkill int, learnedSpell Spell, pickResearchSpell bool, chosenSpell *Spell, caster SpellCaster, drawFunc *func(screen *ebiten.Image)) {
+func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spells, knownSpells Spells, researchSpells Spells, researchingSpell Spell, researchProgress int, researchPoints float64, castingSkill int, learnedSpell Spell, pickResearchSpell bool, chosenSpell *Spell, caster SpellCaster, drawFunc *func(screen *ebiten.Image), clock ...InscriptionClock) {
     ui := &uilib.UI{
         Draw: func(ui *uilib.UI, screen *ebiten.Image){
             ui.StandardDraw(screen)
@@ -461,7 +461,11 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
 
     if reveal {
         // No live click targets while the ink or paper is moving.
-        if !showInscription(yield, drawFunc, halfPages, knownSpells, learnedSpell, pickResearchSpell, actualResearch, castingSkill, spellDescriptions, caster) {
+        var next InscriptionClock
+        if len(clock) > 0 {
+            next = clock[0]
+        }
+        if !showInscription(yield, drawFunc, halfPages, knownSpells, learnedSpell, pickResearchSpell, actualResearch, castingSkill, spellDescriptions, caster, next) {
             return
         }
         learnedSpell = Spell{}

@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"math"
+	"runtime"
 	"sync"
 	"time"
 
@@ -16,11 +17,15 @@ import (
 const (
 	stereoBytes  = 8
 	bytesPerTick = audio.SampleRate * stereoBytes / 60
+
+	// The macOS mixer requests 1536 stereo frames (34.83 ms) per
+	// callback. A 30 ms source underfills every request by 213 frames.
+	cueBuffer = 40 * time.Millisecond
 )
 
 // CuePlayer keeps a short, synthesized score on one output stream. A skip
-// blends into the destination without pausing, flushing queued sound or
-// starting a second synth with missing sustained notes.
+// blends into the destination while the mixer keeps playing buffered
+// samples. Sustained notes retain their original attack and release.
 type CuePlayer struct {
 	*audiolib.Player
 	source *cueStream
@@ -32,34 +37,56 @@ func NewCuePlayer(pcm []byte) (*CuePlayer, error) {
 	if err != nil {
 		return nil, err
 	}
-	player.SetBufferSize(30 * time.Millisecond)
+	player.SetBufferSize(cueBuffer)
 	return &CuePlayer{Player: player, source: source}, nil
 }
 
 // SkipTo crossfades the next available samples into the last few frames
-// before the requested beat. Already in the transition? Let it finish.
-func (p *CuePlayer) SkipTo(beat, frames int) {
+// before the requested beat and returns the matching visual frame.
+// A request inside that interval lets the transition finish unchanged.
+func (p *CuePlayer) SkipTo(current, beat, frames int) int {
 	if p != nil {
+		// Stage the edit even if the device is warming up and has not
+		// pulled its first samples yet.
 		p.source.skipTo(beat, frames)
 	}
+	if !p.playing() {
+		return max(current+1, beat-frames)
+	}
+	return p.NextFrame(current)
 }
 
-// NextFrame follows what reached the speaker, not how far the decoder read
-// ahead. The visual clock also works with music off or no audio device.
+func (p *CuePlayer) playing() bool {
+	return p != nil && audio.IsReady() && p.IsPlaying()
+}
+
+// Ebitengine subtracts unread samples in the player. On macOS, Oto 3.4
+// also has four 12288-byte buffers in AudioQueue. Its playback timestamp
+// trails Player.Position by about 140 ms with the default device settings.
+func outputLead() time.Duration {
+	if runtime.GOOS == "darwin" {
+		return 4 * 12288 * time.Second / (stereoBytes * audio.SampleRate)
+	}
+	return 0
+}
+
+// NextFrame estimates the audible frame from the mixer clock. When the
+// music is off or the audio device is unavailable, advance one update.
 func (p *CuePlayer) NextFrame(current int) int {
-	if p == nil || !audio.IsReady() || !p.IsPlaying() {
+	if !p.playing() {
 		return current + 1
 	}
-	return p.source.nextFrame(current, p.Position())
+	return p.source.nextFrame(current, p.Position()-outputLead())
 }
 
 type cueStream struct {
-	mu      sync.Mutex
-	pcm     []byte
-	track   *bytes.Reader
-	blend   []byte
-	advance time.Duration
-	stalled int
+	mu         sync.Mutex
+	pcm        []byte
+	track      *bytes.Reader
+	blend      []byte
+	advance    time.Duration
+	lastPlayed time.Duration
+	stalled    int
 }
 
 func newCueStream(pcm []byte) *cueStream {
@@ -69,15 +96,16 @@ func newCueStream(pcm []byte) *cueStream {
 func (s *cueStream) nextFrame(current int, played time.Duration) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	frame := int(((played+s.advance)*60 + time.Second/2) / time.Second)
-	// Allow brief repeats when the mixer updates in blocks. Never rewind
-	// a scene or undo a manual page advance to wait for the soundtrack.
-	if frame <= current {
+	// Allow the output queue to fill after Play or a scrub. A paused
+	// device must not leave the film stuck in the dark.
+	if played == s.lastPlayed {
 		s.stalled++
 	} else {
 		s.stalled = 0
 	}
-	if frame == 0 || frame < current-6 || s.stalled > 6 {
+	s.lastPlayed = played
+	frame := int(((played+s.advance)*60 + time.Second/2) / time.Second)
+	if s.stalled > 9 || frame < current-20 {
 		return current + 1
 	}
 	return max(current, frame)
@@ -102,6 +130,7 @@ func (s *cueStream) Seek(offset int64, whence int) (int64, error) {
 	if err == nil {
 		s.blend = nil
 		s.advance = 0
+		s.lastPlayed = 0
 		s.stalled = 0
 	}
 	return pos, err

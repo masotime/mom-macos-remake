@@ -7,6 +7,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"github.com/kazzmir/master-of-magic/game/magic/audio"
 )
 
 func TestDiscoverySplice(t *testing.T) {
@@ -51,7 +53,7 @@ func TestDiscoverySplice(t *testing.T) {
 			t.Fatal("late input rewound the cue")
 		}
 		if jump > 0 {
-			played := time.Duration(len(song)-(ticks-beat)*bytesPerTick) * time.Second / (44100 * 8)
+			played := time.Duration(len(song)-(ticks-beat)*bytesPerTick) * time.Second / (audio.SampleRate * stereoBytes)
 			if f := s.nextFrame(beat-1, played); f != beat {
 				t.Fatal("beat", f)
 			}
@@ -104,7 +106,9 @@ func TestDiscoveryQueueWithoutMusic(t *testing.T) {
 	if cue != nil || len(m.songQueue) != 2 || m.songQueue[1].Choose() != SongLearnSpell {
 		t.Fatal("silent discovery lost its queue slot")
 	}
-	cue.SkipTo(32, 14)
+	if cue.SkipTo(9, 32, 14) != 18 {
+		t.Fatal("silent skip")
+	}
 	if cue.NextFrame(29) != 30 {
 		t.Fatal("silent animation froze")
 	}
@@ -155,4 +159,22 @@ func TestDiscoveryGainAndConcurrentPlayback(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-done
+}
+
+func TestOutputQueue(t *testing.T) {
+	// The macOS AudioQueue callback consumes 1536 stereo frames. Smaller
+	// buffers pad each callback with silence and stretch the crescendo.
+	if cueBuffer*audio.SampleRate < 1536*time.Second {
+		t.Fatal("the source cannot fill one device callback")
+	}
+	s := newCueStream(nil)
+	current := 0
+	for frame := 0; frame < 500; frame++ {
+		played := time.Second*time.Duration(frame)/60 - outputLead()
+		current = s.nextFrame(current, played)
+		want := max(0, frame-int((outputLead()*60+time.Second/2)/time.Second))
+		if current != want {
+			t.Fatalf("frame %d during playback: want %d got %d", frame, want, current)
+		}
+	}
 }

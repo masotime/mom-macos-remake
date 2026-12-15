@@ -47,6 +47,7 @@ const (
 	jump
 	scenario
 	fullMusic
+	skipBook
 	motion
 	selectItem
 )
@@ -100,6 +101,9 @@ func (a *App) buildUI() {
 		add(box(547, 24, 304, 64), scenario, int(Discovery), "Spell discovery")
 		add(box(860, 24, 308, 64), scenario, int(Outpost), "Outpost founding")
 		add(box(1214, 24, 305, 64), fullMusic, 0, "Full music   C")
+		if a.stage.take.Scene == Discovery {
+			add(box(1540, 24, 340, 64), skipBook, 0, "Skip to book   Enter")
+		}
 		for i := range a.fields {
 			fieldAt(i, 1956, 113+138*i, 568)
 		}
@@ -160,7 +164,7 @@ func (a *App) Draw(dst *ebiten.Image) {
 		if a.panel == nil {
 			a.panel = ebiten.NewImage(2240, 1400)
 		}
-		if err := a.stage.DrawFrame(a.panel, a.tick); err != nil {
+		if err := a.stage.drawFrame(a.panel, a.tick, a.skip); err != nil {
 			a.renderError = err
 			return
 		}
@@ -189,8 +193,13 @@ func (a *App) Draw(dst *ebiten.Image) {
 		fill(dst, box(1956, 100, 568, 2), rule)
 		a.drawDetails(dst)
 	}
-	text(dst, box(1592, 20, 288, 72), a.stage.phase(a.tick), 37, accent, true)
+	if !a.canSkip() {
+		text(dst, box(1592, 20, 288, 72), a.stage.phase(a.tick), 37, accent, true)
+	}
 	for _, c := range a.ui {
+		if c.action == skipBook && !a.canSkip() {
+			continue
+		}
 		if a.menu == nil || c.box.Min.X < rail.Min.X {
 			a.drawControl(dst, c)
 		}

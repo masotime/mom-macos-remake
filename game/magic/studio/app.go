@@ -86,6 +86,7 @@ type App struct {
 	ui            []control
 	menu          *picker
 	sound         monitor
+	skip          game.DiscoverySkip
 
 	tick, sub, divisor            int
 	playing, loop, focus, audible bool
@@ -143,7 +144,15 @@ func (a *App) syncAudio() {
 	a.sound.sync(a.stage, a.tick, active)
 }
 
+func (a *App) canSkip() bool {
+	return a.stage.take.Scene == Discovery && a.tick < game.DiscoveryTicks
+}
+
 func (a *App) seek(frame int) {
+	if a.skip != (game.DiscoverySkip{}) {
+		a.skip = game.DiscoverySkip{}
+		a.panelTick = -1
+	}
 	a.tick = max(0, min(a.stage.length-1, frame))
 	a.sub = 0
 	a.syncAudio()
@@ -267,13 +276,15 @@ func (a *App) handle(in input) error {
 		}
 		if in.click {
 			for _, c := range a.ui {
-				if in.pointer.In(c.box) {
+				if (c.action != skipBook || a.canSkip()) && in.pointer.In(c.box) {
 					return a.activate(c)
 				}
 			}
 		}
 	}
 	switch {
+	case in.enter && a.canSkip():
+		return a.activate(control{action: skipBook})
 	case in.space:
 		return a.activate(control{action: play})
 	case in.replay:
@@ -293,7 +304,8 @@ func (a *App) handle(in input) error {
 		a.sub++
 		if a.sub >= a.divisor {
 			a.sub = 0
-			if a.tick+1 >= a.stage.length {
+			next := a.score().NextFrame(a.tick)
+			if next >= a.stage.length {
 				if a.loop {
 					a.seek(0)
 				} else {
@@ -301,7 +313,7 @@ func (a *App) handle(in input) error {
 					a.syncAudio()
 				}
 			} else {
-				a.tick++
+				a.tick = next
 			}
 		}
 	}
@@ -311,10 +323,23 @@ func (a *App) handle(in input) error {
 func (a *App) activate(c control) error {
 	t := a.stage.take
 	switch c.action {
+	case skipBook:
+		if a.canSkip() {
+			if a.playing {
+				// Do not seek the audio device. The running cue supplies
+				// both sides of the crossfade, just as it does in game.
+				a.tick = a.skip.Advance(a.score(), a.tick, true)
+				a.sub = 0
+			} else {
+				a.seek(game.DiscoveryTicks)
+			}
+		}
+		return nil
 	case play:
 		a.playing = !a.playing
 		if a.playing && a.tick >= a.stage.length-1 {
-			a.tick = 0
+			a.seek(0)
+			return nil
 		}
 	case restart:
 		a.playing = true

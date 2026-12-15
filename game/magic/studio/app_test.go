@@ -64,7 +64,7 @@ func TestSelectionAndTiming(t *testing.T) {
 	d := viewer(t, Discovery)
 	checkLayout(t, d.App)
 	d.click(2330, 1130) // reveal button
-	if d.playing || d.tick != game.DiscoveryTicks+55 {
+	if d.playing || d.tick != game.DiscoveryTicks+43 {
 		t.Fatal("reveal", d.tick)
 	}
 	d.pickName(2210, 193, "Ariel")
@@ -73,7 +73,7 @@ func TestSelectionAndTiming(t *testing.T) {
 	d.pickName(2210, 610, "very rare")
 	a := d.stage.take
 	if a.Spell.Magic != data.ChaosMagic || a.Spell.Rarity != spellbook.SpellRarityVeryRare ||
-		a.Wizard != data.WizardAriel || d.stage.familiar != data.LifeMagic || d.tick != 187 || d.playing {
+		a.Wizard != data.WizardAriel || d.stage.familiar != data.LifeMagic || d.tick != game.DiscoveryTicks+43 || d.playing {
 		t.Fatal("changed the wrong option", a.Spell.Name, d.tick)
 	}
 	d.click(2490, 746) // cycle remains in the selected rarity band
@@ -86,7 +86,7 @@ func TestSelectionAndTiming(t *testing.T) {
 		t.Fatal("jump between realms")
 	}
 	d.pickName(2200, 880, "lair")
-	if d.stage.book.Turns() != 0 || d.tick != 187 {
+	if d.stage.book.Turns() != 0 || d.tick != game.DiscoveryTicks+43 {
 		t.Fatal("treasure preview")
 	}
 	d.click(994, 57)
@@ -240,7 +240,7 @@ func checkLayout(t *testing.T, a *App) {
 
 func TestFullMusic(t *testing.T) {
 	d := viewer(t, Discovery)
-	d.seek(187)
+	d.seek(game.DiscoveryTicks + 43)
 	d.playing = false
 	quick := d.stage.Duration()
 	short, err := d.stage.Soundtrack()
@@ -250,7 +250,7 @@ func TestFullMusic(t *testing.T) {
 	d.click(1360, 50)
 	checkLayout(t, d.App)
 	duration := d.stage.Duration()
-	if !d.stage.take.FullMusic || duration <= quick || d.tick != 187 || d.playing {
+	if !d.stage.take.FullMusic || duration <= quick || d.tick != game.DiscoveryTicks+43 || d.playing {
 		t.Fatal("extending changed the animation", d.tick, duration)
 	}
 	long, err := d.stage.Soundtrack()
@@ -262,7 +262,7 @@ func TestFullMusic(t *testing.T) {
 	}
 	d.pickName(2200, 880, "lair")
 	if d.stage.Duration() != duration || d.stage.book.Turns() != 0 ||
-		d.stage.bookTick(187) != 187-game.DiscoveryTicks ||
+		d.stage.bookTick(game.DiscoveryTicks+43) != 43 ||
 		d.stage.bookTick(duration/2) != d.stage.book.Duration()-18 ||
 		d.stage.bookTick(duration-1) != d.stage.book.Duration()-1 {
 		t.Fatal("treasure should hold decoded text then finish the fade")
@@ -281,5 +281,71 @@ func TestFullMusic(t *testing.T) {
 	d.send(input{full: true})
 	if d.stage.Duration() != game.FoundingTicks {
 		t.Fatal("founding loop not restored")
+	}
+}
+
+func TestSkipToBook(t *testing.T) {
+	for _, treasure := range []bool{false, true} {
+		d := viewer(t, Discovery)
+		take := d.stage.take
+		take.Treasure = treasure
+		if err := d.Inspect(take, 90); err != nil {
+			t.Fatal(err)
+		}
+		d.send(input{mute: true})
+		d.send(input{space: true})
+		if treasure {
+			d.click(1700, 50)
+		} else {
+			d.send(input{focus: true})
+			d.send(input{enter: true})
+		}
+		if !d.playing || d.tick != game.DiscoveryTicks-game.DiscoveryBlend {
+			t.Fatal("skip did not begin at the crossfade", d.tick)
+		}
+		for range game.DiscoveryBlend {
+			d.send(input{enter: true})
+		}
+		if d.tick != game.DiscoveryTicks || d.stage.phase(d.tick) != "Runes" || d.canSkip() {
+			t.Fatal("failed to land on the book", d.tick)
+		}
+		d.send(input{enter: true})
+		if d.tick != game.DiscoveryTicks+1 {
+			t.Fatal("second input restarted the reveal")
+		}
+		if (d.stage.book.Turns() == 0) != treasure {
+			t.Fatal("skip changed the destination")
+		}
+		d.send(input{replay: true})
+		if !d.playing || d.tick != 0 || d.skip != (game.DiscoverySkip{}) {
+			t.Fatal("replay did not reset skip")
+		}
+		d.send(input{space: true})
+		d.send(input{enter: true})
+		if d.playing || d.tick != game.DiscoveryTicks {
+			t.Fatal("paused jump should inspect the opening page")
+		}
+		d.send(input{replay: true})
+		d.send(input{speed: true})
+		d.send(input{enter: true})
+		for range 2 * game.DiscoveryBlend {
+			d.send(input{})
+		}
+		if d.tick != game.DiscoveryTicks {
+			t.Fatal("half speed", d.tick)
+		}
+	}
+}
+
+func TestScoreChapters(t *testing.T) {
+	d := viewer(t, Discovery)
+	for tick, want := range map[int]string{
+		69: "Laboratory", 314: "Laboratory", 315: "Crescendo",
+		424: "Crescendo", 425: "Runes", 455: "Revelation", 492: "Inscription",
+		521: "Page turn 1", 543: "Page turn 2", 565: "Research",
+	} {
+		if got := d.stage.phase(tick); got != want {
+			t.Errorf("frame %d shows %q, expected %q", tick, got, want)
+		}
 	}
 }

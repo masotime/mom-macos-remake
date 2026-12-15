@@ -224,6 +224,10 @@ func (s *Stage) bookTick(tick int) int {
 }
 
 func (s *Stage) DrawFrame(dst *ebiten.Image, tick int) error {
+	return s.drawFrame(dst, tick, game.DiscoverySkip{})
+}
+
+func (s *Stage) drawFrame(dst *ebiten.Image, tick int, skip game.DiscoverySkip) error {
 	if dst.Bounds() != image.Rect(0, 0, 2240, 1400) {
 		return fmt.Errorf("expected a 2240 by 1400 HD panel")
 	}
@@ -233,7 +237,7 @@ func (s *Stage) DrawFrame(dst *ebiten.Image, tick int) error {
 	switch t.Scene {
 	case Discovery:
 		if tick < game.DiscoveryTicks {
-			game.DrawDiscovery(dst, t.Wizard, s.familiar, t.Spell, tick)
+			skip.Draw(dst, t.Wizard, s.familiar, t.Spell, tick)
 		} else {
 			s.book.Draw(dst, s.bookTick(tick))
 		}
@@ -260,11 +264,17 @@ func (s *Stage) chapters() []mark {
 		return []mark{{0, 36, "Arrival"}, {50, 92, "Construction"}, {122, 140, "Disembark"}, {150, 162, "Walk"}, {170, 182, "Plant flag"}, {191, 213, "Outpost"}}
 	case Discovery:
 		const book = game.DiscoveryTicks
-		a := []mark{{0, 0, "Fade"}, {game.DiscoveryFade, 69, "Laboratory"}, {book, book + 18, "Runes"}, {book + 32, book + 55, "Revelation"}, {book + 70, book + 82, "Inscription"}}
+		a := []mark{
+			{0, 69, "Laboratory"},
+			{game.DiscoveryClimb, game.DiscoveryPeak, "Crescendo"},
+			{book, book + 18, "Runes"},
+			{book + spellbook.SpiralStart, book + 43, "Revelation"},
+			{book + spellbook.SpiralEnd, book + 82, "Inscription"},
+		}
 		if s.book.Turns() == 0 {
 			return a
 		}
-		for i := 70; i < s.book.Duration(); i++ {
+		for i := spellbook.SpiralEnd; i < s.book.Duration(); i++ {
 			if s.book.Phase(i) != "Page turn" {
 				continue
 			}

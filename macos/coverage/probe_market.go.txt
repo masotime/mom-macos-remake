@@ -37,7 +37,32 @@ func (q *audit) market() {
 	if sp.Name == "" {
 		panic("expected a late spell")
 	}
-	q.inspect("MH01", 69, func(y coroutine.YieldFunc) { q.wizlabAnimation(y, p.Wizard, sp) })
+	reward := func(y coroutine.YieldFunc) { q.doLearnSpell(y, p, sp) }
+	q.inspect("MH01", 69, reward)
+	if afterAudit() {
+		// The silent probe advances one frame per yield. Exercise the
+		// actual reward path, including the first fade and a late click.
+		current := p.ResearchingSpell
+		for _, press := range []int{0, 3, 138, 422} {
+			elapsed := 0
+			advance(reward, func(t int) bool {
+				elapsed = t
+				button := ""
+				if t == press {
+					button = "left"
+				}
+				inputmanager.CoveragePointer(-1, -1, button)
+				return t > 545
+			})
+			lab := 425
+			if press > 0 {
+				lab = min(lab, press+14)
+			}
+			if elapsed != lab+120 || p.ResearchingSpell.Name != current.Name || len(q.Drawers) != frames {
+				panic(fmt.Sprintf("discovery click %d ended at %d with %d layers", press, elapsed, len(q.Drawers)))
+			}
+		}
+	}
 	advance(q.blinkRed, func(t int) bool {
 		if t == 6 {
 			q.window("MH02")
