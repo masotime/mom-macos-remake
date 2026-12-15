@@ -273,8 +273,8 @@ game/magic/fonts/fonts.go	MakeBannerFonts	2	metrics/vector 2	08f5b56249bfdf95f1f
 game/magic/fonts/fonts.go	MakeCityViewFonts	3	metrics/vector 3	2fc95ede0d52109a3eb2b0ae
 game/magic/fonts/fonts.go	MakeMagicViewFonts	6	metrics/vector 6	73afaf982ccb33a6d356d7bd
 game/magic/fonts/fonts.go	init	53	metrics/vector 53	3cfb83b612173cf2197a052b
-game/magic/game/cast-select-wizard.go	makeSelectSpellBlastTargetUI	16	guarded 16	6f7c7bf3fded37f4896a9ef1
-game/magic/game/cast-select-wizard.go	makeSelectTargetWizardUI	15	guarded 15	1477fa9b8a8b516c73dcec7e
+game/magic/game/cast-select-wizard.go	Game.makeSelectSpellBlastTargetUI	16	guarded 16	6f7c7bf3fded37f4896a9ef1
+game/magic/game/cast-select-wizard.go	Game.makeSelectTargetWizardUI	15	guarded 15	1477fa9b8a8b516c73dcec7e
 game/magic/game/cast.go	Game.MakeDisjunctionUI	2	guarded 2	280493f7b7177a7bd2621c40
 game/magic/game/cast.go	Game.MakeResurrectionUI	7	guarded 7	c7336d40776ab80d0d8b7b81
 game/magic/game/cast.go	Game.MakeSpellBindingUI	2	guarded 2	280493f7b7177a7bd2621c40
@@ -383,9 +383,9 @@ game/magic/game/hd_settlement.go	drawSettlement	4	HD art 3 / composition 1	a874c
 game/magic/game/hd_settlement.go	razeOptions	2	HD art 1 / native 1	82d2f44621f61f24af7ce03d
 game/magic/game/hd_target.go	Game.hdEnchantmentSelection	13	HD art 13	cc9399167858190e28957b41
 game/magic/game/hd_target.go	Game.hdFizzle	13	HD art 13	934b0b0edd0ff356df069e99
+game/magic/game/hd_target.go	Game.hdWizardSelection	12	HD art 12	ae2432b3ef884f79eff1289d
 game/magic/game/hd_target.go	hdResurrection	11	HD art 11	06ef96f9043ab8287bbf8c2b
 game/magic/game/hd_target.go	hdTargetFlare	4	HD art 1 / vector 3	69c190268bef23de0b38790c
-game/magic/game/hd_target.go	hdWizardSelection	12	HD art 12	9672c15e19c72ba18d14f28d
 game/magic/game/hd_target.go	targetButton	1	HD art 1	189b2b22e04bd3077583bdec
 game/magic/game/hd_tasks.go	Game.pushTask	5	composition 1 / guarded 4	b75d09b4e35225121fa611a5
 game/magic/game/hd_treasure.go	describeTreasure	8	HD art 8	dd3f1b4dbf0fb8b37b175408
@@ -485,12 +485,12 @@ game/magic/mastery/mastery.go	EndScreen	12	composition 1 / guarded 7 / timing 4	
 game/magic/mastery/mastery.go	LabVortexScreen	23	composition 1 / guarded 8 / timing 14	0f07f799999053c897c72fb1
 game/magic/mastery/mastery.go	ShowSpellOfMasteryScreen	7	composition 1 / guarded 2 / timing 4	2b760b46e2ab78d0be8290cd
 game/magic/mirror/hd.go	drawMirror	28	HD art 27 / composition 1	5e030bc156f689b753b9cd2f
-game/magic/mirror/hd.go	hdMirror	1	composition 1	e03fcfe6fcecd9a77d69430c
+game/magic/mirror/hd.go	hdMirror	2	HD art 1 / composition 1	c8359f9dcf8fb0b4259b3743
 game/magic/mirror/mirror.go	MakeMirrorUI	13	guarded 13	a7509a5cd74c880074c4c386
 game/magic/mouse/mouse.go	GlobalMouse.Draw	1	composition 1	729a8aeb50320ea029d39221
 game/magic/mouse/mouse.go	GlobalMouse.SetImage	1	upstream 1	1e1c286c08a2eec705e175ca
 game/magic/scale/scale.go	DrawScaled	1	bridge 1	b3d7ba64c6744032c3c335b4
-game/magic/score/view.go	Pages.Draw	21	HD art 20 / composition 1	93acbc43bfb7834296f42380
+game/magic/score/view.go	Pages.Draw	21	HD art 20 / composition 1	579e5eaf69d9c54d15017328
 game/magic/score/view.go	Report.draw	21	HD art 21	01698c38c9241630a4ee022f
 game/magic/settings/hd.go	drawBindingPrompt	6	HD art 6	c0418a4de8395bc107a27ae8
 game/magic/settings/hd.go	drawVolume	5	HD art 5	32639709fc2143cfe4bdd59c

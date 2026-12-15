@@ -1,6 +1,7 @@
 package mirror
 
 import (
+    "image"
     "log"
     "fmt"
     "math/rand/v2"
@@ -72,7 +73,7 @@ func MakeMirrorFonts(cache *lbx.LbxCache) MirrorFonts {
 }
 
 func MakeMirrorUI(cache *lbx.LbxCache, player *playerlib.Player, ui *uilib.UI, showResources bool) *uilib.UIElement {
-    if scale.HD { return hdMirror(ui, player, showResources, nil) }
+    if scale.HD { return hdMirror(ui, player, showResources, nil, image.Rectangle{}) }
     cornerX := 50
     cornerY := 1
 

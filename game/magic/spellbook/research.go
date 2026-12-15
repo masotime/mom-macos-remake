@@ -41,7 +41,7 @@ func (pool *Spells) FillResearchPool(all, known Spells, books []data.WizardBook)
 		realm := all.GetSpellsByMagic(book.Magic)
 		for i, count := range missing {
 			if count > 0 {
-				pool.drawInitialSpells(orderedBand(realm, SpellRarity(i)), used, count, dice.IntN)
+				pool.rollInitialSpells(orderedBand(realm, SpellRarity(i)), used, count, dice.IntN)
 			}
 		}
 	}
@@ -72,7 +72,7 @@ func (pool *Spells) AddBookResearch(all, known Spells, magic data.MagicType, pre
 	realm := all.GetSpellsByMagic(magic)
 	for i, count := range grants[previous] {
 		if count > 0 {
-			pool.drawBookSpells(orderedBand(realm, SpellRarity(i)), used, count, dice.IntN)
+			pool.rollBookSpells(orderedBand(realm, SpellRarity(i)), used, count, dice.IntN)
 		}
 	}
 }
@@ -87,7 +87,7 @@ func orderedBand(realm Spells, rarity SpellRarity) Spells {
 // MAGIC.EXE rolls the same ten slots on every draw. A hit on an
 // already chosen spell wastes a roll. Keep known spells in their slots
 // because the classic die favors the lowest two positions slightly.
-func (pool *Spells) drawInitialSpells(band, used Spells, count int, roll func(int) int) {
+func (pool *Spells) rollInitialSpells(band, used Spells, count int, roll func(int) int) {
 	free := band.Copy()
 	free.RemoveSpells(used)
 	if count >= len(free.Spells) {
@@ -104,7 +104,7 @@ func (pool *Spells) drawInitialSpells(band, used Spells, count int, roll func(in
 
 // WIZARDS.EXE rolls only the unknown spells and closes the gap after
 // each award. The next roll uses the reduced list in spell-number order.
-func (pool *Spells) drawBookSpells(band, used Spells, count int, roll func(int) int) {
+func (pool *Spells) rollBookSpells(band, used Spells, count int, roll func(int) int) {
 	band.RemoveSpells(used)
 	for count > 0 && len(band.Spells) > 0 {
 		sp := band.Spells[roll(len(band.Spells))]

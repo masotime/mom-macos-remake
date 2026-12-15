@@ -12,18 +12,37 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/mirror"
 	"github.com/kazzmir/master-of-magic/game/magic/util"
-	"github.com/kazzmir/master-of-magic/lib/lbx"
     "github.com/hajimehoshi/ebiten/v2"
 )
 
-// onPlayerSelectedCallback CAN'T receive nil as argument
-func makeSelectSpellBlastTargetUI(finish context.CancelFunc, cache *lbx.LbxCache, imageCache *util.ImageCache, castingPlayer *playerlib.Player, playersInGame int, onPlayerSelectedCallback func(selectedPlayer *playerlib.Player) bool) *uilib.UIElementGroup {
+// Right click can inspect a contacted wizard even if their spell is too
+// expensive to interrupt. Do not invoke the selection callback.
+func (game *Game) inspectWizardTarget(observer, rival *playerlib.Player, layer uilib.UILayer) {
+    if rival == nil || rival.Defeated || rival.Banished || !observer.IsAwareOf(rival) || rival.IsNeutral() {
+        return
+    }
+    root := game.HudUI
+    var card *uilib.UIElement
     if scale.HD {
-        return hdWizardSelection(finish, cache, "Spell Blast", 40, 29, castingPlayer, playersInGame, func(target *playerlib.Player) (bool, string) {
+        card = mirror.RivalOver(root, observer, rival, wizardTargetPanel)
+    } else {
+        card = mirror.MakeMirrorUI(game.Cache, rival, root, false)
+        card.Rect = image.Rect(0, 0, 320, 200)
+        card.Escape, card.RightClick = card.LeftClick, card.LeftClick
+    }
+    card.Layer = layer + 1
+    root.AddElement(card)
+}
+
+func (game *Game) makeSelectSpellBlastTargetUI(finish context.CancelFunc, castingPlayer *playerlib.Player, playersInGame int, onPlayerSelectedCallback func(selectedPlayer *playerlib.Player) bool) *uilib.UIElementGroup {
+    if scale.HD {
+        return game.hdWizardSelection(finish, "Spell Blast", 40, 29, castingPlayer, playersInGame, func(target *playerlib.Player) (bool, string) {
             return onPlayerSelectedCallback(target), fmt.Sprintf("%s has been spell blasted", target.Wizard.Name)
         })
     }
+    cache, imageCache := game.Cache, &game.ImageCache
     group := uilib.MakeGroup()
+    ready := true
 
     const fadeSpeed = 7
     getAlpha := group.MakeFadeIn(fadeSpeed)
@@ -86,10 +105,13 @@ func makeSelectSpellBlastTargetUI(finish context.CancelFunc, cache *lbx.LbxCache
         group.AddElement(&uilib.UIElement{
             Layer: layer+1,
             Rect: faceRect,
-            // Try casting the spell on click.
+            RightClick: func(element *uilib.UIElement){
+                if ready { game.inspectWizardTarget(castingPlayer, target, element.Layer) }
+            },
             LeftClickRelease: func(element *uilib.UIElement){
+                if !ready { return }
                 if onPlayerSelectedCallback(target) {
-                    // Spell cast successfully. Change header, create sound, add delay, draw the sparks and remove this uigroup.
+                    ready = false
                     group.AddElement(createSparksElement(faceRect))
                     sound, err := audio.LoadSound(cache, 29)
                     if err == nil {
@@ -168,12 +190,13 @@ func makeSelectSpellBlastTargetUI(finish context.CancelFunc, cache *lbx.LbxCache
     group.AddElement(&uilib.UIElement{
         Layer: layer+1,
         Rect: cancelRect,
+        Escape: func(*uilib.UIElement){ if ready { finish() } },
         LeftClick: func(element *uilib.UIElement){
             cancelIndex = 1
         },
         LeftClickRelease: func(element *uilib.UIElement){
             cancelIndex = 0
-            finish()
+            if ready { finish() }
         },
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             var options ebiten.DrawImageOptions
@@ -186,17 +209,17 @@ func makeSelectSpellBlastTargetUI(finish context.CancelFunc, cache *lbx.LbxCache
     return group
 }
 
-// FIXME: if there are no selectable wizards (because they are all defeated, or the player just doesn't have relations with any others)
-// then return an error instead of showing the UI
-func makeSelectTargetWizardUI(finish context.CancelFunc, cache *lbx.LbxCache, imageCache *util.ImageCache, 
+func (game *Game) makeSelectTargetWizardUI(finish context.CancelFunc,
     initialHeader string, sparksGraphicIndex int, sparksSoundIndex int, castingPlayer *playerlib.Player, playersInGame int,
     // This callback receives a spell target and returns if the selection was valid (bool) and the new menu header change (string)
     onPlayerSelectedCallback func(selectedPlayer *playerlib.Player) (bool, string)) *uilib.UIElementGroup {
 
     if scale.HD {
-        return hdWizardSelection(finish, cache, initialHeader, sparksGraphicIndex, sparksSoundIndex, castingPlayer, playersInGame, onPlayerSelectedCallback)
+        return game.hdWizardSelection(finish, initialHeader, sparksGraphicIndex, sparksSoundIndex, castingPlayer, playersInGame, onPlayerSelectedCallback)
     }
+    cache, imageCache := game.Cache, &game.ImageCache
     group := uilib.MakeGroup()
+    ready := true
 
     const fadeSpeed = 7
     getAlpha := group.MakeFadeIn(fadeSpeed)
@@ -256,19 +279,21 @@ func makeSelectTargetWizardUI(finish context.CancelFunc, cache *lbx.LbxCache, im
         }
         portrait, _ := imageCache.GetImage("lilwiz.lbx", mirror.GetWizardPortraitIndex(target.Wizard.Base, target.Wizard.Banner), 0)
         faceRect := util.ImageRect((x + wizardFacesOffsets[index].X), (y + wizardFacesOffsets[index].Y), portrait)
-        // FIXME: right click should open the wizard's mirror info screen
         group.AddElement(&uilib.UIElement{
             Layer: layer+1,
             Rect: faceRect,
-            // Try casting the spell on click.
+            RightClick: func(element *uilib.UIElement){
+                if ready { game.inspectWizardTarget(castingPlayer, target, element.Layer) }
+            },
             LeftClickRelease: func(element *uilib.UIElement){
+                if !ready { return }
                 if target.Defeated {
                     return
                 }
 
                 castSuccessful, newHeader := onPlayerSelectedCallback(target)
                 if castSuccessful {
-                    // Spell cast successfully. Change header, create sound, add delay, draw the sparks and remove this uigroup.
+                    ready = false
                     group.AddElement(createSparksElement(faceRect))
                     sound, err := audio.LoadSound(cache, sparksSoundIndex)
                     if err == nil {
@@ -341,12 +366,13 @@ func makeSelectTargetWizardUI(finish context.CancelFunc, cache *lbx.LbxCache, im
     group.AddElement(&uilib.UIElement{
         Layer: layer+1,
         Rect: cancelRect,
+        Escape: func(*uilib.UIElement){ if ready { finish() } },
         LeftClick: func(element *uilib.UIElement){
             cancelIndex = 1
         },
         LeftClickRelease: func(element *uilib.UIElement){
             cancelIndex = 0
-            finish()
+            if ready { finish() }
         },
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             var options ebiten.DrawImageOptions

@@ -98,6 +98,8 @@ Playable shores follow the movement grid. In the [eight measured cases](../../di
 
 ## Recheck this build
 
+The 1.31 mechanics follow-up adds three HD batches to the original 39. `ground` exercises six battlefields, `score` covers the results and Hall of Fame, and `targetmirror` checks Spell Blast inspection and the return to targeting. The elimination scene also has its own E09 capture. The earlier comparison counts above describe the original audit.
+
 Run from the project root on a Mac with a graphical session. The tested setup used Apple silicon, Go 1.27.5, Python 3.15.3 for the audit scripts and Python 3.11.18 for the figure tool, the local English archives, and a working Metal display. The images and 3D renders are already embedded. No generation service or Blender installation is needed for QA. Chrome is needed only for the optional browser check.
 
 ### Verify what was delivered

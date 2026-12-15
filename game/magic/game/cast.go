@@ -1044,7 +1044,7 @@ func (game *Game) MakeSubversionUI(caster *playerlib.Player, spell spellbook.Spe
     }
     playersInGame := len(game.Model.Players)
     quit, cancel := context.WithCancel(context.Background())
-    wizSelectionUiGroup := makeSelectTargetWizardUI(cancel, game.Cache, &game.ImageCache, "Choose target for a Subversion spell", 43, spell.Sound, caster, playersInGame, onTargetSelectCallback)
+    wizSelectionUiGroup := game.makeSelectTargetWizardUI(cancel, "Choose target for a Subversion spell", 43, spell.Sound, caster, playersInGame, onTargetSelectCallback)
     return wizSelectionUiGroup, quit, nil
 
 }
@@ -1857,7 +1857,7 @@ func (game *Game) doCastSpellBlast(player *playerlib.Player) {
 
     playersInGame := len(game.Model.Players)
     quit, cancel := context.WithCancel(context.Background())
-    wizSelectionUiGroup = makeSelectSpellBlastTargetUI(cancel, game.Cache, &game.ImageCache, player, playersInGame, onTargetSelectCallback)
+    wizSelectionUiGroup = game.makeSelectSpellBlastTargetUI(cancel, player, playersInGame, onTargetSelectCallback)
     game.Events <- &GameEventRunUI{
         Group: wizSelectionUiGroup,
         Quit: quit,
@@ -1871,7 +1871,7 @@ func (game *Game) doCastCruelUnminding(player *playerlib.Player, spell spellbook
 
     playersInGame := len(game.Model.Players)
     quit, cancel := context.WithCancel(context.Background())
-    wizSelectionUiGroup := makeSelectTargetWizardUI(cancel, game.Cache, &game.ImageCache, "Select target for Cruel Unminding spell", 41, spell.Sound, player, playersInGame, onTargetSelectCallback)
+    wizSelectionUiGroup := game.makeSelectTargetWizardUI(cancel, "Select target for Cruel Unminding spell", 41, spell.Sound, player, playersInGame, onTargetSelectCallback)
     game.Events <- &GameEventRunUI{
         Group: wizSelectionUiGroup,
         Quit: quit,
@@ -1885,7 +1885,7 @@ func (game *Game) doCastDrainPower(player *playerlib.Player, spell spellbook.Spe
 
     playersInGame := len(game.Model.Players)
     quit, cancel := context.WithCancel(context.Background())
-    wizSelectionUiGroup := makeSelectTargetWizardUI(cancel, game.Cache, &game.ImageCache, "Select target for Drain Power spell", 42, spell.Sound, player, playersInGame, onTargetSelectCallback)
+    wizSelectionUiGroup := game.makeSelectTargetWizardUI(cancel, "Select target for Drain Power spell", 42, spell.Sound, player, playersInGame, onTargetSelectCallback)
     game.Events <- &GameEventRunUI{
         Group: wizSelectionUiGroup,
         Quit: quit,

@@ -93,7 +93,7 @@ func TestBookDrawsPreserveSpellPositions(t *testing.T) {
 	// Two known spells and one repeated draw. All five rolls are on ten.
 	var initial Spells
 	rolls := []int{0, 3, 5, 5, 1}
-	initial.drawInitialSpells(band, known, 2, func(n int) int {
+	initial.rollInitialSpells(band, known, 2, func(n int) int {
 		if n != 10 || len(rolls) == 0 {
 			t.Fatalf("initial d%d, %v remaining", n, rolls)
 		}
@@ -107,7 +107,7 @@ func TestBookDrawsPreserveSpellPositions(t *testing.T) {
 
 	var treasure Spells
 	var sizes []int
-	treasure.drawBookSpells(band, known, 3, func(n int) int {
+	treasure.rollBookSpells(band, known, 3, func(n int) int {
 		sizes = append(sizes, n)
 		return 1
 	})
@@ -117,7 +117,7 @@ func TestBookDrawsPreserveSpellPositions(t *testing.T) {
 	var hits [10]int
 	for raw := range 512 {
 		var pool Spells
-		pool.drawInitialSpells(band, Spells{}, 1, func(n int) int { return raw % n })
+		pool.rollInitialSpells(band, Spells{}, 1, func(n int) int { return raw % n })
 		hits[pool.Spells[0].Index-1]++
 	}
 	if hits != [10]int{52, 52, 51, 51, 51, 51, 51, 51, 51, 51} {

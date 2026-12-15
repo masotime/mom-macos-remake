@@ -15,6 +15,12 @@ BR07	No armies on Myrror
 BR08	Both planes hidden
 BR09	Arcanus restored
 BR10	Both planes visible
+BT01	Grassland with roads
+BT02	Hills with mud and an aura
+BT03	Mountains
+BT04	Sea battle on a Floating Island
+BT05	Desert
+BT06	Tundra
 C01	Arcanus • Flying Fortress
 C02	Arcanus • Famine
 C03	Arcanus • Cursed Lands
@@ -113,6 +119,7 @@ E05	Spell of Mastery warning
 E06	Laboratory vortex
 E07	Standalone victory scene
 E08	Player victory
+E09	Rival permanently eliminated
 EF01	Fade out of victory
 F01	Game settings
 F02	Select a wizard
@@ -289,6 +296,10 @@ MH06	Full treasure
 MH07	Empty treasure
 MH08	Choose a unit
 MH09	Cancel unit choice
+MI01	Spell Blast • insufficient mana
+MI02	Rival Mirror over Spell Blast
+MI03	Infernal Power tooltip
+MI04	Return to Spell Blast
 MM01	Death Swordsmen
 MM02	Undead help
 MM03	Brax with three relics
@@ -429,6 +440,12 @@ S78	Summon a hero
 S79	Summon a heroine
 S80	Summon a champion
 S81	Summon an artifact
+SC01	Mastery victory score
+SC02	Defeat score
+SC03	Empty Hall of Fame
+SC04	Full Hall of Fame with the new score selected
+SC05	Continue from the title
+SC06	Unranked score
 TP01	Melee attack
 TP02	Ranged magic
 TP03	Defense

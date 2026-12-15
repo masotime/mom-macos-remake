@@ -134,7 +134,7 @@ func coverageObserve(i *Image){
         replace[str(game/"game/coverage.go")]=str(here/"coverage.go.txt")
         replace[str(game/"maplib/coverage_coast.go")]=str(here/"coast.go.txt")
         for snippet in here.glob("probe_*.go.txt"):
-            if opt.before and snippet.name in ("probe_variants.go.txt", "probe_opening.go.txt", "probe_site.go.txt", "probe_score.go.txt"):
+            if opt.before and snippet.name in ("probe_variants.go.txt", "probe_opening.go.txt", "probe_site.go.txt", "probe_score.go.txt", "probe_targetmirror.go.txt"):
                 continue
             replace[str(game/"game"/snippet.stem)]=str(snippet)
     # Supply deterministic press/release samples through normal pointer
@@ -179,6 +179,41 @@ func DrawClosing(screen *ebiten.Image) {
 }
 """ % ("\n".join(notices[:2]), notices[2]))
         replace[str(game/"mainview/coverage_boundary.go")]=str(status)
+        # The original wizard selectors took caches directly. The current
+        # ones use the active game to open a nested Mirror.
+        inject(game/"game/probe_cast.go", [
+            (f"q.{name}(done, ", f"{name}(done, q.Cache, &q.ImageCache, ")
+            for name in ("makeSelectSpellBlastTargetUI", "makeSelectTargetWizardUI")
+        ])
+        inject(game/"game/probe_battle.go", [
+            ("c.CreateRangeAttack(u, target, true)", "c.CreateRangeAttack(u, target)")
+        ])
+        # The baseline had only three exile scenes, no distinct outcome
+        # argument, and no item or building details on its result screen.
+        def adapt_probe(name, first, after, body):
+            source = (here/f"probe_{name}.go.txt").read_text()
+            start = source.index(first)
+            inject(game/f"game/probe_{name}.go", [(source[start:source.index(after, start)], body)])
+
+        adapt_probe("forces", "for _, scene := range []struct", "run, draw := q.masteryEnd(rival)", """
+    previous := human.Defeated
+    for i, loser := range []*player.Player{rival, human, human} {
+        human.Defeated = i == 2
+        victor := rival
+        if i == 0 { victor = human }
+        run, draw := banish.ShowBanishAnimation(q.Cache, victor, loser)
+        q.movie(fmt.Sprintf("E0%d", i+1), true, run, draw, 49, 116, 188)
+    }
+    human.Defeated = previous
+    """)
+        adapt_probe("selection", 'names := []string{"Smithy"', "end.ReportCompany(",
+                    "end := combat.MakeCombatEndScreen(q.Cache, outcome, len(company), n+1, 3000, 4)\n")
+        # Preserve the baseline's units for earthquake and meteor losses.
+        inject(game/"game/probe_events.go", [
+            ("MakeEarthquakeEvent(1, c.Name, 0, 1, 3)", "MakeEarthquakeEvent(1, c.Name, 2000, 4, 3)"),
+            ("MakeGreatMeteorEvent(1, c.Name, 0, 2, 1)", "MakeGreatMeteorEvent(1, c.Name, 3, 4, 2)"),
+            ('e.Message = "News from Arlen\\n" + e.Message', "")
+        ])
         # The old selector took a single stack instead of a whole tile.
         market=build/"market.go"
         market.write_text((here/"probe_market.go.txt").read_text().replace("q.doSelectUnit(f, p, group.Units())", "q.doSelectUnit(f, p, group)"))

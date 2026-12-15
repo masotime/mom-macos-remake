@@ -21,7 +21,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/util"
-	"github.com/kazzmir/master-of-magic/lib/lbx"
+	"github.com/kazzmir/master-of-magic/lib/font"
 )
 
 func targetButton(group *ui.UIElementGroup, layer ui.UILayer, box image.Rectangle, label string, fader *util.AlphaFadeFunc, enabled func() bool, act func()) *ui.UIElement {
@@ -91,7 +91,9 @@ func hdTargetFlare(group *ui.UIElementGroup, layer ui.UILayer, face image.Rectan
 	}}
 }
 
-func hdWizardSelection(finish context.CancelFunc, cache *lbx.LbxCache, header string, effect, sound int, caster *player.Player, playersInGame int, cast func(*player.Player) (bool, string)) *ui.UIElementGroup {
+var wizardTargetPanel = image.Rect(20, 9, 300, 191)
+
+func (game *Game) hdWizardSelection(finish context.CancelFunc, header string, effect, sound int, caster *player.Player, playersInGame int, cast func(*player.Player) (bool, string)) *ui.UIElementGroup {
 	group := ui.MakeGroup()
 	fader := group.MakeFadeIn(7)
 	ready := true
@@ -106,7 +108,7 @@ func hdWizardSelection(finish context.CancelFunc, cache *lbx.LbxCache, header st
 	available := slices.ContainsFunc(known, selectable)
 	group.AddElement(&ui.UIElement{Layer: layer - 1, Draw: func(_ *ui.UIElement, dst *ebiten.Image) {
 		a := fader()
-		ui.DrawHDPanel(dst, image.Rect(20, 9, 300, 191), a)
+		ui.DrawHDPanel(dst, wizardTargetPanel, a)
 		skin.Center(dst, header, image.Rect(35, 13, 285, 32), 12, skin.Gold, a)
 		skin.Line(dst, 32, 33, 256, a)
 		if ready {
@@ -137,6 +139,17 @@ func hdWizardSelection(finish context.CancelFunc, cache *lbx.LbxCache, header st
 			Rect: r, Layer: layer,
 			Inside:    func(*ui.UIElement, int, int) { hover = true },
 			NotInside: func(*ui.UIElement) { hover = false },
+			RightClick: func(e *ui.UIElement) {
+				if ready {
+					game.inspectWizardTarget(caster, p, e.Layer)
+				}
+			},
+			Tooltip: func(*ui.UIElement) (string, *font.Font) {
+				if ready && p != nil && !p.Defeated && !p.Banished {
+					return "Right-click to view " + p.Wizard.Name + " in the Mirror.", nil
+				}
+				return "", nil
+			},
 			LeftClickRelease: func(*ui.UIElement) {
 				if !ready || !selectable(p) {
 					return
@@ -149,7 +162,7 @@ func hdWizardSelection(finish context.CancelFunc, cache *lbx.LbxCache, header st
 				}
 				chosen = true
 				group.AddElement(hdTargetFlare(group, layer+1, face, effect, &fader))
-				if s, err := audio.LoadSound(cache, sound); err == nil {
+				if s, err := audio.LoadSound(game.Cache, sound); err == nil {
 					s.Play()
 				}
 				group.AddDelay(60, func() {

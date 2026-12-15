@@ -3,6 +3,7 @@ package mirror
 import (
 	"fmt"
 	"image"
+	"image/color"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -14,10 +15,16 @@ import (
 // Rival shows the other wizard's public details and attitude toward us.
 // The player's own gold and mana fields never carry over to this card.
 func Rival(ui *uilib.UI, observer, rival *playerlib.Player) *uilib.UIElement {
-	return hdMirror(ui, rival, false, rival.PlayerRelations[observer])
+	return RivalOver(ui, observer, rival, image.Rectangle{})
 }
 
-func hdMirror(ui *uilib.UI, p *playerlib.Player, showResources bool, rel *playerlib.Relationship) *uilib.UIElement {
+// RivalOver dims the parent panel during the Mirror's fade. A centered
+// dialog's transparent margins can expose the wider map below.
+func RivalOver(ui *uilib.UI, observer, rival *playerlib.Player, parent image.Rectangle) *uilib.UIElement {
+	return hdMirror(ui, rival, false, rival.PlayerRelations[observer], parent)
+}
+
+func hdMirror(ui *uilib.UI, p *playerlib.Player, showResources bool, rel *playerlib.Relationship, parent image.Rectangle) *uilib.UIElement {
 	fade := ui.MakeFadeIn(7)
 	closing := false
 	e := &uilib.UIElement{Rect: image.Rect(0, 0, 320, 200), Layer: 1}
@@ -33,7 +40,11 @@ func hdMirror(ui *uilib.UI, p *playerlib.Player, showResources bool, rel *player
 	e.Escape = close
 	retorts := ui.BindRetorts(e)
 	e.Draw = func(_ *uilib.UIElement, dst *ebiten.Image) {
-		drawMirror(dst, p, showResources, rel, retorts, fade())
+		a := fade()
+		if !parent.Empty() {
+			skin.Fill(dst, parent, color.NRGBA{0, 8, 12, 166}, a)
+		}
+		drawMirror(dst, p, showResources, rel, retorts, a)
 	}
 	return e
 }

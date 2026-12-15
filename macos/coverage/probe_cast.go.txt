@@ -63,10 +63,10 @@ func (q *audit) casting() {
 		_, done := context.WithCancel(context.Background())
 		var g *ui.UIElementGroup
 		if j == 0 {
-			g = makeSelectSpellBlastTargetUI(done, q.Cache, &q.ImageCache, p, 5, func(other *player.Player) bool { count++; return true })
+			g = q.makeSelectSpellBlastTargetUI(done, p, 5, func(other *player.Player) bool { count++; return true })
 		} else {
 			name := []string{"", "Cruel Unminding", "Drain Power", "Subversion"}[j]
-			g = makeSelectTargetWizardUI(done, q.Cache, &q.ImageCache, "Choose target for "+name, 40+j, 29, p, 5, func(other *player.Player) (bool, string) {
+			g = q.makeSelectTargetWizardUI(done, "Choose target for "+name, 40+j, 29, p, 5, func(other *player.Player) (bool, string) {
 				count++
 				return true, other.Wizard.Name + " loses 7 points of casting ability"
 			})

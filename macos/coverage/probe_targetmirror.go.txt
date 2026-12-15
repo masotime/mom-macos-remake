@@ -1,0 +1,68 @@
+package game
+
+import (
+	"context"
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+)
+
+func init() { probes["targetmirror"] = (*audit).targetMirror }
+
+// Inspect a known but too expensive cast. Return to the same target list.
+func (q *audit) targetMirror() {
+	defer panelSession()()
+	p := q.army(true).Player.(*player.Player)
+	r := q.army(false).Player.(*player.Player)
+	r.Wizard.Books = []data.WizardBook{{Magic: data.DeathMagic, Count: 9}}
+	r.Wizard.Retorts = []data.Retort{data.RetortInfernalPower}
+	r.Mana, r.Gold, r.Fame = 924, 812, 14
+	r.Personality, r.Objective = player.Ruthless, player.Militarist
+	r.AwarePlayer(p)
+	p.AwarePlayer(r)
+	p.Mana = 45
+	spells := q.AllSpells()
+	r.OrderSpell(spells.FindByName("Death Wish"))
+	r.CastingSpellProgress = 189
+	ctx, done := context.WithCancel(context.Background())
+	defer done()
+	g := q.makeSelectSpellBlastTargetUI(done, p, 5, func(*player.Player) bool { panic("inspecting committed the spell") })
+	q.HudUI.AddGroup(g)
+	defer q.HudUI.RemoveGroup(g)
+	show := func(id string) {
+		q.wide(id, func(dst *ebiten.Image) { scale.Wide = false; q.DrawPanel(dst, q.panel) })
+	}
+	key := func(x, y int, s string) { panelPoint(x, y, s); q.HudUI.StandardUpdate() }
+	for range 60 {
+		key(65, 67, "")
+	}
+	show("MI01")
+	key(65, 67, "right")
+	for range 15 {
+		key(138, 40, "")
+	}
+	show("MI02")
+	el := q.HudUI.GetHighestLayer()
+	if len(el) != 1 || el[0].Layer != 4 {
+		panic("wrong mirror layer")
+	}
+	for range 50 {
+		key(138, 40, "")
+	}
+	show("MI03")
+	if el[0].Tooltip == nil {
+		panic("missing retort tooltip")
+	}
+	if tip, _ := el[0].Tooltip(el[0]); tip == "" {
+		panic("empty retort tooltip")
+	}
+	el[0].Escape(el[0])
+	for range 12 {
+		key(-10, -10, "")
+	}
+	show("MI04")
+	if ctx.Err() != nil || p.Mana != 45 || q.HudUI.GetHighestLayerValue() != 3 || r.CastingSpellProgress != 189 {
+		panic("target changed")
+	}
+}
