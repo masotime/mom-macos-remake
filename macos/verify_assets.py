@@ -1,9 +1,11 @@
-"""Check a recovered HD source tree and optionally compare its locally rebuilt opening."""
+"""Verify HD source assets and optional local game and studio bundles."""
 
 import argparse
 import csv
 import hashlib
 import json
+import plistlib
+import subprocess
 from pathlib import Path
 import sys
 
@@ -50,6 +52,50 @@ def check_art():
     print(f"Verified {len(models)} editable unit scenes and the ramparts.")
 
 
+def external_art():
+    # Only assets dropped from the Mach-O move into the resource folder.
+    # The same directory can contain files embedded by its parent package.
+    rows = {Path(row["File"]): row["SHA256"] for row in table(HERE / "coverage/assets.tsv")}
+    internal = set(embeds(ROOT, tags="macbundle"))
+    if not internal <= rows.keys():
+        raise ValueError(f"Unrecorded bundle embeds {sorted(internal - rows.keys())}")
+    return {file.relative_to("game/magic"): rows[file] for file in rows.keys() - internal}
+
+
+def check_bundle_art(app, expected):
+    # Compare independently to the reviewed inventory, even when the three
+    # apps share APFS blocks with the working tree.
+    root = app / "Contents/Resources/Art"
+    actual = {f.relative_to(root) for f in root.rglob("*") if f.is_file()}
+    if not expected or actual != expected.keys():
+        raise ValueError(f"{app.name} art differs from inventory {sorted(actual ^ expected.keys())}")
+    for file, sha in expected.items():
+        if (root / file).is_symlink() or digest(root / file) != sha:
+            raise ValueError(f"Changed or linked image in {app.name} {file}")
+    print(f"Verified {len(expected):,} packaged images in {app.name}.")
+
+
+def check_studios(game, expected):
+    for mode, name, required in [
+        ("cutscenes", "Cutscene Studio", {"SPELLDAT.LBX", "DESC.LBX", "MUSIC.LBX"}),
+        ("combat", "Combat Studio", {"CMBTSND.LBX", "SOUNDFX.LBX"}),
+    ]:
+        bundle = game.with_name(name + ".app")
+        info = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
+        if (info["CFBundleIdentifier"] != "local.masotime.masterofmagic.hd." + mode
+                or info["CFBundleExecutable"] != name):
+            raise ValueError(f"Wrong studio identity for {name}")
+        subprocess.run(["codesign", "--verify", "--strict", "--deep", bundle], check=True)
+        subprocess.run(["lipo", "-verify_arch", "arm64", bundle / "Contents/MacOS" / name], check=True)
+        data = bundle / "Contents/Resources/GameData"
+        if {p.name for p in data.iterdir()} != required:
+            raise ValueError(f"Unexpected data inventory in {name}")
+        for file in required:
+            if (data / file).is_symlink() or digest(data / file) != digest(game / "Contents/Resources/GameData" / file):
+                raise ValueError(f"Missing or linked local file in {name} {file}")
+        check_bundle_art(bundle, expected)
+
+
 def check_movie(app):
     movie = app / "Contents/Resources/GameData/IntroHD"
     manifest = json.loads((movie / "index.json").read_text())
@@ -73,8 +119,15 @@ def check_movie(app):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--app", type=Path, help="also verify the HD movie inside this local app")
+    parser.add_argument("--app", type=Path, help="also verify the HD artwork and movie inside this local app")
+    parser.add_argument("--studios", action="store_true", help="verify both studios built next to --app")
     args = parser.parse_args()
+    if args.studios and not args.app:
+        parser.error("--studios requires --app")
     check_art()
     if args.app:
+        expected = external_art()
+        check_bundle_art(args.app, expected)
         check_movie(args.app)
+        if args.studios:
+            check_studios(args.app, expected)

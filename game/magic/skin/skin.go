@@ -3,19 +3,16 @@ package skin
 
 import (
 	"bytes"
-	"embed"
 	"image"
 	"image/png"
+	"io/fs"
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-//go:embed *.png
-var files embed.FS
-
 func painting(name string) image.Image {
-	data, err := files.ReadFile(name + ".png")
+	data, err := fs.ReadFile(files, name+".png")
 	if err != nil {
 		panic(err)
 	}

@@ -2,18 +2,14 @@ package hdart
 
 import (
 	"bytes"
-	"embed"
 	"image"
 	"image/png"
+	"io/fs"
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 )
-
-//go:embed resources.png boroughs.png arbours.png stockades.png
-//go:embed relief.png sites.png highlands.png marshes.png crossings.png faewood.png nether.png rift.png
-var plates embed.FS
 
 // Cut through the transparent gutters. Some sheets have an uneven skyline.
 // Each row owns its horizontal cuts in case two adjacent sprites lean.
@@ -46,7 +42,7 @@ func (p plate) box(n int, b image.Rectangle) image.Rectangle {
 	return image.Rect(xs[col], ys[row], xs[col+1], ys[row+1]).Inset(1)
 }
 func (p plate) read() image.Image {
-	raw, err := plates.ReadFile(p.file + ".png")
+	raw, err := fs.ReadFile(plates, p.file+".png")
 	if err != nil {
 		panic(err)
 	}

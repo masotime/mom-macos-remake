@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import plistlib
 import shutil
-from subprocess import run
+from subprocess import check_output, run
 import tempfile
 import zipfile
 
@@ -31,6 +31,11 @@ def copy_icon(resources, source):
         png = Path(temp) / 'icon.png'
         with zipfile.ZipFile(installer) as package:
             png.write_bytes(package.read('data/noarch/support/icon.png'))
+        return encode_icon(resources, png)
+
+
+def encode_icon(resources, png):
+    with tempfile.TemporaryDirectory(dir=BUILD) as temp:
         icons = Path(temp) / 'Game.iconset'
         icons.mkdir()
         for size in [16, 32, 128, 256, 512]:
@@ -71,7 +76,43 @@ def sign(path):
     run(['codesign', '--force', '--sign', '-', '--timestamp=none', path], check=True)
 
 
-def package(binary, source, classic=False, hd=False):
+ART_GROUPS = ('skin', 'combat/hdart', 'cityview/hdart', 'maplib/hdart')
+
+
+def bundle_art():
+    # Ask Go for the default embeds. This also picks up work in progress
+    # before the release inventory is regenerated.
+    game = ROOT/'game/magic'
+    packages = ['./game/magic/'+g for g in ART_GROUPS]
+    layout = r'{{$base := .Dir}}{{range .EmbedFiles}}{{$base}}/{{.}}{{"\n"}}{{end}}'
+    paths = check_output(['go', 'list', '-mod=readonly', '-f', layout, *packages], cwd=ROOT, text=True)
+    images = [Path(path).relative_to(game) for path in paths.splitlines()
+              if path.endswith(('.png', '.jpg'))]
+    if {str(path.parent) for path in images} != set(ART_GROUPS):
+        raise ValueError("Incomplete set of HD art groups")
+    return images
+
+
+def store(source, target):
+    if source.is_symlink() or not clone(source, target):
+        shutil.copyfile(source, target)
+
+
+def include_art(resources, images):
+    root = resources/'Art'
+    for group in ART_GROUPS:
+        (root/group).mkdir(parents=True)
+    for image in images:
+        store(ROOT/'game/magic'/image, root/image)
+
+
+def licenses(resources):
+    shutil.copyfile(ROOT/'LICENSE', resources/'Engine-License.txt')
+    for path in [ROOT/'lib/font/Alegreya-OFL.txt', ROOT/'game/magic/game/hdart/Cinzel-OFL.txt']:
+        shutil.copyfile(path, resources/path.name)
+
+
+def package(binary, source, classic=False, hd=False, images=()):
     name = 'ReMoM Classic' if classic else 'Master of Magic'
     identifier = 'local.masotime.' + ('remomclassic' if classic else 'masterofmagic')
     if hd:
@@ -95,7 +136,7 @@ def package(binary, source, classic=False, hd=False):
         mac.mkdir(parents=True)
         data.mkdir(parents=True)
         for filename, original in files.items():
-            shutil.copyfile(original, data/filename)
+            store(original, data/filename)
         # The original starting picks are stored outside SPELLDAT.LBX.
         # Include only a verified local table, never an executable.
         if not classic:
@@ -108,6 +149,7 @@ def package(binary, source, classic=False, hd=False):
                     (data / 'START131.DAT').write_bytes(order)
         if hd:
             include_opening(data)
+            include_art(resources, images)
         executable = mac/name
         shutil.copy2(binary, executable)
         run(['lipo', '-verify_arch', 'arm64', executable], check=True)
@@ -121,42 +163,102 @@ def package(binary, source, classic=False, hd=False):
                 shutil.copyfile(BUILD/'sdl-local/share/licenses'/lib/'LICENSE.txt', resources/(lib+'.txt'))
             shutil.copyfile(BUILD/'classic-src/LICENSE.md', resources/'ReMoM-License.md')
         else:
-            shutil.copyfile(ROOT/'LICENSE', resources/'Engine-License.txt')
-            for path in [ROOT/'lib/font/Alegreya-OFL.txt', ROOT/'game/magic/game/hdart/Cinzel-OFL.txt']:
-                shutil.copyfile(path, resources/path.name)
+            licenses(resources)
         info = dict(CFBundleIdentifier=identifier, CFBundleExecutable=name, CFBundleName=name,
                     CFBundleDisplayName=name, CFBundlePackageType='APPL', CFBundleVersion='1',
                     CFBundleShortVersionString='1.0', NSHighResolutionCapable=True,
                     LSApplicationCategoryType='public.app-category.strategy-games',
                     LSMinimumSystemVersion='13.0', **copy_icon(resources, source))
-        (contents/'Info.plist').write_bytes(plistlib.dumps(info))
-        sign(app)
-        run(['codesign', '--verify', '--deep', '--strict', app], check=True)
-        # Replace only our own previously generated bundle, after all checks.
-        if target.exists():
-            old = plistlib.loads((target/'Contents/Info.plist').read_bytes())
-            if old.get('CFBundleIdentifier') != identifier or target.is_symlink():
-                raise ValueError(f'Unrelated app at {target}')
-            target.rename(Path(temp)/'previous.app')
+        publish(app, info)
+
+
+def publish(app, info):
+    target = DIST / app.name
+    (app/'Contents/Info.plist').write_bytes(plistlib.dumps(info))
+    sign(app)
+    run(['codesign', '--verify', '--deep', '--strict', app], check=True)
+    # Only replace a previously generated bundle, after all checks.
+    if target.is_symlink():
+        raise ValueError(f'Unrelated app at {target}')
+    previous = app.parent / 'previous.app'
+    if target.exists():
+        old = plistlib.loads((target/'Contents/Info.plist').read_bytes())
+        if old.get('CFBundleIdentifier') != info['CFBundleIdentifier']:
+            raise ValueError(f'Unrelated app at {target}')
+        target.rename(previous)
+    try:
         app.rename(target)
+    except OSError:
+        if previous.exists() and not target.exists():
+            previous.rename(target)
+        raise
     print(target, flush=True)
+
+
+def compile_game(binary, hd, mode=None):
+    flags = []
+    if hd:
+        link = '-X main.edition=HD'
+        if mode:
+            link += ' -X main.studioMode='+mode
+        flags = ['-tags=macbundle', '-ldflags', link]
+    run(['go', 'build', '-mod=readonly', '-trimpath', *flags, '-o', binary, './game/magic'], cwd=ROOT,
+        env={**os.environ, 'GOARCH':'arm64', 'CGO_ENABLED':'1', 'MACOSX_DEPLOYMENT_TARGET':'13.0',
+             'CGO_CFLAGS':'-O2 -g -mmacosx-version-min=13.0',
+             'CGO_LDFLAGS':'-O2 -g -mmacosx-version-min=13.0'}, check=True)
+
+
+def studios(images):
+    # Each bundle has its own Mach-O entry point and identity. Unsigned
+    # artwork inputs can share APFS blocks after the executables are signed.
+    src = ROOT/'macos/studios'
+    game = DIST/'Master of Magic HD.app/Contents/Resources/GameData'
+    with tempfile.TemporaryDirectory(dir=BUILD) as temp:
+        tools = Path(temp)
+        run(['xcrun', 'clang', '-fobjc-arc', '-arch', 'arm64', '-mmacosx-version-min=13.0',
+             '-framework', 'AppKit', src/'icon.m', '-o', tools/'icon'], check=True)
+        for mode, name, art, required in [
+                ('cutscenes', 'Cutscene Studio', 'lectern', ('SPELLDAT', 'DESC', 'MUSIC')),
+                ('combat', 'Combat Studio', 'company', ('CMBTSND', 'SOUNDFX'))]:
+            with tempfile.TemporaryDirectory(dir=DIST) as stage:
+                app = Path(stage)/(name+'.app')
+                mac, resources = app/'Contents/MacOS', app/'Contents/Resources'
+                mac.mkdir(parents=True)
+                data = resources/'GameData'
+                data.mkdir(parents=True)
+                compile_game(mac/name, True, mode)
+                for item in required:
+                    store(game/(item+'.LBX'), data/(item+'.LBX'))
+                licenses(resources)
+                include_art(resources, images)
+                png = tools/(mode+'.png')
+                run([tools/'icon', mode, ROOT/'game/magic/skin'/(art+'.png'), png], check=True)
+                publish(app, dict(CFBundleIdentifier='local.masotime.masterofmagic.hd.'+mode,
+                                  CFBundleExecutable=name, CFBundleName=name, CFBundleDisplayName=name,
+                                  CFBundlePackageType='APPL', CFBundleVersion='1',
+                                  CFBundleShortVersionString='1.0', NSHighResolutionCapable=True,
+                                  LSMinimumSystemVersion='13.0',
+                                  LSApplicationCategoryType='public.app-category.developer-tools',
+                                  **encode_icon(resources, png)))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, default=DEFAULT_DATA)
     parser.add_argument('--reference', action='store_true', help='Also build the ReMoM comparison app')
-    parser.add_argument('--hd', action='store_true', help='Build the 1440p edition with the opening movie and main menu')
+    parser.add_argument('--hd', action='store_true', help='Build the 1440p game and both standalone animation studios')
     args = parser.parse_args()
     source = args.data.resolve()
     BUILD.mkdir(exist_ok=True)
-    binary = BUILD/('magic-hd' if args.hd else 'magic-game')
-    flags = ['-ldflags', '-X main.edition=HD'] if args.hd else []
-    run(['go', 'build', '-mod=readonly', '-trimpath', *flags, '-o', binary, './game/magic'], cwd=ROOT,
-        env={**os.environ, 'GOARCH':'arm64', 'CGO_ENABLED':'1', 'MACOSX_DEPLOYMENT_TARGET':'13.0',
-             'CGO_CFLAGS':'-O2 -g -mmacosx-version-min=13.0',
-             'CGO_LDFLAGS':'-O2 -g -mmacosx-version-min=13.0'}, check=True)
-    package(binary, source, hd=args.hd)
+    # The signed app is the deliverable. Release the large unsigned staging
+    # binary as soon as packaging finishes, including failed builds.
+    with tempfile.TemporaryDirectory(dir=BUILD) as temp:
+        binary = Path(temp)/('magic-hd' if args.hd else 'magic-game')
+        images = bundle_art() if args.hd else ()
+        compile_game(binary, args.hd)
+        package(binary, source, hd=args.hd, images=images)
+    if args.hd:
+        studios(images)
     if args.reference:
         import reference
         package(reference.build(), source, classic=True)

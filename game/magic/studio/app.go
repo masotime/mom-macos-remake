@@ -34,21 +34,29 @@ func Run(mode, path string, sound bool) error {
 	default:
 		return fmt.Errorf("unknown sandbox %q, choose cutscenes or combat", mode)
 	}
+	var cache *lbx.LbxCache
 	if path == "" {
-		path = os.Getenv("MOM_DATA")
-	}
-	if path == "" {
+		// A studio bundle carries only the local files its scene needs.
+		// The general data search requires a complete game installation.
 		exe, err := os.Executable()
 		if err != nil {
 			return err
 		}
-		path = filepath.Join(filepath.Dir(exe), "..", "Resources", "GameData")
+		folder := filepath.Join(filepath.Dir(exe), "..", "Resources", "GameData")
+		if info, err := os.Stat(folder); err == nil && info.IsDir() {
+			cache = lbx.MakeLbxCache(os.DirFS(folder))
+		} else {
+			path = os.Getenv("MOM_DATA")
+		}
+	}
+	if path != "" {
+		cache = lbx.CacheFromPath(path)
 	}
 	scale.HD = true
 	scale.UpdateScale(7)
 	font.EnableHD()
 	audio.Initialize()
-	app, err := New(lbx.CacheFromPath(path), scene)
+	app, err := New(cache, scene)
 	if err != nil {
 		return err
 	}

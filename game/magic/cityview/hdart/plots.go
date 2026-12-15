@@ -4,10 +4,10 @@ package hdart
 
 import (
 	"bytes"
-	"embed"
 	"image"
 	"image/draw"
 	"image/png"
+	"io/fs"
 	"log"
 	"sync"
 
@@ -15,9 +15,6 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 )
-
-//go:embed *.png
-var paintings embed.FS
 
 // Source rectangles are in artist pixels. The destination footprint is in
 // original city coordinates, anchored at the bottom left of a building slot.
@@ -31,7 +28,7 @@ type Plot struct {
 }
 
 func Read(name string) image.Image {
-	buf, err := paintings.ReadFile(name + ".png")
+	buf, err := fs.ReadFile(paintings, name+".png")
 	if err == nil {
 		var im image.Image
 		im, err = png.Decode(bytes.NewReader(buf))

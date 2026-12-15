@@ -17,9 +17,10 @@ FORMAT = """{{if and .Module .Module.Main .EmbedFiles}}{{$base := .Dir}}{{range 
 POSE = re.compile(r"^(.+)-(\d\d)\.png$")
 
 
-def embeds(project=ROOT):
+def embeds(project=ROOT, *, tags=""):
+    flags = ["-tags=" + tags] if tags else []
     files = subprocess.check_output(
-        ["go", "list", "-mod=readonly", "-deps", "-f", FORMAT, "./game/magic"],
+        ["go", "list", "-mod=readonly", *flags, "-deps", "-f", FORMAT, "./game/magic"],
         text=True, cwd=project)
     return sorted(set(Path(line).relative_to(project) for line in files.splitlines() if line))
 

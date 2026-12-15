@@ -85,6 +85,7 @@ func DefaultGameConfig() GameConfig {
 
 // Selected at link time for the separate, self-contained widescreen app.
 var edition string
+var studioMode string
 
 type MagicGame struct {
     sample bool
@@ -1049,7 +1050,7 @@ func loadGameConfig() GameConfig {
     var aiMode string
     var config string
 
-    flag.StringVar(&sandbox, "sandbox", "", "open a standalone HD preview: cutscenes or combat")
+    flag.StringVar(&sandbox, "sandbox", studioMode, "open a standalone HD preview: cutscenes or combat")
     flag.StringVar(&dataPath, "data", "", "path to master of magic lbx data files. Give either a directory or a zip file. Data is searched for in the current directory if not given.")
     flag.BoolVar(&enableMusic, "music", true, "enable music and the opening soundtrack")
     flag.BoolVar(&startSample, "sample", false, "open the Alderkeep demonstration (HD only)")
