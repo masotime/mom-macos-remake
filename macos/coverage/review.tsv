@@ -39,7 +39,12 @@ game/game.go	Game.GetWizardAnimal	source	upstream	notices,fizzle	Shared Classic 
 game/hd_advisors.go	.*	draw	native	council	Fades a full resolution vector chart with live name labels.
 game/hd_art.go	.*	draw	native	watch	Filtered compositing of HD world art or a scaled full panel.
 game/hd_fog.go	.*	draw	native	terrain,works	Live visibility mask and edge treatment from explored tiles.
+game/hd_founding\.go	DrawFounding	region	native	notices	Clip the crew to the far side of the HD wagon while the first figure steps out.
+game/hd_founding\.go	buildDwelling	*	native	notices	Reveal the painted OutpostDwelling in bands, then draw the full house with linear filtering.
+game/hd_founding\.go	(drawCaravan|plantStandard)	draw	native	notices	Draw the local FormationImage wagon and FounderFrame traveler with the town's banner.
 game/hd_hud.go	Game\.drawHD	*	native	works,watch,terrain	The map uses the HD world renderer and a cropped section of the painted leather for its controls.
+game/hd_laboratory\.go	invocation\.(cast|companion)	draw	native	market	The mirrored caster and companion sample the HD casting sheet and familiar art with linear filtering.
+game/hd_laboratory\.go	invocation\.charm	draw	native	market	The procedural column shader emits light at the scaled stage resolution.
 game/hd_hud.go	hdView\.drawThinking	*	native	handoff	The wait notice draws a measured label and hourglass on a fresh 408 by 80 canvas, then fades that image in place.
 game/hd_minimap.go	.*	*	native	roster,works,watch	HD landscape is rendered at the resolution of the inset.
 game/hd_mastery.go	.*	*	native	planet,ending,crown	The end screen uses the individual planes and the orbital shader, resampled after supersampling.
@@ -78,6 +83,10 @@ setup/new-wizard.go	NewWizardScreen.MakeSelectBannerUI	*	rebound	setup	hdWizard 
 skin/bookshelf.go	.*	*	native	setup	Three leather bindings per school and separate walnut, ledge and support pieces use filtered crops of the embedded paintings.
 skin/(?!bookshelf\.go).*	.*	*	native	catalogue,manual,globals,events	Shared HD paintings, masks, icon atlases, orbs, particles and weather. Catalogue checks enumerate their inputs.
 spellbook/hd.go	.*	*	native	books,grimoire,library	Parchment is sampled from the book painting.
+spellbook/hd_inscription\.go	(Inscription\.Draw|turnLeaf)	*	native	study	Render both sides of the curling leaf from the current high resolution study spreads, with a stationary half clipped at the spine.
+spellbook/hd_inscription\.go	inkHelix	*	native	study	The twin trails reveal the HD printing through a widening clip in the rune layer.
+spellbook/hd_runes\.go	(init|drawRunes)	*	native	study,grimoire	Slice glyphs from a canvas of vector pen strokes, then tint and filter them on the parchment.
+studio/view\.go	(paint|App\.drawDetails)	*	native		Studio controls resample the HD scene and a moving inset of the wagon. Inspect the two signed studios separately from campaign probes.
 spellbook/spell.go	makeAdditionalPowerElements	*	upstream	study	The HD book opens powerPicker and returns before creating these controls.
 spellbook/spell.go	(MakeSpellBookCastUI|ShowSpellBook)	source	layout	books,study,grimoire,library	Page timing, filter bounds and learning counter. Only the Classic book calls makeAdditionalPowerElements. The HD book paints its pages, tabs, selection and additional power.
 spellbook/spell.go	(MakeSpellBookCastUI|ShowSpellBook)	draw	upstream	books,study,grimoire,library	Both HD book drawers return before renderPage, getHalfPageImage and getPageImage. These are Classic page effects only.
@@ -89,6 +98,10 @@ ui/ui.go	.*	helper	native	help,roster	RenderTooltip uses scalable text and a pro
 units/graphics.go	.*	source	layout	roster	Shared unit background helper used for Classic art or original dimensions. HD uses a portrait in a banner-colored frame.
 unitview/combat.go	.*	*	upstream	battle,cards,fields	Callers use painted cards and Blender formations. These helpers only submit the original Classic tiles, figures and outlines.
 unitview/hd.go	.*	*	native	cards,notices	Filtered full-color roster portrait.
+unitview/hd_figure\.go	(readFormation|uploadFormation)	source	native	cards,muster	Decode the local formation PNG, validate dimensions, tint the cloth and upload the sheet once per pose and banner.
+unitview/hd_figure\.go	(FormationImage|NewInspection|DrawFormation)	region	native	cards,muster,orders	Crop a directional cell, measure the visible silhouette or clip a figure emerging through the ground.
+unitview/hd_figure\.go	DrawFormation	draw	native	cards,muster,orders	Filter the current HD figure pose with the requested visibility, sleep or loss effect.
+unitview/hd_founder\.go	(init|FounderFrame)	*	native	notices	Decode the locally rendered crew sheet and crop one pose for the chosen race and banner.
 unitview/ui.go	.*	source	layout	cards	Card and slot geometry. GetUnitOverworldImage returns a Classic image only to callers which gate its draw.
 unitview/ui.go	.*	helper	native	cards	RenderUnitInfoNormal returns after the HD header, stats and upkeep.
 unitview/unit.go	makeItemPopup	helper	native	vault,cards,mementos	RenderArtifactBox redirects to drawItemDetail in HD.

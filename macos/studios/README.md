@@ -14,7 +14,7 @@ The game still starts at the opening movie. To work from source, run `python3 ma
 
 ## Compare scenes
 
-* **Discovery** opens with Merlin, a dove and Summoning Circle. Click **Laboratory**, then change **Rarity** while paused. This compares the effects at the same instant. Try **Revelation** and the two page turns. Switch **Source** to **Lair treasure** to see the shorter ending.
+* **Discovery** opens with Merlin, a dove and Summoning Circle. Listen through the ascent at 1×. Press **R** to replay, then **Return** partway through the climb to hear the shortcut. Pause at **Crescendo** and change **Rarity** to compare the effects at their peak. Try **Revelation** and the two page turns. Switch **Source** to **Lair treasure** to see the shorter ending.
 * **Outpost founding** opens the racial caravan controls. Choose a race, plane and banner. **Disembark**, **Walk** and **Plant flag** show the transition at the cart. The enlarged wagon detail is only in the studio.
 * **Combat** opens on High Elf Longbowmen shooting at a Guardian Spirit. Choose either combatant from the 196 entries. **Duel** includes both sides, **Formation** shows the selected survivors, and **One figure** isolates a single model. Choose a heading, terrain, banner and zoom limit. In a duel the camera can pull back to fit both sides. At 5× the source sprites can look softer than at game scale.
 
@@ -23,6 +23,7 @@ Click a field to open its list. Type a name or several words such as `high elf l
 | Control | Result |
 | --- | --- |
 | Space or click the picture | Pause or resume. While playing, a changed selection starts from the beginning. |
+| Skip to book or Return during discovery | While playing, blend into the end of the ascent. While paused, jump to the first frame of the book. Return also works with the controls hidden. |
 | Drag the timeline | Seek, then resume if the scene was playing. |
 | ← / →, Home / End | Pause and step one frame, or jump to the first or last frame. |
 | Jump to frame | Pause at a named moment. Change the cast, unit or terrain to inspect the same frame. |
@@ -36,18 +37,23 @@ The short loops favor quick comparisons. Full music leaves the action at normal 
 
 ## Discovery timing and artwork
 
-The visual reference is [quill18's recording around 56 seconds](https://www.youtube.com/watch?v=DWim5X1-qHw&t=56s). The fade starts around 57.1 seconds. The wizard, book and familiar share a wide shot. The book appears around 59.4, the inscription resolves by about 60.6, and research is visible by about 61.65. Commentary obscures the exact musical attack. The [1.31 reconstruction of the learning sequence](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Spellbook.c#L2182-L2580) places the one-shot music before the first fade. The game uses cue 40 there and carries it across the cut to the book.
+Use [quill18's recording around 56 seconds](https://www.youtube.com/watch?v=DWim5X1-qHw&t=56s) for the composition and page motion. The fade starts around 57.1 seconds and the book appears around 59.4. That short interval could include a skip. Commentary obscures the musical attack. The [1.31 reconstruction of the learning sequence](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Spellbook.c#L2182-L2580) places the one-shot music before the first fade. The uninterrupted HD sequence follows the locally synthesized discovery music, cue 40. Its ascending harp run ends at XMI tick 850, or 7.08 seconds at 120 ticks per second.
 
 The 2240 × 1400 stage uses 320 × 200 logical coordinates at 7×. The center of the caster is near x=113 with the feet at y=177. The light emerges from the pages at (171, 136). The familiar stands near (211, 183). The viewer starts the fade over an unlit chamber. In a campaign it covers the actual preceding view.
 
 | Frame at 60 Hz | Time from cue | Opening example |
 | --- | --- | --- |
 | 0–13 | 0.00 s | Fade down. |
-| 14–131 | 0.23 s | The laboratory rises from black, pulses twice and fades out. Inspect frame 69. |
-| 132 | 2.20 s | The open book shows the undeciphered row at lower right. |
-| 163–208 | 2.72 s | Two blue-white spirals reveal the letters from the middle outward. The ink spreads over frames 171–200. |
-| 228 and 250 | 3.80 s and 4.17 s | Two 22-frame turns. Inspect frames 236 and 263 for the front and back print. |
-| 272 | 4.53 s | Research choices are ready. The short studio loop holds this spread another 90 frames. |
+| 14–314 | 0.23 s | The laboratory rises from black. Light pulses with the chords. Inspect frame 69. |
+| 315–424 | 5.25 s | The trails accelerate with the harp. The column peaks on the brass at frame 399 (6.65 s) and fades over the last ten frames. |
+| 425 | 7.08 s | The upward sweep resolves. The open book shows the undeciphered row at lower right. |
+| 450–491 | 7.50 s | Two blue-white spirals flare with the bells. Ink spreads from the middle outward over frames 455–480. Inspect frame 468. |
+| 521 and 543 | 8.68 s and 9.05 s | Two 22-frame turns. Inspect frames 529 and 556 for the front and back print. |
+| 565 | 9.42 s | Research choices are ready. The short studio loop holds this spread another 90 frames. |
+
+In a campaign, left-click or press Return, Space or Escape during the fade or the tower. The current pose continues moving while the music blends into its final 14 frames of ascent (233 ms). The player finishes any sound already queued on the device first. A late click lets the remaining notes finish. One press always leaves the reveal to play. A separate press in the book advances to the turn or dismisses a reward.
+
+The [discovery sequence](../../game/magic/game/hd_discovery.go) and [studio](../../game/magic/studio/app.go) share the [cue player](../../game/magic/music/cue.go). It renders the score once, crossfades both stereo channels together and drives the scene and ink from the same playback position. Muted playback and silent tests use the 60 Hz timeline. With Oto 3.4 on this Mac, each AudioQueue callback requests 1,536 stereo frames. The source buffer is 40 ms at 44.1 kHz. The visual clock accounts for four output buffers, about 139 ms of queued sound. Recheck these values against the device clock if the audio backend changes.
 
 The studio supplies a small, consistent set of neighboring spells to make comparisons repeatable. In play, the row and adjacent pages follow the player's actual spell list. If the next spread is already research there is only one turn. A treasure or exhausted research pool gets a 120-frame inscription and fade with no picker. The studio shows the destination spread for inspection. The game waits for input there.
 
@@ -78,10 +84,14 @@ Render the two Blender scenes with `bpy` 4.5.9 and Python 3.11. With the [figure
 ```sh
 # From the repository root with MOM_DATA exported
 python3 macos/with_go_cache.py sh -ec '
-  go test -count=1 -mod=readonly ./game/magic/studio ./game/magic/spellbook ./game/magic/game ./game/magic/unitview ./game/magic/combat
+  go test -count=1 -mod=readonly ./game/magic/music ./game/magic/studio ./game/magic/spellbook ./game/magic/game ./game/magic/unitview ./game/magic/combat
   # This additional check requires a bundled, restored opening.
   python3 macos/verify_assets.py --app "dist/Master of Magic HD.app" --studios
 '
 ```
 
-On 15 December 2026, tests covered both spell sources for all 214 spells, all 24 realm and rarity combinations, control changes and cue lengths. Metal checks sampled all 14 wizards and 14 founding crews, 196 moving and striking units and 68 ranged units. The [campaign book probe](../coverage/probe_study.go.txt) (`python3 macos/with_go_cache.py python3 macos/coverage/render.py study --out "$(mktemp -d)"`) separately exercised page turns and handoff. The [local gallery](../../dist/Previews/Animation-studio/index.html) contains 13 movies and eight full-size JPEG XL captures from that review. It is a private build result and is absent from fresh clones.
+On 15 December 2026, tests covered both spell sources for all 214 spells, all 24 realm and rarity combinations, control changes and cue lengths. Metal checks sampled all 14 wizards and 14 founding crews, 196 moving and striking units and 68 ranged units.
+
+Run `python3 macos/with_go_cache.py python3 macos/coverage/render.py study market --out "$(mktemp -d)"` to exercise the [page turns and handoff](../coverage/probe_study.go.txt) and [reward path](../coverage/probe_market.go.txt). These probes use silent playback. For the audio check, six live Studio runs placed the opening book between 7.079 and 7.094 seconds on the local AudioQueue clock, including interrupted takes mapped back to the full score. The game also passed seven loaded-campaign cases covering research, rewards, the last spell, mute and early and late clicks. A background window can draw the book a frame later. These measurements exclude any delay added by external speakers.
+
+The [local gallery](../../dist/Previews/Animation-studio/index.html) contains 14 movies and eight full-size JPEG XL captures. Compare [the full cue](../../dist/Previews/Animation-studio/movies/score.mp4) with [a skip at 2.30 s](../../dist/Previews/Animation-studio/movies/skip.mp4). The exported skip has no device queue, so the book opens at 2.53 s. The gallery is a private build result and is absent from fresh clones.

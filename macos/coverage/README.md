@@ -2,6 +2,8 @@
 
 **13 December 2026 · Apple silicon · Metal · 2560 × 1440**
 
+> **15 December update.** For the timing of spell discovery, the early skip and the local comparison movies, see the [studio notes](../studios/README.md#discovery-timing-and-artwork). The updated [source register](routes.tsv) covers 4,188 calls in 781 functions, including the studios. Targeted checks of `study`, `market`, `notices` and `cards` recorded 58 captures with zero tagged archive submissions. The counts for the earlier full review below remain historical.
+
 > The retained tables below describe the earlier graphics release. For the [Classic 1.31 audit](../../docs/rules/README.md) and [Freya’s campaign](../../docs/rules/campaign.md), use the [second local gallery](../../dist/Classic%20131%20Coverage/index.html). It keeps the same historical baseline. Its new captures include [one guard](../../dist/Classic%20131%20Coverage/index.html#frame/QA01), [a complete pair](../../dist/Classic%20131%20Coverage/index.html#frame/QA02), [Fame](../../dist/Classic%20131%20Coverage/index.html#frame/QA03) and [a stalemate](../../dist/Classic%20131%20Coverage/index.html#frame/QD10).
 
 [Play HD](../../dist/Master%20of%20Magic%20HD.app) · [Compare builds](../../dist/Coverage/index.html) · [Browse all checks](../../dist/Coverage/index.html#check/overview) · [Screen guide](guide.md) · [Campaign replays](replays.md) · [Gameplay controls and income](gameplay.md) · [Change notes](changes.md) · [Files and hashes](changed-files.tsv)
