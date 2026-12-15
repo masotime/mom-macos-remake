@@ -53,7 +53,7 @@ def page(log, totals):
                 heading="Battle and aftermath"
             verb = (f"{button} · {x}, {y}" if button!="wait" else "wait") + f" · {duration} ticks"
             tag = f"{key}-{shot}"
-            preview = file.replace("/captures/", "/previews/")
+            preview = Path(file.replace("/captures/", "/previews/")).with_suffix(".png").as_posix()
             cards.append(f"""<article id="{escape(tag)}"><a href="{escape(file)}" title="Open at full resolution">
 <img loading="lazy" width="1024" height="576" src="{escape(preview)}" alt="{escape(heading)} on turn {turn}"></a>
 <div class="label"><h3><a href="#{escape(tag)}">{escape(heading)}</a></h3><code>{tick:,} t</code></div>

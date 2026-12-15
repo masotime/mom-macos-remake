@@ -220,10 +220,7 @@ def publish(root, dest, pictures, images, keep_png=False):
                   "Use clean --stage and --out directories for a current-only audit.")
     print("Assembling local gallery at",dest, flush=True)
     dest.mkdir(parents=True, exist_ok=True)
-    # The published screen guide also has direct links to individual PNGs.
-    guide = (HERE/"guide.md").read_text() if dest == ROOT/"dist/Coverage" else ""
-    screenshots.archive_new(((p, dest/mode/p.name) for mode, paths in images.items() for p in paths
-                             if f"/{mode}/{p.name}" not in guide), keep_png)
+    screenshots.archive_new(((p, dest/mode/p.name) for mode, paths in images.items() for p in paths), keep_png)
     for mode, paths in images.items():
         paths = [screenshots.resolve(p.with_suffix(".png")) for p in paths]
         copy(paths, dest/mode)

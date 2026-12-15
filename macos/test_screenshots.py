@@ -45,6 +45,7 @@ class Screenshots(unittest.TestCase):
         self.assertEqual(self.encode(lambda _: self.data), self.jxl)
         self.assertFalse(self.png.exists())
         self.assertEqual(screenshots.resolve(self.png), self.jxl)
+        self.assertEqual(screenshots.resolve(self.jxl), self.jxl)
         self.assertEqual(self.jxl.stat().st_mode & 0o777, 0o600)
         self.assertEqual(screenshots.viewer("/*__JXL__*/[]", self.folder.parent, "captures"),
                          '["captures/first"]')
@@ -77,3 +78,17 @@ class Screenshots(unittest.TestCase):
             pack.assert_not_called()
             screenshots.archive_new([(self.png, other/"absent.png")])
             pack.assert_called_once_with([self.png])
+
+    def test_documented_links_and_missing_tools(self):
+        site = self.folder.parent/"after"/self.png.name
+        with patch.object(screenshots, "pack") as pack:
+            with patch("shutil.which", return_value=None):
+                screenshots.archive_new([(self.png, None)])
+            with patch("shutil.which", return_value="installed"):
+                with patch.object(screenshots, "linked_pngs", return_value={site}):
+                    screenshots.archive_new([(self.png, site)])
+                with patch.object(screenshots, "linked_pngs", return_value={self.png}):
+                    screenshots.archive_new([(self.png, None)])
+                pack.assert_not_called()
+                screenshots.archive_new([(self.png, None)])
+                pack.assert_called_once_with([self.png])

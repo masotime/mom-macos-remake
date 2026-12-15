@@ -7,6 +7,7 @@ byte for byte. Directly linked, larger and noncanonical files stay PNG.
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from functools import cache
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from urllib.parse import unquote
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -126,11 +128,27 @@ def pack(paths, jobs=4, effort=8):
         return list(workers.map(lambda p: _pack(p, read, effort), paths))
 
 
+@cache
+def linked_pngs():
+    """Keep direct local links, including shorthand paths in the campaign log."""
+    links = set()
+    for folder in (ROOT/"docs", HERE):
+        for doc in folder.rglob("*.md"):
+            body = doc.read_text()
+            for link in re.findall(r"(?:dist|\.build)/[\w.%/-]+\.png", body):
+                links.add(ROOT/unquote(link))
+            for link in re.findall(r"(?<![/\w-])[\w-]+/captures/[\w-]+\.png", body):
+                links.add(ROOT/".build/campaign"/link)
+    return links
+
+
 def archive_new(pairs, keep_png=False):
-    """Pack *new* captures before publishers clone them into offline galleries."""
+    """Pack new captures. A destination of None means the gallery owns its captures."""
     if keep_png or not all(shutil.which(tool) for tool in ("go", "cjxl", "djxl", "jxlinfo")):
         return
-    pending = [src for src, dst in pairs if src.suffix == ".png" and not dst.exists()
+    linked = linked_pngs()
+    pending = [src for src, dst in pairs if src.suffix == ".png"
+               and src not in linked and dst not in linked and (dst is None or not dst.exists())
                and src.resolve() == src.absolute()]
     if pending:
         print(f"Checking {len(pending)} new screenshots for lossless JPEG XL storage", flush=True)
@@ -143,7 +161,8 @@ def main():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--effort", type=int, choices=range(1, 10), default=8)
     args = parser.parse_args()
-    paths = [p for folder in args.folders for p in images(folder.resolve(strict=True)) if p.suffix == ".png"]
+    paths = [p for folder in args.folders for p in images(folder.resolve(strict=True))
+             if p.suffix == ".png" and p not in linked_pngs()]
     results = pack(paths, args.jobs, args.effort)
     print(f"Archived {sum(p.suffix == '.jxl' for p in results)} of {len(results)} PNGs")
 

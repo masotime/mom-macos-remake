@@ -19,8 +19,14 @@ from report import code_index, gallery_page, measure, sha
 def png(record, read_png=Path.read_bytes):
     """Check both the recorded file digest and every chunk all the way through IEND."""
     path, expected, width, height = record
+    length, digest = checked_png(path, width, height, read_png)
+    check(digest == expected, f"PNG checksum {path}")
+    return length
+
+
+def checked_png(path, width, height, read_png=Path.read_bytes):
+    """Return the verified PNG length and hash for comparison with the original log."""
     data = read_png(path)
-    check(hashlib.sha256(data).hexdigest() == expected, f"PNG checksum {path}")
     check(data.startswith(b"\x89PNG\r\n\x1a\n"), f"Invalid PNG {path}")
     at, pixels = 8, False
     view = memoryview(data)
@@ -38,7 +44,7 @@ def png(record, read_png=Path.read_bytes):
             pixels |= length > 0
         if tag == b"IEND":
             check(pixels and not length and at == len(data), f"Truncated or trailing PNG bytes {path}")
-            return len(data)
+            return len(data), hashlib.sha256(data).hexdigest()
     raise ValueError(f"Missing IEND in {path}")
 
 

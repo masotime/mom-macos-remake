@@ -397,10 +397,16 @@ def milestones(case, frames):
         check(frames["menu"].get("menu") and phase("menu","main.runMainMenu") and seen("menu","skin/spire.png"), "Postgame menu")
 
 
-def verify(out, write=False):
-    from evidence import check, read
+def verify(out, write=False, keep_png=False):
+    from evidence import screenshots
+    with screenshots.png_reader(any(out.glob("*/captures/*.jxl"))) as read_png:
+        verify_cases(out, write, keep_png, read_png)
+
+
+def verify_cases(out, write, keep_png, read_png):
+    from evidence import check, read, screenshots
     from register import tsv
-    from verify import png
+    from verify import checked_png, png
     totals = {}
     log = [["case","step","turn","cumulative_ticks","input","x","y","ticks","phase","draws","updates",
             "legacy","capture","png_sha256","command_sha256","reply_sha256"]]
@@ -448,12 +454,12 @@ def verify(out, write=False):
             if shot:
                 check(shot not in frames and Path(shot).name == shot, label)
                 frames[shot]=r
-                capture=f"{case}/captures/{shot}.png"
-                stamp=digest(out/capture)
-                png((out/capture,stamp,2560,1440))
+                path = screenshots.resolve(d/"captures"/(shot+".png"))
+                capture = path.relative_to(out).as_posix()
+                stamp = checked_png(path, 2560, 1440, read_png)[1]
             log.append([case,i,r["turn"]+1,ticks,cmd["Button"] or "wait",cmd["X"],cmd["Y"],cmd["Ticks"],
                         " > ".join(r["trace"] or ["Map"]),hits,prepared,0,capture,stamp,digest(a),digest(b)])
-        check(set(frames)=={p.stem for p in (d/"captures").glob("*.png")},case)
+        check(set(frames)=={p.stem for p in screenshots.images(d/"captures")},case)
         # Previously published galleries predate route confirmation. Require
         # the new checkpoints on every new run and verify them on reinspection.
         if case in ("opening", "temple") and (write or any(k.endswith("-preview") for k in frames)):
@@ -485,7 +491,13 @@ def verify(out, write=False):
                           ticks=ticks,captures=len(frames),legacy=0,draws=count,updates=updates,
                           labels=len(art),peaks=peaks,scan_sha256=digest(scan),
                           log_sha256=digest(d/"game.log"),previews=stamps)
-        print(case, len(inputs),"commands,",ticks,"ticks,",len(frames),"PNG captures, 0 legacy submissions, maxima",peaks)
+        print(case, len(inputs),"commands,",ticks,"ticks,",len(frames),"captures, 0 legacy submissions, maxima",peaks)
+    if write:
+        screenshots.archive_new(((p, None) for p in out.glob("*/captures/*.png")), keep_png)
+        column = log[0].index("capture")
+        for row in log[1:]:
+            if row[column]:
+                row[column] = screenshots.resolve(out/row[column]).relative_to(out).as_posix()
     from route_page import page
     for name,s in (("steps.tsv",tsv(log)),("results.json",json.dumps(totals,indent=2)+"\n"),
                    ("index.html",page(log,totals))):
@@ -500,6 +512,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--out",type=Path,help="new directory to create for replays and validation")
     mode.add_argument("--verify",type=Path,help="verify earlier evidence with the original checkpoint directory present")
+    parser.add_argument("--keep-png",action="store_true",help="skip compression of new screenshots")
     args = parser.parse_args()
     if args.verify:
         verify(args.verify.resolve(strict=True))
@@ -511,7 +524,7 @@ def main():
     subprocess.run([sys.executable,here/"render.py","--journey"],cwd=root,check=True)
     for case in cases:
         run(case,out)
-    verify(out,write=True)
+    verify(out,write=True,keep_png=args.keep_png)
 
 
 if __name__=="__main__":

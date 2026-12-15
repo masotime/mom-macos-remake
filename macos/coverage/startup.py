@@ -877,7 +877,7 @@ CASES = {
 NAMES = ["Merlin","Raven","Sharee","Lo Pan","Jafar","Oberic","Rjak","Sss’ra","Tauron","Freya","Horus","Ariel","Tlaloc","Kali"]
 
 
-def collect(raw,dest):
+def collect(raw,dest,keep_png=False):
     """Copy only the non-save output, then scan the original full-size captures."""
     dest.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix="startup-scan-") as tmp:
@@ -894,12 +894,19 @@ def collect(raw,dest):
                             "--out",d/"previews"],stdout=subprocess.DEVNULL,check=True)
             with (d/"pixels.tsv").open("x") as fp:
                 subprocess.run([scanner,"-dir",d/"captures","-multi"],stdout=fp,check=True)
-    verify(dest,write=True)
+    verify(dest,write=True,keep_png=keep_png)
 
 
-def verify(dest,write=False):
+def verify(dest,write=False,keep_png=False):
+    from evidence import screenshots
+    with screenshots.png_reader(any(dest.glob("*/captures/*.jxl"))) as read_png:
+        verify_cases(dest, write, keep_png, read_png)
+
+
+def verify_cases(dest, write, keep_png, read_png):
+    from evidence import screenshots
     from register import tsv
-    from verify import png
+    from verify import checked_png
     log=[["case","step","stage","action","x","y","requested_ticks","rendered_so_far","legacy","screenshot",
           "input_sha256","output_sha256","image_sha256","preview_sha256"]]
     totals={}
@@ -949,11 +956,12 @@ def verify(dest,write=False):
                 shots.add(shot)
                 for folder,width,height in (("captures",2560,1440),("previews",832,468)):
                     file=d/folder/(shot+".png")
-                    stamps.append(digest(file))
-                    png((file,stamps[-1],width,height))
+                    if folder == "captures":
+                        file = screenshots.resolve(file)
+                    stamps.append(checked_png(file, width, height, read_png)[1])
             log.append([name,i,"exit" if r["ended"] else r["stage"],cmd["Button"],cmd["X"],cmd["Y"],
                         cmd["Ticks"],rendered,0,shot,digest(a),digest(b),*(stamps or ["",""])])
-        check(shots=={f.stem for f in (d/"captures").glob("*.png")}=={f.stem for f in (d/"previews").glob("*.png")}, name)
+        check(shots=={f.stem for f in screenshots.images(d/"captures")}=={f.stem for f in (d/"previews").glob("*.png")}, name)
         with (d/"pixels.tsv").open() as fp:
             scores=list(csv.DictReader(fp,delimiter="\t"))
         check(len(scores)==len(shots) and {p["capture"] for p in scores}==shots,name)
@@ -962,8 +970,10 @@ def verify(dest,write=False):
         totals[name]=dict(commands=len(inputs),draws=rendered,captures=len(shots),legacy=0,peaks=peaks,
                           log=digest(d/"game.log"),pixels=digest(d/"pixels.tsv"))
         print(name,rendered,"draws,",len(shots),"captures, peaks",peaks)
+    if write:
+        screenshots.archive_new(((p, None) for p in dest.glob("*/captures/*.png")), keep_png)
     for filename,content in (("steps.tsv",tsv(log)),("results.json",json.dumps(totals,indent=2)+"\n"),
-                             ("index.html",page(log,totals))):
+                             ("index.html",page(log,totals,dest))):
         if write:
             with (dest/filename).open("x") as fp:
                 fp.write(content)
@@ -973,7 +983,8 @@ def verify(dest,write=False):
           sum(x["captures"] for x in totals.values()),"captures, zero legacy submissions")
 
 
-def page(log,totals):
+def page(log,totals,dest):
+    from evidence import screenshots
     links=[]
     sections=[]
     for case,(title,description) in CASES.items():
@@ -988,7 +999,8 @@ def page(log,totals):
             if shot.startswith("portrait-"):
                 label=NAMES[int(shot[-2:])-1]
             tag=f"{case}-{shot}"
-            cards.append(f'''<article id="{tag}"><a href="{case}/captures/{shot}.png">
+            image = screenshots.resolve(dest/case/"captures"/(shot+".png"))
+            cards.append(f'''<article id="{tag}"><a href="{case}/captures/{image.name}">
 <img loading="lazy" width="832" height="468" src="{case}/previews/{shot}.png" alt="{escape(label)}"></a>
 <div><a href="#{tag}">{escape(label)}</a><a class="step" href="{case}/out/{step:06}.json">Step {step:02} ↗</a></div></article>''')
         sections.append(f'''<section id="{case}">
@@ -1021,6 +1033,7 @@ def main():
     parser.add_argument("--out",type=Path,default=root/"dist/Startup",help="new evidence directory")
     parser.add_argument("--reuse",action="store_true",help="reuse the private binary built with render.py --startup")
     parser.add_argument("--verify",type=Path,help="check a finished gallery without playing again")
+    parser.add_argument("--keep-png",action="store_true",help="skip compression of new screenshots")
     opt=parser.parse_args()
     if opt.verify:
         verify(opt.verify.resolve(strict=True))
@@ -1033,7 +1046,7 @@ def main():
         raw=Path(stage)
         for task in (opening,preferences,shelves,custom,myrror,ten_books,bookless,advanced,preset,wizard_presets,notices,cancel,resume,shortcuts):
             task(raw)
-        collect(raw,opt.out.resolve())
+        collect(raw,opt.out.resolve(),opt.keep_png)
 
 
 if __name__=="__main__":
