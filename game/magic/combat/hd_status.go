@@ -25,8 +25,12 @@ func statusLine(u *ArmyUnit, limit int) string {
 	var labels []string
 	if u.IsWebbed() {
 		labels = append(labels, fmt.Sprintf("Web strength %d", u.WebHealth))
-	} else if u.HasCurse(data.UnitCurseWeb) && u.Unit != nil && u.Unit.IsFlying() {
-		labels = append(labels, "Grounded by Web")
+	} else if u.Unit != nil && !u.flightFlag() {
+		if u.retained.groundedBy == data.UnitEnchantmentFlight {
+			labels = append(labels, "Flight dispelled")
+		} else if u.retained.groundedBy == data.UnitCurseWeb || (u.HasCurse(data.UnitCurseWeb) && u.Unit.IsFlying()) {
+			labels = append(labels, "Grounded by Web")
+		}
 	}
 	if u.Unit != nil && u.Model != nil && u.gaze() {
 		if ability, strength := u.shortRange(); strength == 0 {

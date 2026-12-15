@@ -17,6 +17,9 @@ func (m *CombatModel) erase(u *ArmyUnit) {
 func (u *ArmyUnit) RaiseFromDead() { u.revive(false) }
 
 func (u *ArmyUnit) revive(animate bool) {
+	if u.HasEnchantment(data.UnitEnchantmentFlight) && u.flightFlag() {
+		u.retained.flying = true
+	}
 	for _, e := range u.GetEnchantments() {
 		u.retainTraits(e)
 	}

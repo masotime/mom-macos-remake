@@ -245,6 +245,8 @@ func (m *CombatModel) clearCurses(u *ArmyUnit) {
 type retainedTraits struct {
 	abilities                   []data.Ability
 	swimming, magical, eldritch bool
+	flying                      bool
+	groundedBy                  data.UnitEnchantment
 }
 
 func hasTrait(list []data.Ability, kind data.AbilityType) bool {
@@ -280,7 +282,30 @@ func (u *ArmyUnit) retainTraits(e data.UnitEnchantment) {
 
 func (u *ArmyUnit) dispelEnchantment(e data.UnitEnchantment) {
 	if u.HasEnchantment(e) {
+		if e == data.UnitEnchantmentFlight {
+			u.ground(e)
+		}
 		u.retainTraits(e)
 		u.RemoveEnchantment(e)
 	}
+}
+
+// Innate flight is copied into the battle record only on deployment.
+// Flight and Demon Wings set the bit again when stats are recalculated.
+// Web clears it last, even at zero remaining strength.
+func (u *ArmyUnit) flightFlag() bool {
+	if u.HasCurse(data.UnitCurseWeb) {
+		return false
+	}
+	if u.retained.groundedBy != data.UnitEnchantmentNone {
+		return u.retained.flying || u.HasEnchantment(data.UnitEnchantmentFlight) || u.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonWings)
+	}
+	return u.retained.flying || u.Unit.IsFlying()
+}
+
+func (u *ArmyUnit) ground(cause data.UnitEnchantment) {
+	if u.retained.flying || u.Unit.GetRawUnit().Flying {
+		u.retained.groundedBy = cause
+	}
+	u.retained.flying = false
 }

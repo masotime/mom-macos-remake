@@ -737,9 +737,7 @@ func (unit *ArmyUnit) ReduceInvulnerability(damage int) int {
 }
 
 func (unit *ArmyUnit) IsFlying() bool {
-    // a webbed unit is not flying
-    // a sleeping unit is also not flying
-    return unit.Unit.IsFlying() && !unit.HasCurse(data.UnitCurseWeb) && !unit.IsAsleep()
+    return !unit.IsAsleep() && unit.flightFlag()
 }
 
 func (unit *ArmyUnit) IsInvisible() bool {
@@ -1071,6 +1069,9 @@ func (unit *ArmyUnit) AddCurse(curse data.UnitEnchantment) {
         return
     }
 
+    if curse == data.UnitCurseWeb {
+        unit.ground(curse)
+    }
     unit.Curses = append(unit.Curses, curse)
     unit.refreshBattleStats()
 }

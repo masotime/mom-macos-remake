@@ -3,7 +3,9 @@ package combat
 import (
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
@@ -36,9 +38,9 @@ func TestRoundWebAndSelection(t *testing.T) {
 	if u.MovesLeft.IsZero() || u.IsFlying() {
 		t.Fatal("should be walking")
 	}
-	u.RemoveCurse(data.UnitCurseWeb)
-	if !u.IsFlying() || statusText(u) != "" {
-		t.Fatal("dispelling the residue should restore flight")
+	m.clearCurses(u)
+	if u.HasCurse(data.UnitCurseWeb) || u.IsFlying() || statusText(u) != "Grounded by Web" || !u.Unit.IsFlying() {
+		t.Fatal("Web clears innate flight for this battle even after the curse is gone")
 	}
 	for _, side := range []*Army{m.AttackingArmy, m.DefendingArmy} {
 		m.ApplyCurse(side.units[0], data.UnitCurseBlackSleep)
@@ -199,5 +201,55 @@ func TestLightningOriginalSlots(t *testing.T) {
 	})
 	if len(m.Events) == 0 || (<-m.Events).(*CombatEventCreateLightningBolt).Target != u {
 		t.Fatal("borrowed troops should be vulnerable to their original wizard")
+	}
+}
+
+func TestDispelAndFlight(t *testing.T) {
+	for _, e := range []data.UnitEnchantment{data.UnitEnchantmentFlight, data.UnitEnchantmentChaosChannelsDemonWings} {
+		m := strategicFixture(true, units.HighMenSpearmen, units.Pegasai)
+		u := m.AttackingArmy.units[0]
+		u.Unit.AddEnchantment(e)
+		m.ApplyCurse(u, data.UnitCurseWeb)
+		if u.IsFlying() || u.WebHealth != 12 {
+			t.Fatalf("Web missed %v", e)
+		}
+		m.clearCurses(u)
+		if !u.IsFlying() || u.WebHealth != 0 || statusText(u) != "" {
+			t.Fatalf("lost flight supplied by %v", e)
+		}
+	}
+	m := strategicFixture(true, units.Pegasai, units.HighMenSpearmen)
+	u := m.AttackingArmy.units[0]
+	u.Unit.AddEnchantment(data.UnitEnchantmentFlight)
+	u.dispelEnchantment(data.UnitEnchantmentFlight)
+	if u.IsFlying() || statusText(u) != "Flight dispelled" || !u.Unit.IsFlying() {
+		t.Fatal("dispel removes natural flight for this fight")
+	}
+	u.AddEnchantment(data.UnitEnchantmentFlight)
+	if !u.IsFlying() || statusText(u) != "" {
+		t.Fatal("recasting Flight should lift the company")
+	}
+	u.RaiseFromDead()
+	if !u.IsFlying() || u.HasEnchantment(data.UnitEnchantmentFlight) {
+		t.Fatal("revival retains the flag only")
+	}
+}
+
+func TestWebAndItemFlight(t *testing.T) {
+	m, _, _ := dispelFixture()
+	h := hero.MakeHeroSimple(hero.HeroBrax)
+	h.Equipment[2] = &artifact.Artifact{Type: artifact.ArtifactTypeMisc, Powers: []artifact.Power{{Type: artifact.PowerTypeAbility3, Ability: data.ItemAbilityFlight}}}
+	u := m.DefendingArmy.AddUnit(h)
+	u.Team, u.Model = TeamDefender, m
+	if !u.IsFlying() {
+		t.Fatal("item flight was not applied")
+	}
+	m.ApplyCurse(u, data.UnitCurseWeb)
+	if u.IsFlying() {
+		t.Fatal("Web ignored the item")
+	}
+	m.clearCurses(u)
+	if !u.IsFlying() {
+		t.Fatal("the item's Flight should be reapplied with regular stats")
 	}
 }
