@@ -145,7 +145,7 @@ func MakeGameMenuUI(cache *lbx.LbxCache, gameLoader GameLoader, saver GameSaver,
     var selectedSlot *uilib.UIElement
     selectedIndex := -1
     occupied := false
-    var slotName *string
+    var savedNames [slotCount]string
 
     source := ebiten.NewImage(1, 1)
     source.Fill(color.RGBA{R: 0xcf, G: 0xef, B: 0xf9, A: 0xff})
@@ -178,6 +178,7 @@ func MakeGameMenuUI(cache *lbx.LbxCache, gameLoader GameLoader, saver GameSaver,
             saveTime = metadata.Date
         }
 
+        savedNames[index-1] = name
         slot := &uilib.UIElement{
             Layer: 3,
             Rect: image.Rect(0, 0, 229, height).Add(image.Pt(x, y)),
@@ -233,8 +234,6 @@ func MakeGameMenuUI(cache *lbx.LbxCache, gameLoader GameLoader, saver GameSaver,
                     selectedSlot = element
                     selectedIndex = index
                     occupied = ok
-
-                    slotName = &name
                 }
             },
             Draw: func(element *uilib.UIElement, screen *ebiten.Image){
@@ -366,34 +365,32 @@ func MakeGameMenuUI(cache *lbx.LbxCache, gameLoader GameLoader, saver GameSaver,
         }
     }))
 
-    // save
+    refreshSlot := func(index int) {
+        newSlot := makeSaveSlot(index)
+        group.RemoveElement(saveSlots[index-1])
+        saveSlots[index-1] = newSlot
+        group.AddElement(newSlot)
+        if selectedIndex == index {
+            newSlot.LeftClick(newSlot)
+        }
+    }
+    save := func(index int) bool {
+        path := saveFileName(index)
+        if err := saver.SaveToPath(path, saveSlots[index-1].GetText()); err != nil {
+            log.Printf("Error saving game: %v", err)
+            if scale.HD {
+                message := fmt.Sprintf("Could not save slot %d. %v", index, err)
+                group.AddElement(uilib.MakeErrorElementWithLayer(group, cache, &imageCache, message, 4, nil))
+            }
+            return false
+        }
+        log.Printf("Game saved to '%s'", path)
+        refreshSlot(index)
+        return true
+    }
     group.AddElement(makeButton(3, 122, 171, func(){
-        if selectedIndex != -1 {
-            doSave := func() bool {
-                path := saveFileName(selectedIndex)
-                err := saver.SaveToPath(path, *slotName)
-                if err == nil {
-                    log.Printf("Game saved to '%s'", path)
-                    return true
-                } else {
-                    log.Printf("Error saving game: %v", err)
-                    if scale.HD {
-                        message := fmt.Sprintf("Could not save slot %d. %v", selectedIndex, err)
-                        group.AddElement(uilib.MakeErrorElementWithLayer(group, cache, &imageCache, message, 4, nil))
-                    }
-                    return false
-                }
-            }
-
-            if doSave() {
-                // have to do this after the file closes
-                newSlot := makeSaveSlot(selectedIndex)
-                group.RemoveElement(saveSlots[selectedIndex - 1])
-                saveSlots[selectedIndex - 1] = newSlot
-                group.AddElement(newSlot)
-                // Selection, edit buffer and load availability follow the refreshed slot.
-                newSlot.LeftClick(newSlot)
-            }
+        if selectedIndex != -1 && saver != nil {
+            save(selectedIndex)
         }
     }))
 
@@ -405,11 +402,36 @@ func MakeGameMenuUI(cache *lbx.LbxCache, gameLoader GameLoader, saver GameSaver,
         settingsUI.RunSettingsUI()
     }))
 
-    // ok
-    closeMenu := makeButton(4, 231, 171, func(){
+    // A name is an edit buffer, even if the player selected another
+    // row afterwards. Resolve each changed slot before leaving the menu.
+    var requestClose func()
+    requestClose = func() {
+        if scale.HD && saver != nil {
+            for i, slot := range saveSlots {
+                if name := slot.GetText(); name != savedNames[i] {
+                    index := i + 1
+                    message := fmt.Sprintf("Your game hasn’t been saved to slot %d. Save it as “%s” before closing?", index, name)
+                    if name == "" {
+                        message = fmt.Sprintf("Your game hasn’t been saved to slot %d. Save it without a name?", index)
+                    }
+                    group.AddElements(uilib.MakeHDDecision(group, 4, message, true, nil,
+                        uilib.Selection{Name: "Save", Action: func() {
+                            if save(index) { requestClose() }
+                        }},
+                        uilib.Selection{Name: "Discard", Action: func() {
+                            refreshSlot(index)
+                            requestClose()
+                        }},
+                        uilib.Selection{Name: "Cancel", Cancel: true},
+                    ))
+                    return
+                }
+            }
+        }
         getAlpha = group.MakeFadeOut(7)
         group.AddDelay(7, cancel)
-    })
+    }
+    closeMenu := makeButton(4, 231, 171, requestClose)
     closeMenu.Escape = closeMenu.LeftClick
     group.AddElement(closeMenu)
 

@@ -119,7 +119,7 @@ func (q *audit) retry() {
 		step()
 	}
 	screen.SetElementsFromArray(nil)
-	slots, _ := gamemenu.MakeGameMenuUI(q.Cache, files, files, nil, func() { panic("unexpected quit") })
+	slots, closed := gamemenu.MakeGameMenuUI(q.Cache, files, files, nil, func() { panic("unexpected quit") })
 	screen.AddGroup(slots)
 	step()
 	click(60, 154)
@@ -156,6 +156,40 @@ func (q *audit) retry() {
 	if files.loads != 1 {
 		panic("saved slot not loadable")
 	}
+	// A changed name must survive both slot changes and a cancelled close.
+	edit := func(y int, name string) {
+		click(60, y+3)
+		screen.UnfocusElement()
+		for _, e := range screen.GetHighestLayer() {
+			if e.Rect.Min.Y == y && e.TextEntry != nil {
+				e.TextEntry(e, name)
+				return
+			}
+		}
+		panic("no editable slot")
+	}
+	choice := func(i int) {
+		rows := screen.GetHighestLayer()
+		if len(rows) != 4 || screen.GetHighestLayerValue() != 4 {
+			panic("missing unsaved game warning")
+		}
+		r := rows[i].Rect
+		click(r.Min.X+5, r.Min.Y+5)
+	}
+	edit(150, "Revised")
+	edit(44, "New slot")
+	click(247, 177)
+	choice(3) // cancel
+	if files.saves != 2 || closed.Err() != nil || screen.GetHighestLayerValue() != 3 {
+		panic("cancel lost the edit or closed the menu")
+	}
+	click(247, 177)
+	choice(2) // discard the new name in slot 1
+	choice(1) // save the edited name in slot 8
+	step()
+	if files.saves != 3 || files.slots["file8.magic-save"].Name != "Revised" || len(files.slots) != 1 || closed.Err() == nil {
+		panic("unsaved edits resolved in the wrong slots")
+	}
 	screen.UnfocusElement()
 	screen.RemoveGroup(slots)
 	slots, _ = gamemenu.MakeGameMenuUI(q.Cache, files, nil, nil, func() { panic("unexpected quit") })
@@ -163,7 +197,7 @@ func (q *audit) retry() {
 	step()
 	click(60, 154)
 	click(134, 177)
-	if files.saves != 2 {
+	if files.saves != 3 {
 		panic("save from title")
 	}
 	for _, e := range screen.GetHighestLayer() {

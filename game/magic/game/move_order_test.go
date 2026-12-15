@@ -143,28 +143,36 @@ func TestTransportPreview(t *testing.T) {
 	}
 }
 
-// A fast unit can travel several squares in a single turn. A mouse order
-// still needs confirmation, while a single adjacent step remains immediate.
 func TestMultiStepSameTurn(t *testing.T) {
-	g, p, s := routeWorld(units.HighMenCavalry)
-	m := g.Model.CurrentMap()
-	m.SetRoad(0, 5, false)
-	m.SetRoad(1, 5, false)
-	called := false
-	g.orderMove(func() error {
-		called = true
-		order := g.hd.pending
-		if order == nil || order.turns != 1 || order.today != 2 || len(order.path) != 2 {
-			t.Fatalf("wrong road estimate %+v", order)
+	for _, tc := range []struct {
+		unit units.Unit
+		road bool
+	}{
+		{units.HighMenCavalry, false},
+		{units.HighMenSwordsmen, true},
+	} {
+		g, p, s := routeWorld(tc.unit)
+		if tc.road {
+			g.Model.CurrentMap().SetRoad(0, 5, false)
+			g.Model.CurrentMap().SetRoad(1, 5, false)
 		}
-		return coroutine.CoroutineCancelled
-	}, p, image.Pt(1, 5), true)
-	if !called || len(s.CurrentPath) != 0 || len(g.Events) != 0 || s.X() != 29 {
-		t.Fatal("two steps went through unconfirmed")
+		g.orderMove(func() error { t.Fatal("same-turn order asked for confirmation"); return nil }, p, image.Pt(1, 5), true)
+		if len(s.CurrentPath) != 2 || len(g.Events) != 1 {
+			t.Fatalf("%s did not queue the entire move", tc.unit.Name)
+		}
 	}
-	g.orderMove(func() error { t.Fatal("adjacent road required confirmation"); return nil }, p, image.Pt(0, 5), true)
-	if len(s.CurrentPath) != 1 || len(g.Events) != 1 {
-		t.Fatal("adjacent step was not queued")
+}
+
+func TestNextTurnStepConfirms(t *testing.T) {
+	g, p, s := routeWorld(units.HighMenSwordsmen)
+	s.ExhaustMoves()
+	asked := false
+	g.orderMove(func() error {
+		asked = g.hd.pending != nil && g.hd.pending.today == 0
+		return coroutine.CoroutineCancelled
+	}, p, image.Pt(0, 5), true)
+	if !asked || len(g.Events) != 0 || len(s.CurrentPath) != 0 {
+		t.Fatal("deferred step must ask before changing orders")
 	}
 }
 
@@ -251,6 +259,8 @@ func TestDepartPort(t *testing.T) {
 		for _, x := range []int{0, 1} {
 			g.Model.CurrentMap().Map.Terrain[x][5] = 1
 		}
+		// Keep this a multi-turn sailing order even for a fresh crew.
+		galley.SetMovesLeft(true, fraction.FromInt(1))
 		s.SetActive(trireme, false)
 		guard.SetBusy(units.BusyStatusPatrol)
 		s.SetActive(guard, false)
