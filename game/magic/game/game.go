@@ -5064,6 +5064,7 @@ func (game *Game) ResearchNewSpell(yield coroutine.YieldFunc, player *playerlib.
             game.doLearnSpell(yield, player, learned)
             learned = spellbook.Spell{}
         } else {
+            PrepareDiscovery(player.Wizard.Base, player.Wizard.FamiliarRealm())
             game.Music.PushSong(musiclib.SongLearnSpell)
             defer game.Music.PopSong()
             game.wizlabAnimation(yield, player.Wizard, learned)

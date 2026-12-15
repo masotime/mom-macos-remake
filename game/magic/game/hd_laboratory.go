@@ -1,157 +1,215 @@
 package game
 
 import (
+	_ "embed"
 	"image"
 	"image/color"
 	"math"
+	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
-	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
+
+//go:embed hd_column.kage
+var columnSource []byte
+var columnShader = sync.OnceValue(func() *ebiten.Shader {
+	p, err := ebiten.NewShader(columnSource)
+	if err != nil {
+		panic(err)
+	}
+	return p
+})
 
 func sceneEase(start, end, tick float64) float64 {
 	t := min(1, max(0, (tick-start)/(end-start)))
 	return t * t * (3 - 2*t)
 }
 
-// The companion watches from the far end of the desk, facing the book.
-func deskFamiliar(dst *ebiten.Image, realm data.MagicType, tick float64, a float32) {
-	src := skin.Familiar(realm)
-	w, h := float64(src.Bounds().Dx()), float64(src.Bounds().Dy())
-	k := 68 / max(w, h)
-	x, y := 278., 126.
-	if realm == data.LifeMagic || realm == data.SorceryMagic {
-		y -= 15 + 3*math.Sin(tick*.058)
-	}
-	op := ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
-	op.GeoM.Translate(-w/2, -h)
-	if realm != data.SorceryMagic {
-		op.GeoM.Scale(-1, 1)
-	}
-	op.GeoM.Scale(k, k)
-	op.GeoM.Translate(x, y)
-	op.GeoM = scale.ScaleGeom(op.GeoM)
-	op.ColorScale.ScaleAlpha(a)
-	dst.DrawImage(src, &op)
-}
-
 func labStar(dst *ebiten.Image, x, y, r float64, tint color.NRGBA, strength float64) {
 	skin.Spark(dst, x, y, r, tint, strength)
-	skin.Glow(dst, x, y, r*6, r*.35, skin.Cream, strength)
-	skin.Glow(dst, x, y, r*.35, r*4, skin.Cream, strength)
+	skin.Glow(dst, x, y, r*4.8, r*.34, skin.Cream, strength)
+	skin.Glow(dst, x, y, r*.34, r*5.1, skin.Cream, strength)
 }
 
-// Project multi-strand ribbons around a vertical axis through the binding.
-// Back arcs dim into the room. The closer arcs cross in front of the spell.
-func bookVortex(dst *ebiten.Image, tint color.NRGBA, t, power, a float64, front bool) {
-	lift := sceneEase(38, 107, t)
-	for strand := range 2 + int(power) {
-		for n := range 112 {
-			z := float64(n) / 111
-			angle := t*.074 + float64(strand)*math.Pi*2/float64(2+int(power)) - z*(3.6+lift*3.7)
-			depth := math.Sin(angle)
-			if (depth > 0) != front {
-				continue
-			}
-			radius := (8 + math.Sin(z*2.2)*(36+power*4)) * (.45 + .55*sceneEase(8, 61, t))
-			x := 160 + radius*math.Cos(angle)
-			y := 125 - z*(27+lift*50) + depth*radius*.24
-			energy := a * (.68 + .31*depth) * (.18 + .8*math.Pow(z, 3))
-			skin.Glow(dst, x, y, 2.8, 2.3, tint, energy*.55)
-			skin.Glow(dst, x, y, .77, .63, skin.Cream, energy*.94)
-			if n == 111 {
-				labStar(dst, x, y, 2.2+.75*depth, tint, energy*1.45)
-			}
+func watcher(realm data.MagicType) *ebiten.Image {
+	if realm == data.LifeMagic {
+		return skin.Watcher()
+	}
+	return skin.Familiar(realm)
+}
+
+// Decode just the active cast and compile the shader before starting cue 40.
+func PrepareDiscovery(base data.WizardBase, realm data.MagicType) {
+	skin.Laboratory()
+	skin.CastingWizard(base)
+	skin.Lectern()
+	watcher(realm)
+	columnShader()
+}
+
+type invocation struct {
+	dst                   *ebiten.Image
+	realm                 data.MagicType
+	t, power, rise, flare float64
+	color                 color.NRGBA
+}
+
+// The floor line, figure scale and source of the column are registered
+// in the original 320 by 200 coordinate space. Every effect is a function
+// of the requested frame, including the particles and weather.
+func DrawDiscovery(dst *ebiten.Image, wizard data.WizardBase, familiar data.MagicType, sp spellbook.Spell, tick int) {
+	t := float64(tick - DiscoveryFade)
+	stage := image.Rect(0, 0, 320, 200)
+	skin.Image(dst, skin.Laboratory(), stage, 1)
+	if tick < DiscoveryFade {
+		DiscoveryBlackout(dst, tick)
+		return
+	}
+	rise := sceneEase(-10, 22, t)
+	power := float64(sp.Rarity) / float64(spellbook.SpellRarityVeryRare)
+	flare := math.Exp(-math.Pow((t-32)/10, 2)) + (.39+.61*power)*math.Exp(-math.Pow((t-88)/11, 2))
+	c := invocation{dst, sp.Magic, t, power, rise, flare, skin.SpellLight(sp.Magic)}
+	skin.Fill(dst, stage, color.NRGBA{3, 5, 24, 255}, float32(.32-.08*flare))
+	c.lightRoom()
+	skin.Mist(dst, 109, 175, 49, 7, groundShadow, 1)
+	skin.Mist(dst, 171, 185, 33, 6, groundShadow, 1)
+	skin.Mist(dst, 210, 182, 15, 3, groundShadow, .82)
+	c.cast(wizard)
+	skin.Image(dst, skin.Lectern(), image.Rect(147, 126, 195, 187), 1)
+	c.charm()
+	skin.Glow(dst, 171, 137, 58, 32, c.color, rise*(.59+.21*flare))
+	skin.Glow(dst, 171, 136, 19, 5, skin.Cream, rise*(.63+.26*flare))
+	skin.Glow(dst, 171, 163, 6, 6, c.color, .48+.23*flare)
+	c.stars()
+	c.weather()
+	c.companion(familiar)
+	fade := sceneEase(0, 13, t) * (1 - sceneEase(DiscoveryTicks-DiscoveryFade-13, DiscoveryTicks-DiscoveryFade-1, t))
+	skin.Fill(dst, stage, color.NRGBA{A: 255}, float32(1-fade))
+}
+
+func (c invocation) lightRoom() {
+	dst, t, hue := c.dst, c.t, c.color
+	warm := color.NRGBA{255, 153, 50, 255}
+	for i, p := range []image.Point{{43, 90}, {286, 77}, {300, 72}, {312, 71}} {
+		skin.Glow(dst, float64(p.X), float64(p.Y), 22, 26, warm, .21+.045*math.Cos(t*.27+float64(i)*13))
+	}
+	lit := c.rise * (.78 + .08*math.Cos(t*.16) + .23*c.flare)
+	if c.realm == data.DeathMagic {
+		skin.Mist(dst, 172, 98, 268, 194, color.NRGBA{6, 1, 15, 255}, .91)
+		lit *= .7
+	}
+	// Narrow highlights drift over the lancets and the stone beneath the book.
+	skin.Glow(dst, 171, 62, 138, 202, hue, .55*lit)
+	skin.Glow(dst, 160, 167, 114, 39, hue, .72*lit)
+	skin.Glow(dst, 173, 172, 79, 22, skin.Cream, .29*lit)
+	skin.Glow(dst, 80, 60, 42, 92, hue, .23*lit)
+	skin.Glow(dst, 243, 59, 46, 105, hue, .25*lit)
+	for i := range 9 {
+		a := t*.015 + float64(i)*2*math.Pi/9
+		skin.Glow(dst, 169+69*math.Sin(a), 167+17*math.Cos(a), 21, 6, hue, .14*lit)
+	}
+}
+
+// Draw a luminous afterimage on either side of the Sorcery caster.
+// Reflections separate, change depth and vanish as the sound decays.
+func (c invocation) cast(w data.WizardBase) {
+	dst, t := c.dst, c.t
+	portrait := skin.CastingWizard(w)
+	if c.realm == data.SorceryMagic {
+		for i := 0; i < 2+int(c.power*2); i++ {
+			u := math.Mod(.011*t+.25*float64(i), 1)
+			op := ebiten.DrawImageOptions{Filter: ebiten.FilterLinear, Blend: ebiten.BlendLighter}
+			k := (86 - 19*u) / float64(portrait.Bounds().Dy())
+			op.GeoM.Scale(k, k)
+			op.GeoM.Translate(69-41*u-10*math.Sin(9*u), 90-9*u)
+			op.GeoM = scale.ScaleGeom(op.GeoM)
+			op.ColorScale.Scale(.37, .71, 1, 1)
+			op.ColorScale.ScaleAlpha(float32(.62 * math.Pow(math.Sin(u*math.Pi), 2) * c.rise))
+			dst.DrawImage(portrait, &op)
 		}
 	}
-	for n := range 116 + int(power*25) {
-		seed := float64(n) * 137.508
-		age := math.Mod(t*(.006+.002*math.Cos(seed*3))+seed, 1)
-		angle := seed + t*.061 + age*2.1
-		depth := math.Sin(angle)
-		if (depth > 0) != front {
+	skin.Image(dst, portrait, image.Rect(69, 89, 157, 177), 1)
+	skin.Glow(dst, 141, 124, 21, 61, c.color, c.rise*(.37+.18*c.flare))
+	labStar(dst, 145, 90, 1.4+.84*c.flare, c.color, .51+c.flare*.53)
+}
+
+func (c invocation) companion(familiar data.MagicType) {
+	dst, t := c.dst, c.t
+	skin.Glow(dst, 210, 173, 23, 17, c.color, .32)
+	src := watcher(familiar)
+	wid, h := float64(src.Bounds().Dx()), float64(src.Bounds().Dy())
+	y := 183.
+	if familiar == data.SorceryMagic {
+		y -= 4 + 2*math.Sin(t*.107)
+	}
+	op := ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+	op.GeoM.Translate(-wid/2, -h)
+	if familiar != data.LifeMagic && familiar != data.SorceryMagic {
+		op.GeoM.Scale(-1, 1)
+	}
+	k := 19 / max(wid, h)
+	op.GeoM.Scale(k, k)
+	op.GeoM.Translate(211, y)
+	op.GeoM = scale.ScaleGeom(op.GeoM)
+	dst.DrawImage(src, &op)
+	skin.Glow(dst, 204, y-10, 14, 12, c.color, .23+.22*c.flare)
+}
+
+func (c invocation) charm() {
+	op := ebiten.DrawRectShaderOptions{Uniforms: map[string]any{
+		"PixelScale": float32(scale.ScaleAmount), "Clock": float32(c.t / 60), "School": float32(c.realm), "Power": float32(c.power),
+		"Rise": float32(c.rise), "Resonance": float32(c.flare),
+	}}
+	op.GeoM.Translate(scale.Scale(81.), 0)
+	c.dst.DrawRectShader(scale.Scale(180), scale.Scale(146), columnShader(), &op)
+}
+
+// Two helical streams at different depths. More valuable spells have
+// additional fast outer satellites and larger, longer starbursts.
+func (c invocation) stars() {
+	for i := 0; i < 76+int(54*c.power); i++ {
+		s := float64(i) * 2.399963
+		z := math.Mod(.010*c.t+.0012*c.t*math.Sin(s*3.17)+float64(i)*.618034, 1)
+		if z > c.rise {
 			continue
 		}
-		r := (12 + math.Sin(seed*31)*9 + age*(44+power*7)) * (.55 + lift*.45)
-		x := 160 + math.Cos(angle)*r
-		y := 125 - age*(33+lift*75) + r*depth*.25
-		size := (1.04 + .58*math.Cos(seed*1.27)) * (.92 + depth*.25)
-		shine := (.75 + .35*math.Sin(seed+t*.17)) * math.Sin(age*math.Pi) * a
-		if n%8 == 0 {
-			labStar(dst, x, y, size, tint, shine)
+		phi := 6.1*z + 1.719*s + c.t*.044
+		r := (9 + 23*z + 6*c.power) * (.83 + .19*math.Sin(s*4.15))
+		if i%6 == 0 {
+			r += 2 + 6*c.power
+		}
+		x := 171 + r*math.Cos(phi)
+		y := 136 - 139*z + math.Sin(phi)*r*.22
+		amp := (.77 + .31*math.Sin(phi)) * (.66 + .34*math.Sin(s*3+c.t*.18)) * (1 + .27*c.flare)
+		if i%5 == 0 {
+			labStar(c.dst, x, y, 1.37+.63*math.Cos(s*11)+.37*c.power, skin.Gold, amp*1.37)
 		} else {
-			skin.Spark(dst, x, y, size, tint, shine)
+			skin.Spark(c.dst, x, y, .86+.43*math.Cos(s*2), c.color, amp*1.27)
 		}
 	}
 }
 
-// The pulse starts under the outstretched hand, strikes the page and
-// throws light back onto the figures. Rarer discoveries have extra arcs,
-// a broader corona and longer-lived sparks, without lengthening the wait.
-func drawLaboratory(dst *ebiten.Image, wizard setup.WizardCustom, sp spellbook.Spell, tick int, alpha float32) {
-	t, a := float64(tick), float64(alpha)
-	power := float64(sp.Rarity)
-	tint := skin.SpellLight(sp.Magic)
-	cast := sceneEase(0, 29, t)
-	ignite := sceneEase(24, 68, t)
-	flash := math.Exp(-math.Pow((t-76)/12, 2))
-	rise := sceneEase(67, 117, t)
-	pulse := .86 + .14*math.Sin(t*.11)
-	strength := a * (.24 + .56*ignite + .26*flash)
-	skin.Image(dst, skin.Laboratory(), image.Rect(0, 0, 320, 200), alpha)
-	skin.Fill(dst, image.Rect(0, 0, 320, 200), color.NRGBA{1, 3, 17, 255}, alpha*float32(.32-.14*ignite))
-	skin.Glow(dst, 67, 98, 108, 121, tint, strength*.64)
-	skin.Glow(dst, 274, 97, 67, 64, tint, strength*.85)
-	skin.Image(dst, skin.CastingWizard(wizard.Base), image.Rect(-10, 32, 124, 166), alpha)
-	deskFamiliar(dst, wizard.FamiliarRealm(), t, alpha)
-	skin.Glow(dst, 107, 106, 75, 75, tint, strength*.52*pulse)
-	skin.Glow(dst, 249, 107, 46, 54, tint, strength*.42*pulse)
-	// A twisting stream bridges the fingertips and the star on the page.
-	for j := range 85 {
-		u := float64(j) / 84
-		p := math.Pi * u
-		x, y := 114+46*u, 103+22*u-15*math.Sin(p)
-		brightness := a * cast * (1 - sceneEase(38, 84, t)) * (1 - sceneEase(t, t+8, 29*u))
-		y += math.Sin(u*14-t*.18) * math.Sin(p) * 3
-		skin.Glow(dst, x, y, 4, 4, tint, .2*brightness)
-		skin.Glow(dst, x, y, 1, 1, skin.Cream, .58*brightness)
+func (c invocation) ray(x, y, tx, ty, w float64, col color.NRGBA, alpha float64) {
+	col.A = uint8(max(0, min(255, alpha*255)))
+	vector.StrokeLine(c.dst, scale.Scale(float32(x)), scale.Scale(float32(y)), scale.Scale(float32(tx)), scale.Scale(float32(ty)), scale.Scale(float32(w)), col, true)
+}
+
+func (c invocation) weather() {
+	switch c.realm {
+	case data.NatureMagic:
+		c.squall()
+	case data.ChaosMagic:
+		c.cinders()
+	case data.DeathMagic:
+		c.miasma()
+	case data.LifeMagic:
+		c.sunrise()
+	case data.SorceryMagic:
+		c.prism()
 	}
-	labStar(dst, 114, 103, 2+2*pulse, tint, a*(.2+cast*(1-rise*.85)))
-	skin.Glow(dst, 160, 125, 104+25*flash, 50+26*flash, tint, strength*(.35+.23*flash))
-	skin.Glow(dst, 160, 121, 59, 76, tint, strength*.24)
-	labStar(dst, 160, 125, 4+flash*6, tint, strength)
-	bookVortex(dst, tint, t, power, strength, false)
-	y := 122 - 55*rise
-	skin.Glow(dst, 160, y, 66+power*6, 63+power*6, tint, strength*pulse*rise)
-	// The crest lifts out of the page. The first shower expands radially
-	// and falls under gravity, independently of the sustained vortex.
-	if t > 74 {
-		s := (t - 74) / 60
-		for j := range 80 + int(power*22) {
-			theta := float64(j) * 2.39996323
-			life := s / (.57 + power*.1 + .47*math.Pow(math.Sin(theta*28), 2))
-			if life >= 1 {
-				continue
-			}
-			distance := (88 + 55*math.Sin(theta*13)) * s
-			x := 160 + distance*math.Cos(theta)
-			y := 114 + distance*math.Sin(theta) - 70*s + 55*s*s
-			skin.Spark(dst, x, y, 1.8-life, tint, a*(1-life)*1.5)
-		}
-	}
-	if rise > .1 {
-		d := int(math.Round(23 * rise))
-		cy := int(math.Round(y))
-		skin.Orb(dst, skin.Charm(sp.Name, skin.School(sp.Magic)), image.Pt(160, cy), d, uint64(tick), alpha*float32(rise))
-	}
-	bookVortex(dst, tint, t, power, strength, true)
-	skin.CaptionShade(dst, 121, alpha)
-	textAlpha := alpha * float32(sceneEase(41, 86, t))
-	skin.Center(dst, wizard.Name+" has learned", image.Rect(56, 153, 264, 166), 8.4, skin.Cream, textAlpha)
-	skin.Center(dst, sp.DisplayName(), image.Rect(15, 164, 305, 185), 16, skin.Gold, textAlpha)
-	skin.Center(dst, sp.Rarity.String()+"  ·  "+sp.Magic.String(), image.Rect(70, 184, 250, 197), 7.5, skin.Cream, textAlpha)
 }

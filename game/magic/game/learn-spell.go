@@ -115,6 +115,9 @@ func (game *Game) wizlabAnimation(yield coroutine.YieldFunc, wizard setup.Wizard
 }
 
 func (game *Game) doLearnSpell(yield coroutine.YieldFunc, player *playerlib.Player, learnedSpell spellbook.Spell){
+    if scale.HD {
+        PrepareDiscovery(player.Wizard.Base, player.Wizard.FamiliarRealm())
+    }
     game.Music.PushSong(music.SongLearnSpell)
     defer game.Music.PopSong()
     game.wizlabAnimation(yield, player.Wizard, learnedSpell)

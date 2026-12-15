@@ -13,6 +13,8 @@ import (
 var FirstLight = sync.OnceValue(func() *ebiten.Image { return sheet("firstlight") })
 var StrangeDawn = sync.OnceValue(func() *ebiten.Image { return sheet("strangedawn") })
 var Laboratory = sync.OnceValue(func() *ebiten.Image { return sheet("laboratory") })
+var Lectern = sync.OnceValue(func() *ebiten.Image { return sheet("lectern") })
+var Watcher = sync.OnceValue(func() *ebiten.Image { return sheet("watcher") })
 var Merchant = sync.OnceValue(func() *ebiten.Image { return sheet("caravaneer") })
 var Spire = sync.OnceValue(func() *ebiten.Image { return sheet("spire") })
 var Firmament = sync.OnceValue(func() *ebiten.Image { return sheet("firmament") })

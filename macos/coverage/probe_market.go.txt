@@ -37,7 +37,7 @@ func (q *audit) market() {
 	if sp.Name == "" {
 		panic("expected a late spell")
 	}
-	q.inspect("MH01", 155, func(y coroutine.YieldFunc) { q.wizlabAnimation(y, p.Wizard, sp) })
+	q.inspect("MH01", 69, func(y coroutine.YieldFunc) { q.wizlabAnimation(y, p.Wizard, sp) })
 	advance(q.blinkRed, func(t int) bool {
 		if t == 6 {
 			q.window("MH02")

@@ -11,8 +11,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 )
 
-// Each pair of rows follows WizardBase. Divide at the transparent seams,
-// which are slightly off center. Load only the active wizard's painting.
+// Each quadrant holds one complete silhouette in WizardBase order.
 var castingSheets = []func() *ebiten.Image{
 	sync.OnceValue(func() *ebiten.Image { return sheet("caster0") }),
 	sync.OnceValue(func() *ebiten.Image { return sheet("caster1") }),
@@ -25,19 +24,10 @@ func CastingWizard(base data.WizardBase) *ebiten.Image {
 		base = 14
 	}
 	sheet := castingSheets[base/4]()
-	bounds := sheet.Bounds()
-	seam := [...]image.Point{{621, 623}, {658, 596}, {613, 613}, {625, 637}}[base/4]
-	if base%2 == 0 {
-		bounds.Max.X = seam.X
-	} else {
-		bounds.Min.X = seam.X
-	}
-	if base%4 < 2 {
-		bounds.Max.Y = seam.Y
-	} else {
-		bounds.Min.Y = seam.Y
-	}
-	return sheet.SubImage(bounds.Inset(2)).(*ebiten.Image)
+	// The grid has a transparent seam at the exact midpoint of each axis.
+	w, h := sheet.Bounds().Dx()/2, sheet.Bounds().Dy()/2
+	x, y := int(base)%2*w, int(base)%4/2*h
+	return sheet.SubImage(image.Rect(x, y, x+w, y+h)).(*ebiten.Image)
 }
 
 func SpellLight(school data.MagicType) color.NRGBA {

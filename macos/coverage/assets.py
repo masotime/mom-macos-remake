@@ -50,6 +50,8 @@ def size(path):
 def recipe(path, models):
     if path.suffix not in (".png", ".jpg"):
         return None
+    if path.stem == "lectern":
+        return SOURCE / "stage/lectern.py"
     if path.parent == COMBAT:
         model = POSE.fullmatch(path.name)
         if model:

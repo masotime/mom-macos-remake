@@ -1,0 +1,126 @@
+//kage:unit pixels
+
+package main
+
+var PixelScale float
+var Clock float
+var School float // MagicType
+var Power float // common to very rare, normalized
+var Rise float
+var Resonance float
+
+func seed(p vec2) float {
+	v := fract(p.xyx * vec3(.1031,.103,.0973))
+	v += dot(v, v.yzx+33.33)
+	return fract((v.x+v.y)*v.z)
+}
+
+func grain(p vec2) float {
+	f := fract(p)
+	f *= f*(3-2*f)
+	i := floor(p)
+	return mix(mix(seed(i), seed(i+vec2(1,0)), f.x),
+	           mix(seed(i+vec2(0,1)), seed(i+1), f.x), f.y)
+}
+
+// Stretch the octaves along the stream. The finer eddies shear across
+// the two slow currents rather than simply scrolling with the column.
+func veils(p vec2) float {
+	q := vec2(.89*p.x-.456*p.y, .456*p.x+.89*p.y)*2.16
+	return .52*grain(p)+.27*grain(q)+.14*grain(4.61*p)+.07*grain(4.33*q)
+}
+
+func band(d, falloff float) float {
+	return 1/(1+d*d*falloff)
+}
+
+func Fragment(dst vec4, src vec2, tint vec4) vec4 {
+	p := (dst.xy-imageDstOrigin())/PixelScale
+	// The open pages are the origin. Z grows toward the tower vault.
+	x := p.x-171
+	z := 136-p.y
+	if z < -4 { return vec4(0) }
+	h := max(0,z/136)
+	t := Clock
+	u := z*.073
+	a := (.38+.62*Rise)*smoothstep(-4,2,z)*smoothstep(-.025,.11,Rise*1.14-h)
+	if a <= .0001 {return vec4(0)}
+	// A narrow waist at the binding, flaring to a broad crown.
+	r := (8+10*sqrt(h)+6*h+Power*4) * (.82+.18*Rise)
+	bend := (.83+2.25*h)*sin(u-4.4*t)+1.55*sin(.57*u-2.8*t)
+	f := vec2((x-bend)*.105, u*.69-4.88*t)
+	n := veils(f+vec2(1.35*sin(.7*u-3.2*t),0))
+	v := veils(vec2(.74*f.x+2*n, .68*u-6.46*t))
+	d := (x-bend+(v-.5)*8)/r
+	w := abs(d)
+	lit := .6+.4*n
+	shell := 1-smoothstep(.59,1.24,w+.44*(v-.5))
+	rim := band(w-1-.145*sin(1.67*u-6*t), 91)
+	strands := band(w-.64-.19*sin(-.83*u+t*4.7+n*1.7), 142)*(.24+.76*v)
+	threads := pow(max(0,sin(32*d+11*n-4*t)),8)*.22
+	filament := (.44+.28*sin(1.3*u-6.4*t))*strands+.29*rim
+	energy := (1-w*.76)*(.88+.55*(n-.5)+.34*(v-.5))+threads+.45*filament
+	frost := vec3(.055,.26,.95)
+	core := vec3(.41,1.01,1.35)
+	shine := vec3(.81,.97,1)
+	halo := exp(-w*w*.37)*(.43+.45*Power)*lit
+	shade := vec3(.064,.047,.37)
+	// In each school the source stays rooted in the book. The same
+	// spine carries different materials, silhouettes and wave patterns.
+	if School == 1 {
+		// Life: solar corona and wings of fluted, overlapping feathers.
+		frost, core, shine = vec3(1,.45,.09), vec3(1.23,1.1,.49), vec3(1,.95,.87)
+		shade = vec3(.61,.22,.045)
+		ax := abs(x)
+		wingspan := (50+Power*23)*(.79+.21*Rise)
+		dy := z-49-.83*ax-5*sin(t*3)-.001*ax*ax
+		distance := ax/wingspan
+		fan := .5+dy/(18+ax*1.25)+.18*sin(3*distance)
+		fn := fan*12.5
+		quill := abs(2*fract(fn)-1)
+		barbs := pow(1-quill,2)
+		length := .48+fan*.58-.08*quill*quill
+		wings := smoothstep(8,22,ax)*smoothstep(0,.09,fan)*(1-smoothstep(.95,1.1,fan))*(1-smoothstep(length-.06,length,distance))
+		filament += wings*(.086+.46*barbs)
+		halo += wings*(.47+.21*barbs)
+		energy += .1*sin(21*d+v*2)
+	} else if School == 2 {
+		// Sorcery: three refracted paths weave in and out of phase.
+		frost, core = vec3(.115,.24,.98), vec3(.42,.91,1.16)
+		shade = vec3(.18,.035,.58)
+		twin := sin(u*.55-3.4*t)*(.8+.9*Power)*smoothstep(0,.37,h)
+		filament += (band(d-twin,77)+band(d+twin,77))*(.55+.37*sin(12*t-2*u))
+		halo += .34*(band(d-twin,3)+band(d+twin,3))
+		energy *= .75+.21*cos(d*8-2*t)
+	} else if School == 3 {
+		// Nature: shifting sheets of emerald aurora.
+		frost, core = vec3(.01,.54,.36), vec3(.57,1.14,.47)
+		shade = vec3(.013,.23,.17)
+		filament += .61*band(d-.83*sin(.91*u-4*t+.34*v),128)
+		energy += .15*sin(16*d+6*n)
+	} else if School == 4 {
+		// Death: opaque smoke with a hollow, light-absorbing center.
+		frost, core = vec3(.39,.076,.71), vec3(.69,.72,1)
+		shade = vec3(.009,.002,.021)
+		shell = 1-smoothstep(.99,1.85,w+.84*(.5-n)+.9*(.5-v))
+		energy = (.21+.91*pow(n,2)+.34*strands)*smoothstep(.07,.73,w)
+		filament *= .48
+		halo += .6*shell*v
+	} else if School == 5 {
+		// Chaos: tapering plumes of combustion rise through the crown.
+		frost, core, shine = vec3(1,.118,.008), vec3(1.24,.65,.035), vec3(1,.89,.52)
+		shade = vec3(.39,.013,.001)
+		flame := (n-.45)*1.41+.86*(v-.45)
+		shell = 1-smoothstep(.68,1.21,w-flame)
+		filament = .34*band(w-.95-flame,53)
+		energy = 1.24-w*.98+.77*flame-.24*h
+	}
+	level := max(0,energy)+.13*Resonance+.07*Power
+	col := mix(shade,frost,smoothstep(.02,.53,level))
+	col = mix(col,core,smoothstep(.48,.91,level))
+	col = mix(col,shine,smoothstep(.87,1.31,level))
+	body := min(1,shell*.94)
+	alpha := min(1,body+halo+.81*filament)
+	rgb := col*body+mix(shade,frost,.33)*halo*(1-body)+shine*filament
+	return vec4(min(vec3(alpha),rgb),alpha)*a
+}

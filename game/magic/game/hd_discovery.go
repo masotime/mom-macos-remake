@@ -15,28 +15,51 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
+// Sixty updates per second. Start the music over a short fade of the
+// previous view, then yield to the book at the second blackout.
+const (
+	DiscoveryFade  = 14
+	DiscoveryTicks = 132
+)
+
 func (game *Game) discovery(yield coroutine.YieldFunc, wizard setup.WizardCustom, sp spellbook.Spell) {
 	tick := 0
-	a := float32(0)
+	previous := game.LastDrawer()
+	fade := func(dst *ebiten.Image) {
+		if previous != nil {
+			previous(dst)
+		}
+		DiscoveryBlackout(dst, tick)
+	}
+	if game.FullWidth() {
+		game.pushFilm(fade)
+	} else {
+		game.PushDrawer(fade)
+	}
+	for ; tick < DiscoveryFade; tick++ {
+		if yield() != nil || inputmanager.DismissNotice() {
+			game.PopDrawer()
+			return
+		}
+	}
+	game.PopDrawer()
 	game.PushDrawer(func(dst *ebiten.Image) {
-		drawLaboratory(dst, wizard, sp, tick, a)
+		DrawDiscovery(dst, wizard.Base, wizard.FamiliarRealm(), sp, tick)
 	})
 	defer game.PopDrawer()
-	for ; tick < 240; tick++ {
-		a = min(1, float32(tick)/7)
+	for ; tick < DiscoveryTicks; tick++ {
 		if yield() != nil {
 			return
 		}
 		if inputmanager.DismissNotice() {
-			break
+			tick = max(tick, DiscoveryTicks-9)
 		}
 	}
-	for n := range 7 {
-		a = min(a, float32(6-n)/7)
-		if yield() != nil {
-			return
-		}
-	}
+}
+
+func DiscoveryBlackout(dst *ebiten.Image, tick int) {
+	screen := image.Rect(0, 0, 1+scale.Unscale(dst.Bounds().Dx()), 1+scale.Unscale(dst.Bounds().Dy()))
+	skin.Fill(dst, screen, color.NRGBA{A: 255}, float32(sceneEase(0, DiscoveryFade-1, float64(tick))))
 }
 
 func drawAugury(dst *ebiten.Image, wizard setup.WizardCustom, human bool, spell data.Enchantment, phase int, tick uint64, a float32) {
