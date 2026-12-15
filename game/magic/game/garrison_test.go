@@ -4,6 +4,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"image"
 	"testing"
@@ -84,5 +85,40 @@ func TestCircleArrivalAndSelection(t *testing.T) {
 	}
 	if exits := m.FindEscapePosition(p, u); exits[0] != image.Pt(5, 3) {
 		t.Fatal(exits)
+	}
+}
+
+func TestRecallAtCircle(t *testing.T) {
+	m, _, _ := raidWorld()
+	m.Events = make(chan GameEvent, 8)
+	g := &Game{Model: m, Events: m.Events}
+	p := m.Players[0]
+	c := p.GetCities()[0]
+	s := spellbook.Spell{Name: "Word of Recall", Magic: data.SorceryMagic}
+	g.doCastSpell(p, s)
+	if len(g.Events) != 1 {
+		t.Fatal("recall with no destination should explain why")
+	}
+	if _, ok := (<-g.Events).(*GameEventNotice); !ok {
+		t.Fatal("no circle but targeting began")
+	}
+
+	c.AddBuilding(building.BuildingSummoningCircle)
+	u := armyMember(p, units.HighMenSpearmen, c.X)
+	u.SetBusy(units.BusyStatusPatrol)
+	guard := p.FindStackByUnit(u)
+	p.SelectedStack = guard
+	moves := u.GetMovesLeft(true)
+	p.AddEnchantment(data.EnchantmentPlanarSeal)
+	g.doCastSpell(p, s)
+	if len(g.Events) != 1 {
+		t.Fatal("no target prompt")
+	}
+	if target, ok := (<-g.Events).(*GameEventSelectLocationForSpell); !ok || target.LocationType != LocationTypeFriendlyUnit {
+		t.Fatal("expected a friendly unit target")
+	}
+	g.RelocateUnit(p, u)
+	if len(g.Events) != 0 || p.SelectedStack != guard || p.FindStackByUnit(u) != guard || u.GetBusy() != units.BusyStatusPatrol || u.GetMovesLeft(true) != moves {
+		t.Fatal("same-square recall changed a guard's orders")
 	}
 }

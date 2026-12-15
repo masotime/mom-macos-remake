@@ -253,7 +253,8 @@ func TestRecallGate(t *testing.T) {
 		t.Fatal("no hero to recall")
 	}
 	a.AddUnit(hero.MakeHeroSimple(hero.HeroBrax))
-	if m.recallWarning(a, "Recall Hero") != "" {
+	p.AddEnchantment(data.EnchantmentPlanarSeal)
+	if m.recallWarning(a, "Recall Hero") != "" || m.recallWarning(a, "Word of Recall") != "" {
 		t.Fatal("blocked hero on other plane")
 	}
 	m.Zone = ZoneType{City: &city.City{Plane: data.PlaneArcanus}}.forBattle()

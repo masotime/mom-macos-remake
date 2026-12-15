@@ -3423,7 +3423,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             model.DoAllUnitsSpell(army, spell, TargetEnemy, standardUnitTarget, targetFantastic)
         case "Recall Hero":
             // TODO: remote
-            // FIXME:  check planar seal and summoning circle?
+            // recallWarning checks the circle and the hero. Planar Seal does not stop recall.
             model.DoTargetUnitSpell(army, spell, TargetFriend, func(target *ArmyUnit){
                 model.AddProjectile(spellSystem.CreateRecallHeroProjectile(target))
                 castedCallback(true)
@@ -3466,7 +3466,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             }
         case "Word of Recall":
             // TODO: remote
-            // FIXME: check planar seal and summoning circle?
+            // Word of Recall also works at the circle itself. See recallWarning.
             model.DoTargetUnitSpell(army, spell, TargetFriend, func(target *ArmyUnit){
                 model.AddProjectile(spellSystem.CreateWordOfRecallProjectile(target))
                 castedCallback(true)

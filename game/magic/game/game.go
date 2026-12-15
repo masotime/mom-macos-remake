@@ -7146,6 +7146,12 @@ func (game *Game) RelocateUnit(player *playerlib.Player, unit units.StackUnit) {
         return
     }
 
+    if unit.GetX() == summonCity.X && unit.GetY() == summonCity.Y && unit.GetPlane() == summonCity.Plane {
+        // Keep the existing patrol, work or movement order when the spell
+        // writes the same coordinates. The normal garrison limit applies.
+        game.ResolveStackAt(summonCity.X, summonCity.Y, summonCity.Plane)
+        return
+    }
     player.UpdateUnitLocation(unit, summonCity.X, summonCity.Y, summonCity.Plane)
     game.ResolveStackAt(summonCity.X, summonCity.Y, summonCity.Plane)
     if unit.GetBusy() == units.BusyStatusStasis { return }

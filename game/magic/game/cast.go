@@ -509,25 +509,18 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             }
             game.doCastNewCityBuilding(spell, player, LocationTypeFriendlyCity, building.BuildingFortress, "Your fortress is already in this city", after)
         case "Word of Recall":
-            before := func (unit units.StackUnit) bool {
-                summonCity := player.FindSummoningCity()
-                if summonCity == nil {
-                    return false
+            if player.FindSummoningCity() == nil {
+                if player.IsHuman() {
+                    game.Events <- &GameEventNotice{Message: "You need a Summoning Circle to recall troops."}
                 }
-
-                if unit.GetX() == summonCity.X && unit.GetY() == summonCity.Y && unit.GetPlane() == summonCity.Plane {
-                    game.Events <- &GameEventNotice{Message: "Your unit is already in this city"}
-                    return false
-                }
-
-                // Word of Recall bypasses Planar Seal on either plane.
-                return true
+                return
             }
-            after := func (unit units.StackUnit) bool {
+            // Like the combat spell, any friendly unit is a valid target,
+            // even at the circle or across a Planar Seal.
+            game.doCastOnUnit(player, spell, 1, noUnitEnchantmentCallback, func (unit units.StackUnit) bool {
                 game.RelocateUnit(player, unit)
                 return true
-            }
-            game.doCastOnUnit(player, spell, 1, before, after)
+            })
 
         default:
             log.Printf("Warning: casting unhandled spell '%v'", spell.Name)
@@ -1505,6 +1498,12 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
     task := hdMapTask{
         title: "Casting", plane: true,
         details: func(dst *ebiten.Image){ game.hd.taskText(dst, selectMessage) },
+    }
+    if spell.Name == "Word of Recall" {
+        if circle := player.FindSummoningCity(); circle != nil {
+            task.title = spell.Name
+            selectMessage = fmt.Sprintf("Recall one unit to %s on %s. Units already there stay in place.", circle.Name, circle.Plane)
+        }
     }
     if spell.Name == "Earth Lore" {
         task.earthLore = true
