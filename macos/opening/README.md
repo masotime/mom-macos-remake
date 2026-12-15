@@ -36,6 +36,14 @@ The earlier HD launcher always called the Alderkeep demonstration before reachin
 
 The original game data remains private on this Mac. The 101 [bundled archives](../../dist/Coverage/archives.tsv) matched the supplied originals. The initial backup for this change is under `.build/opening/original`. All test saves went to private directories. The normal launch with sound updated the app’s standard Latest.log. It remained at the title and made no campaign save.
 
+## Classic 1.31 wizard checks
+
+The [latest local replay](../../dist/Classic%20131%20Startup/index.html) covers 27 launch paths, 476 inputs and waits, 4,364 Metal draws and 322 captures at 2560 × 1440. It recorded no traced legacy draw calls. The largest repeated-corner counts at scales 3, 5, 7 and 10 were 4, 2, 2 and 2. The original 25-path gallery below remains a separate snapshot.
+
+- Compare the [four Chaos and seven Sorcery start](../../dist/Classic%20131%20Startup/index.html#shelves-turn-one) with [eleven Nature books](../../dist/Classic%20131%20Startup/index.html#advanced-turn-one). The **Step** links open the measured campaign values. Both have skill 22. Only the single realm qualifies for the initial 3,000-point reduction to Spell of Mastery research.
+- Inspect [six retorts](../../dist/Classic%20131%20Startup/index.html#bookless-six-retorts), [the automatic spells](../../dist/Classic%20131%20Startup/index.html#reuse-bookless-spell-list), [the remaining Arcane library](../../dist/Classic%20131%20Startup/index.html#reuse-bookless-research-list) and [turn one on Myrror](../../dist/Classic%20131%20Startup/index.html#reuse-bookless-turn-one). These used private preferences, including a preset loaded in a fresh process.
+- The [comparison table](../../docs/rules/wizards.md#first-turn-checks) covers twelve first turns. Recheck the captures with `python3 macos/coverage/startup.py --verify "dist/Classic 131 Startup"`. The verifier checks the recorded skill, investment, Fame, troops, spell choices, library and research price again. Older galleries have their original checks and lack the new fields.
+
 ## Signed Mac app walkthrough
 
 The [ten-book checks](spellbooks.md) compare a fresh wizard, a reused preset and a copy from the earlier 38-spell version with an eleven-book wizard. They check every spell name and the actual first-turn library.

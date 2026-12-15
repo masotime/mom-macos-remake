@@ -117,6 +117,19 @@ func StartupKey(key ebiten.Key) bool {
         info["sample"]=g.Sample
         if p:=g.Model.GetHumanPlayer(); p!=nil {
             info["wizard"]=wizardDetails(p.Wizard)
+            if g.Model.TurnNumber == 0 && !g.Sample {
+                info["fame"]=p.GetFame()
+                info["castingPower"]=p.CastingSkillPower
+                info["remainingSkill"]=p.RemainingCastingSkill
+                info["battleSkill"]=p.ComputeCombatCastingSkill()
+                var troops []any
+                for _,stack:=range p.Stacks {
+                    for _,unit:=range stack.Units() {
+                        troops=append(troops,[]any{unit.GetExperience(),unit.GetExperienceLevel().Name(),unit.GetWeaponBonus().String()})
+                    }
+                }
+                info["troops"]=troops
+            }
             var pool []string
             for _,sp:=range p.ResearchPoolSpells.Spells { pool=append(pool,sp.Name) }
             info["researchPool"]=pool
@@ -246,6 +259,40 @@ def start(s, name):
     s("custom books",216,146,"left",6,"books")
 
 
+def check_opening_wizard(turn):
+    """Check the launched campaign, independently of setup tooltips and previews."""
+    wizard = turn["wizard"]
+    retorts = wizard["abilities"]
+    ranks = wizard["books"].values()
+    books = sum(ranks)
+    base = 2 * books
+    skill = base + (10 if "Archmage" in retorts else 0)
+    power = base * (base-1) + 1 if books else 0
+    check(turn["castingPower"] == power, "Wrong initial skill investment")
+    check(turn["remainingSkill"] == turn["skill"] == turn["battleSkill"] == skill,
+          f"Wrong opening skill for {books} books with {retorts}")
+    check(turn["mastery"] == (57000 if 11 in ranks else 60000), "Initial Mastery research price")
+    check(turn["fame"] == (10 if "Famous" in retorts else 0), "Opening Fame")
+    rank = "Regular" if "Warlord" in retorts else "Recruit"
+    weapon = "magic" if "Alchemy" in retorts else "none"
+    check(turn["troops"] == [[0, rank, weapon]] * 2, f"Opening company {turn['troops']}")
+    chosen = wizard["choices"] or []
+    expected = sum(13 if n == 11 else n - 1 for n in ranks)
+    check(len(set(chosen)) == len(chosen) == expected, "Wrong number of starting realm spells")
+    known = {"Magic Spirit", "Spell of Return"} | set(chosen)
+    if "Artificer" in retorts:
+        known.update(("Enchant Item", "Create Artifact"))
+    check(set(turn["known"]) == known and len(known) == len(turn["known"]), "Starting spells")
+    research = set(wizard["research"] or [])
+    check(not known.intersection(research), "Free research spell")
+    # Starting realm totals include chosen spells. The Arcane pool is separate.
+    totals = (0, 4, 8, 12, 16, 20, 24, 29, 33, 36, 40, 40)
+    pool = set(turn["researchPool"])
+    check(len(pool) == len(turn["researchPool"]) == 14 + sum(totals[n] for n in ranks),
+          f"Wrong library for {wizard['books']}")
+    check((known | research) <= pool, "Spell missing from the starting library")
+
+
 def finish(s, x, y, city=""):
     first=s("campaign",x,y,"left",24,"new-capital")
     check(not first["sample"] and "game.doInput" in (first["trace"] or []), "Missing capital prompt")
@@ -257,8 +304,7 @@ def finish(s, x, y, city=""):
     turn=s("campaign",0,0,"key=Enter",26,"turn-one")
     check(turn["turn"]==0 and turn["wide"] and not turn["trace"] and not turn["sample"], "Not at the start of a campaign")
     check(turn["cities"] and (not city or turn["cities"][0][0]==city), "Capital name did not persist")
-    w=turn["wizard"]
-    check(set(w["choices"] or [])<=set(turn["known"]), "Starting spell missing from spellbook")
+    check_opening_wizard(turn)
     return turn
 
 
@@ -376,6 +422,14 @@ def shelves(out):
         step(219,135,"left","chaos",{"Chaos":4})
         step(269,167,"left","fill-remaining",dict(Chaos=4,Sorcery=7))
         step(269,132,"left","no-picks",dict(Chaos=4,Sorcery=7),ticks=15)
+        step(160,107,"left","dismiss",dict(Chaos=4,Sorcery=7),ticks=17)
+        s("select spells",268,185,"left",6,"chaos-spells")
+        s("select spells",275,184,"left",6,"sorcery-spells")
+        w=s("select race",275,184,"left",7,"mixed-races")["wizard"]
+        check(w["books"]=={"Chaos":4,"Sorcery":7} and len(w["choices"])==9 and len(w["research"])==36, w)
+        s("select banner",165,116,"left",6,"mixed-banner")
+        turn=finish(s,215,76)
+        check(turn["mastery"]==60000 and turn["skill"]==22,"Eleven books split across realms")
 
 
 def custom(out):
@@ -466,6 +520,24 @@ def myrror(out):
               turn["settings"]["Difficulty"]==1, w)
 
 
+def bookless(out):
+    with session(out/"bookless") as s:
+        skip(s,"key=Enter")
+        start(s,"Rowan")
+        for x, y in [(143,32), (143,43), (143,54), (143,76), (215,43), (215,65)]:
+            s("custom books",x,y,"left",6)
+        w=s("custom books",119,112,"",6,"six-retorts")["wizard"]
+        check(not w["books"] and w["abilities"] ==
+              "Alchemy, Warlord, Channeler, Artificer, Myrran and Famous",w)
+        w=s("select race",268,185,"left",6,"skip-spells")["wizard"]
+        check(not w["choices"] and not w["research"],w)
+        s("select banner",253,82,"left",6,"draconian")
+        turn=finish(s,205,44)
+        check(turn["plane"]=="Myrror" and turn["wizard"]["race"]=="Draconian",turn["wizard"])
+        check(len(set(turn["researchPool"]))==14 and len(turn["known"])==4,
+              "No realm spells with zero books")
+
+
 def advanced(out):
     with session(out/"advanced") as s:
         skip(s,"key=Enter")
@@ -524,9 +596,9 @@ def wizard_presets(out):
         check(len(files)==1,"Expected one automatically saved wizard")
         turn=json.loads(sorted((out/case/"out").glob("*.json"))[-1].read_bytes())
         record=json.loads(files[0].read_bytes())
-        check(set(record["starting-spells"])==set(turn["wizard"]["choices"]),record)
-        check(set(record["research-spells"])==set(turn["wizard"]["research"]),record)
-        check(set(turn["known"]).isdisjoint(record["research-spells"]),"Granted research spells")
+        check(set(record["starting-spells"] or [])==set(turn["wizard"]["choices"] or []),record)
+        check(set(record["research-spells"] or [])==set(turn["wizard"]["research"] or []),record)
+        check(set(turn["known"]).isdisjoint(record["research-spells"] or []),"Granted research spells")
         return home,directory,turn
 
     def open_list(s):
@@ -552,6 +624,13 @@ def wizard_presets(out):
         for k in ("known","researchPool"):
             check(sorted(turn[k])==sorted(source[k]),f"Preset changed {k}")
         check(turn["settings"]==source["settings"],"Wizard reuse changed Game Options")
+
+    empty_home,_,empty=original("bookless")
+    with session(out/"reuse-bookless",shared_home=empty_home) as s:
+        open_list(s)
+        s("select preset",54,15,"left",5,"spell-list")
+        s("select preset",90,15,"left",5,"research-list")
+        compare(s,empty)
 
     home,directory,original_turn=original("custom")
     snapshots=lambda:{p.name:digest(p) for p in directory.glob("*.json")}
@@ -776,6 +855,8 @@ CASES = {
     "ten-books": ("Ten starting books", "Choose ten Nature books and Archmage. Start with nine common spells and check that all 31 remaining Nature spells can be researched."),
     "reuse-ten": ("Restore ten books", "Inspect all 40 Nature spells across the starting and research lists. Use the preset and compare both lists with its first campaign."),
     "old-ten": ("Earlier ten-book preset", "Open a private copy with the old 38-spell draw. Check that Earth Gate and Entangle return, the original nine picks stay selected and the file stays unchanged."),
+    "bookless": ("Six retorts and no books", "Skip realm picks. Check zero casting skill, ten Fame, four Arcane spells and two Regular units with magic equipment on Myrror."),
+    "reuse-bookless": ("Restore a wizard with no books", "Reopen Rowan’s preset after restarting. Keep the Arcane library, choose a different race and check the initial army again."),
     "advanced": ("Eleven books", "Check uncommon and rare spells. Change the race from High Men to Barbarians and start with a yellow banner."),
     "reuse-wizard": ("Reuse a saved wizard", "Restart after creating Elowen. Inspect both spell lists, then use her with another race and banner. Compare every known and research spell on turn one."),
     "copy-wizard": ("Edit a copy", "Change a manually chosen spell, save a second Elowen and return to the original. Both builds keep their own picks."),
@@ -822,7 +903,13 @@ def verify(dest,write=False):
     log=[["case","step","stage","action","x","y","requested_ticks","rendered_so_far","legacy","screenshot",
           "input_sha256","output_sha256","image_sha256","preview_sha256"]]
     totals={}
+    # Earlier galleries predate both bookless routes and the army fields.
+    # Their original steps, summary and HTML must still match exactly.
+    extra = ("bookless", "reuse-bookless")
+    earlier = not write and not any((dest/name).exists() for name in extra)
     for name in CASES:
+        if earlier and name in extra:
+            continue
         d=dest/name
         text=(d/"game.log").read_text()
         check("Renderer: Metal (darwin/arm64)" in text and not any(k in text for k in ("fatal error:","panic:")),name)
@@ -853,6 +940,9 @@ def verify(dest,write=False):
                 check(r["cursor"]==(r["stage"]!="cinematic"),f"Cursor at {label}")
             rendered=r["rendered"]
             shot=cmd["Shot"]
+            if shot=="turn-one" and not earlier:
+                check(r["stage"]=="campaign" and r["turn"]==0 and not r["sample"],label)
+                check_opening_wizard(r)
             stamps=[]
             if shot:
                 check(shot not in shots and Path(shot).name==shot,label)
@@ -887,6 +977,8 @@ def page(log,totals):
     links=[]
     sections=[]
     for case,(title,description) in CASES.items():
+        if case not in totals:
+            continue
         links.append(f'<a href="#{case}">{escape(title)}</a>')
         cards=[]
         for key,step,stage,button,x,y,ticks,draws,legacy,shot,*_ in log[1:]:
@@ -939,7 +1031,7 @@ def main():
         subprocess.run([sys.executable,here/"render.py","--startup"],cwd=root,check=True)
     with tempfile.TemporaryDirectory(prefix="launch-",dir=binary.parent) as stage:
         raw=Path(stage)
-        for task in (opening,preferences,shelves,custom,myrror,ten_books,advanced,preset,wizard_presets,notices,cancel,resume,shortcuts):
+        for task in (opening,preferences,shelves,custom,myrror,ten_books,bookless,advanced,preset,wizard_presets,notices,cancel,resume,shortcuts):
             task(raw)
         collect(raw,opt.out.resolve())
 
