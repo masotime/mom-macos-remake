@@ -35,6 +35,8 @@ build = stage/("build-"+edition+("-blocks" if opt.blocks else ""))
 if replay:
     build = stage/("build-startup" if opt.startup else "build-journey")
 out = build if replay else (opt.out or (stage/edition)).resolve()
+if not replay and any((out/"frames").glob("*.jxl")):
+    args.error("This run contains archived screenshots. Use --out with a fresh directory.")
 for d in [build,out,out/"home",out/"logs",out/"frames"]:
     d.mkdir(parents=True,exist_ok=True)
 binary = build/"coverage"

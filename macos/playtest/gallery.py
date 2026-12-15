@@ -6,9 +6,7 @@ stores QA checkpoints. No game archives or player saves are collected.
 """
 import argparse
 import csv
-import ctypes
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -34,12 +32,6 @@ def framesize(path):
     return screenshots.size(screenshots.resolve(path))
 
 
-if sys.platform == "darwin":
-    clonefile = ctypes.CDLL(None).clonefile
-    clonefile.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32]
-    clonefile.restype = ctypes.c_int
-
-
 def archive(path, copy):
     copy.parent.mkdir(parents=True, exist_ok=True)
     if copy.exists():
@@ -48,7 +40,7 @@ def archive(path, copy):
             return
     tmp = copy.with_suffix(".part")
     tmp.unlink(missing_ok=True)
-    if sys.platform!="darwin" or clonefile(os.fsencode(path),os.fsencode(tmp),0)!=0:
+    if not screenshots.clone(path, tmp):
         shutil.copy2(path,tmp)
     tmp.replace(copy)
 

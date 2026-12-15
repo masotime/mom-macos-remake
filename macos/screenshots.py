@@ -7,7 +7,9 @@ byte for byte. Directly linked, larger and noncanonical files stay PNG.
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+import ctypes
 from functools import cache
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -23,6 +25,31 @@ from urllib.parse import unquote
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SIZE = (2560, 1440)
+
+if sys.platform == "darwin":
+    _libc = ctypes.CDLL(None)
+    _clonefile = _libc.clonefile
+    _clonefile.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32]
+    _clonefile.restype = ctypes.c_int
+    _listxattr = _libc.listxattr
+    _listxattr.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int]
+    _listxattr.restype = ctypes.c_ssize_t
+
+
+def clone(src, dst):
+    """Make an independent copy on APFS. Return False for the ordinary copy fallback."""
+    if sys.platform != "darwin":
+        return False
+    # CLONE_NOFOLLOW | CLONE_NOOWNERCOPY
+    return _clonefile(os.fsencode(src), os.fsencode(dst), 3) == 0
+
+
+def _has_metadata(path):
+    if sys.platform == "darwin":
+        # Python's os.listxattr is unavailable on this platform. Keep the
+        # source when the attribute list is nonempty or cannot be read.
+        return _listxattr(os.fsencode(path), None, 0, 1) != 0
+    return hasattr(os, "listxattr") and bool(os.listxattr(path))
 
 
 def resolve(path):
@@ -85,21 +112,28 @@ def png_reader(has_jxl):
         yield read
 
 
-def _pack(path, read, effort):
+def _check_path(path):
     if path.is_symlink() or path.resolve() != path.absolute() or path.parent.name not in {"captures", "frames"}:
         raise ValueError(f"Expected a local raw capture file: {path}")
     if path.suffix != ".png" or any(p.endswith(".app") or p in ("original", "GameData") for p in path.parts):
         raise ValueError(f"Not a raw screenshot: {path}")
+
+
+def _pack(path, read, effort, reuse=None):
+    _check_path(path)
     initial = path.stat()
-    if initial.st_nlink != 1 or size(path) != SIZE:
+    if initial.st_nlink != 1 or size(path) != SIZE or getattr(initial, "st_flags", 0):
+        return path
+    if _has_metadata(path):
         return path
     dest = path.with_suffix(".jxl")
     if dest.exists():
         raise FileExistsError(dest)
     with tempfile.TemporaryDirectory(dir=path.parent, prefix=".encoding-") as tmp:
         staged = Path(tmp)/dest.name
-        subprocess.run(["cjxl", path.absolute(), staged.absolute(), "-d", "0", "-e", str(effort),
-                        "--strip_alpha=0", "--keep_invisible=1", "--num_threads=0", "--quiet"], check=True)
+        if reuse is None or not clone(reuse, staged):
+            subprocess.run(["cjxl", path.absolute(), staged.absolute(), "-d", "0", "-e", str(effort),
+                            "--strip_alpha=0", "--keep_invisible=1", "--num_threads=0", "--quiet"], check=True)
         if staged.stat().st_size >= initial.st_size:
             return path
         original = path.read_bytes()
@@ -124,8 +158,25 @@ def pack(paths, jobs=4, effort=8):
         return []
     if not shutil.which("cjxl") or not shutil.which("jxlinfo"):
         raise RuntimeError("Install jpeg-xl to archive screenshots")
+    # A replay often returns to the same frame. Encode once per group, but
+    # verify the decoded bytes against each original before replacing it.
+    groups = {}
+    for path in paths:
+        _check_path(path)
+        with path.open("rb") as f:
+            key = hashlib.file_digest(f, "sha256").digest()
+        groups.setdefault(key, []).append(path)
+
+    def pack_group(group):
+        reuse = None
+        for path in group:
+            archived = _pack(path, read, effort, reuse)
+            if archived.suffix == ".jxl":
+                reuse = archived
+
     with png_reader(True) as read, ThreadPoolExecutor(max_workers=jobs) as workers:
-        return list(workers.map(lambda p: _pack(p, read, effort), paths))
+        list(workers.map(pack_group, groups.values()))
+    return [resolve(path) for path in paths]
 
 
 @cache

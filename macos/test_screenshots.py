@@ -1,4 +1,5 @@
 """Tests use synthetic headers and a fake codec. No saved game or art is required."""
+from contextlib import nullcontext
 from pathlib import Path
 import struct
 import tempfile
@@ -63,6 +64,41 @@ class Screenshots(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.encode(change)
         self.assertEqual(self.png.read_bytes(), b"new screenshot")
+        self.assertFalse(self.jxl.exists())
+
+    def test_duplicate_batch_checks_each_copy(self):
+        second = self.folder/"second.png"
+        second.write_bytes(self.data)
+        second.chmod(0o600)
+        seen = []
+
+        def encode(command, **kwargs):
+            command[2].write_bytes(b"encoded")
+
+        def clone(src, dst):
+            dst.write_bytes(src.read_bytes())
+            return True
+
+        def read(staged):
+            seen.append(staged.name)
+            self.assertEqual(staged.read_bytes(), b"encoded")
+            return self.data
+
+        with (patch.object(screenshots, "png_reader", return_value=nullcontext(read)),
+              patch.object(screenshots, "clone", side_effect=clone) as copied,
+              patch("shutil.which", return_value="installed"),
+              patch.object(screenshots.subprocess, "run", side_effect=encode) as encoded):
+            result = screenshots.pack([self.png, second, self.png])
+        self.assertEqual(result, [self.jxl, second.with_suffix(".jxl")])
+        self.assertEqual(seen, ["first.jxl", "second.jxl"])
+        self.assertEqual(result[1].stat().st_mode & 0o777, 0o600)
+        self.assertEqual(encoded.call_count, 1)
+        self.assertEqual(copied.call_count, 1)
+
+    def test_metadata_is_preserved(self):
+        with patch.object(screenshots, "_has_metadata", return_value=True):
+            self.assertEqual(self.encode(lambda _: self.fail_read()), self.png)
+        self.assertEqual(self.png.read_bytes(), self.data)
         self.assertFalse(self.jxl.exists())
 
     def test_only_new_raw_screenshots(self):
