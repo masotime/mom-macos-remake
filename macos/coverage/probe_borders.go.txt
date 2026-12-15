@@ -170,6 +170,37 @@ func (q *audit) treaties() {
 	q.inspect("RT12", 10, q.doMagicView)
 	p.GlobalEnchantments = originalE
 	panelPoint(-1, -1, "")
+	if afterAudit() {
+		// Losing the up event must not keep reallocating power as the
+		// pointer moves across the staves.
+		initial := p.PowerDistribution
+		for _, x := range []int{35, 82, 129} {
+			p.PowerDistribution = initial
+			dragged := initial
+			advance(q.doMagicView, func(t int) bool {
+				switch t {
+				case 9:
+					panelPoint(x, 130, "left")
+				case 10:
+					panelPoint(x, 110, "hold")
+				case 11:
+					dragged = p.PowerDistribution
+					if dragged == initial {
+						panic("staff ignored a drag")
+					}
+					panelPoint(x, 151, "")
+				case 12:
+					if p.PowerDistribution != dragged {
+						panic("staff kept following the pointer")
+					}
+					return true
+				}
+				return false
+			})
+			panelPoint(-1, -1, "")
+		}
+		p.PowerDistribution = initial
+	}
 	caster := q.army(true).Player.(*player.Player)
 	caster.AwarePlayer(rivals[0])
 	g, _, err := q.MakeDisjunctionUI(caster, spells.FindByName("Disjunction True"))

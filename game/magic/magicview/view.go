@@ -349,7 +349,8 @@ func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.
     centerShadow := font.FontOptions{Justify: font.FontJustifyCenter, DropShadow: true, Scale: scale.ScaleAmount}
     rightShadow := font.FontOptions{Justify: font.FontJustifyRight, DropShadow: true, Scale: scale.ScaleAmount}
 
-	changingStaffValueNow := false // Used for continuous staff adjustment while LMB is held
+    changingStaffValueNow := false
+    stopChangingStaff := func(*uilib.UIElement) { changingStaffValueNow = false }
 
     helpLbx, err := magic.Cache.GetLbxFile("help.lbx")
     if err != nil {
@@ -633,9 +634,8 @@ func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.
 				changingStaffValueNow = true
                 if scale.HD { change() }
             },
-			LeftClickRelease: func(element *uilib.UIElement) {
-				changingStaffValueNow = false
-			},
+            LeftClickRelease: stopChangingStaff,
+            LeftClickCancel: stopChangingStaff,
             Tooltip: func (element *uilib.UIElement) (string, *font.Font) {
                 if scale.HD { return staffHint(magic.ManaLocked, magic.ResearchLocked, magic.SkillLocked, changingStaffValueNow), fonts.SmallerFont }
                 return fmt.Sprintf("%v%%", int(player.PowerDistribution.Mana * 100)), fonts.SmallerFont
@@ -757,9 +757,8 @@ func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.
 				changingStaffValueNow = true
                 if scale.HD { change() }
             },
-			LeftClickRelease: func(element *uilib.UIElement) {
-				changingStaffValueNow = false
-			},
+            LeftClickRelease: stopChangingStaff,
+            LeftClickCancel: stopChangingStaff,
             Tooltip: func (element *uilib.UIElement) (string, *font.Font) {
                 if scale.HD { return staffHint(magic.ResearchLocked, magic.ManaLocked, magic.SkillLocked, changingStaffValueNow), fonts.SmallerFont }
                 return fmt.Sprintf("%v%%", int(player.PowerDistribution.Research * 100)), fonts.SmallerFont
@@ -839,9 +838,8 @@ func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.
 				changingStaffValueNow = true
                 if scale.HD { change() }
             },
-			LeftClickRelease: func(element *uilib.UIElement) {
-				changingStaffValueNow = false
-			},
+            LeftClickRelease: stopChangingStaff,
+            LeftClickCancel: stopChangingStaff,
             Tooltip: func (element *uilib.UIElement) (string, *font.Font) {
                 if scale.HD { return staffHint(magic.SkillLocked, magic.ManaLocked, magic.ResearchLocked, changingStaffValueNow), fonts.SmallerFont }
                 return fmt.Sprintf("%v%%", int(player.PowerDistribution.Skill * 100)), fonts.SmallerFont

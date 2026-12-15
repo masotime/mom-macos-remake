@@ -34,8 +34,8 @@ func powerPicker(s Spell, world bool, maximum int, caster SpellCaster, charges i
 	group := ui.MakeGroup()
 	bar := image.Rect(105, 95, 215, 109)
 	fade := group.MakeFadeIn(7)
-	power, hover := 0, 0
-	dragging, closing := false, false
+	power := 0
+	closing := false
 	choose := func(accept bool) {
 		if closing {
 			return
@@ -49,11 +49,17 @@ func powerPicker(s Spell, world bool, maximum int, caster SpellCaster, charges i
 			power = max(0, min(n, maximum))
 		}
 	}
+	setAt := func(x, _ int) {
+		target := scale.ScaleRect(bar)
+		change(powerAt(x-target.Min.X, target.Dx(), maximum))
+	}
+	slider := &ui.UIElement{Layer: 2, Order: 1, Rect: bar,
+		LeftClick:        func(*ui.UIElement) { setAt(inputmanager.MousePosition()) },
+		LeftClickRelease: func(*ui.UIElement) { setAt(inputmanager.LeftReleasePosition()) },
+	}
 	group.Update = func() {
-		if dragging {
-			x, _ := inputmanager.MousePosition()
-			target := scale.ScaleRect(bar)
-			change(powerAt(x-target.Min.X, target.Dx(), maximum))
+		if slider.Pressed() {
+			setAt(inputmanager.MousePosition())
 		}
 	}
 	panel := &ui.UIElement{Layer: 2, Rect: image.Rect(0, 0, 320, 200),
@@ -113,24 +119,15 @@ func powerPicker(s Spell, world bool, maximum int, caster SpellCaster, charges i
 		}
 	})
 	group.AddElement(panel)
-	group.AddElement(&ui.UIElement{Layer: 2, Order: 1, Rect: bar,
-		Inside: func(_ *ui.UIElement, x, _ int) {
-			hover = powerAt(x, bar.Dx(), maximum)
-		},
-		LeftClick:        func(*ui.UIElement) { dragging = true; change(hover) },
-		LeftClickRelease: func(*ui.UIElement) { dragging = false },
-	})
+	group.AddElement(slider)
 	button := func(r image.Rectangle, label string, action func()) {
-		pressed := false
 		group.AddElement(&ui.UIElement{Layer: 2, Order: 1, Rect: r,
-			LeftClick: func(*ui.UIElement) { pressed = true },
 			LeftClickRelease: func(e *ui.UIElement) {
-				pressed = false
-				if !closing && image.Pt(inputmanager.MousePosition()).In(scale.ScaleRect(e.Rect)) {
+				if !closing && image.Pt(inputmanager.LeftReleasePosition()).In(scale.ScaleRect(e.Rect)) {
 					action()
 				}
 			},
-			Draw: func(e *ui.UIElement, dst *ebiten.Image) { ui.DrawHDButton(dst, e.Rect, label, pressed, fade()) },
+			Draw: func(e *ui.UIElement, dst *ebiten.Image) { ui.DrawHDButton(dst, e.Rect, label, e.Pressed(), fade()) },
 		})
 	}
 	button(image.Rect(80, 93, 98, 111), "−", func() { change(power - 1) })

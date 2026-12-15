@@ -602,7 +602,7 @@ game/magic/spellbook/hd.go	knownSchools	8	HD art 8	dac5dc79a9591c784d9d9e9a
 game/magic/spellbook/hd.go	pageLight	1	HD art 1	227995724596293f86c443b0
 game/magic/spellbook/hd.go	parchment	2	HD art 1 / native 1	8688c26b7702cade39e1bea0
 game/magic/spellbook/hd.go	researchNote	9	HD art 9	9abe806626be6da07b6e0160
-game/magic/spellbook/hd_power.go	powerPicker	15	HD art 15	3c6ebd7f350e75b98667e3f1
+game/magic/spellbook/hd_power.go	powerPicker	15	HD art 15	a7df8f394908884662c821f1
 game/magic/spellbook/spell.go	MakeSpellBookCastUI	56	HD art 5 / canvas 1 / composition 5 / guarded 21 / layout 6 / metrics/vector 8 / upstream 9 / vector 1	3217f55100b57c830534b9c9
 game/magic/spellbook/spell.go	ShowSpellBook	45	HD art 3 / canvas 1 / composition 4 / guarded 17 / layout 4 / metrics/vector 14 / timing 1 / upstream 1	a18e663f6a4deb4c95866cba
 game/magic/spellbook/spell.go	makeAdditionalPowerElements	13	metrics/vector 2 / upstream 11	0f131f6a8514899bb5fa4b01

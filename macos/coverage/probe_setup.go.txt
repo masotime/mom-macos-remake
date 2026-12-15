@@ -113,7 +113,7 @@ func (q *audit) setup() {
 		press(w.UI, -1, -1, "")
 		q.centered("F23", w.Draw)
 		press(w.UI, 198, 103, "left")
-		press(w.UI, 233, 103, "")
+		press(w.UI, 233, 103, "hold")
 		q.centered("F24", w.Draw)
 		if w.CustomWizard.TotalBooks() != 0 {
 			panic("Dragging committed too early")
@@ -231,8 +231,12 @@ func (q *audit) setup() {
 		open()
 		q.centered("F39", w.Draw)
 		press(w.UI, 309, 45, "left")
-		press(w.UI, 309, 160, "")
+		press(w.UI, 309, 160, "hold")
 		press(w.UI, 309, 160, "up")
+		// Interrupt the next drag before the pointer moves back to
+		// the top. The list must stay on the last page.
+		press(w.UI, 309, 160, "left")
+		press(w.UI, 309, 45, "")
 		click(w.UI, 156, 163)
 		if w.UI.GetHighestLayerValue() != 0 {
 			panic("Unexpected overlay")

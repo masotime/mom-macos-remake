@@ -177,9 +177,17 @@ func (q *audit) study() {
 				q.centered("MS17", pane.StandardDraw)
 			}
 			frame(start, y, "left", 1)
-			frame(x, y, "", 5)
+			for range 5 {
+				frame(x, y, "hold", 1)
+			}
 			frame(x, y, "up", 3)
 			q.centered("MS13", pane.StandardDraw)
+			if afterAudit() {
+				// Re-grab this exact value and miss the up event. Moving
+				// the pointer to Cast used to change +12 to +17.
+				frame(x, y, "left", 1)
+				frame(bx, by, "", 2)
+			}
 			frame(bx, by, "left", 1)
 			frame(bx, by, "up", 22)
 			extra := chosen.SpentAdditionalCost(false)

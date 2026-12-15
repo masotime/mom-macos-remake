@@ -272,7 +272,7 @@ func (q *audit) charges() {
 		}
 		m := combat.CombatModel{}
 		m.CoverageDebit(u, chosen)
-		if i == 0 && (u.SpellCharges[sp] != 2 || u.CastingSkill != 34) || i == 1 && (u.SpellCharges[sp] != 3 || u.CastingSkill != float32(33-sp.Cost(false))) {
+		if chosen.SpentAdditionalCost(false) != i || u.SpellCharges[sp] != 2 || u.CastingSkill != 34 {
 			panic("charge preview and debit differ")
 		}
 		fmt.Printf("DEBIT %s extra %d override %d charges 3→%d skill 34→%.0f\n", chosen.Name, i, chosen.OverrideCost, u.SpellCharges[sp], u.CastingSkill)

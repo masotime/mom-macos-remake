@@ -63,6 +63,9 @@ type UIElement struct {
     LeftClick UIClickElementFunc
     // fires when the left click button is released on this element
     LeftClickRelease UIClickElementFunc
+    // Reset a drag or other transient state on lost input or Escape.
+    // Unlike LeftClickRelease, this must never commit the action.
+    LeftClickCancel UIClickElementFunc
     // fires when this element is double clicked
     DoubleLeftClick UIClickElementFunc
     // fires when this element is right clicked
@@ -531,14 +534,26 @@ func (ui *UI) finishPress(pressed, released, held bool) {
     ui.LeftClickedElements = nil
     for _, element := range pending {
         element.isPressed = false
-        if released && !pressed && element.LeftClickRelease != nil {
-            element.LeftClickRelease(element)
+        if released && !pressed {
+            if element.LeftClickRelease != nil { element.LeftClickRelease(element) }
+        } else if element.LeftClickCancel != nil {
+            element.LeftClickCancel(element)
         }
     }
 }
 
 func (ui *UI) StandardUpdate() {
     ui.Counter += 1
+
+    leftClick := inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
+    leftClickReleased := inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonLeft)
+    leftHeld := ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)
+    // Drop a stale drag before any Update can read the new pointer.
+    // Real releases stay after Update so sliders get their final position
+    // and an Escape in the same tick can still cancel the action.
+    if len(ui.LeftClickedElements) > 0 && (leftClick || (!leftHeld && !leftClickReleased)) {
+        ui.finishPress(false, false, false)
+    }
 
     if ui.Update != nil {
         ui.Update(ui)
@@ -598,8 +613,6 @@ func (ui *UI) StandardUpdate() {
         }
     }
 
-    leftClick := inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
-    leftClickReleased := inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonLeft)
     rightClick := inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight)
 
     mouseX, mouseY := inputmanager.MousePosition()
@@ -648,7 +661,7 @@ func (ui *UI) StandardUpdate() {
     */
 
     if len(ui.LeftClickedElements) > 0 {
-        ui.finishPress(leftClick, leftClickReleased, ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft))
+        ui.finishPress(leftClick, leftClickReleased, leftHeld)
     }
 
     var keepDoubleClick []doubleClick

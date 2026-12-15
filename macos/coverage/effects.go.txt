@@ -76,7 +76,7 @@ func verifyFlares() {
 	}
 }
 
-// QA only. The battle consumes an exact spell key or spends casting skill.
+// QA only. Exercise the same charge and skill debit as a real cast.
 func (m *CombatModel) CoverageDebit(unit *ArmyUnit, sp spellbook.Spell) {
 	m.doUnitCast(unit, sp)
 }

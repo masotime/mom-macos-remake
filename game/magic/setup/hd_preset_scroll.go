@@ -70,6 +70,7 @@ func (s *presetScroll) elements(area image.Rectangle) []*uilib.UIElement {
 				s.move(s.top + s.visible)
 			}
 		},
+		LeftClickCancel: func(*uilib.UIElement) { s.dragging = false },
 		LeftClickRelease: func(_ *uilib.UIElement) {
 			s.drag(setupRelease().Y)
 			s.dragging = false
