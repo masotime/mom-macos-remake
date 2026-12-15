@@ -208,6 +208,22 @@ func BattleDwelling(race data.Race, variant int) *ebiten.Image {
 	return nil
 }
 
+// OutpostDwelling uses residential buildings throughout. The battle
+// scenery also contains windmills, temples and groups of houses.
+func OutpostDwelling(race data.Race, n int) *ebiten.Image {
+	variant := 25 + n%5
+	switch race.HouseType() {
+	case data.HouseTypeTree:
+		variant = 30 + n%5
+	case data.HouseTypeHut:
+		variant = [...]int{35, 37, 38, 39}[n%4]
+	}
+	if sprite := replacement(variant); sprite != nil {
+		return sprite.Art
+	}
+	return nil
+}
+
 // BattleFortress keeps the silhouette shared by the city and siege views.
 func BattleFortress() *ebiten.Image {
 	return replacement(building.BuildingFortress.Index()).Art

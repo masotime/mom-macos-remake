@@ -84,6 +84,14 @@ func drawBanner(dst *ebiten.Image, r image.Rectangle, b data.BannerType, tick ui
 	pole := float32(box.Min.X)
 	vector.StrokeLine(dst, pole, float32(box.Min.Y+6), pole, float32(box.Max.Y), 5, skin.Brass, true)
 	vector.FillCircle(dst, pole, float32(box.Min.Y+6), 8, skin.Gold, true)
+	DrawBannerCloth(dst, box, b, tick)
+	name := b.String()
+	skin.Center(dst, strings.ToUpper(name[:1])+name[1:], image.Rect(x+100, y, x+179, r.Max.Y), 10.5, skin.Cream, 1)
+}
+
+// DrawBannerCloth paints the selected standard in output pixels. The
+// founding scene raises this same cloth on the settlement's flagpole.
+func DrawBannerCloth(dst *ebiten.Image, box image.Rectangle, b data.BannerType, tick uint64) {
 	col := b.Color()
 	op := ebiten.DrawRectShaderOptions{Uniforms: map[string]any{
 		"Origin": []float32{float32(box.Min.X), float32(box.Min.Y)}, "Size": []float32{float32(box.Dx()), float32(box.Dy())},
@@ -92,6 +100,4 @@ func drawBanner(dst *ebiten.Image, r image.Rectangle, b data.BannerType, tick ui
 	}}
 	op.GeoM.Translate(float64(box.Min.X), float64(box.Min.Y))
 	dst.DrawRectShader(box.Dx(), box.Dy(), bannerShader(), &op)
-	name := b.String()
-	skin.Center(dst, strings.ToUpper(name[:1])+name[1:], image.Rect(x+100, y, x+179, r.Max.Y), 10.5, skin.Cream, 1)
 }

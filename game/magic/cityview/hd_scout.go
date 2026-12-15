@@ -166,7 +166,7 @@ func DrawOutpost(dst *ebiten.Image, box image.Rectangle, city *citylib.City, ren
 		if i < count {
 			a = 1
 		}
-		skin.Image(dst, BattleDwelling(city.Race, i%3), at(x+1, 31, x+15, 44), a)
+		skin.Image(dst, OutpostDwelling(city.Race, i), at(x+1, 31, x+15, 44), a)
 	}
 	skin.Text(dst, "Garrison", at(7, 45, 99, 54), 6.5, skin.Gold, 1)
 	skin.Text(dst, "Enchantments", at(111, 45, 179, 54), 6.5, skin.Gold, 1)
@@ -176,14 +176,18 @@ func DrawOutpost(dst *ebiten.Image, box image.Rectangle, city *citylib.City, ren
 		skin.Center(dst, "No garrison", at(9, 60, 103, 86), 6.5, skin.Quiet, 1)
 	}
 	land := at(182, 8, box.Dx()-7, box.Dy()-6)
-	drawArt(dst, cityArt().meadow, ebiten.DrawImageOptions{}, float64(land.Min.X), float64(land.Min.Y), float64(land.Dx()), float64(land.Dy()))
+	plate := cityArt().meadow
+	if city.Plane == data.PlaneMyrror {
+		plate = moonlitLandscape()
+	}
+	drawArt(dst, plate, ebiten.DrawImageOptions{}, float64(land.Min.X), float64(land.Min.Y), float64(land.Dx()), float64(land.Dy()))
 	for i, pos := range []image.Point{{17, 30}, {41, 33}, {5, 45}, {27, 48}, {48, 50}, {14, 60}, {34, 64}, {51, 66}, {1, 66}, {27, 67}} {
 		if i >= count {
 			break
 		}
 		r := image.Rectangle{Min: land.Min.Add(pos)}
 		r.Max = r.Min.Add(image.Pt(19, 19))
-		skin.Image(dst, BattleDwelling(city.Race, i%3), r, 1)
+		skin.Image(dst, OutpostDwelling(city.Race, i), r, 1)
 	}
 	skin.Outline(dst, land, skin.Brass, 1)
 }

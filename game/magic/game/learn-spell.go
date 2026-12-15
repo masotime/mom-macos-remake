@@ -18,8 +18,6 @@ import (
 func (game *Game) wizlabAnimation(yield coroutine.YieldFunc, wizard setup.WizardCustom, learned spellbook.Spell){
     mouse.Mouse.Disable()
     defer mouse.Mouse.Enable()
-    game.Music.PushSong(music.SongLearnSpell)
-    defer game.Music.PopSong()
 
     if scale.HD {
         game.discovery(yield, wizard, learned)
@@ -117,6 +115,8 @@ func (game *Game) wizlabAnimation(yield coroutine.YieldFunc, wizard setup.Wizard
 }
 
 func (game *Game) doLearnSpell(yield coroutine.YieldFunc, player *playerlib.Player, learnedSpell spellbook.Spell){
+    game.Music.PushSong(music.SongLearnSpell)
+    defer game.Music.PopSong()
     game.wizlabAnimation(yield, player.Wizard, learnedSpell)
 
     newDrawer := func (screen *ebiten.Image){

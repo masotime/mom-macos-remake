@@ -71,10 +71,19 @@ var falloff = sync.OnceValue(func() *ebiten.Image {
 })
 
 func Glow(dst *ebiten.Image, x, y, rx, ry float64, c color.NRGBA, strength float64) {
+	softSpot(dst, x, y, rx, ry, c, strength, ebiten.BlendLighter)
+}
+
+// Mist uses the same falloff for soft shadows, drifting dust and smoke.
+func Mist(dst *ebiten.Image, x, y, rx, ry float64, c color.NRGBA, opacity float64) {
+	softSpot(dst, x, y, rx, ry, c, opacity, ebiten.BlendSourceOver)
+}
+
+func softSpot(dst *ebiten.Image, x, y, rx, ry float64, c color.NRGBA, strength float64, blend ebiten.Blend) {
 	if strength <= 0 || rx <= 0 || ry <= 0 {
 		return
 	}
-	op := ebiten.DrawImageOptions{Blend: ebiten.BlendLighter, Filter: ebiten.FilterLinear}
+	op := ebiten.DrawImageOptions{Blend: blend, Filter: ebiten.FilterLinear}
 	op.GeoM.Scale(rx/64, ry/64)
 	op.GeoM.Translate(x-rx, y-ry)
 	op.GeoM = scale.ScaleGeom(op.GeoM)

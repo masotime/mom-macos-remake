@@ -1436,6 +1436,14 @@ func MakeOutpostFonts(cache *lbx.LbxCache) *OutpostFonts {
 }
 
 func (game *Game) showOutpost(yield coroutine.YieldFunc, city *citylib.City, stack *playerlib.UnitStack, player *playerlib.Player, rename bool){
+    if rename && player.IsHuman() {
+        game.Music.PushSong(musiclib.SongNewOutpost)
+        defer game.Music.PopSong()
+        if scale.HD {
+            game.foundSettlement(yield, city)
+            return
+        }
+    }
     fonts := MakeOutpostFonts(game.Cache)
 
     group := uilib.MakeGroup()
@@ -5056,6 +5064,8 @@ func (game *Game) ResearchNewSpell(yield coroutine.YieldFunc, player *playerlib.
             game.doLearnSpell(yield, player, learned)
             learned = spellbook.Spell{}
         } else {
+            game.Music.PushSong(musiclib.SongLearnSpell)
+            defer game.Music.PopSong()
             game.wizlabAnimation(yield, player.Wizard, learned)
         }
     }

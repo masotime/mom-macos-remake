@@ -148,6 +148,7 @@ const (
     SongTitle Song = 104
     SongSiteDiscovery Song = 105
     SongGoodEvent Song = 106
+    SongNewOutpost Song = 107
     SongBuildingFinished Song = 108
     SongYouWin Song = 109
     SongYouLose Song = 110
@@ -411,6 +412,12 @@ func (music *Music) LoadSoundFont() (*meltysynth.SoundFont, error) {
     return nil, fmt.Errorf("could not open any soundfont")
 }
 
+// A new discovery or founding can lead into a long decision. Let the
+// fanfare end naturally while the player reads or edits the proposed name.
+func (song Song) repeat() bool {
+    return song != SongNewOutpost && song != SongLearnSpell
+}
+
 func (music *Music) PlaySong(index Song, options... PlayOptions){
     if !music.Enabled {
         return
@@ -451,7 +458,7 @@ func (music *Music) PlaySong(index Song, options... PlayOptions){
             }
         }
 
-        err := playMidi(song, music.done, soundFont, music.GetVolume(), musicEvents, options)
+        err := playMidi(song, index.repeat(), music.done, soundFont, music.GetVolume(), musicEvents, options)
         if err != nil {
             log.Printf("Error: could not play midi %v: %v", index, err)
         }
@@ -538,7 +545,7 @@ func synthesizerSettings(options []PlayOptions) (*meltysynth.SynthesizerSettings
 }
 
 // FIXME: replace smf.SMF with meltysynth.MidiFile
-func playMidi(song *smf.SMF, done context.Context, soundFont *meltysynth.SoundFont, volume float64, events chan MusicEvent, options []PlayOptions) error {
+func playMidi(song *smf.SMF, repeat bool, done context.Context, soundFont *meltysynth.SoundFont, volume float64, events chan MusicEvent, options []PlayOptions) error {
     var buffer bytes.Buffer
     // write out a normal midi file
     song.WriteTo(&buffer)
@@ -554,7 +561,7 @@ func playMidi(song *smf.SMF, done context.Context, soundFont *meltysynth.SoundFo
     }
 
     sequencer := meltysynth.NewMidiFileSequencer(synthesizer)
-    sequencer.PlayXMI(midi, true)
+    sequencer.PlayXMI(midi, repeat)
 
     midiPlayer := &MidiPlayer{
         Sequencer: sequencer,
@@ -578,7 +585,7 @@ func playMidi(song *smf.SMF, done context.Context, soundFont *meltysynth.SoundFo
         defer ticker.Stop()
         progressTicks = ticker.C
     }
-    playback := meltysynth.NewXMIDIPlayback(midi, true)
+    playback := meltysynth.NewXMIDIPlayback(midi, repeat)
     reportProgress := func() {
         progress := playbackProgress(playback, player.Position())
         for _, option := range options {

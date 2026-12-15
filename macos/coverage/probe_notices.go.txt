@@ -32,7 +32,34 @@ func (q *audit) notices() {
 	defer func() { scale.Wide = w; q.HudUI.Counter = old }()
 	scale.Wide = false
 	inputmanager.CoveragePointer(-1, -1, "")
-	q.inspect("MN01", 4, func(y coroutine.YieldFunc) { q.showOutpost(y, &c, nil, p, true) })
+	found := func(y coroutine.YieldFunc) { q.showOutpost(y, &c, nil, p, true) }
+	if afterAudit() {
+		c.Population = 300
+		q.inspect("MN01", 211, found)
+		// Skip the caravan, then accept the name with a separate click.
+		// A leaked skip would return early. Ignored input would block here.
+		name, elapsed := c.Name, 0
+		advance(found, func(t int) bool {
+			elapsed = t
+			panelPoint(-10, -10, "")
+			switch t {
+			case 32, 52:
+				panelPoint(68, 65, "left")
+			case 33, 53:
+				panelPoint(68, 65, "up")
+			}
+			if t > 80 {
+				panic("could not skip founding and accept the name")
+			}
+			return false
+		})
+		if elapsed < 52 || c.Name != name {
+			panic("skipping founding accepted or changed the name")
+		}
+		c.Population = 850
+	} else {
+		q.inspect("MN01", 4, found)
+	}
 	var troops []units.StackUnit
 	var undead []*combat.ArmyUnit
 	for i, u := range []units.Unit{units.HighMenSwordsmen, units.HighMenPikemen, units.OrcShamans, units.Catapult, units.Longbowmen, units.Pegasai, units.Hammerhands, units.Berserkers, units.WarMammoths} {
