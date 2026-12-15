@@ -13,7 +13,21 @@ Local checksums for reproducibility (SHA-256)
 - `MAGIC.EXE` · `e9b96da031097fee92d8f00213f7406d5d22003c63e486b7f6394eaa078c3ebb`
 - `WIZARDS.EXE` · `83e273105b49ebb758b041c965298e45d491513e448e84ede2c6152232ad4e3d`
 
-Run `go test -mod=readonly ./...` at the repository root. Where possible tests use synthetic inputs so they can run independently of commercial data.
+The [community’s strategy guide discussion](https://masterofmagic.fandom.com/wiki/Forum%3AInfos_from_Official_Strategy_Guide) supplied leads on raiders, encounters, difficulty and growth. Some embedded comment threads were inaccessible. For places where versions disagree, see the comparisons for [treaty thresholds](diplomacy.md), [dispel strength](dispels.md) and [treasure books](wizards.md#which-spells-enter-the-library).
+
+## Verification and limits
+
+| Check | Result and evidence |
+| --- | --- |
+| Unassisted campaign | [Freya’s journal](campaign.md) follows one continuous game from the cinematic through conquest and the return to the menu. The [separate rechecks](campaign.md#issues-and-rechecks) use saved positions to exercise later changes. |
+| Wizard generation | All 14 stock builds and 42,588 retort and book combinations checked. The [launch replay](wizards.md#first-turn-checks) reached twelve first turns across seven configurations and verified actual troops, skill, Fame and spells. |
+| Data and saves | Checked [196 playable units](units.md), the racial building exclusions, hero templates, [DOS imports](saves.md) from 13 saves and all 146 Freya checkpoints. The native reloads covered 4,505 city and 26,104 troop records. |
+| Native tests | On Apple silicon, 1,015 top-level tests passed in 67 packages. Vet passed for the engine, libraries and Mac tools. Race detection passed in 13 packages. Five optional tests skipped in the normal run. The two local combat and lobby tests passed separately with a private test key. Two audio tests passed with the bundled soundfont. The [existing soundfont fixture mismatch](../../macos/coverage/README.md#delivered-build-and-limits) persisted in the fifth test. |
+| Mac presentation | The [Metal audit](../../macos/coverage/README.md#classic-131-follow-up) covers targeted states, including the two garrison cases and the turn limit. The [launch checks](../../macos/opening/README.md#classic-131-wizard-checks) cover the movie, selections and saved presets. |
+
+Run `go test -mod=readonly -count=1 ./...` from the repository root. Set `MOM_DATA` to your English Classic DOS folder for local comparisons. The optional [DOS fixture folder](saves.md) uses `MOM_TEST_SAVES`. The [native campaign check](../../macos/playtest/README.md#recheck-saved-turns-after-changing-the-engine) uses `MOM_TEST_CAMPAIGN`. These files stay outside Git. For repeated runs see [using a temporary Go cache](../../macos/coverage/README.md#keeping-the-go-build-cache-small).
+
+These checks cover the standard campaign rules. The [rival planner](rivals.md#which-spell-gets-ordered) respects enemy visibility, rejects illegal targets and avoids undefined counters. [Tactical AI](combat.md) adapts square priorities and deployment to the HD grid. The independent rolls below can produce different campaigns from the same opening. Custom mods, other DOS patches and alternate AI modes can differ.
 
 ## City unrest and army upkeep
 
@@ -92,7 +106,7 @@ The generator in the English 1.31 executable (`WIZARDS.EXE` file offsets `0xffc7
 | Equal strength and cost on a standard dispel, no retorts | 262 |
 | Attack with three high successful faces out of ten | 153 |
 
-These rolls now cover campaign generation, city growth, offers, diplomacy, raids, tactical and strategic rolls, special attacks, spells and rival decisions. Independent rolls use the native random source. The tactical layout uses the local DOS seed. Native shuffles, sampling from arbitrary collections, cosmetic effects and alternate AI modes can still use Go randomness. This reproduces marginal die behavior, without promising the same sequence or a replay of a DOS seed.
+These rolls now cover campaign generation, city growth, offers, diplomacy, raids, tactical and strategic rolls, special attacks, spells and rival decisions. Independent rolls use the native random source. The [campaign battle cost map](combat.md#the-world-square-deployment-and-camera) uses the local DOS seed. Native shuffles, sampling from arbitrary collections, cosmetic effects and alternate AI modes can still use Go randomness. This reproduces marginal die behavior, without promising the same sequence or a replay of a DOS seed.
 
 ## Reading unrest in HD
 

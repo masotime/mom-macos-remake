@@ -2627,7 +2627,7 @@ func (model *CombatModel) ApplyImmolationDamage(defender *ArmyUnit, immolationDa
         model.AddLogEvent(fmt.Sprintf("%v is immolated for %v damage. HP now %v", defender.Unit.GetName(), hurt, defender.GetHealth()))
         return hurt
     }
-    
+
     return 0
 }
 
