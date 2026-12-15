@@ -105,3 +105,18 @@ The engine randomized every stock wizard's spells as well as unfilled custom slo
 - [Rival portraits and traits](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/INITGAME.c#L952-L1274) use the original fourteen faces and eighteen flags. Reroll a claimed face. Use the realm's share of eligible books for a realm retort. [Banners](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/INITGAME.c#L1360-L1420) keep the four color preferences, then reroll occupied colors against the same five positions. [Home races](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L1068-L1110) also use the nine-bit die. Previously these draws used a uniform shuffle or a flat choice.
 - [Encounter rewards](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Lair.c#L1263-L1435) used menu order for the same die. The first eight flags each have 29 possible results before retries, the others 28. The local executable confirms the double-pick flags, Myrran exclusion and spent-point increment at `WIZARDS.EXE` offsets `0x63356`, `0x634D3` and `0x635AE`. Reuse the [DOS order](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoX/src/MOM_DAT.h#L1495-L1512) without changing the HD selector or stored choices.
 - [Rival tests](../../game/magic/game/opponents_test.go) force occupied portraits and exercise all three outcomes on a one-to-two realm split. [Reward tests](../../game/magic/game/treasure_test.go) count all 512 raw outcomes with Life books, including the two-point Infernal Power quirk. Twenty consecutive runs of the roster and reward checks passed.
+
+### Warlord, Crusade and Heroism
+
+The combat version of Heroism used to receive the same rank bonuses as the map version. The [1.31 bug notes](https://masterofmagic.fandom.com/wiki/Heroism) agree with the distinct paths in the code.
+
+| Source on a new unit | Neither bonus | Warlord or Crusade | Both |
+| --- | --- | --- | --- |
+| Overland Heroism on troops | Elite | Ultra Elite | Champion |
+| Tactical Heroism on troops | Elite | Elite | Elite |
+| Overland Heroism on a hero | Commander | Champion | Lord |
+| Tactical Heroism on a hero | Commander | Commander | Commander |
+
+An [overland cast](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/OverSpel.c#L1215-L1221) immediately [recalculates the lasting rank](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/CITYCALC.c#L1248-L1311). Earned experience stays unchanged. At 120 earned points, the enchantment ends, including on a fresh cast. Below that threshold it sets rank three before bonuses. [Battle stats](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/COMBINIT.c#L918-L934) instead set a minimum rank of three after promotions. They never demote an already higher rank. The [additional Crusade hit point calculation](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/COMBINIT.c#L371-L399) remains independent.
+
+The [rank tests](../../game/magic/combat/health_test.go) cross four bonus combinations, ten experience values and two unit types, checking both casts, dispel, rank retention and spell expiration. See [troop ranks](../../game/magic/units/overworld.go) and [hero ranks](../../game/magic/hero/hero.go).

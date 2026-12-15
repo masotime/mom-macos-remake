@@ -142,6 +142,11 @@ func (unit *OverworldUnit) SetEnchantmentProvider(provider EnchantmentProvider) 
 }
 
 func (unit *OverworldUnit) AddEnchantment(enchantment data.UnitEnchantment) {
+    // A map cast immediately recalculates rank, cancelling Heroism at
+    // earned Elite or Commander even if this spell was just cast.
+    if enchantment == data.UnitEnchantmentHeroism && unit.Experience >= 120 {
+        return
+    }
     unit.Enchantments = append(unit.Enchantments, enchantment)
     // keep list sorted
     slices.SortFunc(unit.Enchantments, func(a, b data.UnitEnchantment) int {
@@ -745,23 +750,30 @@ func (unit *OverworldUnit) GetHeroExperienceLevel() HeroExperienceLevel {
     return ExperienceHero
 }
 
+// RankInputs applies overland Heroism before Warlord and Crusade. A
+// tactical cast only sets a floor on the rank already brought into battle.
+func (unit *OverworldUnit) RankInputs() (experience int, warlord, crusade bool) {
+    experience = unit.Experience
+    if slices.Contains(unit.Enchantments, data.UnitEnchantmentHeroism) {
+        experience = max(experience, 120)
+    }
+    if unit.ExperienceInfo != nil {
+        warlord = unit.ExperienceInfo.HasWarlord()
+        crusade = !unit.IsUndead() && unit.ExperienceInfo.Crusade()
+    }
+    return
+}
+
 func (unit *OverworldUnit) GetExperienceLevel() NormalExperienceLevel {
-    // pure fantastic creatures can never gain any levels, but undead units can have experience, so don't use GetRace() here
+    // Reanimated regulars keep their training. Native summons have none.
     if unit.Unit.Race == data.RaceFantastic {
         return ExperienceRecruit
     }
-
-    // Reanimated regulars retain training and Warlord, but are outside Crusade.
-    experience := unit.Experience
+    level := GetNormalExperienceLevel(unit.RankInputs())
     if unit.HasEnchantment(data.UnitEnchantmentHeroism) {
-        experience = 120
+        return max(level, ExperienceElite)
     }
-
-    if unit.ExperienceInfo != nil {
-        return GetNormalExperienceLevel(experience, unit.ExperienceInfo.HasWarlord(), !unit.IsUndead() && unit.ExperienceInfo.Crusade())
-    }
-
-    return ExperienceRecruit
+    return level
 }
 
 func (unit *OverworldUnit) GetMeleeAttackPower() int {

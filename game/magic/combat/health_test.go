@@ -126,3 +126,50 @@ func TestDrainHealthAndHealingOrder(t *testing.T) {
 		t.Fatal("temporary health persisted")
 	}
 }
+
+func TestHeroismRankOrder(t *testing.T) {
+	for mask := 0; mask < 4; mask++ {
+		p := makeTestCombatPlayer(true)
+		if mask&1 != 0 {
+			p.Wizard.Retorts = []data.Retort{data.RetortWarlord}
+		}
+		if mask&2 != 0 {
+			p.AddEnchantment(data.EnchantmentCrusade)
+		}
+		bonus := mask&1 + mask>>1
+		for _, xp := range []int{0, 19, 20, 59, 60, 119, 120, 200, 450, 1000} {
+			for _, base := range []units.StackUnit{units.MakeOverworldUnit(units.HighMenSpearmen, 0, 0, data.PlaneArcanus), hero.MakeHeroSimple(hero.HeroBrax)} {
+				base.SetExperienceInfo(p.MakeExperienceInfo())
+				base.AddExperience(xp)
+				army := &Army{Player: p}
+				u := army.AddUnit(base)
+				rank := func() int {
+					if base.IsHero() {
+						return int(u.GetHeroExperienceLevel())
+					}
+					return int(u.GetExperienceLevel())
+				}
+				start, earned := rank(), base.GetExperience()
+				u.AddEnchantment(data.UnitEnchantmentHeroism)
+				if rank() != max(3, start) {
+					t.Errorf("tactical %s mask %d XP %d: %d from %d", base.GetName(), mask, xp, rank(), start)
+				}
+				u.dispelEnchantment(data.UnitEnchantmentHeroism)
+				if rank() != start || base.GetExperience() != earned {
+					t.Fatal("temporary promotion became permanent")
+				}
+				base.AddEnchantment(data.UnitEnchantmentHeroism)
+				if rank() != max(3+bonus, start) || base.HasEnchantment(data.UnitEnchantmentHeroism) != (xp < 120) {
+					t.Errorf("map %s mask %d XP %d: %d from %d", base.GetName(), mask, xp, rank(), start)
+				}
+				if xp < 120 {
+					base.AddExperience(120 - xp)
+					if rank() != 3+bonus || base.HasEnchantment(data.UnitEnchantmentHeroism) {
+						t.Fatal("earned rank did not replace the spell")
+					}
+				}
+				army.Cleanup()
+			}
+		}
+	}
+}

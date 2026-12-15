@@ -885,18 +885,11 @@ func (hero *Hero) GetExperienceLevel() units.NormalExperienceLevel {
 }
 
 func (hero *Hero) GetHeroExperienceLevel() units.HeroExperienceLevel {
-
-    experience := hero.OverworldUnit.Experience
-
-    if experience < 120 && hero.HasEnchantment(data.UnitEnchantmentHeroism) {
-        experience = 120
+    level := units.GetHeroExperienceLevel(hero.RankInputs())
+    if hero.HasEnchantment(data.UnitEnchantmentHeroism) {
+        return max(level, units.ExperienceCommander)
     }
-
-    if hero.OverworldUnit.ExperienceInfo != nil {
-        return units.GetHeroExperienceLevel(experience, hero.OverworldUnit.ExperienceInfo.HasWarlord(), !hero.IsUndead() && hero.OverworldUnit.ExperienceInfo.Crusade())
-    }
-
-    return units.ExperienceHero
+    return level
 }
 
 func (hero *Hero) ResetOwner() {
