@@ -122,6 +122,29 @@ The first compile in each batch takes longer. Group related checks to reuse the 
 
 The [tactical art package](../../game/magic/combat/hdart/sheets.go) embeds the formation and battlefield images separately from combat logic. On Go 1.27.5 for darwin/arm64, the same test-only edit in `strategic.go` previously created a 767,375,198-byte combat archive. With the images separated it created a 12,730,236-byte archive and reused the image package. This is a 98.3% reduction for that incremental compile. The measurement compares the changed `Export` entries from `go list -export -deps` for `./game/magic/combat`. All 2,505 embedded input paths in that dependency tree matched. Changing the art, compiler or build flags can still produce a new large archive.
 
+### Where the space in `.build` went
+
+The December 14 storage check on the development Mac found **119.6 GB held exclusively by `.build`**. This is an estimate of file data, in decimal GB. The installed HD app under `dist` was about 1.38 GB. The [temporary Go cache](#keeping-the-go-build-cache-small) is separate from the files below.
+
+| Files under `.build` | Count | Allocated across paths | Held only in `.build` |
+| --- | ---: | ---: | ---: |
+| 2560 × 1440 PNGs in `frames`, `captures`, `before` and `after` | 75,486 | 411.2 GB | 96.4 GB |
+| Other PNGs, including art, thumbnails and additional screen checks | 48,990 | 18.0 GB | 4.2 GB |
+| App, recorder and test executables over 300 MB | 15 | 15.3 GB | 14.2 GB |
+| All other files | 120,439 | 7.1 GB | 4.7 GB |
+| **All regular files** | **244,930** | **451.5 GB** | **119.6 GB** |
+
+The median full-size capture was 5.8 MB. The opening, bookshelf, preset and ten-book changes retained old source and app snapshots, raw test runs, and several generations of complete comparison galleries. Together those four directories accounted for 295.7 GB across paths. The [graphics report](report.py) and [campaign viewer](../playtest/gallery.py) use copy-on-write on APFS where possible. A new rendering of the same screen can still allocate a fresh image.
+
+**How to read the numbers.** `du -k -d 1 .build | sort -nr` is useful for locating large directories. It counts blocks shared by separate APFS clones repeatedly. The check used the Mac's `getattrlist` attributes `ATTR_CMNEXT_CLONEID`, `ATTR_CMNEXT_CLONE_REFCNT` and `ATTR_CMNEXT_PRIVATESIZE`.
+
+- Counting each device and clone ID once gave 196.4 GB. Of that, 76.8 GB had references outside `.build`, mostly under `dist`.
+- The remaining 119.6 GB included 58.6 GB private to single files and 61.0 GB shared entirely within `.build`. No hard links or partially shared single-reference files appeared. Rounded figures can differ from the total. Snapshots, metadata and subsequent changes can affect actual free space.
+
+**What to keep.** The [app builder](../build.py) reads the restored movie from `.build/opening/<INTRO.LBX hash>/`, about 227 MB. Keep that pack, source baselines used for comparisons, local saves and original campaign records. The [campaign verifier](../playtest/verify_standard.py) also checks the original recorder executable by hash. For example, `.build/campaign/solstice131` showed 14.2 GB but held only 87 MB exclusively. Removing it would lose the inputs and checkpoints needed to [verify the campaign](../playtest/README.md) while the viewer kept its images.
+
+**Where to save space.** Start with redundant test images. After grouping APFS clones, a size check, SHA-256 and byte comparison against other images in `.build`, `dist` and `game` identified 69.4 GB of independently stored duplicates. Of that, 66.0 GB was in the four capture directory types above. These estimates overlap. A future cleanup could replace identical captures with verified independent APFS clones while retaining their paths. This audit left the files in place. For subsequent spot checks, [render](render.py) just the relevant groups to a temporary `--out` directory. Preserve the evidence needed for a release before discarding staging files.
+
 ### Verify what was delivered
 
 ```sh

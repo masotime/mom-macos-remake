@@ -17,6 +17,8 @@ python3 macos/with_go_cache.py sh -ec '
 '
 ```
 
+For large graphics checks, see [what occupies `.build`](macos/coverage/README.md#where-the-space-in-build-went). Prefer temporary staging for one-off renders and preserve the original campaign records, comparison baselines and restored movie.
+
 ## Commit and push as you go
 
 - At the start of a task, check `git status -sb` and `git remote get-url --push origin`. The destination is `masotime/mom-macos-remake` on GitHub. The default branch is `main`.
