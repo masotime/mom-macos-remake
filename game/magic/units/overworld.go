@@ -64,7 +64,7 @@ func (busy *BusyStatus) UnmarshalJSON(data []byte) error {
 
 type EnchantmentProvider interface {
     ExtraHitPoints() int
-    HasEnchantmentOnly(data.UnitEnchantment) bool
+    AppliesToUnitStats(data.UnitEnchantment) bool
 }
 
 type GlobalEnchantmentProvider interface {
@@ -155,7 +155,7 @@ func (unit *OverworldUnit) SetParent(parent StackUnit) {
 
 // checks enchantments on the unit itself, ignoring global enchantments
 func (unit *OverworldUnit) hasUnitEnchantment(enchantment data.UnitEnchantment) bool {
-    return slices.Contains(unit.Enchantments, enchantment) || (unit.ExtraEnchantments != nil && unit.ExtraEnchantments.HasEnchantmentOnly(enchantment))
+    return slices.Contains(unit.Enchantments, enchantment) || (unit.ExtraEnchantments != nil && unit.ExtraEnchantments.AppliesToUnitStats(enchantment))
 }
 
 func (unit *OverworldUnit) HasEnchantment(enchantment data.UnitEnchantment) bool {

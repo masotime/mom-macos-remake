@@ -17,7 +17,7 @@ func TestAttackAccuracy(t *testing.T) {
 		t.Fatal("Lucky and Prayer defend against melee")
 	}
 	u.Unit.SetWeaponBonus(data.WeaponMythril)
-	u.AddEnchantment(data.UnitEnchantmentHolyWeapon)
+	u.Unit.AddEnchantment(data.UnitEnchantmentHolyWeapon)
 	if u.GetToHitMelee(d) != 30 || u.attackChance(d, artifact.Missile, 2, false) != 50 {
 		t.Fatal("physical weapons", u.GetToHitMelee(d), u.attackChance(d, artifact.Missile, 2, false))
 	}
@@ -111,5 +111,48 @@ func TestInvulnerabilityAtFigureBoundary(t *testing.T) {
 	rolls := u.strikeRolls(d, artifact.Missile, 9, 1, 4, false)
 	if n, _ := ApplyDamage(d, rolls, units.DamageRangedPhysical, DamageSourceNormal, u.strikeModifiers(d, artifact.Missile)); n != 4 {
 		t.Fatal("sleep", n)
+	}
+}
+
+func TestHolyWeaponSource(t *testing.T) {
+	m := strategicFixture(true, units.HighMenBowmen, units.HighMenSpearmen)
+	u, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+	check := func(accuracy int, magic bool) {
+		t.Helper()
+		if u.GetToHitMelee(d) != accuracy || u.attackChance(d, artifact.Missile, 2, false) != accuracy || u.attackChance(d, artifact.Thrown, 1, false) != 30 || u.CanNegateWeaponImmunity() != magic {
+			t.Fatalf("melee %d, missile %d, thrown %d, enchanted %v", u.GetToHitMelee(d), u.attackChance(d, artifact.Missile, 2, false), u.attackChance(d, artifact.Thrown, 1, false), u.CanNegateWeaponImmunity())
+		}
+	}
+	check(30, false)
+	m.CreateHolyWeaponProjectileEffect()(u)
+	if !u.HasEnchantment(data.UnitEnchantmentHolyWeapon) {
+		t.Fatal("missing combat enchantment")
+	}
+	check(30, false)
+	u.dispelEnchantment(data.UnitEnchantmentHolyWeapon)
+	check(30, false)
+	u.Unit.AddEnchantment(data.UnitEnchantmentHolyWeapon)
+	check(40, true)
+	u.dispelEnchantment(data.UnitEnchantmentHolyWeapon)
+	check(30, true)
+	p := makeTestCombatPlayer(true)
+	p.AddEnchantment(data.EnchantmentHolyArms)
+	u.Unit.SetGlobalEnchantmentProvider(p.MakeUnitEnchantmentProvider())
+	check(40, true)
+}
+
+func TestMetalFiresWeaponFlag(t *testing.T) {
+	m := strategicFixture(true, units.HighMenBowmen, units.HighMenSpearmen)
+	u := m.AttackingArmy.units[0]
+	before := u.GetRangedAttackPower()
+	m.AttackingArmy.AddEnchantment(data.CombatEnchantmentMetalFires)
+	m.refreshBattleStats()
+	if u.GetRangedAttackPower() != before+1 || !u.CanNegateWeaponImmunity() {
+		t.Fatal("Metal Fires not applied")
+	}
+	m.AttackingArmy.RemoveEnchantment(data.CombatEnchantmentMetalFires)
+	m.refreshBattleStats()
+	if u.GetRangedAttackPower() != before || !u.CanNegateWeaponImmunity() {
+		t.Fatal("only the weapon flag should persist")
 	}
 }

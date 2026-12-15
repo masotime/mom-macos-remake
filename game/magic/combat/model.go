@@ -691,24 +691,19 @@ func (unit *ArmyUnit) GetDamageSource() DamageSource {
 
 func (unit *ArmyUnit) CanNegateWeaponImmunity() bool {
     // any non-normal weapon
-    if unit.retained.magical || unit.GetWeaponBonus() != data.WeaponNone {
+    if unit.retained.magical || unit.GetWeaponBonus() != data.WeaponNone || unit.Unit.HasEnchantment(data.UnitEnchantmentHolyWeapon) {
         return true
     }
 
     enchantments := []data.UnitEnchantment{
         data.UnitEnchantmentEldritchWeapon,
         data.UnitEnchantmentFlameBlade,
-        data.UnitEnchantmentHolyWeapon,
     }
 
     for _, enchantment := range enchantments {
         if unit.HasEnchantment(enchantment) {
             return true
         }
-    }
-
-    if unit.hasBattleBonus(data.CombatEnchantmentMetalFires) {
-        return true
     }
 
     return false
@@ -1019,8 +1014,10 @@ func (unit *ArmyUnit) HasAbility(ability data.AbilityType) bool {
     return false
 }
 
-func (unit *ArmyUnit) HasEnchantmentOnly(enchantment data.UnitEnchantment) bool {
-    return slices.Contains(unit.Enchantments, enchantment)
+// 1.31 records a tactical Holy Weapon, so it can be displayed, dispelled
+// and checked for duplicates. Only regular stats read its accuracy bonus.
+func (unit *ArmyUnit) AppliesToUnitStats(enchantment data.UnitEnchantment) bool {
+    return enchantment != data.UnitEnchantmentHolyWeapon && slices.Contains(unit.Enchantments, enchantment)
 }
 
 func (unit *ArmyUnit) HasEnchantment(enchantment data.UnitEnchantment) bool {

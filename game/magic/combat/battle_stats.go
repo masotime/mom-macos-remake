@@ -47,6 +47,11 @@ func (m *CombatModel) refreshBonuses() {
 func (u *ArmyUnit) refreshBattleStats() {
 	u.awaitingStats = false
 	u.statsReversed = u.controller() != u.Team
+	// Metal Fires sets the same battle flag as an enchanted weapon.
+	// Refreshes can remove the extra damage but cannot reset this flag.
+	if u.Model != nil && u.Model.GetArmyForTeam(u.statsTeam()) != nil && u.metalFires() {
+		u.retained.magical = true
+	}
 }
 
 func (m *CombatModel) refreshBattleStats() {
