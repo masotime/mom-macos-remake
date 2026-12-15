@@ -175,7 +175,7 @@ type input struct {
 	pointer                                                 image.Point
 	click, down, cancel, enter, space, home, end, backspace bool
 	step, vertical, scroll                                  int
-	replay, loop, focus, mute, speed, swap                  bool
+	replay, loop, focus, mute, speed, swap, full            bool
 	text                                                    string
 }
 
@@ -200,7 +200,7 @@ func readInput() input {
 		vertical: repeating(ebiten.KeyDown) - repeating(ebiten.KeyUp),
 		scroll:   int(math.Copysign(math.Ceil(math.Min(4, math.Abs(dy))), -dy)),
 		replay:   hit(ebiten.KeyR), loop: hit(ebiten.KeyL), focus: hit(ebiten.KeyF),
-		mute: hit(ebiten.KeyM), speed: hit(ebiten.KeyS), swap: hit(ebiten.KeyX),
+		mute: hit(ebiten.KeyM), speed: hit(ebiten.KeyS), swap: hit(ebiten.KeyX), full: hit(ebiten.KeyC),
 		text: string(ebiten.AppendInputChars(nil)),
 	}
 }
@@ -279,6 +279,8 @@ func (a *App) handle(in input) error {
 		return a.activate(control{action: mute})
 	case in.speed:
 		return a.activate(control{action: speed})
+	case in.full && a.stage.take.Scene != Combat:
+		return a.activate(control{action: fullMusic})
 	case in.swap && a.stage.take.Scene == Combat:
 		return a.activate(control{action: swap})
 	}
@@ -315,6 +317,21 @@ func (a *App) activate(c control) error {
 		return nil
 	case repeat:
 		a.loop = !a.loop
+		return nil
+	case fullMusic:
+		// Extending a take never restarts the action. If shortening it
+		// would land past the end, cue the last useful inspection frame.
+		t.FullMusic = !t.FullMusic
+		a.sound.close()
+		if err := a.stage.SetTake(t); err != nil {
+			return err
+		}
+		a.buildUI()
+		tick := a.tick
+		if tick >= a.stage.length {
+			tick = a.stage.marks[len(a.stage.marks)-1].tick
+		}
+		a.seek(tick)
 		return nil
 	case mute:
 		a.audible = !a.audible

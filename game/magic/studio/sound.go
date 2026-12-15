@@ -14,25 +14,46 @@ import (
 const frameBytes = 8 * audio.SampleRate / 60
 
 type score struct {
-	music *music.Music
-	cues  map[music.Song][]byte
+	music    *music.Music
+	cues     map[music.Song][]byte
+	complete map[music.Song]bool
 }
 
-func (s *Stage) musicClip(song music.Song) ([]byte, error) {
+// Keep the short loop responsive. Synthesize the release and the later
+// bars only if someone asks to hear the entire cue.
+func (s *Stage) cue() ([]byte, error) {
+	song := music.SongLearnSpell
+	if s.take.Scene == Outpost {
+		song = music.SongNewOutpost
+	}
 	if s.sound.music == nil {
 		s.sound.music = music.MakeMusic(s.cache)
 		s.sound.cues = make(map[music.Song][]byte)
+		s.sound.complete = make(map[music.Song]bool)
 	}
 	buf := s.sound.cues[song]
-	count := s.length * frameBytes
-	if len(buf) < count {
+	if len(buf) < s.length*frameBytes || (s.take.FullMusic && !s.sound.complete[song]) {
+		ticks := max(s.length, 420)
+		if s.take.FullMusic {
+			ticks = 0
+		}
 		var err error
-		buf, err = s.sound.music.RenderCue(song, max(s.length, 420))
+		buf, err = s.sound.music.RenderCue(song, ticks)
 		if err != nil {
 			return nil, err
 		}
 		s.sound.cues[song] = buf
+		s.sound.complete[song] = s.take.FullMusic
 	}
+	return buf, nil
+}
+
+func (s *Stage) musicClip() ([]byte, error) {
+	buf, err := s.cue()
+	if err != nil {
+		return nil, err
+	}
+	count := s.length * frameBytes
 	// After the last image the live game has a naming prompt or an
 	// interactive page. Soften the loop boundary in a finite preview.
 	out := make([]byte, count)
@@ -50,10 +71,8 @@ func (s *Stage) musicClip(song music.Song) ([]byte, error) {
 func (s *Stage) Soundtrack() ([]byte, error) {
 	t := s.take
 	switch t.Scene {
-	case Discovery:
-		return s.musicClip(music.SongLearnSpell)
-	case Outpost:
-		return s.musicClip(music.SongNewOutpost)
+	case Discovery, Outpost:
+		return s.musicClip()
 	}
 	name := "soundfx.lbx"
 	var index, start int

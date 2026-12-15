@@ -571,9 +571,11 @@ func startSequence(song *smf.SMF, repeat bool, soundFont *meltysynth.SoundFont, 
 
 // RenderCue renders a short, non-repeating cue for a seekable 60 Hz timeline.
 // The result is interleaved little-endian stereo float32 at audio.SampleRate.
-// Keep the soundfont and song local, just as for live playback.
+// Zero ticks requests the whole score, including a short release for
+// reverb and sustained notes after the final note-off. Keep the soundfont
+// and song local, just as for live playback.
 func (music *Music) RenderCue(index Song, ticks int) ([]byte, error) {
-    if ticks < 1 || ticks > 60*60 {
+    if ticks < 0 || ticks > 60*60 {
         return nil, fmt.Errorf("invalid cue duration %d", ticks)
     }
     song, err := music.LoadSong(index)
@@ -584,9 +586,16 @@ func (music *Music) RenderCue(index Song, ticks int) ([]byte, error) {
     if err != nil {
         return nil, err
     }
-    player, _, err := startSequence(song, false, font, nil)
+    player, midi, err := startSequence(song, false, font, nil)
     if err != nil {
         return nil, err
+    }
+    if ticks == 0 {
+        const release = 150
+        ticks = int(math.Ceil(midi.GetLength().Seconds()*60)) + release
+        if ticks < 1 || ticks > 60*60 {
+            return nil, fmt.Errorf("cue %d is too long for a preview", index)
+        }
     }
     const frame = 8 * audio.SampleRate / 60
     pcm := make([]byte, ticks*frame)

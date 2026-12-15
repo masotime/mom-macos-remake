@@ -46,6 +46,7 @@ const (
 	swap
 	jump
 	scenario
+	fullMusic
 	motion
 	selectItem
 )
@@ -98,6 +99,7 @@ func (a *App) buildUI() {
 	} else {
 		add(box(547, 24, 304, 64), scenario, int(Discovery), "Spell discovery")
 		add(box(860, 24, 308, 64), scenario, int(Outpost), "Outpost founding")
+		add(box(1214, 24, 305, 64), fullMusic, 0, "Full music   C")
 		for i := range a.fields {
 			fieldAt(i, 1956, 113+138*i, 568)
 		}
@@ -251,6 +253,8 @@ func (a *App) drawControl(dst *ebiten.Image, c control) {
 		active = true
 	case repeat:
 		active = a.loop
+	case fullMusic:
+		active = s.take.FullMusic
 	case speed:
 		label = fmt.Sprintf("%g×", 1/float64(a.divisor))
 		active = a.divisor != 1

@@ -32,11 +32,12 @@ const (
 // Take is a reproducible set of inputs. The UI and the local frame checker
 // both use SetTake. A zero Familiar follows the chosen wizard's spellbooks.
 type Take struct {
-	Scene    Scene
-	Wizard   data.WizardBase
-	Familiar data.MagicType
-	Spell    spellbook.Spell
-	Treasure bool
+	Scene     Scene
+	Wizard    data.WizardBase
+	Familiar  data.MagicType
+	Spell     spellbook.Spell
+	Treasure  bool
+	FullMusic bool
 
 	Race   data.Race
 	Plane  data.Plane
@@ -195,8 +196,29 @@ func (s *Stage) SetTake(t Take) error {
 		}
 	}
 	s.take = t
+	if t.FullMusic && t.Scene != Combat {
+		// Soundtrack reports any audio error in the player. A missing
+		// score should still leave a working visual preview.
+		if buf, err := s.cue(); err == nil {
+			s.length = max(s.length, len(buf)/frameBytes)
+		}
+	}
 	s.marks = s.chapters()
 	return nil
+}
+
+// Research naturally rests on a choice page. In a full treasure preview
+// keep the deciphered entry visible and move just its fade to the end.
+func (s *Stage) bookTick(tick int) int {
+	frame := tick - game.DiscoveryTicks
+	if s.take.Treasure && s.take.FullMusic {
+		last := s.book.Duration()
+		hold := last - 18
+		if frame > hold {
+			return max(hold, last-(s.length-tick))
+		}
+	}
+	return frame
 }
 
 func (s *Stage) DrawFrame(dst *ebiten.Image, tick int) error {
@@ -211,7 +233,7 @@ func (s *Stage) DrawFrame(dst *ebiten.Image, tick int) error {
 		if tick < game.DiscoveryTicks {
 			game.DrawDiscovery(dst, t.Wizard, s.familiar, t.Spell, tick)
 		} else {
-			s.book.Draw(dst, tick-game.DiscoveryTicks)
+			s.book.Draw(dst, s.bookTick(tick))
 		}
 	case Outpost:
 		game.DrawFounding(dst, &s.images, s.town, tick)

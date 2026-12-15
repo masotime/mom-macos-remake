@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"bytes"
 	"image"
 	"testing"
 
@@ -234,5 +235,51 @@ func checkLayout(t *testing.T, a *App) {
 				t.Fatal("overlap", c, other)
 			}
 		}
+	}
+}
+
+func TestFullMusic(t *testing.T) {
+	d := viewer(t, Discovery)
+	d.seek(187)
+	d.playing = false
+	quick := d.stage.Duration()
+	short, err := d.stage.Soundtrack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.click(1360, 50)
+	checkLayout(t, d.App)
+	duration := d.stage.Duration()
+	if !d.stage.take.FullMusic || duration <= quick || d.tick != 187 || d.playing {
+		t.Fatal("extending changed the animation", d.tick, duration)
+	}
+	long, err := d.stage.Soundtrack()
+	if err != nil || len(long) != duration*frameBytes || silent(long[quick*frameBytes:]) {
+		t.Fatal("no music beyond the first loop", err, len(long))
+	}
+	if !bytes.Equal(short[:(quick-10)*frameBytes], long[:(quick-10)*frameBytes]) {
+		t.Fatal("opening cue moved when extending playback")
+	}
+	d.pickName(2200, 880, "lair")
+	if d.stage.Duration() != duration || d.stage.book.Turns() != 0 ||
+		d.stage.bookTick(187) != 187-game.DiscoveryTicks ||
+		d.stage.bookTick(duration/2) != d.stage.book.Duration()-18 ||
+		d.stage.bookTick(duration-1) != d.stage.book.Duration()-1 {
+		t.Fatal("treasure should hold decoded text then finish the fade")
+	}
+	d.send(input{end: true})
+	d.send(input{full: true})
+	if d.stage.take.FullMusic || d.stage.phase(d.tick) != "Inscription" || d.tick >= d.stage.Duration()-16 {
+		t.Fatal("shortening landed on the blackout")
+	}
+	d.click(994, 57)
+	d.send(input{full: true})
+	sound, err := d.stage.Soundtrack()
+	if err != nil || d.stage.Duration() <= game.FoundingTicks || silent(sound[game.FoundingTicks*frameBytes:]) {
+		t.Fatal("founding score lost its ending", err)
+	}
+	d.send(input{full: true})
+	if d.stage.Duration() != game.FoundingTicks {
+		t.Fatal("founding loop not restored")
 	}
 }
