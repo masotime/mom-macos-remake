@@ -241,6 +241,17 @@ func (q *audit) embassy() {
 	r.AwarePlayer(p)
 	rel := r.PlayerRelations[p]
 	rel.TradeInterest = 100
+	if afterAudit() {
+		// Both spells need Sorcery books. Make the two parties
+		// eligible to exchange and already willing to become allies.
+		for _, w := range []*player.Player{p, r} {
+			w.Wizard.Books = []data.WizardBook{{Magic: data.SorceryMagic, Count: 4}}
+		}
+		for _, relation := range []*player.Relationship{rel, p.PlayerRelations[r]} {
+			relation.VisibleRelation = 60
+			relation.TreatyInterest, relation.TradeInterest = 90, 100
+		}
+	}
 	p.Gold = 390
 	spells := q.AllSpells()
 	offered, asked := spells.FindById(62), spells.FindByName("Word of Recall")
@@ -294,6 +305,11 @@ func (q *audit) embassy() {
 			q.window("DP02")
 		case 36:
 			click(0)
+		case 39:
+			if afterAudit() {
+				q.window("DP13")
+				click(0)
+			}
 		case 42:
 			q.window("DP03")
 		case 44:
@@ -304,14 +320,31 @@ func (q *audit) embassy() {
 			}
 		case 49:
 			q.window("DP04")
+		case 52:
+			if afterAudit() {
+				if !r.KnownSpells.Contains(offered) || !p.KnownSpells.Contains(asked) {
+					panic("exchange did not commit")
+				}
+				click(0) // Continue
+			}
 		case 55:
 			click(0)
 		case 62:
+			if afterAudit() {
+				q.window("DP05")
+			}
 			click(1)
 		case 75:
-			q.window("DP05")
+			if afterAudit() {
+				q.window("DP06")
+				click(0) // Continue
+			} else {
+				q.window("DP05")
+			}
 		case 171:
-			q.window("DP06")
+			if !afterAudit() {
+				q.window("DP06")
+			}
 		case 215:
 			q.window("DP07")
 		case 225:

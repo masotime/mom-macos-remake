@@ -103,7 +103,7 @@ DP01	Audience with Freya
 DP02	Exchange spells
 DP03	Invisibility for Word of Recall
 DP04	After exchange
-DP05	Alliance announcement
+DP05	Propose an alliance
 DP06	Treaty accepted
 DP07	Return to the audience
 DP08	Leave the audience
@@ -111,6 +111,7 @@ DP09	Return to the map
 DP10	Invisibility help
 DP11	Word of Recall help
 DP12	Review both spells again
+DP13	Choose the payment for Word of Recall
 E01	Banish an opponent
 E02	The player is banished
 E03	Player elimination
@@ -622,11 +623,12 @@ ES04	Wizards Guild
 ES05	City Walls • lower edge
 ES06	Smithy • hover
 ES07	Smithy • help
-ES08	Confirm sale for 13 gold
+ES08	Confirm the building sale
 ES09	After sale
 ES10	One sale per turn
 ES11	Pointer leaves the Smithy
-ES12	Destroyed Smithy
+ES12	Destroyed Maritime Guild
+ES13	Cannot sell a prerequisite
 MT09	Waiting for the game archive
 MT10	Closing the game
 GP01	Arcanus • globe texture

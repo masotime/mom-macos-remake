@@ -24,13 +24,13 @@ func (q *audit) estate() {
 	hitX, hitY := 0, 0
 	if afterAudit() {
 		for _, slot := range cityview.MakeCityScreen(q.Cache, c, p, building.BuildingNone).Buildings {
-			if slot.Building == building.BuildingSmithy {
+			if slot.Building == building.BuildingMaritimeGuild {
 				hitX, hitY = 4+slot.Point.X+9, 101+18+slot.Point.Y-5
 				break
 			}
 		}
 		if hitX == 0 {
-			panic("no smithy")
+			panic("no maritime guild")
 		}
 	}
 	open := func(y coroutine.YieldFunc) { q.doCityScreen(y, c, p, building.BuildingNone) }
@@ -62,14 +62,37 @@ func (q *audit) estate() {
 		}
 		return false
 	})
+	saleX, saleY := 64, 146
+	if afterAudit() {
+		// The Armory needs the Smithy. Inspect the refusal before
+		// exercising a legal sale on this same turn.
+		advance(open, func(t int) bool {
+			switch t {
+			case 30:
+				panelPoint(64, 146, "left")
+			case 31:
+				panelPoint(64, 146, "up")
+			case 32:
+				panelPoint(-1, -1, "")
+			case 46:
+				q.window("ES13")
+				if c.SoldBuilding || p.Gold != gold || !c.Buildings.Contains(building.BuildingSmithy) {
+					panic("sold a prerequisite")
+				}
+				return true
+			}
+			return false
+		})
+		saleX, saleY = 27, 152 // Maritime Guild
+	}
 	advance(open, func(t int) bool {
 		switch t {
 		case 30:
-			panelPoint(64, 146, "left")
+			panelPoint(saleX, saleY, "left")
 		case 31:
-			panelPoint(64, 146, "up")
+			panelPoint(saleX, saleY, "up")
 		case 32:
-			panelPoint(64, 146, "")
+			panelPoint(saleX, saleY, "")
 		case 46:
 			q.window("ES08")
 			return !afterAudit()
@@ -82,20 +105,20 @@ func (q *audit) estate() {
 		case 76:
 			q.window("ES09")
 			fmt.Println("SALE", c.SoldBuilding, p.Gold-gold)
-			if !c.SoldBuilding || p.Gold <= gold {
+			if !c.SoldBuilding || c.Buildings.Contains(building.BuildingMaritimeGuild) || p.Gold-gold != c.BuildingInfo.ProductionCost(building.BuildingMaritimeGuild)/3 {
 				panic("sale did not register")
 			}
 		case 79:
 			panelPoint(hitX, hitY, "")
 		case 93:
 			q.window("ES12")
-			panelPoint(27, 152, "")
+			panelPoint(64, 146, "")
 		case 99:
-			panelPoint(27, 152, "left")
+			panelPoint(64, 146, "left")
 		case 100:
-			panelPoint(27, 152, "up")
+			panelPoint(64, 146, "up")
 		case 101:
-			panelPoint(27, 152, "")
+			panelPoint(64, 146, "")
 		case 115:
 			q.window("ES10")
 			return true

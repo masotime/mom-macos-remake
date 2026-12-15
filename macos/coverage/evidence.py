@@ -118,11 +118,12 @@ def captures(directory, before):
 
     if not before:
         expected = ["Foresters Guild", "Maritime Guild", "Animists Guild", "Wizards Guild", "City Walls", "Smithy",
-                    "", "", "", "", "", "Destroyed Smithy"]
+                    "", "", "", "", "", "Destroyed Maritime Guild", ""]
         for i, label in enumerate(expected, 1):
             key = f"ES{i:02d}"
             check(frames[key].get("captions", []) == ([label] if label else []), f"Check caption {key}")
-        check(diag["SALE"] == ["true 13"] and diag["PROJECT"] == ["Engineers"], "Sale or production mismatch")
+        check(diag["SALE"] == ["true 133"] and diag["PROJECT"] == ["Engineers"], "Sale or production mismatch")
+        check(diag["EXTRA"] == ["Fire Bolt applied 12 effective 17"], "Power and cost mismatch")
         check(diag["KEYS"] == ["19 restored"], "Bindings were not restored")
         choices = {v.split()[0]: v.split()[3] for v in diag["CHOICE"]}
         check(choices == {"raze":"true", "occupy":"false", "leave":"false", "enter":"true"}, "Decision hit areas")
