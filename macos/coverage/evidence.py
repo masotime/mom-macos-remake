@@ -3,10 +3,14 @@ from collections import Counter, defaultdict
 import csv
 from pathlib import Path
 import re
+import sys
 
-from assets import inventory, readtraces, size, roster
+from assets import inventory, readtraces, roster
 from register import HERE, ROOT, tsv
 from suite import batches
+
+sys.path.insert(0, str(HERE.parent))
+import screenshots
 
 
 def check(test, message):
@@ -100,11 +104,12 @@ def captures(directory, before):
                 diag[tag].append(line[4:])
             elif tag not in ["ART", "CROP", "PAINT", "COMPLETE"]:
                 diag[tag].append(line[len(tag)+1:])
-    files = set(f.stem for f in (directory/"frames").glob("*.png"))
+    files = set(f.stem for f in screenshots.images(directory/"frames"))
     check(files == set(frames), f"Captured file mismatch {files^set(frames)}")
     check(set(sources) <= set(frames), f"Unattributed draws {sources.keys()-frames.keys()}")
     for key in frames:
-        check(size(directory/"frames"/(key+".png")) == (2560, 1440), f"Wrong resolution {key}")
+        path = screenshots.resolve(directory/"frames"/(key+".png"))
+        check(screenshots.size(path) == (2560, 1440), f"Wrong resolution {key}")
     metrics = read(directory/"pixels.tsv")
     check(len(metrics) == len(frames) and {r["capture"] for r in metrics} == set(frames),
           f"Rerun pixelcheck in {directory}")

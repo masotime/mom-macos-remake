@@ -226,6 +226,11 @@ const artKey=it=>it.frame+"-"+pad(it.slot);
 const iconHref=it=>"art/"+artKey(it);
 const illustration=it=>it.kind?it.kind+" · "+it.name:it.name;
 const thumb=it=>"pictures/"+it.sha+".png";
+const packed=new Set(/*__JXL__*/[]);
+function framePath(k,old=false){
+ const path=(old?"before/":"after/")+k;
+ return path+(packed.has(path)?".jxl":".png");
+}
 const fullName=u=>u.race+" · "+u.name;
 const info=(label,value)=>`<span class="muted">${esc(label)}</span> ${esc(value)}`;
 units.forEach(u=>{heroes[u.code]=u;unitsIn[u.board]??=[];unitsIn[u.board].push(u)});
@@ -414,7 +419,7 @@ function checkView(r){
 }
 function moreFrames(group,start=0){
  const keys=grouped[group],end=Math.min(keys.length,start+36);
- $("contact").insertAdjacentHTML("beforeend",keys.slice(start,end).map(k=>`<a href="#frame/${k}"><img src="after/${k}.png" width="256" height="144" style="height:auto" loading="lazy" alt=""><span><span class="mono">${k}</span> &nbsp;${esc(frames[k].name)}</span></a>`).join(""));
+ $("contact").insertAdjacentHTML("beforeend",keys.slice(start,end).map(k=>`<a href="#frame/${k}"><img src="${framePath(k)}" width="256" height="144" style="height:auto" loading="lazy" alt=""><span><span class="mono">${k}</span> &nbsp;${esc(frames[k].name)}</span></a>`).join(""));
  $("load-more").innerHTML=end===keys.length?"":`<button id="more" style="margin-top:15px">Show ${Math.min(keys.length-end,36)} more</button>`;
  if($("more"))$("more").onclick=()=>moreFrames(group,end);
 }
@@ -428,12 +433,12 @@ function inspectFrame(r, focus, save){
    const a=info.aim, label=old?"Earlier":"Current";
    const where=a?esc(a.label)+" · ("+a.tile.join(", ")+")":"";
    return '<figure><figcaption><b>'+label+'</b><span>'+where+'</span></figcaption><div class="cut">'+
-    '<img draggable="false" alt="'+label+' detail" src="'+(old?"before/":"after/")+k+'.png"></div></figure>';
+    '<img draggable="false" alt="'+label+' detail" src="'+framePath(k,old)+'"></div></figure>';
  };
  const zooms=[1,2,4];
  $("stage").innerHTML='<section id="inspection" tabindex="0" aria-label="Image detail. Arrow keys pan by one pixel.">'+
     '<div id="glass">'+(b?seen(b,true):"")+seen(f,false)+'</div><div class="glassnav">'+
-    '<div id="aimmap" title="Choose a point in the overview"><img draggable="false" alt="Overview" src="after/'+k+'.png"><i id="locator"></i></div>'+
+    '<div id="aimmap" title="Choose a point in the overview"><img draggable="false" alt="Overview" src="'+framePath(k)+'"><i id="locator"></i></div>'+
     '<div><div class="row"><span id="readout"></span><div class="seg" aria-label="Magnification">'+
     zooms.map(n=>'<button data-zoom="'+n+'">'+n+'×</button>').join("")+'</div>'+
     (b?'<button class="button" id="align" aria-pressed="false">Adjust earlier</button><button class="button" id="match" hidden>Same point</button>':'')+
@@ -471,7 +476,7 @@ function inspectFrame(r, focus, save){
      $("align").textContent=adjust?"Move together":"Adjust earlier";
      $("glass").classList.toggle("adjusting",adjust);
    }
-   nav.firstElementChild.src=(adjust?"before/":"after/")+k+".png";
+   nav.firstElementChild.src=framePath(k,adjust);
    $("panhelp").textContent=adjust?"Drag to align the earlier image. The current image stays fixed.":"Drag to pan or click the overview to jump to a point.";
    update();
  }
@@ -538,8 +543,8 @@ function frameView(r){
  if(f.phases)refs.push(chip(f.phases+" animation samples"));
  let detailsLinks=[];
  if(b)detailsLinks.push(logLink(b.log,true));
- detailsLinks.push(external("after/"+k+".png","Current PNG"));
- if(b)detailsLinks.push(external("before/"+k+".png","Earlier PNG"));
+ detailsLinks.push(external(framePath(k),"Current image"));
+ if(b)detailsLinks.push(external(framePath(k,true),"Earlier image"));
  let sample=keys(f.textures||{}).sort();
  const sheetRows=sample.map(path=>{
     const meta=sheets[path], unit=heroes[path.split("/").at(-1).replace(/-\d\d\.png$/,"")];
@@ -551,7 +556,7 @@ function frameView(r){
  }
  let evidence=`<p>Corner peaks for this screenshot. Positions are in 2560 × 1440 output pixels measured from the top left. Click a position to see the detail.</p>`+
   table(["Block","Peak now","Position",...(b?["Peak earlier","Position"]:[])],cornerRows(f).map(([s,v,p],i)=>[s,v,p,...(b?cornerRows(b)[i].slice(1):[])]))+
-  `<p class="divider">Current PNG <code>${f.hash}</code></p>`;
+  `<p class="divider">Original PNG checksum <code>${f.hash}</code></p>`;
  const archive=b?.refs||[], tot=archive.reduce((n,v)=>n+v[1],0);
  const directory=`<div class="info"><div><h3>${go("check/"+f.g,g.name+"  ›")}</h3><p>${esc(g.review)}</p>
  <div class="row" style="margin-top:14px">${chip("Metal · 2560 × 1440")}${b?chip(tot+" earlier archive draws",tot?"caution":""):chip("New check")}</div>
@@ -561,7 +566,7 @@ function frameView(r){
  return `<figure id="stagewrap">
  <div class="headbuttons"><div class="seg" aria-label="Display mode">
  <button id="now">Current</button><button id="both" ${b?"":"disabled"}>Compare</button><button id="then" ${b?"":"disabled"}>Earlier</button>
- </div><div class="row">${opts}<button class="button" id="inspect" aria-pressed="false">Inspect detail</button><a class="button" id="full" href="after/${k}.png" target="_blank" rel="noopener">Full size ↗</a></div></div>
+ </div><div class="row">${opts}<button class="button" id="inspect" aria-pressed="false">Inspect detail</button><a class="button" id="full" href="${framePath(k)}" target="_blank" rel="noopener">Full size ↗</a></div></div>
  <div id="stage"></div><figcaption id="captions"></figcaption></figure>
  ${directory}
  ${set.length?`<div class="divider"><h3>${f.models?"Models on this board":f.spells?"Spells on this page":"Artwork"}</h3>${glyphs(set)}</div>`:""}
@@ -586,7 +591,7 @@ function mountFrame(r, detail){
  function inspect(pt){
    $("inspect").setAttribute("aria-pressed","true");
    for(const key of ["now","both","then"])$(key).setAttribute("aria-pressed","false");
-   $("full").href="after/"+k+".png";
+   $("full").href=framePath(k);
    $("inspect").textContent="Exit detail";
    inspectFrame(r,pt,p=>{focus=p;link()});
  }
@@ -610,10 +615,10 @@ function mountFrame(r, detail){
    $("inspect").textContent="Inspect detail";
    const split=v==="both",original=v==="then";
    const label=original?"Earlier HD":split?"Earlier HD on left · Current on right":"Current HD";
-   const url=`${original?"before":"after"}/${k}.png`;
+   const url=framePath(k,original);
    for(const key of ["now","both","then"])$(key).setAttribute("aria-pressed",key===v);
    $("full").href=url;
-   $("stage").innerHTML=`<div class="view" id="${split?"compare":"plain"}"><img alt="${esc(label+" · "+f.name)}" src="${url}" draggable="false">${split?`<img class="split" draggable="false" alt="Earlier HD" src="before/${k}.png"><div id="divider"></div>`:""}</div>`;
+   $("stage").innerHTML=`<div class="view" id="${split?"compare":"plain"}"><img alt="${esc(label+" · "+f.name)}" src="${url}" draggable="false">${split?`<img class="split" draggable="false" alt="Earlier HD" src="${framePath(k,true)}"><div id="divider"></div>`:""}</div>`;
    $("captions").innerHTML=`<span>${esc(label)}</span><span>${split?"Drag to compare":b?"Paired capture":"Only captured in the current build"}</span>`;
    if(split){
      $("stage").insertAdjacentHTML("beforeend",'<input type="range" id="splitter" aria-label="Earlier image width" min="0" max="100" value="50">');

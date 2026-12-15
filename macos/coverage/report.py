@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 from assets import COMBAT, POSE, inventory, readtraces, size
-from evidence import albums, captures, catalogue, check, cover, describe, formations, poses, read, save, surfaces
+from evidence import albums, captures, catalogue, check, cover, describe, formations, poses, read, save, screenshots, surfaces
 from register import HERE, ROOT, inventory as scan, tsv
 from suite import batches
 
@@ -23,6 +23,15 @@ def sha(path):
 def hashes(paths):
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
         return dict(zip(paths, pool.map(sha, paths)))
+
+
+def screenshot_hashes(paths):
+    """Keep the recorder's PNG digests stable across lossless storage formats."""
+    with screenshots.png_reader(any(p.suffix == ".jxl" for p in paths)) as read_png:
+        def digest(path):
+            return hashlib.sha256(read_png(path)).hexdigest()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            return dict(zip((p.with_suffix(".png") for p in paths), pool.map(digest, paths)))
 
 
 def changes(base):
@@ -47,7 +56,7 @@ def changes(base):
 
 
 def copy(paths, target):
-    """Use copy-on-write for the full-size PNGs on the Mac. Never hard link to the project."""
+    """Use copy-on-write for full-size screenshots on the Mac. Never hard link to the project."""
     target.mkdir(exist_ok=True, parents=True)
     def ok(p):
         t = target / p.name
@@ -198,18 +207,29 @@ FILESET = ["groups.tsv", "calls.tsv", "frames.tsv", "assets.tsv", "icons.tsv", "
            "pictures.tsv", "draws.tsv", "coast.tsv", "earlier-draws.tsv", "totals.json", "report.json"]
 
 
-def publish(root, dest, pictures, images):
+def gallery_page(dest, raw):
+    template = screenshots.viewer((HERE/"gallery.html").read_text(), dest, "before", "after")
+    check(template.count("%%PAYLOAD%%")==1, "Unexpected gallery template")
+    return template.replace("%%PAYLOAD%%", raw.replace("<",r"\u003c"))
+
+
+def publish(root, dest, pictures, images, keep_png=False):
     if "before" not in images:
         for rel in ("before", "previous-calls.tsv", "changed-files.tsv", "logs/before"):
             check(not (dest/rel).exists() and (not rel.endswith(".tsv") or not (root/rel).exists()),
                   "Use clean --stage and --out directories for a current-only audit.")
     print("Assembling local gallery at",dest, flush=True)
     dest.mkdir(parents=True, exist_ok=True)
+    # The published screen guide also has direct links to individual PNGs.
+    guide = (HERE/"guide.md").read_text() if dest == ROOT/"dist/Coverage" else ""
+    screenshots.archive_new(((p, dest/mode/p.name) for mode, paths in images.items() for p in paths
+                             if f"/{mode}/{p.name}" not in guide), keep_png)
     for mode, paths in images.items():
+        paths = [screenshots.resolve(p.with_suffix(".png")) for p in paths]
         copy(paths, dest/mode)
         copy(sorted((root/mode/"logs").glob("*.txt")), dest/"logs"/mode)
         shutil.copy2(root/mode/"pixels.tsv", dest/(mode+"-pixels.tsv"))
-        check({p.name for p in paths} == {p.name for p in (dest/mode).glob("*.png")},
+        check({p.name for p in paths} == {p.name for p in screenshots.images(dest/mode)},
               f"Unexpected files in {dest/mode}. Publish to a clean directory.")
     copy(sorted(COMBAT.glob("*-??.png")),dest/"hdart")
     check(len(list((dest/"hdart").glob("*-??.png")))==2352, "Model library incomplete")
@@ -221,10 +241,7 @@ def publish(root, dest, pictures, images):
         if path.exists():
             paths.append(path)
     copy(paths,dest)
-    html = (HERE/"gallery.html").read_text()
-    check(html.count("%%PAYLOAD%%")==1, "Unexpected gallery template")
-    payload = (root/"report.json").read_text().replace("<",r"\u003c")
-    (dest/"index.html").write_text(html.replace("%%PAYLOAD%%",payload))
+    (dest/"index.html").write_text(gallery_page(dest, (root/"report.json").read_text()))
     print(dest/"index.html")
 
 
@@ -236,6 +253,7 @@ def main():
     ap.add_argument("--current", action="store_true", help="run without a preserved original project or paired captures")
     ap.add_argument("--tables-only", action="store_true")
     ap.add_argument("--refresh-page", action="store_true",help="rebuild HTML only, using verified data and previously copied images")
+    ap.add_argument("--keep-png", action="store_true", help="skip compression of new screenshots")
     ap.add_argument("--inventory", action="store_true",help="only write the changed files and hashes into the source tree")
     ap.add_argument("--keep-index", action="store_true",help="write small navigation tables to macos/coverage")
     args = ap.parse_args()
@@ -247,8 +265,7 @@ def main():
         return
     if args.refresh_page:
         check((dest/"report.json").is_file(), "Run a full report first")
-        payload = (dest/"report.json").read_text().replace("<",r"\u003c")
-        (dest/"index.html").write_text((HERE/"gallery.html").read_text().replace("%%PAYLOAD%%",payload))
+        (dest/"index.html").write_text(gallery_page(dest, (dest/"report.json").read_text()))
         return
     groups = surfaces()
     baseline, bdiag, sources, old = {}, {}, {}, {}
@@ -269,10 +286,10 @@ def main():
     units = list(models.values())
     pictures = validate_pictures(root,baseline,frames,icons)
     sheets = assign_draws(root,frames,groups)
-    images = {"after":sorted((root/"after/frames").glob("*.png"))}
+    images = {"after":screenshots.images(root/"after/frames")}
     if baseline:
-        images["before"] = sorted((root/"before/frames").glob("*.png"))
-    checksums = hashes([path for files in images.values() for path in files])
+        images["before"] = screenshots.images(root/"before/frames")
+    checksums = screenshot_hashes([path for files in images.values() for path in files])
     annotate(root,groups,frames,baseline,sources,icons,units,books,checksums)
     totals = summarize(root, groups, frames, baseline, units, icons, calls, diag, bdiag, sources)
     print("Scores at 7, 3, 5 and 10 pixels",totals["scores"])
@@ -284,7 +301,7 @@ def main():
         for name in ("groups.tsv","totals.json","formations.tsv","icons.tsv","frames.tsv","assets.tsv"):
             shutil.copy2(root/name,HERE/name)
     if not args.tables_only:
-        publish(root,dest,pictures,images)
+        publish(root,dest,pictures,images,args.keep_png)
 
 
 if __name__ == "__main__":

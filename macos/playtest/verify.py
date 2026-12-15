@@ -1,6 +1,7 @@
 """Verify the archived campaign after moving it or clearing the build cache."""
 from collections import Counter
 import csv
+import hashlib
 import json
 from pathlib import Path
 
@@ -57,7 +58,14 @@ def verify():
             if ref:
                 require(s["id"] in frames[ref]["IDs"].split(), "Missing link "+s["id"])
     for file in table("changed-files.tsv"):
-        require((root/file["Path"]).is_file(), "Missing file "+file["Path"])
+        path = root/file["Path"]
+        if not path.is_file() and file["Path"] == "game/magic/skin/tidings.png":
+            # The subsequent coverage audit moved this exact sheet out of the game.
+            path = root/"macos/art/archive/tidings.png"
+            require(hashlib.sha256(path.read_bytes()).hexdigest() ==
+                    "c81d2b30f58b0e060c4b4961cfdc32499e1460cacab43032e59dd2bddf787385",
+                    "Archived tidings sheet differs from the Quest recording")
+        require(path.is_file(), "Missing file "+file["Path"])
         require(set(file["Register IDs"].split())<=ids, "Bad register link in "+file["Path"])
     for name in ["surfaces.tsv","changed-files.tsv","README.md","changes.md","journal.md"]:
         require((root/"macos/playtest"/name).read_bytes()==(dest/name).read_bytes(), "Outdated "+name)

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 
-from gallery import archive, base, framesize, here, root
+from gallery import base, framesize, here, publish_frames, root, screenshots
 from verify_standard import campaign_result, require, stalemate_lines, verify
 
 
@@ -101,7 +101,7 @@ def collect(folder, rows):
         if r.get("player") == 0 and r.get("gold") and r.get("mana"):
             f.update(gold=r["gold"][0], mana=r["mana"][0], towns=len(r["cities"]))
         frames.append(f)
-    require(seen == {p.stem for p in (folder/"captures").glob("*.png")}, f"Unlinked frame in {folder.name}")
+    require(seen == {p.stem for p in screenshots.images(folder/"captures")}, f"Unlinked frame in {folder.name}")
     return frames
 
 
@@ -126,7 +126,7 @@ def rechecks(text, saves, frames):
                 f["from"] = save
         if not runs:
             continue
-        refs = [v.split("/")[-1].removesuffix(".png") for v in REFERENCE.findall(body)]
+        refs = [re.sub(r"\.(png|jxl)$", "", v.split("/")[-1]) for v in REFERENCE.findall(body)]
         ids = [f for name in runs for f in frames[name]]
         require(ids, "No frames for "+title)
         links = []
@@ -175,25 +175,24 @@ def digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def publish(db):
+def publish(db, keep_png=False):
     DEST.mkdir(parents=True, exist_ok=True)
+    refs = (run+"/"+f["name"] for run, frames in db["frames"].items() for f in frames)
+    published = publish_frames(refs, DEST, keep_png)
     manifest = DEST/"captures.tsv"
     with manifest.with_suffix(".part").open("w", newline="") as output:
         table = csv.writer(output, delimiter="\t", lineterminator="\n")
         table.writerow(["run", "command", "turn", "file", "save", "replayed_from", "sha256"])
         for run, frames in db["frames"].items():
             for f in frames:
-                filename = f["name"]+".png"
-                src = base/run/"captures"/filename
-                dst = DEST/"frames"/run/filename
-                archive(src, dst)
+                src, dst = published[run+"/"+f["name"]]
                 checksum = digest(src)
-                require(checksum == digest(dst), f"Archive mismatch for {run}/{filename}")
+                require(checksum == digest(dst), f"Archive mismatch for {dst}")
                 table.writerow([run, f["step"], f["turn"], dst.relative_to(DEST).as_posix(),
                                 f.get("save"), f.get("from"), checksum])
     manifest.with_suffix(".part").replace(manifest)
     data = json.dumps(db, separators=(",", ":")).replace("<", r"\u003c")
-    template = (here/"standard_journal.html").read_text()
+    template = screenshots.viewer((here/"standard_journal.html").read_text(), DEST, "frames")
     require(template.count("__JOURNAL__") == 1, "Check the journal template")
     page = DEST/"index.html"
     page.with_suffix(".part").write_text(template.replace("__JOURNAL__", data))
@@ -205,4 +204,6 @@ def publish(db):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, default=base/"campaign-player")
-    publish(index(parser.parse_args().binary))
+    parser.add_argument("--keep-png", action="store_true", help="skip compression of new screenshots")
+    args = parser.parse_args()
+    publish(index(args.binary), args.keep_png)

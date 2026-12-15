@@ -2,7 +2,7 @@
 from collections import defaultdict
 from urllib.parse import quote
 
-from evidence import check, read
+from evidence import check, read, screenshots
 from register import HERE, ROOT
 
 
@@ -38,8 +38,9 @@ def write_guide():
             check((ROOT/"dist/Coverage/logs/after"/row["Log"]).is_file(), row["Log"])
             docs = []
             if first:
-                check((ROOT/"dist/Coverage/after"/(first+".png")).is_file(), first)
-                docs.append(link(first,view+"after/"+first+".png"))
+                image = screenshots.resolve(ROOT/"dist/Coverage/after"/(first+".png"))
+                check(image.is_file(), first)
+                docs.append(link(first,view+"after/"+image.name))
                 docs.append(row["After"]+" current, "+row["Before"]+" paired")
             docs.extend([link("Metal log",view+"logs/after/"+row["Log"]),source(row["Probe"])])
             lines.extend([" · ".join(docs), "", " · ".join(source(p) for p in row["Files"].split()), ""])

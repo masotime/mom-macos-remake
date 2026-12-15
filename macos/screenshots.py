@@ -23,8 +23,9 @@ ROOT = HERE.parent
 SIZE = (2560, 1440)
 
 
-def resolve(png):
+def resolve(path):
     """Map a logical PNG path to the actual stored file, rejecting stale twins."""
+    png = path.with_suffix(".png")
     jxl = png.with_suffix(".jxl")
     if jxl.exists():
         if png.exists():
@@ -129,7 +130,8 @@ def archive_new(pairs, keep_png=False):
     """Pack *new* captures before publishers clone them into offline galleries."""
     if keep_png or not all(shutil.which(tool) for tool in ("go", "cjxl", "djxl", "jxlinfo")):
         return
-    pending = [src for src, dst in pairs if src.suffix == ".png" and not dst.exists()]
+    pending = [src for src, dst in pairs if src.suffix == ".png" and not dst.exists()
+               and src.resolve() == src.absolute()]
     if pending:
         print(f"Checking {len(pending)} new screenshots for lossless JPEG XL storage", flush=True)
         pack(pending)

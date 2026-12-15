@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 
-from gallery import base, framesize
+from gallery import base, framesize, screenshots
 
 
 def require(condition, message):
@@ -190,7 +190,7 @@ def verify(run, binary, in_progress=False, expect_stalemates=None):
     if finished:
         verify_stalemates(run, expect_stalemates)
         result, shot = finished
-        print(f"{result}. Inspect the score at {shot}.png")
+        print(f"{result}. Inspect the score at {screenshots.resolve(run/'captures'/(shot+'.png')).name}")
     else:
         print("Still in progress")
 

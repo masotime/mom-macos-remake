@@ -120,6 +120,7 @@ const byId = id => document.getElementById(id);
 const db = JSON.parse(byId("data").textContent);
 const live = db.frames[db.run];
 const key = f => f.run + "/" + f.name;
+const packed = new Set(/*__JXL__*/[]);
 const lower = s => s.toLowerCase();
 const saves = new Map(live.filter(f => f.save).map(f => [f.save,f]));
 const original = live.filter(f => f.draw);
@@ -188,7 +189,7 @@ function mark(reveal) {
 }
 function populate() {
   for (const name in modes) byId(name).setAttribute("aria-pressed", String(mode === name));
-  const q = lower(query.value.trim()).replace(/\.(png|magic-save)$/,"");
+  const q = lower(query.value.trim()).replace(/\.(png|jxl|magic-save)$/,"");
   list.replaceChildren();
   shown = [];
   for (const c of modes[mode]) {
@@ -232,7 +233,8 @@ function select(c, f) {
 function show(f) {
   frame = f;
   const i = current.deck.indexOf(f), total = current.deck.length;
-  const src = "frames/" + key(f) + ".png";
+  const path = "frames/" + key(f);
+  const src = path + (packed.has(path) ? ".jxl" : ".png");
   byId("photo").src = byId("frame").href = src;
   byId("photo").alt = current.title + " · " + f.name;
   byId("number").textContent = (i+1) + " / " + total;

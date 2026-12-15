@@ -78,7 +78,8 @@ function element(tag, value, cls){const x=document.createElement(tag); if(value)
 function link(label,href){const a=element('a',label);a.href=href;return a}
 const refs=row=>[row.before||row.observed,row.after].filter(Boolean);
 const details=ref=>frames[ref];
-const sourcePath=ref=>'frames/'+ref+'.png';
+const packed=new Set(/*__JXL__*/[]);
+const sourcePath=ref=>'frames/'+ref+(packed.has('frames/'+ref)?'.jxl':'.png');
 const prepare=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,"");
 const turn=f=>f.turn===null?'Menu':f.turn?'T'+f.turn:'End';
 const primary=row=>refs(row).map(details).find(f=>f.kind==='Campaign')||details(refs(row)[0]);

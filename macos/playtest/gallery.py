@@ -4,6 +4,7 @@ The mutable run directory is never the destination. APFS clones keep the
 local proof available if the build cache is cleared. A separate directory
 stores QA checkpoints. No game archives or player saves are collected.
 """
+import argparse
 import csv
 import ctypes
 import json
@@ -11,11 +12,13 @@ import os
 from pathlib import Path
 import re
 import shutil
-import struct
 import sys
 import checkpoints
 
 here = Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parent))
+import screenshots
+
 root = here.parents[1]
 base = root/".build/campaign"
 dest = root/"dist/Playtest"
@@ -28,10 +31,7 @@ categories = {
 
 
 def framesize(path):
-    with path.open("rb") as fp:
-        if fp.read(16) != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
-            raise ValueError(f"Bad PNG header in {path}")
-        return struct.unpack(">II", fp.read(8))
+    return screenshots.size(screenshots.resolve(path))
 
 
 if sys.platform == "darwin":
@@ -51,6 +51,25 @@ def archive(path, copy):
     if sys.platform!="darwin" or clonefile(os.fsencode(path),os.fsencode(tmp),0)!=0:
         shutil.copy2(path,tmp)
     tmp.replace(copy)
+
+
+def publish_frames(refs, site, keep_png):
+    originals = {}
+    for ref in refs:
+        run, name = ref.split("/")
+        originals[ref] = base/run/"captures"/(name+".png")
+    candidates = ((screenshots.resolve(src), site/"frames"/(ref+".png"))
+                  for ref, src in originals.items())
+    screenshots.archive_new(candidates, keep_png)
+    published = {}
+    for ref, png in originals.items():
+        path = screenshots.resolve(png)
+        target = site/"frames"/(ref+path.suffix)
+        if target.with_suffix(".png" if path.suffix == ".jxl" else ".jxl").exists():
+            raise ValueError(f"Conflicting formats for {target}. Use a clean publication directory.")
+        archive(path, target)
+        published[ref] = path, target
+    return published
 
 
 def read_runs():
@@ -87,11 +106,10 @@ def read_runs():
             if shot:
                 name = run+"/"+shot
                 path = folder.parent/"captures"/(shot+".png")
-                if entry.get("ended") and not path.exists():
+                if entry.get("ended") and not screenshots.resolve(path).exists():
                     continue
                 if name in frames or framesize(path)!=(2560,1440):
                     raise ValueError(f"Check {name}")
-                archive(path, dest/"frames"/(name+".png"))
                 mode = "Campaign" if run=="quest" else (
                     "Presentation replay" if "game.review" in trace else "Separate check")
                 frames[name] = dict(ref=name, turn=turn, step=step, kind=mode, save=last_save,
@@ -140,10 +158,38 @@ def dump(path,data):
     path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n")
 
 
-def build():
+def write_page(data):
+    js = json.dumps(data, ensure_ascii=False, separators=(",",":")).replace("<",r"\u003c")
+    template = screenshots.viewer((here/"gallery.html").read_text(), dest, "frames")
+    page = dest/"index.html"
+    page.with_suffix(".part").write_text(template.replace("/*__DATA__*/", js, 1))
+    page.with_suffix(".part").replace(page)
+    for file in ("README.md", "changes.md"):
+        shutil.copy2(here/file, dest/file)
+
+
+def refresh_page():
+    """Keep this historical run list separate from later campaigns."""
+    old = (dest/"index.html").read_text()
+    data, _ = json.JSONDecoder().raw_decode(old.split("const db=", 1)[1])
+    stored = {p.relative_to(dest/"frames").with_suffix("").as_posix()
+              for p in (dest/"frames").rglob("*") if p.suffix in {".png", ".jxl"}}
+    if stored != data["frames"].keys():
+        raise ValueError("Archived frames differ from the recorded campaign")
+    for ref in stored:
+        screenshots.resolve(dest/"frames"/(ref+".png"))
+    write_page(data)
+
+
+def build(keep_png=False):
     dest.mkdir(parents=True, exist_ok=True)
     frames, history, runs=read_runs()
     items=catalog(frames)
+    missing=[p for folder in base.glob("*/captures") for p in screenshots.images(folder)
+             if p.parents[1].name+"/"+p.stem not in frames]
+    if missing:
+        raise ValueError(f"Missing matching action for {len(missing)} frames, first {missing[0]}")
+    publish_frames(frames, dest, keep_png)
     dump(dest/"surfaces.json",items)
     dump(dest/"runs.json",runs)
     with (dest/"commands.jsonl").open("w") as out:
@@ -154,21 +200,21 @@ def build():
         writer.writerow(["Capture","Turn","Step","Type","Save","Call path","IDs"])
         for f in frames.values():
             writer.writerow([f["ref"],f["turn"],f["step"],f["kind"],f["save"],f["phase"]," ".join(f["ids"])])
-    for file in ("surfaces.tsv","journal.md","changes.md","changed-files.tsv","README.md"):
+    for file in ("surfaces.tsv","journal.md","changed-files.tsv"):
         if (here/file).exists():
             shutil.copy2(here/file,dest/file)
     data=dict(items=items, frames=frames, runs=runs, maxTurn=max(h["turn"] for h in history),
               last=history[-1], categories=categories)
     print(len(items),"entries,",len(frames),"native captures,",len(history),"campaign actions,",len(runs),"recorded runs")
-    template=here/"gallery.html"
-    if template.exists():
-        js=json.dumps(data, ensure_ascii=False, separators=(",",":")).replace("<","\\u003c")
-        output=template.read_text().replace("/*__DATA__*/",js,1)
-        (dest/"index.html").write_text(output)
-    missing=[p for p in base.glob("*/captures/*.png") if p.parents[1].name+"/"+p.stem not in frames]
-    if missing:
-        raise ValueError(f"Missing matching action for {len(missing)} frames, first {missing[0]}")
+    write_page(data)
 
 
 if __name__=="__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--keep-png", action="store_true", help="skip compression of new screenshots")
+    parser.add_argument("--refresh-page", action="store_true", help="reuse the offline campaign index and saved frames")
+    args = parser.parse_args()
+    if args.refresh_page:
+        refresh_page()
+    else:
+        build(args.keep_png)

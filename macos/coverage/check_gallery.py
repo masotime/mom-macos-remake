@@ -23,13 +23,13 @@ checks = r"""
   eq(deck.code.length,stats.calls,"calls");
   eq(deck.check.length,stats.groups+1,"checks");
   openId("frame/D04");
-  assert($("full").href.endsWith("/after/D04.png"),"frame link");
+  assert($("full").href.endsWith("/"+framePath("D04")),"frame link");
   $("both").click();
   if(stats.before){
    eq($("stage").querySelectorAll("img").length,2,"paired capture");
    $("splitter").value="67";$("splitter").dispatchEvent(new Event("input"));
    eq($("compare").style.getPropertyValue("--pct"),"67%","slider");
-   $("then").click();assert($("full").href.endsWith("/before/D04.png"),"earlier image");
+   $("then").click();assert($("full").href.endsWith("/"+framePath("D04",true)),"earlier image");
   }
   $("now").click();
   $("inspect").click();

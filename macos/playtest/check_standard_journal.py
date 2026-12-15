@@ -29,6 +29,8 @@ try {
   expect(frame.save === "January1400" && frame.name === "initial","first save");
   search("s09716.png");
   expect(frame.draw.town === "Bangaak","last stalemate");
+  search("s09716.jxl");
+  expect(frame.name === "s09716","JPEG XL search");
   search("zzz missing");
   expect(!shown.length,"no matches");
   byId("draws").click();

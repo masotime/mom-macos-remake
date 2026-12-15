@@ -11,15 +11,15 @@ import struct
 import zlib
 
 from assets import COMBAT, POSE
-from evidence import check, picks, read
+from evidence import check, picks, read, screenshots
 from register import HERE, ROOT
-from report import code_index, measure, sha
+from report import code_index, gallery_page, measure, sha
 
 
-def png(record):
+def png(record, read_png=Path.read_bytes):
     """Check both the recorded file digest and every chunk all the way through IEND."""
     path, expected, width, height = record
-    data = path.read_bytes()
+    data = read_png(path)
     check(hashlib.sha256(data).hexdigest() == expected, f"PNG checksum {path}")
     check(data.startswith(b"\x89PNG\r\n\x1a\n"), f"Invalid PNG {path}")
     at, pixels = 8, False
@@ -113,12 +113,12 @@ def media(site, data, project):
         check((frame["hash"],frame["name"],frame["g"],frame["log"]) ==
               (row["Current PNG SHA256"],row["Scene"],row["Group"],row["Log"]), f"Wrong frame metadata {key}")
         expected["after"][key] = (frame["log"], frame["g"])
-        yield site/"after"/(key+".png"), frame["hash"], 2560, 1440
+        yield screenshots.resolve(site/"after"/(key+".png")), frame["hash"], 2560, 1440
         old = row["Earlier PNG SHA256"]
         check(bool(old) == bool(frame.get("before")), f"Comparison link {key}")
         if old:
             expected["before"][key] = (frame["before"]["log"], frame["g"])
-            yield site/"before"/(key+".png"), old, 2560, 1440
+            yield screenshots.resolve(site/"before"/(key+".png")), old, 2560, 1440
     check(sum(paired.values()) == stats["before"], "Paired count")
     for edition, names in expected.items():
         count = logs(site, edition, names, stats, frames)
@@ -214,8 +214,9 @@ def verify(site, project, app, jobs):
     stats = data["stats"]
     page = (site/"index.html").read_text()
     check(page.count(raw.replace("<",r"\u003c"))==1, "Stale inline gallery data")
-    if project:
-        check(page == (HERE/"gallery.html").read_text().replace("%%PAYLOAD%%",raw.replace("<",r"\u003c")),
+    packed = set(site.rglob("*.jxl"))
+    if project or packed:
+        check(page == gallery_page(site, raw),
               "Rebuild the viewer from the current gallery template")
     check(stats==json.loads((site/"totals.json").read_text()), "Summary counts")
     check(len(data["groups"])==len(read(site/"groups.tsv"))==stats["groups"], "Groups")
@@ -226,11 +227,12 @@ def verify(site, project, app, jobs):
     check(all(r["Inspection"] and r["Result"]!="pending" for r in calls), "Unreviewed call")
     records = list(media(site, data, project))
     needed = {r[0] for r in records}
-    actual = set(site.rglob("*.png"))
-    check(needed == actual and len(needed)==len(records), f"Unexpected PNG list {list(needed^actual)[:6]}")
-    with ThreadPoolExecutor(max_workers=jobs) as pool:
-        size = sum(pool.map(png, records))
-    print(f"Checked {len(records):,} PNGs, {size:,} bytes, dimensions, SHA-256 and all chunk CRCs", flush=True)
+    actual = set(site.rglob("*.png")) | packed
+    check(needed == actual and len(needed)==len(records), f"Unexpected images {list(needed^actual)[:6]}")
+    with screenshots.png_reader(bool(packed)) as read_png, ThreadPoolExecutor(max_workers=jobs) as pool:
+        size = sum(pool.map(lambda row: png(row, read_png), records))
+    print(f"Checked {len(records):,} images ({len(packed):,} JPEG XL), {size:,} original PNG bytes, "
+          "dimensions, SHA-256 and all chunk CRCs", flush=True)
     if project:
         project_check(site,calls)
     if app:

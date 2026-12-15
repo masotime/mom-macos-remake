@@ -55,7 +55,7 @@ class Run:
     def do(self, x=0, y=0, button="", ticks=15, shot="", save=""):
         assert ticks>0 and button in ("","left","right","in","out")
         assert not shot or re.fullmatch(r"[a-zA-Z0-9_-]+",shot)
-        if shot and (self.d/"captures"/(shot+".png")).exists():
+        if shot and any((self.d/"captures"/(shot+ext)).exists() for ext in (".png",".jxl")):
             raise ValueError("Capture already recorded: "+shot)
         if save:
             if not re.fullmatch(r"[a-zA-Z0-9_-]+", save):
