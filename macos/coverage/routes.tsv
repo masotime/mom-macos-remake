@@ -212,7 +212,7 @@ game/magic/combat/hd_figure.go	drawGuardGroup	5	composition 1 / native 4	541d432
 game/magic/combat/hd_figure.go	guardImage	1	native 1	42624f2aacc5832effa5395c
 game/magic/combat/hd_figure.go	guardInspection.draw	2	HD art 1 / composition 1	922dc8028aae80f3d83efd0e
 game/magic/combat/hd_figure.go	makeGuardInspection	1	native 1	56d8a613e7ab8d51468752f8
-game/magic/combat/hd_figure.go	readFormation	1	native 1	385618ca6d5b81afb2be6375
+game/magic/combat/hd_figure.go	readFormation	2	HD art 1 / native 1	d44c2dbddc7a6535828501f0
 game/magic/combat/hd_figure.go	uploadFormation	1	native 1	9d1d6c1c04cfdb261cb8f959
 game/magic/combat/hd_flare.go	init	1	shader 1	49c7f28e95d02a53e509292d
 game/magic/combat/hd_flare.go	radiance.flare	1	native 1	8236e3c85ddfc93788234175
@@ -235,7 +235,7 @@ game/magic/combat/hd_meadow.go	battlefield	5	HD art 2 / native 3	b957cc16d1fdcc9
 game/magic/combat/hd_meadow.go	init	7	HD art 5 / native 1 / shader 1	c78e2d338fd0ad6d784756cb
 game/magic/combat/hd_meadow.go	meadowArt.drawGround	4	composition 1 / native 2 / vector 1	063e9f80c29f2f22c70cf9d9
 game/magic/combat/hd_meadow.go	meadowArt.drawScenery	1	native 1	e84c8eb6fd23435ab83efeb0
-game/magic/combat/hd_meadow.go	readMeadow	1	native 1	4e7edebeb146bee64799fae7
+game/magic/combat/hd_meadow.go	readMeadow	2	HD art 1 / native 1	ebb5e0010816bf4d9726bb7d
 game/magic/combat/hd_pointer.go	CombatScreen.drawHDPointer	7	HD art 7	0b0beed1362df5ab65101c62
 game/magic/combat/hd_siege.go	CombatScreen.drawFlyingTown	1	HD art 1	96e0ef3573f1b9d7f82f0961
 game/magic/combat/hd_siege.go	CombatScreen.drawParapet	3	HD art 1 / composition 1 / native 1	af18856cad94194390a37ee3

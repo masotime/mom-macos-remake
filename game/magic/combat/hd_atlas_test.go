@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/combat/hdart"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
@@ -90,18 +91,18 @@ func TestHDFormations(t *testing.T) {
 		}
 		expected[role] = true
 	}
-	paths, err := fs.Glob(guardSheets, "hdart/*-00.png")
+	paths, err := fs.Glob(hdart.Formations, "*-00.png")
 	if err != nil || len(paths) == 0 {
 		t.Fatalf("reading embedded formations %v", err)
 	}
-	all, err := fs.Glob(guardSheets, "hdart/*-??.png")
+	all, err := fs.Glob(hdart.Formations, "*-??.png")
 	if err != nil || len(all) != len(expected)*guardPoses {
 		t.Fatalf("expected %d sheets, found %d (%v)", len(expected)*guardPoses, len(all), err)
 	}
 	// Also catch an accidental copy between two separately named models.
 	seen := map[[32]byte]string{}
 	for _, name := range paths {
-		role := strings.TrimSuffix(strings.TrimPrefix(name, "hdart/"), "-00.png")
+		role := strings.TrimSuffix(name, "-00.png")
 		if !expected[role] {
 			t.Errorf("unassigned formation %q", role)
 		}

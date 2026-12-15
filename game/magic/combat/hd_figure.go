@@ -1,7 +1,7 @@
 package combat
 
 import (
-	"embed"
+	_ "embed"
 	"fmt"
 	"image"
 	"image/color"
@@ -15,6 +15,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/colorm"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
+	"github.com/kazzmir/master-of-magic/game/magic/combat/hdart"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
@@ -22,12 +23,6 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/unitview"
 	"github.com/kazzmir/master-of-magic/game/magic/util"
 )
-
-// One transparent sheet for each pose. Rows are N, NE, E, SE and S, SW, W, NW.
-// Regenerate with macos/art/figure/bake.py. Blender is a build-time tool.
-//
-//go:embed hdart/*-??.png
-var guardSheets embed.FS
 
 const (
 	guardWidth   = 280
@@ -104,7 +99,7 @@ func readGuardSheet(pose int, banner data.BannerType) (*image.NRGBA, error) {
 }
 
 func readFormation(role string, pose int, banner data.BannerType) (*image.NRGBA, error) {
-	f, err := guardSheets.Open(fmt.Sprintf("hdart/%s-%02d.png", role, pose))
+	f, err := hdart.Formations.Open(fmt.Sprintf("%s-%02d.png", role, pose))
 	if err != nil {
 		return nil, err
 	}

@@ -100,9 +100,29 @@ Playable shores follow the movement grid. In the [eight measured cases](../../di
 
 ## Recheck this build
 
-The 1.31 mechanics follow-up adds three HD batches to the original 39. `ground` exercises six battlefields, `score` covers the results and Hall of Fame, and `targetmirror` checks Spell Blast inspection and the return to targeting. The elimination scene also has its own E09 capture. The earlier comparison counts above describe the original audit.
+The 1.31 mechanics follow-up adds seven HD batches to the original 39. `ground` exercises six battlefields, `score` covers the results and Hall of Fame, and `targetmirror` checks Spell Blast inspection and the return to targeting. `accounts`, `fieldorders`, `tribute` and `holdout` cover city and empire budgets, map orders, diplomacy and tactical outcomes. The elimination scene also has its own E09 capture. The earlier comparison counts above describe the original audit.
 
 Run from the project root on a Mac with a graphical session. The tested setup used Apple silicon, Go 1.27.5, Python 3.15.3 for the audit scripts and Python 3.11.18 for the figure tool, the local English archives, and a working Metal display. The images and 3D renders are already embedded. No generation service or Blender installation is needed for QA. Chrome is needed only for the optional browser check.
+
+### Keeping the Go build cache small
+
+For an extended audit, use one disposable cache for the whole session. The subshell below isolates Go and any subprocesses run by the Python tools. Add further builds inside the parentheses to reuse the compiler output. The first build in a new cache takes longer. The exit handler clears only this session’s build cache. Module downloads and the normal Go cache stay in place.
+
+```sh
+(
+  set -eu
+  mkdir -p .build
+  session_cache=$(mktemp -d "$PWD/.build/go-cache.XXXXXXXX")
+  export GOCACHE="$session_cache"
+  test "$(go env GOCACHE)" = "$session_cache"
+  trap 'GOCACHE="${session_cache:?}" go clean -cache' EXIT
+  go test -mod=readonly -count=1 ./...
+  go vet -mod=readonly ./game/magic/... ./lib/... ./macos/...
+  du -sh "$session_cache"
+)
+```
+
+The [tactical art package](../../game/magic/combat/hdart/sheets.go) embeds the formation and battlefield images separately from combat logic. On Go 1.27.5 for darwin/arm64, the same test-only edit in `strategic.go` previously created a 767,375,198-byte combat archive. With the images separated it created a 12,730,236-byte archive and reused the image package. This is a 98.3% reduction for that incremental compile. The measurement compares the changed `Export` entries from `go list -export -deps` for `./game/magic/combat`. All 2,505 embedded input paths in that dependency tree matched. Changing the art, compiler or build flags can still produce a new large archive.
 
 ### Verify what was delivered
 

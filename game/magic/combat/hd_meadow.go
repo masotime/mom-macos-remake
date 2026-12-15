@@ -1,7 +1,7 @@
 package combat
 
 import (
-	"embed"
+	_ "embed"
 	"image"
 	"image/color"
 	_ "image/jpeg"
@@ -12,16 +12,11 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+	"github.com/kazzmir/master-of-magic/game/magic/combat/hdart"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 )
-
-// The Blender camera in macos/art/figure/meadow.py matches the tactical
-// projection. The ground has no baked-in grid, roads, buildings or units.
-//
-//go:embed hdart/*.jpg hdart/*-props.png hdart/ramparts.png
-var meadowAssets embed.FS
 
 type meadowArt struct {
 	field   *ebiten.Image
@@ -29,7 +24,7 @@ type meadowArt struct {
 }
 
 func readMeadow(name string) (image.Image, error) {
-	f, err := meadowAssets.Open("hdart/" + name)
+	f, err := hdart.Fields.Open(name)
 	if err != nil {
 		return nil, err
 	}
