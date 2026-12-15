@@ -64,6 +64,35 @@ func parchment(dst *ebiten.Image, r image.Rectangle, a float32) {
 	dst.DrawImage(src, &op)
 }
 
+// StudyPages lays out the actual reference book for both live discoveries
+// and the preview. Never reorder the player's research options in place.
+func StudyPages(pool, candidates Spells, learned Spell, choose bool, rate float64, caster SpellCaster) []Page {
+	var pages []Page
+	if !choose || learned.Valid() {
+		pool = pool.Copy()
+		// A treasure can be outside this wizard's research pool.
+		pool.AddSpell(learned)
+		slices.SortFunc(pool.Spells, func(a, b Spell) int {
+			if a.Magic != b.Magic {
+				return cmp.Compare(magicToOrder(a.Magic), magicToOrder(b.Magic))
+			}
+			return cmp.Compare(caster.ComputeEffectiveSpellCost(a, true), caster.ComputeEffectiveSpellCost(b, true))
+		})
+		pages = computeHalfPages(pool, 4)
+		if len(pages)%2 != 0 {
+			pages = append(pages, Page{})
+		}
+	}
+	candidates = candidates.Copy()
+	turns := func(sp Spell) int {
+		return sp.ResearchCost / max(1, caster.ComputeEffectiveResearchPerTurn(max(1, rate), sp))
+	}
+	slices.SortFunc(candidates.Spells, func(a, b Spell) int { return cmp.Compare(turns(a), turns(b)) })
+	return append(pages,
+		Page{Title: "Research", Spells: candidates.Sub(0, 4), ForceRender: true, IsResearch: true},
+		Page{Title: "Spells", Spells: candidates.Sub(4, 8), ForceRender: true, IsResearch: true})
+}
+
 // Use a light passing across the fold while one leaf recedes and the next
 // comes into focus. No low-resolution frames are composited during the turn.
 func pageLight(dst *ebiten.Image, box image.Rectangle, tick, start, length uint64, reverse bool, a float32) {
@@ -255,11 +284,15 @@ func drawStudy(dst *ebiten.Image, pages []Page, left, right int, known Spells, r
 		for i, sp := range page.Spells.Spells {
 			row := studyBox(side, i)
 			y := row.Min.Y
-			if sp.Name == learned.Name || sp.Name == researching.Name || picking && i+side*4 == hover {
+			if sp.Name == researching.Name || picking && i+side*4 == hover {
 				skin.Fill(dst, row, pageHighlight, a)
 				skin.Outline(dst, row, skin.Brass, a)
 			}
 			if !page.IsResearch && !known.Contains(sp) && sp.Name != learned.Name {
+				if learned.Valid() {
+					drawRunes(dst, row, sp.Index, secondaryInk, a*.78)
+					continue
+				}
 				skin.Icon(dst, skin.Symbol("Gray Gem"), x+29, y+12, 10, a*.74)
 				skin.Center(dst, "Undiscovered", image.Rect(x+41, y, x+103, row.Max.Y), 7.4, secondaryInk, a*.8)
 				continue
@@ -294,15 +327,18 @@ func drawStudy(dst *ebiten.Image, pages []Page, left, right int, known Spells, r
 			}
 		}
 	}
-	if !picking && !learned.Valid() && len(pages) > 2 {
+}
+
+// Keep the prompt on the glass above the leaves. A moving page should
+// never carry half of a button, or ask for input before it has landed.
+func studyFooter(dst *ebiten.Image, pages []Page, left int, picking bool, a float32) {
+	if !picking && len(pages) > 2 {
 		skin.Center(dst, fmt.Sprintf("%d / %d", left/2+1, (len(pages)+1)/2), image.Rect(26, 174, 96, 188), 7, secondaryInk, a)
 		skin.Center(dst, "Right-click for help", image.Rect(224, 174, 292, 188), 6.8, secondaryInk, a)
 	}
 	footer := "Click or Esc to close"
 	if picking {
 		footer = "Choose a spell to research"
-	} else if learned.Valid() {
-		footer = "Learned  ·  " + learned.DisplayName()
 	}
 	box := image.Rect(99, 175, 221, 189)
 	skin.Inset(dst, box, false, a)

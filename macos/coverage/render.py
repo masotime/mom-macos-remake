@@ -197,6 +197,8 @@ func DrawClosing(screen *ebiten.Image) {
             start = source.index(first)
             inject(game/f"game/probe_{name}.go", [(source[start:source.index(after, start)], body)])
 
+        # The baseline has no seekable HD inscription to time.
+        adapt_probe("study", "spreads := spellbook.StudyPages", "advance(func(y coroutine.YieldFunc)", "}\n\t\t")
         adapt_probe("forces", "for _, scene := range []struct", "run, draw := q.masteryEnd(rival)", """
     previous := human.Defeated
     for i, loser := range []*player.Player{rival, human, human} {

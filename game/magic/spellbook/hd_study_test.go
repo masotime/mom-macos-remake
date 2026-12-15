@@ -160,3 +160,63 @@ func TestLeafProfile(t *testing.T) {
 		}
 	}
 }
+
+type inkCaster struct{ testCaster }
+
+func (inkCaster) ComputeEffectiveResearchPerTurn(float64, Spell) int { return 0 }
+
+func TestStudyPagesPreservePools(t *testing.T) {
+	old := Spell{Name: "Fire", Section: SectionSpecial, Magic: data.ChaosMagic, CastCost: 20}
+	found := Spell{Name: "Rain", Section: SectionSpecial, Magic: data.NatureMagic}
+	a, b := Spell{Name: "A", ResearchCost: 45}, Spell{Name: "B", ResearchCost: 20}
+	pool := Spells{Spells: []Spell{old}}
+	offers := Spells{Spells: []Spell{a, b}}
+	pages := StudyPages(pool, offers, found, false, 0, inkCaster{})
+	if len(pages) != 4 || !slices.Equal(pages[0].Spells.Spells, []Spell{found, old}) || pages[2].Spells.Spells[0] != b {
+		t.Fatalf("unexpected page order: %+v", pages)
+	}
+	if !slices.Equal(pool.Spells, []Spell{old}) || !slices.Equal(offers.Spells, []Spell{a, b}) {
+		t.Fatal("changed campaign spell order")
+	}
+	if len(StudyPages(pool, offers, Spell{}, true, 0, inkCaster{})) != 2 {
+		t.Fatal("expected just the research spread")
+	}
+}
+
+func TestInscriptionRoutes(t *testing.T) {
+	learned := Spell{Name: "Spell"}
+	for _, tc := range []struct {
+		n               int
+		pick, available bool
+		want            []int
+	}{
+		{2, true, true, []int{0, 2}},
+		{4, true, true, []int{0, 2, 4}},
+		{26, true, true, []int{0, 2, 26}},
+		{4, false, true, []int{0}},
+		{4, true, false, []int{0}},
+	} {
+		pages := make([]Page, tc.n+2)
+		pages[1].Spells.AddSpell(learned)
+		pages[tc.n].IsResearch = true
+		if tc.available {
+			pages[tc.n].Spells.AddSpell(Spell{Name: "Next"})
+		}
+		seq := NewInscription(pages, Spells{}, learned, tc.pick, 0, 0, nil, nil)
+		if !slices.Equal(seq.pages, tc.want) {
+			t.Fatalf("%+v -> %v", tc, seq.pages)
+		}
+		if seq.Turns() == 0 && seq.Duration() != 120 || seq.Turns() > 0 && seq.Duration() != 96+22*(len(tc.want)-1) {
+			t.Fatal("incorrect reveal duration")
+		}
+		seq.Close()
+	}
+	if decodeFraction(38) != 0 || decodeFraction(69) != 1 {
+		t.Fatal("ink leaked before the spiral or failed to settle")
+	}
+	for i := 1; i < 77; i++ {
+		if decodeFraction(i) < decodeFraction(i-1) {
+			t.Fatal("ink reversed")
+		}
+	}
+}

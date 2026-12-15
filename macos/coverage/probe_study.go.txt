@@ -52,7 +52,7 @@ func (q *audit) study() {
 				spellbook.ShowSpellBook(y, q.Cache, known, known, research, learning, 71, 19.5, 34, learned, false, nil, &caster, &draw)
 			}, func(t int) bool {
 				elapsed = t
-				if t == 42 {
+				if t == 55 {
 					q.centered("MS02", draw)
 				}
 				if t > 120 {
@@ -66,20 +66,25 @@ func (q *audit) study() {
 			// Reopen the reference book on its first spread to test manual paging.
 			learned, options = spellbook.Spell{}, spellbook.Spells{}
 		}
+		transition := 0
 		if i == 2 && afterAudit() {
 			learned = spells.FindByName("Fire Bolt")
+			spreads := spellbook.StudyPages(known, options, learned, true, 19.5, &caster)
+			reveal := spellbook.NewInscription(spreads, known, learned, true, 19.5, 34, nil, &caster)
+			transition = reveal.Duration()
+			reveal.Close()
 		}
 		advance(func(y coroutine.YieldFunc) {
 			spellbook.ShowSpellBook(y, q.Cache, known, known, options, learning, 71, 19.5, 34, learned, i == 2, &chosen, &caster, &draw)
 		}, func(t int) bool {
 			if i == 2 && afterAudit() {
-				if t <= 154 {
+				if t <= transition {
 					if chosen.Valid() {
 						panic("selected before the page settled")
 					}
 					return false
 				}
-				t -= 154
+				t -= transition
 			}
 			if t == 15 && (i != 1 || !afterAudit()) {
 				q.centered(fmt.Sprintf("MS%02d", i+1), draw)
@@ -146,8 +151,10 @@ func (q *audit) study() {
 			}
 			return false
 		})
-		if i == 2 && chosen != research.Spells[5] {
-			panic("wrong research spell selected")
+		// The right-hand second row by research time is Earthquake.
+		// Rendering now keeps the caller's candidate list in its original order.
+		if i == 2 && chosen.Name != "Earthquake" {
+			panic("wrong research spell selected: " + chosen.Name)
 		}
 	}
 	panelPoint(-1, -1, "")

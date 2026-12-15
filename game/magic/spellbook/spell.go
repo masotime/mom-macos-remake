@@ -452,55 +452,12 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
     }
 
     reveal := scale.HD && learnedSpell.Valid()
+    var inscription Spell
     if reveal {
-        // A found spell can be outside the wizard's normal research pool.
-        allSpells = allSpells.Copy()
-        allSpells.AddSpell(learnedSpell)
+        inscription = learnedSpell
     }
-    slices.SortFunc(allSpells.Spells, func(a, b Spell) int {
-        if a.Magic != b.Magic {
-            return cmp.Compare(magicToOrder(a.Magic), magicToOrder(b.Magic))
-        }
-
-        costA := caster.ComputeEffectiveSpellCost(a, true)
-        costB := caster.ComputeEffectiveSpellCost(b, true)
-        return cmp.Compare(costA, costB)
-    })
-
-    // compute half pages
-    var halfPages []Page
-    if !pickResearchSpell || reveal {
-        halfPages = computeHalfPages(allSpells, 4)
-    }
-
-    // sort research spells by turns to research
-    slices.SortFunc(researchSpells.Spells, func(a, b Spell) int {
-        turnsA := a.ResearchCost / caster.ComputeEffectiveResearchPerTurn(researchPoints, a)
-        turnsB := b.ResearchCost / caster.ComputeEffectiveResearchPerTurn(researchPoints, b)
-
-        return cmp.Compare(turnsA, turnsB)
-    })
-
-    researchPage1 := Page{
-        Title: "Research",
-        Spells: researchSpells.Sub(0, 4),
-        ForceRender: true,
-        IsResearch: true,
-    }
-
-    researchPage2 := Page{
-        Title: "Spells",
-        Spells: researchSpells.Sub(4, 8),
-        ForceRender: true,
-        IsResearch: true,
-    }
-
-    // insert an empty page so that the research pages are on their own
-    if len(halfPages) % 2 != 0 {
-        halfPages = append(halfPages, Page{})
-    }
-
-    halfPages = append(halfPages, researchPage1, researchPage2)
+    halfPages := StudyPages(allSpells, researchSpells, inscription, pickResearchSpell, actualResearch, caster)
+    researchPage1, researchPage2 := halfPages[len(halfPages)-2], halfPages[len(halfPages)-1]
 
     if reveal {
         // No live click targets while the ink or paper is moving.
@@ -717,6 +674,8 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
     }
 
     flipping := false
+    var leaf studyTurn
+    defer leaf.close()
 
     quit := false
 
@@ -843,9 +802,16 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
         NotLeftClicked: closeBook,
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
-                drawStudy(screen, halfPages, showLeftPage, showRightPage, knownSpells, researchingSpell, learnedSpell, researchProgress, actualResearch, castingSkill, spellDescriptions, caster, pickResearchSpell, researchSpellIndex, getAlpha())
                 if flipping {
-                    pageLight(screen, image.Rect(0,0,320,200), ui.Counter, bookFlipIndex, bookFlipSpeed*uint64(len(bookFlip)), bookFlipReverse, getAlpha())
+                    // In either direction the visible pair straddles the moving sheet.
+                    elapsed := float64(ui.Counter - bookFlipIndex) / float64(bookFlipSpeed * uint64(len(bookFlip)))
+                    leaf.draw(screen, elapsed, bookFlipReverse, func(dst *ebiten.Image, offset int){
+                        i := showLeftPage + offset
+                        drawStudy(dst, halfPages, i, i+1, knownSpells, researchingSpell, learnedSpell, researchProgress, actualResearch, castingSkill, spellDescriptions, caster, pickResearchSpell, -1, 1)
+                    })
+                } else {
+                    drawStudy(screen, halfPages, showLeftPage, showRightPage, knownSpells, researchingSpell, learnedSpell, researchProgress, actualResearch, castingSkill, spellDescriptions, caster, pickResearchSpell, researchSpellIndex, getAlpha())
+                    studyFooter(screen, halfPages, showLeftPage, pickResearchSpell, getAlpha())
                 }
                 return
             }
@@ -917,6 +883,7 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
 
             ui.AddDelay(bookFlipSpeed * uint64(len(bookFlip)) - 1, func(){
                 showRightPage -= 2
+                leaf.close()
                 flipping = false
             })
         }
@@ -935,6 +902,7 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
 
             ui.AddDelay(bookFlipSpeed * uint64(len(bookFlip)) - 1, func(){
                 showLeftPage += 2
+                leaf.close()
                 flipping = false
             })
         }
