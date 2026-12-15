@@ -21,16 +21,17 @@ The examples below use the optional Alderkeep sample. Launch it with `open -n "d
 | **Info → Surveyor** | Open the full survey and hover over a square to inspect it. **Cancel** or **Esc** returns to the map. |
 | **Info → Mirror** | Check your bookshelf and retorts. Right-click a known rival in **Magic** to see theirs. Hover over a retort name here or during wizard setup for its effect. |
 | Gold, mana or food | Click the narrow strip under the zoom controls for **Empire income**. **Itemize** expands grouped sources. Use the **Power** tab to trace mana back to cities and nodes. |
-| **Esc** | Close the topmost help page, book, report, unit card or menu. Esc backs out of cancellable orders and confirmation dialogs. Required decisions such as picking research or deciding a captured city's fate still need a choice. Place any carried vault item before closing. |
+| **Esc** | Open **Game** on an unobstructed map. Otherwise close the topmost help page, book, report, unit card or menu. Esc backs out of cancellable orders and confirmation dialogs. Required decisions such as picking research or deciding a captured city's fate still need a choice. Place any carried vault item before closing. |
 | **C** or **Capital** | Inspect the buildings and citizens. Look for the orange forge, sparks and moving smoke in the Smithy. Hover over a building to identify it. Use **OK** to return. |
 | **Resources** in a city | Compare **Net** food and gold in this city with **Empire** after upkeep. Click either empire figure to inspect the full report. Click the local values for a city breakdown. |
-| **Change** in the capital | Inspect [buildings](../../dist/Playtest/frames/ports/unchanged.png) or [recruits](../../dist/Playtest/frames/order/knights.png). Right-click a choice or ability for help. **OK**, Enter or a double-click applies the selection. **Cancel** or Escape keeps the current project. |
+| **Change** in the capital | Inspect [buildings](../../dist/Playtest/frames/ports/unchanged.png) or [recruits](../../dist/Playtest/frames/order/knights.png). Right-click a choice for help. Left-click a recruit’s stats or abilities for details. **OK**, Enter or a double-click applies the selection. **Cancel** or Escape keeps the current project. |
 | **Cities** | Left-click a city to visit it. Right-click its row to choose production. [View the city list](../../dist/Playtest/frames/populace/list.png). |
 | **Armies** | Hover over a portrait to locate a stack. Right-click a unit for details. [View the roster](../../dist/Playtest/frames/braxcheck/armies.png). |
+| [Unit card](../../docs/rules/field-notes.md) | Check the surviving figures and the count beside the unit’s name. Left-click a stat, rank, ability or spell to read its effects. **Remove** asks before cancelling a spell. |
 | **T** in the development sample only | Launch with `-sample` for training. Direct the blue Spearmen or choose **Auto** to watch a battle. Neither training wizard knows combat spells. **Esc** returns to the map. Both armies are temporary. |
 | **Center on unit** | Follow the gold shimmer around the selected army on the overhead map. Click the button above **Capital**, double-click a sidebar portrait or press **Space** to return to its tile and plane at the current zoom. |
 | Unit portraits | Single-click to change the active group. Double-click to center the map with the original group and its orders intact. Click an adjacent grassland tile to move. Use **Done** for each remaining group, then **Next Turn**. Choose a research spell when prompted. |
-| Distant destination | Left-click to preview an order of two or more steps, including travel on roads, or a step queued for a later turn. Gold shows the steps available this turn, turquoise the rest. **Move** or **Enter** confirms. **Cancel**, right-click or **Esc** preserves the previous orders. One immediate step still takes one click. |
+| Distant destination | Click once to move to any tile the army can reach this turn. A destination that requires another turn opens the route preview. Gold shows the steps available this turn, turquoise the rest. **Move** or **Enter** confirms. **Cancel**, right-click or **Esc** preserves the previous orders. |
 | Check a route | Right-click an army in the field or choose it in **Armies**. With no army selected, left-click one to see its orders. Clicking it again keeps the route. The gold ring marks the destination. **Stop route** cancels the remaining steps. Travel time assumes uninterrupted movement, and unknown terrain can change the estimate. |
 | **G** or **Game** | Select a slot, type a name and choose **Save**. On the next launch, choose **Continue** or use **Load** to pick a slot. |
 
@@ -58,8 +59,10 @@ To change the starting scenario or practice encounter, edit [hd_sample.go](../..
 Run these commands from the repository root with the original English GOG archives in the [Mac build location](../README.md). The included renders are ready to use. Blender is needed only to change the 3D renders.
 
 ```sh
-go test -mod=readonly ./game/magic/... ./lib/...
-python3 macos/build.py --hd
+python3 macos/with_go_cache.py sh -ec '
+  go test -mod=readonly ./game/magic/... ./lib/...
+  python3 macos/build.py --hd
+'
 open "dist/Master of Magic HD.app"
 ```
 

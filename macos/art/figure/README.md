@@ -25,8 +25,10 @@ directly to the game source tree, then run the combat tests and rebuild the HD a
 ```sh
 python3.11 macos/art/figure/spearmen.py
 python3.11 macos/art/figure/meadow.py
-go test -count=1 -mod=readonly ./game/magic/combat
-python3 macos/build.py --hd
+python3 macos/with_go_cache.py sh -ec '
+  go test -count=1 -mod=readonly ./game/magic/combat ./game/magic/unitview
+  python3 macos/build.py --hd
+'
 ```
 
 ## Current HD roster
@@ -74,6 +76,10 @@ python3.11 macos/art/figure/meadow.py tundra --preview
 ```
 
 [FormationFor](../../../game/magic/unitview/hd_figure.go) maps the unit archive and index to a model. Different races can share a unit name. [The atlas test](../../../game/magic/unitview/hd_atlas_test.go) checks the facing cells, animation and margins. See B45–B65 and B110–B138 in the [atlas](../../../dist/Playtest/index.html) for in-game comparisons.
+
+## Magic and Guardian Spirits
+
+[spirits.py](spirits.py) builds the two shrouds from the same cloth profile. The Guardian has a broader hem, a gold chain and a banner-colored clasp. Edit [Magic Spirit](scenes/magicspirit.blend) and [Guardian Spirit](scenes/guardian.blend) in separate scenes. Check the floating movement cycle and the idle pose used on the [unit card](../../../game/magic/unitview/hd_figure.go). The [field notes](../../../docs/rules/field-notes.md) describe the temple check.
 
 ## Edit the original guard
 

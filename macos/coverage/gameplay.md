@@ -1,6 +1,6 @@
 # Gameplay controls and empire income
 
-13 December 2026 · Master of Magic HD · macOS · 2560 × 1440
+14 December 2026 · Master of Magic HD · macOS · 2560 × 1440
 
 [Controls](../art/README.md#try-it) · [Local screenshots](../../dist/Gameplay%20UX/index.html) · [Local replay](../../dist/Gameplay%20UX/replays/index.html) · [Campaign replay notes](replays.md) · [Screen guide](guide.md)
 
@@ -8,7 +8,7 @@
 
 - **Hover over explored terrain.** The lower corner shows the tile's food, production and gold alongside the maximum city population and bonuses for its surrounding area. An invalid site shows the reason. Resource deposits, corruption, nodes and encounter information appear when applicable. The panel moves to the opposite corner if it would cover the target. **Info → Surveyor** still opens the full survey.
 - **Drag the minimap.** Grab the outlined area to pan from that point. A click recenters. Try dragging through the east or west edge and releasing outside the map. The selection and any route should stay intact.
-- **Give an order.** An immediate step takes one click. Two or more steps prompt for confirmation, even on a fast road. A single step queued for a later turn also prompts. Instant Earth Gate travel and keyboard steps stay immediate. The preview marks this turn's travel in gold, later steps in turquoise and the destination with a ring. The arrival estimate assumes uninterrupted travel and treats unknown terrain provisionally.
+- **Give an order.** A route that fits the remaining movement allowance takes one click, including several tiles on a road. Only a route extending into a later turn needs confirmation. That includes a single step queued for later. Instant Earth Gate travel and keyboard steps stay immediate. The preview marks this turn's travel in gold, later steps in turquoise and the destination with a ring. The arrival estimate assumes uninterrupted travel and treats unknown terrain provisionally.
 - **Move** or **Enter** commits the order. **Cancel**, right-click or **Esc** leaves the previous route, group and movement allowance intact. A partial selection splits off only when the order is accepted.
 - **Find the selected army.** A steady gold frame with two traveling highlights follows its portrait on the overhead map, including a garrison beside a city. The marker draws over the route. Sidebar frames still indicate which members of the group are active. See [mapBadge](../../game/magic/game/hd_art.go), [the border shader](../../game/magic/game/hd_selection.kage) and [the map layers](../../game/magic/game/game.go).
 - **Center on unit.** Pan away and use the button above **Capital**, double-click one sidebar portrait or press **Space** with its default binding. The camera returns to the army's plane and centers the tile at the current zoom. Near the north and south edges, the view stops at the edge of the map. A garrison portrait stays offset to keep the city visible.
@@ -20,7 +20,13 @@
 
 **Info → Mirror** uses the same shelf and book spines as wizard creation, with counts for each realm. Right-click a known living rival in **Magic** to see their mirror. Hover over a retort such as Warlord to read its effect. This also works in wizard creation, preset previews and retort treasure offers. The wizard editor still offers full help on right-click.
 
-**Esc** closes one layer at a time. Try **Spells**, right-click a spell for help, then press Esc twice. The first press closes help and the second returns to the map. Also check **Info → Apprentice**, city reports, the vault, unit cards, combat spell targets and diplomacy. Canceling a target leaves mana and skill unspent. Required decisions, including new research and the fate of a captured city, still need an answer. Put down a carried vault item before closing.
+**Esc** opens **Game** on the clear map. With a panel open, it closes one layer at a time. Try **Spells**, right-click a spell for help, then press Esc twice. The first press closes help and the second returns to the map. Also check **Info → Apprentice**, city reports, the vault, unit cards, combat spell targets and diplomacy. Canceling a target leaves mana and skill unspent. Required decisions, including new research and the fate of a captured city, still need an answer. Put down a carried vault item before closing.
+
+## Saves and unit inspection
+
+Typing a slot name leaves the current game unsaved. Leaving with **OK** or **Esc** asks about each changed slot, including one you left to select another. **Save** writes the current game, **Discard** restores that slot’s previous name, and **Cancel** keeps the menu open with your edits.
+
+Right-click a unit to inspect its surviving figures. Left-click a stat, rank, ability or spell for details. A spell that you can cancel has its own **Remove** button with confirmation. See the [playtest notes](../../docs/rules/field-notes.md) for the health colors, new scenes, combat rules and test cases.
 
 ## What the numbers mean
 
@@ -63,19 +69,21 @@ All Go links below are under `game/magic`. The existing saved stack path is also
 From the repository root, set `MOM_DATA` to the local Classic DOS directory as in the [build guide](../../README.md). Keep original archives, saved games, captures and packaged apps local.
 
 ```sh
+python3 macos/with_go_cache.py sh -ec '
 go test -mod=readonly -count=1 ./...
 go vet -mod=readonly ./game/magic/... ./lib/... ./macos/...
 python3 macos/coverage/register.py
 python3 macos/coverage/drag.py
 python3 macos/verify_assets.py --app "dist/Master of Magic HD.app"
 python3 macos/coverage/check_bundle.py --data "$MOM_DATA" --background --out .build/ux/bundle-check
+'
 ```
 
 The [campaign replays](replays.md) require the original local playtest saves. Use a fresh output directory each time. The replay driver runs the game with input and drawing instrumentation in a separate build. It checks that all three sidebar reports leave the army and balances unchanged, that canceling a march keeps the group still, and that confirming reaches the expected garrison and battle.
 
 ```sh
-python3 macos/coverage/journey.py --out .build/ux/campaign-check
-python3 macos/coverage/journey.py --verify .build/ux/campaign-check
+python3 macos/with_go_cache.py python3 macos/coverage/journey.py --out .build/ux/campaign-check
+python3 macos/with_go_cache.py python3 macos/coverage/journey.py --verify .build/ux/campaign-check
 ```
 
 ### Unit focus checks
@@ -96,4 +104,4 @@ Seven focused runs captured 100 frames across the map, army orders, shelves, Esc
 
 The [city walkthrough](probe_civic.go.txt) now opens **Used** on the Gold row for building maintenance. Inspect CE03 and CE07–CE10 for all three pages, returning one page, and the switch to Net food. The older comparison build still uses the label. To reproduce with the starting playtest save available, run `python3 macos/coverage/render.py civic scout construction citylists --out .build/ux/city-check`.
 
-The local gallery includes additional focused checks with staged states, such as a full hero roster and a two-step road. The signed app check covers startup and loading saves. The campaign run samples the opening, Fallen Temple battle and final victory through the return to the main menu. It does not replay the intervening turns.
+The earlier local gallery includes staged examples such as a full hero roster. Its two-step road prompt predates the [same-turn movement change](../../docs/rules/field-notes.md). The signed app check covers startup and loading saves. The campaign run samples the opening, Fallen Temple battle and final victory through the return to the main menu. It does not replay the intervening turns.

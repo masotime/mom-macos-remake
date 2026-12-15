@@ -4,6 +4,8 @@
 
 The starting point here is the local, already modified HD build from the campaign. The implementation is the existing native Go and Metal game. Original GOG data remains the source for game rules, lookup IDs, strings, some measurements and effect timings. The new gameplay art is embedded locally. The restored movie is a separate package resource. This pass did not change the separate Classic or ReMoM bundles. Some engine fixes are in shared source, so later builds of the standard Go game can inherit those fixes.
 
+For the later updates to formation counts, spell discovery, settlement founding and menu interactions, see the [13 playtest notes](../../docs/rules/field-notes.md).
+
 ## Follow a campaign finding
 
 | Campaign IDs | Current entries |
