@@ -1119,18 +1119,18 @@ game/magic/combat/hdart/guard-08.png	260640	1120	420	893d97e59a7715faed86e9c8b49
 game/magic/combat/hdart/guard-09.png	258984	1120	420	36d9f1fef0f884b3ceddd5812ab3acfac3cce5d74c674bc6beeeb7b768b05ed0	macos/art/figure/spearmen.py	XF11S	updated
 game/magic/combat/hdart/guard-10.png	261746	1120	420	ae67806dcdd562e5002b4a1c8871f74c69268ae5b524cf6949ea369f5424f4f7	macos/art/figure/spearmen.py		updated
 game/magic/combat/hdart/guard-11.png	266748	1120	420	1b4718f1ad71f2f45c68b44d0507fadfe6ef72efc0e7ef482e64bb6d54e92e1d	macos/art/figure/spearmen.py	XF11G	updated
-game/magic/combat/hdart/guardian-00.png	373050	1120	420	4efcd312449db2156ac7621f8055a77b5037a58c0a684e67814a145e797dd67b	macos/art/figure/spirits.py	XF04I	updated
-game/magic/combat/hdart/guardian-01.png	381675	1120	420	c3326fba66667eb80466f83bbe0413108e6325220278b44ef3c6678b7036f07a	macos/art/figure/spirits.py		updated
-game/magic/combat/hdart/guardian-02.png	376342	1120	420	51118ac12ea25fc1e10b948a7587e2f421150eb18c5f688d1996f681166248f0	macos/art/figure/spirits.py		updated
-game/magic/combat/hdart/guardian-03.png	378691	1120	420	364912b6caa0966ba23649edaa9b7777ce510d4a11226e35a7315aac6956e3c7	macos/art/figure/spirits.py	XF04M	updated
-game/magic/combat/hdart/guardian-04.png	382185	1120	420	ac144cc938f783e2cef047a56eb61293d4460e5baf1f78a6cf5f6aa37e2370eb	macos/art/figure/spirits.py		updated
-game/magic/combat/hdart/guardian-05.png	359388	1120	420	ee4a94b3ee609c247cb8a5a1ea4a43138bbb158f00145cc2264da499f153018a	macos/art/figure/spirits.py		updated
-game/magic/combat/hdart/guardian-06.png	361965	1120	420	a99403b7260e30c9b26d10f87784ca854b2e431c48df4361344727d873111abe	macos/art/figure/spirits.py		updated
-game/magic/combat/hdart/guardian-07.png	382829	1120	420	6d775e9e5246820df160c3ef2e5eac7be39ed7bb464e9329ea2958ff6444236c	macos/art/figure/spirits.py		updated
-game/magic/combat/hdart/guardian-08.png	400518	1120	420	3da0adb1ff9517dae840c0fbce5a68a26db980927f065a531f2162e594de902c	macos/art/figure/spirits.py		updated
-game/magic/combat/hdart/guardian-09.png	413028	1120	420	0478e2ee30f3dfa4dab9dfcbd5c64ff7f908e93b0d996e5c11d4af9b2bd7fbea	macos/art/figure/spirits.py	XF04S	updated
-game/magic/combat/hdart/guardian-10.png	396443	1120	420	7aaa7324bd87d0e3f647476578d9fcee2f0c89d5ccf7eb7b199a6c29bd6940cd	macos/art/figure/spirits.py		updated
-game/magic/combat/hdart/guardian-11.png	350188	1120	420	443f0fbe38247fff212f96d1974a0d1c019175a6fa3c870c5d0e66b1298bddf0	macos/art/figure/spirits.py	XF04G	updated
+game/magic/combat/hdart/guardian-00.png	342452	1120	420	a5b1d19a67a9e7d3b5112c7c5b2312f220835c33ff45f88c9b72677644b2995d	macos/art/figure/spirits.py	XF04I	updated
+game/magic/combat/hdart/guardian-01.png	342669	1120	420	652d3caa68bb69637333403c06c04c6ebf7e6687ef289782e22c3f0912364013	macos/art/figure/spirits.py		updated
+game/magic/combat/hdart/guardian-02.png	340314	1120	420	50e454acb732b1ceac6bb831b632699b338f3d7856a77a636c8c6fd97a530fef	macos/art/figure/spirits.py		updated
+game/magic/combat/hdart/guardian-03.png	337181	1120	420	9ae9573001deeee392a8105178bb3a96a54d32c6ce8d46c09326af41c6ddbd9a	macos/art/figure/spirits.py	XF04M	updated
+game/magic/combat/hdart/guardian-04.png	333975	1120	420	ee2bdc060c8b3afa6113a105a271df71f623190a818d2fad1bd7dba984a56774	macos/art/figure/spirits.py		updated
+game/magic/combat/hdart/guardian-05.png	337022	1120	420	f0f9a757fac676ba91e50598d09eca144cb28ccfcf427b2f1093b78560d33d90	macos/art/figure/spirits.py		updated
+game/magic/combat/hdart/guardian-06.png	342665	1120	420	8fe90b98eac4da4f7b4a666d20a71c48dc9d72e12e3461bf30e835bdc3d6238a	macos/art/figure/spirits.py		updated
+game/magic/combat/hdart/guardian-07.png	347346	1120	420	be0ea097e7d65a13710199c3ad48d83beaf5e212f4eafad1822d21fa93fcfefb	macos/art/figure/spirits.py		updated
+game/magic/combat/hdart/guardian-08.png	356992	1120	420	1a912b6ef43330e5bccca1e668a43f58e6bcedccc57223f840d8030851a36031	macos/art/figure/spirits.py		updated
+game/magic/combat/hdart/guardian-09.png	365374	1120	420	4dbf57da43768acf72923f00e7d09fe148bf47cd756a3a0cf4b673721396aba4	macos/art/figure/spirits.py	XF04S	updated
+game/magic/combat/hdart/guardian-10.png	354732	1120	420	dff642d71309b28e183b193e6ee988b35c6aef6a9a37ac44431b48ffe34e20b1	macos/art/figure/spirits.py		updated
+game/magic/combat/hdart/guardian-11.png	323445	1120	420	a9917352c0176443fe8378d203d757d75ff4d07efee6f0f8f780a9b1e7a1531f	macos/art/figure/spirits.py	XF04G	updated
 game/magic/combat/hdart/gunther-00.png	341118	1120	420	ccb6630092e9b8a174c59d0b069fd8412ae99b6746e21d405ccaddf869747508	macos/art/figure/champions.py	XF05I	added
 game/magic/combat/hdart/gunther-01.png	337815	1120	420	382d3bf2f07acca15742faba0fac5fbbbbec313c793d38fc43e1282a8c48d7aa	macos/art/figure/champions.py		added
 game/magic/combat/hdart/gunther-02.png	336713	1120	420	e7b4dbec3f23c6432c3808b4e8ff2db4eae61a4f47a25915c3ac91e12b148ab7	macos/art/figure/champions.py		added
@@ -1551,18 +1551,18 @@ game/magic/combat/hdart/mage-08.png	256516	1120	420	1c42bfba441f1106a88d2fd05b3d
 game/magic/combat/hdart/mage-09.png	258381	1120	420	b276ec61b1941ee49f6f6d081f1a7c81238e3feb01ea9c148cb79a458bf21930	macos/art/figure/formation.py	XF11S	updated
 game/magic/combat/hdart/mage-10.png	257072	1120	420	dd150624b1df88352d5d531a6003e4e5bf9e1137269b4978311e6b7614cd6cab	macos/art/figure/formation.py		updated
 game/magic/combat/hdart/mage-11.png	252709	1120	420	bab60376230c31287971526d3ac293efd8e07efde1194924d6c4336a1ed61be3	macos/art/figure/formation.py	XF11G	updated
-game/magic/combat/hdart/magicspirit-00.png	268141	1120	420	3f57d7d6757755a2aec7753cfcd5019959a6df2365fad86f903208cea3f27896	macos/art/figure/summons.py		added
-game/magic/combat/hdart/magicspirit-01.png	265060	1120	420	0dfaa8ec091e2ea656fc8c1c0704c60080bc2dabcf6daafd831b05437b535958	macos/art/figure/summons.py	XF02I	added
-game/magic/combat/hdart/magicspirit-02.png	264930	1120	420	384720e74a920ebb6e36b372f76fdbd612889db7e529332cfcc0035aaa87d51d	macos/art/figure/summons.py		added
-game/magic/combat/hdart/magicspirit-03.png	263094	1120	420	38c3a1085563b5c80c9ea0bbeb7c81ee176f4b0c24a9585ba1d424c5c9e23291	macos/art/figure/summons.py	XF02M	added
-game/magic/combat/hdart/magicspirit-04.png	262165	1120	420	4cf675453ebc8e0f70a3e0074f2872221150d2e49dfe1d988698863bf4ef0635	macos/art/figure/summons.py		added
-game/magic/combat/hdart/magicspirit-05.png	263059	1120	420	f7282ca040e89a0663daf4cfa6c563ce04266277a9fadceae1f85cefdef00114	macos/art/figure/summons.py		added
-game/magic/combat/hdart/magicspirit-06.png	264010	1120	420	f373933903ab8aa2b5172b0b48361bc64ff982a509dc0524ad27369b7fd74f73	macos/art/figure/summons.py		added
-game/magic/combat/hdart/magicspirit-07.png	267034	1120	420	9b06a615f06c0abfdc52c116b2cd27defd93f593bfe751c14b059b33bc59cb5c	macos/art/figure/summons.py		added
-game/magic/combat/hdart/magicspirit-08.png	265242	1120	420	5fec600b2b5e916658130284665e23b7aeaa40c1789cd2b3b65dce77cc30caaa	macos/art/figure/summons.py		added
-game/magic/combat/hdart/magicspirit-09.png	264866	1120	420	b2bda30bb9e708551e5ff5704c1bbfea4ddf094146371eea42c4916226b7469c	macos/art/figure/summons.py	XF02S	added
-game/magic/combat/hdart/magicspirit-10.png	264327	1120	420	014f5e75a9107da2fe3bf2cd3b0edf69d0c14eaa3a6e639ef74380fede405a75	macos/art/figure/summons.py		added
-game/magic/combat/hdart/magicspirit-11.png	261570	1120	420	38ebf892788423270ca3e9c92aa5dd00adf09466af16418ca69f337076b87f2f	macos/art/figure/summons.py	XF02G	added
+game/magic/combat/hdart/magicspirit-00.png	253361	1120	420	d03f669a80747a825b4bcfb854b4471ade14f962ecb5c65cd2a54dd820712249	macos/art/figure/spirits.py		added
+game/magic/combat/hdart/magicspirit-01.png	253891	1120	420	65ed008cf20c1ac7bd44a98ec8a168e8759106a30f20355dd0ed1598b83f4f2c	macos/art/figure/spirits.py	XF02I	added
+game/magic/combat/hdart/magicspirit-02.png	253805	1120	420	734a2be959364f8effcbda0a8d663fac2fe6aa2628242a60600925e071db88a3	macos/art/figure/spirits.py		added
+game/magic/combat/hdart/magicspirit-03.png	249817	1120	420	35815d9a5bbff91fc8a5054fad67eb7d713d27ebb4fb317583fa38cc5f76e200	macos/art/figure/spirits.py	XF02M	added
+game/magic/combat/hdart/magicspirit-04.png	248170	1120	420	3466587fa5e795603434389b9598d657054b089954dca65e60596bb01b296b08	macos/art/figure/spirits.py		added
+game/magic/combat/hdart/magicspirit-05.png	251187	1120	420	60ffe4923d35fd4cdb409710248c7bbc065c04f6effb5572e7088fdf74b11a2b	macos/art/figure/spirits.py		added
+game/magic/combat/hdart/magicspirit-06.png	253761	1120	420	12fbdf1a79359059d1abff91e1ae0a331b1b10ddf73b6c2a068bbe5bb73a9d7c	macos/art/figure/spirits.py		added
+game/magic/combat/hdart/magicspirit-07.png	258154	1120	420	86d6515f45256a2e3d82584883973f21c1372d52271cfe63d0c229ba7cc4e5df	macos/art/figure/spirits.py		added
+game/magic/combat/hdart/magicspirit-08.png	268596	1120	420	3f1c53c08763debb090d009fe43d293f2f8ee561f290020657880eebc010f6cc	macos/art/figure/spirits.py		added
+game/magic/combat/hdart/magicspirit-09.png	275152	1120	420	d02f76160ec64d892d4800cdf0fcf19ea39ddcfb6bb818a3022de590ce41af3d	macos/art/figure/spirits.py	XF02S	added
+game/magic/combat/hdart/magicspirit-10.png	266843	1120	420	22cb0e50a4f23e4e839f9a84ffd2433480f3ad5a2e120d3ae633acd5343e5140	macos/art/figure/spirits.py		added
+game/magic/combat/hdart/magicspirit-11.png	238298	1120	420	10f1efbef4fb232b470075dd6c781cdbb4bdd4934cb4fdf157173ec237e58843	macos/art/figure/spirits.py	XF02G	added
 game/magic/combat/hdart/malleus-00.png	353643	1120	420	fdb55cc234b02ce7a75c74715cd7d4013725bef9ca92c2743b35a74e99172c26	macos/art/figure/champions.py	XF06I	added
 game/magic/combat/hdart/malleus-01.png	350450	1120	420	f7f6f7ffda2187ec915a11c4f42d4d223b2a534ee55e1e1b0fdb752c03a00815	macos/art/figure/champions.py		added
 game/magic/combat/hdart/malleus-02.png	348716	1120	420	bb5d4b98cb1a31f7c8d8fcc61a033d133daf2ce3b94089342d4ceedece477c7a	macos/art/figure/champions.py		added
@@ -1986,7 +1986,7 @@ game/magic/combat/hdart/roland-08.png	337094	1120	420	600caca4bc107517ebc6908196
 game/magic/combat/hdart/roland-09.png	336565	1120	420	0e34b191c67366ec69a46bd6528f66bd5fdf2eccdd8ff92c80d4726dd6cef046	macos/art/figure/champions.py	XF06S	added
 game/magic/combat/hdart/roland-10.png	339950	1120	420	baa97093c7111f370b3089340bda0f8a8d0589d4c4dd6de82e222af5dec89f8d	macos/art/figure/champions.py		added
 game/magic/combat/hdart/roland-11.png	343182	1120	420	b80d49602cce076b9b6a26b53084dc451021fd55aa851bab1873a89fb90721e8	macos/art/figure/champions.py	XF06G	added
-game/magic/combat/hdart/roster.tsv	11612			29f0df480cba5ea9b8bfc7d3fe6d0113bfcd2fb5ba9f2e3e47572f90e3d8c858			added
+game/magic/combat/hdart/roster.tsv	11612			45a0c43dbb701bf461d4daf047343e24b3ec7573318ada332e1c0d591ead5b97			added
 game/magic/combat/hdart/sea.jpg	3287517	3936	2112	c64d8f742676d43d2c2322ccc8f338b1170cb1f239448f96a0509ba93789a913	macos/art/figure/meadow.py	XB02,XB07	unchanged
 game/magic/combat/hdart/serena-00.png	349455	1120	420	c9d87588c2bff8608003fc1f4732d1ffa9f97fc1a9a1e0ceab3785cc056a7a76	macos/art/figure/champions.py	XF05I	added
 game/magic/combat/hdart/serena-01.png	347113	1120	420	7449e2b0efb7c7aeca0c18b82eff35585a5cb865a4a2be71c64a9aa654ed5173	macos/art/figure/champions.py		added
@@ -2419,6 +2419,7 @@ game/magic/shaders/outline.kage	840			30ea62d2eaa228cf64ce81d22f238a598c9d6463b3
 game/magic/shaders/warp.kage	945			b15e9479f4aadc7bc3fed7b4fbd27fafd42184350ca71f7881575cac87a26298			unchanged
 game/magic/skin/advisors.png	2225529	1254	1254	89c84890277e15ff0dcdce7c449b1393e1a0e6fdd294b5b035de69b214bc4582	macos/art/prompts/advisors.txt	HQ05,HQ06,MA01,MA02	added
 game/magic/skin/aerie.png	3511867	1448	1086	69ed5b7d8a0a64182275143844e61f8b875ab2c3d947a4a2a28133187d1c054c	macos/art/prompts/aerie.txt	B06,F07,F41,MH08,MH09,PV1066,PV1067,PV1068,PV1069,PV1070,PV1071,PV1073,PV1074,PV1075,PV2000,PV2001,PV2002,PV2003,PV2004,PV2005,PV2006,U01,U04	unchanged
+game/magic/skin/apparitions.png	880608	1774	887	7a4b6d7193b7f88deb1c3f5833c70fba1c864d935a70e0db8db4a70ac66401bd	macos/art/prompts/apparitions.txt		added
 game/magic/skin/audience.png	2649823	1942	809	985d00e9de00272eea27dd0bfb7113e4fd8ee807063caf8ed6281b78c7b57171	macos/art/prompts/audience.txt	DP01,DP02,DP03,DP04,DP05,DP06,DP07,DP08,DP10,DP11,DP12,MD01,MD02,MD03,MD04,MD05,MD06	unchanged
 game/magic/skin/basilisk.png	1705350	1254	1254	8d50bc99b9471dc7bad51731dbd889ccd80e8954ef0348dad816dedabb73da2f	macos/art/prompts/basilisk.txt	S62	added
 game/magic/skin/bindings.png	2042477	1254	1254	0873216b3b2407a43169289c574b2fafec26dc508199b2d1c58468287cd96302	macos/art/prompts/bindings.txt	F02,F04,F05,F06,F07,F08,F09,F17,F18,F24,F25,F26,F27,F28,F31,F32,F33,F34,F35,F36,F37,F38,F39,F40,F41,F42,F43,F44	added
@@ -2494,6 +2495,7 @@ game/magic/skin/sigil6.png	2217103	1448	1086	037df29154e79df7708c16d284e74fcc086
 game/magic/skin/sigil7.png	1859118	1448	1086	010905a78756037f446ed9ae4eb508090d70f675d0d56ebf71eb5ea391283496	macos/art/prompts/sigil7.txt	C02,C03,C09,C10,C12,C13,C19,C20,CS04,CS05,CS06,CS07,CS08,CS09,GR05,GR10,GR11,GR15,GR25,GR28,H187,H189,H190,H191,H192,H194,H195,H196,H202,H203,H204,H205,H276,H277,H278,I05,I06,K01,K02,K09,L09,MN02,N02,O06,O08,O09,O14,T05,T06,T07,X010,X013,X044,X061	added
 game/magic/skin/sigil8.png	2164593	1448	1086	42493ec3be9d1ead29cd0e965643210a3284398287b4d0750e5bd20e53e896d0	macos/art/prompts/sigil8.txt	A01,A03,D05,D05c,D07b,D07c,F32,F37,F43,F44,GR06,GR08,GR11,GR12,GR25,H052,H141,H207,H208,H210,H211,H212,H213,H440,H441,H442,H444,H475,H563,H657,H804,I02,I04,I06,K01,K07,L09f,L44,L44in,L44out,MH06,N01,O04,O05,O06,O13,PV1066,PV1067,PV1068,PV1074,PV1119,PV2006,Q18,Q19,Q23,T02,T04,T06,T12,T15,T17,T21,X038	added
 game/magic/skin/spire.png	2211439	1672	941	83e9f1dde095a8e94a917b00f6bb5fd5bfd48cbbdab82affa4f353cafd2fc76a	macos/art/prompts/spire.txt	E05-060,E05-240,E05-541,MT01,MT02,MT09,MT10,OP14,OP15	unchanged
+game/magic/skin/spirits.png	2264422	1774	887	7818835ca4472fb7c69d63a3958d74191b072fbf164a3fcd307c8f650a28dc2e	macos/art/prompts/spirits.txt		added
 game/magic/skin/talents.png	2595730	1448	1086	03b863a700398ba95a7221428c85b21e2638a68c172a794bf89d42ea27878bc0	macos/art/prompts/talents.txt	A01,A02,F06,F33,GR21,GR23,GR27,GR28,H005,H099,H104,H134,H402,H410,H423,H424,H426,H435,H437,H439,H447,H448,H449,H493,H548,H552,I01,I03,I04,K05,K06,K09,LR09,LR10,LR13,LR16,LR17,MD05,MS02,MS04,MS18,MS19,MS20,N01,O13,PV1064,PV1085,PV1112,PV2002,PV2014,PV2029,Q17,T01,T03,T04,T11,T12,T13,T14,VA05,VA07,X012,X032,XC08	unchanged
 game/magic/skin/thunder.png	3405760	1448	1086	7bf9b98eab84bf13c82315be2609c40cb46de0a1e638056b04f30964dfc07608	macos/art/prompts/thunder.txt	B06,F07,F41,GR02,GR03,H065,H066,H078,I02,K01,MC05,MC07,MC08,MC09,MC10,MN02,MN04,O02,PV2017,PV2018,PV2019,PV2020,PV2021,PV2022,PV2023,PV2024,PV2025,PV2026,Q18,Q19,Q23,T02,U01,U02,XC20	unchanged
 game/magic/skin/titans.png	3397621	1448	1086	f956ec264fe0e3d7fc68d1a251d611fb42cd2c0ef4210e696f8d75563c03f08e	macos/art/prompts/titans.txt	B06,F09,F38,GR01,GR02,GR05,GR06,GR25,H014,H023,H027,H030,H032,H036,H039,H159,H173,H180,H200,I01,I04,I05,K01,MH08,MH09,O01,O03,O14,Q17,T01,T04,T05,T06,U02,VA05,VA07	unchanged

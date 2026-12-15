@@ -7,6 +7,14 @@ import (
 
 func TestArrivalSeparation(t *testing.T) {
 	seen := map[int]bool{62: true}
+	for i, k := range []int{34, 56} {
+		seen[k] = true
+		portrait := PortraitFor("units2.lbx", k)
+		summon := Arrival(k)
+		if portrait != spirits()[i] || summon == nil || summon.Bounds().Dx() < 500 || summon.Bounds().Min.X/summon.Bounds().Dx() != i {
+			t.Errorf("spirit %d has the wrong portrait or arrival", k)
+		}
+	}
 	basilisk := painting("basilisk")
 	if basilisk.Bounds().Dx() < 720 {
 		t.Fatal("undersized basilisk")

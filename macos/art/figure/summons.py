@@ -116,25 +116,14 @@ def elemental(name,step,hit,march,guard):
     b=Sculpt()
     contact(b,.61,.472)
     flamebody=name in ("fireelemental","efreet")
-    spirit=name=="magicspirit"
     wind=name=="airelemental"
     genie=name in ("djinn","efreet")
-    h,tint1,light=(wine,flame,sun) if flamebody else (violet,orchid,pearl) if spirit else (azure,frost,cyan)
+    h,tint1,light=(wine,flame,sun) if flamebody else (azure,frost,cyan)
     if wind:
         h,tint1,light=ash,silver,pearl
     theta=step+.34*hit-.47*guard
     p=V((.135*sin(theta),-.216*hit,1.375+.084*cos(theta)-.124*guard))
     vortex(b,p,theta,h,tint1)
-    if spirit:
-        b.orb(p,(.356,.371,.391),tint1)
-        b.orb(p+V((0,-.312,.031)),(.193,.146,.196),light)
-        for j in range(16):
-            a=tau*j/16+theta
-            q=p+V((.305*sin(a),.245*cos(a),.081*sin(3*a)))
-            mid=q+V((.412*sin(a),.284*cos(a),.464+.29*cos(3*a)))
-            pipe(b,[q,mid,mid+V((.173*cos(a),.172,.537*sin(4*a)))],[.096,.06,.003],violet if j%2 else orchid)
-            b.orb(mid,(.037,)*3,gilt)
-        return b
     chest=p+V((0,-.065,.256))
     b.rod(p+V((0,0,-.176)),chest,.266,.477,h)
     b.orb(chest,(.54,.392,.362),h)
@@ -419,12 +408,12 @@ def apparitions(name,step,hit,march,guard):
 def build(name,step=0,hit=0,march=False,guard=0):
     # Hovering and swirling bodies have no separate walking feet. Offset
     # their six airborne keys half a step from the grounded neutral pose.
-    if march and name in ("magicspirit","airelemental","fireelemental","efreet",
+    if march and name in ("airelemental","fireelemental","efreet",
                           "djinn","chaosspawn","floatingisland"):
         step+=pi/6
     args=step,hit,march,guard
     if name in STONE:return massive(name,*args)
-    if name in ("magicspirit","airelemental","fireelemental","efreet","djinn"):
+    if name in ("airelemental","fireelemental","efreet","djinn"):
         return elemental(name,*args)
     if name in ("wraiths","nightstalker"):return apparitions(name,*args)
     if name=="chaosspawn":return spawn(*args)

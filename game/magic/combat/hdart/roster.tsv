@@ -151,7 +151,7 @@ units2.lbx	30	Troll	Shamans	troll-shamans	companies	march
 units2.lbx	31	Troll	Settlers	troll-settlers	caravans	march
 units2.lbx	32	Troll	War Trolls	troll-wartrolls	companies	march
 units2.lbx	33	Troll	War Mammoths	troll-warmammoths	menagerie	march
-units2.lbx	34	Fantastic	Magic Spirit	magicspirit	summons	hover
+units2.lbx	34	Fantastic	Magic Spirit	magicspirit	spirits	hover
 units2.lbx	35	Fantastic	Hell Hounds	hellhounds	menagerie	march
 units2.lbx	36	Fantastic	Gargoyles	gargoyles	summons	air
 units2.lbx	37	Fantastic	Fire Giant	firegiant	summons	march
@@ -173,7 +173,7 @@ units2.lbx	52	Fantastic	Death Knights	knight	formation	air
 units2.lbx	53	Fantastic	Demon Lord	demonlord	summons	air
 units2.lbx	54	Fantastic	Zombies	zombies	summons	march
 units2.lbx	55	Fantastic	Unicorns	unicorns	menagerie	march
-units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	march
+units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	hover
 units2.lbx	57	Fantastic	Angel	angel	summons	air
 units2.lbx	58	Fantastic	Arch Angel	archangel	summons	air
 units2.lbx	59	Fantastic	War Bears	bear	formation	march

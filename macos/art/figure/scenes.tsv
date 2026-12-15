@@ -90,7 +90,7 @@ greatdrake	macos/art/figure/scenes/greatdrake.blend	2921935	2d3a983d5f2c99197793
 greatwyrm	macos/art/figure/scenes/greatwyrm.blend	2537441	5eb8ca871c80b6e7bc11f73da57deea7b589ffb1740011f02d6acabe7562a746	12	1	4518	3711	52	1	1	Camera	1	12
 greyfairer	macos/art/figure/scenes/greyfairer.blend	3000219	71db70a8aba6d0cfb703f1bd4b2f3e623d7b3a596e9827dd3a1949fa4606d8d9	12	1	6896	4951	52	1	1	Camera	1	12
 guard	macos/art/figure/sun-guard.blend	1368303	a95410e8190e535d3d55707454b90fb37c0a0094b67b9493be243bd05a9c67cb	12	1	3272	2291	14	1	1	Camera	1	12
-guardian	macos/art/figure/scenes/guardian.blend	2040679	02687eac0eaf60af7a6d300d6749e560fdd0de9a01bde05e126013c4afcf6237	12	1	5460	4077	23	1	1	Camera	1	12
+guardian	macos/art/figure/scenes/guardian.blend	1462173	c27ad8b43b26516d76143089b11de3e1c461a9baecbcdcf3908754d8303022fe	12	1	2080	1664	28	1	1	Camera	1	12
 gunther	macos/art/figure/scenes/gunther.blend	3033265	bfbe2ee9a9cf3058bdc042edb416f3061240e126ef78fe86cc8c5b355c50bdd8	12	1	7030	5189	52	1	1	Camera	1	12
 halberd	macos/art/figure/scenes/halberd.blend	1613397	d318f213ad702e9b1c43266a58780e70ffda1d1ad5da178dcbb3bac1b6efa8e0	12	1	2886	1951	28	1	1	Camera	1	12
 halfling-bowmen	macos/art/figure/scenes/halfling-bowmen.blend	2529891	0c23e536973778f767375046c0572999c1c4d26fcde34ec20bd9765973f7858c	12	1	4576	3383	52	1	1	Camera	1	12
@@ -126,7 +126,7 @@ lizardmen-settlers	macos/art/figure/scenes/lizardmen-settlers.blend	4256931	301a
 lizardmen-shamans	macos/art/figure/scenes/lizardmen-shamans.blend	2408721	1535b56abdb1387e8fd44cdee4698ad35bb5fd14756a28a9b6d449f4e4b2cf79	12	1	4006	2875	52	1	1	Camera	1	12
 lizardmen-swordsmen	macos/art/figure/scenes/lizardmen-swordsmen.blend	2379023	a7c904cbb46ba8b037eb1acbc3b0988808bea0183e22882029551619ca78bbe0	12	1	3858	2799	52	1	1	Camera	1	12
 mage	macos/art/figure/scenes/mage.blend	1544843	7b3962af30c45e45ffeacad21f1737f3ed7c501206ae0428c659c5195dad173d	12	1	2880	2001	25	1	1	Camera	1	12
-magicspirit	macos/art/figure/scenes/magicspirit.blend	2574095	3e88cd8e0774ad5abf0b0f9f67c130577ce537f27c3ef66a22e8f7d62ed27493	12	1	4872	3208	52	1	1	Camera	1	12
+magicspirit	macos/art/figure/scenes/magicspirit.blend	1368581	dfa5b0225d12ded82cf52c50e09af06c609f3485b4488aa340893c993fc994c6	12	1	1624	1324	28	1	1	Camera	1	12
 malleus	macos/art/figure/scenes/malleus.blend	3034535	4237423b9e7632fa737318152140cd0271ef099e098eacf40deb54fbefedccb2	12	1	7024	5233	52	1	1	Camera	1	12
 marcus	macos/art/figure/scenes/marcus.blend	2791299	87b399320021f25bfd3403895a5c998e6927bf644f32333a02daf1e3fd4ab49f	12	1	5896	4149	52	1	1	Camera	1	12
 morgana	macos/art/figure/scenes/morgana.blend	3064255	584652a3f8781cc9016a8e11f9ab15f5271ea32dee5fce057b442313e4789c53	12	1	7164	5357	52	1	1	Camera	1	12

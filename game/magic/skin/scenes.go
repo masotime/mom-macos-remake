@@ -34,7 +34,7 @@ const (
 // Positive slots are units2.lbx IDs. They do not depend on the announcement
 // title, gendered spell names or localization.
 var arrivals = []visitorSheet{
-	{"visitors", 512, 512, 1024, 510, 1020, [6]int{59, 34, 56, 46, 45, 57}},
+	{"visitors", 512, 512, 1024, 510, 1020, [6]int{59, 0, 0, 46, 45, 57}},
 	{"wildlings", 509, 512, 1024, 507, 1024, [6]int{60, 61, 0, 55, 63, 67}},
 	{"conjuring1", 492, 512, 1024, 512, 1024, [6]int{35, 36, 37, 38, 39, 40}},
 	{"conjuring2", 512, 512, 1024, 512, 1024, [6]int{41, 42, 43, 44, 47, 48}},
@@ -53,7 +53,12 @@ func (v visitorSheet) rect(n int) image.Rectangle {
 
 var visitors = func() map[int]func() *ebiten.Image {
 	// The old upper-right cell in wildlings cut off the rear toes.
-	index := map[int]func() *ebiten.Image{62: sync.OnceValue(func() *ebiten.Image { return sheet("basilisk") })}
+	spirits := atlas("apparitions", 2, 1, 105)
+	index := map[int]func() *ebiten.Image{
+		62: sync.OnceValue(func() *ebiten.Image { return sheet("basilisk") }),
+		34: func() *ebiten.Image { return spirits()[0] },
+		56: func() *ebiten.Image { return spirits()[1] },
+	}
 	for _, v := range arrivals {
 		page := sync.OnceValue(func() *ebiten.Image { return sheet(v.name) })
 		for n, k := range v.slots {

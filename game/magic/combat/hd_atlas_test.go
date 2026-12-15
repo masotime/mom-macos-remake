@@ -37,7 +37,7 @@ func TestRosterMetadata(t *testing.T) {
 			want = "sea"
 		case u.Flying:
 			want = "air"
-		case u.Name == "Night Stalker" || u.Name == "Magic Spirit" || u.Name == "Fire Elemental" || u.Name == "Floating Island":
+		case u.Name == "Night Stalker" || u.Name == "Magic Spirit" || u.Name == "Guardian Spirit" || u.Name == "Fire Elemental" || u.Name == "Floating Island":
 			// These models float in place even though they lack the flying flag.
 			want = "hover"
 		}

@@ -49,7 +49,7 @@ The original 25 roles remain part of the roster. The following six recipes suppl
 | --- | ---: | --- |
 | [companies.py](companies.py) | 74 | Racial infantry, cavalry, ranged and other companies |
 | [champions.py](champions.py) | 32 | Named heroes beyond the earlier roster |
-| [summons.py](summons.py) | 25 | Summoned units |
+| [summons.py](summons.py) | 24 | Summoned units |
 | [menagerie.py](menagerie.py) | 20 | Creatures and unusual silhouettes |
 | [caravans.py](caravans.py) | 14 | Settler wagons, drivers, pennants and teams |
 | [vessels.py](vessels.py) | 6 | Boats and siege equipment |
@@ -61,7 +61,7 @@ The 24 roles below use the same sheet format as the guard. Run each script as a 
 | Script | Roles |
 | --- | --- |
 | [formation.py](formation.py) | `amazon`, `bear`, `blade`, `brax`, `courser`, `crest`, `elven`, `ghoul`, `halberd`, `hammer`, `knight`, `lizard`, `mage`, `paladin`, `priest`, `raider`, `ranger`, `rider`, `shuri` |
-| [spirits.py](spirits.py) | `guardian`, `sprite` |
+| [spirits.py](spirits.py) | `guardian`, `magicspirit`, `sprite` |
 | [wraiths.py](wraiths.py) | `shadow`, `skeleton` |
 | [wyvern.py](wyvern.py) | `wyvern` |
 
@@ -100,7 +100,7 @@ The game remaps it to the six banner colors while preserving light and shade.
 | 8–11 | 07–10 | Melee, with contact on frame 10 |
 | 12 | 11 | Defend |
 
-[guardPose and drawGuardGroup](../../../game/magic/combat/hd_figure.go) select and shade the HD cells. Ground units rest at 00. The 34 airborne and four hovering models cycle 01–06 at five ticks per pose. The three seagoing models use eight ticks. A moving unit uses four ticks. Sleep and webs hold rest. Pose 09 in a melee spans the damage tick. The renderer dims partially visible units, desaturates sleepers, clips rising summons at ground level, retains the surviving figure count and paints enchantments below the figures. The gallery's animation player is a pose viewer. Use the linked battlefield scenes for the actual game projection and banner colors.
+[guardPose and drawGuardGroup](../../../game/magic/combat/hd_figure.go) select and shade the HD cells. Ground units rest at 00. The 34 airborne and five hovering models cycle 01–06 at five ticks per pose. The three seagoing models use eight ticks. A moving unit uses four ticks. Sleep and webs hold rest. Pose 09 in a melee spans the damage tick. The renderer dims partially visible units, desaturates sleepers, clips rising summons at ground level, retains the surviving figure count and paints enchantments below the figures. The gallery's animation player is a pose viewer. Use the linked battlefield scenes for the actual game projection and banner colors.
 
 ## Edit the landscape
 

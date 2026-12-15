@@ -30,6 +30,7 @@ func RosterPortrait(file string, index int) *ebiten.Image {
 	return Emblem(2)
 }
 
+var spirits = atlas("spirits", 2, 1, 2)
 var grove = atlas("grove", 3, 2, 5)
 
 // PortraitFor looks up troops by their original stable art ID. A pending
@@ -72,7 +73,7 @@ func PortraitFor(file string, index int) *ebiten.Image {
 		case 60, 61, 62:
 			return grove()[index-60] // Sprites, Cockatrices, Basilisk
 		case 56:
-			return grove()[3] // Guardian Spirit
+			return spirits()[1] // Guardian Spirit
 		case 55:
 			return grove()[4] // Unicorns
 		case 57:
@@ -80,7 +81,7 @@ func PortraitFor(file string, index int) *ebiten.Image {
 		case 59:
 			return denizens()[2] // War Bears
 		case 34:
-			return denizens()[3] // Magic Spirit
+			return spirits()[0] // Magic Spirit
 		case 45:
 			return denizens()[4] // Skeletons
 		case 50:

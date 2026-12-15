@@ -1,8 +1,6 @@
-"""Animated forest sprites and winged guardian lions for the tactical view.
+"""Animated forest sprites and floating spirits for the tactical view.
 
-Run with the same Blender Python as spearmen.py, e.g. spirits.py sprite --preview.
-The two wing pairs articulate at the thorax, with different phases. The
-guardian folds its pinions against its flanks as it walks on all four paws.
+Run with the same Blender Python as spearmen.py, e.g. spirits.py guardian --preview.
 """
 from math import cos, sin, tau, pi
 from sys import argv
@@ -100,76 +98,82 @@ def sprite(step=0,hit=0,march=False,guard=0):
     return b
 
 
-def guardian(step=0,hit=0,march=False,guard=0):
-    b=Sculpt()
-    contact(b,.591,1.24)
-    sway=sin(step)*march
-    rump=V((.061*sway,.563,.866+.044*cos(step*2)*march))
-    neck=V((-.049*sway,-.452-.128*hit,1.065+.142*hit-.167*guard+.086*cos(step*2)*march))
-    b.rod(rump,neck,.38,.452,cream,16)
-    b.band(rump,neck,.475,.725,.45,brass)
-    b.band(rump,neck,.508,.684,.455,dye)
-    b.orb(rump,(.42,.418,.395),cream)
-    b.orb(neck,(.552,.436,.54),wheat)
-    prev=rump+V((0,.26,0))
-    for i in range(1,13):
-        t=i/12
-        p=rump+V((.34*sin(t*4+.63*sway),.26+.77*sin(t*pi*.83),.21*sin(t*6)+.936*t))
-        b.rod(prev,p,.058,.049,pearl)
-        prev=p
-    b.orb(prev,(.093,.12,.165),wheat)
-    for s in (-1,1):
-        for fore,joint in ((1,neck),(-1,rump)):
-            phase=step+(s+1)*pi/2+.61*(fore==-1)
-            reach=hit if fore>0 and s<0 else 0
-            upper=joint+V((s*.258,0,-.063))
-            paw=V((s*(.313+.102*reach),-.614*fore+.379*cos(phase)*march-1.055*reach,
-                   .104+.213*max(0,sin(phase))*march+.71*reach))
-            k=upper.lerp(paw,.52)+V((s*.066,.161*fore-.179*reach,-.013))
-            b.orb(upper,(.25,.235,.323),pearl)
-            b.rod(upper,k,.211,.133,cream)
-            b.rod(k,paw,.139,.088,pearl)
-            b.orb(paw+V((0,-.064,0)),(.161,.189,.106),cream)
-            b.band(k,paw,.46,.76,.132,brass)
-            b.band(k,paw,.53,.694,.136,dye)
-            for j in (-1,0,1):
-                toe=paw+V((.078*j,-.182,-.015))
-                b.orb(toe,(.059,.103,.066),pearl)
-                b.rod(toe,toe+V((0,-.132,-.037)),.036,.004,brass)
-        # Fan feathers attach to a curved leading edge above the shoulder.
-        base=neck+V((s*.393,.056,.036))
-        wrist=base+V((s*(.325+.485*hit),.375,.763-.155*guard+.124*sway))
-        b.rod(base,wrist,.158,.091,dusk)
-        for j in range(11):
-            f=j/10
-            anchor=wrist.lerp(base,f)
-            far=anchor+V((s*(.238+.228*hit),1.046-.245*f,.53-1.03*f+.041*sway))
-            lateral=V((0,-.101,.122))
-            mid=anchor.lerp(far,.55)+V((0,.098,.11))
-            b.slab([anchor,mid+lateral,far,mid-lateral],cream if j%2==0 else pearl)
-            b.rod(anchor,mid,.087,.096,ice if j%3==0 else pearl)
-            b.rod(mid,far,.096,.004,cream)
-        b.orb(base,(.176,.163,.186),brass)
-        b.orb(base+V((s*.112,0,.059)),(.091,.113,.125),dye)
-    face=neck+V((0,-.442-.116*hit,.124+.056*sway-.087*guard))
-    for j in range(17):
-        t=j*tau/17
-        v=V((.403*cos(t),.101,.415*sin(t)))
-        b.rod(face+v*.71,face+v*1.534+V((0,.29,-.136)),.189,.007,wheat if j%2 else gilt)
-    b.orb(face,(.404,.356,.402),cream)
-    b.orb(face+V((0,-.372,-.146-.071*hit)),(.192,.152,.106),midnight)
-    for s in (-1,1):
-        b.orb(face+V((s*.29,-.027,.267)),(.109,.101,.117),pearl)
-        b.orb(face+V((s*.147,-.323,.053)),(.071,.053,.042),teal)
-        b.orb(face+V((s*.115,-.379,-.076)),(.137,.162,.115),pearl)
-        b.rod(face+V((s*.129,-.459,-.101)),face+V((s*.116,-.479,-.226)),.041,.003,cream)
-    b.orb(face+V((0,-.526,0)),(.108,.069,.063),ink)
-    b.rod(face+V((-.305,-.216,.157)),face+V((.305,-.216,.157)),.055,.055,brass)
-    b.orb(face+V((0,-.333,.179)),(.085,.082,.129),dye)
+# The same continuous shroud forms a narrow wandering spirit and its
+# larger guardian. The shoulders lead the motion, the hem trails it.
+linen = mat("Moonlit linen", (.56, .623, .74))
+edge = mat("Folded hem", (.40, .52, .74))
+veil = mat("Inner veil", (.103, .154, .27))
+hollow = mat("Hollow eyes", (.003, .006, .022))
+spark = mat("Wisp", (.25, 1.45, 2.8))
+
+
+def spirit(guardian, step=0, hit=0, march=False, guard=0):
+    b = Sculpt()
+    height, width = (2.46, .88) if guardian else (1.97, .57)
+    phase = step + pi/6 if march else 0
+    sway = sin(phase)
+    lift = .51 + .12*cos(phase) + .06*hit - .18*guard
+    contact(b, width*.92, width*.69)
+    # z, horizontal radius, depth, fold amplitude. Keep the hood taut.
+    sections = [(0, 1.04, .91, .185), (.025, 1.035, .90, .18),
+                (.046, 1.015, .89, .175), (.105, .98, .865, .166),
+                (.21, .95, .845, .145), (.36, .944, .81, .125),
+                (.46, .916, .783, .109), (.54, .86, .746, .081),
+                (.61, .821, .717, .046), (.69, .806, .71, .02),
+                (.76, .795, .696, .017), (.83, .758, .658, .01),
+                (.89, .677, .598, .006), (.94, .543, .483, .005),
+                (.979, .334, .305, .004), (1, .076, .068, 0)]
+
+    def center(h):
+        lag = (1-h)**2
+        return V((.09*sin(phase-lag*1.75),
+                  .38*lag - .18*h - .76*hit*h + .25*guard*h,
+                  lift+height*h + .10*hit*sin(pi*h) - .19*guard*h))
+
+    rings = []
+    for h, rx, ry, pleat in sections:
+        ring = []
+        for j in range(64):
+            a = tau*j/64
+            lag = (1-h)**3
+            fold = pleat*(sin(9*a+2*h-.31*sway)+.4*cos(5*a-2*h+phase))
+            scallop = .17*sin(5*a+phase) + .093*cos(9*a+1.2*phase)
+            side = abs(sin(a))**10
+            shoulder = side*max(0, 1-abs(h-.47)/.38)**1.6
+            spread = shoulder*(.48+.33*hit+.08*sin(a+phase)-.18*guard)
+            x = width*(rx+fold+spread)*sin(a)
+            y = -width*(ry+fold)*cos(a) - (hit*.59+.22)*shoulder
+            z = lag*(scallop+.15*side) + spread*(.09+.50*hit+.08*sway)
+            ring.append(center(h) + V((x,y,z)))
+        rings.append(ring)
+    b.forms(rings, [edge, gilt if guardian else linen] + [linen]*(len(rings)-3), caps=False)
+    b.slab(rings[-1], linen)
+    b.forms([rings[0],[p+V((0,0,.18)) for p in rings[0]]], veil, caps=False)
+    # A dark oval opening curves into the linen on each side of the face.
+    for side in (-1, 1):
+        eye = center(.722) + V((side*.304*width,-.65*width,.012))
+        b.orb(eye, (.127*width,.103*width,.081*height), hollow)
+        b.orb(eye+V((side*.017,-.09*width,-.022)),(.044*width,.037*width,.032*height),spark)
+    if guardian:
+        # A small gilt clasp, leaving the white silhouette uninterrupted.
+        pin = center(.44) + V((0,-width*.923,0))
+        for side in (-1, 1):
+            last = pin
+            for j in range(1, 13):
+                t = j/12
+                link = center(.44+.13*t) + V((side*.64*width*t, -width*(.925-.32*t*t),0))
+                b.rod(last, link, .022, .022, gilt, 6)
+                last = link
+        b.orb(pin,(.12,.072,.16),brass)
+        b.orb(pin+V((0,-.048,0)),(.08,.063,.114),dye)
     return b
 
 
 if __name__ == "__main__":
-    name=argv[1]
-    render(name,{"sprite":sprite,"guardian":guardian}[name])
-
+    name = argv[1]
+    if name == "sprite":
+        render(name, sprite)
+    elif name in ("guardian", "magicspirit"):
+        render(name, lambda *args, **kw: spirit(name == "guardian", *args, **kw), fit=True)
+    else:
+        raise ValueError(name)

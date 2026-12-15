@@ -88,7 +88,7 @@ XF02G	14	units2.lbx	32	Troll	War Trolls	troll-wartrolls	companies	march	5	11	751
 XF02G	17	units2.lbx	35	Fantastic	Hell Hounds	hellhounds	menagerie	march	5	11	1766	961	
 XF02G	18	units2.lbx	36	Fantastic	Gargoyles	gargoyles	summons	air	5	11	2171	961	
 XF02G	15	units2.lbx	33	Troll	War Mammoths	troll-warmammoths	menagerie	march	5	11	1055	1016	PV2033
-XF02G	16	units2.lbx	34	Fantastic	Magic Spirit	magicspirit	summons	hover	5	11	1461	1016	
+XF02G	16	units2.lbx	34	Fantastic	Magic Spirit	magicspirit	spirits	hover	5	11	1461	1016	
 XF02I	4	units2.lbx	21	Orc	Cavalry	orc-cavalry	companies	march	3	0	1461	253	PV2021
 XF02I	1	units2.lbx	18	Orc	Swordsmen	raider	formation	march	3	0	345	308	PV2018
 XF02I	2	units2.lbx	19	Orc	Halberdiers	orc-halberdiers	companies	march	3	0	751	308	PV2019
@@ -106,7 +106,7 @@ XF02I	14	units2.lbx	32	Troll	War Trolls	troll-wartrolls	companies	march	5	0	751	
 XF02I	17	units2.lbx	35	Fantastic	Hell Hounds	hellhounds	menagerie	march	5	0	1766	961	
 XF02I	18	units2.lbx	36	Fantastic	Gargoyles	gargoyles	summons	air	5	1	2171	961	
 XF02I	15	units2.lbx	33	Troll	War Mammoths	troll-warmammoths	menagerie	march	5	0	1055	1016	PV2033
-XF02I	16	units2.lbx	34	Fantastic	Magic Spirit	magicspirit	summons	hover	5	1	1461	1016	
+XF02I	16	units2.lbx	34	Fantastic	Magic Spirit	magicspirit	spirits	hover	5	1	1461	1016	
 XF02M	4	units2.lbx	21	Orc	Cavalry	orc-cavalry	companies	march	3	3	1461	253	PV2021
 XF02M	1	units2.lbx	18	Orc	Swordsmen	raider	formation	march	3	3	345	308	PV2018
 XF02M	2	units2.lbx	19	Orc	Halberdiers	orc-halberdiers	companies	march	3	3	751	308	PV2019
@@ -124,7 +124,7 @@ XF02M	14	units2.lbx	32	Troll	War Trolls	troll-wartrolls	companies	march	5	3	751	
 XF02M	17	units2.lbx	35	Fantastic	Hell Hounds	hellhounds	menagerie	march	5	3	1766	961	
 XF02M	18	units2.lbx	36	Fantastic	Gargoyles	gargoyles	summons	air	5	3	2171	961	
 XF02M	15	units2.lbx	33	Troll	War Mammoths	troll-warmammoths	menagerie	march	5	3	1055	1016	PV2033
-XF02M	16	units2.lbx	34	Fantastic	Magic Spirit	magicspirit	summons	hover	5	3	1461	1016	
+XF02M	16	units2.lbx	34	Fantastic	Magic Spirit	magicspirit	spirits	hover	5	3	1461	1016	
 XF02S	4	units2.lbx	21	Orc	Cavalry	orc-cavalry	companies	march	3	9	1461	253	PV2021
 XF02S	1	units2.lbx	18	Orc	Swordsmen	raider	formation	march	3	9	345	308	PV2018
 XF02S	2	units2.lbx	19	Orc	Halberdiers	orc-halberdiers	companies	march	3	9	751	308	PV2019
@@ -142,7 +142,7 @@ XF02S	14	units2.lbx	32	Troll	War Trolls	troll-wartrolls	companies	march	5	9	751	
 XF02S	17	units2.lbx	35	Fantastic	Hell Hounds	hellhounds	menagerie	march	5	9	1766	961	
 XF02S	18	units2.lbx	36	Fantastic	Gargoyles	gargoyles	summons	air	5	9	2171	961	
 XF02S	15	units2.lbx	33	Troll	War Mammoths	troll-warmammoths	menagerie	march	5	9	1055	1016	PV2033
-XF02S	16	units2.lbx	34	Fantastic	Magic Spirit	magicspirit	summons	hover	5	9	1461	1016	
+XF02S	16	units2.lbx	34	Fantastic	Magic Spirit	magicspirit	spirits	hover	5	9	1461	1016	
 XF03G	4	units2.lbx	39	Fantastic	Chaos Spawn	chaosspawn	summons	air	3	11	1461	253	
 XF03G	1	units2.lbx	47	Fantastic	Night Stalker	nightstalker	summons	hover	3	11	345	308	
 XF03G	2	units2.lbx	37	Fantastic	Fire Giant	firegiant	summons	march	3	11	751	308	
@@ -217,7 +217,7 @@ XF03S	15	units2.lbx	51	Fantastic	Shadow Demons	shadow	wraiths	air	5	9	1055	1016
 XF03S	16	units2.lbx	52	Fantastic	Death Knights	knight	formation	air	5	9	1461	1016	
 XF04G	4	units2.lbx	58	Fantastic	Arch Angel	archangel	summons	air	3	11	1461	253	
 XF04G	1	units2.lbx	55	Fantastic	Unicorns	unicorns	menagerie	march	3	11	345	308	
-XF04G	2	units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	march	3	11	751	308	
+XF04G	2	units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	hover	3	11	751	308	
 XF04G	3	units2.lbx	57	Fantastic	Angel	angel	summons	air	3	11	1157	308	
 XF04G	5	units2.lbx	59	Fantastic	War Bears	bear	formation	march	3	11	1766	308	
 XF04G	6	units2.lbx	60	Fantastic	Sprites	sprite	spirits	air	3	11	2171	308	
@@ -235,7 +235,7 @@ XF04G	15	units2.lbx	69	Fantastic	Great Wyrm	greatwyrm	menagerie	march	5	11	1055	
 XF04G	16	units2.lbx	70	Fantastic	Floating Island	floatingisland	summons	hover	5	11	1461	1016	
 XF04I	4	units2.lbx	58	Fantastic	Arch Angel	archangel	summons	air	3	1	1461	253	
 XF04I	1	units2.lbx	55	Fantastic	Unicorns	unicorns	menagerie	march	3	0	345	308	
-XF04I	2	units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	march	3	0	751	308	
+XF04I	2	units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	hover	3	0	751	308	
 XF04I	3	units2.lbx	57	Fantastic	Angel	angel	summons	air	3	1	1157	308	
 XF04I	5	units2.lbx	59	Fantastic	War Bears	bear	formation	march	3	0	1766	308	
 XF04I	6	units2.lbx	60	Fantastic	Sprites	sprite	spirits	air	3	1	2171	308	
@@ -253,7 +253,7 @@ XF04I	15	units2.lbx	69	Fantastic	Great Wyrm	greatwyrm	menagerie	march	5	0	1055	1
 XF04I	16	units2.lbx	70	Fantastic	Floating Island	floatingisland	summons	hover	5	1	1461	1016	
 XF04M	4	units2.lbx	58	Fantastic	Arch Angel	archangel	summons	air	3	3	1461	253	
 XF04M	1	units2.lbx	55	Fantastic	Unicorns	unicorns	menagerie	march	3	3	345	308	
-XF04M	2	units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	march	3	3	751	308	
+XF04M	2	units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	hover	3	3	751	308	
 XF04M	3	units2.lbx	57	Fantastic	Angel	angel	summons	air	3	3	1157	308	
 XF04M	5	units2.lbx	59	Fantastic	War Bears	bear	formation	march	3	3	1766	308	
 XF04M	6	units2.lbx	60	Fantastic	Sprites	sprite	spirits	air	3	3	2171	308	
@@ -271,7 +271,7 @@ XF04M	15	units2.lbx	69	Fantastic	Great Wyrm	greatwyrm	menagerie	march	5	3	1055	1
 XF04M	16	units2.lbx	70	Fantastic	Floating Island	floatingisland	summons	hover	5	3	1461	1016	
 XF04S	4	units2.lbx	58	Fantastic	Arch Angel	archangel	summons	air	3	9	1461	253	
 XF04S	1	units2.lbx	55	Fantastic	Unicorns	unicorns	menagerie	march	3	9	345	308	
-XF04S	2	units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	march	3	9	751	308	
+XF04S	2	units2.lbx	56	Fantastic	Guardian Spirit	guardian	spirits	hover	3	9	751	308	
 XF04S	3	units2.lbx	57	Fantastic	Angel	angel	summons	air	3	9	1157	308	
 XF04S	5	units2.lbx	59	Fantastic	War Bears	bear	formation	march	3	9	1766	308	
 XF04S	6	units2.lbx	60	Fantastic	Sprites	sprite	spirits	air	3	9	2171	308	
