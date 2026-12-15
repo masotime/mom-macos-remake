@@ -49,9 +49,26 @@ python3 macos/playtest/check_standard_journal.py
 open "dist/Freya 131/index.html"
 ```
 
-If the original executable has moved, pass `--binary PATH` to the indexer. The browser check uses an isolated Chrome profile. The HTML, original PNGs and SHA-256 manifest stay in ignored `dist`. The index includes the recorded checkpoint names without copying saves or archives. Keep the viewer and all recordings out of Git.
+If the original executable has moved, pass `--binary PATH` to the indexer. The browser check uses an isolated Chrome profile. The HTML, screenshots and SHA-256 manifest stay in ignored `dist`. The index includes the recorded checkpoint names without copying saves or archives. Keep the viewer and all recordings out of Git.
 
 For a stable link, use `#run/capture` on the index. Try `#solstice131/s09716` for the stalemate on turn 608 or `#solstice131/s09744` for the conquest score on 609. The arrow keys step through the captures in an entry. The **Replays** view switches to the follow-up checks. Each one can have different rolls and orders from the live campaign.
+
+### Lossless screenshots
+
+Recorders write fast PNGs during play. The [Freya journal](standard_journal.py), [Quest gallery](gallery.py), [coverage report](../coverage/report.py), [startup checks](../coverage/startup.py) and [replays](../coverage/journey.py) can archive new 2560 × 1440 captures when publishing. Install the Homebrew `jpeg-xl` formula for `cjxl`, `djxl` and `jxlinfo`. With these tools and Go available, publishing uses lossless JPEG XL by default. Missing tools or `--keep-png` leave new captures as PNG. Existing JPEG XL files still need the decoder for verification and a browser with JPEG XL support for viewing.
+
+The [archiver](../screenshots.py) keeps a smaller JPEG XL file only if decoding it and running the recorder's PNG encoder reproduces the entire original file. It retains transparent pixel colors and skips direct PNG links in the project notes. Identical captures in a batch can share APFS storage while remaining independently editable. The game, source paintings, movie and PNG previews need no JPEG XL tools.
+
+Use the publishers for galleries so that their indexes and links stay consistent. For a finished, unpublished raw run, `python3 macos/screenshots.py /path/to/run/captures` archives eligible files **in place**. In Python, use `screenshots.resolve(path)` with the logical PNG path. It rejects ambiguous pairs. The Freya manifest hashes the stored file. Coverage and replay evidence retain their original PNG checksums.
+
+To recover a single PNG outside the gallery, run the following from the repository root. Use the recording toolchain for exact PNG checksums.
+
+```sh
+output=$(mktemp -d)
+python3 macos/with_go_cache.py go run -mod=readonly ./macos/shotpng \
+  "dist/Freya 131/frames/solstice131/s09716.jxl" > "$output/freya-s09716.png"
+echo "$output/freya-s09716.png"
+```
 
 ### Recheck saved turns after changing the engine
 
@@ -67,7 +84,7 @@ The test skips the rotating autosave. It checks the HD map view, unit ownership,
 ## What the evidence means
 
 - **quest** is the continuous campaign in the existing HD sample. Its starting state is the one in `game/magic/main.go` and `game/magic/game/hd_sample.go`. The campaign recorder explicitly passes `-sample` for a new quest. Its first scene is the overworld at Alderkeep. The [normal launch](../opening/README.md) plays the opening and waits at the title screen.
-- A run and image stem such as `quest/orc` mean `.build/campaign/quest/captures/orc.png`. JSON files in `out` record the actual clicks, frames advanced, turn, panel, model counters and optional save name. Turn 0 in a log means turn 1 on the HUD.
+- A run and image stem such as `quest/orc` identify the PNG or JPEG XL file named `orc` in `.build/campaign/quest/captures/`. JSON files in `out` record the actual clicks, frames advanced, turn, panel, model counters and optional save name. Turn 0 in a log means turn 1 on the HUD.
 - A second run is a **recheck** on a separate process. It may load a natural save from quest or start a separate sample. Random AI choices, map generation and individual fights need not match. The campaign retained the original executable while updates were checked in other processes. These replays do not determine the campaign outcome.
 - A frame in **Before** identifies an earlier appearance or fault. **After** is a render observed after changing the code. A single frame in **Observed** records a surface checked without a visual change. A blank field is never evidence of coverage. The register distinguishes transient effects, individual menus and other layers of the same screen.
 - Native frames include the game renderer and its scale transforms. Window chrome, pointer hardware, macOS system scaling, audio mix and physical input latency are outside the scope of those renders. The overlay uses an isolated working directory, HOME and TMPDIR, no music, and a small unfocused window. The frame buffer retains its production pixel dimensions.
@@ -115,16 +132,20 @@ For the title and wizard setup checks, use `MOM_PLAYTEST_TITLE=1 python3 macos/p
 
 ```sh
 export MOM_DATA="$PWD/dist/Master of Magic HD.app/Contents/Resources/GameData"
-go test -mod=readonly -count=1 ./game/magic/... ./lib/... ./macos/playtest/...
-go vet -mod=readonly ./game/magic/... ./lib/... ./macos/playtest/...
-go run ./macos/playtest/pixelcheck -before
-go run ./macos/playtest/pixelcheck
-python3 macos/playtest/gallery.py
+python3 macos/with_go_cache.py sh -ec '
+  go test -mod=readonly -count=1 ./game/magic/... ./lib/... ./macos/playtest/...
+  go vet -mod=readonly ./game/magic/... ./lib/... ./macos/playtest/...
+  go run ./macos/playtest/pixelcheck -before
+  go run ./macos/playtest/pixelcheck
+'
+python3 macos/playtest/gallery.py --refresh-page
 python3 macos/playtest/verify.py
 python3 macos/playtest/check_gallery.py
 ```
 
 The scanner looks for the original 7× block pattern. Default input takes **After** when present and otherwise **Observed**. To review specific frames, append names such as `quest/orc supply/orc`. Visually inspect the resulting hot spots. The scanner does not measure general artistic quality.
+
+`--refresh-page` preserves the Quest gallery's recorded run list. Omit that flag only to assemble a new gallery from all available runs. Later campaigns can share the same raw directory.
 
 Keep the original `.build/campaign/` run folders to regenerate the evidence. The offline gallery and the sibling archive work without that cache. `gallery.py` checks step numbers, source links, image dimensions and capture references. It copies only recorded frames and QA checkpoints, attempting local APFS clones first. A full copy takes about 16 GiB on a file system without clone support. `verify.py` checks the offline copy of the recorded campaign, save digests and turn numbers, frame metadata, cited paths and documentation. It works without `.build/campaign/`. `check_gallery.py` checks links, search, navigation and the comparison controls with an isolated headless Chrome profile. It writes `.build/atlas-check.png`.
 

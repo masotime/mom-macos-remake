@@ -17,7 +17,10 @@ python3 macos/with_go_cache.py sh -ec '
 '
 ```
 
-For large graphics checks, see [what occupies `.build`](macos/coverage/README.md#where-the-space-in-build-went). Prefer temporary staging for one-off renders and preserve the original campaign records, comparison baselines and restored movie.
+## Keep graphics checks small
+
+- Use a fresh temporary `--out` for spot checks. Preserve the original campaign records, comparison baselines and restored movie. Run `python3 macos/storage.py` to [measure shared APFS storage](macos/coverage/README.md#where-the-space-in-build-went).
+- Use the [gallery publishers](macos/playtest/README.md#lossless-screenshots) for completed runs. They can archive full-size screenshots as verified lossless JPEG XL and reuse APFS clones. Use `screenshots.resolve` for individual captures. Keep game artwork and thumbnails in their existing formats.
 
 ## Commit and push as you go
 
