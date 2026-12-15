@@ -34,6 +34,22 @@ func band(d, falloff float) float {
 	return 1/(1+d*d*falloff)
 }
 
+// Flight feather in its own tangent space. The shaft curves between
+// the shoulder and the free tip. The two vanes are combed away from it.
+func feather(p, root, tip vec2, bend, width float) vec2 {
+	d := tip-root
+	u := dot(p-root, d)/dot(d,d)
+	if u<0 || u>1 { return vec2(0) }
+	arch := 4*u*(1-u)
+	v := (dot(p-root,vec2(-d.y,d.x))/length(d)-arch*bend)/width
+	r := sqrt(arch)*(1.15-.52*u)
+	mask := 1-smoothstep(r-.22,r+.06,abs(v))
+	shaft := band(v, 94)
+	comb := .5+.5*sin(217*u-25*abs(v))
+	light := (.086+.49*shaft+.086*comb+.13*(1-abs(v)))*mask
+	return vec2(light,mask)
+}
+
 func Fragment(dst vec4, src vec2, tint vec4) vec4 {
 	p := (dst.xy-imageDstOrigin())/PixelScale
 	// The open pages are the origin. Z grows toward the tower vault.
@@ -72,17 +88,29 @@ func Fragment(dst vec4, src vec2, tint vec4) vec4 {
 		frost, core, shine = vec3(1,.45,.09), vec3(1.23,1.1,.49), vec3(1,.95,.87)
 		shade = vec3(.61,.22,.045)
 		ax := abs(x)
-		wingspan := (50+Power*23)*(.79+.21*Rise)
-		dy := z-49-.83*ax-5*sin(t*3)-.001*ax*ax
-		distance := ax/wingspan
-		fan := .5+dy/(18+ax*1.25)+.18*sin(3*distance)
-		fn := fan*12.5
-		quill := abs(2*fract(fn)-1)
-		barbs := pow(1-quill,2)
-		length := .48+fan*.58-.08*quill*quill
-		wings := smoothstep(8,22,ax)*smoothstep(0,.09,fan)*(1-smoothstep(.95,1.1,fan))*(1-smoothstep(length-.06,length,distance))
-		filament += wings*(.086+.46*barbs)
-		halo += wings*(.47+.21*barbs)
+		// Spread the primary feathers first, then layer smaller coverts
+		// over the shoulder. Fold the tips toward the beam as it settles.
+		wingspan := (48+Power*29)*(.70+.30*Rise)
+		wing := vec2(0)
+		if ax < wingspan+3 && ax>7 && z>23 {
+			for i:=0; i<12; i++ {
+				k := float(i)/11
+				span := wingspan*(.43+.57*k)
+				h := 34+k*(75+7*k)+k*9*sin(t*3+k)
+				a := vec2(10+13*k,51+23*k)
+				b := vec2(span,h)
+				f := feather(vec2(ax,z),a,b,5-9*k,4.8-.55*k)
+				wing = wing*(1-f.y*.82)+f
+				if i<8 {
+					inner := float(i)/7
+					b = vec2(wingspan*(.28+.35*inner),42+inner*52)
+					g := feather(vec2(ax,z),vec2(8,54+16*inner),b,4-5*inner,4.1)
+					wing = wing*(1-g.y*.82)+g
+				}
+			}
+		}
+		filament += wing.x
+		halo += .19*wing.y + .26*wing.x
 		energy += .1*sin(21*d+v*2)
 	} else if School == 2 {
 		// Sorcery: three refracted paths weave in and out of phase.

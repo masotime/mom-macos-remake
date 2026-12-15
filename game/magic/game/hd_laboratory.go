@@ -79,9 +79,11 @@ func DrawDiscovery(dst *ebiten.Image, wizard data.WizardBase, familiar data.Magi
 	skin.Mist(dst, 109, 175, 49, 7, groundShadow, 1)
 	skin.Mist(dst, 171, 185, 33, 6, groundShadow, 1)
 	skin.Mist(dst, 210, 182, 15, 3, groundShadow, .82)
+	c.armillary(false)
 	c.cast(wizard)
 	skin.Image(dst, skin.Lectern(), image.Rect(147, 126, 195, 187), 1)
 	c.charm()
+	c.armillary(true)
 	skin.Glow(dst, 171, 137, 58, 32, c.color, rise*(.59+.21*flare))
 	skin.Glow(dst, 171, 136, 19, 5, skin.Cream, rise*(.63+.26*flare))
 	skin.Glow(dst, 171, 163, 6, 6, c.color, .48+.23*flare)
@@ -115,21 +117,32 @@ func (c invocation) lightRoom() {
 	}
 }
 
-// Draw a luminous afterimage on either side of the Sorcery caster.
-// Reflections separate, change depth and vanish as the sound decays.
+// Trace a second caster on the far side of the book. The reflections
+// phase in from the windows, facing inwards. Only the caster casts a shadow.
 func (c invocation) cast(w data.WizardBase) {
 	dst, t := c.dst, c.t
 	portrait := skin.CastingWizard(w)
 	if c.realm == data.SorceryMagic {
-		for i := 0; i < 2+int(c.power*2); i++ {
-			u := math.Mod(.011*t+.25*float64(i), 1)
+		for i := range 1 + int(math.Round(3*c.power)) {
+			u := (t - float64(i)*13) / 98
+			if u <= 0 || u >= 1 {
+				continue
+			}
+			h := math.Sin(math.Pi * u)
+			dir := 1. - 2*float64(i%2)
+			x := 171 + dir*(82-21*h+34*float64(i%2)+27*float64(i/2))
+			size := 82 - 9*float64(i) + 4*h
+			y := 169 - 7*h - 5*float64(i)
+			alpha := (1.1 - float64(i)*.17) * h * h * (.82 + .18*math.Sin(u*14))
+			skin.Glow(dst, x, y-.49*size, 42, 70, c.color, alpha*.31)
 			op := ebiten.DrawImageOptions{Filter: ebiten.FilterLinear, Blend: ebiten.BlendLighter}
-			k := (86 - 19*u) / float64(portrait.Bounds().Dy())
-			op.GeoM.Scale(k, k)
-			op.GeoM.Translate(69-41*u-10*math.Sin(9*u), 90-9*u)
+			op.GeoM.Translate(-float64(portrait.Bounds().Dx())/2, -float64(portrait.Bounds().Dy()))
+			k := size / float64(portrait.Bounds().Dy())
+			op.GeoM.Scale(-dir*k, k)
+			op.GeoM.Translate(x, y)
 			op.GeoM = scale.ScaleGeom(op.GeoM)
-			op.ColorScale.Scale(.37, .71, 1, 1)
-			op.ColorScale.ScaleAlpha(float32(.62 * math.Pow(math.Sin(u*math.Pi), 2) * c.rise))
+			op.ColorScale.Scale(.36, .86, 1.46, 1)
+			op.ColorScale.ScaleAlpha(float32(alpha))
 			dst.DrawImage(portrait, &op)
 		}
 	}

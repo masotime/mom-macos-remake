@@ -2388,7 +2388,7 @@ game/magic/combat/hdart/zombies-08.png	234338	1120	420	44e1fd75ab774e84680fdc016
 game/magic/combat/hdart/zombies-09.png	238514	1120	420	30714246a602efe6a4c8884aac1b070903c9de7a5b6a050add40920593c19ef6	macos/art/figure/summons.py	XF03S	added
 game/magic/combat/hdart/zombies-10.png	232096	1120	420	128faaee8936cbb02e8e4496669b61674c6ab8d4fa44af0684bed45d022a5a68	macos/art/figure/summons.py		added
 game/magic/combat/hdart/zombies-11.png	223282	1120	420	9f361fe2e7e64969310d5b9752f418ec9af51aaea87099f1e1dd3bb79a0d11b4	macos/art/figure/summons.py	XF03G	added
-game/magic/game/hd_column.kage	4589			7b86168b32beaee4c4495b7594e55d4ce77a14058bd19ab7d157616e1ceb88c2			added
+game/magic/game/hd_column.kage	5440			48e7c26078e56194f0934584b326e34207e28e645261c12f75711615b4e37859			added
 game/magic/game/hd_ritual.kage	8688			f6c8e203d13731cd85aecd99edf6a2c2b10df73b26374c469ad92d59f2385d8c			added
 game/magic/game/hd_selection.kage	1659			46df5198e608f64bdf671793b49c88db8cb4c7dd68553d04cd7ec5fed472dbef			added
 game/magic/game/hdart/Cinzel.ttf	125468			f4d83d34d1f6c741193e4acf4b3dff9531e5a67b6aa65228d00a7db72a4e0f34			unchanged

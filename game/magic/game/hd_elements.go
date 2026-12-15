@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 )
 
@@ -145,5 +146,50 @@ func (c invocation) prism() {
 		}
 		skin.Glow(c.dst, x, y, 7, 12, c.color, shine*.95)
 		labStar(c.dst, x, y-8, 1.39, c.color, shine)
+	}
+}
+
+// A celestial sphere assembles above the book. Each additional Arcane
+// rarity adds one inclined orbit. Split at the nodes so the column
+// occludes the far arcs and the near stars cross in front of it.
+func (c invocation) armillary(near bool) {
+	if c.realm != data.ArcaneMagic || c.power == 0 {
+		return
+	}
+	for i := range int(math.Round(c.power * 3)) {
+		n := float64(i)
+		bloom := sceneEase(14+n*7, 36+n*7, c.t)
+		if bloom == 0 {
+			continue
+		}
+		spin := 1. - 2*float64(i%2)
+		phase := c.t*(.063+.013*n)*spin + 1.72*n
+		r := (42 + 9*n) * bloom
+		y := 128 - (37+n*17)*bloom - 5*math.Sin(.041*c.t)
+		tilt := .45*math.Sin(.035*c.t+1.8*n) + .1*n
+		co, si := math.Cos(tilt), math.Sin(tilt)
+		point := func(a float64) (float64, float64) {
+			u, v := r*math.Cos(a), r*.32*math.Sin(a)
+			return 171 + co*u - si*v, y + si*u + co*v
+		}
+		for j := range 150 {
+			a := math.Pi * (float64(j) + .5) / 150
+			if !near {
+				a += math.Pi
+			}
+			x, z := point(a)
+			trail := math.Mod(spin*(phase-a)+8*math.Pi, 2*math.Pi)
+			light := bloom * (.07 + 1.26*math.Exp(-1.08*trail)) * (.74 + .26*math.Sin(a))
+			skin.Glow(c.dst, x, z, 3.9, 3.9, c.color, .43*light)
+			skin.Glow(c.dst, x, z, 1.24, 1.24, skin.Cream, light)
+			if j%11 == 0 {
+				skin.Spark(c.dst, x, z, .8+.44*math.Cos(a*31), skin.Gold, bloom*(.4+light))
+			}
+		}
+		if (math.Sin(phase) > 0) == near {
+			x, z := point(phase)
+			skin.Glow(c.dst, x, z, 14, 14, c.color, bloom)
+			labStar(c.dst, x, z, 3+.68*math.Sin(3*phase), skin.Cream, bloom)
+		}
 	}
 }
