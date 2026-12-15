@@ -113,6 +113,18 @@ func SaveWav(outputFile io.Writer, soundLbx *lbx.LbxFile, index int) error {
 //   player, err = f()
 //   player.Play()
 func GetSoundMaker(soundLbx *lbx.LbxFile, index int) (MakePlayerFunc, error) {
+    pcm, err := SoundPCM(soundLbx, index)
+    if err != nil {
+        return nil, err
+    }
+    return func() (*audiolib.Player){
+        return Context.NewPlayerFromBytes(pcm)
+    }, nil
+}
+
+// SoundPCM decodes the same effect for a live player or a scrubbed timeline.
+// The result is stereo signed 16-bit little endian at SampleRate.
+func SoundPCM(soundLbx *lbx.LbxFile, index int) ([]byte, error) {
     data, err := soundLbx.RawData(index)
     if err != nil {
         return nil, err
@@ -130,15 +142,7 @@ func GetSoundMaker(soundLbx *lbx.LbxFile, index int) (MakePlayerFunc, error) {
 
     resampled := audiolib.ResampleReader(bytes.NewReader(s16Samples), int64(len(s16Samples)), int(vocData.SampleRate()), SampleRate)
 
-    resampledData, err := io.ReadAll(resampled)
-    if err != nil {
-        return nil, err
-    }
-
-    return func() (*audiolib.Player){
-        // return Context.NewPlayer(resampled)
-        return Context.NewPlayerFromBytes(resampledData)
-    }, nil
+    return io.ReadAll(resampled)
 }
 
 func LoadSoundFromLbx(soundLbx *lbx.LbxFile, index int) (*audiolib.Player, error){

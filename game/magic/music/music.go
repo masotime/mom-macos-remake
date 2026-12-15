@@ -544,29 +544,66 @@ func synthesizerSettings(options []PlayOptions) (*meltysynth.SynthesizerSettings
     return settings, nil
 }
 
-// FIXME: replace smf.SMF with meltysynth.MidiFile
-func playMidi(song *smf.SMF, repeat bool, done context.Context, soundFont *meltysynth.SoundFont, volume float64, events chan MusicEvent, options []PlayOptions) error {
+// startSequence gives live playback and seekable cutscene previews the same
+// soundfont, XMI event timing, synthesis settings and stereo limiter.
+func startSequence(song *smf.SMF, repeat bool, soundFont *meltysynth.SoundFont, options []PlayOptions) (*MidiPlayer, *meltysynth.MidiFile, error) {
     var buffer bytes.Buffer
     // write out a normal midi file
-    song.WriteTo(&buffer)
+    if _, err := song.WriteTo(&buffer); err != nil {
+        return nil, nil, err
+    }
 
     synthesizer, err := newMusicSynthesizer(soundFont, options)
     if err != nil {
-        return err
+        return nil, nil, err
     }
 
     midi, err := meltysynth.NewMidiFile(&buffer)
     if err != nil {
-        return err
+        return nil, nil, err
     }
 
     sequencer := meltysynth.NewMidiFileSequencer(synthesizer)
     sequencer.PlayXMI(midi, repeat)
 
-    midiPlayer := &MidiPlayer{
-        Sequencer: sequencer,
-    }
+    return &MidiPlayer{Sequencer: sequencer}, midi, nil
+}
 
+// RenderCue renders a short, non-repeating cue for a seekable 60 Hz timeline.
+// The result is interleaved little-endian stereo float32 at audio.SampleRate.
+// Keep the soundfont and song local, just as for live playback.
+func (music *Music) RenderCue(index Song, ticks int) ([]byte, error) {
+    if ticks < 1 || ticks > 60*60 {
+        return nil, fmt.Errorf("invalid cue duration %d", ticks)
+    }
+    song, err := music.LoadSong(index)
+    if err != nil {
+        return nil, err
+    }
+    font, err := music.LoadSoundFont()
+    if err != nil {
+        return nil, err
+    }
+    player, _, err := startSequence(song, false, font, nil)
+    if err != nil {
+        return nil, err
+    }
+    const frame = 8 * audio.SampleRate / 60
+    pcm := make([]byte, ticks*frame)
+    for i := 0; i < len(pcm); i += frame {
+        if _, err := player.Read(pcm[i:i+frame]); err != nil {
+            return nil, err
+        }
+    }
+    return pcm, nil
+}
+
+// FIXME: replace smf.SMF with meltysynth.MidiFile
+func playMidi(song *smf.SMF, repeat bool, done context.Context, soundFont *meltysynth.SoundFont, volume float64, events chan MusicEvent, options []PlayOptions) error {
+    midiPlayer, midi, err := startSequence(song, repeat, soundFont, options)
+    if err != nil {
+        return err
+    }
     player, err := audio.Context.NewPlayerF32(midiPlayer)
     if err != nil {
         return err

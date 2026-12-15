@@ -24,6 +24,13 @@ func (combat *CombatScreen) prepareVolley(u *ArmyUnit, frames []*ebiten.Image) {
 	}
 	combat.shooter = u
 	combat.releaseAt = combat.Counter
+	style := styleForVolley(u)
+	for _, f := range frames {
+		combat.volleyFrames[f] = style
+	}
+}
+
+func styleForVolley(u *ArmyUnit) volleyStyle {
 	style := volleyStyle{kind: u.Unit.GetRangedAttackDamageType(), tint: color.NRGBA{255, 203, 105, 255}}
 	if style.kind == units.DamageRangedMagical {
 		switch u.GetRangedMagicRealm() {
@@ -37,9 +44,7 @@ func (combat *CombatScreen) prepareVolley(u *ArmyUnit, frames []*ebiten.Image) {
 			style.tint = color.NRGBA{216, 124, 255, 255}
 		}
 	}
-	for _, f := range frames {
-		combat.volleyFrames[f] = style
-	}
+	return style
 }
 
 func (combat *CombatScreen) drawVolley(dst *ebiten.Image, p *Projectile, frame *ebiten.Image) bool {
@@ -47,6 +52,10 @@ func (combat *CombatScreen) drawVolley(dst *ebiten.Image, p *Projectile, frame *
 	if !ok {
 		return false
 	}
+	return combat.paintVolley(dst, p, style)
+}
+
+func (combat *CombatScreen) paintVolley(dst *ebiten.Image, p *Projectile, style volleyStyle) bool {
 	cx, cy := p.X*scale.ScaleAmount, p.Y*scale.ScaleAmount
 	s := scale.ScaleAmount * combat.CameraScale
 	dx, dy := math.Cos(p.Angle), math.Sin(p.Angle)
