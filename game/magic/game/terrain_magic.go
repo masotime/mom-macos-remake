@@ -44,14 +44,51 @@ var terrainRituals = map[string]terrainRitual{
 	"Disenchant True": {LocationTypeDisenchant, 9, -1},
 }
 
+// Nearby towns see the same changed terrain, but only the first two
+// can react diplomatically. The 1.31 volcano search ends as soon as a
+// nearby human town is found, even before reaching the target itself.
+type terrainTarget struct {
+	data.PlanePoint
+	direct    *city.City
+	nearby    []*city.City
+	reactions int
+}
+
+func (m *GameModel) terrainTarget(s spellbook.Spell, pos data.PlanePoint) terrainTarget {
+	t := terrainTarget{PlanePoint: pos}
+	volcano := s.Name == "Raise Volcano"
+	if !volcano && s.Name != "Corruption" {
+		return t
+	}
+	world := m.GetMap(pos.Plane)
+	if world == nil {
+		return t
+	}
+	t.X = world.WrapX(pos.X)
+	done := false
+	for _, c := range m.AllCities() {
+		if c.Plane != t.Plane || world.WrapDistance(image.Pt(c.X, c.Y), image.Pt(t.X, t.Y)) > 2 {
+			continue
+		}
+		t.nearby = append(t.nearby, c)
+		if done {
+			continue
+		}
+		t.reactions = min(len(t.nearby), 2)
+		if c.X == t.X && c.Y == t.Y {
+			t.direct = c
+		}
+		done = volcano && c.GetBanner() == m.GetHumanPlayer().GetBanner()
+	}
+	return t
+}
+
 func (g *Game) castTerrain(p *player.Player, s spellbook.Spell, blocked func(*city.City) bool) {
 	ritual := terrainRituals[s.Name]
 	cast := func(yield coroutine.YieldFunc, pos data.PlanePoint) {
-		if s.Name == "Raise Volcano" || s.Name == "Corruption" {
-			c, _ := g.Model.FindCity(pos.X, pos.Y, pos.Plane)
-			if blocked(c) {
-				return
-			}
+		target := g.Model.terrainTarget(s, pos)
+		if target.direct != nil && blocked(target.direct) {
+			return
 		}
 		if p.IsAI() {
 			g.reportMapSpell(p, s, pos)
@@ -60,14 +97,14 @@ func (g *Game) castTerrain(p *player.Player, s spellbook.Spell, blocked func(*ci
 		if yield != nil {
 			g.doCastOnMap(yield, pos.X, pos.Y, ritual.animation, s.Sound, s.Name, func(_, _, frame int) {
 				if frame == ritual.frame {
-					g.applyTerrainMagic(p, s, pos)
+					g.applyTerrainMagic(p, s, target)
 					applied = true
 				}
 			})
 		}
 		// Even a missing or abbreviated animation must resolve the order once.
 		if !applied {
-			g.applyTerrainMagic(p, s, pos)
+			g.applyTerrainMagic(p, s, target)
 		}
 		g.completedMagic(p, s)
 		g.RefreshUI()
@@ -83,7 +120,7 @@ func (g *Game) castTerrain(p *player.Player, s spellbook.Spell, blocked func(*ci
 	}}
 }
 
-func (g *Game) applyTerrainMagic(p *player.Player, s spellbook.Spell, pos data.PlanePoint) {
+func (g *Game) applyTerrainMagic(p *player.Player, s spellbook.Spell, pos terrainTarget) {
 	x, y, plane := pos.X, pos.Y, pos.Plane
 	m := g.Model.GetMap(plane)
 	if m == nil || y < 0 || y >= m.Height() {
@@ -132,29 +169,19 @@ func (g *Game) applyTerrainMagic(p *player.Player, s spellbook.Spell, pos data.P
 	case "Raise Volcano", "Corruption":
 		if s.Name == "Raise Volcano" {
 			m.SetVolcano(x, y, p)
-			if c, owner := g.Model.FindCity(x, y, plane); c != nil {
+			if c := pos.direct; c != nil {
 				var lost []string
-				g.stormBuildings(c, 15, dice.IntN, owner.IsHuman(), &lost)
+				g.stormBuildings(c, 15, dice.IntN, c.GetBanner() == g.Model.GetHumanPlayer().GetBanner(), &lost)
 				g.reportSpellEvents(s.DisplayName(), lost)
 			}
 		} else {
 			m.SetCorruption(x, y)
 		}
-		// The original keeps two nearby city indices, including corner squares.
-		reactions := 0
-		for _, owner := range g.Model.Players {
-			for _, c := range owner.GetCities() {
-				if c.Plane == plane && m.WrapDistance(image.Pt(c.X, c.Y), image.Pt(x, y)) <= 2 {
-					if owner != p {
-						g.townReaction(p, c, s)
-					}
-					c.ResetCitizens()
-					reactions++
-					if reactions == 2 {
-						return
-					}
-				}
+		for i, c := range pos.nearby {
+			if i < pos.reactions && c.GetBanner() != p.GetBanner() {
+				g.townReaction(p, c, s)
 			}
+			c.ResetCitizens()
 		}
 	case "Warp Node":
 		if n := m.GetMagicNode(x, y); n != nil && !n.Warped && n.MeldingWizard != nil && n.MeldingWizard != p {
