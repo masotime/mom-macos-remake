@@ -10,12 +10,13 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
-	"image/png"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/kazzmir/master-of-magic/macos/internal/shot"
 )
 
 type hit struct {
@@ -115,12 +116,16 @@ func examine(name, dir string, sizes []int) []hit {
 		}
 		path = filepath.Join(".build/campaign", run, "captures", shot+".png")
 	}
-	f, err := os.Open(path)
-	if err != nil {
+	jxl := strings.TrimSuffix(path, ".png") + ".jxl"
+	if _, err := os.Stat(jxl); err == nil {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			panic("ambiguous capture: " + path)
+		}
+		path = jxl
+	} else if !os.IsNotExist(err) {
 		panic(err)
 	}
-	defer f.Close()
-	src, err := png.Decode(f)
+	src, err := shot.Decode(path)
 	if err != nil {
 		panic(err)
 	}
@@ -138,8 +143,8 @@ func examine(name, dir string, sizes []int) []hit {
 
 func main() {
 	before := flag.Bool("before", false, "check the original comparisons instead of the rechecks")
-	jobs := flag.Int("jobs", 4, "concurrent PNG decoders")
-	dir := flag.String("dir", "", "scan PNGs directly in this directory")
+	jobs := flag.Int("jobs", 4, "concurrent image decoders")
+	dir := flag.String("dir", "", "scan PNG and JPEG XL captures in this directory")
 	all := flag.Bool("multi", false, "also look for blocks at 3x, 5x and 10x")
 	flag.Parse()
 	sizes := []int{7}
@@ -156,12 +161,13 @@ func main() {
 			panic(err)
 		}
 		for _, entry := range files {
-			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".png") {
-				labels[strings.TrimSuffix(entry.Name(), ".png")] = nil
+			ext := filepath.Ext(entry.Name())
+			if !entry.IsDir() && (ext == ".png" || ext == ".jxl") {
+				labels[strings.TrimSuffix(entry.Name(), ext)] = nil
 			}
 		}
 		if len(labels) == 0 {
-			panic("no PNG frames")
+			panic("no PNG or JPEG XL frames")
 		}
 	}
 	if len(labels) == 0 {

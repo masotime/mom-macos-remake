@@ -1,0 +1,150 @@
+"""Lossless storage for completed 1440p QA screenshots, outside the game.
+
+The recorder still writes a fast PNG during play. Only retire a PNG if
+decoding the JPEG XL and using the recorder's PNG encoder reproduces it
+byte for byte. Directly linked, larger and noncanonical files stay PNG.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+SIZE = (2560, 1440)
+
+
+def resolve(png):
+    """Map a logical PNG path to the actual stored file, rejecting stale twins."""
+    jxl = png.with_suffix(".jxl")
+    if jxl.exists():
+        if png.exists():
+            raise ValueError(f"Two versions of {png}. Check both before proceeding.")
+        return jxl
+    return png
+
+
+def images(folder):
+    return sorted(p for p in folder.iterdir() if p.suffix in {".png", ".jxl"} and p.is_file())
+
+
+def size(path):
+    if path.suffix == ".jxl":
+        if not shutil.which("jxlinfo"):
+            raise RuntimeError("Install jpeg-xl for jxlinfo to inspect archived screenshots")
+        info = subprocess.check_output(["jxlinfo", path.resolve()], text=True)
+        match = re.search(r"JPEG XL image, (\d+)x(\d+)", info)
+        if not match:
+            raise ValueError(f"Bad JPEG XL header in {path}")
+        return tuple(map(int, match.groups()))
+    with path.open("rb") as fp:
+        if fp.read(16) != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
+            raise ValueError(f"Bad PNG header in {path}")
+        return struct.unpack(">II", fp.read(8))
+
+
+def viewer(template, site, *folders):
+    """Embed the physical filenames. Offline file:// pages cannot fetch a manifest."""
+    files = sorted(p.relative_to(site).with_suffix("").as_posix()
+                   for folder in folders for p in (site/folder).rglob("*.jxl"))
+    if template.count("/*__JXL__*/[]") != 1:
+        raise ValueError("Check the screenshot list in the viewer template")
+    return template.replace("/*__JXL__*/[]", json.dumps(files).replace("<", r"\u003c"))
+
+
+@contextmanager
+def png_reader(has_jxl):
+    """Build the Go helper once per batch, only when reconstructing PNG bytes."""
+    if not has_jxl:
+        yield Path.read_bytes
+        return
+    if not shutil.which("djxl"):
+        raise RuntimeError("Install jpeg-xl for djxl to read archived screenshots")
+    with tempfile.TemporaryDirectory(prefix="mom-shotpng-") as tmp:
+        helper = Path(tmp)/"shotpng"
+        subprocess.run([sys.executable, HERE/"with_go_cache.py", "go", "build",
+                        "-mod=readonly", "-buildvcs=false", "-o", helper, "./macos/shotpng"], cwd=ROOT, check=True)
+
+        def read(path):
+            if path.suffix == ".jxl":
+                return subprocess.check_output([helper, path.resolve()])
+            return path.read_bytes()
+
+        yield read
+
+
+def _pack(path, read, effort):
+    if path.is_symlink() or path.resolve() != path.absolute() or path.parent.name not in {"captures", "frames"}:
+        raise ValueError(f"Expected a local raw capture file: {path}")
+    if path.suffix != ".png" or any(p.endswith(".app") or p in ("original", "GameData") for p in path.parts):
+        raise ValueError(f"Not a raw screenshot: {path}")
+    initial = path.stat()
+    if initial.st_nlink != 1 or size(path) != SIZE:
+        return path
+    dest = path.with_suffix(".jxl")
+    if dest.exists():
+        raise FileExistsError(dest)
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix=".encoding-") as tmp:
+        staged = Path(tmp)/dest.name
+        subprocess.run(["cjxl", path.absolute(), staged.absolute(), "-d", "0", "-e", str(effort),
+                        "--strip_alpha=0", "--keep_invisible=1", "--num_threads=0", "--quiet"], check=True)
+        if staged.stat().st_size >= initial.st_size:
+            return path
+        original = path.read_bytes()
+        if read(staged) != original:
+            print(f"Keeping {path} (original PNG could not be reproduced)", file=sys.stderr)
+            return path
+        os.chmod(staged, stat.S_IMODE(initial.st_mode))
+        os.utime(staged, ns=(initial.st_atime_ns, initial.st_mtime_ns))
+        current = path.lstat()
+        if current.st_ino != initial.st_ino or current.st_ctime_ns != initial.st_ctime_ns:
+            raise RuntimeError(f"Screenshot changed during compression: {path}")
+        # Publish without clobbering an existing destination. The temporary
+        # name disappears on exit. A crash can leave both formats, never none.
+        os.link(staged, dest)
+        path.unlink()
+    return dest
+
+
+def pack(paths, jobs=4, effort=8):
+    paths = list(dict.fromkeys(paths))
+    if not paths:
+        return []
+    if not shutil.which("cjxl") or not shutil.which("jxlinfo"):
+        raise RuntimeError("Install jpeg-xl to archive screenshots")
+    with png_reader(True) as read, ThreadPoolExecutor(max_workers=jobs) as workers:
+        return list(workers.map(lambda p: _pack(p, read, effort), paths))
+
+
+def archive_new(pairs, keep_png=False):
+    """Pack *new* captures before publishers clone them into offline galleries."""
+    if keep_png or not all(shutil.which(tool) for tool in ("go", "cjxl", "djxl", "jxlinfo")):
+        return
+    pending = [src for src, dst in pairs if src.suffix == ".png" and not dst.exists()]
+    if pending:
+        print(f"Checking {len(pending)} new screenshots for lossless JPEG XL storage", flush=True)
+        pack(pending)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folders", nargs="+", type=Path, help="finished raw captures or frames directories")
+    parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--effort", type=int, choices=range(1, 10), default=8)
+    args = parser.parse_args()
+    paths = [p for folder in args.folders for p in images(folder.resolve(strict=True)) if p.suffix == ".png"]
+    results = pack(paths, args.jobs, args.effort)
+    print(f"Archived {sum(p.suffix == '.jxl' for p in results)} of {len(results)} PNGs")
+
+
+if __name__ == "__main__":
+    main()
