@@ -134,7 +134,7 @@ func coverageObserve(i *Image){
         replace[str(game/"game/coverage.go")]=str(here/"coverage.go.txt")
         replace[str(game/"maplib/coverage_coast.go")]=str(here/"coast.go.txt")
         for snippet in here.glob("probe_*.go.txt"):
-            if opt.before and snippet.name in ("probe_variants.go.txt", "probe_opening.go.txt", "probe_site.go.txt", "probe_score.go.txt", "probe_targetmirror.go.txt"):
+            if opt.before and snippet.name in ("probe_variants.go.txt", "probe_opening.go.txt", "probe_site.go.txt", "probe_score.go.txt", "probe_targetmirror.go.txt", "probe_classic.go.txt"):
                 continue
             replace[str(game/"game"/snippet.stem)]=str(snippet)
     # Supply deterministic press/release samples through normal pointer

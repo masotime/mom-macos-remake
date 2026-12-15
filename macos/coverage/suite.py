@@ -52,8 +52,12 @@ BATCHES=[
     "ground",
     "score",
     "targetmirror",
+    "accounts",
+    "fieldorders",
+    "tribute",
+    "holdout",
 ]
-AFTER_ONLY={"ground","score","targetmirror","opening","planet","buttons","retry","paging","targets","citylists","storage","emergence","variants","charges","recruits"}
+AFTER_ONLY={"accounts","fieldorders","tribute","holdout","ground","score","targetmirror","opening","planet","buttons","retry","paging","targets","citylists","storage","emergence","variants","charges","recruits"}
 
 def batches(before=False):
     names=Counter(" ".join(BATCHES).split())

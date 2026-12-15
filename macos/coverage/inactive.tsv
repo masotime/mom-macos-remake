@@ -56,3 +56,5 @@ lib/font/hd.go	Font\.drawHDOutline	optional layout	HD outline via offset strokes
 lib/lbx/lbx.go	LbxFile\.ReadImages|EncodeImages	data helper	Archive conversion and encoding helpers. Neither is a framebuffer submission.
 fonts/fonts.go	init	optional style	These named palette loader closures were never requested. The HD text path uses their metrics and color when selected. The Classic atlas is tagged separately.
 game/hd_treasure.go	describeTreasure	invalid input	A spare painted charter for a new treasure type. The treasure test composes all seven stock categories into one haul.
+diplomacy/hd.go	drawAudience	alternate caller	The timer line requires an empty menu after the greeting. All current audience replies and envoys supply buttons, including Continue or Back. The initial empty panel displays the greeting prompt.
+game/game.go	Overworld\.DrawOverworld	alternate caller	The standalone HD boot fallback requires a selected route on a map without a fitted viewport. The live HUD always sets fitViewport and supplies hdView.drawRoute. The small city map has no selected stack. The fieldorders checks cover the live route.

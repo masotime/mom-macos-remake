@@ -654,3 +654,35 @@ OP12	The final cry
 OP13	The last flash
 OP14	New Game • create a wizard
 OP15	Quick Start • random game
+QA01	One eligible guard • two rebels
+QA02	A complete pair • one rebel
+QA03	Fame reduces army wages
+QA04	Income and expense details
+QA05	Building upkeep and Fame
+QA06	Mana after allocation
+QA07	Food including troops
+QA08	Power before allocation
+QA09	Time Stop suspends ordinary income
+QA10	Time Stop’s mana payment
+QA11	Scouting an unguarded outpost
+QB01	Cancel a multi-turn order
+QB02	Commit a different destination
+QB03	Reselect the marching army
+QB04	Earth Lore • explored area
+QB05	Recall destination and plane
+QB06	Recall at the circle under Planar Seal
+QC01	Intro • stock wizards only
+QC02	Rescued hero • free offer
+QC03	Wizard disposition and objective
+QC04	Tribute choices
+QC05	250 gold transferred
+QD01	Chance to breach the wall
+QD02	Return to manual control
+QD03	Final round • neither side won
+QD04	Stalemate in an unnamed battle
+QD05	Choose the wizard or Magicians
+QD06	Combat spells • mana for upkeep
+QD07	Fire Bolt • base cost at range
+QD08	Extra power • upkeep shortfall
+QD09	Exile • wizard casting blocked
+QD10	Stalemate • defenders hold the field

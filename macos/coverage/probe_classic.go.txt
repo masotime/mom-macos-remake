@@ -1,0 +1,370 @@
+package game
+
+import (
+	"fmt"
+	"image"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/cityview"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+	"github.com/kazzmir/master-of-magic/lib/fraction"
+	"github.com/kazzmir/master-of-magic/lib/optional"
+)
+
+func init() {
+	probes["holdout"] = (*audit).holdout
+	probes["tribute"] = (*audit).tribute
+	probes["fieldorders"] = (*audit).fieldOrders
+	probes["accounts"] = (*audit).accounts
+}
+
+// This group changes the garrison and economy of its private sample.
+func (q *audit) accounts() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	c := p.FindFortressCity()
+	guard := p.GetUnits(c.X, c.Y, c.Plane)
+	if len(guard) != 2 {
+		panic("expected two starting guards")
+	}
+	u := guard[1]
+	x := q.Model.CurrentMap().WrapX(c.X - 2)
+	for i, n := range []int{x, c.X} {
+		p.UpdateUnitLocation(u, n, c.Y, c.Plane)
+		p.UpdateUnrest()
+		r := c.Unrest()
+		if r.Base() != 2 || r.Guards != 1+i || r.Rebels() != 2-i || c.Rebels != r.Rebels() {
+			panic(fmt.Sprintf("unexpected policing %+v", r))
+		}
+		fmt.Println("POLICING", r.Guards, c.Rebels)
+		open := func(y coroutine.YieldFunc) { q.doCityScreen(y, c, p, building.BuildingNone) }
+		advance(open, func(t int) bool {
+			switch t {
+			case 20:
+				panelPoint(85, 21, "left")
+			case 21:
+				panelPoint(85, 21, "up")
+			case 22:
+				panelPoint(-1, -1, "")
+			case 35:
+				q.window(fmt.Sprintf("QA%02d", i+1))
+				return true
+			}
+			return false
+		})
+	}
+	p.Fame = 3
+	c.Buildings.InsertMany(building.BuildingMarketplace, building.BuildingBank, building.BuildingSawmill)
+	before := p.GoldPerTurn()
+	p.Fame = 0
+	if before != p.GoldPerTurn()+3 {
+		panic("expected one gold per Fame")
+	}
+	p.Fame = 3
+	fmt.Println("EMPIRE", before, p.FoodPerTurn())
+	key := func(x, y int, b string) { panelPoint(x, y, b); q.HudUI.StandardUpdate() }
+	frame := func(id string) {
+		for range 9 {
+			key(-1, -1, "")
+		}
+		q.wide(id, func(dst *ebiten.Image) { scale.Wide = false; q.DrawPanel(dst, q.panel) })
+	}
+	click := func(x, y int) { key(x, y, "left"); key(x, y, "up") }
+	level := q.HudUI.GetHighestLayerValue()
+	cityview.ShowEmpireReport(q.HudUI, p, q.Model, cityview.EmpireGold)
+	frame("QA03")
+	click(50, 178)
+	frame("QA04")
+	click(200, 178)
+	frame("QA05")
+	for i := 1; i <= 3; i++ {
+		click(53+69*i, 34)
+		frame(fmt.Sprintf("QA%02d", 5+i))
+	}
+	closeLedger := func() {
+		click(264, 178)
+		for range 10 {
+			key(-1, -1, "")
+		}
+		if q.HudUI.GetHighestLayerValue() != level {
+			panic("ledger still open")
+		}
+	}
+	closeLedger()
+	p.AddEnchantment(data.EnchantmentTimeStop)
+	cityview.ShowEmpireReport(q.HudUI, p, q.Model, cityview.EmpireGold)
+	frame("QA09")
+	click(122, 34)
+	frame("QA10")
+	closeLedger()
+	other := q.Model.Players[1]
+	away := testTown(other.FindFortressCity(), false)
+	away.X = q.Model.CurrentMap().WrapX(away.X + 1)
+	away.Outpost = true
+	away.Population = 500
+	away.Buildings.Clear()
+	p.GetFog(away.Plane)[away.X][away.Y] = data.FogTypeVisible
+	q.inspect("QA11", 25, func(y coroutine.YieldFunc) { q.doEnemyCityView(y, away, p, other) })
+}
+
+func (q *audit) fieldOrders() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	c := p.FindSummoningCity()
+	s := p.SelectedStack
+	target := image.Pt(q.Model.CurrentMap().WrapX(c.X+4), c.Y+2)
+	scale.Wide = true
+	q.Events = make(chan GameEvent, 64)
+	move := func(button int, id string) {
+		reads := 0
+		q.orderMove(func() error {
+			reads++
+			if q.hd.pending == nil || q.hd.pending.turns < 2 || reads > 20 {
+				panic("missing multi-turn route")
+			}
+			if reads == 3 {
+				q.window(id)
+				rect := q.hd.action(button)
+				pt := rect.Min.Add(rect.Size().Div(2))
+				inputmanager.CoveragePointer(pt.X, pt.Y, "left")
+			}
+			return nil
+		}, p, target, true)
+		inputmanager.CoveragePointer(-1, -1, "")
+		if reads != 3 {
+			panic("route input was missed")
+		}
+	}
+	move(2, "QB01")
+	if len(s.CurrentPath) != 0 || len(q.Events) != 0 {
+		panic("cancelled order committed")
+	}
+	target = image.Pt(q.Model.CurrentMap().WrapX(c.X-4), c.Y-3)
+	move(3, "QB02")
+	if len(s.CurrentPath) < 2 || s.CurrentPath[len(s.CurrentPath)-1] != target || len(q.Events) != 1 {
+		panic("lost route")
+	}
+	if _, ok := (<-q.Events).(*GameEventMoveUnit); !ok {
+		panic("no movement queued")
+	}
+	p.SetSelectedStack(nil)
+	p.SetSelectedStack(s)
+	if p.SelectedStack != s || len(s.CurrentPath) < 2 {
+		panic("reselection lost path")
+	}
+	q.window("QB03")
+	s.CurrentPath = nil
+	spells := q.AllSpells()
+	q.inspect("QB04", 5, func(y coroutine.YieldFunc) {
+		q.selectLocationForSpell(y, spells.FindByName("Earth Lore"), p, LocationTypeAny)
+	})
+	spell := spells.FindByName("Word of Recall")
+	q.inspect("QB05", 5, func(y coroutine.YieldFunc) { q.selectLocationForSpell(y, spell, p, LocationTypeFriendlyUnit) })
+
+	guard := p.GetUnits(c.X, c.Y, c.Plane)
+	for _, other := range guard[1:] {
+		p.UpdateUnitLocation(other, q.Model.CurrentMap().WrapX(c.X+1), c.Y, c.Plane)
+	}
+	u := guard[0]
+	u.SetBusy(units.BusyStatusPatrol)
+	p.AddEnchantment(data.EnchantmentPlanarSeal)
+	p.SelectedStack = p.FindStackByUnit(u)
+	stack := p.SelectedStack
+	moves := u.GetMovesLeft(true)
+	q.doCastSpell(p, spell)
+	if len(q.Events) != 1 {
+		panic("expected a single recall prompt")
+	}
+	event := (<-q.Events).(*GameEventSelectLocationForSpell)
+	ticks := 0
+	event.SelectedFunc(func() error {
+		ticks++
+		if ticks == 10 {
+			q.window("QB06")
+		}
+		if ticks > 400 {
+			panic("failed cast")
+		}
+		return nil
+	}, c.X, c.Y)
+	if ticks < 10 || u.GetBusy() != units.BusyStatusPatrol || p.SelectedStack != stack || p.FindStackByUnit(u) != stack || u.GetMovesLeft(true) != moves {
+		panic("lost guard")
+	}
+	for len(q.Events) > 0 {
+		e := <-q.Events
+		switch e.(type) {
+		case *GameEventNotice, *GameEventSelectLocationForSpell:
+			panic("re-prompted")
+		}
+	}
+	fmt.Println("RECALL", c.Name, c.Plane, u.GetName(), ticks)
+}
+
+func (q *audit) tribute() {
+	defer panelSession()()
+	w := setup.MakeNewWizardScreen(q.Cache)
+	w.SelectWizard(data.DifficultyIntro)
+	panelPoint(203, 184, "")
+	w.UI.StandardUpdate()
+	if w.CurrentWizard < 0 {
+		panic("custom wizard on Intro")
+	}
+	q.centered("QC01", w.Draw)
+	panelPoint(-1, -1, "")
+	recruit := hero.MakeHeroSimple(hero.HeroBrax)
+	g := makeHeroOfferUI(q.Cache, q.HudUI, recruit, 0, rescueOffer, func(bool) {}, func() {})
+	g.Counter = 22
+	q.HudUI.Counter += 22
+	q.modal("QC02", g)
+	p := q.Model.GetHumanPlayer()
+	var r *player.Player
+	for _, other := range q.Model.GetEnemies(p) {
+		if !other.IsNeutral() {
+			r = other
+			break
+		}
+	}
+	if r == nil {
+		panic("missing rival")
+	}
+	p.AwarePlayer(r)
+	r.AwarePlayer(p)
+	r.Personality, r.Objective = player.Ruthless, player.Militarist
+	p.Gold, r.Gold = 1250, 1000
+	advance(func(y coroutine.YieldFunc) { q.doDiplomacy(y, p, r) }, func(t int) bool {
+		switch t {
+		case 24:
+			q.window("QC03")
+		case 25:
+			panelPoint(82, 177, "left")
+		case 26:
+			panelPoint(82, 177, "up")
+		case 39:
+			panelPoint(75, 162, "left")
+		case 40:
+			panelPoint(75, 162, "up")
+		case 53:
+			q.window("QC04")
+		case 54:
+			panelPoint(75, 143, "left")
+		case 55:
+			panelPoint(75, 143, "up")
+		case 68:
+			q.window("QC05")
+			return true
+		default:
+			panelPoint(-1, -1, "")
+		}
+		return false
+	})
+	fmt.Println("TRIBUTE", p.Gold, r.Gold)
+	if p.Gold != 1000 || r.Gold != 1250 {
+		panic("wrong payment")
+	}
+}
+
+func (q *audit) holdout() {
+	defer panelSession()()
+	for trial := 0; trial < 3; trial++ {
+		start := q.army(true, units.Catapult, units.OrcMagicians)
+		enemy := q.army(false, units.HighMenSpearmen, units.HighMenSwordsmen)
+		p := start.Player.(*player.Player)
+		p.Mana = 30
+		spells := q.AllSpells()
+		p.KnownSpells.AddSpell(spells.FindByName("Fire Bolt"))
+		p.Banished = trial == 2
+		town := testTown(q.Model.Players[1].FindFortressCity(), false)
+		town.Buildings.Insert(building.BuildingCityWalls)
+		cfg := combat.ZoneType{City: town, Site: &combat.BattleSite{Location: "Arcanus (23, 18)"}}
+		m := combat.MakeCombatModel(spells, enemy, start, combat.CombatLandscapeGrass, data.PlaneArcanus, cfg, data.MagicNone, 23, 18, make(chan combat.CombatEvent, 1000), nil)
+		c := combat.MakeCombatScreen(q.Cache, enemy, start, optional.Of[combat.ArmyPlayer](p), combat.CombatLandscapeGrass, data.PlaneArcanus, cfg, m)
+		c.Counter = 48
+		start.ManaPool = 25
+		if p.Banished {
+			start.ManaPool = 0
+		}
+		budget := start.ManaPool
+		start.UpkeepReserve = 20
+		start.Range = fraction.Make(3, 2)
+		m.SelectedUnit = start.GetUnits()[0]
+		click := func(x, y int) {
+			for _, button := range []string{"left", "up"} {
+				panelPoint(x, y, button)
+				c.UI.StandardUpdate()
+			}
+			panelPoint(-1, -1, "")
+			for range 25 {
+				c.UI.StandardUpdate()
+			}
+		}
+		switch trial {
+		case 0:
+			// Pick an empty segment of city wall, visible to the attacking side.
+			wall := image.Pt(-1, -1)
+			for y, row := range m.Tiles {
+				for x := range row {
+					if m.ContainsWall(x, y) && m.GetUnit(x, y) == nil && y > wall.Y {
+						wall = image.Pt(x, y)
+					}
+				}
+			}
+			if wall.X < 0 || !m.SelectedUnit.HasAbility(data.AbilityWallCrusher) {
+				panic("no wall shot")
+			}
+			c.MouseTileX, c.MouseTileY, c.MouseState = wall.X, wall.Y, combat.CombatRangeAttackOk
+			q.centered("QD01", c.Draw)
+			c.MouseState = combat.CombatNotOk
+			start.Auto = true
+			q.centered("QD02", c.Draw)
+			start.Auto = false
+			// Resolve the last turn with both sides alive.
+			m.CurrentTurn = combat.MAX_TURNS
+			m.NextTurn()
+			result := m.FinalState()
+			if len(enemy.GetUnits()) != 2 || len(start.GetUnits()) != 2 || result != m.FinishState || result != combat.CombatStateStalemate || result.IsWinner(combat.TeamDefender) || result.IsWinner(combat.TeamAttacker) {
+				panic("expected stalemate")
+			}
+			q.centered("QD03", c.Draw)
+			end := combat.MakeCombatEndScreen(q.Cache, result.ResultFor(combat.TeamAttacker), 0, 0, 0, 0)
+			end.UI.Counter += 18
+			q.centered("QD04", func(dst *ebiten.Image) { c.Draw(dst); end.Draw(dst) })
+			end.Location = "Arcanus (23, 18)"
+			end.ReportCompany(nil, 0, nil)
+			q.centered("QD10", func(dst *ebiten.Image) { c.Draw(dst); end.Draw(dst) })
+			fmt.Println("STALEMATE", combat.MAX_TURNS, len(enemy.GetUnits()), len(start.GetUnits()))
+		case 1:
+			m.SelectedUnit = start.GetUnits()[1]
+			if !m.SelectedUnit.CanCast() {
+				panic("missing caster")
+			}
+			click(151, 172)
+			q.centered("QD05", c.Draw)
+			click(140, 79)
+			q.centered("QD06", c.Draw)
+			click(48, 38)
+			q.centered("QD07", c.Draw)
+			for range 3 {
+				click(231, 101)
+			}
+			q.centered("QD08", c.Draw)
+		case 2:
+			click(151, 172)
+			q.centered("QD09", c.Draw)
+		}
+		if p.Mana != 30 || start.ManaPool != budget {
+			panic("spell preview debited wizard")
+		}
+		c.Cancel()
+		start.Cleanup()
+		enemy.Cleanup()
+	}
+}
