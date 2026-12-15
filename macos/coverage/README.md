@@ -106,21 +106,19 @@ Run from the project root on a Mac with a graphical session. The tested setup us
 
 ### Keeping the Go build cache small
 
-For an extended audit, use one disposable cache for the whole session. The subshell below isolates Go and any subprocesses run by the Python tools. Add further builds inside the parentheses to reuse the compiler output. The first build in a new cache takes longer. The exit handler clears only this session’s build cache. Module downloads and the normal Go cache stay in place.
+Use [with_go_cache.py](../with_go_cache.py) from the repository root. It creates a fresh directory under the system temporary directory, sets `GOCACHE` for the command and its children, and removes the directory when the command exits. Run the outermost command through the wrapper. For example, `register.py` invokes both `go list` and `go run`. The wrapper leaves existing caches and Go settings alone.
 
 ```sh
-(
-  set -eu
-  mkdir -p .build
-  session_cache=$(mktemp -d "$PWD/.build/go-cache.XXXXXXXX")
-  export GOCACHE="$session_cache"
-  test "$(go env GOCACHE)" = "$session_cache"
-  trap 'GOCACHE="${session_cache:?}" go clean -cache' EXIT
+python3 macos/with_go_cache.py python3 macos/coverage/register.py
+python3 macos/with_go_cache.py sh -ec '
+  test "$(go env GOCACHE)" = "$GOCACHE"
   go test -mod=readonly -count=1 ./...
   go vet -mod=readonly ./game/magic/... ./lib/... ./macos/...
-  du -sh "$session_cache"
-)
+  du -sh "$GOCACHE"
+'
 ```
+
+The first compile in each batch takes longer. Group related checks to reuse the same cache and end each batch before starting the next large audit. Wait for child jobs to finish. The wrapper prints its path to standard error. A force kill or power loss can prevent cleanup. In that case, verify that the processes have stopped before removing that exact directory.
 
 The [tactical art package](../../game/magic/combat/hdart/sheets.go) embeds the formation and battlefield images separately from combat logic. On Go 1.27.5 for darwin/arm64, the same test-only edit in `strategic.go` previously created a 767,375,198-byte combat archive. With the images separated it created a 12,730,236-byte archive and reused the image package. This is a 98.3% reduction for that incremental compile. The measurement compares the changed `Export` entries from `go list -export -deps` for `./game/magic/combat`. All 2,505 embedded input paths in that dependency tree matched. Changing the art, compiler or build flags can still produce a new large archive.
 

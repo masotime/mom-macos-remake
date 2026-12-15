@@ -2,6 +2,21 @@
 
 These instructions apply to the entire repository.
 
+## Use a temporary Go build cache
+
+- Run every Go command through `python3 macos/with_go_cache.py` from the repository root. Wrap the outer command when Python, Make or another tool launches Go. This includes tests, vet, builds, packaging, playtesting and graphics checks.
+- The [wrapper](macos/with_go_cache.py) sets a fresh `GOCACHE` for the command and its children and removes that directory on exit, including failed runs. To reuse the cache for related commands, run one bounded batch inside the wrapper. Wait for all child jobs before exiting. Split long audits into batches so old builds are released along the way.
+- After an interruption or cleanup error, check the exact temporary path printed by the wrapper. Once its processes have stopped, remove only that invocation’s leftover cache. Before finishing, verify that your caches are gone. Never change global Go settings, clear the shared build or module cache, or delete `.build/` wholesale to do this.
+
+```sh
+python3 macos/with_go_cache.py go test -mod=readonly ./game/magic/city
+python3 macos/with_go_cache.py python3 macos/build.py --hd
+python3 macos/with_go_cache.py sh -ec '
+  go test -mod=readonly ./...
+  go vet -mod=readonly ./game/magic/... ./lib/... ./macos/...
+'
+```
+
 ## Commit and push as you go
 
 - At the start of a task, check `git status -sb` and `git remote get-url --push origin`. The destination is `masotime/mom-macos-remake` on GitHub. The default branch is `main`.
