@@ -148,3 +148,54 @@ func TestComputerTimeStop(t *testing.T) {
 		t.Fatal("wrong recovery", m.TurnNumber, p.Gold)
 	}
 }
+
+func TestStudyCompletionRoute(t *testing.T) {
+	study := spellbook.Spell{Name: "Light", Magic: data.LifeMagic, ResearchCost: 40}
+	next := spellbook.Spell{Name: "Dark", Magic: data.DeathMagic, ResearchCost: 80}
+	for _, tc := range []struct{ first, last, ai bool }{
+		{first: true}, {}, {last: true}, {ai: true},
+	} {
+		g, p, rival, _ := turnWorld()
+		if tc.ai {
+			p = rival
+		}
+		if !tc.first {
+			p.ResearchingSpell, p.ResearchProgress = study, study.ResearchCost
+			p.ResearchPoolSpells.AddSpell(study)
+			p.ResearchCandidateSpells.AddSpell(study)
+		}
+		if !tc.last {
+			p.ResearchPoolSpells.AddSpell(next)
+			p.ResearchCandidateSpells.AddSpell(next)
+		}
+		g.fundMagic(p)
+		if !tc.first && (!p.KnownSpells.Contains(study) || p.ResearchingSpell.Valid() || p.ResearchProgress != 0) {
+			t.Fatalf("study was not granted and cleared for %+v", tc)
+		}
+		if tc.ai {
+			if len(g.Events) != 0 {
+				t.Fatal("AI study presented to human")
+			}
+			continue
+		}
+		if len(g.Events) != 1 {
+			t.Fatalf("%+v queued %d events", tc, len(g.Events))
+		}
+		event := <-g.Events
+		if tc.last {
+			e, ok := event.(*GameEventLearnedSpell)
+			if !ok || e.Spell != study || e.Player != p {
+				t.Fatalf("last study offered another choice: %T", event)
+			}
+		} else {
+			e, ok := event.(*GameEventResearchSpell)
+			want := study
+			if tc.first {
+				want = spellbook.Spell{}
+			}
+			if !ok || e.Learned != want || e.Player != p {
+				t.Fatalf("bad study event for %+v: %T", tc, event)
+			}
+		}
+	}
+}

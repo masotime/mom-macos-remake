@@ -16,6 +16,8 @@ import (
 )
 
 func (game *Game) wizlabAnimation(yield coroutine.YieldFunc, wizard setup.WizardCustom, learned spellbook.Spell){
+    mouse.Mouse.Disable()
+    defer mouse.Mouse.Enable()
     game.Music.PushSong(music.SongLearnSpell)
     defer game.Music.PopSong()
 
@@ -46,8 +48,7 @@ func (game *Game) wizlabAnimation(yield coroutine.YieldFunc, wizard setup.Wizard
 
     animalIndex := 14
 
-    // FIXME: base animal index on magic books?
-    switch wizard.MostBooks() {
+    switch wizard.FamiliarRealm() {
         case data.NatureMagic: animalIndex = 14
         case data.SorceryMagic: animalIndex = 15
         case data.ChaosMagic: animalIndex = 16
@@ -116,9 +117,6 @@ func (game *Game) wizlabAnimation(yield coroutine.YieldFunc, wizard setup.Wizard
 }
 
 func (game *Game) doLearnSpell(yield coroutine.YieldFunc, player *playerlib.Player, learnedSpell spellbook.Spell){
-    mouse.Mouse.Disable()
-    defer mouse.Mouse.Enable()
-
     game.wizlabAnimation(yield, player.Wizard, learnedSpell)
 
     newDrawer := func (screen *ebiten.Image){

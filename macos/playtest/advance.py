@@ -70,6 +70,10 @@ def review(g,r,study_others=False,reserve=False):
         if not r["action"]["Shot"]:
             g.do(ticks=24, shot=snap("notice" if phase=="game.showScroll" else "rank"))
         return g.do(1252,622,"left",62)
+    # HD discovery and inscription advance themselves. Never click during
+    # this transition as the next update may already be the live picker.
+    if phase in ("game.discovery", "spellbook.showInscription"):
+        return g.do(ticks=76,shot=snap("lab" if phase=="game.discovery" else "learned"))
     if phase=="game.wizlabAnimation":
         g.do(ticks=16,shot=snap("lab"))
         r=g.do(1315,545,"left",35,snap("learned"))

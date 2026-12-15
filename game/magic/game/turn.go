@@ -32,13 +32,17 @@ func (g *Game) fundMagic(p *player.Player) {
 		if p.ResearchProgress < spell.ResearchCost {
 			return
 		}
-		if p.IsHuman() {
-			g.Events <- &GameEventLearnedSpell{Player: p, Spell: spell}
-		}
 		p.LearnSpell(spell)
 	}
-	if p.IsHuman() && !(g.Sample && g.Model.TurnNumber == 0) && len(p.ResearchCandidateSpells.Spells) > 0 {
-		g.Events <- &GameEventResearchSpell{Player: p}
+	if !p.IsHuman() {
+		return
+	}
+	// A completed study and the next choice are a single book session.
+	// Handle the final discovery even when no research remains.
+	if !(g.Sample && g.Model.TurnNumber == 0) && len(p.ResearchCandidateSpells.Spells) > 0 {
+		g.Events <- &GameEventResearchSpell{Player: p, Learned: spell}
+	} else if spell.Valid() {
+		g.Events <- &GameEventLearnedSpell{Player: p, Spell: spell}
 	}
 }
 

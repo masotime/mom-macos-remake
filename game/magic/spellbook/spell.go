@@ -451,6 +451,12 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
         return knownSpells.Contains(spell)
     }
 
+    reveal := scale.HD && learnedSpell.Valid()
+    if reveal {
+        // A found spell can be outside the wizard's normal research pool.
+        allSpells = allSpells.Copy()
+        allSpells.AddSpell(learnedSpell)
+    }
     slices.SortFunc(allSpells.Spells, func(a, b Spell) int {
         if a.Magic != b.Magic {
             return cmp.Compare(magicToOrder(a.Magic), magicToOrder(b.Magic))
@@ -463,7 +469,7 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
 
     // compute half pages
     var halfPages []Page
-    if !pickResearchSpell {
+    if !pickResearchSpell || reveal {
         halfPages = computeHalfPages(allSpells, 4)
     }
 
@@ -495,6 +501,16 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
     }
 
     halfPages = append(halfPages, researchPage1, researchPage2)
+
+    if reveal {
+        // No live click targets while the ink or paper is moving.
+        if !showInscription(yield, drawFunc, halfPages, knownSpells, learnedSpell, pickResearchSpell, actualResearch, castingSkill, spellDescriptions, caster) {
+            return
+        }
+        learnedSpell = Spell{}
+        halfPages = halfPages[len(halfPages)-2:]
+        getAlpha = func() float32 { return 1 }
+    }
 
     // for debugging
     /*

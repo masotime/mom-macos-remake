@@ -294,7 +294,7 @@ func drawStudy(dst *ebiten.Image, pages []Page, left, right int, known Spells, r
 			}
 		}
 	}
-	if !picking && len(pages) > 2 {
+	if !picking && !learned.Valid() && len(pages) > 2 {
 		skin.Center(dst, fmt.Sprintf("%d / %d", left/2+1, (len(pages)+1)/2), image.Rect(26, 174, 96, 188), 7, secondaryInk, a)
 		skin.Center(dst, "Right-click for help", image.Rect(224, 174, 292, 188), 6.8, secondaryInk, a)
 	}

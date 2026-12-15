@@ -76,3 +76,20 @@ func TestClassicStartingOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestFamiliarRealm(t *testing.T) {
+	var w WizardCustom
+	if w.FamiliarRealm() != data.NatureMagic {
+		t.Fatal("wrong default familiar")
+	}
+	for _, m := range []data.MagicType{data.DeathMagic, data.LifeMagic, data.ChaosMagic, data.SorceryMagic, data.NatureMagic} {
+		w.SetMagicLevel(m, 2)
+		if w.FamiliarRealm() != m {
+			t.Fatalf("wrong tie order for %v", m)
+		}
+	}
+	w.SetMagicLevel(data.SorceryMagic, 3)
+	if w.FamiliarRealm() != data.SorceryMagic {
+		t.Fatal("did not use dominant school")
+	}
+}

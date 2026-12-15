@@ -251,6 +251,18 @@ type WizardCustom struct {
     Banner data.BannerType
 }
 
+// FamiliarRealm follows the original realm order on tied shelves,
+// independent of the order in which the player placed the books.
+func (wizard *WizardCustom) FamiliarRealm() data.MagicType {
+    best := data.NatureMagic
+    for _, realm := range []data.MagicType{data.SorceryMagic, data.ChaosMagic, data.LifeMagic, data.DeathMagic} {
+        if wizard.MagicLevel(realm) > wizard.MagicLevel(best) {
+            best = realm
+        }
+    }
+    return best
+}
+
 func (wizard *WizardCustom) MostBooks() data.MagicType {
     max := 0
     kind := data.LifeMagic

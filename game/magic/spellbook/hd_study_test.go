@@ -2,6 +2,7 @@ package spellbook
 
 import (
 	"image"
+	"math"
 	"slices"
 	"testing"
 
@@ -119,6 +120,43 @@ func TestReferencePrice(t *testing.T) {
 	} {
 		if price, detail := referencePrice(c.s, referenceCaster{}, c.skill); price != c.price || detail != c.detail {
 			t.Fatalf("%+v gave %q, %q", c, price, detail)
+		}
+	}
+}
+
+func TestInscribedRow(t *testing.T) {
+	sp := Spell{Name: "Found spell"}
+	pages := []Page{{IsResearch: true, Spells: Spells{Spells: []Spell{sp}}}, {}, {}, {}}
+	if left, _ := inscribedRow(pages, sp); left != -1 {
+		t.Fatal("revealed a candidate before its section entry")
+	}
+	for i := range 8 {
+		side, row := 2+i/4, i%4
+		pages[side].Spells.Spells = make([]Spell, row+1)
+		pages[side].Spells.Spells[row] = sp
+		left, box := inscribedRow(pages, sp)
+		if left != 2 || box != studyBox(i/4, row) {
+			t.Fatalf("index %d in %v on %d", i, box, left)
+		}
+		pages[side].Spells.Spells = nil
+	}
+}
+
+func TestLeafProfile(t *testing.T) {
+	for frame := 0; frame <= leafTicks; frame++ {
+		edges := leafProfile(float64(frame) / leafTicks)
+		if edges[0] != (leafEdge{x: 160}) {
+			t.Fatal("detached leaf")
+		}
+		for i := range leafStrips {
+			a, b := edges[i], edges[i+1]
+			if b.lift < -1e-6 || math.Abs(math.Hypot(b.x-a.x, b.lift-a.lift)*leafStrips-152) > 1e-6 {
+				t.Fatalf("stretched paper at frame %d", frame)
+			}
+		}
+		tip := edges[leafStrips]
+		if frame == 0 && math.Abs(tip.x-312) > 1e-6 || frame == leafTicks && math.Abs(tip.x-8) > 1e-6 || frame == leafTicks/2 && tip.lift < 140 {
+			t.Fatalf("incomplete turn, frame %d tip %+v", frame, tip)
 		}
 	}
 }

@@ -19,13 +19,7 @@ func (game *Game) discovery(yield coroutine.YieldFunc, wizard setup.WizardCustom
 	tick := 0
 	a := float32(0)
 	game.PushDrawer(func(dst *ebiten.Image) {
-		skin.Image(dst, skin.Laboratory(), image.Rect(0, 0, 320, 200), a)
-		skin.Motes(dst, image.Pt(scale.Scale(160), scale.Scale(112)), scale.Scale(100), scale.Scale(53), float64(tick), color.NRGBA{91, 199, 255, 255}, a)
-		uilib.DrawHDPanel(dst, image.Rect(69, 151, 251, 196), a)
-		skin.Icon(dst, skin.Wizard(int(wizard.Base)), 75, 156, 35, a)
-		skin.Outline(dst, image.Rect(75, 156, 110, 191), skin.Gold, a)
-		skin.Center(dst, wizard.Name+" learned", image.Rect(113, 155, 244, 169), 8.8, skin.Cream, a)
-		skin.Center(dst, sp.DisplayName(), image.Rect(114, 168, 244, 188), 13, skin.Gold, a)
+		drawLaboratory(dst, wizard, sp, tick, a)
 	})
 	defer game.PopDrawer()
 	for ; tick < 240; tick++ {

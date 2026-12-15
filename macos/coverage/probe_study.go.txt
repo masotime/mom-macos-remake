@@ -44,10 +44,44 @@ func (q *audit) study() {
 		}
 		panelPoint(195, 86, "")
 		var draw func(*ebiten.Image)
+		options := research
+		if i == 1 && afterAudit() {
+			// A reward inscribes its row and returns without requiring input.
+			elapsed := 0
+			advance(func(y coroutine.YieldFunc) {
+				spellbook.ShowSpellBook(y, q.Cache, known, known, research, learning, 71, 19.5, 34, learned, false, nil, &caster, &draw)
+			}, func(t int) bool {
+				elapsed = t
+				if t == 42 {
+					q.centered("MS02", draw)
+				}
+				if t > 120 {
+					panic("reward waited for a click")
+				}
+				return false
+			})
+			if elapsed != 120 {
+				panic("reward ended early")
+			}
+			// Reopen the reference book on its first spread to test manual paging.
+			learned, options = spellbook.Spell{}, spellbook.Spells{}
+		}
+		if i == 2 && afterAudit() {
+			learned = spells.FindByName("Fire Bolt")
+		}
 		advance(func(y coroutine.YieldFunc) {
-			spellbook.ShowSpellBook(y, q.Cache, known, known, research, learning, 71, 19.5, 34, learned, i == 2, &chosen, &caster, &draw)
+			spellbook.ShowSpellBook(y, q.Cache, known, known, options, learning, 71, 19.5, 34, learned, i == 2, &chosen, &caster, &draw)
 		}, func(t int) bool {
-			if t == 15 {
+			if i == 2 && afterAudit() {
+				if t <= 154 {
+					if chosen.Valid() {
+						panic("selected before the page settled")
+					}
+					return false
+				}
+				t -= 154
+			}
+			if t == 15 && (i != 1 || !afterAudit()) {
 				q.centered(fmt.Sprintf("MS%02d", i+1), draw)
 			}
 			if i == 1 {

@@ -397,7 +397,7 @@ func (game *Game) hdFizzle(reason FizzleReason, caster *player.Player, spell spe
 			a := fade()
 			ui.DrawHDPanel(dst, image.Rect(22, 51, 298, 149), a)
 			skin.Orb(dst, skin.Vision(reason.Enchantment), image.Pt(67, 98), 31, group.Counter, a)
-			skin.Icon(dst, skin.Familiar(reason.Owner.Wizard.MostBooks()), 78, 103, 33, a)
+			skin.Icon(dst, skin.Familiar(reason.Owner.Wizard.FamiliarRealm()), 78, 103, 33, a)
 			skin.Text(dst, cause, image.Rect(117, 62, 238, 83), 12, skin.Gold, a)
 			skin.Line(dst, 117, 85, 138, a)
 			skin.Text(dst, interrupted, image.Rect(117, 89, 285, 106), 9, skin.Cream, a)

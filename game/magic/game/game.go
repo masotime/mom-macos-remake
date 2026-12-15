@@ -213,6 +213,7 @@ type GameEventLearnedSpell struct {
 
 type GameEventResearchSpell struct {
     Player *playerlib.Player
+    Learned spellbook.Spell // empty for the first choice
 }
 
 type GameEventCastGlobalEnchantment struct {
@@ -2593,7 +2594,7 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         game.doLearnSpell(yield, learnedSpell.Player, learnedSpell.Spell)
                     case *GameEventResearchSpell:
                         researchSpell := event.(*GameEventResearchSpell)
-                        game.ResearchNewSpell(yield, researchSpell.Player)
+                        game.ResearchNewSpell(yield, researchSpell.Player, researchSpell.Learned)
                     case *GameEventInvokeRoutine:
                         invokeRoutine := event.(*GameEventInvokeRoutine)
                         invokeRoutine.Routine(yield)
@@ -4512,12 +4513,10 @@ func (game *Game) ApplyTreasure(yield coroutine.YieldFunc, player *playerlib.Pla
                 }
                 game.Model.ArtifactPool.Award(prize.Artifact)
             case *TreasureSpell:
+                player.LearnSpell(prize.Spell)
                 if player.IsHuman() {
-                    // Include a spell outside our original research pool on its reveal page.
-                    player.ResearchPoolSpells.AddSpell(prize.Spell)
                     game.doLearnSpell(yield, player, prize.Spell)
                 }
-                player.LearnSpell(prize.Spell)
             case *TreasureSpellbook:
                 book := prize
                 for range book.Count {
@@ -4848,7 +4847,7 @@ func (game *Game) GetWizardAnimal(wizard setup.WizardCustom) *ebiten.Image {
     // snake: 54
     // beetle: 55
     animalIndex := 51
-    switch wizard.MostBooks() {
+    switch wizard.FamiliarRealm() {
         case data.NatureMagic: animalIndex = 54
         case data.SorceryMagic: animalIndex = 55
         case data.ChaosMagic: animalIndex = 51
@@ -5051,7 +5050,15 @@ func (game *Game) ShowApprenticeUI(yield coroutine.YieldFunc, player *playerlib.
     spellbook.ShowSpellBook(yield, game.Cache, player.ResearchPoolSpells, player.KnownSpells, player.ResearchCandidateSpells, player.ResearchingSpell, player.ResearchProgress, player.SpellResearchPerTurn(power), player.ComputeOverworldCastingSkill(), spellbook.Spell{}, false, nil, player, &newDrawer)
 }
 
-func (game *Game) ResearchNewSpell(yield coroutine.YieldFunc, player *playerlib.Player){
+func (game *Game) ResearchNewSpell(yield coroutine.YieldFunc, player *playerlib.Player, learned spellbook.Spell){
+    if learned.Valid() {
+        if !scale.HD || len(player.ResearchCandidateSpells.Spells) == 0 {
+            game.doLearnSpell(yield, player, learned)
+            learned = spellbook.Spell{}
+        } else {
+            game.wizlabAnimation(yield, player.Wizard, learned)
+        }
+    }
     newDrawer := func (screen *ebiten.Image){
     }
 
@@ -5062,7 +5069,7 @@ func (game *Game) ResearchNewSpell(yield coroutine.YieldFunc, player *playerlib.
 
     if len(player.ResearchCandidateSpells.Spells) > 0 {
         power := game.Model.ComputePower(player)
-        spellbook.ShowSpellBook(yield, game.Cache, player.ResearchPoolSpells, player.KnownSpells, player.ResearchCandidateSpells, spellbook.Spell{}, 0, player.SpellResearchPerTurn(power), player.ComputeOverworldCastingSkill(), spellbook.Spell{}, true, &player.ResearchingSpell, player, &newDrawer)
+        spellbook.ShowSpellBook(yield, game.Cache, player.ResearchPoolSpells, player.KnownSpells, player.ResearchCandidateSpells, spellbook.Spell{}, 0, player.SpellResearchPerTurn(power), player.ComputeOverworldCastingSkill(), learned, true, &player.ResearchingSpell, player, &newDrawer)
     }
 }
 
