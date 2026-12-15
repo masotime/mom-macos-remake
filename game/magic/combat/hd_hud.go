@@ -128,7 +128,7 @@ func (combat *CombatScreen) drawHDArmy(dst *ebiten.Image, player ArmyPlayer, arm
 			pigment = hudGold
 		}
 		if inset > 0 {
-			pigment = clothColors[wizard.Banner]
+			pigment = unitview.BannerCloth(wizard.Banner)
 		}
 		var path vector.Path
 		path.MoveTo(float32(crest-64+inset), 1160)
@@ -190,7 +190,7 @@ func (combat *CombatScreen) drawHDSelected(dst *ebiten.Image, u *ArmyUnit) {
 		hudFill(dst, image.Rect(box.Min.X, box.Max.Y-41, box.Max.X, box.Max.Y), hudDark)
 		hudLabel(dst, badge, box.Min.X+box.Dx()/2, box.Max.Y-23, 27, box.Dx()-13, hudGold)
 	}
-	hudBorder(dst, box, clothColors[u.Unit.GetBanner()], 5)
+	hudBorder(dst, box, unitview.BannerCloth(u.Unit.GetBanner()), 5)
 	hudBorder(dst, box.Inset(-2), hudBrass, 2)
 	hudLabel(dst, u.Unit.GetName(), 865, 1198, 41, 235, hudGold)
 	ranged, supply := hudRanged(u)
@@ -274,16 +274,10 @@ func hudHealth(dst *ebiten.Image, u *ArmyUnit, bar image.Rectangle) {
 	right := bar.Max.X
 	maximum := max(1, u.GetMaxHealth())
 	life := min(maximum, max(0, u.GetHealth()))
-	health := color.RGBA{96, 193, 133, 255}
-	if life*3 < maximum*2 {
-		health = hudGold
-	}
-	if life*3 < maximum {
-		health = color.RGBA{226, 85, 58, 255}
-	}
+	health := skin.HealthColor(life, maximum)
 	hudFill(dst, bar, hudDark)
 	hudBorder(dst, bar.Inset(-2), hudBrass, 2)
-	bar.Max.X = bar.Min.X + bar.Dx()*life/maximum
+	bar.Max.X = bar.Min.X + skin.HealthWidth(bar.Dx(), life, maximum)
 	hudFill(dst, bar, health)
 	hudLabel(dst, fmt.Sprintf("%d/%d", life, maximum), right+54, bar.Min.Y+3, 29, 86, hudIvory)
 }
@@ -377,7 +371,7 @@ func drawHDUnitInfo(dst *ebiten.Image, u *ArmyUnit) {
 	box := image.Rect(1755, 20, 2220, 329+extra)
 	hudFill(dst, box, color.RGBA{4, 18, 22, 227})
 	hudBorder(dst, box, hudBrass, 3)
-	hudFill(dst, image.Rect(1761, 26, 1770, 323+extra), clothColors[u.Unit.GetBanner()])
+	hudFill(dst, image.Rect(1761, 26, 1770, 323+extra), unitview.BannerCloth(u.Unit.GetBanner()))
 	hudLabel(dst, u.Unit.GetName(), 1990, 56, 42, 405, hudGold)
 	if status := statusLine(u, 1); status != "" {
 		hudLabel(dst, status, 1990, 99, 32, 396, hudGold)
@@ -589,14 +583,9 @@ func (combat *CombatScreen) drawHDOverview(dst *ebiten.Image) {
 			size := min(7., float64(step)*.62)
 			skin.Text(dst, u.Unit.GetName(), image.Rect(left, y, x1-w-3, y+step-3), size, skin.Cream, alpha)
 			skin.Center(dst, fmt.Sprintf("%d / %d", hp, maximum), image.Rect(x1-w-2, y, x1-2, y+step-3), size*.93, skin.Quiet, alpha)
-			c := skin.Positive
-			if hp*3 <= maximum {
-				c = skin.Negative
-			} else if hp*3 <= maximum*2 {
-				c = skin.Gold
-			}
+			c := skin.HealthColor(hp, maximum)
 			skin.Fill(dst, image.Rect(left, y+step-3, x1-2, y+step-2), skin.Ink, alpha)
-			skin.Fill(dst, image.Rect(left, y+step-3, left+(x1-left-2)*max(0, min(hp, maximum))/maximum, y+step-2), c, alpha)
+			skin.Fill(dst, image.Rect(left, y+step-3, left+skin.HealthWidth(x1-left-2, hp, maximum), y+step-2), c, alpha)
 		}
 	}
 }

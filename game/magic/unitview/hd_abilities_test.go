@@ -131,10 +131,45 @@ func TestCardPager(t *testing.T) {
 		button.LeftClick(button)
 		button.LeftClickRelease(button)
 		row := elements[0]
-		row.RightClick(row)
+		if i%2 == 0 {
+			row.Inside(row, 2, 5)
+			row.LeftClick(row)
+		} else {
+			row.RightClick(row)
+		}
 		if len(group.Elements[2]) != 1 {
 			t.Fatalf("help missing on pass %d", i)
 		}
 		group.RemoveElement(group.Elements[2][0])
+	}
+}
+
+func TestEnchantmentHelpAndRemovalAreSeparate(t *testing.T) {
+	path := os.Getenv("MOM_DATA")
+	if path == "" {
+		t.Skip("set MOM_DATA to the game archives")
+	}
+	old := scale.HD
+	scale.HD = true
+	defer func() { scale.HD = old }()
+	cache := lbx.MakeLbxCache(os.DirFS(path))
+	u := units.MakeOverworldUnit(units.Longbowmen, 0, 0, data.PlaneArcanus)
+	u.AddEnchantment(data.UnitEnchantmentGuardianWind)
+	group := ui.MakeGroup()
+	images := util.MakeImageCache(cache)
+	fade := group.MakeFadeIn(7)
+	rows := hdAbilities(group, cache, &images, u, 40, 114, 1, &fade, true, 0, true)
+	group.AddElements(rows)
+	e := rows[len(u.GetAbilities())]
+	e.Inside(e, 5, 5)
+	e.LeftClick(e)
+	if len(group.Elements[2]) != 1 || len(u.GetEnchantments()) != 1 {
+		t.Fatal("left-click must show help without removing the spell")
+	}
+	group.RemoveElement(group.Elements[2][0])
+	e.Inside(e, e.Rect.Dx()-5, 5)
+	e.LeftClick(e)
+	if len(group.Elements[2]) < 2 || len(u.GetEnchantments()) != 1 {
+		t.Fatal("Remove must ask for confirmation")
 	}
 }

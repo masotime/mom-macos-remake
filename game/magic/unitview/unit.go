@@ -106,7 +106,7 @@ func RenderUnitInfoNormal(screen *ebiten.Image, imageCache *util.ImageCache, uni
     }
 
     if scale.HD {
-        DrawHDHeader(screen, int(x), int(y), name, extraTitle, unit.GetMovementSpeed(true).ToFloat(), unit.IsFlying(), unit.IsSailing(), unit.IsSwimmer(), unit.GetDamage(), unit.GetMaxHealth(), unitUpkeep(unit), defaultOptions.ColorScale.A())
+        DrawHDHeader(screen, int(x), int(y), name, extraTitle, unit.GetMovementSpeed(true).ToFloat(), unit.IsFlying(), unit.IsSailing(), unit.IsSwimmer(), unit, unitUpkeep(unit), defaultOptions.ColorScale.A())
         return
     }
     if extraTitle != "" {
@@ -354,7 +354,7 @@ func RenderUnitInfoStats(screen *ebiten.Image, imageCache *util.ImageCache, unit
 */
 
 // the background could just be a rect instead
-func CreateUnitInfoStatsElements(imageCache *util.ImageCache, unit UnitStats, maxIconsPerLine int, descriptionFont *font.Font, smallFont *font.Font, defaultOptions ebiten.DrawImageOptions, getAlpha *util.AlphaFadeFunc, background *ebiten.Image, layer uilib.UILayer) []*uilib.UIElement {
+func CreateUnitInfoStatsElements(group *uilib.UIElementGroup, imageCache *util.ImageCache, unit UnitStats, maxIconsPerLine int, descriptionFont *font.Font, smallFont *font.Font, defaultOptions ebiten.DrawImageOptions, getAlpha *util.AlphaFadeFunc, background *ebiten.Image, layer uilib.UILayer) []*uilib.UIElement {
     type statsRender struct {
         Render func(*ebiten.Image, *util.ImageCache, UnitStats, int, *font.Font, *font.Font, ebiten.DrawImageOptions, float64, float64, float64)
         Value func() int
@@ -376,8 +376,14 @@ func CreateUnitInfoStatsElements(imageCache *util.ImageCache, unit UnitStats, ma
 
     for row, render := range renders {
         elementX, elementY := x, y
+        var explain uilib.UIClickElementFunc
+        if scale.HD {
+            explain = StatHelp(group, imageCache, layer, unit, row)
+        }
         elements = append(elements, &uilib.UIElement{
             Order: 1,
+            LeftClick: explain,
+            RightClick: explain,
             Layer: layer,
             // FIXME: lame to add a constant here, it should be based on where the element is relative to the rectangle of the outer element
             Rect: image.Rect(int(elementX), int(elementY), int(elementX) + background.Bounds().Dx() - 15, int(elementY) + descriptionFont.Height()),

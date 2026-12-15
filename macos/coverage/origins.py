@@ -10,7 +10,7 @@ UPLOADS = {
     "skin/skin.go": [('painting(name)', '"skin/" + name + ".png"')],
     "skin/relics.go": [('atlas', 'fmt.Sprintf("skin/relics%d.png", n+1)')],
     "skin/wonders.go": [('src', '"skin/wonders.png"')],
-    "combat/hd_figure.go": [('sheet', 'fmt.Sprintf("combat/hdart/%s-%02d.png", role, pose)')],
+    "unitview/hd_figure.go": [('sheet', 'fmt.Sprintf("combat/hdart/%s-%02d.png", role, pose)')],
     "combat/hd_meadow.go": [
         ('ground', '"combat/hdart/" + name + ".jpg"'),
         ('props', '"combat/hdart/" + name + "-props.png"'),

@@ -41,14 +41,19 @@ func (c cardAbilities) RemoveEnchantment(e data.UnitEnchantment) {
 	}
 }
 
-func cancelPrompt(u UnitAbilities, e data.UnitEnchantment, name string) string {
+func removable(u UnitAbilities, e data.UnitEnchantment) bool {
 	// Items, permanent mutations and Holy Arms can contribute visible
 	// effects that cannot be cancelled as individual upkeep spells.
 	switch e {
-	case data.UnitEnchantmentChaosChannelsDemonSkin, data.UnitEnchantmentChaosChannelsDemonWings, data.UnitEnchantmentChaosChannelsFireBreath:
-		return ""
+	case data.UnitEnchantmentNone, data.UnitEnchantmentChaosChannelsDemonSkin, data.UnitEnchantmentChaosChannelsDemonWings, data.UnitEnchantmentChaosChannelsFireBreath:
+		return false
 	}
-	if unit, ok := u.(UnitView); ok && !slices.Contains(unit.GetUpkeepEnchantments(), e) {
+	unit, ok := u.(UnitView)
+	return !ok || slices.Contains(unit.GetUpkeepEnchantments(), e)
+}
+
+func cancelPrompt(u UnitAbilities, e data.UnitEnchantment, name string) string {
+	if !removable(u, e) {
 		return ""
 	}
 	text := fmt.Sprintf("Do you wish to turn off the %s spell?", name)

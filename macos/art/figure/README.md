@@ -73,7 +73,7 @@ python3.11 macos/art/figure/wyvern.py --preview
 python3.11 macos/art/figure/meadow.py tundra --preview
 ```
 
-[formationFor](../../../game/magic/combat/hd_figure.go) maps the unit archive and index to a model. Different races can share a unit name. [The atlas test](../../../game/magic/combat/hd_atlas_test.go) checks the facing cells, animation and margins. See B45–B65 and B110–B138 in the [atlas](../../../dist/Playtest/index.html) for in-game comparisons.
+[FormationFor](../../../game/magic/unitview/hd_figure.go) maps the unit archive and index to a model. Different races can share a unit name. [The atlas test](../../../game/magic/unitview/hd_atlas_test.go) checks the facing cells, animation and margins. See B45–B65 and B110–B138 in the [atlas](../../../dist/Playtest/index.html) for in-game comparisons.
 
 ## Edit the original guard
 
@@ -100,7 +100,7 @@ The game remaps it to the six banner colors while preserving light and shade.
 | 8–11 | 07–10 | Melee, with contact on frame 10 |
 | 12 | 11 | Defend |
 
-[guardPose and drawGuardGroup](../../../game/magic/combat/hd_figure.go) select and shade the HD cells. Ground units rest at 00. The 34 airborne and five hovering models cycle 01–06 at five ticks per pose. The three seagoing models use eight ticks. A moving unit uses four ticks. Sleep and webs hold rest. Pose 09 in a melee spans the damage tick. The renderer dims partially visible units, desaturates sleepers, clips rising summons at ground level, retains the surviving figure count and paints enchantments below the figures. The gallery's animation player is a pose viewer. Use the linked battlefield scenes for the actual game projection and banner colors.
+[guardPose](../../../game/magic/combat/hd_figure.go) and [DrawFormation](../../../game/magic/unitview/hd_figure.go) select and shade the HD cells. Ground units rest at 00. The 34 airborne and five hovering models cycle 01–06 at five ticks per pose. The three seagoing models use eight ticks. A moving unit uses four ticks. Sleep and webs hold rest. Pose 09 in a melee spans the damage tick. The renderer dims partially visible units, desaturates sleepers, clips rising summons at ground level, retains the surviving figure count and paints enchantments below the figures. The gallery's animation player is a pose viewer. Use the linked battlefield scenes for the actual game projection and banner colors.
 
 ## Edit the landscape
 

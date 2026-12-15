@@ -57,7 +57,10 @@ func TestRecruitDetailTargets(t *testing.T) {
 					}
 				}
 				targets = append(targets, e.Rect)
-				if e.RightClick != nil {
+				if e.LeftClick == nil || e.RightClick == nil {
+					t.Fatal("missing primary or secondary help click")
+				}
+				if e.Tooltip == nil {
 					abilities++
 				}
 				if e.Tooltip != nil {
@@ -121,7 +124,7 @@ func TestRecruitAbilityHelp(t *testing.T) {
 		if e.RightClick == nil {
 			continue
 		}
-		e.RightClick(e)
+		e.LeftClick(e)
 		modal := build.UI.GetHighestLayer()
 		if len(modal) != 1 || modal[0].Layer != 1 || modal[0].LeftClick == nil {
 			t.Fatal("ability help failed to capture input")
@@ -135,8 +138,8 @@ func TestRecruitAbilityHelp(t *testing.T) {
 			t.Fatal("ability help failed to release input")
 		}
 	}
-	if opened != 2 {
-		t.Fatalf("opened %d of 2 help topics", opened)
+	if opened != 7 {
+		t.Fatalf("opened %d of 5 stats and 2 abilities", opened)
 	}
 }
 

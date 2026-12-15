@@ -15,3 +15,8 @@ var Formations embed.FS
 //
 //go:embed *.jpg *-props.png ramparts.png
 var Fields embed.FS
+
+// Roster assigns each unit a model, recipe and animation cycle.
+//
+//go:embed roster.tsv
+var Roster string

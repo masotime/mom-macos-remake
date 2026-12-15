@@ -30,6 +30,24 @@ var (
 	Negative = color.NRGBA{255, 148, 116, 255}
 )
 
+// HealthColor runs red through amber and yellow to green. The same
+// scale is used at every zoom, with length as a second cue.
+func HealthColor(hp, capacity int) color.NRGBA {
+	capacity = max(1, capacity)
+	hp = max(0, min(capacity, hp))
+	red := 255 - 203*max(0, 2*hp-capacity)/capacity
+	green := 48 + 194*min(capacity, 2*hp)/capacity
+	return color.NRGBA{uint8(red), uint8(green), 42, 255}
+}
+
+// HealthWidth keeps even one hit point visible in a narrow slot.
+func HealthWidth(width, hp, capacity int) int {
+	if hp <= 0 || width <= 0 || capacity <= 0 {
+		return 0
+	}
+	return min(width, max(2, width*min(hp, capacity)/capacity))
+}
+
 func fade(c color.NRGBA, alpha float32) color.NRGBA {
 	c.A = uint8(float32(c.A) * max(0, min(alpha, 1)))
 	return c

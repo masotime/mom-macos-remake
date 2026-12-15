@@ -14,20 +14,13 @@ import (
 // HELP.LBX omits ranks and uses different spelling for some ability names.
 func AbilityHelp(help *helplib.Help, ability data.Ability) []helplib.HelpEntry {
 	name := ability.Name()
+	if rule := abilityRule(ability); rule != "" {
+		return []helplib.HelpEntry{{Headline: name, Text: rule}}
+	}
 	if ability.IsHeroAbility() {
 		name, _, _ = strings.Cut(strings.TrimPrefix(name, "Super "), " +")
 	}
 	switch ability.Ability {
-	// These headings are shared with hero and spell records. Pick the
-	// records for ordinary units instead of the last matching entry.
-	case data.AbilityLucky:
-		return help.GetEntries(411)
-	case data.AbilityInvisibility:
-		return help.GetEntries(401)
-	case data.AbilityMagicImmunity:
-		return help.GetEntries(419)
-	case data.AbilityToHit:
-		name = "+ To Hit"
 	case data.AbilityScouting:
 		name = "Scouting"
 	case data.AbilityFireBreath:
@@ -38,28 +31,10 @@ func AbilityHelp(help *helplib.Help, ability data.Ability) []helplib.HelpEntry {
 		name = "Fire Ball Spell"
 	case data.AbilityDoomBoltSpell:
 		name = "Doombolt Spell"
-	case data.AbilityPoisonTouch:
-		name = "Poison"
-	case data.AbilityMissileImmunity:
-		name = "Missiles Immunity"
-	case data.AbilityCauseFear:
-		name = "Cause Fear Spell"
-	case data.AbilityDeathTouch:
-		name = "Cause Death"
-	case data.AbilityNonCorporeal:
-		name = "Non Corporeal"
 	case data.AbilityCaster:
 		name = "Caster"
-	case data.AbilityLifeSteal:
-		name = "Life Steal"
 	case data.AbilityLightningBreath:
 		name = "Lightning Breath"
-	case data.AbilityStoningTouch:
-		name = "Stoning Touch"
-	case data.AbilityStoningGaze:
-		name = "Stoning Gaze"
-	case data.AbilityDeathGaze:
-		name = "Death Gaze"
 	case data.AbilityAgility, data.AbilitySuperAgility:
 		return []helplib.HelpEntry{{Headline: ability.Name(), Text: "This hero gains a defense bonus that increases with experience. Super Agility increases the bonus by half, rounded down."}}
 	case data.AbilityNoble:
@@ -98,7 +73,25 @@ func effectHelp(h *helplib.Help, e data.UnitEnchantment) []helplib.HelpEntry {
 	for i := len(h.Entries) - 1; i >= 0; i-- {
 		row := h.Entries[i]
 		if row.LbxIndex == e.LbxIndex() && strings.EqualFold(row.Lbx, e.LbxFile()) {
-			return h.GetEntries(i)
+			entries := h.GetEntries(i)
+			// Preserve the spell record's artwork while explaining what the
+			// granted ability does with the same rules as its own card row.
+			var text string
+			switch e {
+			case data.UnitEnchantmentInvulnerability:
+				text = "Grants Weapon Immunity and subtracts 2 damage after a figure rolls defense. Unblockable hits bypass that reduction."
+			case data.UnitEnchantmentTrueSight:
+				text = "Grants Illusions Immunity and lets the unit shoot into a Wall of Darkness."
+			case data.UnitEnchantmentGuardianWind, data.UnitEnchantmentMagicImmunity, data.UnitEnchantmentInvisibility, data.UnitEnchantmentRegeneration, data.UnitEnchantmentCloakOfFear:
+				if granted := e.Abilities(); len(granted) == 1 {
+					text = abilityRule(granted[0])
+				}
+			}
+			if text != "" && len(entries) > 0 {
+				entries[0].Text = text
+				return entries[:1]
+			}
+			return entries
 		}
 	}
 	return h.GetEntriesByName(e.Name())

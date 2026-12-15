@@ -108,8 +108,8 @@ func coverageObserve(i *Image){
             replace[str(game/"combat/coverage_effects.go")]=str(here/"effects.go.txt")
         missing="func (combat *CombatScreen) drawReservePortrait(screen *ebiten.Image, u *ArmyUnit, opt ebiten.DrawImageOptions) {"
         shown="pose := combat.guardPose(unit)"
-        inject(game/"combat/hd_figure.go",[(missing, missing+'\n    panic("missing formation: "+u.Unit.GetName())' ),
-              (shown, shown+'\n    if ebiten.CoverageDraw != nil { fmt.Printf("FORMATION\\t%s\\t%d\\t%s\\t%d\\t%d\\n",unit.Unit.GetLbxFile(),unit.Unit.GetLbxIndex(),formationFor(unit.Unit),unit.Facing,pose) }')])
+        inject(game/"combat/hd_figure.go",[("import (", 'import (\n    "fmt"'), (missing, missing+'\n    panic("missing formation: "+u.Unit.GetName())' ),
+              (shown, shown+'\n    if ebiten.CoverageDraw != nil { fmt.Printf("FORMATION\\t%s\\t%d\\t%s\\t%d\\t%d\\n",unit.Unit.GetLbxFile(),unit.Unit.GetLbxIndex(),unitview.FormationFor(unit.Unit),unit.Facing,pose) }')])
         key="func (combat *CombatScreen) drawUnknownEffect(dst *ebiten.Image, p *Projectile) {"
         inject(game/"combat/hd_spellfx.go",[(key,key+'\n    panic("unmapped combat effect")')])
         # Index the spells actually drawn on each page. Use the renderer’s

@@ -102,8 +102,10 @@ func addBuildUnitHD(group *uilib.UIElementGroup, build *BuildScreen, unit units.
 		}
 		value := strconv.Itoa(total)
 		hint := label + "  " + value
+		explain := unitview.StatHelp(group, build.ImageCache, 0, u, i)
 		group.AddElement(&uilib.UIElement{
-			Rect: image.Rect(x, 82, x+28, 107),
+			Rect:      image.Rect(x, 82, x+28, 107),
+			LeftClick: explain, RightClick: explain,
 			Tooltip: func(_ *uilib.UIElement) (string, *font.Font) {
 				return hint, build.fonts.SmallFont
 			},
@@ -124,21 +126,22 @@ func addBuildUnitHD(group *uilib.UIElementGroup, build *BuildScreen, unit units.
 		if i%2 == 0 && i+1 == len(abilities) {
 			x = 126
 		}
-		label := ability.Name()
+		label := unitview.AbilityLabel(ability)
+		explain := func(_ *uilib.UIElement) {
+			entries := unitview.AbilityHelp(&build.help, ability)
+			if len(entries) == 0 {
+				return
+			}
+			// Keep the actual rank in the heading and omit the small LBX icon.
+			topic := entries[0]
+			topic.Headline, topic.Lbx = label, ""
+			if help := uilib.MakeHelpWithArt(group, build.LbxCache, build.ImageCache, 1, skin.Symbol(ability.Name()), topic, entries[1:]...); help != nil {
+				group.AddElement(help)
+			}
+		}
 		group.AddElement(&uilib.UIElement{
-			Rect: image.Rect(x, y, x+68, y+height).Inset(1),
-			RightClick: func(_ *uilib.UIElement) {
-				entries := unitview.AbilityHelp(&build.help, ability)
-				if len(entries) == 0 {
-					return
-				}
-				// Keep the actual rank in the heading and omit the small LBX icon.
-				topic := entries[0]
-				topic.Headline, topic.Lbx = label, ""
-				if help := uilib.MakeHelpWithArt(group, build.LbxCache, build.ImageCache, 1, skin.Symbol(label), topic, entries[1:]...); help != nil {
-					group.AddElement(help)
-				}
-			},
+			Rect:      image.Rect(x, y, x+68, y+height).Inset(1),
+			LeftClick: explain, RightClick: explain,
 			Draw: func(element *uilib.UIElement, screen *ebiten.Image) {
 				area := scale.ScaleRect(element.Rect)
 				ink := cream
@@ -148,7 +151,7 @@ func addBuildUnitHD(group *uilib.UIElementGroup, build *BuildScreen, unit units.
 				}
 				r := element.Rect
 				side := min(14, r.Dy()-1)
-				skin.Icon(screen, skin.Symbol(label), r.Min.X+1, r.Min.Y+(r.Dy()-side)/2, side, 1)
+				skin.Icon(screen, skin.Symbol(ability.Name()), r.Min.X+1, r.Min.Y+(r.Dy()-side)/2, side, 1)
 				r.Min.X += side + 2
 				cityHeading(screen, label, r, ink, min(7.5, float64(height-2)))
 			},

@@ -18,11 +18,12 @@ import (
 // Keep presentation, help and removal attached to the same row. No lookup
 // of a legacy sprite is required for an ability to exist on an HD page.
 type cardEntry struct {
-	name   string
-	art    *ebiten.Image
-	topics []help.HelpEntry
-	item   *artifact.Artifact
-	effect data.UnitEnchantment
+	name      string
+	art       *ebiten.Image
+	topics    []help.HelpEntry
+	item      *artifact.Artifact
+	effect    data.UnitEnchantment
+	removable bool
 }
 
 func cardEntries(unit UnitAbilities, abilitiesOnly bool, book *help.Help) []cardEntry {
@@ -53,10 +54,10 @@ func cardEntries(unit UnitAbilities, abilitiesOnly bool, book *help.Help) []card
 		rows = append(rows, cardEntry{name: "Undead", art: skin.Symbol("Undead"), topics: book.GetEntriesByName("Undead")})
 	}
 	for _, ability := range unit.GetAbilities() {
-		rows = append(rows, cardEntry{name: ability.Name(), art: skin.Symbol(ability.Name()), topics: AbilityHelp(book, ability)})
+		rows = append(rows, cardEntry{name: AbilityLabel(ability), art: skin.Symbol(ability.Name()), topics: AbilityHelp(book, ability)})
 	}
 	for _, e := range unit.GetEnchantments() {
-		rows = append(rows, cardEntry{name: skin.EffectLabel(e), art: skin.UnitEffect(e), topics: effectHelp(book, e), effect: e})
+		rows = append(rows, cardEntry{name: skin.EffectLabel(e), art: skin.UnitEffect(e), topics: effectHelp(book, e), effect: e, removable: removable(unit, e)})
 	}
 	return rows
 }
@@ -77,31 +78,49 @@ func hdAbilities(group *ui.UIElementGroup, cache *lbx.LbxCache, images *util.Ima
 	var elements []*ui.UIElement
 	for n := range min(perPage, len(rows)) {
 		rect := image.Rect(x, y+17*n, x+189, y+17*n+16)
+		remove := image.Rect(rect.Max.X-36, rect.Min.Y+1, rect.Max.X, rect.Max.Y-1)
+		overRow, overRemove := false, false
+		explain := func(*ui.UIElement) {
+			row := lookup(n)
+			if row == nil {
+				return
+			}
+			if row.item != nil {
+				group.AddElement(makeItemPopup(group, cache, images, layer, row.item))
+				return
+			}
+			if len(row.topics) > 0 {
+				topic := row.topics[0]
+				topic.Headline = row.name
+				group.AddElement(ui.MakeHelpWithArt(group, cache, images, layer+1, row.art, topic, row.topics[1:]...))
+			}
+		}
 		elements = append(elements, &ui.UIElement{
 			Layer: layer, Rect: rect,
+			Inside: func(e *ui.UIElement, dx, dy int) {
+				row := lookup(n)
+				overRemove = row != nil && allowDismiss && row.removable && image.Pt(dx, dy).Add(e.Rect.Min).In(remove)
+				overRow = row != nil && !overRemove
+			},
+			NotInside: func(*ui.UIElement) { overRow, overRemove = false, false },
 			Draw: func(e *ui.UIElement, dst *ebiten.Image) {
 				if row := lookup(n); row != nil {
-					drawHDAbility(dst, e.Rect, row.name, row.art, (*opacity)())
+					r, a := e.Rect, (*opacity)()
+					if allowDismiss && row.removable {
+						r.Max.X = remove.Min.X - 2
+						ui.DrawHDButton(dst, remove, "Remove", overRemove, a)
+					}
+					if overRow {
+						skin.Fill(dst, r, skin.Selected, .6*a)
+					}
+					drawHDAbility(dst, r, row.name, row.art, a)
 				}
 			},
-			RightClick: func(*ui.UIElement) {
+			RightClick: explain,
+			LeftClick: func(e *ui.UIElement) {
 				row := lookup(n)
-				if row == nil {
-					return
-				}
-				if row.item != nil {
-					group.AddElement(makeItemPopup(group, cache, images, layer, row.item))
-					return
-				}
-				if len(row.topics) > 0 {
-					topic := row.topics[0]
-					topic.Headline = row.name
-					group.AddElement(ui.MakeHelpWithArt(group, cache, images, layer+1, row.art, topic, row.topics[1:]...))
-				}
-			},
-			LeftClick: func(*ui.UIElement) {
-				row := lookup(n)
-				if !allowDismiss || row == nil || row.effect == data.UnitEnchantmentNone {
+				if !overRemove || row == nil || !allowDismiss || !row.removable {
+					explain(e)
 					return
 				}
 				message := cancelPrompt(unit, row.effect, row.name)

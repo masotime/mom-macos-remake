@@ -257,9 +257,12 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 				}
 				r := v.slot(i)
 				badge(screen, r, unitPortrait(u), u.GetBanner().Color(), s == stack && s.IsActive(u))
-				if u.GetHealth() < u.GetMaxHealth() {
-					fill(screen, bounds(r.Min.X+5, r.Min.Y+5, r.Dx()-10, 8), ink)
-					fill(screen, bounds(r.Min.X+5, r.Min.Y+5, (r.Dx()-10)*u.GetHealth()/u.GetMaxHealth(), 8), celadon)
+				if hp, total := u.GetHealth(), u.GetMaxHealth(); hp < total {
+					track := bounds(r.Min.X+5, r.Min.Y+5, r.Dx()-10, 11)
+					fill(screen, track.Inset(-2), color.RGBA{3, 11, 15, 255})
+					fill(screen, track, color.RGBA{51, 40, 34, 255})
+					track.Max.X = track.Min.X + skin.HealthWidth(track.Dx(), hp, total)
+					fill(screen, track, skin.HealthColor(hp, total))
 				}
 				aboard := s == stack && city == nil && sailing && u.IsLandWalker()
 				if aboard {

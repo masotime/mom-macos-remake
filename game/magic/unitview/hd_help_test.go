@@ -2,6 +2,7 @@ package unitview
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -54,5 +55,45 @@ func TestTransportCaption(t *testing.T) {
 		if a.Name() != name || skin.Symbol(a.Name()) != skin.Symbol("Transport") || AbilityHelp(nil, a)[0].Headline != name {
 			t.Errorf("carrier capacity %d missing from name, icon or help", capacity)
 		}
+	}
+}
+
+func TestCardRules(t *testing.T) {
+	for id, terms := range map[data.AbilityType][]string{
+		data.AbilityMissileImmunity: {"50 defense dice", "sling", "Boulders", "magical shots"},
+		data.AbilityMagicImmunity:   {"50 defense dice", "Poison"},
+		data.AbilityWeaponImmunity:  {"at least 10"},
+		data.AbilityFireImmunity:    {"50 defense dice", "Immolation"},
+		data.AbilityColdImmunity:    {"50 defense dice"},
+		data.AbilityWallCrusher:     {"50%", "25%"},
+		data.AbilityHealer:          {"fifth", "maximum HP"},
+		data.AbilityLongRange:       {"10 percentage points"},
+		data.AbilityDeathGaze:       {"Subtract 3", "each enemy figure"},
+		data.AbilityLifeSteal:       {"Subtract 3", "heals"},
+	} {
+		a := data.MakeAbilityValue(id, -3)
+		rows := AbilityHelp(&help.Help{}, a)
+		if len(rows) != 1 || rows[0].Headline != a.Name() {
+			t.Fatalf("missing rule for %v", a)
+		}
+		for _, term := range terms {
+			if !strings.Contains(rows[0].Text, term) {
+				t.Errorf("%v missing %q", a, term)
+			}
+		}
+	}
+	wind := data.UnitEnchantmentGuardianWind
+	old := help.HelpEntry{Headline: wind.Name(), Lbx: wind.LbxFile(), LbxIndex: wind.LbxIndex(), Text: "old"}
+	book := help.Help{Entries: []help.HelpEntry{old}}
+	rows := effectHelp(&book, wind)
+	if len(rows) != 1 || rows[0].Text != abilityRule(data.MakeAbility(data.AbilityMissileImmunity)) || rows[0].Lbx != old.Lbx || book.Entries[0] != old {
+		t.Fatal("Guardian Wind must share the rule while retaining its own art and leaving the book untouched")
+	}
+}
+
+func TestGuardianAura(t *testing.T) {
+	aura := data.MakeAbilityValue(data.AbilityResistanceToAll, 1)
+	if !strings.Contains(AbilityLabel(aura), "+1") || !strings.Contains(abilityRule(aura), "+1 resistance") {
+		t.Fatal("missing aura strength")
 	}
 }

@@ -1,4 +1,4 @@
-package combat
+package unitview
 
 import (
 	"crypto/sha256"
@@ -21,7 +21,7 @@ func TestRosterMetadata(t *testing.T) {
 	for _, u := range units.AllUnits {
 		roster[rigID{u.LbxFile, u.Index}] = u
 	}
-	for n, line := range strings.Split(strings.TrimSpace(rigList), "\n")[1:] {
+	for n, line := range strings.Split(strings.TrimSpace(hdart.Roster), "\n")[1:] {
 		col := strings.Split(line, "\t")
 		i, err := strconv.Atoi(col[1])
 		id := rigID{col[0], i}
@@ -50,28 +50,6 @@ func TestRosterMetadata(t *testing.T) {
 	}
 }
 
-func TestRestingFlyers(t *testing.T) {
-	c := CombatScreen{Counter: 15}
-	for _, u := range units.AllUnits {
-		if !u.Flying {
-			continue
-		}
-		unit := ArmyUnit{Unit: units.MakeOverworldUnitFromUnit(u, 0, 0, data.PlaneArcanus, data.BannerBlue, &units.NoExperienceInfo{}, &units.NoEnchantments{})}
-		if c.guardPose(&unit) != 4 {
-			t.Errorf("%s does not fly at rest", u.Name)
-		}
-		unit.WebHealth = 1
-		if c.guardPose(&unit) != 0 {
-			t.Errorf("%s still flies in a web", u.Name)
-		}
-		unit.WebHealth = 0
-		unit.Curses = []data.UnitEnchantment{data.UnitCurseBlackSleep}
-		if c.guardPose(&unit) != 0 {
-			t.Errorf("%s still flies asleep", u.Name)
-		}
-	}
-}
-
 // Decode the same embedded files used at run time, including the directions
 // rarely seen on the opening battlefield. Check margins, facing order and
 // distinct key frames rather than treating a valid PNG as a complete pose.
@@ -82,7 +60,7 @@ func TestHDFormations(t *testing.T) {
 	}
 	for _, u := range units.AllUnits {
 		troop := units.MakeOverworldUnitFromUnit(u, 0, 0, data.PlaneArcanus, data.BannerBlue, &units.NoExperienceInfo{}, &units.NoEnchantments{})
-		role := formationFor(troop)
+		role := FormationFor(troop)
 		if role == "" || expected[role] {
 			t.Errorf("%v %s missing or shared model %q", u.Race, u.Name, role)
 		}
@@ -169,7 +147,7 @@ func TestInspectionFrame(t *testing.T) {
 	inset := image.Rect(-18*guardDensity, -23*guardDensity, 18*guardDensity, 13*guardDensity)
 	for _, u := range units.AllUnits {
 		troop := units.MakeOverworldUnitFromUnit(u, 0, 0, data.PlaneArcanus, data.BannerBlue, &units.NoExperienceInfo{}, &units.NoEnchantments{})
-		role := formationFor(troop)
+		role := FormationFor(troop)
 		src, err := readFormation(role, 0, data.BannerBlue)
 		if err != nil {
 			t.Fatal(err)

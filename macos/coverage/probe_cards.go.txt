@@ -63,7 +63,11 @@ func (q *audit) cards() {
 			y += 17
 		}
 		if row := find(48, y); row != nil && row.RightClick != nil {
-			row.RightClick(row)
+			if afterAudit() && i%2 == 0 {
+				row.LeftClick(row)
+			} else {
+				row.RightClick(row)
+			}
 			if len(group.Elements[2]) > 0 {
 				group.Counter += 13
 				q.modal(id+"c", group)

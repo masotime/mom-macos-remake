@@ -182,7 +182,7 @@ func (v visit) Visit(n ast.Node) ast.Visitor {
 			tag = "region"
 		case "MakeAnimation", "MakeRepeatAnimation", "MakeReverseAnimation":
 			tag = "animation"
-		case "readPainting", "guardImage", "powerImage", "topicPicture", "HelpPicture", "RosterPortrait", "hudImage", "landscapeTexture":
+		case "readPainting", "FormationImage", "powerImage", "topicPicture", "HelpPicture", "RosterPortrait", "hudImage", "landscapeTexture":
 			tag = "art"
 		case "loadImage", "getRawImage", "getHalfPageImage", "getPageImage", "getMagicIcon", "getTreatyIcon", "fogImage",
 			"generateImage", "readImage", "copyImage", "CreateCitizenIcons", "CreateResourceIcons":

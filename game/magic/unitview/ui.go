@@ -145,6 +145,7 @@ func MakeGenericContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, di
     // The original dimensions also define the stat rows' tooltip regions.
     background, _ := imageCache.GetImage("unitview.lbx", 1, 0)
     panel := util.ImageRect(31, 6, background)
+    preview := NewInspection(unit)
 
     uiGroup.AddElement(&uilib.UIElement{
         Layer: 1,
@@ -163,7 +164,9 @@ func MakeGenericContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, di
             options.GeoM.Translate(25, 30)
             portaitUnit, ok := unit.(PortraitUnit)
             if scale.HD {
-                DrawHDUnitPortrait(screen, unit, panel, alpha)
+                if !preview.Draw(screen, unit, options, false, ui.Counter) {
+                    DrawHDUnitPortrait(screen, unit, panel, alpha)
+                }
             } else if ok {
                 lbxFile, index := portaitUnit.GetPortraitLbxInfo()
                 portait, err := imageCache.GetImage(lbxFile, index, 0)
@@ -200,7 +203,7 @@ func MakeGenericContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, di
     defaultOptions.GeoM.Translate(31, 6)
     defaultOptions.GeoM.Translate(10, 50)
 
-    uiGroup.AddElements(CreateUnitInfoStatsElements(&imageCache, unit, 15, fonts.Description, fonts.Small, defaultOptions, &getAlpha, background, 1))
+    uiGroup.AddElements(CreateUnitInfoStatsElements(uiGroup, &imageCache, unit, 15, fonts.Description, fonts.Small, defaultOptions, &getAlpha, background, 1))
 
     var safety CardSafety
     if len(checks) > 0 { safety = checks[0] }

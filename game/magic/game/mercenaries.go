@@ -98,7 +98,7 @@ func MakeHireMercenariesScreenUI(cache *lbx.LbxCache, ui *uilib.UI, unit *units.
     statsOptions.GeoM.Translate(float64(31), float64(6))
     statsOptions.GeoM.Translate(float64(10), float64(50))
 
-    uiGroup.AddElements(unitview.CreateUnitInfoStatsElements(&imageCache, unit, 15, fonts.DescriptionFont, fonts.SmallFont, statsOptions, &getAlpha, background, 1))
+    uiGroup.AddElements(unitview.CreateUnitInfoStatsElements(uiGroup, &imageCache, unit, 15, fonts.DescriptionFont, fonts.SmallFont, statsOptions, &getAlpha, background, 1))
 
     uiGroup.AddElements(unitview.MakeUnitAbilitiesElements(uiGroup, cache, &imageCache, unit, fonts.MediumFont, 40, 124, &ui.Counter, 1, &getAlpha, false, 0, false))
 

@@ -7,8 +7,11 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/help"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/game/magic/util"
 )
 
 // Health is shared across the company. The model's integer average per
@@ -30,14 +33,36 @@ func Movement(flying, sailing, swimming bool) (string, *ebiten.Image) {
 	return "Moves", skin.Emblem(10)
 }
 
+type company interface {
+	GetRawUnit() units.Unit
+	GetMaxHealth() int
+	GetDamage() int
+	VisibleFigures() int
+}
+
+func survivors(u company) string {
+	raw := u.GetRawUnit()
+	// A hydra has one visible body, but loses attacks as heads die.
+	if raw.Equals(units.Hydra) {
+		total := max(1, u.GetMaxHealth())
+		health := min(total, max(0, total-u.GetDamage()))
+		return fmt.Sprintf("%d/%d heads", (health*raw.Count+total-1)/total, raw.Count)
+	}
+	return fmt.Sprintf("%d/%d alive", max(0, u.VisibleFigures()), raw.GetVisibleCount())
+}
+
 // Header also serves tactical inspection, which uses combat movement and
 // has no upkeep row. Keep the two movement rules distinct.
-func DrawHDHeader(dst *ebiten.Image, x, y int, name, title string, moves float64, flying, sailing, swimming bool, damage, maximum int, upkeep []int, a float32) {
+func DrawHDHeader(dst *ebiten.Image, x, y int, name, title string, moves float64, flying, sailing, swimming bool, unit company, upkeep []int, a float32) {
 	right := x + 155
 	if title != "" {
 		name += "  ·  " + title
 	}
-	skin.Text(dst, name, image.Rect(x, y, right, y+15), 12, skin.Gold, a)
+	damage, maximum := unit.GetDamage(), unit.GetMaxHealth()
+	skin.Text(dst, name, image.Rect(x, y, right-46, y+15), 12, skin.Gold, a)
+	badge := image.Rect(right-43, y+1, right, y+14)
+	skin.Inset(dst, badge, false, a)
+	skin.Center(dst, survivors(unit), badge.Inset(1), 8, skin.HealthColor(maximum-damage, maximum), a)
 	label, pic := Movement(flying, sailing, swimming)
 	skin.Text(dst, label, image.Rect(x, y+15, x+32, y+26), 8, skin.Cream, a)
 	skin.Icon(dst, pic, x+33, y+15, 10, a)
@@ -168,4 +193,27 @@ func drawHDAbility(dst *ebiten.Image, r image.Rectangle, name string, pic *ebite
 	x, y := r.Min.X, r.Min.Y
 	skin.Icon(dst, pic, x+1, y+1, 14, a)
 	skin.Text(dst, name, image.Rect(x+19, y, r.Max.X, y+16), 8.5, skin.Cream, a)
+}
+
+// StatHelp is shared by the city preview and the full inspection card.
+func StatHelp(group *ui.UIElementGroup, images *util.ImageCache, layer ui.UILayer, u UnitStats, row int) ui.UIClickElementFunc {
+	return func(*ui.UIElement) {
+		s := readStat(u, row)
+		details := [...]string{
+			"Each surviving figure rolls this many dice when striking in melee. Each successful roll scores a hit before the target rolls defense.",
+			"Each surviving figure rolls this many attack dice per shot. An adjacent shot still spends ammunition. If melee is possible, the unit switches to it against matching immunity or when shot strength is at most half melee strength.",
+			"A defending figure rolls defense dice to block incoming hits. Each successful roll blocks one hit. Special attacks can change or bypass this defense.",
+			"Higher resistance gives each figure a better chance of resisting harmful magic and special attacks. Some effects impose a penalty to the roll.",
+			"This is the health of one unwounded figure. The HP at the top of the card shows the health of the whole unit.",
+		}
+		text := details[row]
+		if row == 1 && s.total == 0 {
+			text = "This unit has no regular ranged attack."
+		}
+		if s.total != s.base {
+			text += fmt.Sprintf(" Base %d, modified by %+d.", s.base, s.total-s.base)
+		}
+		topic := help.HelpEntry{Headline: fmt.Sprintf("%s  ·  %d", s.name, s.total), Text: text}
+		group.AddElement(ui.MakeHelpWithArt(group, images.LbxCache, images, layer+1, s.image, topic))
+	}
 }

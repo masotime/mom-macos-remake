@@ -54,7 +54,7 @@ func MakeUnitView(cache *lbx.LbxCache, ui *uilib.UI, unit *ArmyUnit) *uilib.UIEl
     background, _ := imageCache.GetImage("unitview.lbx", 1, 0)
     panel := util.ImageRect(31, 6, background)
 
-    var preview guardInspection
+    preview := unitview.NewInspection(unit.Unit)
     closing := false
     closeCard := func() {
         if closing { return }
@@ -63,9 +63,6 @@ func MakeUnitView(cache *lbx.LbxCache, ui *uilib.UI, unit *ArmyUnit) *uilib.UIEl
         ui.AddDelay(fadeSpeed, func(){ ui.RemoveGroup(group) })
     }
     if scale.HD {
-        if _, hero := unit.Unit.(unitview.PortraitUnit); !hero {
-            preview = makeGuardInspection(unit)
-        }
         // The ability rows handle clicks themselves. Always leave an exit
         // between the small hover summary and the battlefield controls.
         pressed := false
@@ -101,9 +98,7 @@ func MakeUnitView(cache *lbx.LbxCache, ui *uilib.UI, unit *ArmyUnit) *uilib.UIEl
             options.GeoM.Translate(float64(25), float64(30))
             portaitUnit, ok := unit.Unit.(unitview.PortraitUnit)
             if scale.HD {
-                if preview.sprite != nil {
-                    preview.draw(screen, unit, options, ui.Counter)
-                } else {
+                if !preview.Draw(screen, unit, options, unit.IsAsleep(), ui.Counter) {
                     unitview.DrawHDUnitPortrait(screen, unit.Unit, panel, options.ColorScale.A())
                 }
             } else if ok {
@@ -142,7 +137,7 @@ func MakeUnitView(cache *lbx.LbxCache, ui *uilib.UI, unit *ArmyUnit) *uilib.UIEl
     defaultOptions.GeoM.Translate(float64(31), float64(6))
     defaultOptions.GeoM.Translate(float64(10), float64(50))
 
-    group.AddElements(unitview.CreateUnitInfoStatsElements(&imageCache, unit, 15, fonts.DescriptionFont, fonts.SmallFont, defaultOptions, &getAlpha, background, layer))
+    group.AddElements(unitview.CreateUnitInfoStatsElements(group, &imageCache, unit, 15, fonts.DescriptionFont, fonts.SmallFont, defaultOptions, &getAlpha, background, layer))
 
     group.AddElements(unitview.MakeUnitAbilitiesElements(group, cache, &imageCache, unit, fonts.MediumFont, 40, 114, &ui.Counter, layer, &getAlpha, false, 0, false))
 
@@ -155,7 +150,7 @@ func RenderUnitInfo(screen *ebiten.Image, imageCache *util.ImageCache, unit *Arm
     // FIXME: if the unit is a hero and has a title then the title should show up on the next line after the name
     name := unit.Unit.GetFullName()
     if scale.HD {
-        unitview.DrawHDHeader(screen, int(x), int(y), name, "", unit.GetMovementSpeed().ToFloat(), unit.IsFlying(), unit.Unit.IsSailing(), unit.IsSwimmer(), unit.GetDamage(), unit.GetMaxHealth(), nil, defaultOptions.ColorScale.A())
+        unitview.DrawHDHeader(screen, int(x), int(y), name, "", unit.GetMovementSpeed().ToFloat(), unit.IsFlying(), unit.Unit.IsSailing(), unit.IsSwimmer(), unit, nil, defaultOptions.ColorScale.A())
         drawInspectionStatus(screen, unit, int(x), int(y), defaultOptions.ColorScale.A())
         return
     }
