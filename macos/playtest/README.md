@@ -55,13 +55,13 @@ For a stable link, use `#run/capture` on the index. Try `#solstice131/s09716` fo
 
 ### Lossless screenshots
 
-Recorders write fast PNGs during play. The [Freya journal](standard_journal.py), [Quest gallery](gallery.py), [coverage report](../coverage/report.py), [startup checks](../coverage/startup.py) and [replays](../coverage/journey.py) can archive new 2560 × 1440 captures when publishing. Install the Homebrew `jpeg-xl` formula for `cjxl`, `djxl` and `jxlinfo`. With these tools and Go available, publishing uses lossless JPEG XL by default. Missing tools or `--keep-png` leave new captures as PNG. Existing JPEG XL files still need the decoder for verification and a browser with JPEG XL support for viewing.
+Recorders write fast PNGs during play. The [Freya journal](standard_journal.py), [Quest gallery](gallery.py), [coverage report](../coverage/report.py), [startup checks](../coverage/startup.py) and [replays](../coverage/journey.py) can archive new 2560 × 1440 captures when publishing. Install the Homebrew `jpeg-xl` formula for `cjxl`, `djxl` and `jxlinfo`. With `cjxl` and `jxlinfo` available, publishing uses lossless JPEG XL by default. Missing tools or `--keep-png` leave new captures as PNG. Viewing archived frames requires a browser with JPEG XL support.
 
-The [archiver](../screenshots.py) keeps a smaller JPEG XL file only if decoding it and running the recorder's PNG encoder reproduces the entire original file. It retains transparent pixel colors and skips direct PNG links in the project notes. Identical captures in a batch can share APFS storage while remaining independently editable. The game, source paintings, movie and PNG previews need no JPEG XL tools.
+The [archiver](../screenshots.py) runs `cjxl` at distance zero and effort 7, retaining colors even in transparent pixels. It checks encoder success, file size and header dimensions. A larger result or an unchanged size leaves the original PNG in place. Direct PNG links in the project notes are preserved. Identical captures in a batch can share APFS storage while remaining independently editable. The game, source paintings, movie and PNG previews need no JPEG XL tools.
 
 Use the publishers for galleries so that their indexes and links stay consistent. For a finished, unpublished raw run, `python3 macos/screenshots.py /path/to/run/captures` archives eligible files **in place**. In Python, use `screenshots.resolve(path)` with the logical PNG path. It rejects ambiguous pairs. The Freya manifest hashes the stored file. Coverage and replay evidence retain their original PNG checksums.
 
-To recover a single PNG outside the gallery, run the following from the repository root. Use the recording toolchain for exact PNG checksums.
+Full evidence audits and individual PNG recovery use `djxl` and Go. Routine conversion skips this decoding pass. To recover a single PNG outside the gallery, run the following from the repository root. Use the recording toolchain for exact PNG checksums.
 
 ```sh
 output=$(mktemp -d)

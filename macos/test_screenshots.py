@@ -1,5 +1,4 @@
 """Tests use synthetic headers and a fake codec. No saved game or art is required."""
-from contextlib import nullcontext
 from pathlib import Path
 import struct
 import tempfile
@@ -20,30 +19,29 @@ class Screenshots(unittest.TestCase):
         self.data = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + struct.pack(">II", 2560, 1440)
         self.png.write_bytes(self.data)
 
-    def encode(self, read, data=b"encoded"):
+    def encode(self, header="JPEG XL image, 2560x1440", data=b"encoded"):
         def fake(command, **kwargs):
             self.assertEqual(command[0], "cjxl")
             self.assertEqual(command[command.index("-d")+1], "0")
             command[2].write_bytes(data)
 
-        with patch.object(screenshots.subprocess, "run", fake):
-            return screenshots._pack(self.png, read, 8)
+        with (patch.object(screenshots.subprocess, "run", fake),
+              patch("shutil.which", return_value="installed"),
+              patch.object(screenshots.subprocess, "check_output", return_value=header)):
+            return screenshots._pack(self.png, screenshots.EFFORT)
 
     def test_fail_closed(self):
-        self.assertEqual(self.encode(lambda _: b"different"), self.png)
-        self.assertEqual(self.encode(lambda _: self.data, b"x"*50), self.png)
-        with self.assertRaises(OSError):
-            self.encode(lambda _: self.fail_read())
+        self.assertEqual(self.encode("JPEG XL image, 320x200"), self.png)
+        self.assertEqual(self.encode(data=b""), self.png)
+        self.assertEqual(self.encode(data=b"x"*50), self.png)
+        with self.assertRaises(ValueError):
+            self.encode("invalid header")
         self.assertEqual(self.png.read_bytes(), self.data)
         self.assertEqual(list(self.folder.iterdir()), [self.png])
 
-    @staticmethod
-    def fail_read():
-        raise OSError("decoder failed")
-
     def test_success_and_offline_index(self):
         self.png.chmod(0o600)
-        self.assertEqual(self.encode(lambda _: self.data), self.jxl)
+        self.assertEqual(self.encode(), self.jxl)
         self.assertFalse(self.png.exists())
         self.assertEqual(screenshots.resolve(self.png), self.jxl)
         self.assertEqual(screenshots.resolve(self.jxl), self.jxl)
@@ -54,16 +52,16 @@ class Screenshots(unittest.TestCase):
         with self.assertRaises(ValueError):
             screenshots.resolve(self.png)
         with self.assertRaises(FileExistsError):
-            self.encode(lambda _: self.data)
+            self.encode()
 
     def test_concurrent_change_preserves_source(self):
-        def change(_):
-            self.png.write_bytes(b"new screenshot")
-            return self.data
-
+        info = self.png.stat()
+        self.png.write_bytes(self.data+b"new screenshot")
         with self.assertRaises(RuntimeError):
-            self.encode(change)
-        self.assertEqual(self.png.read_bytes(), b"new screenshot")
+            with (patch.object(screenshots, "clone", side_effect=lambda src, dst: dst.write_bytes(b"clone")),
+                  patch.object(screenshots, "size", return_value=screenshots.SIZE)):
+                screenshots._pack(self.png, screenshots.EFFORT, self.jxl, info)
+        self.assertEqual(self.png.read_bytes(), self.data+b"new screenshot")
         self.assertFalse(self.jxl.exists())
 
     def test_duplicate_batch_checks_each_copy(self):
@@ -79,12 +77,13 @@ class Screenshots(unittest.TestCase):
             dst.write_bytes(src.read_bytes())
             return True
 
-        def read(staged):
-            seen.append(staged.name)
-            self.assertEqual(staged.read_bytes(), b"encoded")
-            return self.data
+        def header(command, **kwargs):
+            self.assertEqual(command[0], "jxlinfo")
+            seen.append(command[1].name)
+            return "JPEG XL image, 2560x1440"
 
-        with (patch.object(screenshots, "png_reader", return_value=nullcontext(read)),
+        with (patch.object(screenshots, "png_reader", side_effect=AssertionError("no decode during archiving")),
+              patch.object(screenshots.subprocess, "check_output", side_effect=header),
               patch.object(screenshots, "clone", side_effect=clone) as copied,
               patch("shutil.which", return_value="installed"),
               patch.object(screenshots.subprocess, "run", side_effect=encode) as encoded):
@@ -97,7 +96,7 @@ class Screenshots(unittest.TestCase):
 
     def test_metadata_is_preserved(self):
         with patch.object(screenshots, "_has_metadata", return_value=True):
-            self.assertEqual(self.encode(lambda _: self.fail_read()), self.png)
+            self.assertEqual(self.encode(), self.png)
         self.assertEqual(self.png.read_bytes(), self.data)
         self.assertFalse(self.jxl.exists())
 
@@ -107,7 +106,7 @@ class Screenshots(unittest.TestCase):
         image = other/"asset.png"
         image.write_bytes(self.data)
         with self.assertRaises(ValueError):
-            screenshots._pack(image, None, 8)
+            screenshots._pack(image, screenshots.EFFORT)
         with patch.object(screenshots, "pack") as pack, patch("shutil.which", return_value="installed"):
             screenshots.archive_new([(self.png, image)])
             screenshots.archive_new([(self.png, other/"absent.png")], keep_png=True)

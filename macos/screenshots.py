@@ -1,8 +1,8 @@
 """Lossless storage for completed 1440p QA screenshots, outside the game.
 
-The recorder still writes a fast PNG during play. Only retire a PNG if
-decoding the JPEG XL and using the recorder's PNG encoder reproduces it
-byte for byte. Directly linked, larger and noncanonical files stay PNG.
+The recorder writes a fast PNG during play. Check encoder success, file
+size and dimensions when archiving. Only an explicit evidence audit
+needs to reconstruct the recorder's PNG bytes.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -25,6 +25,7 @@ from urllib.parse import unquote
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SIZE = (2560, 1440)
+EFFORT = 7
 
 if sys.platform == "darwin":
     _libc = ctypes.CDLL(None)
@@ -119,9 +120,10 @@ def _check_path(path):
         raise ValueError(f"Not a raw screenshot: {path}")
 
 
-def _pack(path, read, effort, reuse=None):
+def _pack(path, effort, reuse=None, initial=None):
     _check_path(path)
-    initial = path.stat()
+    if initial is None:
+        initial = path.stat()
     if initial.st_nlink != 1 or size(path) != SIZE or getattr(initial, "st_flags", 0):
         return path
     if _has_metadata(path):
@@ -134,11 +136,7 @@ def _pack(path, read, effort, reuse=None):
         if reuse is None or not clone(reuse, staged):
             subprocess.run(["cjxl", path.absolute(), staged.absolute(), "-d", "0", "-e", str(effort),
                             "--strip_alpha=0", "--keep_invisible=1", "--num_threads=0", "--quiet"], check=True)
-        if staged.stat().st_size >= initial.st_size:
-            return path
-        original = path.read_bytes()
-        if read(staged) != original:
-            print(f"Keeping {path} (original PNG could not be reproduced)", file=sys.stderr)
+        if not 0 < staged.stat().st_size < initial.st_size or size(staged) != SIZE:
             return path
         os.chmod(staged, stat.S_IMODE(initial.st_mode))
         os.utime(staged, ns=(initial.st_atime_ns, initial.st_mtime_ns))
@@ -152,29 +150,37 @@ def _pack(path, read, effort, reuse=None):
     return dest
 
 
-def pack(paths, jobs=4, effort=8):
+def pack(paths, jobs=4, effort=EFFORT):
     paths = list(dict.fromkeys(paths))
     if not paths:
         return []
     if not shutil.which("cjxl") or not shutil.which("jxlinfo"):
         raise RuntimeError("Install jpeg-xl to archive screenshots")
-    # A replay often returns to the same frame. Encode once per group, but
-    # verify the decoded bytes against each original before replacing it.
-    groups = {}
+    # Only equal-sized files can be duplicates. Remember the original stat
+    # so an edit between grouping and encoding cannot inherit a stale clone.
+    by_size = {}
     for path in paths:
         _check_path(path)
-        with path.open("rb") as f:
-            key = hashlib.file_digest(f, "sha256").digest()
-        groups.setdefault(key, []).append(path)
+        info = path.stat()
+        by_size.setdefault(info.st_size, []).append((path, info))
+    groups = {}
+    for length, candidates in by_size.items():
+        if len(candidates) == 1:
+            groups[length] = candidates
+            continue
+        for path, info in candidates:
+            with path.open("rb") as f:
+                key = hashlib.file_digest(f, "sha256").digest()
+            groups.setdefault(key, []).append((path, info))
 
     def pack_group(group):
         reuse = None
-        for path in group:
-            archived = _pack(path, read, effort, reuse)
+        for path, info in group:
+            archived = _pack(path, effort, reuse, info)
             if archived.suffix == ".jxl":
                 reuse = archived
 
-    with png_reader(True) as read, ThreadPoolExecutor(max_workers=jobs) as workers:
+    with ThreadPoolExecutor(max_workers=jobs) as workers:
         list(workers.map(pack_group, groups.values()))
     return [resolve(path) for path in paths]
 
@@ -195,7 +201,7 @@ def linked_pngs():
 
 def archive_new(pairs, keep_png=False):
     """Pack new captures. A destination of None means the gallery owns its captures."""
-    if keep_png or not all(shutil.which(tool) for tool in ("go", "cjxl", "djxl", "jxlinfo")):
+    if keep_png or not all(shutil.which(tool) for tool in ("cjxl", "jxlinfo")):
         return
     linked = linked_pngs()
     pending = [src for src, dst in pairs if src.suffix == ".png"
@@ -210,7 +216,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folders", nargs="+", type=Path, help="finished raw captures or frames directories")
     parser.add_argument("--jobs", type=int, default=4)
-    parser.add_argument("--effort", type=int, choices=range(1, 10), default=8)
+    parser.add_argument("--effort", type=int, choices=range(1, 10), default=EFFORT)
     args = parser.parse_args()
     paths = [p for folder in args.folders for p in images(folder.resolve(strict=True))
              if p.suffix == ".png" and p not in linked_pngs()]
