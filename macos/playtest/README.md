@@ -27,10 +27,12 @@ The campaign command accepts no launch flags. Its separate binary retains the op
 For the [unassisted campaign](../../docs/rules/campaign.md), record a checkpoint on the first January map before issuing orders. Save a frame of the final score. Check the original recorder binary, launch arguments, options, fog, garrison, treasury, town, contiguous commands, tick counts and capture dimensions with Python 3.11 or later.
 
 ```sh
-python3 macos/playtest/verify_standard.py solstice131
+python3 macos/playtest/verify_standard.py solstice131 --expect-stalemates 7
 ```
 
 Use `--in-progress` on a paused recorder to check a partial journal. Keep the original campaign binary for the digest check and use `--binary PATH` if it has moved. The verifier checks the campaign score trace and distinguishes conquest from Spell of Mastery. It can name a conquest win or loss when the human defeat flag was recorded. Read the score image to confirm the outcome and points. A battle, a timeout, a stalemate or simply closing the process cannot satisfy the final check. These are consistency checks on a local recording. They do not reproduce its random rolls.
+
+For a different run, omit `--expect-stalemates` or supply its own count. On a completed run the verifier lists the line numbers of the tactical round limits when `play.log` is available. It recognizes both the old timeout message and the corrected stalemate message. An expected count requires the log. Winner messages alone cannot identify the human side or distinguish strategic battles.
 
 Each requested save has to match the recorder's [map and event checks](driver.go.txt). The opening checkpoint is mandatory. After that, if a frame-only request falls during an event, the verifier requires the screenshot, the matching event trace and the absence of a save. It reports each refusal separately. For every successful save it opens the compressed file and compares the recorded human turn, gold, mana and city count. To check the verifier with synthetic records, run `python3 -m unittest discover -s macos/playtest -p test_verify_standard.py`.
 

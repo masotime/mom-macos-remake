@@ -18,9 +18,25 @@ A clean New Game at `433f858` plus the [recorder](../../macos/playtest/README.md
 
 Only play observations and authored code go into Git. Local run `.build/campaign/solstice131` contains the launch record, `in` and `out` JSON numbered from zero, `captures` PNGs and checkpoints. The turn numbers below are the one-based HUD values. The January check is command 21, `January1400.magic-save`. Rechecks in another process leave the live campaign untouched.
 
-After exit, `python3 macos/playtest/verify_standard.py solstice131` checked 9,751 consecutive commands, 2,723 captures at 2560 × 1440, 146 saved positions and 9,126,057 ticks. It found the conquest score at `captures/s09744.png` and a surviving human. One extra save request at step 3549 was declined during a notice. This is a single continuous run. Code changes made after launch were tested separately. No checkpoint was restored into the live game.
+After exit, `python3 macos/playtest/verify_standard.py solstice131 --expect-stalemates 7` checked 9,751 consecutive commands, 2,723 captures at 2560 × 1440, 146 saved positions and 9,126,057 ticks. It found the conquest score at `captures/s09744.png` and a surviving human. One extra save request at step 3549 was declined during a notice. This is a single continuous run. Code changes made after launch were tested separately. No checkpoint was restored into the live game.
 
 The [HD reload check](../../macos/playtest/README.md#recheck-saved-turns-after-changing-the-engine) later loaded all **146** manual checkpoints with the current game code, then saved them again in memory. Across 4,505 city and 26,104 troop observations, the checks found no invalid stacks, lost orders or changed gameplay fields. The camera, selected stack, zoom and saved preferences also survived. The loader added the newer Enemy Spells preference with its expected default. This verifies state at the saved turns. Future random outcomes can differ.
+
+### Checking the seven stalemates
+
+Each of these original captures shows the incorrect defeat title from the launch binary. The [verifier](../../macos/playtest/verify_standard.py) checks the explicit round-limit records in `play.log`. These records appear in order, with unchanged Fame in each report. Match the local log lines to the journal and the corresponding combat frames below. The score trace is separate.
+
+| Turn | Town | Log line | Command | Capture |
+| ---: | --- | ---: | ---: | --- |
+| 28 | Torogaar | 83 | 246 | `defeat28` |
+| 34 | Torogaar | 250 | 489 | `secondTimeout` |
+| 460 | Eastway | 6106 | 7841 | `s07840` |
+| 496 | Jollyville | 6983 | 8494 | `s08493` |
+| 519 | Eastway | 7466 | 8803 | `s08802` |
+| 570 | Eastway | 8275 | 9246 | `s09245` |
+| 608 | Bangaak | 8917 | 9717 | `s09716` |
+
+The separate `verifyBattle131` replay shows the corrected **Stalemate** title on `captures/timeout.png` and records the result at line 18 of its log. The original campaign recording remains intact.
 
 ## Journal
 

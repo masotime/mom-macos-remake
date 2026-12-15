@@ -107,7 +107,30 @@ def campaign_result(row):
     return "Campaign score"
 
 
-def verify(run, binary, in_progress=False):
+def stalemate_lines(log):
+    """Both log formats record the round cap. Neither determines the campaign result."""
+    messages = {
+        "Combat exceeded maximum number of turns, defender wins",
+        "Stalemate. The defenders hold the field.",
+    }
+    return [line for line, entry in enumerate(log, 1)
+            if entry.rstrip().partition("[INFO] ")[2] in messages]
+
+
+def verify_stalemates(run, expected):
+    log = run/"play.log"
+    if not log.exists():
+        require(expected is None, "Missing battle log")
+        return
+    with log.open(encoding="utf-8", errors="replace") as f:
+        lines = stalemate_lines(f)
+    if expected is not None:
+        require(len(lines) == expected, f"Expected {expected} stalemates, found {len(lines)}")
+    details = " on lines " + ", ".join(map(str, lines)) if lines else ""
+    print(f"Logged tactical stalemates: {len(lines)}{details}")
+
+
+def verify(run, binary, in_progress=False, expect_stalemates=None):
     verify_origin(json.loads((run/"origin.json").read_bytes()), binary)
     inputs = sorted((run/"in").glob("*.json"))
     replies = sorted((run/"out").glob("*.json"))
@@ -165,6 +188,7 @@ def verify(run, binary, in_progress=False):
     print(f"{capital}, turn {turn+1}, {len(inputs):,} commands, {len(seen):,} captures, "
           f"{len(requests)-len(declined)} verified saves, {ticks:,} ticks")
     if finished:
+        verify_stalemates(run, expect_stalemates)
         result, shot = finished
         print(f"{result}. Inspect the score at {shot}.png")
     else:
@@ -175,7 +199,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run")
     parser.add_argument("--binary", type=Path, default=base/"campaign-player")
-    parser.add_argument("--in-progress", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--in-progress", action="store_true")
+    mode.add_argument("--expect-stalemates", type=int,
+                      help="Check the number of tactical round limits in a completed run")
     args = parser.parse_args()
     require(re.fullmatch(r"[\w-]+", args.run), "Use the run identifier")
-    verify(base/args.run, args.binary, args.in_progress)
+    verify(base/args.run, args.binary, args.in_progress, args.expect_stalemates)

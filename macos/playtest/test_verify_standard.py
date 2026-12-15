@@ -1,11 +1,13 @@
 """Synthetic command and checkpoint pairs. No game data required."""
+from contextlib import redirect_stdout
 import gzip
+from io import StringIO
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from verify_standard import campaign_result, checkpoint
+from verify_standard import campaign_result, checkpoint, stalemate_lines, verify_stalemates
 
 
 class TestResult(unittest.TestCase):
@@ -14,6 +16,27 @@ class TestResult(unittest.TestCase):
                       ["game.finishConquest"], ["game.doSpellOfMasteryVictory"]):
             with self.subTest(trace=trace):
                 self.assertIsNone(campaign_result(dict(trace=trace, defeated=False)))
+
+    def test_stalemates(self):
+        lines = [
+            "log.go:21: [INFO] Defender wins!",
+            "log.go:21: [INFO] Combat exceeded maximum number of turns, defender wins\n",
+            "log.go:21: [INFO] Attacker wins!",
+            "log.go:21: [INFO] Stalemate. The defenders hold the field.\n",
+            "log.go:21: [DEBUG] Stalemate. The defenders hold the field.",
+        ]
+        self.assertEqual(stalemate_lines(lines), [2, 4])
+        self.assertIsNone(campaign_result(dict(trace=["game.doCombat"], defeated=True)))
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            with self.assertRaisesRegex(ValueError, "Missing battle log"):
+                verify_stalemates(root, 0)
+            (root/"play.log").write_text("\n".join(s.strip() for s in lines))
+            with self.assertRaisesRegex(ValueError, "found 2"):
+                verify_stalemates(root, 1)
+            with redirect_stdout(StringIO()) as out:
+                verify_stalemates(root, 2)
+            self.assertIn("2 on lines 2, 4", out.getvalue())
 
     def test_conquest(self):
         row = dict(trace=["score.", "game.endCampaign", "game.finishConquest"])
