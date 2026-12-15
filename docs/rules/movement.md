@@ -9,6 +9,20 @@ The engine priced a few terrain names and had doubled the Magic Spirit's strateg
 - [Roads](https://masterofmagic.fandom.com/wiki/Roads) cost half a move on foot. Flyers use one whole point. An enchanted road is free except in the combined pathfinding and swimming mode. At `WIZARDS.EXE` file offset `0xCECED` the masked flags must equal **both** road bits. The [reconstructed flying branch](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/UnitMove.c#L1244-L1260) checks either flag. Follow the binary here.
 - [The route planner](../../game/magic/game/movement.go), [order preview](../../game/magic/game/move_order.go) and movement charge the same entry costs including diagonals. The army can still spend its last fraction entering expensive ground. The planner now checks friendly space, boarding capacity, active ships and sailing restrictions. A gate cannot create a stack above nine. Imported stacks no longer deactivate every ready unit.
 
+## Older native maps
+
+The cellular generator could leave a land marker in a finished map. The game shows it as Grasslands on both Arcanus (`0x001`) and Myrror (`0x2fb`). Older movement code charged for grass by terrain type. When movement switched to the Classic table, its entry for that marker blocked walking. A valid adjacent order could trigger a red flash, and longer routes could silently detour.
+
+[HalfMoves](../../game/magic/terrain/movement.go) now looks up the ordinary grassland row for this marker. Walkers and Foresters pay one point, Mountaineers pay three and ships still cannot sail over land. Roads, flight and combined abilities follow the regular rules. This works on load with no file conversion. Saving again preserves the map size, tile IDs and locations.
+
+The [synthetic check](../../game/magic/terrain/movement_test.go) covers travel modes without any game files. With `MOM_DATA` set to the local Classic DOS folder, the [campaign checks](../../game/magic/game/movement_test.go) also compare land and water access across all tile variants and exercise a westward step from forest onto old grass after loading. They check position, points and terrain again after saving and reloading. [New Game](../../game/magic/maplib/world_test.go) checks both planes at each land size for leftover markers.
+
+```sh
+python3 macos/with_go_cache.py go test -mod=readonly -count=1 -v \
+  -run '^(TestLegacyGrassMovement|TestLegacyGrassAfterLoad|TestCampaignTerrainAndTravelModes|TestWorldBudgets)$' \
+  ./game/magic/terrain ./game/magic/game ./game/magic/maplib
+```
+
 ## Information available to a player
 
 The wizard and engineer planners used positions on **both** planes, even behind fog. A player could deduce unseen patrols, sites, terrain and disconnected seas from rejected orders or detours. Only known sites, known cities and visible stacks on the current plane now block the preview. Unknown ground gets a provisional price, with the true cost and any encounter resolved at the step. This intentionally limits scouting by cursor even where the [DOS route routine](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MainScr.c#L6648-L6842) reads hidden units. The neutral faction uses an unrestricted map.

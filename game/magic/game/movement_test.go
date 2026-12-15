@@ -14,7 +14,8 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
 
-func TestCampaignTerrainAndTravelModes(t *testing.T) {
+func campaignMovementData(t *testing.T) *terrain.TerrainData {
+	t.Helper()
 	root := os.Getenv("MOM_DATA")
 	if root == "" {
 		t.Skip("set MOM_DATA for campaign terrain")
@@ -22,6 +23,20 @@ func TestCampaignTerrainAndTravelModes(t *testing.T) {
 	td, err := terrain.ReadCampaignTerrain(lbx.CacheFromPath(root))
 	if err != nil {
 		t.Fatal(err)
+	}
+	return td
+}
+
+func TestCampaignTerrainAndTravelModes(t *testing.T) {
+	td := campaignMovementData(t)
+	// Check every variant, including IDs no longer emitted by New Game.
+	for i, entry := range td.Tiles {
+		tile := entry.Tile
+		_, walk := td.HalfMoves(tile, false, false, false, false)
+		_, sail := td.HalfMoves(tile, false, false, false, true)
+		if walk != tile.IsLand() || sail != tile.IsWater() {
+			t.Errorf("tile %#x (%s): walking %t, sailing %t", i, tile.Name(), walk, sail)
+		}
 	}
 	walk, forest, climb, swim, spirit, fly := units.HighMenSpearmen, units.HighElfSpearmen, units.DwarfSwordsmen, units.LizardSpearmen, units.MagicSpirit, units.SkyDrake
 	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
@@ -63,6 +78,42 @@ func TestCampaignTerrainAndTravelModes(t *testing.T) {
 		check(terrain.TileGrasslands1, 0, walk)
 		check(terrain.TileGrasslands1, .5, spirit)
 		check(terrain.TileGrasslands1, 0, spirit, walk)
+	}
+}
+
+func TestLegacyGrassAfterLoad(t *testing.T) {
+	td := campaignMovementData(t)
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m, _, _ := raidWorld()
+		m.Plane = plane
+		m.ArcanusMap.Data, m.MyrrorMap.Data = td, td
+		w := m.GetMap(plane)
+		w.Map.Terrain[4][5] = terrain.TileForest1.Index(plane)
+		w.Map.Terrain[3][5] = terrain.TileLand.Index(plane)
+		p := m.GetHumanPlayer()
+		p.AddUnit(units.MakeOverworldUnit(units.HighElfSpearmen, 4, 5, plane))
+		p.LiftFogSquare(4, 5, 1, plane)
+
+		m = roundTripFieldwork(t, m)
+		p = m.GetHumanPlayer()
+		s := p.FindStack(4, 5, plane)
+		if s == nil {
+			t.Fatalf("%v: lost Spearmen on load", plane)
+		}
+		path, ok := m.FindPath(4, 5, 3, 5, p, s, p.GetFog(plane))
+		if !ok || len(path) != 1 || path[0] != image.Pt(3, 5) || m.travelPlan(p, s, path, true).today != 1 {
+			t.Fatalf("%v: expected an immediate westward step, got %v", plane, path)
+		}
+		cost, ok := m.ComputeTerrainCost(s, 4, 5, 3, 5, m.GetMap(plane), nil)
+		if !ok || cost.ToFloat() != 1 {
+			t.Fatalf("%v: entry cost %v, allowed %t", plane, cost, ok)
+		}
+		s.Move(-1, 0, cost, m.GetNormalizeCoordinateFunc())
+		m = roundTripFieldwork(t, m)
+		s = m.GetHumanPlayer().FindStack(3, 5, plane)
+		if s == nil || !s.OutOfMoves() || m.GetMap(plane).Map.Terrain[3][5] != terrain.TileLand.Index(plane) {
+			t.Fatalf("%v: lost move, charge or original terrain on reload", plane)
+		}
 	}
 }
 

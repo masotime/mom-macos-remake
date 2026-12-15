@@ -22,6 +22,11 @@ python3 macos/with_go_cache.py sh -ec '
 - Use a fresh temporary `--out` for spot checks. Preserve the original campaign records, comparison baselines and restored movie. Run `python3 macos/storage.py` to [measure shared APFS storage](macos/coverage/README.md#where-the-space-in-build-went).
 - Use the [gallery publishers](macos/playtest/README.md#lossless-screenshots) for completed runs. Archive full-size screenshots as lossless JPEG XL and use APFS clones where possible. Encoder success, size and dimensions are sufficient for conversion. Skip per-image decoding and pixel comparisons. Use `screenshots.resolve` for individual captures. Keep game artwork and thumbnails in their existing formats.
 
+## Preserve saved campaigns across map changes
+
+- When changing the map generator, terrain rules, movement or save format, check how the change affects existing campaigns. Older maps can have different dimensions and tile IDs. Keep them playable without regenerating the world or overwriting player files.
+- Test the affected action after loading an older map, then save and reload in isolation. Cover both planes and a fresh campaign. Include a regression test with synthetic data when fixing a compatibility bug. Use local archives for the [terrain and legacy movement checks](docs/rules/movement.md#older-native-maps) and keep private saves out of Git.
+
 ## Commit and push as you go
 
 - At the start of a task, check `git status -sb` and `git remote get-url --push origin`. The destination is `masotime/mom-macos-remake` on GitHub. The default branch is `main`.

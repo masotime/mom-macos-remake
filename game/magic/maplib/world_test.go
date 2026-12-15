@@ -75,6 +75,9 @@ func TestWorldBudgets(t *testing.T) {
 			for x := range m.Width() {
 				for y := range m.Height() {
 					p := image.Pt(x, y)
+					if m.Map.Terrain[x][y] == terrain.TileLand.Index(m.Plane) {
+						t.Fatalf("%v size %d: legacy grass placeholder at %v", m.Plane, size, p)
+					}
 					if !m.water(p) {
 						land++
 					}

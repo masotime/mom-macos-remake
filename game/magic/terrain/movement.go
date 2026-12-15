@@ -44,6 +44,12 @@ func ReadCampaignTerrain(cache *lbx.LbxCache) (*TerrainData, error) {
 
 // HalfMoves is the cost before applying flying, roads, pathfinding or boarding.
 func (t *TerrainData) HalfMoves(tile Tile, forester, mountaineer, swimming, sailing bool) (int, bool) {
+	// The old cellular generator saved TileLand as grass, but its unused
+	// movement row blocks walkers. Use the normal grass row on either
+	// plane without changing the map or the serialized terrain ID.
+	if tile.index == IndexBugGrass {
+		tile = TileGrasslands1
+	}
 	if tile.index >= 0 && tile.index < len(t.movement) {
 		row := t.movement[tile.index]
 		price := row.Walking
