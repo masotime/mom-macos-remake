@@ -14,17 +14,19 @@ The repository includes the code, HD artwork, fonts, shaders, all 2,352 unit ani
 
 For the HD build, use an Apple silicon Mac, Apple command line tools, Go 1.27 or later and Python 3.11 or later. You can build and play with the checked-in renders without installing Blender. Keep the original data outside the repository.
 
-## Recover the December 2026 checkpoint
+## Build the latest version
 
-Use Git with SHA-256 repository support. This checkpoint was published with Git 2.56.1. Clone the tagged snapshot, then set `MOM_DATA` to the directory containing `MAGIC.LBX`, `INTRO.LBX` and the other English Classic archives. For the latest development version, omit `--branch hd-checkpoint-2026-12-13`.
+Use Git with SHA-256 repository support. The original checkpoint used Git 2.56.1. Clone `main` for the game and both animation studios. The historical tag `hd-checkpoint-2026-12-13` predates the studios. Set `MOM_DATA` to the directory containing `MAGIC.LBX`, `INTRO.LBX` and the other English Classic archives.
 
 ```sh
-git clone --branch hd-checkpoint-2026-12-13 https://github.com/masotime/mom-macos-remake.git
+git clone https://github.com/masotime/mom-macos-remake.git
 cd mom-macos-remake
 export MOM_DATA="$HOME/Downloads/master_of_magic_classic/DOS"
-go mod download
-go mod verify
-python3 macos/verify_assets.py
+python3 macos/with_go_cache.py sh -ec '
+  go mod download
+  go mod verify
+  python3 macos/verify_assets.py
+'
 ```
 
 ### Recreate the restored movie
@@ -46,18 +48,22 @@ Skipping this step leaves a playable HD game with live scaling of the original o
 ### Package and launch
 
 ```sh
-python3 macos/build.py --hd --data "$MOM_DATA"
+python3 macos/with_go_cache.py python3 macos/build.py --hd --data "$MOM_DATA"
 open "dist/Master of Magic HD.app"
 ```
 
-The builder signs the arm64 app locally. It also uses the GOG icon if `gog_master_of_magic_2.0.0.3.sh` is next to the DOS directory. The icon is optional. The finished bundle contains your licensed files, so keep it private.
+The builder signs three arm64 apps in `dist/`. **Cutscene Studio** previews spell discoveries and outpost founding. **Combat Studio** previews units, formations and attacks. Open either app directly, pick a scene and drag the timeline. See [studio controls, timing and sources](macos/studios/README.md) for details.
+
+The game uses the optional GOG icon if `gog_master_of_magic_2.0.0.3.sh` is next to the DOS directory. All three apps contain licensed files. Keep them private.
 
 To verify a full restoration, quit the game and run the following checks. They compare the artwork and restored movie with the recorded hashes, check the signature and the 101 copied archives, and run the opening through to the main menu in an isolated background process. The movie hashes describe the tested Apple silicon build. Different inference hardware can produce different pixels.
 
 ```sh
-python3 macos/verify_assets.py --app "dist/Master of Magic HD.app"
-python3 macos/coverage/check_bundle.py --data "$MOM_DATA" --background --menu-only
-go test -mod=readonly ./game/magic/... ./lib/... ./macos/...
+python3 macos/with_go_cache.py sh -ec '
+  python3 macos/verify_assets.py --app "dist/Master of Magic HD.app" --studios
+  python3 macos/coverage/check_bundle.py --data "$MOM_DATA" --background --menu-only
+  go test -mod=readonly ./game/magic/... ./lib/... ./macos/...
+'
 ```
 
 ## Playing and developing
@@ -70,7 +76,8 @@ Back up `~/Library/Application Support/Master of Magic HD/` separately for perso
 | --- | --- |
 | Controls, startup and game options | [Mac guide](macos/README.md) · [Startup](macos/opening/README.md) · [Bookshelves](macos/opening/options.md) |
 | Map controls, city budgets and empire income | [Gameplay guide and regression checks](macos/coverage/gameplay.md) |
-| Unit cards, saves, movement, learning spells and founding outposts | [Playtest changes and checks](docs/rules/field-notes.md) |
+| Preview spells, settlers and combat units | [Cutscene Studio and Combat Studio](macos/studios/README.md) |
+| Unit cards, saves, movement and earlier animations | [Playtest changes and checks](docs/rules/field-notes.md) |
 | Wizard presets and research | [Presets](macos/opening/presets.md) · [Classic spellbook rules](macos/opening/spellbooks.md) |
 | Find or change artwork | [Art guide](macos/art/README.md) · [Runtime asset inventory](macos/coverage/assets.tsv) |
 | Edit unit models and animations | [Blender guide](macos/art/figure/README.md) · [Scene inventory](macos/art/figure/scenes.tsv) · [Unit roster](game/magic/combat/hdart/roster.tsv) |

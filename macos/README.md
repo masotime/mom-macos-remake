@@ -4,6 +4,8 @@ For a fresh clone, follow the [recovery instructions](../README.md). The game ne
 
 **[Master of Magic HD.app](../dist/Master%20of%20Magic%20HD.app)** plays the opening movie and waits at the main menu. Click or press Escape, Space or Return to skip the movie. Choose **New Game → set the options → OK → Custom** to design a wizard. Choose **Quick Start** for a random campaign. **Continue** opens the most recent save and **Load** lets you choose a slot.
 
+**[Cutscene Studio](../dist/Cutscene%20Studio.app)** opens on Merlin learning Summoning Circle. **[Combat Studio](../dist/Combat%20Studio.app)** opens on Longbowmen facing a Guardian Spirit. Both work independently of your saves. [Studio guide](studios/README.md) · [Local preview movies](../dist/Previews/Animation-studio/index.html)
+
 **New Game** remembers the four dropdown choices when you press **OK**. Cancel keeps your last confirmed settings. In **Custom → Books and Abilities**, click the position for the number of books you want or drag along the shelf and release. Click **×** to empty a realm. The shelf under the portrait shows your committed books.
 
 **Saved Presets** is next to Custom. When you finish a custom wizard and reach Select Race, the game saves the wizard with its starting spells and research pool. Next time, select that wizard, check **Wizard**, **Spells** or **Research**, and press **OK** to choose a new race and banner. **Edit copy** keeps the original. **Delete** asks for confirmation and leaves campaigns intact.
@@ -14,7 +16,7 @@ For map controls and finances, see the [gameplay guide](coverage/gameplay.md) or
 
 [Game Options and spellbook controls](opening/options.md) · [Options and shelf walkthrough](../dist/Startup/mac-options/index.html) · [Setup changes](opening/options.tsv)
 
-The [startup guide](opening/README.md) covers the opening, setup, save behavior and the optional `-sample` launch. [Earlier Mac walkthrough from naming through Continue](../dist/Startup/mac/index.html). [Browse the 1440p startup checks](../dist/Startup/index.html). See the [play guide, preview images and art sources](art/README.md) for controls, saves and the Blender workflow. To rebuild this version, run `python3 macos/build.py --hd`.
+The [startup guide](opening/README.md) covers the opening, setup, save behavior and the optional `-sample` launch. [Earlier Mac walkthrough from naming through Continue](../dist/Startup/mac/index.html). [Browse the 1440p startup checks](../dist/Startup/index.html). See the [play guide, preview images and art sources](art/README.md) for controls, saves and the Blender workflow. To rebuild this version, run `python3 macos/with_go_cache.py python3 macos/build.py --hd`.
 
 [Current graphics audit](coverage/README.md) · [Compare the HD builds](../dist/Coverage/index.html) · [Screen guide](coverage/guide.md) · [Saved-turn replays](coverage/replays.md) · [Changes since the campaign](coverage/changed-files.tsv)
 

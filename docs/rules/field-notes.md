@@ -6,6 +6,8 @@
 
 This was a short check on a private copy of the campaign at displayed turn 91. Each branch started from the same file. The optional local gallery has ten full-size stills and two movies with the game’s music. Its files stay under `dist/`. The game uses the installed Classic archives for the music.
 
+The [15 December animation update](../../macos/studios/README.md) supersedes the staging and timing in rows 8–11. Use Cutscene Studio for the current animations and Combat Studio for the units in rows 12–13.
+
 ## What changed
 
 | Note | Player-visible behavior | Where to look |

@@ -4,6 +4,8 @@
 
 The [opening movie](../opening/README.md) leads to a main menu. Select **New Game**, set the options and choose **OK**. Select a preset or **Custom**. Custom lets you choose the portrait, name, books, abilities and eligible spells. Choose a race and banner, then name your capital. Ordinary campaigns begin with the nearby area visible. Saved campaigns keep their exploration history.
 
+For live previews of the 196 unit designs, spell discoveries and outpost founding, see [the animation studios](../studios/README.md). The guide also covers the [Blender scripts for the lectern and founding party](stage/).
+
 The examples below use the optional Alderkeep sample. Launch it with `open -n "dist/Master of Magic HD.app" --args -sample` from the project root. You start as Merlin with the High Men, two rivals, a neutral faction and a hand-prepared valley. The enlarged starting city, treasury, mixed field army and area revealed 15 tiles in each direction belong to the sample. The surrounding world, encounters, buildings and battles can vary.
 
 [Compare 1440p frames](../../dist/Playtest/index.html) · [Campaign journal](../playtest/journal.md) · [Find a screen or a fix](../playtest/changes.md) · [Latest art prompts](prompts/)
