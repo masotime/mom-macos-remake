@@ -78,11 +78,18 @@ func TestBattleSpellChargesAndMana(t *testing.T) {
 	if left == 0 || !m.castUnitSpell(system, u) || u.SpellCharges[bolt] != left-1 || u.CastingSkill != 0 || !u.MovesLeft.IsZero() || !u.Casted || a.Casted || a.Player.GetMana() != 500 {
 		t.Fatalf("charge %d -> %d, skill %v, wizard %v", left, u.SpellCharges[bolt], u.CastingSkill, a.Casted)
 	}
+	if !u.chargeTarget {
+		t.Fatal("innate ability lost the target selected before casting")
+	}
 	v := a.units[0]
+	v.previousTarget = m.DefendingArmy.units[0]
 	v.Spells.AddSpell(bolt)
 	v.CastingSkill = 45
 	if !m.castUnitSpell(system, v) || v.CastingSkill != 5 || m.castUnitSpell(system, v) || a.Casted {
 		t.Fatalf("caster skill %v", v.CastingSkill)
+	}
+	if v.previousTarget != nil || v.chargeTarget {
+		t.Fatal("mana cast kept a stale action target")
 	}
 }
 

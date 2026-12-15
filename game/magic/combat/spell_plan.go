@@ -203,6 +203,11 @@ func (m *CombatModel) castUnitSpell(system SpellSystem, u *ArmyUnit) bool {
 		return false
 	}
 	m.InvokeSpell(system, a, u, s, func(ok bool) {
+		// A charge gets its target during action selection (including
+		// the summon marker). A spell paid from skill targets later.
+		base := s
+		base.OverrideCost = 0
+		u.previousTarget, u.chargeTarget = nil, u.SpellCharges[base] > 0
 		m.RemoteUnitCastSpell(u, s)
 		m.doUnitCast(u, s)
 		if ok {

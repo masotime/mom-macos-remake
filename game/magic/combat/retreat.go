@@ -102,44 +102,29 @@ func (m *CombatModel) checkRetreat() {
 	if other.Player.GetWizard().Banner == data.BannerBrown || (m.Zone.City != nil && m.DefendingArmy.Player.GetWizard().Banner != data.BannerBrown) {
 		return
 	}
-	// FinalState is polled every frame. Reconsider when a unit has fallen
-	// or control or the round has changed.
-	opponents, allies := m.controlledUnits(other), m.controlledUnits(human)
-	mark := [3]int{m.CurrentTurn, len(opponents), len(allies)}
-	if mark == m.retreatCheck {
-		return
-	}
-	m.retreatCheck = mark
+	// Active units contribute to strength. The risk check also includes
+	// passengers and docked ships that never occupied a tactical tile.
+	opponents := m.controlledUnits(other)
 	hero, workers := false, true
-	for _, u := range opponents {
+	countRisk := func(u *ArmyUnit) {
 		hero = hero || u.Unit.IsHero()
 		workers = workers && (u.HasAbility(data.AbilityCreateOutpost) || u.HasAbility(data.AbilityConstruction))
+	}
+	for _, u := range opponents {
+		countRisk(u)
+	}
+	for _, u := range other.deployed {
+		if u.uninvolved {
+			countRisk(u)
+		}
 	}
 	if !hero && !workers {
 		return
 	}
-	strength := func(roster []*ArmyUnit, needsTarget bool) int {
-		value, power := 0, 0
-		for _, u := range roster {
-			if needsTarget && !slices.ContainsFunc(allies, func(v *ArmyUnit) bool {
-				if v.IsInvisible() && !u.HasAbility(data.AbilityIllusionsImmunity) && !m.IsAdjacentToEnemy(u) {
-					return false
-				}
-				return !v.IsFlying() || u.IsFlying() || u.CanRangeAttack() || u.HasAbility(data.AbilityThrown) || u.HasAbility(data.AbilityFireBreath) || u.HasAbility(data.AbilityLightningBreath)
-			}) {
-				continue
-			}
-			melee, shots := u.strategicStrength(false), u.strategicStrength(true)
-			power += melee + shots
-			value += effectiveHits(u.GetHealth(), u.GetDefense()) + melee + shots
-		}
-		if power == 0 {
-			return 0
-		}
-		return value
-	}
-	own := strength(opponents, true)
-	if own == 0 || strength(allies, false) >= 4*own {
+	// Wounds, curses and spent ammunition can change the result without
+	// a casualty or a round change. Use the spell planner's live strength.
+	own := m.engagedStrength(other, opponents)
+	if own == 0 || battleMode(own, m.engagedStrength(human, m.controlledUnits(human))) == 0 {
 		other.Fled = true
 	}
 }

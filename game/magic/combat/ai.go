@@ -49,6 +49,7 @@ func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u 
 		return
 	}
 
+	u.chargeTarget = false
 	if u.CanRangeAttack() {
 		d := m.chooseOpponent(u, other, true, false)
 		if d != nil && !(u.shotType() == artifact.Missile && d.HasAbility(data.AbilityMissileImmunity) &&
@@ -287,8 +288,9 @@ func doAIMovementPathfinding(m *CombatModel, actions AIUnitActionsInterface, u *
 			return distanceTo(p.X, p.Y, target) == 1 && m.canStrikeFrom(u, p.X, p.Y, target)
 		})
 	}
+	// Even a failed search replaces the previous order.
+	u.previousTarget = d
 	if d != nil {
-		u.previousTarget = d
 		if engage(d) {
 			return true
 		}

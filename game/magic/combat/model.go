@@ -543,6 +543,7 @@ const (
 
 type ArmyUnit struct {
     previousTarget *ArmyUnit
+    chargeTarget bool // A planned innate or item charge can target a square instead of an opponent.
     OnFloatingIsland bool
     uninvolved bool // Retained in deployment for settlement, never on a tactical tile
     // unique id to identify the unit, for use in networked combat
@@ -1757,7 +1758,6 @@ type CombatModel struct {
 
     // Arena matches have no campaign difficulty or computer retreat policy.
     CampaignDifficulty *data.DifficultySetting
-    retreatCheck [3]int
     DiedWhileFleeing int
 
     Turn Team

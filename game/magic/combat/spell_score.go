@@ -36,11 +36,35 @@ func battleMode(own, enemy int) int {
 	}
 }
 
+// In round one every active unit counts. From round two, a computer
+// unit must have a target from its most recent order. Evaluate that order
+// even if the target is no longer visible. Never roll for a new target here.
+func (m *CombatModel) engagedStrength(a *Army, active []*ArmyUnit) int {
+	needsTarget := m.CurrentTurn >= 2 && !a.Player.IsHuman()
+	value, armed := 0, false
+	for _, u := range active {
+		if needsTarget && u.previousTarget == nil && !u.chargeTarget {
+			continue
+		}
+		value += u.battleValue()
+		// The original also checks the raw attack columns. Its ranged
+		// column includes breath, thrown attacks and gazes.
+		if !armed {
+			_, special := u.shortRange()
+			armed = u.GetMeleeAttackPower() > 0 || special > 0 || (u.CanRangeAttack() && u.GetRangedAttackPower() > 0)
+		}
+	}
+	if !armed {
+		return 0
+	}
+	return value
+}
+
 func (m *CombatModel) assess(army *Army) battleSituation {
 	enemy := m.GetOppositeArmyForPlayer(army.Player)
 	friends, foes := m.controlledUnits(army), m.controlledUnits(enemy)
 	b := battleSituation{allies: len(friends), enemies: len(foes), enchantments: len(enemy.Enchantments), threats: make(map[data.MagicType]int)}
-	own, theirs, total := 0, 0, 0
+	total := 0
 	for _, u := range friends {
 		if u.GetRace() != data.RaceFantastic {
 			b.normal++
@@ -62,14 +86,12 @@ func (m *CombatModel) assess(army *Army) battleSituation {
 		case data.ChaosMagic:
 			b.chaos++
 		}
-		own += u.battleValue()
 	}
 	for _, u := range foes {
 		n, r := u.Figures(), u.GetRangedAttackPower()
 		if u.CastingSkill > 0 || u.GetRangedAttackDamageType() == units.DamageRangedMagical {
 			b.leakable = true
 		}
-		theirs += u.battleValue()
 		b.largest = max(b.largest, n)
 		special, power := u.shortRange()
 		total += (u.GetMeleeAttackPower() + max(r, power)) * n
@@ -154,7 +176,7 @@ func (m *CombatModel) assess(army *Army) battleSituation {
 			b.threats[realm] = 100 * v / total
 		}
 	}
-	b.mode = battleMode(own, theirs)
+	b.mode = battleMode(m.engagedStrength(army, friends), m.engagedStrength(enemy, foes))
 	if army == m.AttackingArmy && m.Zone.City != nil && len(m.Tiles) > 0 {
 		b.walled = m.AnyTile(func(t *Tile) bool { return t.Wall != nil && !t.WallDestroyed })
 	}

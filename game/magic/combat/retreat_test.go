@@ -157,3 +157,91 @@ func TestWithdrawalReportsBothPerspectives(t *testing.T) {
 		}
 	}
 }
+
+// The last order still counts while its target is airborne. Only the unit's
+// next decision may replace it. Human units count even with Auto enabled.
+func TestRetreatUsesAssignedTargets(t *testing.T) {
+	m, human := movementField(units.HighMenSpearmen)
+	a := m.DefendingArmy
+	a.units, a.deployed = nil, nil
+	ai := fieldOpponent(m, units.HighMenSpearmen, 6, 5)
+	m.AttackingArmy.Auto = true
+	m.CurrentTurn = 1
+	if m.assess(a).mode != 3 {
+		t.Fatal("first round should count both armies")
+	}
+	m.CurrentTurn = 2
+	if m.assess(a).mode != 0 {
+		t.Fatal("unassigned AI troop counted after first round")
+	}
+	actions := &trackAction{}
+	doAI(m, nil, actions, ai)
+	if actions.hit != human || m.assess(a).mode != 3 {
+		t.Fatal("melee assignment failed to restore equal strength")
+	}
+	human.AddEnchantment(data.UnitEnchantmentFlight)
+	if m.assess(a).mode != 3 {
+		t.Fatal("replanned the unit's order while assessing strength")
+	}
+	doAI(m, nil, &trackAction{}, ai)
+	if ai.previousTarget != nil || m.assess(a).mode != 0 {
+		t.Fatal("stale target kept a grounded unit in the estimate")
+	}
+}
+
+func TestRetreatRiskAndMidRoundDamage(t *testing.T) {
+	d := data.DifficultyAverage
+	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSpearmen)
+	m.CurrentTurn, m.CampaignDifficulty = 2, &d
+	a := m.DefendingArmy
+	a.Player.GetWizard().Banner = data.BannerRed
+	a.AddNoncombatant(hero.MakeHeroSimple(hero.HeroTorin))
+	u := a.units[0]
+	u.previousTarget = m.AttackingArmy.units[0]
+	m.checkRetreat()
+	if a.Fled {
+		t.Fatal("equal forces")
+	}
+	u.TakeDamage(5, DamageNormal)
+	m.checkRetreat()
+	if a.Fled {
+		t.Fatal("three of eight spearmen remain, still above a quarter")
+	}
+	u.TakeDamage(1, DamageNormal)
+	m.checkRetreat()
+	if !a.Fled {
+		t.Fatal("two of eight remain, risked passenger hero should trigger retreat")
+	}
+
+	m = strategicFixture(true, units.GreatDrake, units.HighMenSettlers)
+	m.CurrentTurn, m.CampaignDifficulty = 2, &d
+	a = m.DefendingArmy
+	a.Player.GetWizard().Banner = data.BannerRed
+	a.AddNoncombatant(units.MakeOverworldUnit(units.Trireme, 1, 1, data.PlaneArcanus))
+	m.checkRetreat()
+	if a.Fled {
+		t.Fatal("docked ship counted as a builder")
+	}
+}
+
+func TestAIRequiresAttackPower(t *testing.T) {
+	shooter := units.HighMenBowmen
+	shooter.MeleeAttackPower = 0
+	m := strategicFixture(true, shooter, units.HighMenSpearmen)
+	a := m.AttackingArmy
+	u := a.units[0]
+	u.RangedAttacks = 1
+	if m.engagedStrength(a, a.units) <= 0 {
+		t.Fatal("armed ranged unit ignored")
+	}
+	u.UseRangeAttack()
+	if u.GetHealth() == 0 || m.engagedStrength(a, a.units) != 0 {
+		t.Fatal("counted hit points without any attack strength")
+	}
+	shooter.Abilities = []data.Ability{data.MakeAbilityValue(data.AbilityThrown, 2)}
+	m = strategicFixture(true, shooter, units.HighMenSpearmen)
+	a = m.AttackingArmy
+	if m.engagedStrength(a, a.units) <= 0 {
+		t.Fatal("raw attack check ignored short-range power")
+	}
+}
