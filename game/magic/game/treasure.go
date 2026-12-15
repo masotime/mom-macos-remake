@@ -258,10 +258,10 @@ func (game *Game) makeTreasure(e *maplib.ExtraEncounter, point data.PlanePoint, 
 }
 
 func (game *Game) findTreasureItem(w setup.WizardCustom, limit int) *artifact.Artifact {
-    return game.drawItem(w, limit, "")
+    return game.rollArtifact(w, limit, "")
 }
 
-func (game *Game) drawItem(w setup.WizardCustom, limit int, crafting string) *artifact.Artifact {
+func (game *Game) rollArtifact(w setup.WizardCustom, limit int, crafting string) *artifact.Artifact {
     pool := game.Model.ArtifactPool
     if pool != nil && pool.Len() > 0 {
         for range 50 {

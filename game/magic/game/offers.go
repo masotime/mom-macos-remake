@@ -81,7 +81,7 @@ const (
 
 // DOS draws unit numbers, including heroes who cannot accept. Picking a
 // random eligible hero selects too many champions when few remain.
-func drawHero(p *player.Player, request heroRequest, roll func(int) int) *hero.Hero {
+func rollHero(p *player.Player, request heroRequest, roll func(int) int) *hero.Hero {
 	if p.FreeHeroSlots() == 0 {
 		return nil
 	}
@@ -119,16 +119,16 @@ func drawHero(p *player.Player, request heroRequest, roll func(int) int) *hero.H
 
 func summonedHero(p *player.Player, champion bool) *hero.Hero {
 	if champion {
-		return drawHero(p, freeChampion, dice.IntN)
+		return rollHero(p, freeChampion, dice.IntN)
 	}
-	return drawHero(p, freeHero, dice.IntN)
+	return rollHero(p, freeHero, dice.IntN)
 }
 
 func (game *Game) maybeHireHero(p *player.Player) {
 	if dice.IntN(100) >= heroChance(p) || !p.CanRecruit(1) {
 		return
 	}
-	h := drawHero(p, paidHero, dice.IntN)
+	h := rollHero(p, paidHero, dice.IntN)
 	if h == nil {
 		return
 	}

@@ -66,7 +66,7 @@ func TestEventPressureAndRetries(t *testing.T) {
 		}
 		return 0
 	}
-	e, _ := g.drawEvent(roll)
+	e, _ := g.rollEvent(roll)
 	if e == nil || e.Type != RandomEventDonation || p.Gold != 600 || pulls != 5 || m.LastEventTurn != 150 {
 		t.Fatal(e, p.Gold, pulls)
 	}
@@ -81,7 +81,7 @@ func TestEventPressureAndRetries(t *testing.T) {
 		t.Fatal("sixth roll")
 	}
 	pulls = 0
-	e, _ = g.drawEvent(func(n int) int {
+	e, _ = g.rollEvent(func(n int) int {
 		if n == 18 {
 			pulls++
 			return 10

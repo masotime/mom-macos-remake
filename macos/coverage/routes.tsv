@@ -286,8 +286,6 @@ game/magic/game/cast.go	Game.makeGlobalEnchantmentSelectionUI	17	guarded 17	40b2
 game/magic/game/cast.go	Game.selectLocationForSpell	17	composition 2 / layer 11 / metrics/vector 4	261b4686519a21baad5c7845
 game/magic/game/cast.go	Game.showCastNewBuilding	1	composition 1	f30ce0115de54c3b34af939c
 game/magic/game/cast.go	Game.showCityEarthquake	1	composition 1	f30ce0115de54c3b34af939c
-game/magic/game/event_roll.go	Game.advanceEvents	1	composition 1	adfe470081adef7ce6453088
-game/magic/game/event_roll.go	Game.tryEvent	1	composition 1	3b18fac5bfd14cf8ba5ccb7f
 game/magic/game/game.go	Game.Draw	1	composition 1	b79662c0ff88ba319f360781
 game/magic/game/game.go	Game.DrawGame	10	composition 1 / guarded 9	7875a35e7d22aad57a55813b
 game/magic/game/game.go	Game.GetFogImage	1	canvas 1	9415a5982b514d36282b824f
@@ -399,14 +397,10 @@ game/magic/game/learn-spell.go	Game.doLearnSpell	1	composition 1	5cf9b9375ba6239
 game/magic/game/learn-spell.go	Game.wizlabAnimation	11	guarded 11	22272bca16991015a0f7e2a8
 game/magic/game/mercenaries.go	MakeHireMercenariesScreenUI	20	HD art 5 / composition 1 / guarded 10 / layout 3 / native 1	057499d3bc7240f2981ea69b
 game/magic/game/merchant.go	MakeMerchantScreenUI	9	guarded 9	39c2d1f32e35d4fc7570ac80
-game/magic/game/offers.go	Game.maybeHireHero	1	composition 1	fc8ce4708eb20cce48b81929
-game/magic/game/offers.go	summonedHero	2	composition 2	aaf3842a2c82e306170d0d5f
-game/magic/game/rival_orders.go	Game.orderRivalSpell	1	composition 1	fe7bab98b28ee7d78e30d0d5
 game/magic/game/road.go	Game.ShowRoadBuilder	17	composition 1 / layer 13 / metrics/vector 3	31227e7dbf4de70853ea6f5e
 game/magic/game/road.go	RoadMap.DrawLayer2	1	native 1	3d7164adb7661e0a162b4fcd
 game/magic/game/road.go	RoadMap.DrawTileLayer2	7	composition 2 / native 1 / vector 4	750f778b0542d5ede1200fcb
 game/magic/game/surveyor.go	Game.doSurveyor	43	composition 2 / layer 14 / metrics/vector 27	bd31fc42555104a58f3a9b7d
-game/magic/game/treasure.go	Game.findTreasureItem	1	composition 1	24f96751da01db8756554621
 game/magic/game/undead.go	MakeUndeadUI	17	canvas 2 / metrics/vector 1 / upstream 14	7840d2a5c5934af670e9cfd8
 game/magic/game/vault.go	Game.showItemPopup	1	native 1	1077a627f3bfa6f83101c368
 game/magic/game/vault.go	Game.vaultWithItem	35	HD art 2 / composition 8 / guarded 23 / layout 2	e599543ab260aedf0e7af159

@@ -70,7 +70,7 @@ func TestRivalOrderAndSalvage(t *testing.T) {
 	g := &Game{Model: m, Events: make(chan GameEvent, 8)}
 	p.Wizard.Retorts = append(p.Wizard.Retorts, data.RetortArtificer)
 	m.ArtifactPool = artifact.MakeCatalog([]artifact.Artifact{{Name: "Major", Cost: 650, Major: true}})
-	if a := g.drawItem(p.Wizard, 1000, "Enchant Item"); a != nil {
+	if a := g.rollArtifact(p.Wizard, 1000, "Enchant Item"); a != nil {
 		t.Fatal("major item in minor pool")
 	}
 	if !m.ArtifactPool.Serialize()[0].Major {

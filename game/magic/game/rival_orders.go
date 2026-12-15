@@ -21,7 +21,7 @@ func (g *Game) orderRivalSpell(p *player.Player, s spellbook.Spell) {
 		if s.Name == "Create Artifact" {
 			limit = 30000
 		}
-		item := g.drawItem(p.Wizard, limit, s.Name)
+		item := g.rollArtifact(p.Wizard, limit, s.Name)
 		if item == nil {
 			return
 		}

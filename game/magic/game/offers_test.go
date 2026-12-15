@@ -117,7 +117,7 @@ func TestSummonChampionRealmAndFallback(t *testing.T) {
 		for _, book := range []data.MagicType{data.LifeMagic, data.DeathMagic, data.ChaosMagic} {
 			p.Wizard.Books = []data.WizardBook{{Magic: book, Count: 1}}
 			for _, request := range []heroRequest{paidHero, freeChampion} {
-				got := drawHero(p, request, func(n int) int {
+				got := rollHero(p, request, func(n int) int {
 					if n == 10 {
 						return h.GetLbxIndex() - 24
 					}
@@ -137,7 +137,7 @@ func TestSummonChampionRealmAndFallback(t *testing.T) {
 	}
 	for _, i := range []int{0, 27} {
 		calls := 0
-		h := drawHero(p, freeChampion, func(n int) int {
+		h := rollHero(p, freeChampion, func(n int) int {
 			calls++
 			if calls <= 100 && n == 10 {
 				return 3
@@ -152,7 +152,7 @@ func TestSummonChampionRealmAndFallback(t *testing.T) {
 		}
 	}
 	p.HeroPool[hero.HeroBrax].Status = hero.StatusDead
-	if h := drawHero(p, freeHero, func(n int) int {
+	if h := rollHero(p, freeHero, func(n int) int {
 		if n != 24 {
 			t.Fatal(n)
 		}
@@ -170,7 +170,7 @@ func TestHeroRollSlots(t *testing.T) {
 		if index == 29 || index == 32 {
 			p.Wizard.Books[0].Magic = data.DeathMagic
 		}
-		h := drawHero(p, paidHero, func(n int) int { return index })
+		h := rollHero(p, paidHero, func(n int) int { return index })
 		if h == nil || h.GetLbxIndex() != index {
 			t.Fatal(index)
 		}
@@ -178,7 +178,7 @@ func TestHeroRollSlots(t *testing.T) {
 		if index >= 24 {
 			request, slot = freeChampion, index-24
 		}
-		if drawHero(p, request, func(n int) int { return slot }) != h {
+		if rollHero(p, request, func(n int) int { return slot }) != h {
 			t.Fatal("summon", index)
 		}
 	}

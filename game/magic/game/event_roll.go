@@ -197,7 +197,7 @@ func (g *Game) tryEvent(kind RandomEventType, p *player.Player, roll func(int) i
 		p.Gold -= gold
 		return MakePiracyEvent(turn, gold, p), nil
 	case RandomEventGift:
-		item := g.drawItem(p.Wizard, 0, "Create Artifact")
+		item := g.rollArtifact(p.Wizard, 0, "Create Artifact")
 		if item == nil {
 			return nil, nil
 		}
@@ -271,7 +271,7 @@ func (kind RandomEventType) conjunction() bool {
 	return false
 }
 
-func (g *Game) drawEvent(roll func(int) int) (*RandomEvent, GameEvent) {
+func (g *Game) rollEvent(roll func(int) int) (*RandomEvent, GameEvent) {
 	m := g.Model
 	pressure := m.eventPressure()
 	if roll(512) >= pressure {
@@ -331,7 +331,7 @@ func (g *Game) advanceEvents(enabled bool, roll func(int) int) {
 	m := g.Model
 	changed := false
 	if enabled {
-		if e, extra := g.drawEvent(roll); e != nil {
+		if e, extra := g.rollEvent(roll); e != nil {
 			changed = true
 			if !e.Instant {
 				m.RandomEvents = append(m.RandomEvents, e)
