@@ -1990,11 +1990,10 @@ func (game *Game) maybeBuyFromMerchant(player *playerlib.Player) {
     }
 }
 
-// FIXME: add a "reason" of fizzling, like "Spell X was fizzled because of Y"
+// Use a generic fallback when a detailed report would reveal hidden defenses.
 func (game *Game) ShowFizzleSpell(spell spellbook.Spell, caster *playerlib.Player) {
     if caster.IsHuman() {
         game.Events <- &GameEventNotice{
-            // FIXME: align this message with how dos mom does it
             Message: fmt.Sprintf("The spell %v has fizzled.", spell.Name),
         }
     }
@@ -3543,7 +3542,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
             metWizard := game.discoverWizards(yield)
 
             if entityInfo.ContainsEnemy(stack.X(), stack.Y(), stack.Plane(), player) {
-                // FIXME: this should get all stacks at the given location and merge them into a single stack for combat
+                // doCombat assembles the full garrison from this stack and its location.
                 otherStack := entityInfo.FindStack(stack.X(), stack.Y(), stack.Plane())
                 if otherStack != nil {
                     otherCity := entityInfo.FindCity(stack.X(), stack.Y(), stack.Plane())
@@ -4655,7 +4654,6 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     defeatedDefenders = combatModel.DefeatedDefenders - len(defendingArmy.Uncredited)
     defeatedAttackers = combatModel.DefeatedAttackers - len(attackingArmy.Uncredited)
 
-    // FIXME: resolve the attacker/defender stack at the end of combat?
     for _, unit := range combatModel.AttackingArmy.RecalledUnits {
         recalledAttackers = append(recalledAttackers, unit.Unit.(units.StackUnit))
     }

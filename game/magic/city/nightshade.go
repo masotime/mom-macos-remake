@@ -29,16 +29,31 @@ func (c *City) EffectiveNightshade() int {
 	return 0
 }
 
-// Check only on the hostile spell paths that permit automatic counters.
-// For example, Earthquake bypasses this check entirely.
+// A single cast can meet several defenses. Report what actually fired
+// without having the UI reroll a Nightshade check.
+type SpellCounters struct {
+	Consecration, Ward, Nightshade bool
+}
+
+func (r SpellCounters) Blocked() bool {
+	return r.Consecration || r.Ward || r.Nightshade
+}
+
+// Only hostile spells subject to automatic counters reach this point.
+// Earthquake, for example, bypasses the check entirely.
+func (c *City) CheckSpellCounters(spell spellbook.Spell, cost int, owner spellbook.RetortOwner) SpellCounters {
+	r := SpellCounters{
+		Consecration: (spell.Magic == data.ChaosMagic || spell.Magic == data.DeathMagic) && c.HasEnchantment(data.CityEnchantmentConsecration),
+		Ward:         c.IsProtectedAgainst(spell.Magic),
+	}
+	if plants := c.EffectiveNightshade(); plants > 0 {
+		r.Nightshade = spellbook.RollDispelChance(spellbook.ComputeDispelChance(100*plants, cost, spell.Magic, owner))
+	}
+	return r
+}
+
 func (c *City) Counters(spell spellbook.Spell, cost int, owner spellbook.RetortOwner) bool {
-	if c.IsProtectedAgainst(spell.Magic) {
-		return true
-	}
-	if (spell.Magic == data.ChaosMagic || spell.Magic == data.DeathMagic) && c.HasEnchantment(data.CityEnchantmentConsecration) {
-		return true
-	}
-	return spellbook.RollDispelChance(spellbook.ComputeDispelChance(100*c.EffectiveNightshade(), cost, spell.Magic, owner))
+	return c.CheckSpellCounters(spell, cost, owner).Blocked()
 }
 
 func (c *City) MaybeDispelNightshade() {

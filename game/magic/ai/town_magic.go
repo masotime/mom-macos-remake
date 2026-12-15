@@ -23,14 +23,21 @@ func townValue(c *city.City, fortress int) int {
 
 func EnemyTown(p *player.Player, world player.AIServices, s spellbook.Spell) *city.City {
 	enchant := data.GetCityEnchantmentByName(s.Name)
+	// The classic AI checks Chaos Ward for Earthquake, even though
+	// the spell is Nature and ignores automatic counters during resolution.
+	ward := s.Magic
+	if s.Name == "Earthquake" {
+		ward = data.ChaosMagic
+	}
 	best := 0
 	var target *city.City
 	for _, victim := range hostileWizards(p, world.GetEnemies(p)) {
+		// Inverted in 1.31. Only the human selector rejects a ruler with Death books.
 		if s.Name == "Evil Presence" && victim.Wizard.MagicLevel(data.DeathMagic) == 0 {
 			continue
 		}
 		for _, c := range victim.GetCities() {
-			if !p.IsTileExplored(c.X, c.Y, c.Plane) || c.HasEnchantment(data.CityEnchantmentConsecration) || !c.CanTarget(s) || enchant != data.CityEnchantmentNone && c.HasEnchantment(enchant) {
+			if !p.IsTileExplored(c.X, c.Y, c.Plane) || c.HasEnchantment(data.CityEnchantmentConsecration) || c.IsProtectedAgainst(ward) || enchant != data.CityEnchantmentNone && c.HasEnchantment(enchant) {
 				continue
 			}
 			score := townValue(c, 200)

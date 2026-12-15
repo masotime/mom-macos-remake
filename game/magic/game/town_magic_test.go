@@ -1,11 +1,14 @@
 package game
 
 import (
+	"strings"
+	"testing"
+
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
-	"testing"
 )
 
 func TestRivalTownCasts(t *testing.T) {
@@ -59,5 +62,141 @@ func TestRivalCurseRespectsKnowledgeAndWards(t *testing.T) {
 	}
 	if _, ok := (<-g.Events).(*GameEventNotice); !ok || g.Model.Plane != data.PlaneArcanus {
 		t.Fatal("should notify without moving camera")
+	}
+}
+
+func TestCounteredCurseReaction(t *testing.T) {
+	for _, charismatic := range []bool{false, true} {
+		g, h, p, _ := conquestFixture()
+		if charismatic {
+			h.Wizard.Retorts = []data.Retort{data.RetortCharismatic}
+		}
+		g.Model.Settings.Difficulty = data.DifficultyAverage
+		p.Personality = player.Ruthless
+		p.AwarePlayer(h)
+		h.AwarePlayer(p)
+		r, _ := p.GetDiplomaticRelation(h)
+		r.VisibleRelation = 0
+		c := conquestTown(p, 1, false)
+		h.LiftFogSquare(c.X, c.Y, 1, c.Plane)
+		c.AddEnchantment(data.CityEnchantmentDeathWard, p.GetBanner())
+		c.AddEnchantment(data.CityEnchantmentConsecration, p.GetBanner())
+		g.doCastSpell(h, spellbook.Spell{Name: "Famine", Magic: data.DeathMagic, CastCost: 200})
+		if len(g.Events) != 1 {
+			t.Fatal("missing target prompt")
+		}
+		choose := (<-g.Events).(*GameEventSelectLocationForSpell)
+		choose.SelectedFunc(nil, c.X, c.Y)
+		want := -5
+		if charismatic {
+			want = -2
+		}
+		if c.HasEnchantment(data.CityEnchantmentFamine) || r.VisibleRelation != want || len(g.Events) != 1 {
+			t.Fatalf("blocked curse, charismatic %t, relation %d, events %d", charismatic, r.VisibleRelation, len(g.Events))
+		}
+		if got := (<-g.Events).(*GameEventNotice).Message; got != "Consecration and Death Ward stopped Famine at Tower." {
+			t.Fatal(got)
+		}
+	}
+}
+
+func TestEvilPresenceRepick(t *testing.T) {
+	g, h, p, _ := conquestFixture()
+	c := conquestTown(p, 1, false)
+	p.Wizard.Books = []data.WizardBook{{Magic: data.DeathMagic, Count: 1}}
+	p.AwarePlayer(h)
+	r, _ := p.GetDiplomaticRelation(h)
+	before := *r
+	c.AddEnchantment(data.CityEnchantmentConsecration, p.GetBanner())
+	s := spellbook.Spell{Name: "Evil Presence", Magic: data.DeathMagic, CastCost: 100}
+	g.doCastSpell(h, s)
+	if len(g.Events) != 1 {
+		t.Fatal("expected target selection")
+	}
+	choice := (<-g.Events).(*GameEventSelectLocationForSpell)
+	choice.SelectedFunc(nil, c.X, c.Y)
+	if len(g.Events) != 2 || c.HasEnchantment(data.CityEnchantmentEvilPresence) || *r != before {
+		t.Fatal("invalid target consumed a curse or damaged relations")
+	}
+	if !strings.Contains((<-g.Events).(*GameEventNotice).Message, "Death books") {
+		t.Fatal("missing explanation")
+	}
+	next := (<-g.Events).(*GameEventSelectLocationForSpell)
+	if next.Spell != s || next.Player != h || next.LocationType != LocationTypeEnemyCity {
+		t.Fatal("wrong repick")
+	}
+}
+
+func TestClassicAITownWardFilters(t *testing.T) {
+	g, h, p, _ := conquestFixture()
+	c := conquestTown(h, 1, false)
+	p.DeclareWar(h)
+	p.LiftFogSquare(c.X, c.Y, 1, c.Plane)
+	quake := spellbook.Spell{Name: "Earthquake", Magic: data.NatureMagic}
+	evil := spellbook.Spell{Name: "Evil Presence", Magic: data.DeathMagic}
+	c.AddEnchantment(data.CityEnchantmentNatureWard, h.GetBanner())
+	if ai.EnemyTown(p, g.Model, quake) != c || ai.EnemyTown(p, g.Model, evil) != nil {
+		t.Fatal("rival rejected Nature Ward or targeted a ruler without Death books")
+	}
+	h.Wizard.Books = []data.WizardBook{{Magic: data.DeathMagic, Count: 1}}
+	c.AddEnchantment(data.CityEnchantmentChaosWard, h.GetBanner())
+	if ai.EnemyTown(p, g.Model, quake) != nil || ai.EnemyTown(p, g.Model, evil) != c {
+		t.Fatal("rival ignored Chaos Ward or rejected a ruler with Death books")
+	}
+}
+
+func TestTownCounterVisibility(t *testing.T) {
+	m, n, _ := raidWorld()
+	g := &Game{Model: m, Events: make(chan GameEvent, 5)}
+	h := m.GetHumanPlayer()
+	c := n.GetCities()[0]
+	c.AddBuilding(building.BuildingShrine)
+	m.ArcanusMap.SetBonus(1, 4, data.BonusNightshade)
+	s := spellbook.Spell{Name: "Black Wind", Magic: data.DeathMagic}
+	// A zero-cost order makes Nightshade certain. Exploring the town is
+	// insufficient to reveal current protections or unscouted deposits.
+	h.ExploreFogSquare(c.X, c.Y, 2, c.Plane)
+	for stage, want := range []string{"The spell Black Wind has fizzled.", "Local defenses stopped Black Wind at Town.", "Nightshade stopped Black Wind at Town.", "Consecration, Death Ward and Nightshade stopped Black Wind at Town."} {
+		switch stage {
+		case 1:
+			h.ArcanusFog[c.X][c.Y] = data.FogTypeVisible
+		case 2:
+			h.ArcanusFog[1][4] = data.FogTypeVisible
+		case 3:
+			c.AddEnchantment(data.CityEnchantmentConsecration, n.GetBanner())
+			c.AddEnchantment(data.CityEnchantmentDeathWard, n.GetBanner())
+		}
+		if !g.townBlocksSpell(h, c, s, 0) || len(g.Events) != 1 {
+			t.Fatalf("stage %d check", stage)
+		}
+		if got := (<-g.Events).(*GameEventNotice).Message; got != want {
+			t.Errorf("stage %d got %q, want %q", stage, got, want)
+		}
+	}
+}
+
+func TestTownCounterDefenderNotices(t *testing.T) {
+	g, h, p, _ := conquestFixture()
+	c := conquestTown(h, 1, false)
+	c.AddEnchantment(data.CityEnchantmentConsecration, h.GetBanner())
+	c.AddEnchantment(data.CityEnchantmentSorceryWard, h.GetBanner())
+	for name, realm := range map[string]data.MagicType{
+		"Black Wind": data.DeathMagic, "Stasis": data.SorceryMagic,
+		"Call the Void": data.ChaosMagic, "Raise Volcano": data.ChaosMagic, "Corruption": data.ChaosMagic,
+		"Famine": data.DeathMagic, "Chaos Rift": data.ChaosMagic,
+	} {
+		s := spellbook.Spell{Name: name, Magic: realm}
+		if !g.townBlocksSpell(p, c, s, 200) {
+			t.Fatal(name, "was not blocked")
+		}
+		if name == "Famine" || name == "Chaos Rift" {
+			if len(g.Events) != 0 {
+				t.Fatal(name, "disclosed a countered curse")
+			}
+			continue
+		}
+		if len(g.Events) != 1 || !strings.Contains((<-g.Events).(*GameEventNotice).Message, name) {
+			t.Fatal(name, "defender feedback")
+		}
 	}
 }

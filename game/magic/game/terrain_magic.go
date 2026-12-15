@@ -50,7 +50,6 @@ func (g *Game) castTerrain(p *player.Player, s spellbook.Spell, blocked func(*ci
 		if s.Name == "Raise Volcano" || s.Name == "Corruption" {
 			c, _ := g.Model.FindCity(pos.X, pos.Y, pos.Plane)
 			if blocked(c) {
-				g.ShowFizzleSpell(s, p)
 				return
 			}
 		}

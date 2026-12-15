@@ -170,7 +170,6 @@ func (g *Game) castArmy(p *player.Player, s spellbook.Spell, blocked func(*city.
 		if !friendly {
 			town, _ := g.Model.FindCity(x, y, plane)
 			if blocked(town) {
-				g.ShowFizzleSpell(s, p)
 				return
 			}
 		}

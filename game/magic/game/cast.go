@@ -97,9 +97,6 @@ type FizzleReason struct {
 
 func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
     power := spell.CounterCost(player.ComputeEffectiveSpellCost(spell, true))
-    blocked := func (town *citylib.City) bool {
-        return town != nil && town.Counters(spell, power, &player.Wizard)
-    }
     fizzled, reason := game.Model.counterSpell(player, spell, power, dice.IntN)
     if fizzled {
         if scale.HD && (reason.Owner == game.Model.GetHumanPlayer() || player == game.Model.GetHumanPlayer()) {
@@ -117,12 +114,18 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
     if enchantment := data.GetEnchantmentByName(spell.Name); enchantment != data.EnchantmentNone {
         if enchantment == data.DeathWish || enchantment == data.GreatUnsummoning {
             game.Events <- &GameEventCastGlobalEnchantment{Player: player, Enchantment: enchantment, After: func(){
-                game.globalAttack(player, spell, blocked, dice.IntN)
+                game.globalAttack(player, spell, func(town *citylib.City) bool {
+                    return town.Counters(spell, power, &player.Wizard)
+                }, dice.IntN)
             }}
         } else {
             game.castGlobalEnchantment(enchantment, player, spell)
         }
         return
+    }
+
+    blocked := func (town *citylib.City) bool {
+        return game.townBlocksSpell(player, town, spell, power)
     }
 
     if spell.IsSummoning() || spell.Name == "Resurrection" || spell.Name == "Summon Hero" || spell.Name == "Summon Champion" || spell.Name == "Incarnation" {
@@ -317,11 +320,9 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 "Evil Presence": data.CityEnchantmentEvilPresence,
             }[spell.Name]
             before := func (city *citylib.City) bool {
-                if blocked(city) {
-                    game.ShowFizzleSpell(spell, player)
-                    return false
-                }
-                return true
+                // Even a countered curse is a diplomatic incident.
+                game.townReaction(player, city, spell)
+                return !blocked(city)
             }
             game.doCastCityEnchantmentFull(spell, player, LocationTypeEnemyCity, curse, before, noCityCallback)
 
@@ -423,10 +424,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 city, owner := game.Model.FindCity(tileX, tileY, game.Model.Plane)
                 if city != nil {
                     if spell.Name == "Call the Void" {
-                        if blocked(city) {
-                            game.ShowFizzleSpell(spell, player)
-                            return
-                        }
+                        if blocked(city) { return }
                         game.townReaction(player, city, spell)
                         game.doCastOnMap(yield, tileX, tileY, 12, 72, spell.Name, func (x int, y int, animationFrame int) {})
                         game.strikeTown(player, owner, city, spell)
@@ -1064,7 +1062,6 @@ func (game *Game) doCastSpellWard(player *playerlib.Player, spell spellbook.Spel
 
     var selectCity func (coroutine.YieldFunc, int, int)
     selectCity = func (yield coroutine.YieldFunc, tileX int, tileY int) {
-        // FIXME: Show this only for enemies if detect magic is active and the city is known to the human player
         game.doMoveCamera(yield, tileX, tileY)
         chosenCity, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
         if chosenCity == nil {
@@ -1652,14 +1649,10 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                     case LocationTypeEnemyCity:
                         if !player.IsTileExplored(tileX, tileY, game.Model.Plane) { break }
                         for _, enemy := range game.Model.GetEnemies(player) {
-                            city := enemy.FindCity(tileX, tileY, game.Model.Plane)
-                            if city != nil {
-                                if !city.CanTarget(spell) {
-                                    game.doNotice(yield, ui, fmt.Sprintf("You cannot cast %v on this city", spell.Name))
-                                    break
-                                } else {
-                                    return tileX, tileY, false
-                                }
+                            // A ward can counter a cast after target confirmation.
+                            // It never prevents selecting the city for Earthquake.
+                            if enemy.FindCity(tileX, tileY, game.Model.Plane) != nil {
+                                return tileX, tileY, false
                             }
                         }
 
@@ -1671,14 +1664,7 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
 
                     case LocationTypeEnemyUnit:
                         if game.Model.visibleEnemyArmy(player, tileX, tileY, game.Model.Plane) != nil {
-                            city := entityInfo.FindCity(tileX, tileY, game.Model.Plane)
-
-                            if city != nil && !city.CanTarget(spell) {
-                                game.doNotice(yield, ui, fmt.Sprintf("You cannot cast %v on this unit", spell.Name))
-                                break
-                            } else {
-                                return tileX, tileY, false
-                            }
+                            return tileX, tileY, false
                         }
                 }
             }
@@ -1721,7 +1707,6 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
             town, enchantment = ai.FriendlyTown(player, game.Model, spell, dice.IntN)
         }
         if town == nil || enchantment == data.CityEnchantmentNone || !before(town) { return }
-        game.townReaction(player, town, spell)
         town.AddEnchantment(enchantment, player.GetBanner())
         if after(town) { game.completedMagic(player, spell) }
         town.UpdateUnrest()
@@ -1735,15 +1720,18 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
     }
     var selected func (yield coroutine.YieldFunc, tileX int, tileY int)
     selected = func (yield coroutine.YieldFunc, tileX int, tileY int) {
-        // FIXME: Show this only for enemies if detect magic is active and the city is known to the human player
-        game.doMoveCamera(yield, tileX, tileY)
-        chosenCity, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
+        chosenCity, owner := game.Model.FindCity(tileX, tileY, game.Model.Plane)
         if chosenCity == nil {
             return
         }
-
+        problem := ""
         if chosenCity.HasEnchantment(enchantment) {
-            game.Events <- &GameEventNotice{Message: fmt.Sprintf("This city already has a %v cast on it", spell.Name)}
+            problem = fmt.Sprintf("This city already has %s.", spell.DisplayName())
+        } else if spell.Name == "Evil Presence" && owner != nil && !owner.IsNeutral() && owner.Wizard.MagicLevel(data.DeathMagic) > 0 {
+            problem = "Evil Presence cannot affect a wizard with Death books. Choose another town."
+        }
+        if problem != "" {
+            game.Events <- &GameEventNotice{Message: problem}
             game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: locationType, SelectedFunc: selected}
             return
         }
@@ -1752,7 +1740,7 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
             return
         }
 
-        game.townReaction(player, chosenCity, spell)
+        game.doMoveCamera(yield, tileX, tileY)
         game.doAddCityEnchantment(yield, chosenCity, player, spell, enchantment)
         if after(chosenCity) { game.completedMagic(player, spell) }
         chosenCity.UpdateUnrest()
@@ -1773,7 +1761,6 @@ func (game *Game) doCastNewCityBuilding(spell spellbook.Spell, player *playerlib
     }
     var selected func (yield coroutine.YieldFunc, tileX int, tileY int)
     selected = func (yield coroutine.YieldFunc, tileX int, tileY int) {
-        // FIXME: Show this only for enemies if detect magic is active and the city is known to the human player
         game.doMoveCamera(yield, tileX, tileY)
         chosenCity, _ := game.Model.FindCity(tileX, tileY, game.Model.Plane)
         if chosenCity == nil {

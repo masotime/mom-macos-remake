@@ -117,3 +117,65 @@ func (g *Game) reportMapSpell(caster *player.Player, spell spellbook.Spell, pos 
 		g.reportForeignSpell(h, caster, spell, fmt.Sprintf("at (%d, %d) on %s", x, y, z))
 	}
 }
+
+// Town counters resolve after committing a targeted spell. World-wide
+// effects use the same rolls silently, once per town, in globalAttack.
+func (g *Game) townBlocksSpell(caster *player.Player, c *city.City, s spellbook.Spell, power int) bool {
+	if c == nil {
+		return false
+	}
+	counters := c.CheckSpellCounters(s, power, &caster.Wizard)
+	if !counters.Blocked() {
+		return false
+	}
+	h := g.spellObserver()
+	if h == nil {
+		return true
+	}
+	ownTown := c.GetBanner() == h.GetBanner()
+	if h != caster {
+		if !ownTown {
+			return true
+		}
+		// Only some spells request fizzle feedback for the defender.
+		switch s.Name {
+		case "Stasis", "Black Wind", "Corruption", "Raise Volcano", "Call the Void":
+		default:
+			return true
+		}
+	}
+	if !ownTown && !h.IsVisible(c.X, c.Y, c.Plane) {
+		g.ShowFizzleSpell(s, caster)
+		return true
+	}
+	var causes []string
+	if counters.Consecration {
+		causes = append(causes, "Consecration")
+	}
+	if counters.Ward {
+		causes = append(causes, s.Magic.String()+" Ward")
+	}
+	if counters.Nightshade {
+		known := ownTown
+		if !known {
+			for _, tile := range c.GetCatchmentArea() {
+				if tile.GetBonus() == data.BonusNightshade && h.IsVisible(tile.X, tile.Y, c.Plane) {
+					known = true
+					break
+				}
+			}
+		}
+		if known {
+			causes = append(causes, "Nightshade")
+		}
+	}
+	if len(causes) == 0 {
+		causes = append(causes, "Local defenses")
+	}
+	cause := causes[0]
+	if last := len(causes) - 1; last > 0 {
+		cause = strings.Join(causes[:last], ", ") + " and " + causes[last]
+	}
+	g.Events <- &GameEventNotice{Message: fmt.Sprintf("%s stopped %s at %s.", cause, s.DisplayName(), c.Name)}
+	return true
+}

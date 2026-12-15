@@ -1212,10 +1212,6 @@ func (city *City) IsProtectedAgainst(magic data.MagicType) bool {
     return false
 }
 
-func (city *City) CanTarget(spell spellbook.Spell) bool {
-    return !city.IsProtectedAgainst(spell.Magic)
-}
-
 // Gaia heals the entire five-by-five square, including its four corners.
 func (city *City) restoreLand(world *maplib.Map, roll func(int) int) {
     for dx := -2; dx <= 2; dx++ {
