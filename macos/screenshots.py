@@ -133,10 +133,16 @@ def _pack(path, effort, reuse=None, initial=None):
         raise FileExistsError(dest)
     with tempfile.TemporaryDirectory(dir=path.parent, prefix=".encoding-") as tmp:
         staged = Path(tmp)/dest.name
-        if reuse is None or not clone(reuse, staged):
-            subprocess.run(["cjxl", path.absolute(), staged.absolute(), "-d", "0", "-e", str(effort),
-                            "--strip_alpha=0", "--keep_invisible=1", "--num_threads=0", "--quiet"], check=True)
-        if not 0 < staged.stat().st_size < initial.st_size or size(staged) != SIZE:
+        try:
+            if reuse is None or not clone(reuse, staged):
+                subprocess.run(["cjxl", path.absolute(), staged.absolute(), "-d", "0", "-e", str(effort),
+                                "--strip_alpha=0", "--keep_invisible=1", "--num_threads=0", "--quiet"], check=True)
+            if not 0 < staged.stat().st_size < initial.st_size or size(staged) != SIZE:
+                return path
+        except subprocess.CalledProcessError as error:
+            # An interrupted recording can leave a PNG with a valid header
+            # but no end chunk. Keep it and continue with the other captures.
+            print(f"Keeping {path} ({error.cmd[0]} exited with {error.returncode})", file=sys.stderr)
             return path
         os.chmod(staged, stat.S_IMODE(initial.st_mode))
         os.utime(staged, ns=(initial.st_atime_ns, initial.st_mtime_ns))

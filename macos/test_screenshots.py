@@ -1,6 +1,7 @@
 """Tests use synthetic headers and a fake codec. No saved game or art is required."""
 from pathlib import Path
 import struct
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -53,6 +54,22 @@ class Screenshots(unittest.TestCase):
             screenshots.resolve(self.png)
         with self.assertRaises(FileExistsError):
             self.encode()
+
+    def test_rejected_capture_does_not_block_batch(self):
+        second = self.folder/"second.png"
+        second.write_bytes(self.data+b"more")
+
+        def encode(command, **kwargs):
+            if command[1] == self.png:
+                raise subprocess.CalledProcessError(1, command)
+            command[2].write_bytes(b"encoded")
+
+        with (patch("shutil.which", return_value="installed"),
+              patch.object(screenshots.subprocess, "run", side_effect=encode),
+              patch.object(screenshots.subprocess, "check_output", return_value="JPEG XL image, 2560x1440")):
+            self.assertEqual(screenshots.pack([self.png, second]), [self.png, second.with_suffix(".jxl")])
+        self.assertEqual(self.png.read_bytes(), self.data)
+        self.assertFalse(self.jxl.exists())
 
     def test_concurrent_change_preserves_source(self):
         info = self.png.stat()

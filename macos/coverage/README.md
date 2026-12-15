@@ -151,6 +151,21 @@ The median full-size capture was 5.8 MB. The opening, bookshelf, preset and ten-
 
 Compare volume free space separately with `df -k .` from the same shell. Snapshots and other applications can change that result. For spot checks, [render](render.py) only the relevant groups to a fresh temporary `--out` directory. The [screenshot publishers](../playtest/README.md#lossless-screenshots) can compress full-size evidence once a run is complete.
 
+### Cleanup results on December 14
+
+The Mac reported **122.88 GB more free space** after the temporary files were gone. The same sandboxed `df -k .` reading went from 928,000,000 to 1,048,000,000 available KiB. These are rounded volume readings. The project’s unique file data decreased by **124.17 GB**. Both measurements exclude the earlier Go cache cleanup.
+
+| APFS file data in decimal GB | Before | After |
+| --- | ---: | ---: |
+| Combined unique data in `.build`, `dist` and `game` | 202.44 | 78.27 |
+| Unique data referenced by `.build` | 196.40 | 74.79 |
+| Data held exclusively by `.build` | 119.59 | 23.82 |
+| Blocks counted once per path under `.build` | 451.54 | 152.15 |
+
+The two clone passes saved 77.49 GB across the combined directories. Retiring obsolete test builds, staging directories and redundant galleries released another 22.92 GB. The final screenshot pass saved 23.76 GB including shared copies. Original source snapshots, comparison baselines, distinct replays, signed apps in `dist`, the campaign recorder and saves were retained.
+
+Across 20,902 paths, 11,096 distinct screenshots went from 57.58 GB of PNGs to 35.12 GB of lossless JPEG XL. Nine originals were smaller as PNG. One partial capture from the old `ledger4` test could not be encoded and was left untouched. The local `.build/storage-audit/2026-12-14/` directory contains the before and after counts, retired paths and compressed screenshot manifest. These records stay on the recording Mac.
+
 ### Verify what was delivered
 
 ```sh
