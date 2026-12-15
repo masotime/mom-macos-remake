@@ -10,6 +10,11 @@ from subprocess import run
 import tempfile
 import zipfile
 
+if __package__:
+    from .screenshots import clone
+else:
+    from screenshots import clone
+
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / '.build'
 DIST = ROOT / 'dist'
@@ -55,7 +60,10 @@ def include_opening(data):
         file = cache / (key + '.png')
         if hashlib.sha256(file.read_bytes()).hexdigest() != expected:
             raise ValueError(f'Damaged restoration in {file}')
-        shutil.copyfile(file, dest / file.name)
+        # Share storage on APFS while keeping the signed app self-contained.
+        target = dest / file.name
+        if file.is_symlink() or not clone(file, target):
+            shutil.copyfile(file, target)
     print(f"Opening cinematic with {len(index['frames'])} restored frames", flush=True)
 
 
