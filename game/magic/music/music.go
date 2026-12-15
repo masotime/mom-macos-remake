@@ -206,6 +206,8 @@ type Music struct {
     XmiCache map[Song]*smf.SMF
     volumeMutex sync.Mutex // Guards volume and publishing/replacing MusicEvents.
     volume float64 // 1 for loud, 0 for silence
+    cue *CuePlayer // Guarded by volumeMutex, like MusicEvents.
+    discoveryPCM []byte
 
     // queue of songs being played. a new song can be pushed on top, or popped off
     songQueue []Songs
@@ -237,6 +239,9 @@ func (music *Music) SetVolume(volume float64) {
     music.volumeMutex.Lock()
     defer music.volumeMutex.Unlock()
     music.volume = volume
+    if music.cue != nil {
+        music.cue.SetVolume(volume)
+    }
 
     if music.MusicEvents != nil {
         // The one-slot queue currently carries only volume updates. Replace
@@ -471,6 +476,10 @@ func (music *Music) Stop() {
 
     music.volumeMutex.Lock()
     music.MusicEvents = nil
+    if music.cue != nil {
+        music.cue.Close()
+        music.cue = nil
+    }
     music.volumeMutex.Unlock()
 }
 
@@ -597,10 +606,9 @@ func (music *Music) RenderCue(index Song, ticks int) ([]byte, error) {
             return nil, fmt.Errorf("cue %d is too long for a preview", index)
         }
     }
-    const frame = 8 * audio.SampleRate / 60
-    pcm := make([]byte, ticks*frame)
-    for i := 0; i < len(pcm); i += frame {
-        if _, err := player.Read(pcm[i:i+frame]); err != nil {
+    pcm := make([]byte, ticks*bytesPerTick)
+    for i := 0; i < len(pcm); i += bytesPerTick {
+        if _, err := player.Read(pcm[i:i+bytesPerTick]); err != nil {
             return nil, err
         }
     }
