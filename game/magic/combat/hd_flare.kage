@@ -62,13 +62,13 @@ func Fragment(dst vec4,src vec2,tint vec4) vec4 {
 		return ink(Light+intensity*.74,edge*a*(intensity+.5*exp(-r*r*5)))
 	}
 	if Kind==5 {
-		// The doom bolt leaves a collapsing violet core.
+		// The doom bolt leaves a collapsing crimson core.
 		ang:=atan2(p.y,p.x+.00001)
 		w:=turbulence(p*6+t)
 		d:=r+.07*(w-.5)+.04*sin(5*ang-8*t)
 		shadow:=1-smoothstep(.07,.52,d)
 		rim:=exp(-abs(d-.36)*21)
-		return ink(vec3(.08,.015,.12)+rim*vec3(1.35,.32,1.1)+Light*w*.34,edge*a*(shadow+rim+w*.39))
+		return ink(vec3(.11,.011,.016)+rim*vec3(1.35,.22,.098)+Light*w*.34+vec3(.64,.37,.22)*rim*rim*rim,edge*a*(shadow+rim+w*.39))
 	}
 	// Fire bolt, fireball and the descending pillar of Flame Strike.
 	billow:=turbulence(p*vec2(4.5,3)+vec2(-t,6*t))

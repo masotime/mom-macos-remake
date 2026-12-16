@@ -111,27 +111,16 @@ game/magic/cityview/hdart/plots.go	Read	2	HD art 1 / native 1	e10d01b3e006bad87f
 game/magic/cityview/hdart/plots.go	init	19	HD art 11 / composition 5 / native 3	0c57840166f27dae3d506099
 game/magic/cityview/hdart/population.go	init	9	HD art 3 / native 6	447a147d05da3e7af881e923
 game/magic/combat/combat-screen.go	CombatScreen.AddSelectTargetsElements	1	HD art 1	fd7ba7ef27b8886ea1b51c1e
-game/magic/combat/combat-screen.go	CombatScreen.CreateBanishProjectile	1	timing 1	5b922058ba2716e2ef449718
 game/magic/combat/combat-screen.go	CombatScreen.CreateBerserkProjectile	1	timing 1	5483fe6aa3fdf3f36e8c8bee
 game/magic/combat/combat-screen.go	CombatScreen.CreateBlackSleepProjectile	1	timing 1	40614d298530a8bc2d3178c9
 game/magic/combat/combat-screen.go	CombatScreen.CreateBlessProjectile	1	timing 1	e2ef53df21f59998de28def7
 game/magic/combat/combat-screen.go	CombatScreen.CreateChaosChannelsProjectile	1	timing 1	0d3f85016044ccab80608674
 game/magic/combat/combat-screen.go	CombatScreen.CreateCloakOfFearProjectile	1	timing 1	879626d2fa5041df985a6905
-game/magic/combat/combat-screen.go	CombatScreen.CreateConfusionProjectile	1	timing 1	ff4c62b6d1bdc851551a672d
-game/magic/combat/combat-screen.go	CombatScreen.CreateCracksCallProjectile	1	timing 1	e1e5f23840b9538af5dd069c
 game/magic/combat/combat-screen.go	CombatScreen.CreateCreatureBindingProjectile	1	timing 1	7f5d0d86e58ed51df08f6766
 game/magic/combat/combat-screen.go	CombatScreen.CreateDeathSpellProjectile	1	timing 1	7edf2866bbc36cf71887ee8a
-game/magic/combat/combat-screen.go	CombatScreen.CreateDisintegrateProjectile	1	timing 1	629cd05fbab883864eecb717
-game/magic/combat/combat-screen.go	CombatScreen.CreateDispelEvilProjectile	1	timing 1	b073fe0106991383f978f5e9
-game/magic/combat/combat-screen.go	CombatScreen.CreateDispelMagicProjectile	1	timing 1	e77d9de4a3d3565d63d6a2f6
-game/magic/combat/combat-screen.go	CombatScreen.CreateDisruptProjectile	1	timing 1	2f3e7e3095e89946077d2e8c
-game/magic/combat/combat-screen.go	CombatScreen.CreateDoomBoltProjectile	1	timing 1	2358d602b526fafbc8b71984
 game/magic/combat/combat-screen.go	CombatScreen.CreateEldritchWeaponProjectile	1	timing 1	f52f570575693a02db8cce48
 game/magic/combat/combat-screen.go	CombatScreen.CreateElementalArmorProjectile	1	timing 1	863b839fc2bdf10abb2bf293
-game/magic/combat/combat-screen.go	CombatScreen.CreateFireBoltProjectile	1	timing 1	89ad43fdf9edf3dfaa192aca
-game/magic/combat/combat-screen.go	CombatScreen.CreateFireballProjectile	1	timing 1	ec8ad0959fc09757af1cacd3
 game/magic/combat/combat-screen.go	CombatScreen.CreateFlameBladeProjectile	1	timing 1	07f58d828398ce5356e16f7c
-game/magic/combat/combat-screen.go	CombatScreen.CreateFlameStrikeProjectile	1	timing 1	5dd174e7167059bd6230cdd4
 game/magic/combat/combat-screen.go	CombatScreen.CreateFlightProjectile	1	timing 1	408777bf745b2700d024d3f1
 game/magic/combat/combat-screen.go	CombatScreen.CreateGiantStrengthProjectile	1	timing 1	ec2392c9c21b9ca5cb9e9600
 game/magic/combat/combat-screen.go	CombatScreen.CreateGuardianWindProjectile	1	timing 1	7f93a0357f6d0eb145ccbbe8
@@ -141,38 +130,25 @@ game/magic/combat/combat-screen.go	CombatScreen.CreateHeroismProjectile	1	timing
 game/magic/combat/combat-screen.go	CombatScreen.CreateHolyArmorProjectile	1	timing 1	b6efb761e26273c095ebec90
 game/magic/combat/combat-screen.go	CombatScreen.CreateHolyWeaponProjectile	1	timing 1	0b9ade24f6f7faf4fa4f57a1
 game/magic/combat/combat-screen.go	CombatScreen.CreateHolyWordProjectile	1	timing 1	a343b2d94c1af19f1ddee7b8
-game/magic/combat/combat-screen.go	CombatScreen.CreateIceBoltProjectile	1	timing 1	b00f6c731d1516bb105b72bc
 game/magic/combat/combat-screen.go	CombatScreen.CreateImmolationProjectile	1	timing 1	79d3d8981a422d9b9df81160
 game/magic/combat/combat-screen.go	CombatScreen.CreateInvisibilityProjectile	1	timing 1	11af12a050103a7397ca922f
 game/magic/combat/combat-screen.go	CombatScreen.CreateInvulnerabilityProjectile	1	timing 1	b5faa73709282636d239e35e
 game/magic/combat/combat-screen.go	CombatScreen.CreateIronSkinProjectile	1	timing 1	46a1c32cf12e1a03c312666b
-game/magic/combat/combat-screen.go	CombatScreen.CreateLifeDrainProjectile	1	timing 1	eedd44fd62f666ba66cdf1cd
-game/magic/combat/combat-screen.go	CombatScreen.CreateLightningBoltProjectile	3	timing 3	a8d3701aabbc79399fc3512e
+game/magic/combat/combat-screen.go	CombatScreen.CreateLightningBoltProjectile	3	guarded 3	0d290e8e6ebed62f73191cda
 game/magic/combat/combat-screen.go	CombatScreen.CreateLionHeartProjectile	1	timing 1	8d4051fffb095ec953469d12
 game/magic/combat/combat-screen.go	CombatScreen.CreateMagicImmunityProjectile	1	timing 1	dc03d81eea8cf22e3c1be9cb
-game/magic/combat/combat-screen.go	CombatScreen.CreateMagicVortex	2	timing 2	6042ca7618d2a40edba90954
-game/magic/combat/combat-screen.go	CombatScreen.CreateMindStormProjectile	1	timing 1	7541321e3016532ff664cf45
-game/magic/combat/combat-screen.go	CombatScreen.CreatePetrifyProjectile	1	timing 1	4fc1d035fc0965cb1d20930f
-game/magic/combat/combat-screen.go	CombatScreen.CreatePossessionProjectile	1	timing 1	47ef2e33350b4d5a1d9bb5b1
-game/magic/combat/combat-screen.go	CombatScreen.CreatePsionicBlastProjectile	1	timing 1	a33f9caa14da346f6a36d59c
+game/magic/combat/combat-screen.go	CombatScreen.CreateMagicVortex	2	guarded 2	a2ba98c5b2e2962a413a771e
 game/magic/combat/combat-screen.go	CombatScreen.CreateRangeAttack	1	timing 1	8e83a8a69b63f7ad1a55726a
 game/magic/combat/combat-screen.go	CombatScreen.CreateRecallHeroProjectile	1	timing 1	c2232ab29e637af5bc23e5e9
 game/magic/combat/combat-screen.go	CombatScreen.CreateRegenerationProjectile	1	timing 1	7000d00cd9f6165be456a10a
 game/magic/combat/combat-screen.go	CombatScreen.CreateResistElementsProjectile	1	timing 1	ea1659ad9034723a2ede91f7
 game/magic/combat/combat-screen.go	CombatScreen.CreateResistMagicProjectile	1	timing 1	52ca028203f689b250409903
 game/magic/combat/combat-screen.go	CombatScreen.CreateRighteousnessProjectile	1	timing 1	172c8e6ae0bb207ed24a1369
-game/magic/combat/combat-screen.go	CombatScreen.CreateShatterProjectile	1	timing 1	08c359c8cfc30a0be9b47d9c
 game/magic/combat/combat-screen.go	CombatScreen.CreateSpellLockProjectile	1	timing 1	de2b838e5e9ac7c5af402713
-game/magic/combat/combat-screen.go	CombatScreen.CreateStarFiresProjectile	1	timing 1	94d96b81c0d1a2249a907af1
 game/magic/combat/combat-screen.go	CombatScreen.CreateStoneSkinProjectile	1	timing 1	0f16672ca7c954cb2f5c476e
-game/magic/combat/combat-screen.go	CombatScreen.CreateSummoningCircle	1	timing 1	864f683bbb7c328e0d09498e
 game/magic/combat/combat-screen.go	CombatScreen.CreateTrueSightProjectile	1	timing 1	ca30c62ad756d4f4877d8886
-game/magic/combat/combat-screen.go	CombatScreen.CreateVertigoProjectile	1	timing 1	e0fdec1a438b34d7d1fcd597
-game/magic/combat/combat-screen.go	CombatScreen.CreateWarpCreatureProjectile	1	timing 1	1f35fe74956bda0daef6e3a6
-game/magic/combat/combat-screen.go	CombatScreen.CreateWarpLightningProjectile	3	timing 3	f65ae42f5dec9ddd1cfe59a4
-game/magic/combat/combat-screen.go	CombatScreen.CreateWarpWoodProjectile	1	timing 1	9dd935e729719bb0b358851f
+game/magic/combat/combat-screen.go	CombatScreen.CreateWarpLightningProjectile	3	guarded 3	b132cc48b9e5ea6dce5cc794
 game/magic/combat/combat-screen.go	CombatScreen.CreateWeaknessProjectile	1	timing 1	9fe27dd57572a0f3b8c1edb1
-game/magic/combat/combat-screen.go	CombatScreen.CreateWebProjectile	1	timing 1	49d32c06236b564e6b9580f8
 game/magic/combat/combat-screen.go	CombatScreen.CreateWordOfDeathProjectile	1	timing 1	608a9bcc12e0d8e756e5213c
 game/magic/combat/combat-screen.go	CombatScreen.CreateWordOfRecallProjectile	1	timing 1	1038f572d43651ca6e720ed1
 game/magic/combat/combat-screen.go	CombatScreen.CreateWraithFormProjectile	1	timing 1	ac9375937d2d29f40db850af
@@ -182,7 +158,7 @@ game/magic/combat/combat-screen.go	CombatScreen.DrawHighlightedTile	2	layout 1 /
 game/magic/combat/combat-screen.go	CombatScreen.DrawWall	8	composition 3 / upstream 5	4c440b9f49e0c0b3a633b6f2
 game/magic/combat/combat-screen.go	CombatScreen.MakeInfoUI	18	guarded 18	92ce75951813b50be97a2689
 game/magic/combat/combat-screen.go	CombatScreen.MakeUI	45	HD art 2 / composition 4 / guarded 37 / layout 2	d8ac0f20c18f15a753f0f450
-game/magic/combat/combat-screen.go	CombatScreen.NormalDraw	63	HD art 2 / composition 23 / guarded 32 / layout 3 / metrics/vector 1 / upstream 2	47bdb3ba7f40f0afc7e689d8
+game/magic/combat/combat-screen.go	CombatScreen.NormalDraw	65	HD art 2 / composition 25 / guarded 32 / layout 3 / metrics/vector 1 / upstream 2	ab5f3330f7d96bce782a8b07
 game/magic/combat/combat-screen.go	CombatScreen.ShowCombatInfo	13	composition 1 / guarded 12	12e652669bed6f33b41b78e2
 game/magic/combat/combat-screen.go	CombatScreen.ShowExtraHighlight	3	guarded 3	704f0f21a33d7d8e5c0aa931
 game/magic/combat/combat-screen.go	CombatScreen.ShowUnitInfo	32	composition 1 / guarded 31	456498213f909763de114a23
@@ -197,19 +173,20 @@ game/magic/combat/combat-screen.go	CombatScreen.doSelectUnit	5	composition 2 / g
 game/magic/combat/combat-screen.go	CombatScreen.hudTop	1	guarded 1	9696d31483175bb998dbb001
 game/magic/combat/combat-screen.go	MakeCombatFonts	3	metrics/vector 3	3691917125cfed57e459350e
 game/magic/combat/combat-screen.go	MakeCombatScreen	3	canvas 1 / guarded 1 / layout 1	7ff189a86820d31330676d2a
+game/magic/combat/cues.go	CombatScreen.drawCues	1	composition 1	8f87636828a6b395afcd8d8c
 game/magic/combat/end-screen.go	CombatEndScreen.Draw	1	composition 1	331fb25e7a00673ac9af497b
 game/magic/combat/end-screen.go	CombatEndScreen.MakeUI	19	composition 2 / guarded 17	b4056a1c8f975e08db172644
+game/magic/combat/hd_battlefield.go	CombatScreen.fieldCast	1	composition 1	29e9f8a0f101881b9d2abd69
+game/magic/combat/hd_battlefield.go	radiance.weather	1	HD art 1	fa997a17aa68a643db887369
 game/magic/combat/hd_effects.go	CombatEndScreen.drawHDBattleEnd	18	HD art 17 / composition 1	3724c5cb89fdf63fa5ebfebf
 game/magic/combat/hd_effects.go	CombatScreen.addHDEffects	9	HD art 9	02bd7d862213b0a458ffedd7
-game/magic/combat/hd_effects.go	CombatScreen.createAura	1	timing 1	d8e6901a735e958eeb3c709f
+game/magic/combat/hd_effects.go	CombatScreen.createAura	1	guarded 1	3b6a4038dcbb41efd7901691
 game/magic/combat/hd_effects.go	CombatScreen.drawHDLandmark	2	native 2	5274de2001f4252d2a643ebf
-game/magic/combat/hd_effects.go	CombatScreen.drawSpellAura	2	HD art 1 / vector 1	176b81ffcc2bdf06ef2aec3e
 game/magic/combat/hd_effects.go	drawCasualties	3	HD art 3	a50ea73699df738c3953ffaa
 game/magic/combat/hd_figure.go	CombatScreen.drawGuardFormation	3	HD art 2 / composition 1	828ff07f6729ed258a436cf6
 game/magic/combat/hd_figure.go	CombatScreen.drawReservePortrait	2	HD art 1 / native 1	80fbeba458ede0ee77143fe6
 game/magic/combat/hd_flare.go	init	1	shader 1	49c7f28e95d02a53e509292d
 game/magic/combat/hd_flare.go	radiance.flare	1	native 1	8236e3c85ddfc93788234175
-game/magic/combat/hd_flare.go	radiance.sigil	2	HD art 2	7153ff50c22b20de7fe43764
 game/magic/combat/hd_hud.go	CombatScreen.drawHDArmy	5	HD art 4 / vector 1	8c5e7e73585b72b356f5c252
 game/magic/combat/hd_hud.go	CombatScreen.drawHDBar	12	HD art 4 / composition 7 / native 1	124f3d01b1cc3212e7ba170c
 game/magic/combat/hd_hud.go	CombatScreen.drawHDOverview	17	HD art 17	404ee3ac9121889f99f6b3d7
@@ -225,6 +202,10 @@ game/magic/combat/hd_hud.go	hudFill	1	vector 1	10aab871b7958d50584e6780
 game/magic/combat/hd_hud.go	hudHealth	2	HD art 2	4e07ed2de858fb71f714729b
 game/magic/combat/hd_hud.go	hudImage	1	native 1	4145812f06dd812ce8c1c9b8
 game/magic/combat/hd_hud.go	hudLabel	2	metrics/vector 2	be0ee755edec6ceb6babd010
+game/magic/combat/hd_magic.go	init	1	shader 1	a365260f36626d4ee7c7643f
+game/magic/combat/hd_magic.go	radiance.crest	2	HD art 1 / native 1	e58c1d8e535d7317ae2cc593
+game/magic/combat/hd_magic.go	radiance.pass	1	native 1	276e079dc602bc39989d2989
+game/magic/combat/hd_magic.go	radiance.rim	1	vector 1	427e0f258282a0a64c8ee78f
 game/magic/combat/hd_meadow.go	CombatScreen.drawTownRoads	1	native 1	d8246e99a376089424d074b5
 game/magic/combat/hd_meadow.go	battlefield	5	HD art 2 / native 3	b957cc16d1fdcc98f2f8c451
 game/magic/combat/hd_meadow.go	init	7	HD art 5 / native 1 / shader 1	c78e2d338fd0ad6d784756cb
@@ -240,10 +221,11 @@ game/magic/combat/hd_siege.go	init	3	HD art 1 / native 2	8893ab6d56f78bb5be2b84f
 game/magic/combat/hd_site.go	CombatScreen.groundHint	6	HD art 6	c344f6927293c85271ac65f1
 game/magic/combat/hd_site.go	drawSite	4	native 1 / vector 3	94588eccde4cc97f750b91db
 game/magic/combat/hd_site.go	groundKey.texture	1	native 1	2c30a553d3fe1c4bf02ccfae
-game/magic/combat/hd_spellfx.go	CombatScreen.curseFrames	1	timing 1	59234b799835cb53cab3dae3
-game/magic/combat/hd_spellfx.go	CombatScreen.drawHDProjectile	4	composition 4	f646383b2c709a0cd566509c
-game/magic/combat/hd_spellfx.go	CombatScreen.impactFrames	1	timing 1	8e0f6998309945f3d0c700e2
-game/magic/combat/hd_spellfx.go	CombatScreen.tagImpact	1	timing 1	9835ed2387fcf10ff9401efb
+game/magic/combat/hd_spellfx.go	CombatScreen.curseFrames	1	timing 1	b262676310b9bb78e93cf82f
+game/magic/combat/hd_spellfx.go	CombatScreen.drawHDProjectile	3	composition 3	55c882a575c88d4023472a8b
+game/magic/combat/hd_spellfx.go	CombatScreen.drawImpact	1	composition 1	928220ba180f4ddbd790d80f
+game/magic/combat/hd_spellfx.go	CombatScreen.impactFrames	1	timing 1	90d3362ab6084e3a00367f65
+game/magic/combat/hd_spellfx.go	CombatScreen.missile	1	guarded 1	aae296fde0d85ccf3e799045
 game/magic/combat/hd_spellfx.go	radiance.beam	1	vector 1	e336f1e3f5e0ed11f9ebdb93
 game/magic/combat/hd_spellfx.go	radiance.orb	1	vector 1	17ea9070d255d446f3a1825d
 game/magic/combat/hd_status.go	CombatScreen.drawHDStatus	2	HD art 1 / native 1	1890e20d82aaebcb83f1a568

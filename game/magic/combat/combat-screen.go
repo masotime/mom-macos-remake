@@ -235,7 +235,6 @@ type CombatScreen struct {
 
     Fonts CombatFonts
 
-    impactStyles map[*ebiten.Image]int
     DrawRoad bool
     DrawClouds bool
     // order to draw tiles in such that they are drawn from the top of the screen to the bottom (painter's order)
@@ -405,6 +404,7 @@ func MakeCombatScreen(cache *lbx.LbxCache, defendingArmy *Army, attackingArmy *A
         Model: model,
     }
 
+    if scale.HD { combat.observeEffects() }
     combat.resetCamera()
     combat.Drawer = combat.NormalDraw
     combat.TopDownOrder = combat.computeTopDownOrder()
@@ -612,75 +612,36 @@ func (combat *CombatScreen) createUnitProjectile(target *ArmyUnit, explodeImages
 }
 
 func (combat *CombatScreen) CreateIceBoltProjectile(target *ArmyUnit, strength int) *Projectile {
-    images, _ := combat.impactFrames(11)
-
-    loopImages := images[0:3]
-    explodeImages := images[3:]
-
-    effect := combat.Model.CreateIceBoltProjectileEffect(strength, combat)
-
-    return combat.createSkyProjectile(target, loopImages, explodeImages, effect)
+    return combat.missile("Ice Bolt", 11, 3, target, combat.Model.CreateIceBoltProjectileEffect(strength, combat))
 }
 
 func (combat *CombatScreen) CreateFireBoltProjectile(target *ArmyUnit, strength int) *Projectile {
-    images, _ := combat.impactFrames(0)
-    loopImages := images[0:3]
-    explodeImages := images[3:]
-
-    effect := combat.Model.CreateFireBoltProjectileEffect(strength, combat)
-
-    return combat.createSkyProjectile(target, loopImages, explodeImages, effect)
+    return combat.missile("Fire Bolt", 0, 3, target, combat.Model.CreateFireBoltProjectileEffect(strength, combat))
 }
 
 func (combat *CombatScreen) CreateFireballProjectile(target *ArmyUnit, strength int) *Projectile {
-    images, _ := combat.impactFrames(23)
-
-    loopImages := images[0:11]
-    explodeImages := images[11:]
-
-    effect := combat.Model.CreateFireballProjectileEffect(strength, combat)
-
-    return combat.createSkyProjectile(target, loopImages, explodeImages, effect)
+    return combat.missile("Fireball", 23, 11, target, combat.Model.CreateFireballProjectileEffect(strength, combat))
 }
 
 func (combat *CombatScreen) CreateStarFiresProjectile(target *ArmyUnit) *Projectile {
-    images, _ := combat.impactFrames(9)
-    explodeImages := images
-
-    effect := combat.Model.CreateStarFiresProjectileEffect(combat)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Star Fires", 9, target, UnitPositionMiddle, combat.Model.CreateStarFiresProjectileEffect(combat))
 }
 
 func (combat *CombatScreen) CreateDispelEvilProjectile(target *ArmyUnit, reduceResistance int) *Projectile {
-    images, _ := combat.impactFrames(10)
-    explodeImages := images
-
-    effect := combat.Model.CreateDispelEvilProjectileEffect(combat, reduceResistance)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Dispel Evil", 10, target, UnitPositionMiddle, combat.Model.CreateDispelEvilProjectileEffect(combat, reduceResistance))
 }
 
 func (combat *CombatScreen) CreatePsionicBlastProjectile(target *ArmyUnit, strength int) *Projectile {
-    images, _ := combat.impactFrames(16)
-    explodeImages := images
-
-    effect := combat.Model.CreatePsionicBlastProjectileEffect(strength, combat)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Psionic Blast", 16, target, UnitPositionMiddle, combat.Model.CreatePsionicBlastProjectileEffect(strength, combat))
 }
 
 func (combat *CombatScreen) CreateDoomBoltProjectile(target *ArmyUnit) *Projectile {
-    images, _ := combat.impactFrames(5)
-    loopImages := images[0:3]
-    explodeImages := images[3:]
-
-    effect := combat.Model.CreateDoomBoltProjectileEffect(combat)
-
-    return combat.createVerticalSkyProjectile(target, loopImages, explodeImages, effect)
+    return combat.missile("Doom Bolt", 5, 3, target, combat.Model.CreateDoomBoltProjectileEffect(combat))
 }
 
 func (combat *CombatScreen) CreateLightningBoltProjectile(target *ArmyUnit, strength int) *Projectile {
+    effect := combat.Model.CreateLightningBoltProjectileEffect(strength, combat)
+    if scale.HD { return hdCast("Lightning Bolt", target, effect) }
     images, _ := combat.impactFrames(24)
     // loopImages := images
     explodeImages := images
@@ -690,8 +651,6 @@ func (combat *CombatScreen) CreateLightningBoltProjectile(target *ArmyUnit, stre
 
     screenY -= float64(images[0].Bounds().Dy())/2
     screenX += float64(images[0].Bounds().Dx())/2
-
-    effect := combat.Model.CreateLightningBoltProjectileEffect(strength, combat)
 
     projectile := &Projectile{
         X: screenX,
@@ -711,6 +670,8 @@ func (combat *CombatScreen) CreateLightningBoltProjectile(target *ArmyUnit, stre
 }
 
 func (combat *CombatScreen) CreateWarpLightningProjectile(target *ArmyUnit) *Projectile {
+    effect := combat.Model.CreateWarpLightningProjectileEffect(combat)
+    if scale.HD { return hdCast("Warp Lightning", target, effect) }
     images, _ := combat.impactFrames(3)
     // loopImages := images
     explodeImages := images
@@ -721,8 +682,6 @@ func (combat *CombatScreen) CreateWarpLightningProjectile(target *ArmyUnit) *Pro
     screenX += 3
 
     // screenY -= float64(images[0].Bounds().Dy())
-
-    effect := combat.Model.CreateWarpLightningProjectileEffect(combat)
 
     projectile := &Projectile{
         X: screenX,
@@ -744,21 +703,11 @@ func (combat *CombatScreen) CreateWarpLightningProjectile(target *ArmyUnit) *Pro
 // player will never be nil, but unitCaster might be nil if the player is casting the spell
 // if a hero/unit is casting the spell then unitCaster will be non-nil
 func (combat *CombatScreen) CreateLifeDrainProjectile(target *ArmyUnit, reduceResistance int, player ArmyPlayer, unitCaster *ArmyUnit) *Projectile {
-    images, _ := combat.impactFrames(6)
-    explodeImages := images
-
-    effect := combat.Model.CreateLifeDrainProjectileEffect(reduceResistance, player, unitCaster, combat)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Life Drain", 6, target, UnitPositionMiddle, combat.Model.CreateLifeDrainProjectileEffect(reduceResistance, player, unitCaster, combat))
 }
 
 func (combat *CombatScreen) CreateFlameStrikeProjectile(target *ArmyUnit) *Projectile {
-    images, _ := combat.impactFrames(33)
-    explodeImages := images
-
-    effect := combat.Model.CreateFlameStrikeProjectileEffect(combat)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Flame Strike", 33, target, UnitPositionMiddle, combat.Model.CreateFlameStrikeProjectileEffect(combat))
 }
 
 func (combat *CombatScreen) CreateRecallHeroProjectile(target *ArmyUnit) *Projectile {
@@ -890,31 +839,15 @@ func (combat *CombatScreen) CreateCreatureBindingProjectile(target *ArmyUnit, re
 }
 
 func (combat *CombatScreen) CreatePetrifyProjectile(target *ArmyUnit, reduceResistance int) *Projectile {
-    images, _ := combat.impactFrames(12)
-    explodeImages := images
-
-    effect := combat.Model.CreatePetrifyProjectileEffect(combat, reduceResistance)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Petrify", 12, target, UnitPositionMiddle, combat.Model.CreatePetrifyProjectileEffect(combat, reduceResistance))
 }
 
 func (combat *CombatScreen) CreatePossessionProjectile(target *ArmyUnit, reduceResistance int) *Projectile {
-    // FIXME: verify
-    images, _ := combat.impactFrames(8)
-    explodeImages := images
-
-    effect := combat.Model.CreatePossessionProjectileEffect(reduceResistance)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Possession", 8, target, UnitPositionMiddle, combat.Model.CreatePossessionProjectileEffect(reduceResistance))
 }
 
 func (combat *CombatScreen) CreateConfusionProjectile(target *ArmyUnit, reduceResistance int) *Projectile {
-    images, _ := combat.impactFrames(20)
-    explodeImages := images
-
-    effect := combat.Model.CreateConfusionProjectileEffect(reduceResistance)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Confusion", 20, target, UnitPositionMiddle, combat.Model.CreateConfusionProjectileEffect(reduceResistance))
 }
 
 func (combat *CombatScreen) CreateBlackSleepProjectile(target *ArmyUnit, reduceResistance int) *Projectile {
@@ -922,33 +855,15 @@ func (combat *CombatScreen) CreateBlackSleepProjectile(target *ArmyUnit, reduceR
 }
 
 func (combat *CombatScreen) CreateVertigoProjectile(target *ArmyUnit, reduceResistance int) *Projectile {
-    // FIXME: verify
-    images, _ := combat.impactFrames(17)
-    explodeImages := images
-
-    effect := combat.Model.CreateVertigoProjectileEffect(reduceResistance)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Vertigo", 17, target, UnitPositionMiddle, combat.Model.CreateVertigoProjectileEffect(reduceResistance))
 }
 
 func (combat *CombatScreen) CreateShatterProjectile(target *ArmyUnit, reduceResistance int) *Projectile {
-    // FIXME: verify
-    images, _ := combat.curseFrames(79)
-    explodeImages := images
-
-    effect := combat.Model.CreateShatterProjectileEffect(reduceResistance)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Shatter", 79, target, UnitPositionMiddle, combat.Model.CreateShatterProjectileEffect(reduceResistance))
 }
 
 func (combat *CombatScreen) CreateWarpCreatureProjectile(target *ArmyUnit, reduceResistance int) *Projectile {
-    // FIXME: verify
-    images, _ := combat.curseFrames(81)
-    explodeImages := images
-
-    effect := combat.Model.CreateWarpCreatureProjectileEffect(reduceResistance)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Warp Creature", 81, target, UnitPositionMiddle, combat.Model.CreateWarpCreatureProjectileEffect(reduceResistance))
 }
 
 func (combat *CombatScreen) CreateHolyWordProjectile(target *ArmyUnit, reduceResistance int) *Projectile {
@@ -956,12 +871,7 @@ func (combat *CombatScreen) CreateHolyWordProjectile(target *ArmyUnit, reduceRes
 }
 
 func (combat *CombatScreen) CreateWebProjectile(target *ArmyUnit) *Projectile {
-    images, _ := combat.impactFrames(13)
-    explodeImages := images
-
-    effect := combat.Model.CreateWebProjectileEffect()
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Web", 13, target, UnitPositionMiddle, combat.Model.CreateWebProjectileEffect())
 }
 
 func (combat *CombatScreen) CreateDeathSpellProjectile(target *ArmyUnit, reduceResistance int) *Projectile {
@@ -973,21 +883,11 @@ func (combat *CombatScreen) CreateWordOfDeathProjectile(target *ArmyUnit, reduce
 }
 
 func (combat *CombatScreen) CreateWarpWoodProjectile(target *ArmyUnit) *Projectile {
-    images, _ := combat.impactFrames(2)
-    explodeImages := images
-
-    effect := combat.Model.CreateWarpWoodProjectileEffect()
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Warp Wood", 2, target, UnitPositionMiddle, combat.Model.CreateWarpWoodProjectileEffect())
 }
 
 func (combat *CombatScreen) CreateDisintegrateProjectile(target *ArmyUnit, reduceResistance int) *Projectile {
-    images, _ := combat.impactFrames(4)
-    explodeImages := images
-
-    effect := combat.Model.CreateDisintegrateProjectileEffect(reduceResistance)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Disintegrate", 4, target, UnitPositionMiddle, combat.Model.CreateDisintegrateProjectileEffect(reduceResistance))
 }
 
 func (combat *CombatScreen) CreateWordOfRecallProjectile(target *ArmyUnit) *Projectile {
@@ -995,69 +895,41 @@ func (combat *CombatScreen) CreateWordOfRecallProjectile(target *ArmyUnit) *Proj
 }
 
 func (combat *CombatScreen) CreateDispelMagicProjectile(target *ArmyUnit, caster ArmyPlayer, dispelStrength int) *Projectile {
-    images, _ := combat.impactFrames(26)
-    explodeImages := images
-
-    effect := combat.Model.CreateDispelMagicProjectileEffect(caster, dispelStrength)
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionMiddle, effect)
+    return combat.impact("Dispel Magic", 26, target, UnitPositionMiddle, combat.Model.CreateDispelMagicProjectileEffect(caster, dispelStrength))
 }
 
 func (combat *CombatScreen) CreateCracksCallProjectile(target *ArmyUnit) *Projectile {
-    images, _ := combat.impactFrames(15)
-    explodeImages := images
-
-    effect := combat.Model.CreateCracksCallProjectileEffect()
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionUnder, effect)
+    return combat.impact("Cracks Call", 15, target, UnitPositionUnder, combat.Model.CreateCracksCallProjectileEffect())
 }
 
 func (combat *CombatScreen) CreateBanishProjectile(target *ArmyUnit, reduceResistance int) *Projectile {
-    images, _ := combat.impactFrames(19)
-    explodeImages := images
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionUnder, combat.Model.CreateBanishProjectileEffect(reduceResistance, combat))
+    return combat.impact("Banish", 19, target, UnitPositionUnder, combat.Model.CreateBanishProjectileEffect(reduceResistance, combat))
 }
 
 func (combat *CombatScreen) CreateMindStormProjectile(target *ArmyUnit) *Projectile {
-    images, _ := combat.impactFrames(21)
-    explodeImages := images
-
-    return combat.createUnitProjectile(target, explodeImages, UnitPositionUnder, combat.Model.CreateMindStormProjectileEffect())
+    return combat.impact("Mind Storm", 21, target, UnitPositionUnder, combat.Model.CreateMindStormProjectileEffect())
 }
 
 func (combat *CombatScreen) CreateDisruptProjectile(x int, y int) *Projectile {
-    images, _ := combat.impactFrames(1)
-
-    explodeImages := images
-
-    fakeTarget := ArmyUnit{
-        X: x,
-        Y: y,
-    }
-
-    return combat.createUnitProjectile(&fakeTarget, explodeImages, UnitPositionUnder, combat.Model.CreateDisruptProjectileEffect(x, y))
+    return combat.impact("Disrupt", 1, &ArmyUnit{X: x, Y: y}, UnitPositionUnder, combat.Model.CreateDisruptProjectileEffect(x, y))
 }
 
 func (combat *CombatScreen) CreateSummoningCircle(x int, y int) *Projectile {
-    images, _ := combat.impactFrames(22)
-    explodeImages := images
-
-    fakeTarget := ArmyUnit{
-        X: x,
-        Y: y,
-    }
-
-    return combat.createUnitProjectile(&fakeTarget, explodeImages, UnitPositionUnder, func (*ArmyUnit){})
+    return combat.impact("Summoning Circle", 22, &ArmyUnit{X: x, Y: y}, UnitPositionUnder, func (*ArmyUnit){})
 }
 
 func (combat *CombatScreen) CreateMagicVortex(team Team, x int, y int) *MagicVortex {
-    images, _ := combat.ImageCache.GetImages("cmbmagic.lbx", 120)
+    var animation *util.Animation
+    if !scale.HD {
+        images, _ := combat.ImageCache.GetImages("cmbmagic.lbx", 120)
+        animation = util.MakeAnimation(images, true)
+    }
 
     unit := &MagicVortex{
         X: x,
         Y: y,
         Team: team,
-        Animation: util.MakeAnimation(images, true),
+        Animation: animation,
         Moved: true, // dont let vortex move on the same turn its cast
     }
 
@@ -2202,6 +2074,8 @@ func (combat *CombatScreen) doCastEnchantment(yield coroutine.YieldFunc, caster 
 
     counter := 0
     counterMax := 90
+    presentation := LookupEffect(spellName)
+    if scale.HD && presentation.Frames > 0 { counterMax = presentation.Frames }
 
     maxAlpha := 150
 
@@ -2220,6 +2094,7 @@ func (combat *CombatScreen) doCastEnchantment(yield coroutine.YieldFunc, caster 
     combat.Drawer = func (screen *ebiten.Image){
         oldDrawer(screen)
         if scale.HD {
+            combat.fieldCast(screen, caster, presentation, counter-1)
             drawCastingRibbon(screen, spellName, castDescription, value)
             return
         }
@@ -2246,12 +2121,16 @@ func (combat *CombatScreen) doCastEnchantment(yield coroutine.YieldFunc, caster 
 }
 
 func (combat *CombatScreen) ShowSummon(yield coroutine.YieldFunc, unit *ArmyUnit) {
+    tick := 0
     for unit.Height < 0 {
         // so that the summoning circle displays
         combat.Model.UpdateProjectiles(combat.Counter, combat, combat)
         combat.Counter += 1
 
-        if combat.Counter % 3 == 0 {
+        tick++
+        if scale.HD {
+            unit.SetHeight(risingHeight(tick))
+        } else if combat.Counter % 3 == 0 {
             unit.SetHeight(unit.Height + 1)
         }
 
@@ -2317,10 +2196,10 @@ func (combat *CombatScreen) ProcessEvents(yield coroutine.YieldFunc) CombatUpdat
                         combat.ShowSummon(yield, summon.Unit)
 
                     case *CombatCreateWallOfFire:
-                        createWallOfFire(combat.Model.Tiles, TownCenterX, TownCenterY, 4, combat.Counter)
+                        combat.wallCast("Wall of Fire")
 
                     case *CombatCreateWallOfDarkness:
-                        createWallOfDarkness(combat.Model.Tiles, TownCenterX, TownCenterY, 4, combat.Counter)
+                        combat.wallCast("Wall of Darkness")
 
                     case *CombatPlaySound:
                         use := event.(*CombatPlaySound)
@@ -2336,8 +2215,9 @@ func (combat *CombatScreen) ProcessEvents(yield coroutine.YieldFunc) CombatUpdat
 }
 
 func (combat *CombatScreen) UpdateAnimations(){
+    combat.advanceCues()
     for _, unit := range combat.Model.MagicVortexes {
-        if combat.Counter % 6 == 0 {
+        if unit.Animation != nil && combat.Counter % 6 == 0 {
             unit.Animation.Next()
         }
     }
@@ -3035,6 +2915,7 @@ func (combat *CombatScreen) stopAuto(click, escape bool) bool {
 }
 
 func (combat *CombatScreen) Update(yield coroutine.YieldFunc) CombatState {
+    combat.finishCues(yield)
     finalState := combat.Model.FinalState()
     if finalState != CombatStateRunning {
         // The battlefield stays underneath the town decision and results
@@ -3082,6 +2963,7 @@ func (combat *CombatScreen) Update(yield coroutine.YieldFunc) CombatState {
     combat.ProcessInput()
 
     updates := combat.ProcessEvents(yield)
+    combat.finishCues(yield)
 
     if len(combat.Model.Projectiles) > 0 || combat.Model.RemoteProjectiles > 0 {
         combat.doProjectiles(yield)
@@ -4088,7 +3970,7 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
     // frame when a figure disappears. Airborne effects still draw on top.
     if scale.HD {
         for _, p := range combat.Model.Projectiles {
-            if combat.groundEffect(p) && !combat.drawImpact(screen, p, p.Explode.Frame()) {
+            if combat.groundEffect(p) && !combat.drawImpact(screen, p) {
                 combat.drawUnknownEffect(screen, p)
             }
         }
@@ -4360,12 +4242,6 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
     }
 
     for _, vortex := range combat.Model.MagicVortexes {
-        var unitOptions ebiten.DrawImageOptions
-        frame := vortex.Animation.Frame()
-        unitOptions.GeoM.Translate(float64(-frame.Bounds().Dx()/2), float64(-frame.Bounds().Dy()))
-        // unitOptions.GeoM.Translate(float64(tile0.Bounds().Dx()/2), float64(tile0.Bounds().Dy()/2))
-        unitOptions.GeoM.Translate(0, float64(tile0.Bounds().Dy()/2))
-
         var tx float64
         var ty float64
         if vortex.Moving {
@@ -4373,9 +4249,6 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
         } else {
             tx, ty = tilePosition(float64(vortex.X), float64(vortex.Y))
         }
-        unitOptions.GeoM.Scale(combat.CameraScale, combat.CameraScale)
-        unitOptions.GeoM.Translate(tx, ty)
-
         if vortex.Selected {
             if scale.HD {
                 combat.highlightCell(screen, useMatrix, vortex.X, vortex.Y, color.NRGBA{255, 97, 116, 93})
@@ -4390,6 +4263,11 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
             z := combat.CameraScale
             skin.Atmosphere(screen, skin.Cyclone, tx-15*z, ty+4*z, tx+15*z, ty+4*z, 34*z, 0, combat.Counter, 1)
         } else {
+            frame := vortex.Animation.Frame()
+            var unitOptions ebiten.DrawImageOptions
+            unitOptions.GeoM.Translate(-float64(frame.Bounds().Dx()/2), float64(tile0.Bounds().Dy()/2 - frame.Bounds().Dy()))
+            unitOptions.GeoM.Scale(combat.CameraScale, combat.CameraScale)
+            unitOptions.GeoM.Translate(tx, ty)
             scale.DrawScaled(screen, frame, &unitOptions)
         }
     }
@@ -4433,6 +4311,7 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
         combat.ShowExtraHighlight(screen, combat.ExtraHighlightedUnit, getTilePoints)
     }
 
+    combat.drawCues(screen)
     combat.UI.Draw(combat.UI, screen)
 
     for _, indicator := range combat.DamageIndicators {
@@ -4459,6 +4338,10 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
     }
 
     for _, projectile := range combat.Model.Projectiles {
+        if scale.HD && projectile.fx.clip.Name != "" {
+            combat.drawHDProjectile(screen, projectile, nil)
+            continue
+        }
         var frame *ebiten.Image
         if projectile.Exploding {
             frame = projectile.Explode.Frame()

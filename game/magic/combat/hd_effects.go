@@ -2,12 +2,10 @@ package combat
 
 import (
 	"fmt"
-	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/kazzmir/master-of-magic/game/magic/cityview"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"image"
 	"image/color"
-	"math"
 	"slices"
 	"strings"
 
@@ -278,60 +276,11 @@ func drawCasualties(dst *ebiten.Image, fallen []units.StackUnit, top int, a floa
 	}
 }
 
-// A single animation supplies the timing of several different spells.
-// Store the name per projectile, since frame identity cannot distinguish
-// two effects that happen to use the same SPEC-FX entry.
+// Several classic casts share a SPEC-FX entry. HD uses the spell itself.
 func (combat *CombatScreen) createAura(target *ArmyUnit, spell string, timing int, effect ProjectileEffect) *Projectile {
+	if scale.HD {
+		return hdCast(spell, target, effect)
+	}
 	frames, _ := combat.ImageCache.GetImages("specfx.lbx", timing)
-	p := combat.createUnitProjectile(target, frames, UnitPositionMiddle, effect)
-	p.aura = spell
-	return p
-}
-
-func auraTint(spell string) color.NRGBA {
-	switch spell {
-	case "Elemental Armor", "Giant Strength", "Iron Skin", "Regeneration", "Resist Elements", "Stone Skin":
-		return color.NRGBA{146, 243, 139, 255}
-	case "Creature Binding", "Flight", "Guardian Wind", "Haste", "Invisibility", "Magic Immunity", "Resist Magic", "Spell Lock", "Word of Recall", "Recall Hero":
-		return color.NRGBA{108, 214, 255, 255}
-	case "Death Spell", "Word of Death", "Berserk", "Cloak of Fear", "Wraith Form", "Weakness", "Black Sleep":
-		return color.NRGBA{196, 129, 255, 255}
-	case "Chaos Channels", "Eldritch Weapon", "Flame Blade", "Immolation":
-		return color.NRGBA{252, 107, 68, 255}
-	}
-	return color.NRGBA{255, 228, 154, 255}
-}
-
-func (combat *CombatScreen) drawSpellAura(dst *ebiten.Image, p *Projectile) {
-	c := auraTint(p.aura)
-	t := (float64(p.Explode.CurrentFrame) + .5) / float64(len(p.Explode.Frames))
-	a := math.Sin(math.Pi * t)
-	s := scale.ScaleAmount * combat.CameraScale
-	center := combat.impactCenter(p, false)
-	cx, cy := center.x, center.y
-	for k := range 3 {
-		var path vector.Path
-		phase := math.Mod(t+float64(k)/3, 1)
-		radius := (7 + phase*8) * s
-		for j := 0; j <= 64; j++ {
-			angle := float64(j) * math.Pi / 32
-			px := float32(cx + math.Cos(angle)*radius)
-			py := float32(cy + (6-11*phase)*s + math.Sin(angle)*radius*.397)
-			if j == 0 {
-				path.MoveTo(px, py)
-			} else {
-				path.LineTo(px, py)
-			}
-		}
-		for i := range 2 {
-			c.A = uint8([]float64{41, 231}[i] * a * math.Sin(phase*math.Pi))
-			option := vector.DrawPathOptions{AntiAlias: true}
-			option.ColorScale.ScaleWithColor(c)
-			vector.StrokePath(dst, &path, &vector.StrokeOptions{Width: float32(s) * []float32{1.53, .4}[i]}, &option)
-		}
-	}
-	c.A = 255
-	skin.Motes(dst, image.Pt(int(cx), int(cy+5*s)), int(31*s), int(34*s), t*102, c, float32(a))
-	center.dst = dst
-	center.sigil(p.aura, c, t)
+	return combat.createUnitProjectile(target, frames, UnitPositionMiddle, effect)
 }

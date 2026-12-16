@@ -122,6 +122,33 @@ func TestBattleSpellRevival(t *testing.T) {
 	}
 }
 
+func retailCastField(all spellbook.Spells, s spellbook.Spell) (*CombatModel, *Army) {
+	m := planningField(all)
+	a := m.AttackingArmy
+	town := &city.City{Buildings: set.NewSet(building.BuildingFortress)}
+	switch s.Name {
+	case "Wall of Fire", "Wall of Darkness":
+		a = m.DefendingArmy
+		m.Zone.City = town
+	case "Word of Recall", "Recall Hero":
+		town.AddBuilding(building.BuildingSummoningCircle)
+		a.Player.(*playerlib.Player).AddCity(town)
+		for _, member := range []units.StackUnit{hero.MakeHeroSimple(hero.HeroBrax), units.MakeOverworldUnit(units.GreatDrake, 1, 1, data.PlaneArcanus)} {
+			u := a.AddUnit(member)
+			u.Team, u.Model, u.X, u.Y = TeamAttacker, m, 10+len(a.units), 15
+			m.setTileUnit(u.X, u.Y, u)
+		}
+	case "Disrupt":
+		createCityWall(m.Tiles, TownCenterX, TownCenterY, 4)
+	}
+	a.units[0].TakeDamage(4, DamageNormal)
+	m.DefendingArmy.units[0].AddEnchantment(data.UnitEnchantmentHolyArmor)
+	dead := a.units[1]
+	dead.TakeDamage(dead.GetHealth(), DamageNormal)
+	m.KillUnit(dead)
+	return m, a
+}
+
 func TestRetailBattleSpells(t *testing.T) {
 	root := os.Getenv("MOM_DATA")
 	if root == "" {
@@ -136,29 +163,7 @@ func TestRetailBattleSpells(t *testing.T) {
 		if !s.Valid() {
 			continue
 		}
-		m := planningField(all)
-		a := m.AttackingArmy
-		town := &city.City{Buildings: set.NewSet(building.BuildingFortress)}
-		switch s.Name {
-		case "Wall of Fire", "Wall of Darkness":
-			a = m.DefendingArmy
-			m.Zone.City = town
-		case "Word of Recall", "Recall Hero":
-			town.AddBuilding(building.BuildingSummoningCircle)
-			a.Player.(*playerlib.Player).AddCity(town)
-			for _, member := range []units.StackUnit{hero.MakeHeroSimple(hero.HeroBrax), units.MakeOverworldUnit(units.GreatDrake, 1, 1, data.PlaneArcanus)} {
-				u := a.AddUnit(member)
-				u.Team, u.Model, u.X, u.Y = TeamAttacker, m, 10+len(a.units), 15
-				m.setTileUnit(u.X, u.Y, u)
-			}
-		case "Disrupt":
-			createCityWall(m.Tiles, TownCenterX, TownCenterY, 4)
-		}
-		a.units[0].TakeDamage(4, DamageNormal)
-		m.DefendingArmy.units[0].AddEnchantment(data.UnitEnchantmentHolyArmor)
-		dead := a.units[1]
-		dead.TakeDamage(dead.GetHealth(), DamageNormal)
-		m.KillUnit(dead)
+		m, a := retailCastField(all, s)
 		if _, ok := m.castingTarget(a, s); !ok {
 			t.Errorf("no suitable target for %s", s.Name)
 			continue

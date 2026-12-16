@@ -1,0 +1,264 @@
+//kage:unit pixels
+
+package main
+
+var Pattern float
+var Time float
+var Tint vec3
+var Size vec2
+var Seed float
+
+func hash(p vec2) float {
+	h := fract(p.xyx*vec3(.1137,.1271,.1173))
+	h += dot(h,h.zxy+19.27)
+	return fract((h.x+h.z)*h.y)
+}
+
+func noise(p vec2) float {
+	q,f:=floor(p),fract(p)
+	f=f*f*(3-2*f)
+	return mix(mix(hash(q),hash(q+vec2(1,0)),f.x),
+		mix(hash(q+vec2(0,1)),hash(q+1),f.x),f.y)
+}
+
+func cloud(p vec2) float {
+	m := mat2(.8,.6,-.6,.8)
+	q:=m*p*2.1
+	return .54*noise(p)+.26*noise(q)+.13*noise(m*q*2.2)+.07*noise(q*4.1)
+}
+
+func lit(rgb vec3, a float) vec4 {
+	a=clamp(a,0,1)
+	return vec4(clamp(rgb,vec3(0),vec3(1))*a,a)
+}
+
+func line(d float, w float) float {
+	return w*w/(d*d+w*w)
+}
+
+// One turn of a red ribbon passes the front and back of the company.
+// Opposite winding, pitch and rising front give Warp Creature its coil.
+func coil(p vec2,t float,n float) vec4 {
+	h:=clamp((-p.y+1)/29,0,1)
+	bend:=sin(7*h+t*8+Seed)*1.45
+	rad:=8.6+1.22*sin(6*h+t*3.1)+n*.84
+	x:=(p.x-bend)/rad
+	z:=sqrt(max(.001,1-x*x))
+	y:=p.y+3.05*z
+	count:=.91+Seed*.23
+	d:=y*count-24*t+.73*n
+	front:=abs(fract(d/5.7+.5)-.5)*5.7
+	back:=abs(fract((d-6.1*z)/5.7+.5)-.5)*5.7
+	strand:=abs(fract((d+.9+n)/5.7+.5)-.5)*5.7
+	m:=(1-smoothstep(.88,1.06,abs(x)))
+	tip:=min(1,t*2.85)
+	base:=max(0,(t-.6)*2.7)
+	m*=smoothstep(-.22,0,h-base)*(1-smoothstep(tip-.07,tip+.14,h))
+	m*=(1-smoothstep(.5,4.1,p.y))*(1-smoothstep(27,32,-p.y))
+	a:=line(front,.48)+.25*line(strand,.18)+.37*line(back,.31)
+	light:=.37*line(front,1.83)+.16*n
+	core:=line(front,.21)*(.6+.53*sin(16*h-22*t+x*3))
+	glint:=line((abs(x)-.91)*rad,.65)
+	color:=Tint*(1+light)+vec3(1,.55,.25)*(core+.34*glint)+vec3(.2,.07,.12)*n
+	return lit(color,m*(a+light+.34*glint))
+}
+
+// In world units, centered on the feet. Each shader rectangle covers only
+// its own clip. A smooth guard band keeps the cut edge outside the glow.
+func Fragment(dst vec4,src vec2,tint vec4) vec4 {
+	uv:=(src-imageSrc0Origin())/128-1
+	clip:=1-smoothstep(.85,1,max(abs(uv.x),abs(uv.y)))
+	t:=Time
+	v:=sin(t*3.1415926)
+	p:=uv*Size*.5
+	r:=length(p)
+	fade:=clip*smoothstep(0,.15,t)*(1-smoothstep(.77,1,t))
+	if Pattern==0 {
+		// Soft light with a narrow pearl-white core.
+		b:=exp(-dot(uv,uv)*5)
+		return lit(Tint+b*b*.38,b*clip*t)
+	}
+	if Pattern==10 {
+		// A cut jewel. Four face normals, beveled girdle and refracted edges.
+		q:=uv*1.75
+		d:=abs(q.x)+abs(q.y)
+		rim:=line(d-1,.038)+.46*line(d-.72,.021)
+		face:=.34+.14*sign(-q.y)+.18*sign(-q.x)
+		bevel:=.26+.42*abs(sin(5*q.y+q.x+2*t))
+		b:=mix(face,bevel,smoothstep(.69,.73,d))
+		highlight:=line(q.x*.86+q.y*.5+.22,.04)+.84*line(d,.18)
+		light:=b*Tint+vec3(.76,.84,1)*(rim+highlight)+Tint*line(d-.84,.43)*.4
+		opacity:=.86*(1-smoothstep(.94,1.01,d))+.6*line(d-1,.095)+.4*line(d-1,.29)
+		return lit(light,clip*t*min(1,opacity))
+	}
+	if Pattern==11 {
+		x:=length(uv)
+		a:=atan2(uv.y,uv.x+.00001)+Seed
+		spokes:=pow(abs(cos(2*a)),36)
+		if Seed>.5 {
+			spokes+=.67*pow(abs(cos(6*a)),42)
+		}
+		rays:=spokes*line(x,.28)
+		b:=.55*line(x,.43)+line(x,.14)+2.2*rays
+		return lit(Tint+vec3(.9,.83,.64)*b*b*.31,clip*t*min(1,b)*(1-smoothstep(.54,1,x)))
+	}
+	if Pattern==17 {
+		// Streak, fading to a point at its origin.
+		u:=(uv.x+1)*.5
+		w:=.12+.11*u
+		core:=line(uv.y,w)
+		energy:=smoothstep(.02,.6,u)*(1-smoothstep(.84,1,u))
+		return lit(Tint+core*core*.69,t*clip*(.29*line(uv.y,.54)+core)*energy)
+	}
+	n:=cloud(p*.27+vec2(Seed,5*t))
+	if Pattern==18 {
+		q:=uv+vec2(.12*uv.y,.16*(n-.5))
+		d:=max(abs(q.y),max(abs(.79*q.x+.47*q.y),abs(q.x-.54*q.y)))
+		h:=q.x*sin(Seed+.84)+q.y*cos(Seed+.84)
+		b:=.36+.48*n+.36*step(h,0)+.57*step(h,-.23)
+		return lit(Tint*b+.38*line(h+.23,.039),fade*(1-smoothstep(.52,.61,d)))
+	}
+	if Pattern==1 {
+		return coil(p-vec2(0,13),t,n)*fade
+	}
+	if Pattern==2 {
+		// Raking light with moving shafts of different thickness.
+		x:=p.x-.76*p.y
+		y:=p.y+8
+		d:=x-5+sin(Seed+t*5)*2
+		w:=4.8+3.1*v
+		b:=exp(-d*d/(w*w))
+		q:=noise(vec2(d*.87+t*3,t*3))
+		threads:=.45+.85*pow(q,2)+.6*line(d+1.2,.32)
+		along:=smoothstep(-18,-3,y+44*t)*(1-smoothstep(6,20,y))
+		c:=max(0,b*along*threads*(.5+n))
+		penumbra:=smoothstep(-1,-.19,uv.y+.12*(n-.5))*(1-smoothstep(.26,.71,uv.y))
+		return lit(Tint+c*.63+vec3(.21,.15,0),fade*penumbra*(c+.23*b))
+	}
+	if Pattern==3 {
+		// Cold vapor, drawn in towards a central sink.
+		a:=atan2(p.y,p.x+.00001)
+		f:=cloud(p*.14+vec2(cos(a+r*.18-t*4),sin(a+r*.18-t*4))*1.7-vec2(0,4*t))
+		smoke:=smoothstep(.21,.77,f+.31*n)
+		b:=1-smoothstep(.21,1,length(uv)+.18*(n-.5))
+		purple:=Tint*(.09+1.16*pow(f,3))+.16*Tint*line(f,.2)
+		return lit(purple,fade*b*(.2+smoke))
+	}
+	if Pattern==4 {
+		// A glass shell with iridescent, moving caustics.
+		u:=uv*1.24
+		d:=length(u)+.05*(n-.5)
+		k:=d-.73-.06*v
+		rim:=line(k,.024)
+		sheen:=line(u.x-.37*u.y+1.6-3.21*t,.09)
+		f:=line(k,.088)*(.27+.25*n)
+		c:=Tint+vec3(.33,.54,.5)*(rim+sheen)
+		return lit(c,fade*(rim*.68+f+(.06+.44*sheen)*(1-smoothstep(.73,.83,d))))
+	}
+	if Pattern==5 {
+		// A wave spreads in the image plane. Ripples refract at the rim.
+		a:=atan2(p.y,p.x+.00001)
+		radius:=length(uv)+(.012+.02*Seed)*(n-.5)
+		wave:=radius-.92*sqrt(t)
+		h:=line(wave,.016)
+		b:=line(wave+.06,.008)
+		rays:=pow(.5+.5*cos(a*13+6*t+n*2),4)
+		c:=Tint*(.46+h)+vec3(.58,.82,.72)*h*h
+		return lit(c,fade*(h+.51*b+(.19+.38*rays)*line(wave,.094)))
+	}
+	if Pattern==6 {
+		// Elliptical gate with a moving double rim and rotating eddies.
+		a:=atan2(uv.y,uv.x+.00001)
+		radius:=length(uv)
+		d:=radius-.79*min(1,4*t)
+		h:=line(d,.022)+.42*line(d+.133,.011)
+		foam:=cloud(vec2(radius*8-5*t,2*sin(a*3-6*t+radius*2)+n))
+		base:=(1-smoothstep(-.09,.028,d))
+		c:=Tint*(h+.82*foam*base)+vec3(.76,.92,1)*h*h+.032
+		return lit(c,fade*(.91*base+h+.45*line(d,.10)))
+	}
+	if Pattern==7 {
+		// Star fires surround a dark central void.
+		d:=length(uv)-.5*v
+		a:=atan2(p.y,p.x+.00001)
+		h:=line(d,.042)+.75*line(d+.093,.013)
+		stars:=pow(.5+.5*sin(a*11+n+t*4),15)
+		return lit(vec3(.048,.024,.094)+Tint*(h+stars*line(d,.15)),fade*(1-smoothstep(.001,.14,d)+.23*line(d,.25)))
+	}
+	if Pattern==8 {
+		// A widening front of frothing, wet earth.
+		d:=length(uv)+.27*(n-.5)-min(.84,t*1.29)
+		f:=noise(vec2(2*p.x,.93*p.y+sin(6*t)))
+		c:=mix(vec3(.16,.085,.045),vec3(.47,.31,.15),f)+.35*line(d,.025)*n
+		return lit(c,fade*(1-smoothstep(-.02,.055,d)))
+	}
+	if Pattern==9 {
+		// Torment. Veins appear and pulse within a shroud.
+		a:=atan2(p.y,p.x+.00001)
+		vein:=line(sin(a*4.0+5*n+r*.33+2*t),.10)
+		b:=1-smoothstep(.25,.92,length(uv))
+		s:=.5+.5*cos(26*t-r*.62)
+		return lit(vec3(.13,.014,.13)+Tint*(n*vein*1.3+s*.34),fade*b*(.54+n*.6+vein))
+	}
+	if Pattern==12 {
+		// Three arms rotate around a luminous center.
+		a:=atan2(uv.y,uv.x+.00001)
+		d:=length(uv)/(.5+.41*v)
+		k:=sin(1.5*a+7*d-t*18+n*.20)
+		b:=line(k,.13)+.38*line(k+.53,.065)
+		light:=.73*b+line(d,.16)+.28*line(k,.53)
+		return lit(Tint+vec3(.51,.79,.9)*light,fade*light*(1-smoothstep(.56,1,d)))
+	}
+	if Pattern==13 {
+		// Irregular radial fissures part the soil. The crack locations stay
+		// fixed as the rupture spreads and its green light fades.
+		radius:=length(uv)
+		width:=.14+.94*min(1,t*2.56)
+		a:=atan2(uv.y,uv.x+.00001)
+		rough:=.58*(noise(uv*19)-.5)
+		q:=cloud(uv*9.2)
+		j:=6*a+(q-.5)*3+rough+sin(2*a+4*radius)
+		d:=abs(sin(j*.5))*radius*.36
+		secondary:=abs(sin(j+1.58*radius+4*q))*radius*.41
+		d=min(d,secondary*1.94+.004)
+		w:=.009+.079*(1-radius)*(.59+q)
+		mask:=1-smoothstep(width*.43,width,radius+.155*(q-.5))
+		f:=1-smoothstep(w*.54,w,d)
+		b:=line(d-w,.008)*(.3+q)
+		gleam:=(1-t)*(.89+.34*sin(j))*line(d,w*.51)
+		dust:=line(radius-width*.76,.14)*n
+		c:=mix(vec3(.21,.13,.072),vec3(.035,.018,.009),f)+b*vec3(.51,.43,.29)+Tint*gleam
+		return lit(c+dust*.28,fade*(mask*(f+b+.55*line(d,2*w))+.45*dust))
+	}
+	if Pattern==14 {
+		// A bright front of green minerals advances up the body.
+		q:=cloud(p*.62)
+		edge:=uv.y-1+2.2*t+.28*(q-.5)
+		mask:=1-smoothstep(.47,.89,length(uv)+.17*(q-.5))
+		strata:=line(q-.42,.014)
+		vein:=line(edge,.071)
+		rock:=vec3(.39,.43,.33)*(.29+q*1.4-strata*.39)
+		return lit(rock+Tint*(vein+.26*strata)+vein*vein*.31,fade*mask*(smoothstep(-.08,0,edge)+vein))
+	}
+	if Pattern==15 {
+		u:=uv.x+.21*(n-.5)+.09*sin(uv.y*5+7*t)
+		b:=line(sin(14*u+u*u*3+uv.y*3+2*t),.23)
+		z:=noise(vec2(u*12,t*4+uv.y*.67))
+		c:=b*(.59+.7*z)+.14
+		m:=(1-smoothstep(.29,1,abs(u)))*(1-smoothstep(.02,1,abs(uv.y)))
+		return lit(Tint+c*c*.55,c*fade*m)
+	}
+	if Pattern==16 {
+		// A phantom mask appears inside the cloud before dissolving.
+		q:=vec2(abs(uv.x),uv.y)+.18*(n-.5)
+		d:=length(q*vec2(1.28,1))+.5*max(0,q.y)+.12*line(q.y-.24,.06)
+		shell:=1-smoothstep(.61,.74,d)
+		eye:=length((q-vec2(.214,-.04))*vec2(.87,1.61)+vec2(0,.54*(q.x-.214)))
+		slit:=1-smoothstep(.081,.15,eye)
+		glow:=line(eye,.039)
+		b:=line(d-.42,.24)+line(q.x,.058)*.32-.57*slit
+		c:=Tint*(.26+n*.8)*b+glow*vec3(1.44,.18,.13)
+		return lit(c,fade*shell*(1-smoothstep(.54,.96,t+n*.25)))
+	}
+	return vec4(0)
+}

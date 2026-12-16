@@ -3,7 +3,6 @@ package combat
 import (
 	"fmt"
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/util"
 	"image/color"
@@ -15,8 +14,16 @@ func (c *CombatScreen) CoverageEffect(dst *ebiten.Image, id string, p *Projectil
 	if id == "X001" {
 		verifyFlares()
 	}
-	if p.aura != "" && skin.Charm(p.aura, nil) == nil {
-		panic("no aura illustration for " + p.aura)
+	if clip := p.fx.clip; clip.Name != "" {
+		for tick := range clip.Frames {
+			copy := *p
+			copy.fx.tick = tick
+			if !c.drawImpact(dst, &copy) {
+				panic("missing spell motion " + clip.Name)
+			}
+		}
+		fmt.Println("PHASES", id, clip.Frames, clip.Name)
+		return
 	}
 	count := 0
 	draw := func(animation *util.Animation, burst bool) {
@@ -36,7 +43,7 @@ func (c *CombatScreen) CoverageEffect(dst *ebiten.Image, id string, p *Projectil
 				copy.Animation = &phase
 			}
 			if c.groundEffect(&copy) {
-				if !c.drawImpact(dst, &copy, frame) {
+				if !c.drawImpact(dst, &copy) {
 					panic("missing ground effect " + id)
 				}
 			} else {
@@ -49,7 +56,7 @@ func (c *CombatScreen) CoverageEffect(dst *ebiten.Image, id string, p *Projectil
 		draw(p.Animation, false)
 	}
 	draw(p.Explode, true)
-	fmt.Println("PHASES", id, count, p.aura)
+	fmt.Println("PHASES", id, count)
 }
 
 // Compilation alone cannot catch a shadowed shader variable. Require all
@@ -79,4 +86,12 @@ func verifyFlares() {
 // QA only. Exercise the same charge and skill debit as a real cast.
 func (m *CombatModel) CoverageDebit(unit *ArmyUnit, sp spellbook.Spell) {
 	m.doUnitCast(unit, sp)
+}
+
+func (c *CombatScreen) CoverageSeek(p *Projectile, burst bool) {
+	clip := p.fx.clip
+	p.fx.tick = clip.Flight * 3 / 4
+	if burst {
+		p.fx.tick = clip.Flight + (clip.Frames-clip.Flight)/2
+	}
 }

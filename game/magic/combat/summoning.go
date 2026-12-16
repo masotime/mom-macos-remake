@@ -119,7 +119,7 @@ func (m *CombatModel) summonDemon(system SpellSystem, a *Army, cast func(bool)) 
 		}
 		return
 	}
-	m.AddProjectile(system.CreateSummoningCircle(p.X, p.Y))
+	m.AddProjectile(system.CreateSummoningCircle(p.X, p.Y).asSpell("Summon Demons"))
 	m.RemoteSummoningCircle(p.X, p.Y)
 	m.summonUnit(a, p.X, p.Y, units.Demon, units.FacingDown, true)
 	m.RemoteSummonUnit(a, p.X, p.Y, units.Demon)

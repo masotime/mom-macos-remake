@@ -15,6 +15,10 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/optional"
 )
 
+type effectSeeker interface {
+	CoverageSeek(*combat.Projectile, bool)
+}
+
 type animationCheck interface {
 	CoverageEffect(*ebiten.Image, string, *combat.Projectile)
 }
@@ -123,19 +127,25 @@ func (q *audit) battle() {
 			count++
 			id := fmt.Sprintf("X%03d", count)
 			p := fn.Call(args)[0].Interface().(*combat.Projectile)
-			fmt.Println("PROJECTILE", id, method.Name, len(p.Explode.Frames))
+			fmt.Println("PROJECTILE", id, method.Name)
 			if verify, ok := any(c).(animationCheck); ok {
 				verify.CoverageEffect(q.panel, id, p)
 			}
 			c.Model.Projectiles = []*combat.Projectile{p}
 			if !p.Exploding {
 				p.X, p.Y = p.TargetX-math.Cos(p.Angle)*30, p.TargetY-math.Sin(p.Angle)*30
-				p.Animation.CurrentFrame = len(p.Animation.Frames) / 2
+				if p.Animation != nil {p.Animation.CurrentFrame = len(p.Animation.Frames) / 2}
+				if seek, ok := any(c).(effectSeeker); ok {
+					seek.CoverageSeek(p, false)
+				}
 				q.centered(id+"f", c.Draw)
 			}
 			p.Exploding = true
 			p.X, p.Y = p.TargetX, p.TargetY
-			p.Explode.CurrentFrame = len(p.Explode.Frames) / 2
+			if p.Explode != nil {p.Explode.CurrentFrame = len(p.Explode.Frames) / 2}
+			if seek, ok := any(c).(effectSeeker); ok {
+				seek.CoverageSeek(p, true)
+			}
 			q.centered(id, c.Draw)
 		}
 		if count < 63 {

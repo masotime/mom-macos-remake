@@ -1694,7 +1694,7 @@ type MagicVortex struct {
 type ProjectileEffect func(*ArmyUnit)
 
 type Projectile struct {
-    aura string // spell identity for shared SPEC-FX animation sequences
+    fx spellClock // HD timing travels with the bolt, including delayed salvos
     Target *ArmyUnit
     Animation *util.Animation
     Explode *util.Animation
@@ -1766,6 +1766,7 @@ type CombatModel struct {
 
     Log []CombatLogEvent
     Observer CombatObservers
+    cues *effectTrack
 
     // cached location of city wall gate
     CityWallGate image.Point
@@ -2549,12 +2550,15 @@ func distance(x1 float64, y1 float64, x2 float64, y2 float64) float64 {
 func (model *CombatModel) UpdateProjectiles(counter uint64, damageIndicators AddDamageIndicators, spellSystem SpellSystem) bool {
     animationSpeed := uint64(5)
 
-    alive := len(model.Projectiles) > 0
+    pending := len(model.Projectiles)
+    alive := pending > 0
 
     var projectilesOut []*Projectile
     for _, projectile := range model.Projectiles {
         keep := false
-        if projectile.Exploding {
+        if scale.HD && projectile.fx.clip.Name != "" {
+            keep = projectile.advanceSpell()
+        } else if projectile.Exploding {
             projectile.Exploding = true
             keep = true
             if counter % animationSpeed == 0 && !projectile.Explode.Next() {
@@ -2590,7 +2594,8 @@ func (model *CombatModel) UpdateProjectiles(counter uint64, damageIndicators Add
         }
     }
 
-    model.Projectiles = projectilesOut
+    // An impact can create its own follow-up effect.
+    model.Projectiles = append(projectilesOut, model.Projectiles[pending:]...)
 
     if model.Remote != nil {
         return model.RemoteProjectiles > 0 || alive
@@ -3101,6 +3106,7 @@ func (model *CombatModel) doTileTargetSpell(spellSystem SpellSystem, spell spell
     switch spell.Name{
         case "Earth to Mud":
             model.CreateEarthToMud(x, y)
+            model.tileCast(spell.Name, x, y)
         case "Disrupt":
             model.AddProjectile(spellSystem.CreateDisruptProjectile(x, y))
         case "Cracks Call":
@@ -3109,6 +3115,8 @@ func (model *CombatModel) doTileTargetSpell(spellSystem SpellSystem, spell spell
             }
             if u := model.GetUnit(x, y); u != nil && !u.IsFlying() && !u.HasAbility(data.AbilityNonCorporeal) {
                 model.AddProjectile(spellSystem.CreateCracksCallProjectile(u))
+            } else {
+                model.tileCast(spell.Name, x, y)
             }
     }
 }
@@ -3136,7 +3144,7 @@ func (model *CombatModel) doUnitTargetSpell(spellSystem SpellSystem, target *Arm
         case "Dispel Evil":
             model.AddProjectile(spellSystem.CreateDispelEvilProjectile(target, getSpellSave(unitCaster)))
         case "Healing", "Mass Healing":
-            model.AddProjectile(spellSystem.CreateHealingProjectile(target))
+            model.AddProjectile(spellSystem.CreateHealingProjectile(target).asSpell(spell.Name))
         case "Cracks Call":
             model.AddProjectile(spellSystem.CreateCracksCallProjectile(target))
         case "Web":
@@ -3144,7 +3152,7 @@ func (model *CombatModel) doUnitTargetSpell(spellSystem SpellSystem, target *Arm
         case "Banish":
             model.AddProjectile(spellSystem.CreateBanishProjectile(target, spell.SpentAdditionalCost(false) / 15 + getSpellSave(unitCaster)))
         case "Dispel Magic True", "Dispel Magic":
-            model.AddProjectile(spellSystem.CreateDispelMagicProjectile(target, army.Player, combatDispelStrength(spell, army, unitCaster)))
+            model.AddProjectile(spellSystem.CreateDispelMagicProjectile(target, army.Player, combatDispelStrength(spell, army, unitCaster)).asSpell(spell.Name))
         case "Disintegrate":
             model.AddProjectile(spellSystem.CreateDisintegrateProjectile(target, getSpellSave(unitCaster)))
         case "Warp Wood":
@@ -3276,6 +3284,7 @@ func (model *CombatModel) doAnimateDeadUnit(army *Army, killedUnit *ArmyUnit, x 
     killedUnit.Model = model
     killedUnit.revive(true)
     model.setTileUnit(x, y, killedUnit)
+    model.rise(killedUnit)
 }
 
 // Only a completed cast or a counter consumes resources. Cancelling target selection is free.
@@ -3438,7 +3447,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             })
         case "Earth to Mud":
             model.DoTargetTileSpell(army, spell, func (x int, y int) bool { return true }, func (x int, y int){
-                model.CreateEarthToMud(x, y)
+                model.doTileTargetSpell(spellSystem, spell, x, y)
                 model.RemoteTileTargetSpell(spell, x, y)
                 castedCallback(true)
             })
@@ -3459,6 +3468,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
                         standardUnitTarget(target)
                     } else {
                         d := battleDispel{model.AllSpells, combatDispelStrength(spell, army, unitCaster), dice.IntN}
+                        model.tileCast(spell.Name, x, y)
                         model.dispelVortices(d, func(v *MagicVortex) bool { return v.X == x && v.Y == y })
                         castedCallback(true)
                     }
@@ -3492,6 +3502,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
                 vortex.Moved = true
                 vortex.Id = model.NextMagicVortexId()
                 model.MagicVortexes = append(model.MagicVortexes, vortex)
+                model.tileCast("Magic Vortex", vortex.X, vortex.Y)
                 model.RemoteCreateMagicVortex(vortex.Team, x, y)
                 castedCallback(true)
             })
@@ -3527,7 +3538,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             // the position is automatically chosen for the user
             x, y, err := model.FindEmptyTile(MapSideMiddle)
             if err == nil {
-                spellSystem.CreateSummoningCircle(x, y)
+                model.AddProjectile(spellSystem.CreateSummoningCircle(x, y).asSpell(spell.Name))
                 model.RemoteSummoningCircle(x, y)
                 model.summonUnit(army, x, y, units.Demon, units.FacingDown, true)
                 model.RemoteSummonUnit(army, x, y, units.Demon)
@@ -3721,6 +3732,10 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
                 return true
             })
         case "Call Chaos":
+            if model.cues != nil {
+                model.Events <- &CombatEventGlobalSpell{Caster: army.Player, Magic: spell.Magic, Name: spell.Name}
+                model.RemoteGlobalSpell(army, spell.Magic, spell.Name)
+            }
             otherArmy := model.GetOppositeArmyForPlayer(army.Player)
             for _, unit := range model.controlledUnits(otherArmy) {
                 switch dice.IntN(8) {
@@ -3787,6 +3802,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
                     army.RaiseDeadUnit(killedUnit, x, y)
                     model.RemoteRaiseDeadUnit(army, killedUnit, x, y)
                     model.setTileUnit(x, y, killedUnit)
+                    model.rise(killedUnit)
                     castedCallback(true)
                 })
             })
@@ -3798,7 +3814,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
                     log.Warn("Unable to find empty tile to animate unit")
                     return
                 }
-                model.AddProjectile(spellSystem.CreateSummoningCircle(x, y))
+                model.AddProjectile(spellSystem.CreateSummoningCircle(x, y).asSpell(spell.Name))
                 model.RemoteSummoningCircle(x, y)
                 model.doAnimateDeadUnit(army, killedUnit, x, y)
                 model.RemoteAnimateDeadUnit(army, killedUnit, x, y)
@@ -4078,9 +4094,8 @@ func (model *CombatModel) DoSummoningSpell(spellSystem SpellSystem, army *Army, 
     }
 
     model.DoTargetTileSpell(army, spell, allowed, func (x int, y int){
-        model.AddProjectile(spellSystem.CreateSummoningCircle(x, y))
+        model.AddProjectile(spellSystem.CreateSummoningCircle(x, y).asSpell(spell.Name))
         model.RemoteSummoningCircle(x, y)
-        // FIXME: there should be a delay between the summoning circle appearing and when the unit appears
         onTarget(x, y)
     })
 }
@@ -4405,6 +4420,7 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
                 vortex.Moved = true
                 vortex.Id = model.NextMagicVortexId()
                 model.MagicVortexes = append(model.MagicVortexes, vortex)
+                model.tileCast("Magic Vortex", vortex.X, vortex.Y)
             })
 
         case RemoteCounterMagicType:
@@ -4434,11 +4450,14 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
 
             if unit != nil {
                 spellSystem.With(func (spellSystem SpellSystem) {
-                    // create a projectile that has no effect
-                    // the remote side will produce a projectile that causes damage
-                    projectile := spellSystem.CreateLightningBoltProjectile(unit, 0)
-                    projectile.Effect = model.createRemoteProjectileEffect(func (_ *ArmyUnit) {})
-                    model.AddProjectile(projectile)
+                    // Damage and its indicator arrive as separate server events.
+                    if model.cues != nil {
+                        model.cues.show("Lightning Bolt", unit, -1)
+                    } else {
+                        projectile := spellSystem.CreateLightningBoltProjectile(unit, 0)
+                        projectile.Effect = nil
+                        model.AddProjectile(projectile)
+                    }
                 })
             }
 
@@ -4475,6 +4494,7 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
             if unit != nil {
                 army.RaiseDeadUnit(unit, event.X, event.Y)
                 model.setTileUnit(event.X, event.Y, unit)
+                model.rise(unit)
             }
 
         case RemoteGlobalSpellType:

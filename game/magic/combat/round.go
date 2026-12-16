@@ -14,12 +14,16 @@ func (m *CombatModel) leak(army *Army) {
 		army.Player.UseMana(5)
 	}
 	for _, u := range m.controlledUnits(army) {
+		ammunition, skill := u.RangedAttacks, u.CastingSkill
 		if u.GetRangedAttackDamageType() == units.DamageRangedMagical && u.RangedAttacks > 0 {
 			u.RangedAttacks--
 		}
 		if m.IsServer() {
 			u.CastingSkill = max(0, u.CastingSkill-5)
 			m.RemoteUnitCastSkill(u, -5)
+		}
+		if ammunition != u.RangedAttacks || skill != u.CastingSkill {
+			m.cues.show("Mana Leak", u, -1)
 		}
 	}
 }
@@ -39,6 +43,7 @@ func (m *CombatModel) wrack(army *Army, roll func(int) int) {
 		// 1.31 commits the accumulated count once per failed figure. Keep that
 		// result without overflowing the DOS animation's 36-entry target list.
 		hurt := min(u.GetHealth(), failed*failed)
+		m.cues.show("Wrack", u, hurt)
 		u.TakeDamage(hurt, DamageNormal)
 		m.RemoteDamage(u, DamageNormal, hurt)
 		if u.GetHealth() <= 0 {
@@ -69,6 +74,7 @@ func (m *CombatModel) callLightning(opposing *Army, roll func(int) int) {
 			return
 		}
 		hurt := lightning(8, data.NatureMagic).damage(target, ComputeRoll)
+		m.cues.show("Lightning Bolt", target, hurt)
 		target.TakeDamage(hurt, DamageNormal)
 		m.RemoteCreateLightningBolt(target)
 		m.RemoteDamage(target, DamageNormal, hurt)
@@ -76,7 +82,10 @@ func (m *CombatModel) callLightning(opposing *Army, roll func(int) int) {
 		if target.GetHealth() <= 0 {
 			m.KillUnit(target)
 		}
-		// The headless runner and full screen have identical combat results.
+		if m.cues != nil {
+			continue
+		}
+		// Preserve the classic renderer and event-based headless observers.
 		select {
 		case m.Events <- &CombatEventCreateLightningBolt{Target: target, Damage: hurt}:
 		default:
@@ -126,13 +135,18 @@ func (m *CombatModel) NextTurn() {
 			u.resetTurnStats()
 			// The 1.31 Terror roll adds the shared resistance bonus a second time.
 			if m.IsServer() && terror && dice.IntN(10)+1 > effectiveResistance(u, data.DeathMagic)+u.bonuses().resistance+1 {
+				m.cues.show("Terror", u, -1)
 				u.MovesLeft = fraction.Zero()
 				m.RemoteUnitMovesLeft(u, u.MovesLeft)
 			}
 			u.ProcessWeb()
 			u.rollConfusion(m, dice.IntN)
 			if m.IsServer() && u.HasAbility(data.AbilityRegeneration) {
+				before := u.GetHealth()
 				u.Heal(1)
+				if before < u.GetHealth() {
+					m.cues.show("Regeneration", u, -1)
+				}
 				m.RemoteHeal(u, 1)
 			}
 		}
