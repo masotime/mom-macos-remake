@@ -14,10 +14,13 @@ From the title, choose **New Game**. Click a field to see all choices. A check m
 | [Opponents](../../dist/Coverage/index.html#frame/F20) | One, Two, Three, Four | Three |
 | [Land size](../../dist/Coverage/index.html#frame/F21) | Small, Medium, Large | Medium |
 | [Magic](../../dist/Coverage/index.html#frame/F22) | Weak, Normal, Powerful | Normal |
+| [Campaign map](../studios/README.md#play-a-saved-map) | Random map or a saved Map Studio layout | Random map |
 
 **Tab** and **Shift–Tab** move between fields and actions. Use **Space** or **Return** to open a focused field. The arrow keys, Home and End move the highlight. Press **Return** or **Space** to choose. Escape, right-click or a click outside dismisses an open list. A click over OK or Cancel while the list is open only dismisses the list.
 
-**OK** remembers the four values immediately. This also works if you quit at wizard selection. **Cancel** or Escape with the list closed exits the page without saving your edits. **Back** during a single visit to New Game keeps the wizard draft and eligible starting spells. A fresh visit starts with a fresh wizard. Loading a campaign and Quick Start use their own settings.
+**OK** remembers the difficulty, opponent count, land size and magic immediately. This also works if you quit at wizard selection. **Cancel** or Escape with the list closed exits the page without saving your edits. **Back** during a single visit to New Game keeps the selected map, wizard draft and eligible starting spells. A fresh visit starts with a fresh wizard and a random map. Loading a campaign and Quick Start use their own settings.
+
+**Campaign map** opens upward at the lower left. Pick a saved layout to preview the two planes and the marked capital locations. The game shows the map dimensions in place of the land-size field. Choose **Random map** to return to your previous land size.
 
 The HD app stores the four labels in `~/Library/Application Support/Master of Magic HD/NewGame.json`, alongside the `Saves` directory. Each write replaces the file atomically. With no file, the values in the table apply. An unknown or invalid field falls back to its own default. An unreadable or malformed file uses all defaults and logs the error. If writing fails, play can continue and the error appears in `Latest.log`. The file contains no wizard or campaign data. Existing saves keep their original settings.
 

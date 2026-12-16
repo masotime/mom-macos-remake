@@ -42,12 +42,13 @@ func TestSettlementGeneration(t *testing.T) {
 		settings := setup.NewGameSettings{Difficulty: data.DifficultyAverage, Magic: data.MagicSettingNormal, LandSize: size, Opponents: 3}
 		model := game.MakeGameModel(td, settings, data.PlaneArcanus, events, nil, all, nil, buildings)
 		g := &game.Game{Cache: cache, Model: model, Events: events}
-		aa, ma := g.MakeCityValidArea(data.PlaneArcanus), g.MakeCityValidArea(data.PlaneMyrror)
+		sites := campaignSites(g, nil)
+		aa, ma := sites.area[0], sites.area[1]
 		var capitals []image.Point
 		for i, race := range []data.Race{data.RaceHighMen, data.RaceHalfling, data.RaceOrc, data.RaceLizard} {
 			w := setup.WizardCustom{Base: data.WizardBase(i), Race: race, Banner: []data.BannerType{data.BannerBlue, data.BannerGreen, data.BannerYellow, data.BannerRed}[i]}
 			w.AddMagicLevel(data.NatureMagic, 11)
-			p := initializePlayer(g, w, i == 0, aa, ma)
+			p := initializePlayer(g, w, i == 0, &sites)
 			g.StartPlayerTurn(p)
 			want := 150
 			if i == 0 {

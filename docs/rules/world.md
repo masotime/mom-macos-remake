@@ -19,6 +19,14 @@ Compare [capitals](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc
 - Start with 4,000 residents, three assigned farmers, Smithy, Barracks, Builders Hall, fortress and summoning circle. Remove the radius-three exploration bonus. The separate developer valley still exists. It is excluded from campaign verification.
 - Ten undefended neutral settlements previously appeared on every enabled map. Each plane now makes up to 1,000 attempts for 15 towns, respecting towns, sites and fortresses. Continental race preference applies on three rolls out of four. Population depends on difficulty, with a larger settlement chance above Average. Grant the corresponding chain of buildings subject to race and prerequisites. Each four residents (thousands) give one melee and one ranged guard or another melee guard. Dark Elves lack the first group. Smaller towns may legitimately be undefended.
 
+## Map Studio campaigns
+
+The [HD editor](../../macos/studios/README.md#map-studio) uses the same two-plane generator as New Game. It finishes rivers and deposits before the first edit so the player can see them. The [layout](../../game/magic/maplib/layout.go) stores resolved terrain variants, deposits, encounter types and strengths, node zones and optional starting points. A [new campaign](../../game/magic/main.go) rebuilds both planes from that snapshot, rolls fresh defenders and loot, links towers and runs settlement and road placement. It skips the second pass over rivers and deposits.
+
+Each plane has a separate pool of starting markers. Human and AI wizards draw without replacement on their home plane. A marker overrides the usual spacing and food preferences. All capitals and neutral towns exclude deposits, encounters, nodes, water and the outer map margin. The usual capital picker covers any remaining wizards. If a roster exceeds the available sites on either plane, setup explains which plane needs more land before placing any capitals.
+
+Run `python3 macos/with_go_cache.py go test -mod=readonly ./game/magic ./game/magic/setup ./game/magic/maplib ./game/magic/studio -run 'Test(Map|CampaignMap)'` from the repository root with `MOM_DATA` set. The [campaign tests](../../game/magic/map_campaign_test.go) include a five-wizard roster, zero, one and five markers per plane, a crowded island and save restoration after replacing the original map.
+
 ## Verification
 
 Run `go test ./game/magic ./game/magic/maplib -run 'TestSettlementGeneration|TestWorldBudgets|TestCityPlacementAcrossMapEdge' -count=100` with `MOM_DATA` set. The settlement run used the local building, terrain, spell and city-name readers. All 300 four-wizard starts passed with at least ten tiles of separation. The independent world test made another 300 world pairs, checking dimensions, aura exclusivity, entrances, matching towers and legal deposits.

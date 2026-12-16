@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"math/rand/v2"
 
@@ -17,6 +18,65 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
+
+// The area is shared with neutral placement. Remove each claimed square
+// immediately and keep user-painted deposits free of starting towns.
+type startingSites struct {
+	area   [2]game.CityValidArea
+	marked [2][]image.Point
+}
+
+func campaignSites(g *game.Game, layout *maplib.WorldLayout) startingSites {
+	var sites startingSites
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		area := g.MakeCityValidArea(plane)
+		if layout != nil {
+			l := layout.Plane(plane)
+			for _, d := range l.Deposits {
+				delete(area, d.At)
+			}
+			for _, p := range l.Starts {
+				if area[p] {
+					sites.marked[plane] = append(sites.marked[plane], p)
+				}
+			}
+		}
+		sites.area[plane] = area
+	}
+	return sites
+}
+
+func homePlane(w setup.WizardCustom) data.Plane {
+	if w.RetortEnabled(data.RetortMyrran) {
+		return data.PlaneMyrror
+	}
+	return data.PlaneArcanus
+}
+
+func (s startingSites) checkRoster(human setup.WizardCustom, rivals []setup.WizardCustom) error {
+	var need [2]int
+	need[homePlane(human)]++
+	for _, w := range rivals {
+		need[homePlane(w)]++
+	}
+	for plane, count := range need {
+		if room := len(s.area[plane]); room < count {
+			return fmt.Errorf("%s needs %d capital sites and has %d. Add empty land in Map Studio or choose another map.", data.Plane(plane), count, room)
+		}
+	}
+	return nil
+}
+
+func (s *startingSites) choose(g *game.Game, plane data.Plane) (int, int) {
+	if points := s.marked[plane]; len(points) > 0 {
+		i := rand.IntN(len(points))
+		p := points[i]
+		points[i] = points[len(points)-1]
+		s.marked[plane] = points[:len(points)-1]
+		return p.X, p.Y
+	}
+	return findCityLocation(g, plane, s.area[plane])
+}
 
 // DOS tests the city radius before coast autotiling, deposits, and rivers.
 func capitalCapacity(m *maplib.Map, p image.Point) int {

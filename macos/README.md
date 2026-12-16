@@ -4,6 +4,8 @@ For a fresh clone, follow the [recovery instructions](../README.md). The game ne
 
 **[Master of Magic HD.app](../dist/Master%20of%20Magic%20HD.app)** plays the opening movie and waits at the main menu. Click or press Escape, Space or Return to skip the movie. Choose **New Game → set the options → OK → Custom** to design a wizard. Choose **Quick Start** for a random campaign. **Continue** opens the most recent save and **Load** lets you choose a slot.
 
+**[Map Studio](../dist/Map%20Studio.app)** generates and paints Arcanus and Myrror. Save both planes together, then select the layout under **New Game → Campaign map**. See [map controls and starting positions](studios/README.md#map-studio).
+
 **[Cutscene Studio](../dist/Cutscene%20Studio.app)** opens on Merlin learning Summoning Circle. **[Combat Studio](../dist/Combat%20Studio.app)** opens on Longbowmen facing a Guardian Spirit. Both work independently of your saves. [Studio guide](studios/README.md) · [Local preview movies](../dist/Previews/Animation-studio/index.html)
 
 **New Game** remembers the four dropdown choices when you press **OK**. Cancel keeps your last confirmed settings. In **Custom → Books and Abilities**, click the position for the number of books you want or drag along the shelf and release. Click **×** to empty a realm. The shelf under the portrait shows your committed books.

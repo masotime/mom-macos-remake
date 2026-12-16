@@ -69,6 +69,16 @@ func MakeGameModel(terrainData *terrain.TerrainData, settings setup.NewGameSetti
                    artifactPool *artifact.Catalog,
                    buildingInfo buildinglib.BuildingInfos,
                ) *GameModel {
+    return makeGameModelOnMap(terrainData, settings, startingPlane, events, heroNames, allSpells, artifactPool, buildingInfo, nil)
+}
+
+func makeGameModelOnMap(terrainData *terrain.TerrainData, settings setup.NewGameSettings,
+                   startingPlane data.Plane, events chan GameEvent,
+                   heroNames map[int]map[herolib.HeroType]string, allSpells spellbook.Spells,
+                   artifactPool *artifact.Catalog,
+                   buildingInfo buildinglib.BuildingInfos,
+                   layout *maplib.WorldLayout,
+               ) *GameModel {
 
     model := GameModel{
         ArtifactPool: artifactPool,
@@ -81,7 +91,12 @@ func MakeGameModel(terrainData *terrain.TerrainData, settings setup.NewGameSetti
         BuildingInfo: buildingInfo,
     }
 
-    model.ArcanusMap, model.MyrrorMap = maplib.GenerateWorlds(terrainData, settings.LandSize, settings.Magic, settings.Difficulty, &model)
+    if layout == nil {
+        model.ArcanusMap, model.MyrrorMap = maplib.GenerateWorlds(terrainData, settings.LandSize, settings.Magic, settings.Difficulty, &model)
+    } else {
+        model.Settings.LandSize = layout.LandSize
+        model.ArcanusMap, model.MyrrorMap = layout.BuildWorlds(terrainData, settings.Magic, settings.Difficulty, &model)
+    }
     return &model
 }
 

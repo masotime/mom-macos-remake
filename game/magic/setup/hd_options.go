@@ -13,8 +13,10 @@ import (
 )
 
 const (
+	landIndex   = 2
 	cancelIndex = len(campaignOptions)
 	acceptIndex = cancelIndex + 1
+	mapIndex    = acceptIndex + 1
 )
 
 func optionRowHeight(i int) int {
@@ -25,6 +27,9 @@ func optionRowHeight(i int) int {
 }
 
 func optionField(i int) image.Rectangle {
+	if i == mapIndex {
+		return image.Rect(10, 167, 106, 185)
+	}
 	y := 37 + 29*i
 	return image.Rect(211, y, 305, y+18)
 }
@@ -59,30 +64,67 @@ type optionMenu struct {
 	popup         *uilib.UIElement
 	focus, cursor int
 	lastMouse     image.Point
+	mapNames      []string
+	mapScroll     presetScroll
+	scrollbar     *uilib.UIElement
 }
 
 func (m *optionMenu) close() {
 	if m.popup != nil {
 		m.ui.RemoveElement(m.popup)
 		m.popup = nil
+		if m.scrollbar != nil {
+			m.ui.RemoveElement(m.scrollbar)
+			m.scrollbar = nil
+		}
 	}
 }
 
 func (m *optionMenu) choose(i int) {
+	if m.focus == mapIndex {
+		m.close()
+		if err := m.s.pickMap(m.mapNames[i]); err != nil {
+			m.s.ShowMapError(err)
+		}
+		return
+	}
 	campaignOptions[m.focus].selectIndex(&m.s.Settings, i)
 	m.close()
 }
 
+func (m *optionMenu) outside(p image.Point) {
+	m.close()
+	for j := range campaignOptions {
+		if j != m.focus && p.In(optionField(j)) {
+			m.open(j)
+			return
+		}
+	}
+	if m.focus != mapIndex && p.In(optionField(mapIndex)) {
+		m.open(mapIndex)
+		return
+	}
+	m.focus = -1
+}
+
 func (m *optionMenu) open(i int) {
 	m.close()
+	if i == landIndex && m.s.SelectedMap() != nil {
+		return
+	}
 	m.focus = i
-	m.cursor = campaignOptions[i].index(&m.s.Settings)
 	m.lastMouse = setupPointer()
 	marginX, marginY := scale.Unscale2(scale.PanelX, scale.PanelY)
+	bounds := image.Rect(-marginX-1, -marginY-1, 321+marginX, 201+marginY)
+	if i == mapIndex {
+		m.openMaps(bounds)
+		return
+	}
+	m.cursor = campaignOptions[i].index(&m.s.Settings)
 	m.popup = &uilib.UIElement{
 		Layer: 1,
 		// Include the outer widescreen margins in outside-click dismissal.
-		Rect: image.Rect(-marginX-1, -marginY-1, 321+marginX, 201+marginY),
+		Rect: bounds,
 		Inside: func(_ *uilib.UIElement, _, _ int) {
 			if p := setupPointer(); p != m.lastMouse {
 				m.lastMouse = p
@@ -95,14 +137,7 @@ func (m *optionMenu) open(i int) {
 				m.choose(row)
 				return
 			}
-			m.close()
-			for j := range campaignOptions {
-				if j != i && p.In(optionField(j)) {
-					m.open(j)
-					return
-				}
-			}
-			m.focus = -1
+			m.outside(p)
 		},
 		RightClick: func(*uilib.UIElement) { m.close() },
 		Draw:       func(_ *uilib.UIElement, dst *ebiten.Image) { m.drawList(dst) },
@@ -129,7 +164,17 @@ func (m *optionMenu) keys(keys []ebiten.Key) {
 					m.focus = 0
 				}
 			}
-			m.focus = (m.focus + step + acceptIndex + 1) % (acceptIndex + 1)
+			m.focus = (m.focus + step + mapIndex + 1) % (mapIndex + 1)
+			if m.focus == landIndex && m.s.SelectedMap() != nil {
+				m.focus += step
+			}
+		case m.focus == mapIndex && (key == ebiten.KeyArrowDown || key == ebiten.KeyArrowUp || key == ebiten.KeyHome || key == ebiten.KeyEnd || key == ebiten.KeyPageUp || key == ebiten.KeyPageDown):
+			if m.popup == nil {
+				m.open(mapIndex)
+			}
+			if m.popup != nil {
+				m.navigateMaps(key)
+			}
 		case key == ebiten.KeyArrowDown || key == ebiten.KeyArrowUp || key == ebiten.KeyHome || key == ebiten.KeyEnd:
 			if m.popup == nil {
 				m.open(max(0, min(m.focus, len(campaignOptions)-1)))
@@ -212,10 +257,7 @@ func (m *optionMenu) drawList(dst *ebiten.Image) {
 func (s *NewGameScreen) hdOptions() *uilib.UI {
 	ui := &uilib.UI{Elements: make(map[uilib.UILayer][]*uilib.UIElement), Draw: func(ui *uilib.UI, dst *ebiten.Image) {
 		frame(dst, "Game Options")
-		skin.Image(dst, skin.Emblem(6), image.Rect(13, 26, 103, 114), 1)
-		skin.Center(dst, "Master of Magic", image.Rect(11, 114, 104, 132), 12, skin.Gold, 1)
-		skin.Center(dst, "Choose the conditions", image.Rect(8, 137, 108, 148), 7, skin.Quiet, 1)
-		skin.Center(dst, "of your campaign", image.Rect(8, 147, 108, 158), 7, skin.Quiet, 1)
+		s.maps.draw(dst)
 		ui.StandardDraw(dst)
 	}}
 	m := &optionMenu{s: s, ui: ui, focus: -1}
@@ -234,6 +276,11 @@ func (s *NewGameScreen) hdOptions() *uilib.UI {
 				}
 			},
 			Draw: func(_ *uilib.UIElement, dst *ebiten.Image) {
+				if i == landIndex && s.SelectedMap() != nil {
+					skin.Text(dst, "Map size", image.Rect(131, f.Min.Y, 207, f.Max.Y), 10, skin.Cream, 1)
+					skin.Center(dst, "60 × 40", f, 9.8, skin.Quiet, 1)
+					return
+				}
 				skin.Text(dst, o.caption, image.Rect(131, f.Min.Y, 207, f.Max.Y), 10, skin.Cream, 1)
 				open := m.popup != nil && m.focus == i
 				skin.Inset(dst, f, open || (m.popup == nil && hover(f)), 1)
@@ -249,6 +296,7 @@ func (s *NewGameScreen) hdOptions() *uilib.UI {
 			},
 		})
 	}
+	ui.AddElement(m.mapButton())
 	for i, name := range []string{"Cancel", "OK"} {
 		x := 131 + i*93
 		box := image.Rect(x, 168, x+81, 185)

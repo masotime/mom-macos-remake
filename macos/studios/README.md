@@ -31,7 +31,19 @@ Launch **Map Studio.app** or use `-sandbox=map` with the source command above. I
 
 Map files live under `~/Library/Application Support/Master of Magic HD/Maps/` with the extension `.mom-map`. Back up this directory with your personal saves. A layout records terrain variants, resource and site locations, node footprints and start markers. It contains no original artwork, armies or player data. Keep personal layouts outside Git.
 
-For implementation and tests see [brushes](../../game/magic/maplib/paint.go), [layout validation](../../game/magic/maplib/layout.go), [storage](../../game/magic/maplib/map_library.go), [controls](../../game/magic/studio/map_app.go), [palette and inspector](../../game/magic/studio/map_view.go), [dialogs](../../game/magic/studio/map_dialog.go) and [input tests](../../game/magic/studio/map_test.go).
+### Play a saved map
+
+1. Save in Map Studio. Open **New Game** in the HD game and use **Campaign map** at the lower left. The list refreshes every time you open it. Use the wheel, scrollbar or Page Up and Page Down for longer lists.
+2. Select a map to see both planes. Gold dots mark possible capitals. **Auto** means that plane has no markers. The size is fixed while a saved map is selected. Select **Random map** to use the land-size dropdown again.
+3. Choose difficulty, opponents and magic, then continue through wizard creation. The selected layout stays in memory for this visit to New Game. Re-select a map to pick up edits made in Studio. A new visit defaults to random generation.
+
+For four opponents you need five **sites** across the wizards' home planes. Markers are optional. The human draws first, followed by the rivals. Each wizard draws a random unused marker on Arcanus, or on Myrror with the Myrran retort. Five Arcanus markers cover five Arcanian wizards. If one wizard is Myrran, that wizard uses a Myrror marker or an automatically chosen location there. Extra markers remain unused. Neutral towns settle after the wizards.
+
+When a plane runs out of markers the [capital picker](../../game/magic/settlements.go) considers food, nearby encounters and separation from other capitals. On crowded maps it uses the farthest remaining free site. A plane with too little empty land for the actual roster returns you to Game Options with a notice. Leave room for Myrran opponents as well as your own wizard.
+
+Every campaign keeps the terrain, resources, sites and node footprints you saw in Studio. Guardians and treasure roll afresh for the campaign. Capitals, neutral towns, roads and exploration belong to that game. Saving a campaign stores the played world independently, so editing or removing a layout never changes an existing game.
+
+For implementation and tests see [brushes](../../game/magic/maplib/paint.go), [layout validation](../../game/magic/maplib/layout.go), [storage](../../game/magic/maplib/map_library.go), [controls](../../game/magic/studio/map_app.go), [palette and inspector](../../game/magic/studio/map_view.go), [dialogs](../../game/magic/studio/map_dialog.go), [input tests](../../game/magic/studio/map_test.go), [campaign picker](../../game/magic/setup/hd_maps.go) and [start and reload tests](../../game/magic/map_campaign_test.go).
 
 ## Compare scenes
 

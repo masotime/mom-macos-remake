@@ -157,6 +157,7 @@ func runNewGame(yield coroutine.YieldFunc, game *MagicGame) (*gamelib.Game, erro
         var err error
         preferences, err = applicationSupport()
         if err == nil {
+            newGame.UseMapLibrary(preferences)
             newGame.Settings, err = setup.ReadGameOptions(preferences)
         }
         if err != nil {
@@ -199,7 +200,14 @@ func runNewGame(yield coroutine.YieldFunc, game *MagicGame) (*gamelib.Game, erro
         if newWizard.State == setup.NewWizardScreenStateFinished {
             if err := yield(); err != nil { return nil, err }
             game.Music.Stop()
-            return initializeGame(game, newGame.Settings, newWizard.CustomWizard), nil
+            campaign, err := initializeCampaign(game, newGame.Settings, newWizard.CustomWizard, newGame.SelectedMap())
+            if err != nil {
+                if !scale.HD { return nil, err }
+                game.Music.PlaySong(musiclib.SongTitle)
+                newGame.ShowMapError(err)
+                continue
+            }
+            return campaign, nil
         }
     }
 }
@@ -258,15 +266,10 @@ func startingUnits(race data.Race) []units.Unit {
     }
 }
 
-func initializePlayer(game *gamelib.Game, wizard setup.WizardCustom, isHuman bool, arcanusCityArea gamelib.CityValidArea, myrrorCityArea gamelib.CityValidArea) *playerlib.Player {
-    area := arcanusCityArea
-    startingPlane := data.PlaneArcanus
-    if wizard.RetortEnabled(data.RetortMyrran) {
-        startingPlane = data.PlaneMyrror
-        area = myrrorCityArea
-    }
-
-    cityX, cityY := findCityLocation(game, startingPlane, area)
+func initializePlayer(game *gamelib.Game, wizard setup.WizardCustom, isHuman bool, sites *startingSites) *playerlib.Player {
+    startingPlane := homePlane(wizard)
+    area := sites.area[startingPlane]
+    cityX, cityY := sites.choose(game, startingPlane)
     if !isHuman {
         game.CheckRivalCapital(&wizard, cityX, cityY)
     }
@@ -499,8 +502,18 @@ func runGameInstance(game *gamelib.Game, yield coroutine.YieldFunc, magic *Magic
 }
 
 func initializeGame(magic *MagicGame, settings setup.NewGameSettings, humanWizard setup.WizardCustom) *gamelib.Game {
-    game := gamelib.MakeGame(magic.Cache, magic.Music, magic.Settings, settings)
-    game.Sample = magic.sample
+    game, err := initializeCampaign(magic, settings, humanWizard, nil)
+    if err != nil { log.Printf("Cannot initialize campaign: %v", err) }
+    return game
+}
+
+func initializeCampaign(magic *MagicGame, settings setup.NewGameSettings, humanWizard setup.WizardCustom, layout *maplib.WorldLayout) (*gamelib.Game, error) {
+    if layout != nil {
+        if err := layout.Validate(); err != nil { return nil, err }
+    }
+    game := gamelib.MakeGameOnMap(magic.Cache, magic.Music, magic.Settings, settings, layout)
+    if game == nil { return nil, fmt.Errorf("Could not load campaign data") }
+    game.Sample = magic.sample && layout == nil
 
     switch magic.Config.AIMode {
         case "", "enemy2": game.Model.AIMode = ai.AIEnemy2
@@ -515,18 +528,28 @@ func initializeGame(magic *MagicGame, settings setup.NewGameSettings, humanWizar
         game.Model.MyrrorMap.FinishWorld(nil)
     }
 
-    arcanusCityArea := game.MakeCityValidArea(data.PlaneArcanus)
-    myrrorCityArea := game.MakeCityValidArea(data.PlaneMyrror)
-
-    human := initializePlayer(game, humanWizard, true, arcanusCityArea, myrrorCityArea)
-
-    for _, wizard := range game.ChooseOpponents(humanWizard, settings.Opponents) {
-        initializePlayer(game, wizard, false, arcanusCityArea, myrrorCityArea)
+    sites := campaignSites(game, layout)
+    // Check custom geography against the actual home planes before
+    // settling anyone. Keep the normal generation order on random maps.
+    var rivals []setup.WizardCustom
+    if layout != nil {
+        rivals = game.ChooseOpponents(humanWizard, settings.Opponents)
+        if err := sites.checkRoster(humanWizard, rivals); err != nil {
+            game.Music.PopSong()
+            return nil, err
+        }
+    }
+    human := initializePlayer(game, humanWizard, true, &sites)
+    if layout == nil {
+        rivals = game.ChooseOpponents(humanWizard, settings.Opponents)
+    }
+    for _, wizard := range rivals {
+        initializePlayer(game, wizard, false, &sites)
     }
 
     var neutral *playerlib.Player
     if magic.Config.Raiders && !settings.DisableRaiders {
-        neutral = initializeNeutralPlayer(game, arcanusCityArea, myrrorCityArea)
+        neutral = initializeNeutralPlayer(game, sites.area[data.PlaneArcanus], sites.area[data.PlaneMyrror])
         log.Printf("Created %v neutral towns", len(neutral.Cities))
     }
     for _, world := range []*maplib.Map{game.Model.ArcanusMap, game.Model.MyrrorMap} {
@@ -538,7 +561,9 @@ func initializeGame(magic *MagicGame, settings setup.NewGameSettings, humanWizar
                 }
             }
         }
-        if !game.Sample {
+        if layout != nil {
+            world.ConnectTowns(towns)
+        } else if !game.Sample {
             world.FinishWorld(towns)
         }
     }
@@ -548,7 +573,7 @@ func initializeGame(magic *MagicGame, settings setup.NewGameSettings, humanWizar
     if game.Sample { game.PrepareCompany(human) }
 
     // game.DoNextTurn()
-    return game
+    return game, nil
 }
 
 func loadData(yield coroutine.YieldFunc, game *MagicGame, dataPath string) error {

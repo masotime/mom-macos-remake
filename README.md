@@ -72,7 +72,9 @@ python3 macos/with_go_cache.py sh -ec '
 
 The movie leads to the main menu. Choose **New Game → OK → Custom** to create a wizard. New Game remembers confirmed settings. Completed custom wizards appear under **Saved Presets** with their original spell picks. Ten starting books in a realm unlock all 40 spells.
 
-Back up `~/Library/Application Support/Master of Magic HD/` separately for personal saves, settings and wizard presets. Rebuilding the project cannot recover those files.
+To play a world you painted, save it in [**Map Studio**](macos/studios/README.md#map-studio), then choose **New Game → Campaign map** in the HD game. Both planes appear in the preview. Marked capital sites take priority on each wizard’s home plane. The game finds places for the remaining wizards.
+
+Back up `~/Library/Application Support/Master of Magic HD/` separately for personal maps, saves, settings and wizard presets. Rebuilding the project cannot recover those files.
 
 | Task | Reference |
 | --- | --- |

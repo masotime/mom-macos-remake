@@ -493,7 +493,10 @@ func createArtifactPool(lbxCache *lbx.LbxCache) *artifact.Catalog {
 }
 
 func MakeGame(lbxCache *lbx.LbxCache, music *musiclib.Music, gameSettings *settingslib.Settings, settings setup.NewGameSettings) *Game {
+    return MakeGameOnMap(lbxCache, music, gameSettings, settings, nil)
+}
 
+func MakeGameOnMap(lbxCache *lbx.LbxCache, music *musiclib.Music, gameSettings *settingslib.Settings, settings setup.NewGameSettings, layout *maplib.WorldLayout) *Game {
     terrainData, err := terrain.ReadCampaignTerrain(lbxCache)
     if err != nil {
         log.Printf("Error: could not load terrain: %v", err)
@@ -515,7 +518,7 @@ func MakeGame(lbxCache *lbx.LbxCache, music *musiclib.Music, gameSettings *setti
     }
 
     return MakeGameWithModel(lbxCache, music, gameSettings, func (lbxCache *lbx.LbxCache, events chan GameEvent) *GameModel {
-        return MakeGameModel(terrainData, settings, data.PlaneArcanus, events, heroNames, allSpells, createArtifactPool(lbxCache), buildingInfo)
+        return makeGameModelOnMap(terrainData, settings, data.PlaneArcanus, events, heroNames, allSpells, createArtifactPool(lbxCache), buildingInfo, layout)
     })
 }
 
@@ -588,7 +591,6 @@ func MakeGameWithModel(lbxCache *lbx.LbxCache, music *musiclib.Music, gameSettin
         AnimationSpeed: fraction.FromInt(1),
     }
 
-    // game.Model = MakeGameModel(terrainData, settings, data.PlaneArcanus, game.Events, heroNames, game.AllSpells(), createArtifactPool(lbxCache), buildingInfo)
     game.Model = makeModel(lbxCache, game.Events)
     game.Model.IsAggressiveAI = func() bool {
         if gameSettings == nil {
@@ -677,6 +679,7 @@ func (game *Game) MakeCityValidArea(plane data.Plane) CityValidArea {
 func (game *Game) FindValidCityLocation(plane data.Plane) (int, int, bool) {
     mapUse := game.GetMap(plane)
     continents := mapUse.Map.FindContinents()
+    if len(continents) == 0 { return 0, 0, false }
 
     for i := 0; i < 10; i++ {
         continentIndex := rand.IntN(len(continents))
@@ -700,6 +703,7 @@ func (game *Game) FindValidCityLocation(plane data.Plane) (int, int, bool) {
 func (game *Game) FindValidCityLocationOnShore(plane data.Plane) (int, int, bool) {
     mapUse := game.GetMap(plane)
     continents := mapUse.Map.FindContinents()
+    if len(continents) == 0 { return 0, 0, false }
 
     for i := 0; i < 10; i++ {
         continentIndex := rand.N(len(continents))

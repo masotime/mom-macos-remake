@@ -74,6 +74,7 @@ type NewGameScreen struct {
     State NewGameState
 
     Settings NewGameSettings
+    maps campaignMap
 
     UI *uilib.UI
 }
