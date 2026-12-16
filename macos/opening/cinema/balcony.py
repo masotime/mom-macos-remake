@@ -5,7 +5,7 @@ import numpy as np
 from mathutils import Vector
 
 from craft import (link, block, lathe, surface, grid, mesh, subdiv, thicken, cord,
-                   ellipsoid, lamp, camera, orient, sky, emitter)
+                   ellipsoid, lamp, camera, orient, sky)
 from edit import FPS, bell, ramp, flicker, conjure
 from faces import Face, template, BASE_HAND, expression
 from stone import stonework, rock, Bond, arch, brazier
@@ -86,7 +86,7 @@ def tower(wide):
                     block('Quoin', (sign*at, front, z+h/2), (.526, .535, .219), pale,
                           stage, .015)
     for s in (-1, 1):
-        block('Reveal', (s*1.67, 1.418, 1.1), (1.96, .423, 3.86), grout, stage)
+        block('Reveal', (s*1.67, 1.229, 1.1), (1.96, .279, 3.86), grout, stage)
         if wide:
             block('Flank', (s*(width-.32), (back+front)/2, -4.06),
                   (.409, back-front-.25, 18.6), grout, stage)
@@ -104,20 +104,23 @@ def tower(wide):
     block('Spandrel', (0, 1.37, 3.754), (5.202, .352, 2.73), grout, stage)
     block('Interior floor', (0, 1.97, -.086), (2.59, 2.92, .167), stone[0], stage)
     block('Vestibule', (0, 3.374, 1.78), (4.78, .33, 3.985), grout, stage)
+    # Shade the intrados and the returns in the same light as the gallery.
+    shadow = rock('Smoke-blackened stone', (.033, .028, .024), 1.3)
     for s in (-1, 1):
-        block('Interior return', (s*1.09, 2.221, 1.64), (.31, 2.116, 3.52), grout, stage)
-        shadow = emitter('Inner passage', (.008, .008, .013), .7)
-        block('Recess', (s*.679, 1.498, spring*.5), (.164, 1.112, spring), shadow, stage)
+        block('Interior return', (s*1.72, 2.221, 1.64), (.31, 2.116, 3.52), grout, stage)
+        block('Recess', (s*.704, 1.207, spring*.5), (.156, .279, spring), grout, stage)
         for j in range(7):
+            block('Passage', (s*.678, 1.234, h*(j+.5)),
+                  (.156, .254, h-.006), shadow, stage, .009)
             block('Door jamb', (s*.719, 1.023, h*j+h*.5), (.219, .252, h-.006),
                   pale if j % 2 else stone[0], stage, .014)
         block('Capital', (s*.72, .967, spring-.041), (.262, .193, .096), pale, stage, .009)
-    arch(stage, (0, 1.18, spring), .61, .833, 13, [pale, stone[0], stone[3]], .549)
-    # Continuous dark vault beyond the dressed voussoirs.
-    tunnel = [(.581*cos(t), y, spring+.581*sin(t)) for y in (.936, 2.165)
+    arch(stage, (0, 1.18, spring), .61, .833, 13, [pale, stone[0], stone[3]], .384)
+    arch(stage, (0, 1.234, spring), .592, .679, 13, [shadow], .274, .007)
+    tunnel = [(.636*cos(t), y, spring+.636*sin(t)) for y in (1.024, 1.33)
               for t in np.linspace(0., pi, 49)]
     grid('Recess vault', tunnel, 49, shadow, stage)
-    wall_torch = brazier(stage, (-.955, 1.696, 1.362), .81)
+    wall_torch = brazier(stage, (1.425, 2.124, 1.362), .81)
     # Upper story stepped out from the rest of the tower.
     for j in range(6):
         depth = j*.144
