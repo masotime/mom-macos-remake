@@ -2,7 +2,9 @@ package studio
 
 import (
 	"encoding/binary"
+	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/kazzmir/master-of-magic/game/magic/audio"
@@ -73,6 +75,15 @@ func (s *Stage) Soundtrack() ([]byte, error) {
 	case Discovery, Outpost:
 		return s.musicClip()
 	}
+	if s.cache == nil || s.cache.Base == nil {
+		return nil, nil
+	}
+	if t.Preview.Scope == combat.Persistent {
+		return nil, nil
+	}
+	if t.Preview.Name != "" {
+		return s.effectClip()
+	}
 	name := "soundfx.lbx"
 	var index, start int
 	switch t.View.Motion {
@@ -90,24 +101,67 @@ func (s *Stage) Soundtrack() ([]byte, error) {
 	if index < 0 {
 		return nil, nil
 	}
+	out := make([]byte, s.length*frameBytes)
+	return out, s.mix(out, name, index, start, t.View.Motion == combat.Walk)
+}
+
+func (s *Stage) effectClip() ([]byte, error) {
+	t := s.take
+	out := make([]byte, s.length*frameBytes)
+	for i, start := range t.Preview.SoundTicks() {
+		name := audio.SoundLbxPath
+		var index int
+		switch {
+		case t.Preview.Scope == combat.Technique:
+			if strings.HasPrefix(t.Preview.Name, "Vortex ") {
+				index = combat.LightningBoltSound
+			} else {
+				name, index = "cmbtsnd.lbx", t.Actor.AttackSound.LbxIndex()
+			}
+		case i > 0:
+			index = combat.LightningBoltSound
+		default:
+			var ok bool
+			index, ok = t.Preview.SpellSound(s.spells)
+			if !ok {
+				return nil, fmt.Errorf("missing cue for %s", t.Preview.Name)
+			}
+			if index > 230 {
+				name, index = audio.NewSoundLbxPath, 256-index
+			}
+		}
+		if index < 0 {
+			continue
+		}
+		if err := s.mix(out, name, index, start, false); err != nil {
+			return nil, fmt.Errorf("%s (%s %d): %w", t.Preview.Name, name, index, err)
+		}
+	}
+	return out, nil
+}
+
+// Add a stereo s16 sample at an exact tick. Consecutive bolts can ring
+// together, as they do on the battlefield. Limit the sum, never wrap it.
+func (s *Stage) mix(out []byte, name string, index, start int, loop bool) error {
 	lb, err := s.cache.GetLbxFile(name)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	pcm, err := audio.SoundPCM(lb, index)
 	if err != nil || len(pcm) < 4 {
-		return nil, err
+		return err
 	}
-	out := make([]byte, s.length*frameBytes)
 	for i := start * frameBytes; i < len(out); i += 4 {
 		offset := (i - start*frameBytes) / 2
-		if offset >= len(pcm) && t.View.Motion != combat.Walk {
+		if offset >= len(pcm) && !loop {
 			break
 		}
 		sample := int16(binary.LittleEndian.Uint16(pcm[offset%len(pcm):]))
-		binary.LittleEndian.PutUint32(out[i:], math.Float32bits(float32(sample)/32768))
+		prev := math.Float32frombits(binary.LittleEndian.Uint32(out[i:]))
+		x := max(-1, min(1, prev+float32(sample)/32768))
+		binary.LittleEndian.PutUint32(out[i:], math.Float32bits(x))
 	}
-	return out, nil
+	return nil
 }
 
 type monitor struct {

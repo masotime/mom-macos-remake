@@ -30,6 +30,10 @@ var realmPriority = func() map[data.UnitEnchantment]int {
 		data.UnitEnchantmentCloakOfFear, data.UnitEnchantmentStoneSkin,
 		data.UnitEnchantmentFlameBlade, data.UnitEnchantmentBless,
 		data.UnitEnchantmentHolyWeapon, data.UnitEnchantmentResistElements,
+		// Permanent mutations have no entry in the classic priority
+		// table. Show Chaos only when no regular enchantment is visible.
+		data.UnitEnchantmentChaosChannelsDemonWings, data.UnitEnchantmentChaosChannelsDemonSkin,
+		data.UnitEnchantmentChaosChannelsFireBreath,
 	}
 	priority := make(map[data.UnitEnchantment]int, len(highFirst))
 	for i, e := range highFirst {

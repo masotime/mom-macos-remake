@@ -78,3 +78,8 @@ Right-click a ready ally to select it, then right-click the same ally to inspect
 The [1.31 selection of outline colors](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L7176-L7344) and [description of unit enchantments](https://masterofmagic.fandom.com/wiki/Unit_Enchantment) explain the realm glow. The [HD renderer](../../game/magic/unitview/hd_contour.go) uses that priority, with warm orange for friendly Chaos and an additional faster crimson pulse for a curse. With both present, look at the inner edge and foot ring for the friendly effect. Invisible figures stay translucent when revealed and lose their outlines. Hidden enemy figures cannot be inspected by right-clicking an apparently empty tile.
 
 Run `TestRightClickOrders` and `TestCombatOutline` in the combat and unitview packages. To spot-check in a battle, move part of a tile allowance, switch allies and use Done on the second unit. Verify the first still has its balance and the spent ally's card says “Done this turn”.
+
+## Town purchases, stack travel and combat effects
+
+- **Buy** shows cost, available gold, and the remainder or shortfall. [TestRushQuote](../../game/magic/cityview/hd_build_test.go) covers exact funds and an insufficient balance. See [travel and terrain](movement.md#seeing-the-active-movement-bonus) for the immediate stack bonus, how the moving group is chosen and mineral outlines.
+- See [combat effects](combat-effects.md) for the 1.31 references, lasting outlines, spell and attack effects, and regression commands. The [Combat Studio controls](../../macos/studios/README.md#combat-effects) let you compare outcomes directly without revisiting a dungeon.

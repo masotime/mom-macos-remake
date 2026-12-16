@@ -45,6 +45,8 @@ const (
 	maskPass
 	trailPass
 	fragmentPass
+	cometPass
+	plumePass
 )
 
 var (

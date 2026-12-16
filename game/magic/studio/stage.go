@@ -48,6 +48,11 @@ type Take struct {
 	Actor, Target units.Unit
 	Other         data.BannerType
 	View          combat.RehearsalView
+	Preview       combat.Preview
+
+	// A spell may require its own subject. Keep a user's casting
+	// choices separate from these temporary defaults during a tour.
+	base *cast
 }
 
 type Stage struct {
@@ -76,12 +81,15 @@ func newStage(cache *lbx.LbxCache, scene Scene) (*Stage, error) {
 	t := Take{Scene: scene, Banner: data.BannerBlue, Other: data.BannerRed, Race: data.RaceHighElf,
 		Actor: units.Longbowmen, Target: units.GuardianSpirit,
 		View: combat.RehearsalView{Facing: units.FacingRight, Motion: combat.Shoot, Framing: combat.Pair, Terrain: "meadow", Zoom: 3, Figures: units.Longbowmen.GetVisibleCount()}}
-	if scene != Combat {
+	if cache.Base != nil || scene != Combat {
 		var err error
 		s.spells, err = spellbook.ReadSpellsFromCache(cache)
 		if err != nil {
 			return nil, err
 		}
+	}
+	if scene != Combat {
+		var err error
 		s.descriptions, err = spellbook.ReadSpellDescriptionsFromCache(cache)
 		if err != nil {
 			return nil, err
@@ -177,6 +185,14 @@ func (s *Stage) study(t Take) error {
 // SetTake only rebinds combat textures when either unit or banner changes.
 // Timeline scrubbing is independent of resource loading and audio playback.
 func (s *Stage) SetTake(t Take) error {
+	if t.Scene == Combat && t.Preview.Name != "" {
+		if t.Preview.Variant < 0 || t.Preview.Variant >= len(t.Preview.Variants()) || t.Preview.Frames < 1 {
+			return fmt.Errorf("invalid combat preview %q", t.Preview.Name)
+		}
+		if u, ok := t.Preview.Summon(); ok && !u.Equals(t.Actor) {
+			chooseActor(&t, u)
+		}
+	}
 	prev := s.take
 	if s.battle != nil && t.Scene == Combat && prev.Actor.Equals(t.Actor) && prev.Target.Equals(t.Target) &&
 		t.Banner == prev.Banner && t.Other == prev.Other {
@@ -200,6 +216,9 @@ func (s *Stage) SetTake(t Take) error {
 		default:
 			return fmt.Errorf("unknown scene %d", t.Scene)
 		}
+	}
+	if t.Scene == Combat && t.Preview.Name != "" {
+		s.length = t.Preview.Duration()
 	}
 	s.take = t
 	s.revision++
@@ -249,7 +268,11 @@ func (s *Stage) drawFrame(dst *ebiten.Image, tick int, skip game.DiscoverySkip) 
 	case Outpost:
 		game.DrawFounding(dst, &s.images, s.town, t.Terrain, tick)
 	case Combat:
-		if !s.battle.Draw(dst, t.View, tick) {
+		if t.Preview.Name != "" {
+			if !s.battle.DrawPreview(dst, t.View, t.Preview, tick) {
+				return fmt.Errorf("missing effect or company for %q at %d", t.Preview.Name, tick)
+			}
+		} else if !s.battle.Draw(dst, t.View, tick) {
 			return fmt.Errorf("missing formation for %s or %s", t.Actor.Name, t.Target.Name)
 		}
 	}
@@ -292,6 +315,13 @@ func (s *Stage) chapters() []mark {
 		}
 		return append(a, mark{book + s.book.Duration(), book + s.book.Duration(), "Research"})
 	}
+	if s.take.Preview.Name != "" {
+		var marks []mark
+		for _, m := range s.take.Preview.Moments() {
+			marks = append(marks, mark{m.Start, m.Frame, m.Label})
+		}
+		return marks
+	}
 	switch s.take.View.Motion {
 	case combat.Strike:
 		return []mark{{0, 0, "Ready"}, {15, 21, "Wind-up"}, {29, 30, "Strike"}, {36, 39, "Recovery"}}
@@ -318,7 +348,7 @@ func (s *Stage) chapters() []mark {
 }
 
 func (s *Stage) phase(tick int) string {
-	if s.take.Scene == Combat && s.take.View.Motion == combat.Walk {
+	if s.take.Scene == Combat && s.take.Preview.Name == "" && s.take.View.Motion == combat.Walk {
 		tick %= 24
 	}
 	for _, m := range slices.Backward(s.marks) {

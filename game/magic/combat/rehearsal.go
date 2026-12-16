@@ -151,35 +151,13 @@ func (r *Rehearsal) Draw(dst *ebiten.Image, v RehearsalView, tick int) bool {
 	camera.Rotate(-math.Pi / 4)
 	camera.Scale(20*zoom, 11*zoom)
 	camera.Translate(x-dx*travel*zoom, y-dy*travel*zoom)
-	board := boards[v.Terrain]
-	if board == nil {
-		board = boards["meadow"]
-	}
-	c.Model.Landscape = CombatLandscapeGrass
-	if v.Terrain == "sea" {
-		c.Model.Landscape = CombatLandscapeWater
-	}
-	board().drawGround(dst, camera, c.Model, c.Counter)
+	r.board(dst, v, camera)
 	if v.Motion == Walk {
 		bx -= dx * travel * zoom
 		by -= dy * travel * zoom
 	}
 	draw := func(unit *ArmyUnit, x, y float64) bool {
-		var opts ebiten.DrawImageOptions
-		opts.GeoM.Scale(zoom, zoom)
-		opts.GeoM.Translate(x, y)
-		if v.Framing == Single {
-			if unit.Height <= -unitview.MergeDepth {
-				return true
-			}
-			sprite := unitview.FormationImage(&c.ImageCache, unit.Unit, unit.Facing, c.guardPose(unit))
-			if sprite == nil {
-				return false
-			}
-			unitview.DrawFormation(dst, sprite, nil, opts, unitview.FormationState{Visible: 1, Height: unit.Height, Counter: c.Counter, Hidden: unit.IsInvisible(), Effects: unit.GetEnchantments(), Asleep: unit.IsAsleep()})
-			return true
-		}
-		return c.drawGuardFormation(dst, unit, opts, colorm.ColorM{}, unit.GetEnchantments())
+		return r.drawCompany(dst, v, unit, x, y, 1)
 	}
 	ok := true
 	if pair && by < ay {
@@ -213,4 +191,45 @@ func (r *Rehearsal) Draw(dst *ebiten.Image, v RehearsalView, tick int) bool {
 		}
 	}
 	return ok
+}
+
+func (r *Rehearsal) board(dst *ebiten.Image, v RehearsalView, camera ebiten.GeoM) {
+	c := &r.screen
+	board := boards[v.Terrain]
+	if board == nil {
+		board = boards["meadow"]
+	}
+	c.Model.Landscape = CombatLandscapeGrass
+	if v.Terrain == "sea" {
+		c.Model.Landscape = CombatLandscapeWater
+	}
+	board().drawGround(dst, camera, c.Model, c.Counter)
+}
+
+func (r *Rehearsal) drawCompany(dst *ebiten.Image, v RehearsalView, u *ArmyUnit, x, y, alpha float64) bool {
+	if alpha <= 0 || u.Height <= -unitview.MergeDepth {
+		return true
+	}
+	c := &r.screen
+	var opts ebiten.DrawImageOptions
+	opts.GeoM.Scale(c.CameraScale, c.CameraScale)
+	opts.GeoM.Translate(x, y)
+	opts.ColorScale.ScaleAlpha(float32(alpha))
+	if v.Framing == Single {
+		sprite := unitview.FormationImage(&c.ImageCache, u.Unit, u.Facing, c.guardPose(u))
+		if sprite == nil {
+			return false
+		}
+		unitview.DrawFormation(dst, sprite, nil, opts, unitview.FormationState{Visible: 1, Height: u.Height, Counter: c.Counter, Hidden: u.IsInvisible(), Effects: u.GetEnchantments(), Asleep: u.IsAsleep()})
+	} else {
+		var dying colorm.ColorM
+		if u.LostUnits > 0 {
+			dying.Scale(.70, .49, .47, float64(u.LostUnitsTime)/LostUnitsMax)
+		}
+		if !c.drawGuardFormation(dst, u, opts, dying, u.GetEnchantments()) {
+			return false
+		}
+	}
+	c.drawHDStatus(dst, u, opts)
+	return true
 }

@@ -78,7 +78,7 @@ def check_bundle_art(app, expected):
 def check_studios(game, expected):
     for mode, name, required in [
         ("cutscenes", "Cutscene Studio", {"SPELLDAT.LBX", "DESC.LBX", "MUSIC.LBX"}),
-        ("combat", "Combat Studio", {"CMBTSND.LBX", "SOUNDFX.LBX"}),
+        ("combat", "Combat Studio", {"CMBTSND.LBX", "SOUNDFX.LBX", "SPELLDAT.LBX", "NEWSOUND.LBX"}),
     ]:
         bundle = game.with_name(name + ".app")
         info = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())

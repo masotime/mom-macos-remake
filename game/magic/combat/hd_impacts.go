@@ -43,14 +43,20 @@ func (g radiance) falling(name string, t float64) bool {
 		p.glint(2.16, pearl, 1)
 		return true
 	}
-	for i := range 29 {
-		u := 1 - float64(i)/29
-		z := u * (12 + size*2.4)
-		x := u * math.Sin(z*1.4-t*28) * 1.75
-		q := p.at(z*dx+x, -z)
-		q.orb(size*(1-u*.8), luminous(c, .21+.67*(1-u)))
-		if i%2 == 0 {
-			q.at(math.Sin(u*31+t*9)*2, 0).orb(.51, luminous(sun, .8*(1-u)))
+	length := 12 + size*2.4
+	if name != "Doom Bolt" {
+		p.at(dx*length*.5, -length*.5).pass(cometPass, c, t, math.Hypot(1, dx)*1.25*length, size*4.7, size, math.Atan2(-1, dx))
+	}
+	for i := range 18 {
+		k := float64(i)
+		u := math.Mod(t*2.63+.618*k, 1)
+		z := u * length
+		x := u * size * 1.68 * math.Sin(k*33+4*t)
+		q := p.at(dx*z+x, -z)
+		if name == "Doom Bolt" {
+			q.orb(size*(1-u*.8), luminous(c, .21+.67*(1-u)))
+		} else {
+			q.streak(dx*1.8, -1.8, .25+.1*float64(i%3), sun, .93*(1-u))
 		}
 	}
 	if name == "Doom Bolt" {
@@ -235,9 +241,11 @@ func (g radiance) afflict(e Effect, t float64) bool {
 			theta := u*30 - 16*t
 			g.at(9*math.Cos(theta), -27*u+2.8*math.Sin(theta)).glint(.85, sun, math.Sin(math.Pi*u)*a)
 		}
-		for i := range 2 {
-			theta := t*16 + float64(i)*math.Pi
-			g.at(0, -23*math.Min(1, t*1.73)+4).ring(9*a, 3*a, .58, theta, 2.9, luminous(sun, a))
+		// A few leading sparks follow the climbing front. Avoid a
+		// level hoop here, which can obscure the slope of the coil.
+		for j := range 3 {
+			u := t*14 + float64(j)*2.094
+			p.at(9*math.Cos(u), 6-24*math.Min(1, t*2.3)+2.6*math.Sin(u)).glint(1.43, sun, a)
 		}
 	case "Shatter":
 		g.at(0, -11).light(coilPass, crimson, t, 32, 40, .9)

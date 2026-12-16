@@ -219,7 +219,7 @@ def studios(images):
              '-framework', 'AppKit', src/'icon.m', '-o', tools/'icon'], check=True)
         for mode, name, art, required in [
                 ('cutscenes', 'Cutscene Studio', 'lectern', ('SPELLDAT', 'DESC', 'MUSIC')),
-                ('combat', 'Combat Studio', 'company', ('CMBTSND', 'SOUNDFX'))]:
+                ('combat', 'Combat Studio', 'company', ('CMBTSND', 'SOUNDFX', 'SPELLDAT', 'NEWSOUND'))]:
             with tempfile.TemporaryDirectory(dir=DIST) as stage:
                 app = Path(stage)/(name+'.app')
                 mac, resources = app/'Contents/MacOS', app/'Contents/Resources'

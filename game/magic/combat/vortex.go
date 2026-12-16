@@ -103,6 +103,13 @@ func (m *CombatModel) vortexDamage(v *MagicVortex, indicators AddDamageIndicator
 			} else {
 				continue
 			}
+			if q := m.cues; q != nil && q.visible(u) {
+				name := "Vortex arc"
+				if dx == 0 && dy == 0 {
+					name = "Vortex eye"
+				}
+				q.launch(name, image.Pt(v.X, v.Y), image.Pt(u.X, u.Y))
+			}
 			// The central hit ignores defense but is recorded as normal damage.
 			u.TakeDamage(damage, DamageNormal)
 			m.RemoteDamage(u, DamageNormal, damage)

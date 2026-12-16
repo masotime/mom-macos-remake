@@ -173,7 +173,7 @@ game/magic/combat/combat-screen.go	CombatScreen.doSelectUnit	5	composition 2 / g
 game/magic/combat/combat-screen.go	CombatScreen.hudTop	1	guarded 1	9696d31483175bb998dbb001
 game/magic/combat/combat-screen.go	MakeCombatFonts	3	metrics/vector 3	3691917125cfed57e459350e
 game/magic/combat/combat-screen.go	MakeCombatScreen	3	canvas 1 / guarded 1 / layout 1	7ff189a86820d31330676d2a
-game/magic/combat/cues.go	CombatScreen.drawCues	1	composition 1	8f87636828a6b395afcd8d8c
+game/magic/combat/cues.go	CombatScreen.drawCues	1	composition 1	56d0db4d197b1fd9420c6265
 game/magic/combat/end-screen.go	CombatEndScreen.Draw	1	composition 1	331fb25e7a00673ac9af497b
 game/magic/combat/end-screen.go	CombatEndScreen.MakeUI	19	composition 2 / guarded 17	b4056a1c8f975e08db172644
 game/magic/combat/hd_battlefield.go	CombatScreen.fieldCast	1	composition 1	29e9f8a0f101881b9d2abd69
@@ -213,6 +213,12 @@ game/magic/combat/hd_meadow.go	meadowArt.drawGround	4	composition 1 / native 2 /
 game/magic/combat/hd_meadow.go	meadowArt.drawScenery	1	native 1	e84c8eb6fd23435ab83efeb0
 game/magic/combat/hd_meadow.go	readMeadow	2	HD art 1 / native 1	ebb5e0010816bf4d9726bb7d
 game/magic/combat/hd_pointer.go	CombatScreen.drawHDPointer	7	HD art 7	0b0beed1362df5ab65101c62
+game/magic/combat/hd_preview.go	Rehearsal.DrawPreview	1	composition 1	88fae03b140a11315e918ca2
+game/magic/combat/hd_preview.go	Rehearsal.company	1	composition 1	04289bafbd0eaf29fc9e8392
+game/magic/combat/hd_preview.go	Rehearsal.exchange	1	composition 1	f82fccd14af34c32952994d0
+game/magic/combat/hd_preview.go	Rehearsal.row	4	composition 4	ab28d6c8a3f6cc0baae5155d
+game/magic/combat/hd_preview.go	Rehearsal.subject	4	composition 4	0d60acf0b170a92bb6fd7e5b
+game/magic/combat/hd_preview.go	Rehearsal.terrain	3	composition 3	18b866b7a1bfb464ce23b1c6
 game/magic/combat/hd_siege.go	CombatScreen.drawFlyingTown	1	HD art 1	96e0ef3573f1b9d7f82f0961
 game/magic/combat/hd_siege.go	CombatScreen.drawParapet	3	HD art 1 / composition 1 / native 1	af18856cad94194390a37ee3
 game/magic/combat/hd_siege.go	drawBastion	1	composition 1	d3812a1af3c9b1c11a076271
@@ -233,7 +239,10 @@ game/magic/combat/hd_status.go	drawInspectionStatus	1	HD art 1	cf5153cc20e74a4e2
 game/magic/combat/hd_status.go	statusLine	1	HD art 1	65412766b05a958f91c4ec2c
 game/magic/combat/hd_volley.go	CombatScreen.paintVolley	2	vector 2	4d73bbff6cbcfe89dc4e68be
 game/magic/combat/model.go	makeTiles	4	upstream 4	e6f015d87feced26884a0c4d
-game/magic/combat/rehearsal.go	Rehearsal.Draw	7	HD art 1 / composition 6	3e550ac6dcf8afca3921e409
+game/magic/combat/preview.go	Statuses	1	HD art 1	d7d458d32700223508bcf0d3
+game/magic/combat/rehearsal.go	Rehearsal.Draw	4	composition 4	cc456e3076753efdf19fa7ce
+game/magic/combat/rehearsal.go	Rehearsal.board	1	composition 1	f840dcfba66a92708f7711bb
+game/magic/combat/rehearsal.go	Rehearsal.drawCompany	4	HD art 1 / composition 3	cd956fc2047c74ad4aa53e78
 game/magic/combat/unit-view.go	MakeUnitView	11	HD art 3 / composition 1 / guarded 5 / layout 1 / native 1	eeeff4aafa70bcac81913aac
 game/magic/combat/unit-view.go	RenderUnitInfo	9	HD art 1 / composition 1 / guarded 7	3a0ebb8367937d46c7a99b22
 game/magic/console/console.go	Console.Draw	3	unused 3	208f7f3caa8cb60a8b683d1c
@@ -626,11 +635,11 @@ game/magic/spellbook/spell.go	ShowSpellBook	47	HD art 3 / canvas 1 / composition
 game/magic/spellbook/spell.go	makeAdditionalPowerElements	13	metrics/vector 2 / upstream 11	0f131f6a8514899bb5fa4b01
 game/magic/studio/sound.go	Stage.cue	1	composition 1	7c45f1d7f443832fb2761b8d
 game/magic/studio/stage.go	Stage.DrawFrame	1	composition 1	c5d26cde4d920b3b179186a9
-game/magic/studio/stage.go	Stage.drawFrame	4	composition 4	8449bdd05fe4a6e381bcd409
+game/magic/studio/stage.go	Stage.drawFrame	5	composition 5	0d0679f7f76413f48693bcf3
 game/magic/studio/view.go	App.Draw	8	HD art 1 / canvas 1 / composition 6	966793af566199a9ad56a2bd
-game/magic/studio/view.go	App.drawControl	1	composition 1	f5b85991007e894da4a24632
+game/magic/studio/view.go	App.drawControl	1	composition 1	66168d53894fb62dd3bc1a83
 game/magic/studio/view.go	App.drawDetails	1	native 1	b5216e9647d8d467e7dd562c
-game/magic/studio/view.go	App.drawItem	8	HD art 6 / vector 2	f1920c84547f3a0bbe08709c
+game/magic/studio/view.go	App.drawItem	11	HD art 9 / vector 2	c9b1d3353f8834730b29ba9a
 game/magic/studio/view.go	App.drawList	1	composition 1	6883420b1103adcc5f9dbfcf
 game/magic/studio/view.go	App.drawTimeline	1	vector 1	544a74647e3e80fd58ab3f3c
 game/magic/studio/view.go	arrow	2	vector 2	e6f13d6bb626bcc919980df9

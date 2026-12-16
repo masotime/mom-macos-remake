@@ -13,7 +13,6 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/kazzmir/master-of-magic/game/magic/audio"
-	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/lib/font"
@@ -62,6 +61,11 @@ func Run(mode, path string, sound bool) error {
 	}
 	defer app.Close()
 	app.audible = sound
+	if scene == Combat {
+		if err := app.switchTab(spellsTab); err != nil {
+			return err
+		}
+	}
 	width, height := ebiten.Monitor().Size()
 	size := max(1, min(120, (width-48)/16, (height-96)/9))
 	ebiten.SetWindowSize(size*16, size*9)
@@ -87,6 +91,8 @@ type App struct {
 	menu          *picker
 	sound         monitor
 	skip          game.DiscoverySkip
+	tabs          [combatTabs]Take
+	tour          bool
 
 	tick, sub, divisor            int
 	playing, loop, focus, audible bool
@@ -105,7 +111,8 @@ func New(cache *lbx.LbxCache, scene Scene) (*App, error) {
 	return a, nil
 }
 
-func (a *App) Stage() *Stage { return a.stage }
+func (a *App) Stage() *Stage      { return a.stage }
+func (a *App) RenderError() error { return a.renderError }
 
 // Inspect positions the viewer at an exact, paused frame. It also lets
 // local contact sheets use exactly the same controls as the native apps.
@@ -163,6 +170,8 @@ func (a *App) change(t Take) error {
 	switch {
 	case play:
 		tick = 0
+	case t.Preview.Name != "" && a.stage.take.Preview.Effect != t.Preview.Effect:
+		tick = t.Preview.Moments()[1].Frame
 	case a.stage.take.Scene != t.Scene:
 		tick = 69
 		if t.Scene == Outpost {
@@ -190,6 +199,8 @@ type input struct {
 	click, down, cancel, enter, space, home, end, backspace bool
 	step, vertical, scroll                                  int
 	replay, loop, focus, mute, speed, swap, full            bool
+	tab                                                     int
+	find, tour                                              bool
 	text                                                    string
 }
 
@@ -203,12 +214,19 @@ func readInput() input {
 		return 0
 	}
 	_, dy := ebiten.Wheel()
+	tab := 0
+	for i, k := range []ebiten.Key{ebiten.KeyDigit1, ebiten.KeyDigit2, ebiten.KeyDigit3, ebiten.KeyDigit4} {
+		if hit(k) {
+			tab = i + 1
+		}
+	}
 	return input{
 		pointer: image.Pt(ebiten.CursorPosition()),
-		click:   inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft),
-		down:    ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft),
-		cancel:  hit(ebiten.KeyEscape) || inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight),
-		enter:   hit(ebiten.KeyEnter) || hit(ebiten.KeyNumpadEnter), space: hit(ebiten.KeySpace),
+		tab:     tab, find: hit(ebiten.KeySlash), tour: hit(ebiten.KeyT),
+		click:  inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft),
+		down:   ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft),
+		cancel: hit(ebiten.KeyEscape) || inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight),
+		enter:  hit(ebiten.KeyEnter) || hit(ebiten.KeyNumpadEnter), space: hit(ebiten.KeySpace),
 		home: hit(ebiten.KeyHome), end: hit(ebiten.KeyEnd), backspace: repeating(ebiten.KeyBackspace) > 0,
 		step:     repeating(ebiten.KeyRight) - repeating(ebiten.KeyLeft),
 		vertical: repeating(ebiten.KeyDown) - repeating(ebiten.KeyUp),
@@ -248,6 +266,20 @@ func (a *App) handle(in input) error {
 	if in.cancel || in.focus {
 		a.focus = !a.focus && in.focus
 		return nil
+	}
+	if a.stage.take.Scene == Combat {
+		switch {
+		case in.tab != 0:
+			return a.switchTab(in.tab - 1)
+		case in.find:
+			a.focus = false
+			return a.activate(control{action: findItem})
+		case in.tour:
+			return a.activate(control{action: playTour})
+		case in.vertical != 0:
+			a.tour = false
+			return a.advance(in.vertical)
+		}
 	}
 	if in.home || in.end || in.step != 0 {
 		a.playing = false
@@ -306,6 +338,9 @@ func (a *App) handle(in input) error {
 			a.sub = 0
 			next := a.score().NextFrame(a.tick)
 			if next >= a.stage.length {
+				if a.tour {
+					return a.advance(1)
+				}
 				if a.loop {
 					a.seek(0)
 				} else {
@@ -346,7 +381,12 @@ func (a *App) activate(c control) error {
 		a.seek(0)
 		return nil
 	case repeat:
-		a.loop = !a.loop
+		if a.tour {
+			a.tour = false
+			a.loop = true
+		} else {
+			a.loop = !a.loop
+		}
 		return nil
 	case fullMusic:
 		// Extending a take never restarts the action. If shortening it
@@ -385,10 +425,22 @@ func (a *App) activate(c control) error {
 	case scenario:
 		t.Scene = Scene(c.index)
 		return a.change(t)
-	case motion:
-		t.View.Motion = combat.Motion(c.index)
-		return a.change(t)
+	case mode:
+		return a.switchTab(c.index)
+	case findItem:
+		return a.activate(control{action: selectItem, index: 0})
+	case playTour:
+		a.tour = !a.tour
+		if a.tour {
+			a.playing = true
+			a.seek(0)
+			return nil
+		}
 	case swap:
+		if !t.canSwap() {
+			return nil
+		}
+		t.base = nil
 		old := t.Actor
 		chooseActor(&t, t.Target)
 		t.Target = old
@@ -397,6 +449,12 @@ func (a *App) activate(c control) error {
 		return a.change(t)
 	case selectItem:
 		f := a.fields[c.index]
+		if c.index == 0 {
+			a.tour = false
+		}
+		if len(f.items) < 2 {
+			return nil
+		}
 		if c.delta != 0 {
 			return a.pick(f, f.next(c.delta))
 		}

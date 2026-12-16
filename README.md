@@ -52,7 +52,7 @@ python3 macos/with_go_cache.py python3 macos/build.py --hd --data "$MOM_DATA"
 open "dist/Master of Magic HD.app"
 ```
 
-The builder signs three arm64 apps in `dist/`. **Cutscene Studio** previews spell discoveries and [outpost founding](macos/studios/README.md#outpost-landscapes). Compare nine terrains across both planes. **Combat Studio** previews units, formations and attacks. Open either app directly, pick a scene and drag the timeline. See [studio controls, timing and sources](macos/studios/README.md) for details.
+The builder signs three arm64 apps in `dist/`. **Cutscene Studio** previews spell discoveries and [outpost founding](macos/studios/README.md#outpost-landscapes). Compare nine terrains across both planes. **Combat Studio** previews units, formations, attacks and [combat effects](macos/studios/README.md#combat-effects). Press **/** to find a spell or **T** to play through the selected list. Open either app directly, pick a scene and drag the timeline. See [studio controls, timing and sources](macos/studios/README.md) for details.
 
 The game uses the optional GOG icon if `gog_master_of_magic_2.0.0.3.sh` is next to the DOS directory. All three apps contain licensed files. Keep them private.
 

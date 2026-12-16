@@ -36,31 +36,35 @@ func line(d float, w float) float {
 	return w*w/(d*d+w*w)
 }
 
-// One turn of a red ribbon passes the front and back of the company.
-// Opposite winding, pitch and rising front give Warp Creature its coil.
+// Unwrap the visible and far halves of a cylinder separately. At its
+// sides their phases differ by an integer turn, so the ribbon joins.
+// A fixed X sees each turn travel upward as the cast progresses.
 func coil(p vec2,t float,n float) vec4 {
 	h:=clamp((-p.y+1)/29,0,1)
-	bend:=sin(7*h+t*8+Seed)*1.45
-	rad:=8.6+1.22*sin(6*h+t*3.1)+n*.84
+	bend:=sin(7*h+t*8+Seed)*1.58
+	rad:=8.8+1.41*sin(6*h+t*3.1)+n*.46
 	x:=(p.x-bend)/rad
-	z:=sqrt(max(.001,1-x*x))
-	y:=p.y+3.05*z
-	count:=.91+Seed*.23
-	d:=y*count-24*t+.73*n
-	front:=abs(fract(d/5.7+.5)-.5)*5.7
-	back:=abs(fract((d-6.1*z)/5.7+.5)-.5)*5.7
-	strand:=abs(fract((d+.9+n)/5.7+.5)-.5)*5.7
-	m:=(1-smoothstep(.88,1.06,abs(x)))
-	tip:=min(1,t*2.85)
-	base:=max(0,(t-.6)*2.7)
-	m*=smoothstep(-.22,0,h-base)*(1-smoothstep(tip-.07,tip+.14,h))
-	m*=(1-smoothstep(.5,4.1,p.y))*(1-smoothstep(27,32,-p.y))
-	a:=line(front,.48)+.25*line(strand,.18)+.37*line(back,.31)
-	light:=.37*line(front,1.83)+.16*n
-	core:=line(front,.21)*(.6+.53*sin(16*h-22*t+x*3))
-	glint:=line((abs(x)-.91)*rad,.65)
-	color:=Tint*(1+light)+vec3(1,.55,.25)*(core+.34*glint)+vec3(.2,.07,.12)*n
-	return lit(color,m*(a+light+.34*glint))
+	z:=sqrt(max(.002,1-x*x))
+	pitch:=10.6-1.5*Seed
+	theta:=acos(clamp(x,-1,1))/6.283185
+	phase:=p.y+pitch*(1.84*t+.16)+.44*(n-.5)
+	shift:=pitch*theta-2.4*z
+	d:=phase+shift
+	front:=abs(fract(d/pitch+.5)-.5)*pitch
+	back:=abs(fract((phase-shift)/pitch+.5)-.5)*pitch
+	thread:=abs(fract((d+1.07+.38*n)/pitch+.5)-.5)*pitch
+	tip:=min(1,t*2.83)
+	base:=max(0,(t-.61)*2.65)
+	m:=smoothstep(-.17,0,h-base)*(1-smoothstep(tip-.08,tip+.15,h))
+	m*=(1-smoothstep(.3,4.2,p.y))*(1-smoothstep(27,32,-p.y))
+	w:=.49+.17*n
+	edge:=1-smoothstep(.91,1.07,abs(x))
+	body:=line(front,w)+.44*line(thread,.13)+.56*line(back,.38)
+	halo:=.38*line(front,1.78)+.22*line(back,1.18)
+	core:=line(front,.235)*(.55+.45*sin(16*h+22*t+x*3))
+	glint:=line((abs(x)-.94)*rad,.54)*line(min(front,back),1.75)
+	color:=Tint*(1+halo)+vec3(1,.69,.33)*(core+.53*glint)+vec3(.21,.06,.12)*n
+	return lit(color,m*(edge*(body+halo)+.64*glint))
 }
 
 // In world units, centered on the feet. Each shader rectangle covers only
@@ -109,6 +113,43 @@ func Fragment(dst vec4,src vec2,tint vec4) vec4 {
 		core:=line(uv.y,w)
 		energy:=smoothstep(.02,.6,u)*(1-smoothstep(.84,1,u))
 		return lit(Tint+core*core*.69,t*clip*(.29*line(uv.y,.54)+core)*energy)
+	}
+	if Pattern==20 {
+		// A continuous expanding plume. The head reaches the victim
+		// before the last embers have left the source.
+		u:=uv.x*.59+.5
+		q:=vec2(u*7.6-13*t,uv.y*3.8)
+		b:=cloud(q)
+		f:=noise(q*4.2+b*1.35)
+		y:=uv.y+.21*u*sin(8*u-14*t)+(.5-b)*(.28+.64*u)
+		width:=.069+.54*u
+		energy:=.38+.7*b+.36*f-abs(y)/width
+		advance:=smoothstep(-.12,.13,3.07*t-u+.22*(f-.5))
+		mask:=smoothstep(-.042,.027,u)*(1-smoothstep(.93,1.074,u))
+		mask*=advance*(1-smoothstep(.62,.99,t-.09*(u-.5)))
+		c:=mix(vec3(.63,.032,.006),vec3(1,.32,.008),smoothstep(-.27,.39,energy))
+		c=mix(c,vec3(1,.81,.074),smoothstep(.27,.69,energy))
+		c+=vec3(.04,.34,.78)*smoothstep(.58,.96,energy-.16*u)
+		return lit(c,mask*clip*(.25*line(y,width*1.6)+.93*smoothstep(-.28,.18,energy)))
+	}
+	if Pattern==19 {
+		// A hot core inside a torn, cooler wake. The narrow end of
+		// the cone trails behind the falling head of the projectile.
+		u:=uv.x*.625+.5
+		q:=vec2(u*6.0-9*t,uv.y*2.8)
+		n:=cloud(q)
+		f:=noise(q*3.6+vec2(n*4,-1.6*t))
+		y:=uv.y+(.45*n-.225)*(.35+u)+.05*sin(u*15-19*t)
+		w:=.36-.32*u
+		d:=abs(y)-w*(.17+1.51*n+.33*f)
+		b:=smoothstep(.0,.23,-d)*(.6+.4*n)
+		light:=line(y,.42*w)*(.58+.78*f)
+		c:=mix(vec3(.97,.065,.007),vec3(1,.53,.017),smoothstep(-.08,.59,b))
+		c=mix(c,Tint+.25,smoothstep(.14,.87,b+light*.71))
+		c+=vec3(.15,.37,.61)*light*(1-u)
+		mask:=smoothstep(-.076,.052,u)*(1-smoothstep(.48,1.05,u))
+		opacity:=.29*line(y,1.7*w)+.84*(1-smoothstep(-.06,.07,d))+light
+		return lit(c,clip*opacity*mask)
 	}
 	n:=cloud(p*.27+vec2(Seed,5*t))
 	if Pattern==18 {
@@ -188,9 +229,13 @@ func Fragment(dst vec4,src vec2,tint vec4) vec4 {
 	if Pattern==8 {
 		// A widening front of frothing, wet earth.
 		d:=length(uv)+.27*(n-.5)-min(.84,t*1.29)
-		f:=noise(vec2(2*p.x,.93*p.y+sin(6*t)))
-		c:=mix(vec3(.16,.085,.045),vec3(.47,.31,.15),f)+.35*line(d,.025)*n
-		return lit(c,fade*(1-smoothstep(-.02,.055,d)))
+		f:=cloud(vec2(.21*p.x,.52*p.y)+n)
+		rim:=line(d,.023)
+		groove:=line(d+.14+.05*n,.018)
+		c:=mix(vec3(.16,.085,.045),vec3(.48,.34,.23),f)
+		c+=vec3(.77,.85,.91)*(rim+.37*groove)*n
+		// Keep the center translucent to retain the company silhouette.
+		return lit(c,fade*(.14+rim+.7*groove+.42*smoothstep(-.29,0,d))*(1-smoothstep(0,.09,d)))
 	}
 	if Pattern==9 {
 		// Torment. Veins appear and pulse within a shroud.

@@ -43,7 +43,9 @@ func (m *CombatModel) wrack(army *Army, roll func(int) int) {
 		// 1.31 commits the accumulated count once per failed figure. Keep that
 		// result without overflowing the DOS animation's 36-entry target list.
 		hurt := min(u.GetHealth(), failed*failed)
-		m.cues.show("Wrack", u, hurt)
+		if hurt > 0 {
+			m.cues.show("Wrack", u, hurt)
+		}
 		u.TakeDamage(hurt, DamageNormal)
 		m.RemoteDamage(u, DamageNormal, hurt)
 		if u.GetHealth() <= 0 {

@@ -24,7 +24,7 @@ game/magic/cityview/hdart/wildfolk.png	2269684	1254	1254	0506225bc93f62a889a2f43
 game/magic/cityview/hdart/wither.png	3479740	1837	856	aef39436ff4f62881a5aa9e54df75abd5ca010c520627660f0c8b5e1ed59c8ce	macos/art/prompts/wither.txt	C02,C12	added
 game/magic/cityview/hdart/woodland.png	2255672	1254	1254	6a5d615e2ffd8b04c938b4eef719e62a8e57f5b4238ee87a59281afc0de4e468	macos/art/prompts/woodland.txt	H505,P04,P11,PV1057,PV1058,PV1059,PV1060,PV1061,PV1062,PV1063,PV1064,PV1065,PV1095,PV1096,PV1097,PV1098,PV1099,PV1100,PV1101,PV1102,PV1103,T13	unchanged
 game/magic/combat/hd_flare.kage	2886			8847b6f2e122196798e3e1e3006fb847b43ded4be05ab528be1c5503e71c8141			added
-game/magic/combat/hd_magic.kage	8812			9be7d137e83d4e5ed6f420efa51a49e85a300bc760c8e688b8878efc5b79fc44			added
+game/magic/combat/hd_magic.kage	10722			e67bdfb5ec515edcd5cee202f49dc3698f81a878086783179b66dad412089e8d			added
 game/magic/combat/hd_sea.kage	1234			fbef42ee01ffa1075c990534013925d124beff3f6ab36cca1c3e20cde82d6974			added
 game/magic/combat/hdart/aerie-00.png	355363	1120	420	3e1b7e439d33ac8529d9ef1e54d1c0ff9c3d2ddc7d597a2e9089c1492d862e10	macos/art/figure/champions.py	XF06I	added
 game/magic/combat/hdart/aerie-01.png	352702	1120	420	1efa9b287e70a355ab0b9fbde93f26364fffcf31291341c2708802a19b8e39ab	macos/art/figure/champions.py		added
@@ -2532,7 +2532,7 @@ game/magic/skin/visions2.png	3244827	1448	1086	efc286bda1d66e23988800a2b55a78b18
 game/magic/skin/visitors.png	2801601	1536	1024	a0343c2abaae86d252d7a08829ef8de5d6b66bfc1d660a036a0425efeffd593d	macos/art/prompts/visitors.txt	S34,S45,S46,S56,S57,S59	unchanged
 game/magic/skin/wardstones.png	2177416	1448	1086	17dcd8adddf604b0f8f05707fd4807cf4f85c3f7a1b75111bacc228a83cb2ad1	macos/art/prompts/wardstones.txt	C06,C07,C08,C10,C16,C17,C18,C20,CC09,CC10,CE01,CE02,CE03,CE04,CE05,CE06,CS02,CS03,CS04,CS05,CS06,CS07,CS08,CS09,F09,F33,F38,GR12,GR13,GR14,GR15,H012,H087,H145,H152,H155,H178,H183,I01,I03,I04,I05,K03,MC01,MN02,MS01,MS03,MS04,MS05,MS06,MS15,N02,O07,O08,T01,T03,T04,T05	added
 game/magic/skin/watcher.png	1554006	1218	1291	330eb1c557b7156057b9ec024db10cd131c46c0f9240c9a2db2f635cfff9bc0e	macos/art/prompts/watcher.txt		added
-game/magic/skin/weather.kage	4461			a98d3d7e3d6702011e253113736cc5c7b70c6b45072cc54c526141e7633b100f			added
+game/magic/skin/weather.kage	4597			fc2d04294d227c30d554392f86f147ad48c555815c9fa6c84d9efe63484096da			added
 game/magic/skin/wildlings.png	2983709	1536	1024	60fa7f1aedd2a701fe13535af4e3825c966aa7f3caf638dead4e96cf4af4531d	macos/art/prompts/wildlings.txt	S55,S60,S61,S63,S67	unchanged
 game/magic/skin/wonders.png	2301286	1254	1254	1536689a2f758da4c16e0b9880b5fe0c6a935e7c1ae0575584ee03f45e4fda43	macos/art/prompts/wonders.txt	C09,C19,CK01,CK02,CK03,CK04,CK05,CK12,CS01,CS02,CS03,CS04,CS05,CS06,CS07,CS08,CS09,ES09,ES10,ES12,GR13,GR14,H037,H146,H148,H153,H163,H750,H751,H752,H754,H755,I01,I04,I05,N01,N02,O07,O08,P02,P06,P07,P14,T01,T04,T05,T19	unchanged
 game/magic/unitview/founders.png	4466016	2816	2464	f7b7ea31f7d2d7ab86880896f586a46438117b9ad53bc9d80b31a19139f9aee0	macos/art/stage/founders.py		added

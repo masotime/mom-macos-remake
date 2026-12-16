@@ -16,7 +16,7 @@ The game still starts at the opening movie. To work from source, run `python3 ma
 
 * **Discovery** opens with Merlin, a dove and Summoning Circle. Listen through the ascent at 1×. Press **R** to replay, then **Return** partway through the climb to hear the shortcut. Pause at **Crescendo** and change **Rarity** to compare the effects at their peak. Try **Revelation** and the two page turns. Switch **Source** to **Lair treasure** to see the shorter ending.
 * **Outpost founding** lets you choose the settlers, plane, banner and terrain. Pause at **Plant flag**, then cycle **Terrain** or **Plane** to compare [all 18 landscapes](#outpost-landscapes) at the same moment. Use **Arrival** for a clear view before construction starts. The enlarged wagon detail is only in the studio.
-* **Combat** opens on High Elf Longbowmen shooting at a Guardian Spirit. Choose either combatant from the 196 entries. **Duel** includes both sides, **Formation** shows the selected survivors, and **One figure** isolates a single model. Choose a heading, terrain, banner and zoom limit. In a duel the camera can pull back to fit both sides. At 5× the source sprites can look softer than at game scale.
+* **Combat Studio** opens on [Warp Creature](#combat-effects) over High Elf Longbowmen. Press **1** to return to the duel with a Guardian Spirit. Choose either combatant from the 196 entries. **Duel** includes both sides, **Formation** shows the selected survivors, and **One figure** isolates a single model. Choose a heading, terrain, banner and zoom limit. In a duel the camera can pull back to fit both sides. At 5× the source sprites can look softer than at game scale.
 
 Click a field to open its list. Type a name or several words such as `high elf long`. Use the wheel or scrollbar, or select with ↑ ↓ and Return. Escape cancels. The arrows beside a field cycle the current choice. The spell arrows stay in the selected realm and rarity. Searching the full spell list can change both together. **From books** follows the selected wizard's books. The five overrides are dove, scarab, snake, black cat and imp.
 
@@ -31,7 +31,10 @@ Click a field to open its list. Type a name or several words such as `high elf l
 | S / M | Cycle 1×, ½× and ¼×, or toggle sound. Scrubbing and slow motion are silent. |
 | F / Escape | Hide the controls or bring them back. |
 | C in Cutscene Studio | Toggle **Full music**. Hold the last scene through the entire cue and its decay. |
-| X in Combat Studio | Swap units, banners and facing. |
+| 1 / 2 / 3 / 4 in Combat Studio | Choose Units, Spells, Abilities or Status. Each tab remembers your last selection until you quit. |
+| / or Find | Search the current combat list. Type words, use ↑ / ↓ and Return. Escape cancels. |
+| ↑ / ↓ or T in Combat Studio | Browse the previous or next entry, or toggle Tour to play the entries in sequence. |
+| X in Combat Studio | Swap units, banners and facing when two different sides are available. |
 
 The short loops favor quick comparisons. Full music leaves the action at normal speed. With the current synth, the complete discovery take is about 20.23 seconds and the founding take is 23.25 seconds. The inactive studio suspends when the other window has focus.
 
@@ -100,13 +103,28 @@ python3 macos/with_go_cache.py python3 macos/coverage/render.py founding notices
 
 A separate check on a disposable campaign copy exercised the build command and event queue all the way through naming. Test settlers founded 16 outposts on unmodified sites, eight terrain types per plane. The map offered no eligible volcanoes. Six more builds covered Raise Volcano, grassland changed to forest, and forest changed back to grassland on each plane. All 22 kept the expected landscape through naming with the camera on the opposite plane. These additional orders used a temporary test driver.
 
-### Combat
+## Combat effects
+
+Open **Combat Studio**, press **2** and type **/** followed by a name, realm or category. For example, try `chaos curse` or `lightning`. Press **Return** to use a match. **T** plays one outcome per entry. To review a particular moment, pause, click its name under **Jump to frame** and use ← / →. If reporting a problem, include the tab, effect, outcome and frame number. The unit, view and terrain help reproduce visual overlaps.
+
+| Tab | Try this |
+| --- | --- |
+| **1 Units** | Choose a company and opponent. Stop at **Release** and **Impact** to compare different ranged attacks. |
+| **2 Spells** | **Warp Creature** → **With Holy Weapon** shows both a friendly glow and a curse. Compare **Resisted** after the coil clears. **Call Lightning** has three, four or five strikes and a test with five hits on one company. Each bolt has its own stop. Try **All resist** on **Wrack**, or switch **Mass Invisibility** between friendly and enemy perspectives. |
+| **3 Abilities** | Try **Fire Breath**, **Stoning Gaze** and **Life Steal**. Choose **Magic Vortex** under Spells to see the traveling vortex, then **Vortex eye** or **Vortex arc** here to see its hits. |
+| **4 Status** | The unmodified company is on the left in **Compare**. Select **Heroism** and add **Weakness** under **Combine with**. Check **Web** and **Black Sleep** separately. This list includes enchantments applied before entering battle. |
+
+**Spells** has 92 battle spells plus Chaos Channels from Call Chaos and the unit ability Summon Demons. **Abilities** has 18 attacks and hazards. **Status** has 48 lasting effects. Army views put allies below and enemies above. For a closer view choose **Targets** or **One each**. The Studio provides an appropriate subject for restricted spells and uses the actual creature for a summon. You can deliberately try combinations that could never occur during a game.
+
+The [preview timeline](../../game/magic/combat/preview.go) and [staging](../../game/magic/combat/hd_preview.go) use the [live effects](../../docs/rules/combat-effects.md). Units are temporary. Outcomes are examples chosen for comparison. The Studio compresses the wait for the next turn and never spends mana, rolls resistance or loads a save. See [render checks](../../docs/rules/combat-effects.md#studio-checks) for the automated pass.
+
+### Unit animations
 
 Combat rehearses **Idle**, **Move**, **Melee**, **Ranged** when available, **Defend**, **Emerge** and **Turntable**. These use the battle camera, terrain, figure sheets, pose selection and volley painter. The eight-way turntable holds each facing for 24 frames. For Longbowmen inspect **Release** at 22 and **Impact** at 44. These previews do not roll damage, spend ammunition or determine which actions are legal on a campaign tile.
 
 ## Development checks
 
-The [packager](../build.py) signs each app with a separate identity. Cutscene Studio carries SPELLDAT, DESC and MUSIC. Combat Studio carries CMBTSND and SOUNDFX. Their art is self-contained. On APFS the builder clones the large images so the apps can share disk blocks. Keep the apps and any recordings with licensed audio private.
+The [packager](../build.py) signs each app with a separate identity. Cutscene Studio carries SPELLDAT, DESC and MUSIC. Combat Studio carries SPELLDAT, CMBTSND, NEWSOUND and SOUNDFX. Their art is self-contained. On APFS the builder clones the large images so the apps can share disk blocks. Keep the apps and any recordings with licensed audio private.
 
 For repeated captures, use `studio.New`, copy `app.Stage().Take()`, change the inputs and call `app.Inspect(take, frame)`. In the Metal draw loop call `app.Draw` for a 2560 × 1440 view with controls, or `stage.DrawFrame` on a 2240 × 1400 target for the scene alone. Valid frame numbers run from zero through `stage.Duration()-1`. `stage.Soundtrack()` supplies stereo float32 at 44.1 kHz, 735 sample pairs per frame, or nil for a silent take. Close the app when done.
 

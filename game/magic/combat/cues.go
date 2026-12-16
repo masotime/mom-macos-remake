@@ -55,7 +55,12 @@ func (m *CombatModel) tileCast(name string, x, y int) {
 func (s *CombatScreen) drawCues(dst *ebiten.Image) {
 	if q := s.Model.cues; q != nil {
 		for _, c := range q.active {
-			c.draw(s.atTile(dst, c.at.X, c.at.Y))
+			target := s.atTile(dst, c.at.X, c.at.Y)
+			if c.clip.Scope == Technique {
+				c.interaction(s.atTile(dst, c.from.X, c.from.Y), target)
+			} else {
+				c.draw(target)
+			}
 		}
 	}
 }
@@ -95,7 +100,11 @@ func (s *CombatScreen) finishCues(yield coroutine.YieldFunc) {
 }
 
 func (s *CombatScreen) observeEffects() {
+	if s.Model.cues != nil {
+		s.Model.Observer.RemoveObserver(s.Model.cues)
+	}
 	s.Model.cues = &effectTrack{visible: s.IsUnitVisible}
+	s.Model.Observer.AddObserver(s.Model.cues)
 }
 
 // A revival already has a model and a square. Only a live HD renderer

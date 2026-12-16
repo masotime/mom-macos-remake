@@ -112,7 +112,9 @@ func Fragment(dst vec4,src vec2,tint vec4) vec4 {
     a:=billow(vec2(4*twist+t*4,band*.86))
     edge:=1-smoothstep(.6,1.1,r+.46*(a-.4))
     glow:=pow(.5+.5*sin(band*2+a*6),3)
-    rgb:=mix(vec3(.18,.043,.47),vec3(.94,.69,1),a*.72+glow*.52)
-    rgb+=vec3(.32,.18,.02)*exp(-r*7)
+    // Cool white spray over a grey funnel, with a dark inner curl.
+    shade:=a*.68+glow*.42+.22*max(0,-z)-.18*exp(-r*7)
+    rgb:=mix(vec3(.042,.066,.11),vec3(.94,.97,1),shade)
+    rgb+=vec3(.17,.27,.38)*pow(glow,3)*smoothstep(.49,1,y)
     return ink(rgb,edge*smoothstep(0,.07,y)*(1-smoothstep(.8,.99,y))*(.62+.37*glow))
 }

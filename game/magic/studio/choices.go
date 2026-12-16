@@ -169,8 +169,8 @@ func (s *Stage) fields() []field {
 		}
 		return []field{race, plane, banner, site}
 	}
-	a := unitPicker("Unit", t.Actor, func(t *Take, k int) { chooseActor(t, units.AllUnits[k]) })
-	b := unitPicker("Opponent", t.Target, func(t *Take, k int) { t.Target = units.AllUnits[k] })
+	a := unitPicker("Unit", t.Actor, func(t *Take, k int) { t.base = nil; chooseActor(t, units.AllUnits[k]) })
+	b := unitPicker("Opponent", t.Target, func(t *Take, k int) { t.base = nil; t.Target = units.AllUnits[k] })
 	action := field{label: "Action", set: func(t *Take, k int) { t.View.Motion = combat.Motion(k) }}
 	for m := combat.Rest; m <= combat.Rotate; m++ {
 		if m == combat.Shoot && t.Actor.RangedAttackPower <= 0 {
@@ -193,5 +193,40 @@ func (s *Stage) fields() []field {
 		zoom.add(fmt.Sprintf("%g×", float64(k)/2), "", k, t.View.Zoom*2 == float64(k))
 	}
 	other := banners("Rival banner", t.Other, func(t *Take, k int) { t.Other = data.BannerType(k) })
+	if t.Preview.Name != "" {
+		if t.Preview.Scope == combat.Technique {
+			if t.soloHazard() {
+				b.label, other.label = "Unit", "Banner"
+				return []field{s.effectField(), b, facing, zoom, ground, other}
+			}
+			frame = names("View", []string{"Duel", "Target only", "One each"}, int(t.View.Framing), frame.set)
+			return []field{s.effectField(), a, b, facing, zoom, frame, ground, banner, other}
+		}
+		outcome := names("Outcome", t.Preview.Variants(), t.Preview.Variant, func(t *Take, k int) { t.Preview.Variant = k })
+		if t.Preview.Scope == combat.TerrainEffect && t.Preview.Name != "Earth to Mud" {
+			return []field{s.effectField(), outcome, ground, zoom}
+		}
+		if t.Preview.ArmyWide() {
+			a.label, b.label = "Allies", "Enemies"
+			frame = names("View", []string{"Both sides", "Targets", "One each"}, int(t.View.Framing), frame.set)
+			if t.Preview.Name == "Call Lightning" {
+				frame.items = nil
+				frame.add("Both sides", "", int(combat.Pair), t.View.Framing == combat.Pair)
+				frame.add("One each", "", int(combat.Single), t.View.Framing == combat.Single)
+			}
+			return []field{s.effectField(), outcome, a, b, zoom, ground, frame, facing}
+		}
+		frame = names("View", []string{"Compare", "Formation", "One figure"}, int(t.View.Framing), frame.set)
+		if t.Preview.Name == "Earth to Mud" {
+			return []field{s.effectField(), a, zoom, facing, ground, count, banner}
+		}
+		if t.Preview.Scope == combat.Persistent {
+			outcome = s.additionalStatus()
+		}
+		if _, locked := t.Preview.Summon(); locked {
+			a = names("Summoned unit", []string{t.Actor.Name}, 0, func(t *Take, k int) {})
+		}
+		return []field{s.effectField(), outcome, a, frame, zoom, facing, ground, count, banner}
+	}
 	return []field{a, b, action, frame, facing, zoom, count, ground, banner, other}
 }

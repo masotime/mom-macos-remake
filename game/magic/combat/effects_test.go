@@ -174,6 +174,10 @@ func TestRoundCueVisibilityAndWrack(t *testing.T) {
 		t.Fatal("cue disclosed hidden unit")
 	}
 	m.cues.visible = func(*ArmyUnit) bool { return true }
+	m.wrack(m.DefendingArmy, func(int) int { return 0 })
+	if len(m.cues.active) != 0 || u.GetDamage() != 0 {
+		t.Fatal("a fully resisted Wrack should leave no hit cue")
+	}
 	m.wrack(m.DefendingArmy, func(int) int { return 9 })
 	if len(m.cues.active) != 1 || m.cues.active[0].clip.Name != "Wrack" || m.cues.active[0].damage == 0 {
 		t.Fatal("wrack cue missing")

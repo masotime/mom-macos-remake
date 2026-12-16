@@ -9,7 +9,6 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
-	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
@@ -48,7 +47,9 @@ const (
 	scenario
 	fullMusic
 	skipBook
-	motion
+	mode
+	findItem
+	playTour
 	selectItem
 )
 
@@ -69,7 +70,7 @@ func (a *App) buildUI() {
 	}
 	fieldAt := func(index, x, y, width int) {
 		r := box(x, y+40, width, 82)
-		if width > 400 {
+		if width > 400 && len(a.fields[index].items) > 1 {
 			add(box(x, r.Min.Y, 60, 82), selectItem, index, "")
 			a.ui[len(a.ui)-1].delta = -1
 			add(box(x+width-60, r.Min.Y, 60, 82), selectItem, index, "")
@@ -80,23 +81,25 @@ func (a *App) buildUI() {
 		add(r, selectItem, index, "")
 	}
 	if a.stage.take.Scene == Combat {
-		x := 475
-		for i, f := range a.fields {
-			switch i {
-			case 0, 1:
+		t := a.stage.take
+		add(box(480, 24, 133, 64), mode, unitsTab, "Units  1")
+		add(box(623, 24, 143, 64), mode, spellsTab, "Spells  2")
+		add(box(776, 24, 186, 64), mode, abilitiesTab, "Abilities  3")
+		add(box(972, 24, 145, 64), mode, statusTab, "Status  4")
+		add(box(1127, 24, 245, 64), findItem, 0, "Find "+strings.ToLower(a.fields[0].label)+"   /")
+		add(box(1382, 24, 188, 64), playTour, 0, "Tour   T")
+		// Six rows. Give portraits and effect names the full row width.
+		wide := 12 - len(a.fields)
+		for i := range a.fields {
+			if i < wide {
 				fieldAt(i, 1956, 113+138*i, 568)
-			case 2:
-				for _, v := range f.items {
-					add(box(x, 24, 150, 64), motion, v.key, v.title)
-					x += 157
-				}
-			case 3:
-				fieldAt(i, 1956, 389, 568)
-			default:
-				fieldAt(i, 1956+((i-4)%2)*294, 527+138*((i-4)/2), 274)
+			} else {
+				fieldAt(i, 1956+((i-wide)%2)*294, 113+138*(wide+(i-wide)/2), 274)
 			}
 		}
-		add(box(2358, 25, 166, 64), swap, 0, "Swap   X")
+		if t.canSwap() {
+			add(box(2358, 25, 166, 64), swap, 0, "Swap   X")
+		}
 	} else {
 		add(box(547, 24, 304, 64), scenario, int(Discovery), "Spell discovery")
 		add(box(860, 24, 308, 64), scenario, int(Outpost), "Outpost founding")
@@ -183,6 +186,9 @@ func (a *App) Draw(dst *ebiten.Image) {
 	}
 	if a.stage.take.Scene == Combat {
 		app, group = "Combat Studio", "Combatants"
+		if f := a.fields[0]; a.stage.take.tab() != unitsTab {
+			group = fmt.Sprintf("%s  %d / %d", f.label, f.selected+1, len(f.items))
+		}
 	}
 	text(dst, box(40, 8, 438, 92), app, 58, skin.Cream, false)
 	if a.menu == nil {
@@ -208,6 +214,9 @@ func (a *App) Draw(dst *ebiten.Image) {
 }
 
 func (a *App) chapterTop() int {
+	if a.stage.take.Scene == Combat && len(a.fields) < 6 {
+		return 956 - (6-len(a.fields))*138
+	}
 	if a.stage.take.Scene == Outpost {
 		return 672
 	}
@@ -226,7 +235,14 @@ func (a *App) drawDetails(dst *ebiten.Image) {
 	fill(dst, box(1956, y-7, 568, 2), rule)
 	text(dst, box(1956, y, 568, 57), "Jump to frame", 36, skin.Gold, false)
 	fill(dst, box(1956, 1332, 568, 2), rule)
-	text(dst, box(1956, 1346, 568, 37), "Space   Play / pause      ·      Arrows   Step", 27, skin.Quiet, false)
+	keys := "Space   Play / pause      ·      Arrows   Step"
+	if a.stage.take.Scene == Combat {
+		keys = "Space   Play / pause    ·    Up / down   Browse"
+		if hint := a.stage.take.hint(); hint != "" && len(a.stage.marks) <= 6 {
+			text(dst, box(1956, y+66+72*((len(a.stage.marks)+1)/2)+14, 568, 44), hint, 27, accent, false)
+		}
+	}
+	text(dst, box(1956, 1346, 568, 37), keys, 27, skin.Quiet, false)
 	text(dst, box(1956, 1385, 568, 37), "R   Replay     L   Loop     S   Speed     M   Sound", 26, skin.Quiet, false)
 }
 
@@ -244,7 +260,7 @@ func (a *App) drawTimeline(dst *ebiten.Image) {
 	vector.FillCircle(dst, float32(head), 1300, 13, skin.Gold, true)
 	label := fmt.Sprintf("%.2f / %.2f s", float64(a.tick)/60, float64(s.length)/60)
 	info := fmt.Sprintf("Frame %03d / %03d", a.tick, s.length-1)
-	if s.take.Scene == Combat {
+	if s.take.Scene == Combat && s.take.tab() == unitsTab {
 		pose, facing := s.battle.Pose(s.take.View, a.tick)
 		label = fmt.Sprintf("Pose %02d   ·   %s", pose, directions[facing])
 	}
@@ -261,15 +277,24 @@ func (a *App) drawControl(dst *ebiten.Image, c control) {
 	switch c.action {
 	case scenario:
 		active = Scene(c.index) == s.take.Scene
-	case motion:
-		active = combat.Motion(c.index) == s.take.View.Motion
+	case mode:
+		active = c.index == s.take.tab()
+	case playTour:
+		active = a.tour
+		if active {
+			label = "Stop tour   T"
+		}
+	case selectItem:
+		if len(a.fields[c.index].items) <= 1 {
+			hover = false
+		}
 	case play:
 		if a.playing {
 			label = "Pause"
 		}
 		active = true
 	case repeat:
-		active = a.loop
+		active = a.loop && !a.tour
 	case fullMusic:
 		active = s.take.FullMusic
 	case speed:
@@ -307,11 +332,11 @@ func (a *App) drawControl(dst *ebiten.Image, c control) {
 			return
 		}
 		offset := 0
-		if r.Dx() > 300 {
+		if r.Dx() > 300 && len(f.items) > 1 {
 			offset = 60
 		}
 		text(dst, box(r.Min.X-offset, r.Min.Y-44, r.Dx(), 42), f.label, 29, skin.Quiet, false)
-		a.drawItem(dst, f.label, f.items[f.selected], r, true)
+		a.drawItem(dst, f.label, f.items[f.selected], r, len(f.items) > 1)
 	case jump:
 		text(dst, box(r.Min.X+13, r.Min.Y, 177, r.Dy()), label, 29, fg, false)
 		text(dst, box(r.Max.X-75, r.Min.Y, 66, r.Dy()), fmt.Sprintf("%03d", c.index), 24, skin.Quiet, true)
@@ -337,11 +362,21 @@ func (a *App) drawItem(dst *ebiten.Image, label string, v item, r image.Rectangl
 		}
 	case "Realm":
 		pic = skin.School(data.MagicType(v.key))
-	case "Unit", "Opponent":
+	case "Status":
+		pic = skin.UnitEffect(statusEffects[v.key].Status)
+	case "Combine with":
+		if v.key != 0 {
+			pic = skin.UnitEffect(data.UnitEnchantment(v.key))
+		}
+	case "Unit", "Opponent", "Allies", "Enemies":
 		u := units.AllUnits[v.key]
 		pic = skin.RosterPortrait(u.LbxFile, u.Index)
 	case "Spell":
-		pic = skin.School(a.stage.spells.Spells[v.key].Magic)
+		if a.stage.take.Scene == Combat {
+			pic = skin.School(spellEffects[v.key].Realm)
+		} else {
+			pic = skin.School(a.stage.spells.Spells[v.key].Magic)
+		}
 	}
 	area := r.Inset(12)
 	if pic != nil {
