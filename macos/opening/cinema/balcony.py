@@ -12,7 +12,7 @@ from stone import stonework, rock, Bond, arch, brazier
 from valley import mountains
 
 
-def parapet(stage, mats):
+def parapet(stage, mats, wide):
     mortar = rock('Worn mortar', (.059, .047, .043))
     cap = rock('Pale sandstone', (.442, .344, .257))
     walls = Bond(mats, 118)
@@ -32,6 +32,9 @@ def parapet(stage, mats):
         axis = int(q[0] == p[0])
         core = [abs(p[0]-q[0]), abs(p[1]-q[1]), .71]
         core[1-axis] = .297
+        if wide:
+            # Recess the exposed mortar on the end grain of the front wall.
+            core[axis] -= .112
         block('Mortar', ((p[0]+q[0])/2, (p[1]+q[1])/2, .48), core, mortar, stage)
         for i in range(3):
             walls.run(p, q, .2+.215*i, .215, .374, .44, vary=.013)
@@ -130,9 +133,11 @@ def tower(wide):
                       (.375, .278, .52), stone[j % 5], stage, .018)
         block('Lantern', (0, 3.94, 7.), (5.972, 6.45, 2.75), stone[2], stage)
     walls.build(stage, radius=.012 if wide else .015)
+    if wide:
+        block('Footing', (0., .028, .076), (1.71, .97, .131), stone[2], stage, .018)
     rail = link("Gallery", parent=stage)
     rail.scale = (1., 1., .806)
-    parapet(rail, stone)
+    parapet(rail, stone, wide)
     return stage, wall_torch
 
 
@@ -331,8 +336,8 @@ def build(args):
     if wide:
         lamp('Silver rim', (-6.2, 1.98, 9.8), (.394, .53, 1.), 1740, 5., (0, 0, .5))
         lamp('Sundown', (5.89, -9.6, 1.63), (1., .48, .219), 639, 7., (0, 0, 0))
-        home = Vector((11.36, -9.17, -2.683))
-        target = (0., .621, 1.239)
+        home = Vector((12.061, -8.167, -1.734))
+        target = (0., .621, 1.257)
         cam = camera(home, target, 36.)
         mountains(cam, ((0., 1.), (.125, .904), (.248, 1.), (.409, .826), (1., .96)), scale=.87)
     else:
@@ -344,12 +349,15 @@ def build(args):
     def pose(f):
         t = f/FPS
         active = number == 10
-        stroll = ramp(t, .176, 3.82) if wide else 1.
-        walk = 1-ramp(t, 2.15, 3.8) if wide else 0.
+        # One measured pace per heel strike. Reach the threshold before speaking.
+        stroll = (.81*ramp(t, -.12, 3.16)+.19*ramp(t, .07, 1.21)) if wide else 1.
+        walk = 1-ramp(t, 1.96, 3.16) if wide else 0.
         cast = 1. if active else 0.
         voice = bell(t, 2.866, .36) if number == 7 else 0.
+        # A shallow stone step just inside the parapet in the low-angle view.
+        step = .123*ramp(t, 1.65, 1.93) if wide else 0.
         merlin.location = (.016*sin(6.9*t)*walk+.091*stroll, 1.733*(1-stroll)-.026*stroll,
-                           walk*.016*(1+sin(t*13.8))+.004*sin(t*3.24))
+                           walk*.016*(1+sin(t*13.8))+.004*sin(t*3.24)+step)
         merlin.rotation_euler.z = .184+.059*sin(1.47*t)+.105*walk*sin(6.9*t)+.116*cast
         face.head.rotation_euler = (.203-.238*cast+.036*sin(4.2*t)-.046*voice,
                                     .04*cos(t*2.5), .062*sin(t*1.693)+.085-.069*cast)

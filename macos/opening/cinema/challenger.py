@@ -246,7 +246,10 @@ def build(args):
     face = Face(args.base, stage)
     hood(face.head, gold, brass, velvet)
     regalia(stage, gold, brass, black, velvet)
-    if not close:
+    if close:
+        ember = lamp('Reflected ward', (.163, -.592, .114), (1., .208, .019),
+                     0., .087, (0, 0, 0))
+    else:
         guards = [guard((j*.69, .614, -.23), None, -.125*j) for j in (-1, 1)]
         rod, tip, charge, glow = focus_staff(None, gold, brass, black)
         hand = link('Staff sleeve', pos=(0, .056, -.365), parent=rod)
@@ -276,13 +279,21 @@ def build(args):
         stage.rotation_euler.z = .014*sin(t*1.7)
         marks = {}
         if close:
-            panic = ramp(t, .13, .94)
-            face.head.rotation_euler = (.065-.125*panic, -.037*sin(t*3), .033*sin(t*3.71))
-            face.head.location = (.005*sin(t*3.3), .025*panic, -.007*panic)
-            cam.location.y = home[1]+.038*t
-            key.data.energy = 4.8+panic*(3.2+1.5*flicker(t))
-            key.data.color = (1., .62-.236*panic, .37-.234*panic)
-            storm.data.energy = 3.*bell(t, .03, .27)
+            # He pulls back, takes a breath and recoils from the second flare.
+            shock = bell(t, .64, .35)
+            recoil = ramp(t, 1.43, 1.89)
+            brace = bell(t, 1.36, .196)
+            panic = .78*shock+recoil
+            face.head.rotation_euler = (.064-.148*panic+.036*brace+.009*recoil*sin(37*t),
+                                        -.031*sin(t*3)+.034*brace, .035*sin(t*3.71)-.047*recoil)
+            face.head.location = (.005*sin(t*3.3), .036*panic-.013*brace, -.011*panic)
+            stage.location.z += .008*brace-.004*recoil
+            cam.location.y = home[1]+.046*t
+            key.data.energy = 4.8+panic*(2.13+1.4*flicker(t))
+            key.data.color = (1., .62-.185*panic, .37-.211*panic)
+            ember.location.x = .182-.126*sin(3.3*t)
+            ember.data.energy = (1.66*shock+4.6*recoil)*flicker(t)
+            storm.data.energy = 3.*bell(t, .03, .27)+.96*brace
             return marks
         attack = number == 8
         pose = ramp(t, 2.6, 4.18) if attack else 0
