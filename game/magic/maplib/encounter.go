@@ -32,7 +32,9 @@ func makeEncounter(site EncounterType, difficulty data.DifficultySetting, weak b
 	default:
 		budget = 100 + 50*dice.IntN(29)
 	}
-	return populateEncounter(site, difficulty, plane, budget, dice.IntN)
+	e := populateEncounter(site, difficulty, plane, budget, dice.IntN)
+	e.weak = weak
+	return e
 }
 
 func guardRealm(site EncounterType, roll func(int) int) data.MagicType {

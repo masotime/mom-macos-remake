@@ -74,13 +74,22 @@ func landRelief(size int) [classicWidth][classicHeight]int {
 	return height
 }
 
-func newPlane(td *terrain.TerrainData, size int, plane data.Plane, cities CityProvider) *Map {
+func blankPlane(td *terrain.TerrainData, plane data.Plane, cities CityProvider) *Map {
 	m := &Map{Map: terrain.MakeMap(classicHeight, classicWidth), Plane: plane, Data: td, CityProvider: cities, TileCache: make(map[int]*ebiten.Image), ExtraMap: make(map[image.Point]map[ExtraKind]ExtraTile)}
+	for x := range classicWidth {
+		for y := range classicHeight {
+			m.ExtraMap[image.Pt(x, y)] = make(map[ExtraKind]ExtraTile)
+			m.Map.Terrain[x][y] = terrain.TileOcean.Index(plane)
+		}
+	}
+	return m
+}
+
+func newPlane(td *terrain.TerrainData, size int, plane data.Plane, cities CityProvider) *Map {
+	m := blankPlane(td, plane, cities)
 	relief := landRelief(size)
 	for x, col := range relief {
 		for y, v := range col {
-			p := image.Pt(x, y)
-			m.ExtraMap[p] = make(map[ExtraKind]ExtraTile)
 			tile := terrain.TileOcean
 			switch {
 			case v >= 6:

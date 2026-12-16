@@ -3,6 +3,7 @@
 /.build/
 *.app/
 *.magic-save
+*.mom-map
 *.[Ll][Bb][Xx]
 *.[Gg][Aa][Mm]
 *.[Gg][Aa][Mm].gz

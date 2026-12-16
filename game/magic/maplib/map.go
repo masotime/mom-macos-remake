@@ -318,6 +318,7 @@ func randomEncounterType() EncounterType {
 // lair, plane tower, etc and also the initial enemies on nodes
 type ExtraEncounter struct {
     Type EncounterType
+    weak bool // generation tier for Map Studio layouts, irrelevant once guards have been rolled
     Units []units.Unit
     Budget int // loot budget, also used by legacy saves without a rolled plan
     Treasure *TreasurePlan

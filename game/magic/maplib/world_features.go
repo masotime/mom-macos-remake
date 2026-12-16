@@ -12,11 +12,7 @@ import (
 // and encounter sites. Rivers can pass under cities but avoid deposits.
 func (m *Map) FinishWorld(neutrals []image.Point) {
 	m.placeDeposits()
-	for i, from := range neutrals {
-		for _, to := range neutrals[i+1:] {
-			m.connectTowns(from, to)
-		}
-	}
+	m.ConnectTowns(neutrals)
 	m.Map.ResolveTiles(m.Data, m.Plane)
 	for range 10 {
 		for range 2000 {
@@ -26,6 +22,16 @@ func (m *Map) FinishWorld(neutrals []image.Point) {
 		}
 	}
 	m.Map.ResolveTiles(m.Data, m.Plane)
+}
+
+// ConnectTowns is also used on finished layouts, where rolling deposits
+// and rivers a second time would change the author's terrain.
+func (m *Map) ConnectTowns(neutrals []image.Point) {
+	for i, from := range neutrals {
+		for _, to := range neutrals[i+1:] {
+			m.connectTowns(from, to)
+		}
+	}
 }
 
 func (m *Map) placeDeposits() {
