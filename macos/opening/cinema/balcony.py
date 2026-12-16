@@ -441,7 +441,7 @@ def build(args):
         stroll = (.81*ramp(t, -.12, 3.16)+.19*ramp(t, .07, 1.21)) if wide else 1.
         walk = 1-ramp(t, 1.96, 3.16) if wide else 0.
         cast = 1. if active else 0.
-        voice = bell(t, 2.866, .36) if number == 7 else 0.
+        voice = bell(t, 3.446, .34) if number == 7 else 0.
         # A shallow stone step just inside the parapet in the low-angle view.
         step = .123*ramp(t, 1.65, 1.93) if wide else 0.
         merlin.location = (.016*sin(6.9*t)*walk+.091*stroll, 1.733*(1-stroll)-.026*stroll,

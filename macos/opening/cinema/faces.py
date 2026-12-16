@@ -17,7 +17,8 @@ from mathutils.bvhtree import BVHTree
 
 from craft import (link, mesh, subdiv, ellipsoid, strands, surface, shader_node, bsdf,
                    relief, rgb_ramp, variation, mix, grid, cord)
-from edit import ramp, envelope, bell, FPS
+from edit import ramp, bell, FPS
+from performance import mouth
 
 BASE_HEAD = 'GEO-head_animation_realistic'
 BASE_HAND = 'Hand  - Realistic'
@@ -145,6 +146,10 @@ def sculpt(library, root, elder):
         drivers[name] = expression(head, name, moved*.001)
 
     shape('open', -x*.095*lip, (7.-.05*y)*low-1.7*upper, -(22.-.075*y)*low+3.2*upper)
+    # The subdivided rest pose parts the lips slightly. Bring the two
+    # inner rims together on bilabials, tapering to zero at the corners.
+    seam = gauss(z, -72.6, 6.9)*gauss(a, 0, 16.)*unit((-y-15)/5)
+    shape('seal', 0., -.46*seam, 1.21*seam*(2*low-1))
     shape('round', -x*(.27*lip+.21*side), -5.4*lip, -1*upper)
     shape('wide', sign*(2*lip+3.3*side), 2.1*side, 2.6*upper+2.4*side)
     shape('sneer', sign*1.2*side, -2.3*cheek, 4.4*upper+2.1*cheek+3.1*side*unit(x/12))
@@ -450,49 +455,6 @@ def age_lines(head, elder, look, brows):
         cord('Forehead', path, .00023 if elder else .000142, pin, head)
 
 
-# Local seconds measured on the supplied dialogue. The four control values
-# describe jaw opening, rounded lips, spread lips and upper-lip lift.
-PHRASES = {
-    5: [(0, 0, 0, 0, 0), (.12, .5, 1, 0, 0), (.29, .32, .52, 0, .04),
-        (.37, 0, .04, 0, 0), (.48, .57, 0, .45, .15), (.67, .26, 0, .24, .1),
-        (.94, .05, .01, 0, 0), (1.18, .04, .2, 0, 0), (1.34, .29, .86, 0, 0),
-        (1.55, .21, .94, 0, .27), (1.7, .16, 0, .66, .18), (1.92, .32, 0, .86, .42),
-        (2.04, .11, 0, .31, .28), (2.2, .25, .22, 0, .12), (2.32, .1, 0, .75, .49),
-        (2.39, 0, 0, .11, .03), (2.52, .65, 0, .38, .26), (2.71, .36, .22, 0, 0),
-        (2.84, .15, .03, .06, .09), (2.92, 0, 0, 0, 0), (3.07, .63, 0, .33, .25),
-        (3.2, .08, 0, .69, .43), (3.37, .33, 0, .45, .21), (3.62, .13, 0, .43, .12),
-        (3.85, 0, 0, .13, .08)],
-    6: [(0, 0, 0, 0, 0), (1.62, .04, .32, 0, .04), (1.83, .33, .86, 0, .09),
-        (2., .15, .17, .12, .08), (2.27, .55, 0, .42, .24), (2.48, .05, 0, 0, .03),
-        (2.77, .52, .16, .08, .27), (3., 0, 0, 0, .02), (3.18, .35, .96, 0, .05),
-        (3.46, .14, .38, 0, .03), (3.69, .55, 0, .69, .23), (3.96, .12, 0, .36, .21),
-        (4.22, .01, 0, .09, .01)],
-    7: [(0, 0, 0, 0, 0), (.18, .35, 0, 0, .07), (.38, .14, .62, 0, .1),
-        (.56, .51, .44, 0, .26), (.69, .15, 0, .36, .13), (.89, .43, 0, .59, .1),
-        (1.15, .12, 0, .62, .22), (1.32, .51, .17, 0, .17), (1.58, .4, 0, .32, .17),
-        (1.87, .04, 0, 0, 0), (2.02, .58, 0, .44, .12), (2.19, .19, 0, .3, .06),
-        (2.36, .22, .41, 0, .12), (2.62, .27, 0, .6, .28), (2.7, .08, 0, .38, .5),
-        (2.94, .52, .05, .74, .28), (3.14, .15, 0, .7, .44), (3.54, .03, 0, .36, .1)],
-    8: [(0, .01, 0, 0, 0), (.33, .1, 0, .26, .18), (.46, .25, 0, .38, .33),
-        (.56, .46, 0, .24, .29), (.68, .14, 0, .46, .17), (.83, .27, 0, .61, .27),
-        (1.02, .16, 0, .11, .16), (1.23, .38, .84, 0, .26), (1.46, .17, .46, 0, .3),
-        (1.73, .02, 0, .15, .28), (1.95, .38, 0, .29, .35), (2.15, .14, 0, .18, .2),
-        (2.36, .47, .7, 0, .15), (2.54, .22, .88, 0, .33), (2.73, .52, .27, 0, .35),
-        (2.88, .01, 0, 0, 0), (3.02, .58, 0, .45, .55), (3.24, .12, 0, .57, .56),
-        (3.38, .09, 0, .84, .66), (3.56, .89, .23, .18, .75), (3.78, 0, .02, .1, .09),
-        (3.98, .08, 0, .26, .36), (4.62, .04, 0, .46, .38), (5.13, .02, 0, .14, .14)],
-    # The first cry starts on frame 10. There is a breath at 28 and
-    # another attack at 47, continuing over the cut to the valley.
-    12: [(0, .06, 0, .15, .07), (.18, .03, 0, .46, .18),
-         (.34, .15, 0, .58, .6), (.5, .62, .93, 0, .39),
-         (.66, .68, .91, .04, .48), (.84, .52, 1., 0, .39),
-         (1.03, .31, .65, .01, .27), (1.32, .39, .34, .18, .38),
-         (1.47, .22, .18, .46, .62), (1.57, .44, .08, .61, .81),
-         (1.78, .96, .25, .56, .89), (1.94, .92, .38, .45, .81),
-         (2.16, 1., .53, .34, .94)]
-}
-
-
 class Face:
     def __init__(self, library, parent, elder=False, close=False):
         self.head = link('Merlin' if elder else 'The challenger', parent=parent)
@@ -508,18 +470,8 @@ class Face:
 
     def perform(self, shot, frame):
         t = frame/FPS
-        if shot in PHRASES:
-            cues = PHRASES[shot]
-            o, r, w, s = [envelope(t, *((c[0], c[i]) for c in cues)) for i in range(1, 5)]
-        elif shot == 10:
-            # The incantation has five stresses and an audible breath before the last.
-            o = envelope(t, (0, 0.), (.23, .1), (.52, .53), (.77, .12), (1.05, .67),
-                         (1.37, .14), (1.64, .34), (1.97, .12), (2.43, .59), (2.83, .04),
-                         (3.32, .41), (3.71, .23), (4.08, .81), (4.54, .02))
-            r, w, s = .53*o, 0., .42*o
-        else:
-            raise ValueError(f'No facial performance for shot {shot}')
-        anger = {5: .33+.53*bell(t, 2.72, .6), 8: .45+.54*bell(t, 3.36, .81),
+        o, r, w, s = mouth(shot, frame)
+        anger = {5: .33+.53*bell(t, 2.72, .6), 8: .45+.54*bell(t, 3.6, .81),
                  7: .15, 10: .73, 12: .29+.6*bell(t, 1.35, .33)+.23*ramp(t, 1.48, 1.96)}.get(shot, 0.)
         lift = {5: .48*bell(t, .44, .51), 8: .61*bell(t, 1.13, .62),
                 7: .29*bell(t, 2.45, .4), 12: .73*bell(t, .63, .4)+.67*ramp(t, 1.44, 1.86)}.get(shot, 0.)
@@ -539,6 +491,7 @@ class Face:
         for name, val in zip(('open', 'round', 'wide', 'sneer', 'raise', 'anger', 'blink', 'alarm'),
                              (o, r, w, s, lift, anger, blink, alarm)):
             self.muscle[name].value = val
+        self.muscle['seal'].value = 0. if shot == 12 else 1.-ramp(o+.17*w+.15*s, .03, .16)
         self.jaw.location = (0, o*.006, -o*.0205)
         self.lips.location = (0, -.0034*r, .0028*o+.0022*s)
         self.brows.location = (0, -.0018*anger, .006*lift-.0022*anger)

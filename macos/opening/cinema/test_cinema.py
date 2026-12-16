@@ -12,6 +12,32 @@ class Cut(unittest.TestCase):
                          [0, 75, 135, 285, 375, 500, 660, 780, 940, 1090, 1275, 1425, 1490])
         self.assertEqual(SHOTS[13].start + SHOTS[13].count, TOTAL)
 
+    def test_performance(self):
+        from performance import PHRASES, mouth
+
+        for n, keys in PHRASES.items():
+            self.assertTrue(all(b[0] > a[0] for a, b in zip(keys, keys[1:])))
+        for n in (5, 6, 7, 8, 10, 12):
+            for frame in SHOTS[n].frames():
+                self.assertTrue(all(0. <= v <= 1. for v in mouth(n, frame)))
+
+        # Mouth closures and accented vowels against the dialogue and
+        # incantation. These are local frame numbers, not exposure indices.
+        for n, closed, vowels in (
+            (5, [15, 75, 91], [5, 22, 80, 96]),
+            (6, [45, 91], [70, 85, 122]),
+            (7, [0, 27, 59], [5, 17, 35, 62, 104]),
+            (8, [6, 58, 92, 120], [22, 44, 70, 85, 96, 114]),
+            (10, [1, 71, 101], [17, 36, 51, 86, 112]),
+            (12, [0], [17, 59]),
+        ):
+            for frame in closed:
+                self.assertLess(mouth(n, frame)[0], .105, (n, frame))
+            for frame in vowels:
+                self.assertGreater(mouth(n, frame)[0], .36, (n, frame))
+        self.assertLess(mouth(12, 43)[0], .32)
+        self.assertEqual(max(SHOTS[8].frames(), key=lambda f: mouth(8, f)[0]), 114)
+
     def test_frame_spec(self):
         shot = SHOTS[8]
         self.assertEqual(parse_range('0,122:133:5,-1', shot), [0, 122, 127, 132, 159])

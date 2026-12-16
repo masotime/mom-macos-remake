@@ -300,7 +300,7 @@ def build(args):
         attack = number == 8
         pose = ramp(t, 2.6, 4.18) if attack else 0
         sparks = staff(frame) if attack else 0.
-        voice = bell(t, 3.47, .21) if attack else .54*bell(t, 2.71, .44)
+        voice = bell(t, 3.753, .21) if attack else .54*bell(t, 2.71, .44)
         face.head.rotation_euler = (.068+.019*sin(4.4*t)-.076*voice-.046*pose,
                                     .044*sin(2.1*t+.13)-.045*pose,
                                     .061*sin(t*1.8+.4)-.067*pose)

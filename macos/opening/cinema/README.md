@@ -51,8 +51,11 @@ when finished.
   follows the animated finial in projection. It drives both [the discharge](effects.py)
   and the illumination of the [storm deck](atmosphere.metal).
 - [The faces](faces.py) use mesh-distance lip weights to distinguish the
-  upper and lower lips. The performance controls are in shot-local seconds.
-  The incantation follows stresses in the recording. Shot 12 has two cries,
+  upper and lower lips. The [mouth poses](performance.py) are in
+  shot-local seconds. The closed lips, stressed vowels and pauses follow
+  the original recordings. The strongest vowel of the threat lands at
+  frame 114 in shot 8. [The checks](test_cinema.py) cover these timing
+  marks without recordings or Blender. Shot 12 has two cries,
   with a catch of breath between frames 28 and 46.
 - [The modelling helpers](craft.py) build meshes in metres and use linear
   RGB. The player only sees finished frames.
