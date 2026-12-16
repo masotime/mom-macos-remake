@@ -1,0 +1,78 @@
+package game
+
+import (
+	"fmt"
+	"image"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+)
+
+func init() {
+	if afterAudit() {
+		probes["founding"] = (*audit).foundingSites
+	}
+}
+
+// Exercise the campaign event with the loaded world's terrain definitions.
+// Temporary grids keep these checks independent of the land rolled in a save.
+func (q *audit) foundingSites() {
+	p := q.Model.GetHumanPlayer()
+	town := *p.FindFortressCity()
+	town.Outpost, town.Population = true, 300
+	town.X, town.Y = 3, 7
+	a, b, current, wide := q.Model.ArcanusMap, q.Model.MyrrorMap, q.Model.Plane, scale.Wide
+	defer func() {
+		q.Model.ArcanusMap, q.Model.MyrrorMap, q.Model.Plane, scale.Wide = a, b, current, wide
+	}()
+	grid := func(m *maplib.Map) *maplib.Map {
+		return &maplib.Map{Plane: m.Plane, Data: m.Data, Map: terrain.MakeMap(12, 12),
+			ExtraMap: make(map[image.Point]map[maplib.ExtraKind]maplib.ExtraTile)}
+	}
+	q.Model.ArcanusMap, q.Model.MyrrorMap = grid(a), grid(b)
+	scale.Wide = false
+	inputmanager.CoveragePointer(-1, -1, "")
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		town.Plane, q.Model.Plane = plane, plane.Opposite()
+		w := q.Model.GetMap(plane)
+		w.SetRoad(town.X, town.Y, plane == data.PlaneMyrror)
+		for _, tile := range []terrain.Tile{
+			terrain.TileGrasslands1, terrain.TileForest2, terrain.TileHills1,
+			terrain.TileMountain1, terrain.TileVolcano, terrain.TileRiver0010,
+			terrain.TileSwamp3, terrain.TileAllDesert2, terrain.TileAllTundra2,
+		} {
+			w.Map.Terrain[town.X][town.Y] = tile.Index(plane)
+			id := strings.ToLower(plane.String() + "-" + tile.TerrainType().String())
+			name := "founding-" + id
+			if tile.TerrainType() == terrain.Grass {
+				name = "firstlight"
+				if plane == data.PlaneMyrror {
+					name = "strangedawn"
+				}
+			}
+			captured := false
+			advance(func(y coroutine.YieldFunc) { q.showOutpost(y, &town, nil, p, true) }, func(t int) bool {
+				if t != 183 {
+					return false
+				}
+				q.centered(id, func(dst *ebiten.Image) {
+					q.LastDrawer()(dst)
+					if q.seen["@game/magic/skin/"+name+".png"] == 0 {
+						panic(fmt.Sprintf("%s did not draw %s", id, name))
+					}
+					captured = true
+				})
+				return true
+			})
+			if !captured {
+				panic("short ceremony on " + id)
+			}
+		}
+	}
+}

@@ -7,7 +7,9 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -161,7 +163,11 @@ func (s *Stage) fields() []field {
 			race.add(r.String(), "", int(r), t.Race == r)
 		}
 		plane := names("Plane", []string{"Arcanus", "Myrror"}, int(t.Plane), func(t *Take, k int) { t.Plane = data.Plane(k) })
-		return []field{race, plane, banner}
+		site := field{label: "Terrain", set: func(t *Take, k int) { t.Terrain = terrain.TerrainType(k) }}
+		for kind, label := range skin.FoundingTerrains {
+			site.add(label, "", int(kind), t.Terrain == kind)
+		}
+		return []field{race, plane, banner, site}
 	}
 	a := unitPicker("Unit", t.Actor, func(t *Take, k int) { chooseActor(t, units.AllUnits[k]) })
 	b := unitPicker("Opponent", t.Target, func(t *Take, k int) { t.Target = units.AllUnits[k] })

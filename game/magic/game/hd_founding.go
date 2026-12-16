@@ -15,6 +15,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/game/magic/unitview"
 	"github.com/kazzmir/master-of-magic/game/magic/util"
@@ -23,18 +24,32 @@ import (
 
 const FoundingTicks = 252
 
+// Use the site itself, even if the player is looking at the other plane
+// when the queued event runs. A new road leaves the underlying tile intact.
+func (g *Game) foundingTerrain(town *city.City) terrain.TerrainType {
+	world := g.GetMap(town.Plane)
+	if world == nil {
+		return terrain.Grass
+	}
+	if world.HasVolcano(town.X, town.Y) {
+		return terrain.Volcano
+	}
+	return world.GetTile(town.X, town.Y).Tile.TerrainType()
+}
+
 func (g *Game) foundSettlement(yield coroutine.YieldFunc, town *city.City) {
 	tick := 0
 	naming := false
 	start := g.Counter
-	// Keep the wagon and its crew local to this ceremony.
+	// Keep the landscape, wagon and crew local to this ceremony.
 	images := util.MakeImageCache(g.Cache)
+	ground := g.foundingTerrain(town)
 	g.PushDrawer(func(dst *ebiten.Image) {
 		t := tick
 		if naming {
 			t = FoundingTicks + int(g.Counter-start)
 		}
-		DrawFounding(dst, &images, town, t)
+		DrawFounding(dst, &images, town, ground, t)
 	})
 	defer g.PopDrawer()
 	for ; tick < FoundingTicks; tick++ {
@@ -56,15 +71,15 @@ func (g *Game) foundSettlement(yield coroutine.YieldFunc, town *city.City) {
 
 var groundShadow = color.NRGBA{24, 14, 28, 255}
 
-func DrawFounding(dst *ebiten.Image, cache *util.ImageCache, town *city.City, tick int) {
+func DrawFounding(dst *ebiten.Image, cache *util.ImageCache, town *city.City, ground terrain.TerrainType, tick int) {
 	t := float64(tick)
-	land := skin.FirstLight
+	land := skin.FoundingLandscape(cache, town.Plane, ground)
 	sun := color.NRGBA{255, 182, 92, 255}
 	if town.Plane == data.PlaneMyrror {
-		land = skin.StrangeDawn
 		sun = color.NRGBA{255, 141, 171, 255}
 	}
-	skin.Image(dst, land(), image.Rect(0, 0, 320, 200), 1)
+	skin.Cover(dst, land, image.Rect(0, 0, 320, 200), 1)
+	foundingWeather(dst, town.Plane, ground, t)
 	dawn := sceneEase(0, 141, t)
 	skin.Fill(dst, image.Rect(0, 0, 320, 200), color.NRGBA{7, 13, 46, 255}, float32(.6*(1-dawn)))
 	skin.Glow(dst, 83, 50, 117, 76, sun, .15+.5*math.Sin(dawn*math.Pi))
@@ -104,6 +119,59 @@ func DrawFounding(dst *ebiten.Image, cache *util.ImageCache, town *city.City, ti
 	skin.Center(dst, "A new outpost", image.Rect(44, 154, 276, 179), 16, skin.Gold, text)
 	skin.Center(dst, fmt.Sprintf("%v  ·  %d settlers  ·  %v", town.Race, town.Population, town.Plane), image.Rect(21, 178, 299, 194), 8.8, skin.Cream, text)
 	skin.Fill(dst, image.Rect(0, 0, 320, 200), color.NRGBA{2, 6, 17, 255}, float32(1-sceneEase(0, 15, t)))
+}
+
+// The waterline and craters follow the two paintings. Derive all motion
+// from the frame number so that the studio can scrub in either direction.
+func foundingWeather(dst *ebiten.Image, plane data.Plane, ground terrain.TerrainType, t float64) {
+	switch ground {
+	case terrain.Volcano:
+		x, y := 219., 28.
+		if plane == data.PlaneMyrror {
+			x, y = 257, 34
+		}
+		fire := color.NRGBA{255, 98, 26, 255}
+		skin.Glow(dst, x, y, 32, 17, fire, .29+.13*math.Sin(.12*t)+.09*math.Sin(.23*t))
+		for i := range 21 {
+			a := float64(i) * 2.4
+			u := math.Mod(t/60+a, 1)
+			px := x + u*(8+7*math.Cos(a))
+			py := y - u*(1.48-u)*(14+8*math.Sin(a))
+			skin.Glow(dst, px, py, .55, .8, fire, 1.3*math.Sin(math.Pi*u))
+		}
+	case terrain.River:
+		for i := range 42 {
+			a := float64(i) * 2.4
+			u := math.Mod(t/69+a, 1)
+			// The bright band in the foreground curves around the island.
+			x := 52 + float64(i)*4.35 - u*3
+			y := 86 + 2.2*math.Sin(a*9) - .00036*(x-146)*(x-146)
+			skin.Glow(dst, x, y, 2.5, .42, skin.Cream, .85*math.Pow(math.Sin(math.Pi*u), 4))
+		}
+	case terrain.Tundra:
+		for i := range 105 {
+			a := float64(i) * 2.4
+			u := math.Mod(t/(206+50*math.Cos(a))+a, 1)
+			x := math.Mod(137*float64(i), 356) - 37 + 38*u + 2.7*math.Cos(11*u+a)
+			y := 160 * u
+			r := .51 + .26*math.Sin(a*3)
+			skin.Mist(dst, x, y, r, r*1.4, skin.Cream, math.Sin(math.Pi*u))
+		}
+	case terrain.Swamp, terrain.Desert:
+		y, tint := 76., color.NRGBA{205, 233, 236, 255}
+		if ground == terrain.Desert {
+			y, tint = 86, color.NRGBA{255, 213, 152, 255}
+			if plane == data.PlaneMyrror {
+				tint = color.NRGBA{227, 173, 241, 255}
+			}
+		}
+		for i := range 11 {
+			a := float64(i) * 2.4
+			u := math.Mod(t/275+a, 1)
+			x := float64(i)*30 + 44*(u-.5)
+			skin.Mist(dst, x, y+7*math.Sin(a), 52, 3.6+2*math.Cos(a), tint, .37*math.Sin(math.Pi*u))
+		}
+	}
 }
 
 func buildDwelling(dst *ebiten.Image, town *city.City, index int, x, y, size, elapsed float64) {

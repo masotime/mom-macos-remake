@@ -120,10 +120,7 @@ func (a *App) buildUI() {
 		add(box(x, 1340, v.w, 72), v.act, v.k, v.title)
 		x += v.w + 12
 	}
-	start := 1022
-	if a.stage.take.Scene == Outpost {
-		start = 694
-	}
+	start := a.chapterTop() + 66
 	for i, m := range a.stage.marks {
 		add(box(1956+294*(i%2), start+72*(i/2), 274, 62), jump, m.tick, m.name)
 	}
@@ -210,13 +207,18 @@ func (a *App) Draw(dst *ebiten.Image) {
 	}
 }
 
+func (a *App) chapterTop() int {
+	if a.stage.take.Scene == Outpost {
+		return 672
+	}
+	return 956
+}
+
 func (a *App) drawDetails(dst *ebiten.Image) {
-	s := a.stage
-	y := 956
-	if s.take.Scene == Outpost {
-		y = 628
-		text(dst, box(1956, 935, 568, 62), "Wagon detail", 36, skin.Gold, false)
-		area := box(1956, 1004, 568, 294)
+	y := a.chapterTop()
+	if a.stage.take.Scene == Outpost {
+		text(dst, box(1956, 950, 568, 56), "Wagon detail", 36, skin.Gold, false)
+		area := box(1956, 1012, 568, 294)
 		inset := scale.ScaleRect(game.FoundingDetail(a.tick))
 		paint(dst, a.panel.SubImage(inset).(*ebiten.Image), area)
 		frame(dst, area.Inset(-2), skin.Brass)

@@ -15,6 +15,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/game/magic/unitview"
 	"github.com/kazzmir/master-of-magic/game/magic/util"
@@ -39,9 +40,10 @@ type Take struct {
 	Treasure  bool
 	FullMusic bool
 
-	Race   data.Race
-	Plane  data.Plane
-	Banner data.BannerType
+	Race    data.Race
+	Plane   data.Plane
+	Banner  data.BannerType
+	Terrain terrain.TerrainType // Outpost square, independent of the combat board.
 
 	Actor, Target units.Unit
 	Other         data.BannerType
@@ -187,6 +189,9 @@ func (s *Stage) SetTake(t Take) error {
 				return err
 			}
 		case Outpost:
+			if t.Terrain == terrain.Unknown {
+				t.Terrain = terrain.Grass
+			}
 			s.town = &city.City{Population: 300, Race: t.Race, Plane: t.Plane, ReignProvider: &player.Player{Wizard: setup.WizardCustom{Banner: t.Banner}}}
 			s.length = game.FoundingTicks
 		case Combat:
@@ -242,7 +247,7 @@ func (s *Stage) drawFrame(dst *ebiten.Image, tick int, skip game.DiscoverySkip) 
 			s.book.Draw(dst, s.bookTick(tick))
 		}
 	case Outpost:
-		game.DrawFounding(dst, &s.images, s.town, tick)
+		game.DrawFounding(dst, &s.images, s.town, t.Terrain, tick)
 	case Combat:
 		if !s.battle.Draw(dst, t.View, tick) {
 			return fmt.Errorf("missing formation for %s or %s", t.Actor.Name, t.Target.Name)

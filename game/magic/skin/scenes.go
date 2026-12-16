@@ -10,8 +10,6 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
-var FirstLight = sync.OnceValue(func() *ebiten.Image { return sheet("firstlight") })
-var StrangeDawn = sync.OnceValue(func() *ebiten.Image { return sheet("strangedawn") })
 var Laboratory = sync.OnceValue(func() *ebiten.Image { return sheet("laboratory") })
 var Lectern = sync.OnceValue(func() *ebiten.Image { return sheet("lectern") })
 var Watcher = sync.OnceValue(func() *ebiten.Image { return sheet("watcher") })

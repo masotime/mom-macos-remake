@@ -353,10 +353,11 @@ game/magic/game/hd_events.go	Game.drawActiveEvent	2	HD art 2	252c64ea124246e3f94
 game/magic/game/hd_events.go	drawEventNews	10	HD art 10	a15c6583ad25d5603be9d10c
 game/magic/game/hd_fog.go	hdFog.draw	1	HD art 1	f543a83a41cf61439d1e3d22
 game/magic/game/hd_fog.go	hdFog.paint	3	canvas 1 / native 2	5ef0ac469f0037701dc65338
-game/magic/game/hd_founding.go	DrawFounding	10	HD art 8 / composition 1 / native 1	8a14666a65c2f4a0335b2c83
-game/magic/game/hd_founding.go	Game.foundSettlement	1	composition 1	3873ea38f5f02ea383e792d5
+game/magic/game/hd_founding.go	DrawFounding	11	HD art 9 / composition 1 / native 1	a6ae86683e9f9b262eb5b3f3
+game/magic/game/hd_founding.go	Game.foundSettlement	1	composition 1	9141b902ef0c420165b3e2bd
 game/magic/game/hd_founding.go	buildDwelling	7	HD art 4 / native 3	52f9e5fd0a6b77b065a6654d
 game/magic/game/hd_founding.go	drawCaravan	3	HD art 2 / native 1	4e356a63ac60b6b44a625ae5
+game/magic/game/hd_founding.go	foundingWeather	5	HD art 5	a116a1ddad2d912fbbc68d34
 game/magic/game/hd_founding.go	plantStandard	10	HD art 3 / composition 1 / native 1 / vector 5	ae1a2dcf03aaf07efb6e7a3e
 game/magic/game/hd_heroes.go	drawCarriedItem	2	HD art 2	a58dabd2984733b28f540c33
 game/magic/game/hd_heroes.go	drawHeroLevel	12	HD art 12	bb6ea7352086f340d0533395
@@ -584,6 +585,7 @@ game/magic/skin/controls.go	Treaty	1	HD art 1	62dcd844b95cd027a4b983d7
 game/magic/skin/controls.go	init	6	HD art 5 / native 1	7685079af997fc9edba55094
 game/magic/skin/deeds.go	School	1	HD art 1	55a613cb6ff71c2a6376d9ea
 game/magic/skin/deeds.go	UnitEffect	4	HD art 4	840561a03b222f0b10740dd6
+game/magic/skin/founding.go	FoundingLandscape	1	HD art 1	ec3b8481b8b39d5571fb6781
 game/magic/skin/grimoire.go	init	4	HD art 4	9c2251031442eda7a47c4dae
 game/magic/skin/grimoire.go	registerPages	2	HD art 1 / native 1	202ad79377ab5a26893956fa
 game/magic/skin/honors.go	init	6	HD art 1 / canvas 1 / native 1 / vector 3	57e806e219639a898a932ec0
@@ -597,7 +599,7 @@ game/magic/skin/relics.go	relicPage	4	HD art 1 / composition 1 / native 2	8f846d
 game/magic/skin/roster.go	faceCell.portrait	1	HD art 1	6c06f9f6b6700e2d56f762e4
 game/magic/skin/roster.go	init	1	HD art 1	e4387320799e36190552135c
 game/magic/skin/scenes.go	Motes	3	vector 3	76e9a9c1fb034f97c398d4e0
-game/magic/skin/scenes.go	init	13	HD art 12 / native 1	81f0c7b72d9222d7a3e0f107
+game/magic/skin/scenes.go	init	11	HD art 10 / native 1	74ff2e1224b6d8d13f83502f
 game/magic/skin/skin.go	atlas	2	HD art 1 / native 1	696f86652bb28cf36116c0cf
 game/magic/skin/skin.go	init	14	HD art 12 / native 2	08dc48ba400cb336868759c9
 game/magic/skin/skin.go	painting	2	HD art 1 / native 1	89ea6fcc767ef06d6c6f2e84
@@ -637,7 +639,7 @@ game/magic/spellbook/spell.go	ShowSpellBook	47	HD art 3 / canvas 1 / composition
 game/magic/spellbook/spell.go	makeAdditionalPowerElements	13	metrics/vector 2 / upstream 11	0f131f6a8514899bb5fa4b01
 game/magic/studio/sound.go	Stage.cue	1	composition 1	7c45f1d7f443832fb2761b8d
 game/magic/studio/stage.go	Stage.DrawFrame	1	composition 1	c5d26cde4d920b3b179186a9
-game/magic/studio/stage.go	Stage.drawFrame	4	composition 4	0c5bc45dcc60ba627475ed08
+game/magic/studio/stage.go	Stage.drawFrame	4	composition 4	8449bdd05fe4a6e381bcd409
 game/magic/studio/view.go	App.Draw	8	HD art 1 / canvas 1 / composition 6	966793af566199a9ad56a2bd
 game/magic/studio/view.go	App.drawControl	1	composition 1	f5b85991007e894da4a24632
 game/magic/studio/view.go	App.drawDetails	1	native 1	b5216e9647d8d467e7dd562c

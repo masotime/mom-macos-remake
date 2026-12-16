@@ -9,6 +9,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
@@ -103,6 +104,36 @@ func TestSelectionAndTiming(t *testing.T) {
 	d.click(720, 55)
 	if d.stage.take.Scene != Discovery || !d.stage.take.Treasure || d.tick != 69 {
 		t.Fatal("lost previous choices")
+	}
+}
+
+func TestFoundingTerrainPicker(t *testing.T) {
+	d := viewer(t, Outpost)
+	checkLayout(t, d.App)
+	d.click(2030, 915) // Plant flag
+	if d.playing || d.tick != 182 || d.stage.take.Terrain != terrain.Grass {
+		t.Fatal("default site", d.tick, d.stage.take.Terrain)
+	}
+	d.pickName(2180, 606, "volcano")
+	d.pickName(2180, 330, "Myrror")
+	if d.stage.take.Terrain != terrain.Volcano || d.stage.town.Plane != data.PlaneMyrror {
+		t.Fatal("lost the chosen terrain when moving planes")
+	}
+	seen := make(map[terrain.TerrainType]bool)
+	for range 9 {
+		seen[d.stage.take.Terrain] = true
+		d.click(2490, 606)
+		if d.playing || d.tick != 182 || d.stage.phase(d.tick) != "Plant flag" || d.stage.take.View.Terrain != "meadow" {
+			t.Fatal("changing the site moved the timeline or changed combat terrain")
+		}
+	}
+	if len(seen) != 9 || d.stage.take.Terrain != terrain.Volcano {
+		t.Fatal("terrain cycle", seen)
+	}
+	d.click(720, 55)
+	d.click(994, 57)
+	if d.stage.take.Terrain != terrain.Volcano || d.stage.take.Plane != data.PlaneMyrror {
+		t.Fatal("lost the site on returning to founding")
 	}
 }
 
