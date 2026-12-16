@@ -157,7 +157,10 @@ python3 macos/with_go_cache.py go test -mod=readonly -count=1 -race ./game/magic
 That test includes cancellation with a full queue, a mid-exposure failure,
 the original timing and all 1,650 native frames when the packaged data is
 present. Set `MOM_DATA` as in the [main guide](../../../README.md) for the
-additional Classic and audio checks.
+additional Classic and audio checks. The audio tests compare all nine
+recordings with both channels of the local mix. Each cue must correlate
+most strongly at its original start when compared with shifts of one
+sample or one HD frame in either direction.
 
 ## Packaging the shots
 

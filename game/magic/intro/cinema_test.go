@@ -206,7 +206,8 @@ func TestOpeningAudio(t *testing.T) {
 	if dir == "" {
 		t.Skip("set MOM_DATA to mix the original nine cues")
 	}
-	track, err := Soundtrack(music.MakeMusic(lbx.MakeLbxCache(os.DirFS(dir))))
+	cache := lbx.MakeLbxCache(os.DirFS(dir))
+	track, err := Soundtrack(music.MakeMusic(cache))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,6 +221,68 @@ func TestOpeningAudio(t *testing.T) {
 	if math.IsNaN(peak) || peak < .01 || peak > .88001 {
 		t.Fatalf("incorrect peak %f", peak)
 	}
+	if matchCut(cache.Base) {
+		checkRecordedCues(t, cache, track)
+	}
+}
+
+// These absolute Classic edit points are independent of the mixer's
+// scene lengths and cue table. Compare the local recordings with the
+// actual mix so a correct running time cannot hide a silent or late cue.
+func checkRecordedCues(t *testing.T, cache *lbx.LbxCache, track []byte) {
+	t.Helper()
+	fx, err := cache.GetLbxFile("soundfx.lbx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cues := [...]struct{ start, recording int }{
+		{75, 115}, {110, 4}, {132, 116}, {158, 1}, {191, 27}, {197, 27},
+		{218, 118}, {257, 27}, {287, 3}, {330, 0}, // end of the film
+	}
+	const frame = audio.SampleRate / 30
+	for i, at := range cues[:len(cues)-1] {
+		raw, err := audio.SoundPCM(fx, at.recording)
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := at.start * samplesPerExposure
+		// Leave room to probe either side of the expected start and
+		// exclude the fade into the next sound on the shared channel.
+		n := min(len(raw)/4, cues[i+1].start*samplesPerExposure-start-frame)
+		match := func(ch, offset int) float64 {
+			var xx, yy, xy float64
+			for j := range n {
+				x := float64(int16(binary.LittleEndian.Uint16(raw[j*4+2*ch:])))
+				y := float64(math.Float32frombits(binary.LittleEndian.Uint32(track[(start+offset+j)*8+4*ch:])))
+				xx += x * x
+				yy += y * y
+				xy += x * y
+			}
+			return xy / math.Sqrt(xx*yy)
+		}
+		// The original voice/effect is still recognisable over the music.
+		// Verify both single-sample alignment and a whole picture of drift.
+		for ch := range 2 {
+			peak := match(ch, 0)
+			off := max(match(ch, -frame), match(ch, -1), match(ch, 1), match(ch, frame))
+			if !(peak > .55 && peak > off) {
+				t.Errorf("sound %d at exposure %d channel %d: match %.5f, displaced %.5f", at.recording, at.start, ch, peak, off)
+			}
+		}
+	}
+}
+
+func TestPackagedSoundtrack(t *testing.T) {
+	dir := os.Getenv("MOM_CINEMA_DATA")
+	if dir == "" {
+		t.Skip("requires the packaged Mac opening")
+	}
+	base := os.DirFS(dir)
+	track, err := readMix(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkRecordedCues(t, lbx.MakeLbxCache(base), track)
 }
 
 // Set MOM_CINEMA_DATA to the private packaged GameData directory to decode
