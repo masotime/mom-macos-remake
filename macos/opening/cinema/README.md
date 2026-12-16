@@ -77,3 +77,34 @@ when finished.
   The compositor combines them using a gradual shadow and light sweep.
 - [The ridge](ridge.py) stages the uphill approach of the challenger and
   seven guards. The camera looks up from below the crest.
+
+## Render the whole film
+
+The renderer needs the Python dependencies and neutral mesh above, plus
+FFmpeg with libx265 and ffprobe. There is no game archive input. This path
+uses only the new 3D sets, animation code, CC0 base geometry, and the
+project's [Noto Sans Bold](../../../ebitenui/_examples/demo/assets/fonts/notosans-bold.ttf).
+Run it only to regenerate the picture after making changes to the sets or
+the lighting. Allow several hours on a laptop.
+
+```sh
+caffeinate -i python3.11 "$cinema/film.py" --base .build/cinema/base.blend \
+  --work .build/cinema --out .build/cinema/Opening.mp4
+```
+
+[film.py](film.py) keeps at most one shot of raw plates in its temporary
+folder. It reuses completed, validated files from `.build/cinema/reels`.
+Add `--replace 5 8 12` to redo all three reaction shots. Start a fresh
+work folder if changing the grade or encoder parameters across the cut.
+For a manual production pass, feed the full-size plates from `shoot.py`
+to [deliver.py](deliver.py) with `--src "$work" --volume .build/cinema/volume
+--shots 5 8 12`. After all thirteen reels are present, run it with
+`--src "$work" --movie .build/cinema/Opening.mp4`.
+
+The compositor feeds the encoder 16-bit RGB with the title and final fades
+already applied. The output is a **silent** 2560 × 1440 HEVC Main 10 track
+at 30 fps. No previews, JPEG intermediates, recordings or original game
+frames are used. Joining the reels copies the encoded video. The check reads
+every presentation timestamp, including across cuts, and rejects extra tracks,
+missing frames, incorrect colour tags and timing drift. The final file is
+published only after it passes. Keep any export with game audio private.

@@ -19,6 +19,20 @@ class Cut(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_range('9:3', shot)
 
+    def test_baked_fades(self):
+        from deliver import fade
+        for n, shot in SHOTS.items():
+            profile = [fade(shot, i) for i in shot.frames()]
+            self.assertTrue(0 < min(profile) <= max(profile) == 1.)
+            if n <= 3:
+                self.assertEqual(profile, profile[::-1])
+                self.assertAlmostEqual(profile[0], 1/26)
+            elif n == 13:
+                self.assertEqual(profile[0], 1.)
+                self.assertAlmostEqual(profile[-1], 1/17)
+            else:
+                self.assertEqual(min(profile), 1.)
+
     def test_outlines(self):
         from lettering import contours, GLYPHS, TECH
         for title, alphabet in (("MasterofMAGIC", GLYPHS), ("SIMTEX", TECH)):
@@ -94,6 +108,9 @@ class Light(unittest.TestCase):
         graded = grade(still, vignette(320, 180), 131)
         self.assertEqual(graded.dtype, np.uint8)
         self.assertEqual(graded.shape, original.shape)
+        deep = grade(still, vignette(320, 180), 131, cinema=True)
+        self.assertEqual(deep.dtype, np.uint16)
+        np.testing.assert_allclose(deep / 257, graded, atol=.51)
         same = original.copy()
         discharge(same, 131, (.16, .2))
         np.testing.assert_array_equal(still, same)

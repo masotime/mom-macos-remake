@@ -108,7 +108,7 @@ def tone(im, exposure=.98):
     return np.clip(rgb, 0., 1.)
 
 
-def grade(rgb, vign, frame, exposure=1., scatter=1.):
+def grade(rgb, vign, frame, exposure=1., scatter=1., *, cinema=False):
     glow = bloom(rgb)
     if scatter != 1.:
         glow = rgb+(glow-rgb)*scatter
@@ -116,13 +116,14 @@ def grade(rgb, vign, frame, exposure=1., scatter=1.):
     # One layer of fine film grain, applied after lens effects.
     grain = np.random.default_rng(1422+frame).standard_normal((*rgb.shape[:2], 1),
                                                              dtype=np.float32)
-    out = graded*255+grain*.82+.5
-    return cv.cvtColor(np.clip(out, 0., 255.).astype(np.uint8), cv.COLOR_RGB2BGR)
+    limit, kind = (65535, np.uint16) if cinema else (255, np.uint8)
+    out = (graded+grain*(.82/255))*limit+.5
+    return cv.cvtColor(np.clip(out, 0., limit).astype(kind), cv.COLOR_RGB2BGR)
 
 
-def composite(shot, frame, raw, marks, volume, vign, depth=None, title=None):
+def composite(shot, frame, raw, marks, volume, vign, depth=None, title=None, *, cinema=False):
     if shot.number <= 2:
-        return grade(raw[:, :, :3], vign, shot.start+frame, .716 if shot.number == 1 else .643, .201)
+        return grade(raw[:, :, :3], vign, shot.start+frame, .716 if shot.number == 1 else .643, .201, cinema=cinema)
     sky = volume.sky(shot, frame, marks)
     if sky.shape[:2] != raw.shape[:2]:
         sky = cv.resize(sky, (raw.shape[1], raw.shape[0]), interpolation=cv.INTER_CUBIC)
@@ -135,7 +136,7 @@ def composite(shot, frame, raw, marks, volume, vign, depth=None, title=None):
         rgb *= (1.-amount*(.491+.489*shade[:, :, None]))
         rgb *= 1.-amount*title[:, :, 3:4]
         rgb += title[:, :, :3]*(.589*amount)
-        return grade(rgb, vign, shot.start+frame, scatter=.519)
+        return grade(rgb, vign, shot.start+frame, scatter=.519, cinema=cinema)
     elif shot.number == 8:
         discharge(rgb, frame, marks['staff'])
     elif shot.number == 9:
@@ -146,21 +147,19 @@ def composite(shot, frame, raw, marks, volume, vign, depth=None, title=None):
         counterattack(rgb, frame, marks, volume)
     elif shot.number == 10:
         invocation(rgb, frame, marks, volume, depth)
-    return grade(rgb, vign, shot.start+frame)
+    return grade(rgb, vign, shot.start+frame, cinema=cinema)
 
 
-def process(args):
-    shot = SHOTS[args.shot]
-    seq = parse_range(args.frames, shot)
-    base = args.src / f'{shot.number:02}'
+def frames(src, volume_binary, shot, seq, *, cinema=False):
+    """Yield composited BGR frames directly to the encoder or the contact sheet."""
+    base = src / f'{shot.number:02}'
     pattern = lambda f: base/f'{f:03}.exr'
     im, _ = plate(pattern(seq[0]))
     h, w = im.shape[:2]
+    del im
     vw = min(w, 1440)
     varnish = vignette(w, h)
-    dest = args.out / f'{shot.number:02}'
-    dest.mkdir(parents=True, exist_ok=True)
-    with Volume(args.volume, vw, round(vw*h/w)) as volume:
+    with Volume(volume_binary, vw, round(vw*h/w)) as volume:
         for frame in seq:
             raw, marks = plate(pattern(frame))
             if raw.shape[:2] != varnish.shape[:2]:
@@ -174,11 +173,19 @@ def process(args):
                     depth = depth[:, :, 0]
             title = None
             if shot.number == 3 and frame > 32:
-                title, _ = plate(args.src/'title'/f'{frame:03}.exr')
-            im = composite(shot, frame, raw, marks, volume, varnish, depth, title)
-            if not cv.imwrite(str(dest/f'{frame:03}.jpg'), im, [cv.IMWRITE_JPEG_QUALITY, 95]):
-                raise RuntimeError("Could not write sample")
-            print(f'Graded {shot.number:02}/{frame:03}', flush=True)
+                title, _ = plate(src/'title'/f'{frame:03}.exr')
+            yield frame, composite(shot, frame, raw, marks, volume, varnish, depth, title, cinema=cinema)
+
+
+def process(args):
+    shot = SHOTS[args.shot]
+    seq = parse_range(args.frames, shot)
+    dest = args.out / f'{shot.number:02}'
+    dest.mkdir(parents=True, exist_ok=True)
+    for frame, im in frames(args.src, args.volume, shot, seq):
+        if not cv.imwrite(str(dest/f'{frame:03}.jpg'), im, [cv.IMWRITE_JPEG_QUALITY, 95]):
+            raise RuntimeError("Could not write sample")
+        print(f'Graded {shot.number:02}/{frame:03}', flush=True)
 
 
 def main():
