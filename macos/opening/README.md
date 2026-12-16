@@ -1,10 +1,12 @@
 # Starting a campaign in Master of Magic HD
 
-[Open the HD app](../../dist/Master%20of%20Magic%20HD.app) · [Game Options and shelves](options.md) · [Saved wizards](presets.md) · [Spell access](spellbooks.md) · [Mac walkthrough](../../dist/Startup/mac-presets/index.html) · [Startup screenshots](../../dist/Startup/index.html) · [Cinematic scenes](../../dist/Coverage/index.html#check/opening) · [Graphics audit](../coverage/README.md) · [HD controls](../art/README.md)
+[Open the HD app](../../dist/Master%20of%20Magic%20HD.app) · [Game Options and shelves](options.md) · [Saved wizards](presets.md) · [Spell access](spellbooks.md) · [Mac walkthrough](../../dist/Startup/mac-presets/index.html) · [Startup screenshots](../../dist/Startup/index.html) · [Earlier restoration](../../dist/Coverage/index.html#check/opening) · [Graphics audit](../coverage/README.md) · [HD controls](../art/README.md)
 
 ## The new opening
 
-A normal launch of the HD game with the tested English Classic 1.31 data plays a full-width, 55-second 3D film. The original nine sound cues follow the same timeline as the 13 scenes. The [scene guide](cinema/README.md) covers editing the performances, camera, lighting and effects. The [local preview](../../dist/Previews/Opening/Opening.mp4) includes sound. Keep it private.
+A normal launch of the HD game with the tested English Classic 1.31 data plays a full-width, 55-second 3D film. The original nine sound cues follow the same timeline as the 13 scenes. The [scene guide](cinema/README.md) covers editing the performances, camera, lighting and effects.
+
+[Watch the local film with sound](../../dist/Previews/Opening/Opening.mp4) or [compare it with Classic](../../dist/Previews/Opening/Compare-opening.html) in Safari. Select a thumbnail to jump to a shot. The arrow keys step through individual frames. Both files contain material from your installation. Keep them together and private. A fresh checkout can [generate both previews](cinema/README.md#export-a-preview-with-sound) after packaging.
 
 ## Start a new game
 

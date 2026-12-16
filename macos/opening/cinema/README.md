@@ -162,6 +162,23 @@ recordings with both channels of the local mix. Each cue must correlate
 most strongly at its original start when compared with shifts of one
 sample or one HD frame in either direction.
 
+### Check playback in a visible window
+
+[The signed app check](../../coverage/check_bundle.py) verifies the decoded
+count, scene order, duration and handoff to the menu in an isolated launch.
+To check smoothness, keep the window visible for the whole run. Count
+distinct values of `intro.Pictures` at the end of [`Intro.Draw`](../../../game/magic/intro/intro.go).
+Several draws can show the same picture on a 60 Hz display. When the window
+is fully covered, macOS can limit draws while the audio clock keeps advancing.
+
+For the first 3D release (`665cd91`), the visible 2560 × 1440 render drew
+all 1,650 pictures. With the window completely covered, the same test drew
+about 630 distinct pictures in 55 seconds. In a separate run, uncovering
+the window six seconds into startup let it catch up within two tenths of
+a second. The signed app reached the main menu in 55.1 seconds. The skip
+checks also verified that clicking over the future New Game button consumed
+the click before the menu could act on it.
+
 ## Packaging the shots
 
 The HD build for the matching edition assembles the picture at packaging
