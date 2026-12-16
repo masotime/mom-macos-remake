@@ -229,4 +229,5 @@ func (view *ArmyScreen) drawHDUnit(dst *ebiten.Image, box image.Rectangle, unit 
 	if spell := util.First(unit.GetEnchantments(), data.UnitEnchantmentNone); spell != data.UnitEnchantmentNone {
 		util.DrawOutline(dst, &view.ImageCache, src, op.GeoM, ebiten.ColorScale{}, counter/10, spell.Color())
 	}
+	skin.DrawRank(dst, r.Min.X+8, r.Max.Y-26, 18, unit.GetExperienceData().ToInt(), 1)
 }

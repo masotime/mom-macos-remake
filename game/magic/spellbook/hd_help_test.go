@@ -40,6 +40,9 @@ func TestCastingTopics(t *testing.T) {
 			t.Errorf("no casting topic for %v", s.Name)
 			continue
 		}
+		if e := entries[0]; e.Rarity != s.Rarity.String() || e.RarityGems != int(s.Rarity)+1 || e.RarityGems < 1 || e.RarityGems > 4 {
+			t.Errorf("missing rarity for %s", s.Name)
+		}
 		if ui.HelpPicture(entries[0]) == nil {
 			t.Errorf("no casting art %v", s.Name)
 		}

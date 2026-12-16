@@ -43,7 +43,8 @@ func previewRecruit(c *city.City, unit units.Unit) *units.OverworldUnit {
 func addBuildUnitHD(group *uilib.UIElementGroup, build *BuildScreen, unit units.Unit) {
 	city := build.City
 	u := previewRecruit(city, unit)
-	rank := u.GetExperienceLevel().Name()
+	level := u.GetExperienceLevel()
+	rank := level.Name()
 	cost := city.UnitProductionCost(&unit)
 	price := fmt.Sprintf("Cost %d", cost)
 	if cost != unit.ProductionCost {
@@ -64,7 +65,12 @@ func addBuildUnitHD(group *uilib.UIElementGroup, build *BuildScreen, unit units.
 			border(screen, frame, gold, 1)
 			cityHeading(screen, unit.Name, image.Rect(142, 30, 228, 45), gold, 10.5)
 			cityLabel(screen, price, image.Rect(142, 45, 185, 56), cream)
-			skin.Icon(screen, skin.Symbol(rank), 186, 46, 9, 1)
+			if level > 0 {
+				r := scale.ScaleRect(image.Rect(185, 49, 196, 53))
+				skin.DrawRank(screen, r.Min.X, r.Min.Y, scale.Scale(3), int(level), 1)
+			} else {
+				skin.Icon(screen, skin.Symbol(rank), 186, 46, 9, 1)
+			}
 			cityLabel(screen, rank, image.Rect(196, 45, 228, 56), gold)
 			skin.Icon(screen, movement, 144, 56, 10, 1)
 			cityLabel(screen, moves, image.Rect(155, 56, 228, 66), cream)

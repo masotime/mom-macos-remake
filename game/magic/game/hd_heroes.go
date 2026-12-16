@@ -12,6 +12,7 @@ import (
 	herolib "github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
 	playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
 )
@@ -59,7 +60,9 @@ func drawHeroLevel(dst *ebiten.Image, h *herolib.Hero, abilities []data.Ability,
 	skin.Image(dst, skin.UnitPortrait(h), r, a)
 	skin.Outline(dst, r, skin.Brass, a)
 	rank := h.GetHeroExperienceLevel()
-	skin.Text(dst, h.GetName()+"  ·  "+rank.Name(), image.Rect(92, y+6, 256, y+21), 11, skin.Gold, a)
+	band := scale.ScaleRect(r)
+	skin.DrawRank(dst, band.Min.X+8, band.Max.Y-38, 31, int(rank), a)
+	skin.Text(dst, fmt.Sprintf("%s  ·  %s  ·  Rank %d", h.GetName(), rank.Name(), rank), image.Rect(92, y+6, 256, y+21), 11, skin.Gold, a)
 	skin.Icon(dst, skin.Heirloom(11), 257, y+7, 13, a)
 	for i, s := range stats {
 		px, py := 92+i%2*90, y+23+i/2*11

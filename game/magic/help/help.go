@@ -10,6 +10,9 @@ import (
 
 // stuff from help.lbx
 type HelpEntry struct {
+    // Optional presentation metadata attached by the HD spellbook.
+    Rarity string
+    RarityGems int
     // shows up on top of scroll
     Headline string
     // lbx file to pull an icon out, shown at top left of scroll

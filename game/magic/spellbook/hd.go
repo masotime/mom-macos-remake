@@ -33,7 +33,12 @@ func (s Spell) DisplayName() string {
 
 func (s Spell) HelpEntries(h *help.Help) []help.HelpEntry {
 	if scale.HD {
-		return h.SpellEntries(s.Index, s.Name)
+		entries := h.SpellEntries(s.Index, s.Name)
+		if len(entries) > 0 {
+			entries[0].Rarity = s.Rarity.String()
+			entries[0].RarityGems = int(s.Rarity) + 1
+		}
+		return entries
 	}
 	return h.GetEntriesByName(s.Name)
 }
@@ -179,7 +184,8 @@ func researchNote(dst *ebiten.Image, x int, current Spell, progress, rate int, p
 		skin.Center(dst, label, image.Rect(x+5, y, x+130, y+14), size, ink, a)
 	}
 	if current.Valid() {
-		skin.Icon(dst, skin.Symbol(current.Name), x+46, 37, 43, a)
+		skin.Icon(dst, skin.Symbol(current.Name), x+46, 33, 41, a)
+		skin.SpellGems(dst, image.Rect(x+54, 74, x+81, 81), int(current.Rarity)+1, a)
 		text(current.DisplayName(), 82, 10, burgundy)
 		cost := max(1, current.ResearchCost)
 		done := min(cost, max(0, progress))
@@ -298,7 +304,12 @@ func drawStudy(dst *ebiten.Image, pages []Page, left, right int, known Spells, r
 				continue
 			}
 			skin.Icon(dst, skin.Charm(sp.Name, skin.School(sp.Magic)), x+2, y+1, 9, a)
-			skin.Text(dst, sp.DisplayName(), image.Rect(x+13, y, x+87, y+11), 8.5, burgundy, a)
+			nameEnd := x + 87
+			if !page.IsResearch {
+				nameEnd -= 17
+				skin.SpellGems(dst, image.Rect(nameEnd+1, y+3, x+87, y+8), int(sp.Rarity)+1, a)
+			}
+			skin.Text(dst, sp.DisplayName(), image.Rect(x+13, y, nameEnd, y+11), 8.5, burgundy, a)
 			if page.IsResearch {
 				cost := sp.ResearchCost
 				if sp.Name == researching.Name {
@@ -306,7 +317,9 @@ func drawStudy(dst *ebiten.Image, pages []Page, left, right int, known Spells, r
 				}
 				amount := fmt.Sprintf("%d RP", max(0, cost))
 				turns := spellTurns(cost, caster.ComputeEffectiveResearchPerTurn(points, sp))
-				skin.Center(dst, amount+"  ·  "+duration(turns), image.Rect(x+88, y, x+133, y+11), 5.8, secondaryInk, a)
+				skin.SpellGems(dst, image.Rect(x+88, y, x+106, y+6), int(sp.Rarity)+1, a)
+				skin.Center(dst, sp.Rarity.String(), image.Rect(x+107, y, x+133, y+6), 5.6, burgundy, a)
+				skin.Center(dst, amount+"  ·  "+duration(turns), image.Rect(x+88, y+6, x+133, y+12), 5.6, secondaryInk, a)
 			} else {
 				amount, eta := referencePrice(sp, caster, skill)
 				skin.Center(dst, amount, image.Rect(x+88, y, x+133, y+6), 5.6, secondaryInk, a)
@@ -443,7 +456,8 @@ func drawCastPage(dst *ebiten.Image, p Page, side int, hover, current Spell, spe
 			detail = "Cost depends on selected powers"
 			price = "Variable"
 		}
-		skin.Text(dst, detail, image.Rect(x+18, y+10, x+114, y+19), 6.1, detailInk, a)
+		skin.Text(dst, detail, image.Rect(x+18, y+10, x+99, y+19), 6.1, detailInk, a)
+		skin.SpellGems(dst, image.Rect(x+101, y+11, x+121, y+18), int(sp.Rarity)+1, a)
 		skin.Center(dst, price, image.Rect(x+93, y, x+121, y+11), 7, burgundy, a)
 	}
 }

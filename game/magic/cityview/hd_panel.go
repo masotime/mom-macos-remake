@@ -106,6 +106,7 @@ func drawTownUnit(screen *ebiten.Image, r image.Rectangle, u units.StackUnit, sh
 		edge = cream
 	}
 	border(screen, area.Inset(-2), edge, 3)
+	skin.DrawRank(screen, area.Min.X+7, area.Max.Y-25, 18, u.GetExperienceData().ToInt(), 1)
 }
 
 var townsfolk = hdart.Townsfolk

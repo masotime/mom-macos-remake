@@ -182,6 +182,7 @@ func (combat *CombatScreen) drawHDSelected(dst *ebiten.Image, u *ArmyUnit) {
 	if portrait != nil {
 		hudImage(dst, portrait, box)
 	}
+	skin.DrawRank(dst, box.Min.X+10, box.Min.Y+10, 24, u.GetExperienceData().ToInt(), 1)
 	badge := hudChargeBadge(u)
 	if u.controller() != u.Team {
 		badge = u.orderLabel()
@@ -363,8 +364,7 @@ func hudRank(u *ArmyUnit) string {
 	return "Fantastic"
 }
 
-// The upper right inspection card retains combat stats and shows the rank
-// as text in the same space that previously held miniature medal icons.
+// Retain the medals even when a status replaces the rank label.
 func drawHDUnitInfo(dst *ebiten.Image, u *ArmyUnit) {
 	charges := hudCharges(u)
 	extra := 44 * len(charges)
@@ -372,7 +372,13 @@ func drawHDUnitInfo(dst *ebiten.Image, u *ArmyUnit) {
 	hudFill(dst, box, color.RGBA{4, 18, 22, 227})
 	hudBorder(dst, box, hudBrass, 3)
 	hudFill(dst, image.Rect(1761, 26, 1770, 323+extra), unitview.BannerCloth(u.Unit.GetBanner()))
-	hudLabel(dst, u.Unit.GetName(), 1990, 56, 42, 405, hudGold)
+	rank := u.GetExperienceData().ToInt()
+	if rank > 0 {
+		skin.DrawRank(dst, 1791, 42, 27, rank, 1)
+		hudLabel(dst, u.Unit.GetName(), 2033, 56, 42, 300, hudGold)
+	} else {
+		hudLabel(dst, u.Unit.GetName(), 1990, 56, 42, 405, hudGold)
+	}
 	if status := statusLine(u, 1); status != "" {
 		hudLabel(dst, status, 1990, 99, 32, 396, hudGold)
 	} else {

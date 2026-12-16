@@ -57,6 +57,7 @@ func HelpPicture(entry help.HelpEntry) *ebiten.Image {
 
 type helpLine struct {
 	label string
+	gems  int
 	art   *ebiten.Image
 	box   image.Rectangle
 	size  float64
@@ -141,7 +142,14 @@ func layoutHelp(entries []help.HelpEntry, art *ebiten.Image) helpLayout {
 				lines = append(lines, helpLine{art: pic, box: image.Rect(0, top, head, top+head)})
 			}
 			title := strings.TrimSpace(strings.TrimSuffix(entry.Headline, " delete"))
-			add(title, x, top, w-x, head, 11.65, helpRed)
+			titleWidth := w - x
+			if entry.RarityGems > 0 {
+				titleWidth -= 73
+				mid := top + head/2
+				lines = append(lines, helpLine{gems: entry.RarityGems, box: image.Rect(w-71, mid-4, w-45, mid+4)})
+				add(entry.Rarity, w-43, top, 43, head, 8.6, helpRed)
+			}
+			add(title, x, top, titleWidth, head, 11.65, helpRed)
 			top += head + 2
 			// HELP uses 0x14 for a paragraph boundary. The first four records
 			// of a spell are short facts. A few spells omit upkeep entirely.
@@ -205,7 +213,9 @@ func (page helpLayout) draw(dst *ebiten.Image, alpha float32, offset int) {
 		if !r.Overlaps(inner) {
 			continue
 		}
-		if line.art != nil {
+		if line.gems > 0 {
+			skin.SpellGems(visible, r, line.gems, alpha)
+		} else if line.art != nil {
 			skin.Image(visible, line.art, r, alpha)
 		} else {
 			skin.Text(visible, line.label, r, line.size, line.ink, alpha)

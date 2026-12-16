@@ -257,6 +257,7 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 				}
 				r := v.slot(i)
 				badge(screen, r, unitPortrait(u), u.GetBanner().Color(), s == stack && s.IsActive(u))
+				skin.DrawRank(screen, r.Min.X+7, r.Max.Y-55, 19, u.GetExperienceData().ToInt(), 1)
 				if hp, total := u.GetHealth(), u.GetMaxHealth(); hp < total {
 					track := bounds(r.Min.X+5, r.Min.Y+5, r.Dx()-10, 11)
 					fill(screen, track.Inset(-2), color.RGBA{3, 11, 15, 255})

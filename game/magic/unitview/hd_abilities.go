@@ -9,6 +9,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/help"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/util"
@@ -24,6 +25,7 @@ type cardEntry struct {
 	item      *artifact.Artifact
 	effect    data.UnitEnchantment
 	removable bool
+	rank      int
 }
 
 func cardEntries(unit UnitAbilities, abilitiesOnly bool, book *help.Help) []cardEntry {
@@ -31,7 +33,7 @@ func cardEntries(unit UnitAbilities, abilitiesOnly bool, book *help.Help) []card
 	if !abilitiesOnly {
 		if HasRank(unit) {
 			level := unit.GetExperienceData()
-			rows = append(rows, cardEntry{name: fmt.Sprintf("%s  ·  %d XP", level.Name(), unit.GetExperience()), art: rankArt(level), topics: rankHelp(book, level)})
+			rows = append(rows, cardEntry{name: fmt.Sprintf("%s  ·  Rank %d  ·  %d XP", level.Name(), level.ToInt(), unit.GetExperience()), rank: level.ToInt(), art: rankArt(level), topics: rankHelp(book, level)})
 		}
 		gear := unit.GetArtifacts()
 		for i, slot := range unit.GetArtifactSlots() {
@@ -112,6 +114,11 @@ func hdAbilities(group *ui.UIElementGroup, cache *lbx.LbxCache, images *util.Ima
 					}
 					if overRow {
 						skin.Fill(dst, r, skin.Selected, .6*a)
+					}
+					if row.rank > 0 {
+						box := scale.ScaleRect(image.Rect(r.Max.X-30, r.Min.Y+4, r.Max.X, r.Min.Y+12))
+						skin.DrawRank(dst, box.Min.X, box.Min.Y, box.Dy(), row.rank, a)
+						r.Max.X -= 32
 					}
 					drawHDAbility(dst, r, row.name, row.art, a)
 				}
