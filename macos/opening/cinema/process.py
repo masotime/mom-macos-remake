@@ -10,7 +10,7 @@ os.environ['OPENCV_IO_ENABLE_OPENEXR'] = '1'
 import cv2 as cv
 import numpy as np
 from effects import discharge, invocation, strike, protection, counterattack
-from edit import FPS, SHOTS, staff, flash, parse_range
+from edit import FPS, SHOTS, staff, flash, rumble, parse_range
 
 HERE = Path(__file__).resolve().parent
 
@@ -59,8 +59,8 @@ class Volume:
         elif s == 4:
             horizon, warmth = .64, .44
         elif s == 9:
-            light = flash(f-50)*2.4
-            strike = marks.get('turret', (.28, .43))
+            light = flash(f-50)*2.4+rumble(f)
+            strike = (.046+.0057*f, .039) if f < 46 else marks['turret']
         elif s == 11:
             light = flash(f-36)*2.8
             strike = marks.get('spire', (.51, .24))

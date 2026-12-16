@@ -73,6 +73,26 @@ class Cut(unittest.TestCase):
 
 
 class Light(unittest.TestCase):
+    def test_split_and_fade(self):
+        import numpy as np
+        from effects import split_charge
+
+        def render(frame, depth):
+            rgb = np.zeros((360, 640, 3), np.float32)
+            split_charge(rgb, frame, (.53, .251), .209, np.full(rgb.shape[:2], depth, np.float32))
+            return rgb
+
+        self.assertFalse(render(40, 0.).any())
+        self.assertFalse(render(141, 0.).any())
+        front = render(87, 1.)
+        both = render(87, 0.)
+        np.testing.assert_array_equal(both, render(87, 0.))
+        self.assertGreater(front.max(), .5)
+        self.assertGreater(both.sum(), front.sum())
+        self.assertTrue(np.all(front <= both))
+        self.assertLess(render(126, 0.).sum(), both.sum())
+        self.assertFalse(both[192:].any())
+
     def test_occlusion(self):
         import numpy as np
         from effects import invocation

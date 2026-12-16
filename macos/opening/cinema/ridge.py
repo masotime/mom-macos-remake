@@ -5,7 +5,7 @@ from mathutils import Vector
 
 from challenger import alloy, focus_staff, hood, regalia, guard
 from craft import (camera, lamp, sky, link, ellipsoid, lathe, surface, grid, variation,
-                   relief, rgb_ramp, bsdf, mix, orient)
+                   relief, rgb_ramp, bsdf, mix, orient, cord, thicken, subdiv)
 from edit import FPS, ramp
 from faces import Face
 from valley import crags, rowan
@@ -41,6 +41,64 @@ def ridge():
     return trees
 
 
+class Livery:
+    """A gathered mantle and overlapping sleeves seen as the line crests the ridge."""
+    def __init__(self, parent, cloth, leather, metal):
+        self.loose = link('Sleeve', parent=parent, pos=(.306, .021, -.236))
+        ellipsoid('Wool', (.019, -.08, -.315), (.103, .122, .329), cloth, self.loose,
+                  n=18, rot=(-.31, 0., 0.))
+        # Cuirass trim catches alternating fields of sunset and moonlight.
+        for side in (-1, 1):
+            cord('Braid', [(side*.298, .047, -.214), (side*.23, -.125, -.197),
+                           (side*.166, -.198, -.242), (.031*side, -.214, -.309)],
+                 .012, metal, parent)
+            pad = link('Shoulder', parent=parent, pos=(side*.242, -.029, -.222),
+                       rot=(.079, side*.497, 0.))
+            for i in range(3):
+                lathe('Lames', (0., 0., -.055*i), [(-.048, .137, .154),
+                      (-.014, .135, .142), (.067, .094, .119)], leather, pad, n=20)
+                lathe('Edging', (0., 0., -.055*i), [(-.05, .14, .156),
+                      (-.036, .14, .156)], metal, pad, n=20)
+        ellipsoid('Badge', (0, -.224, -.309), (.045, .015, .052), metal, parent, 16)
+        self.elbow = Vector((-.33, -.021, -.566))
+        self.arm = link('Cuff', pos=self.elbow, parent=parent)
+        self.arm.rotation_mode = 'QUATERNION'
+        lathe('Turnback', (0., 0., 0.), [(-.096, .082), (.043, .097), (.46, .083),
+              (.71, .072), (.96, .051)], leather, self.arm, n=20)
+        for z in (.06, .53, .79):
+            lathe('Braid', (0., 0., z), [(.0, .104-.039*z), (.058, .103-.039*z)],
+                  metal, self.arm, n=20)
+
+        # The neckline stays on the shoulders while the lower folds billow.
+        self.folds = grid('Mantle', self.hang(0., 0., 0.), 33, cloth, parent)
+        thicken(subdiv(self.folds, 1), .007)
+
+    @staticmethod
+    def hang(t, phase, step):
+        points = []
+        for j in range(17):
+            u = j/16
+            wave = sin(t*4.19-7.6*u+.43*phase)
+            for i in range(33):
+                v = i/16-1.
+                x = v*(.206+.398*u)+u*(.149+.09*wave+.036*step*sin(phase))
+                y = .178+.074*step+.054*sin(18*v+6*u)-.051*v*v
+                y += (.16+.51*step+.123*wave)*u
+                z = -.18-u*(1.11-.059*wave-.11*v*v)+.023*sin(16*v)*u
+                points.append((x, y, z))
+        return points
+
+    def move(self, pole, t, phase, step):
+        hand = pole.location+pole.rotation_euler.to_matrix()@Vector((0., 0., -.365))
+        delta = hand-self.elbow
+        self.arm.scale.z = delta.length
+        self.arm.rotation_quaternion = delta.to_track_quat('Z', 'Y')
+        self.loose.rotation_euler.x = step*.44*cos(phase)
+        self.folds.data.vertices.foreach_set('co', np.asarray(
+            self.hang(t, phase, step), dtype=np.float32).ravel())
+        self.folds.data.update()
+
+
 def party(library):
     gold, brass, black = alloy()
     silk = surface('Storm silk', (.003, .039, .064), .63, .075, sheen=.114)
@@ -59,12 +117,13 @@ def party(library):
     lathe('Belt', (0., .057, -.651), [(-.07, .238, .185), (.012, .234, .184)], brass, leader)
     pole = surface('Yew', (.147, .031, .011), .632)
     crimson = surface('Dyed wool', (.247, .006, .002), .764, sheen=.101)
-    figures = [(leader, staff, 0., 0.)]
+    figures = [(leader, staff, 0., 0., None)]
     for x, dz in ((-5.08, .126), (-3.31, .012), (-1.781, .148),
                                  (1.517, .013), (2.718, .091), (4.077, .017), (5.664, .221)):
         soldier = guard((0., 0., 0.), None, scale=.959)
-        lathe('Livery', (0, .044, 0), [(-1.284, .361, .281, .131),
-              (-.71, .217, .189), (-.621, .204, .167)], crimson, soldier, flutes=11)
+        lathe('Livery', (0, .006, 0), [(-1.284, .361, .281, .131),
+              (-.714, .247, .211, .031), (-.681, .23, .188)], crimson, soldier,
+              flutes=11, twist=.31*x)
         lathe('Baldric', (0., 0., -.602), [(-.102, .238, .199), (0, .241, .194)], black, soldier)
         ellipsoid('Clasp', (0., -.191, -.651), (.071, .024, .052), brass, soldier, 12)
         ellipsoid('Sleeve', (-.322, -.082, -.355), (.102, .137, .172), crimson, soldier,
@@ -76,7 +135,7 @@ def party(library):
         lathe('Pinnacle', (0, 0, .32), [(0, .031), (.067, .058), (.196, .002)],
               gold, haft, n=8)
         ellipsoid('Glove', (0, 0, -.365), (.074, .057, .061), black, haft, n=12)
-        figures.append((soldier, haft, x, dz))
+        figures.append((soldier, haft, x, dz, Livery(soldier, crimson, black, brass)))
     return figures, face, tip
 
 
@@ -96,7 +155,7 @@ def build(args):
         t = frame/FPS
         # Each footfall passes through the same terrain profile at a
         # different offset in the formation. The last few steps slow to rest.
-        for i, (body, pole, x, delay) in enumerate(figures):
+        for i, (body, pole, x, delay, livery) in enumerate(figures):
             phase = t*tau*.922+.369*i
             walk = 1.-ramp(t-delay, 2.16, 2.91)
             step = min(2.91, t-.65*delay)
@@ -104,10 +163,14 @@ def build(args):
             y = 5.179-.891*(travel+.018*walk*sin(2*phase))
             z = relief_height(x, y)+(1.682 if i else 1.749)-.047*walk*cos(2*phase)
             body.location = (x+.034*walk*sin(phase), y, z)
-            body.rotation_euler = (.062*walk, .046*walk*sin(phase),
-                                   .042*walk*cos(phase)-x*.022)
-            pole.rotation_euler = (.181*walk*cos(phase), .061*sin(phase)*walk-.032, 0.)
+            turn = .081*sin(i*1.79)+.015*sin(2*t+i) if i else 0.
+            body.rotation_euler = (.062*walk+.012*cos(phase), .046*walk*sin(phase),
+                                   .042*walk*cos(phase)-x*.022+turn)
+            pole.rotation_euler = (.181*walk*cos(phase), .061*sin(phase)*walk-.032
+                                   +.048*sin(i*2.58), 0.)
             pole.location.z = (.039 if i else .182)+.079*walk*sin(phase)
+            if livery:
+                livery.move(pole, t, phase, walk)
         face.head.rotation_euler = (.082, .027*cos(1.971*t), -.073*cos(t*1.92))
         for i, tree in enumerate(trees):
             tree.rotation_euler.y = .019*sin(2.61*t+i)+.007*sin(4.11*t+i)

@@ -63,6 +63,11 @@ def conjure(frame):
     return ramp(frame, 0, 23)*flicker(frame/FPS) * (1+.6*ramp(frame, 31, 51))
 
 
+def rumble(frame):
+    """A cold roll in the clouds to accompany the first, distant thunder."""
+    return .092*bell(frame, 15, 2.8)+.163*bell(frame, 32, 3.1)+.066*bell(frame, 38, 5.4)
+
+
 def flash(frame):
     """Short return strokes, then a slower decay from scatter and afterglow."""
     if frame < -4:

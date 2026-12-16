@@ -9,7 +9,7 @@ from craft import (link, lamp, sky, surface, lathe, ellipsoid, block,
                    emitter, cord, camera, orient, radiance)
 from stone import Bond, rock, stonework, arch, brazier
 from valley import mountains, escarpment, terrain, rowan
-from edit import FPS, ramp, flash, ward, flicker, THROWS, tracer
+from edit import FPS, ramp, flash, rumble, ward, flicker, THROWS, tracer
 
 # The same stonework and architectural sightlines are used for each angle.
 CORNER = 20.45
@@ -94,7 +94,7 @@ def wall(parent, x, end, m):
     h = .314
     top = 17*h
     bond = Bond(m.stone, int((x+36)*111))
-    block('Core', ((x+end)/2, .56, .2), (end-x, 1.247, top*1.76), m.grout, parent)
+    block('Core', ((x+end)/2, .56, .2), (end-x, 1.247, top*2.), m.grout, parent)
     for row in range(-12, 17):
         z = h*row
         bond.run((x, -.19), (end, -.19), z, h, .459, .802, gap=.021, vary=.027)
@@ -330,7 +330,7 @@ def build(args):
                 tree.rotation_euler.y = .012*sin(1.86*t+i)+.006*sin(3.3*t)
         if shot == 9:
             damage.move(f)
-            spark.data.energy = flash(f-50)*19952.
+            spark.data.energy = flash(f-50)*19952.+rumble(f)*1652.
             burnt.data.energy = ramp(f, 49, 56)*(1.-ramp(f, 62, 134))*2596.*flicker(t)
             # Short, damped movement of the camera immediately after impact.
             shake = ramp(f, 49, 51)*(1.-ramp(f, 52, 74))

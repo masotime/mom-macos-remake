@@ -52,7 +52,8 @@ when finished.
   and the illumination of the [storm deck](atmosphere.metal).
 - [The faces](faces.py) use mesh-distance lip weights to distinguish the
   upper and lower lips. The performance controls are in shot-local seconds.
-  The incantation follows stresses in the recording.
+  The incantation follows stresses in the recording. Shot 12 has two cries,
+  with a catch of breath between frames 28 and 46.
 - [The modelling helpers](craft.py) build meshes in metres and use linear
   RGB. The player only sees finished frames.
 - [The balcony](balcony.py) shares an arched passage, stone gallery and
@@ -65,7 +66,10 @@ when finished.
   world space on a camera move.
 - [The keep](keep.py) is seen in shots 3, 9, 11 and 13. The break occurs
   at frame 50 of shot 9. The remaining two views share the same fractured
-  geometry. Its companion atmospheric passes integrate the dust cloud, the
+  geometry. The storm rolls before impact, with a flash in the clouds at
+  frames 15 and 32. The current splits across the curved ward in shot 11
+  after frame 54. The stonework masks the far side of those arcs.
+  The atmospheric passes integrate the dust cloud, the
   lantern ward and the three throws. Change [the trajectories](edit.py) to
   move both the light sources on the ground and the animated projectiles.
   At the default frame rate the first two pass the lens at 55 and 95, and
@@ -76,7 +80,8 @@ when finished.
   `--shot 3 --inscription --frames 33:` for the separate title pass.
   The compositor combines them using a gradual shadow and light sweep.
 - [The ridge](ridge.py) stages the uphill approach of the challenger and
-  seven guards. The camera looks up from below the crest.
+  seven guards. Each guard's grip follows the moving standard. The camera looks up
+  from below the crest.
 
 ## Render the whole film
 

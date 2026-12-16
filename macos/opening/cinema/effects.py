@@ -205,6 +205,65 @@ def strike(rgb, frame, marks, volume):
               .041, .246, .229, 1.26)
 
 
+def split_charge(rgb, frame, at, radius, solid):
+    """The current splits into arcing ribbons over the curved face of the ward."""
+    if frame < 54 or frame > 135:
+        return
+    h, w = rgb.shape[:2]
+    r = radius*h
+    # Work locally around the dome. Combine the far and near paths separately
+    # so the keep masks the parts of the discharge passing behind it.
+    x0, y0 = max(0, int(at[0]*w-1.4*r)), max(0, int(at[1]*h-1.4*r))
+    x1, y1 = min(w, int(at[0]*w+1.4*r)), min(h, int(at[1]*h+1.4*r))
+    ox, oy = at[0]*w-x0, at[1]*h-y0
+    far = np.zeros((y1-y0, x1-x0), np.uint8)
+    near = np.zeros_like(far)
+    for i, birth in enumerate((54, 62, 68, 76, 79, 83, 86, 94, 103, 112)):
+        life = (29, 35, 28, 32, 29, 25, 28, 23, 19, 19)[i]
+        age = (frame-birth)/life
+        if not 0. < age < 1.:
+            continue
+        rng = Random(6293+i*91)
+        # Azimuth and elevation of the new, tilting great circle.
+        angle = rng.uniform(-1.31, 1.19)+age*rng.uniform(-.94, .75)
+        tilt = (.27+.55*rng.random())*(-1 if i % 2 else 1)
+        tip = -.41+rng.uniform(.5, 1.6)+age*(6.1 if i < 7 else 4.1)
+        power = (ramp(age, 0., .114)*(1.-ramp(age, .32, 1.)) *
+                 (1.-ramp(birth, 88, 132)*.76)*(.77+.19*sin(i+frame*.94)))
+        reach = (1.32+rng.random()*1.77)*ramp(age, 0., .31)
+        ca, sa = cos(angle), sin(angle)
+        last = None
+        for j in range(100):
+            fraction = j/99
+            u = tip-reach*fraction
+            radius_j = 1.+.029*sin(u*13+i)+.016*sin(u*71-frame*.412)
+            a = -cos(u)*radius_j
+            b = (sin(u)*tilt+.014*sin(37*u+frame*.33))*radius_j
+            x, y = ox+r*(ca*a-sa*b), oy+r*(ca*b+sa*a)
+            line = near if sin(u) > 0. else far
+            val = power*(1.-fraction)**.77*(.56+.44*rng.random())
+            p = round(16*x), round(16*y)
+            if last:
+                cv.line(line, last, p, round(255*val), max(1, round(h*.0024*val)),
+                        cv.LINE_AA, 4)
+            last = p
+            # Hairline forks and drops of incandescent material ejected
+            # tangentially from the front of each leader.
+            if j in (1, 15, 39, 53):
+                t = rng.uniform(-1.2, 1.2)+u+age
+                q = p
+                for k in range(1, 7):
+                    t += rng.uniform(-.83, .83)
+                    dest = (int(q[0]+.51*r*cos(t)), int(q[1]+.51*r*sin(t)))
+                    cv.line(line, q, dest, round(158*val*(7-k)/6), 1, cv.LINE_AA, 4)
+                    q = dest
+                if j == 1:
+                    cv.circle(line, p, max(8, round(h*.0022*power*16)), round(255*power),
+                              -1, cv.LINE_AA, 4)
+    sparks = (near+far*(1.-solid[y0:y1, x0:x1]))*(1./255.)
+    rgb[y0:y1, x0:x1] += sparks[:, :, None]*np.array((9.5, 7.69, 5.34), np.float32)
+
+
 def protection(rgb, frame, marks, volume, solid):
     from edit import ward, flash
     f = frame
@@ -264,6 +323,7 @@ def protection(rgb, frame, marks, volume, solid):
             start = 35+3*k
             motes(rgb, point((start-35)*.149), (f-start)/FPS, (4.85, 2.764, .398),
                   833+k, 19, .019, .237, .18, .61)
+    split_charge(rgb, f, at, radius, solid)
     motes(rgb, contact, (frame-36)/FPS, (5.27, 4.976, 3.614), 417, 129, .041, .265, .26, .95)
 
 
