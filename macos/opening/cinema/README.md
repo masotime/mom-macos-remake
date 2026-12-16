@@ -29,7 +29,7 @@ export PYTHONPATH="$PWD/.build/cinema/lib"
 cinema=macos/opening/cinema
 xcrun clang -O3 -fobjc-arc -framework Foundation -framework Metal \
   "$cinema/atmosphere.m" -o .build/cinema/volume
-python3.11 "$cinema/test_cinema.py"
+MOM_CINEMA_BASE="$PWD/.build/cinema/base.blend" python3.11 "$cinema/test_cinema.py"
 work=$(mktemp -d)
 python3.11 "$cinema/shoot.py" --out "$work" --base .build/cinema/base.blend \
   --shot 8 --frames 108,134,150 --samples 24 --width 1280
@@ -61,6 +61,10 @@ when finished.
   records a second camera distance EXR for each frame. Keep the matching
   `NNN.z.exr` with the colour plate. The plasma builds from the fingertips
   and passes behind the shoulder, with the face occluding the plume.
+  The folded and extended poses share a pair of articulated undersleeves.
+  The braid is evaluated against the folds of the outer sleeves. Supplying
+  `MOM_CINEMA_BASE` to the tests checks both subdivided hands against
+  each other, the undersleeves and the opposite sleeves on all 465 frames.
 - [Stonework](stone.py) and the [mountain folds](valley.py) use seeded
   variation. The skyline is defined in the starting frame and stays in
   world space on a camera move.

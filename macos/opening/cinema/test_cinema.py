@@ -1,4 +1,5 @@
 """Run from this directory or use unittest discovery. No private game files."""
+import os
 import unittest
 
 from edit import FPS, SHOTS, TOTAL, flash, parse_range, staff
@@ -70,6 +71,36 @@ class Cut(unittest.TestCase):
         self.assertEqual(flash(-5), 0.)
         self.assertGreater(flash(0), flash(5))
         self.assertLess(flash(60), .005)
+
+
+class Wardrobe(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
+    def test_hands_clear_the_cloth(self):
+        import bpy
+        from mathutils.bvhtree import BVHTree
+        from balcony import Sleeve
+        from craft import link
+
+        # Evaluate the animated, subdivided geometry, including cloth thickness.
+        def tree(ob):
+            evaluated = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            verts = [evaluated.matrix_world @ v.co for v in evaluated.data.vertices]
+            return BVHTree.FromPolygons(verts, [p.vertices[:] for p in evaluated.data.polygons])
+
+        body = link("Costume test")
+        arms = [Sleeve(side, os.environ["MOM_CINEMA_BASE"], body, None, None, None, None)
+                for side in (-1, 1)]
+        for shot in (6, 7, 10):
+            for i in SHOTS[shot].frames():
+                for arm in arms:
+                    arm.pose(i/FPS, float(shot == 10))
+                bpy.context.view_layer.update()
+                hands = [tree(a.hand) for a in arms]
+                with self.subTest(shot=shot, frame=i):
+                    self.assertFalse(hands[0].overlap(hands[1]))
+                    for j, arm in enumerate(arms):
+                        self.assertFalse(hands[j].overlap(tree(arm.forearm)))
+                        self.assertFalse(hands[1-j].overlap(tree(arm.outer)))
 
 
 class Light(unittest.TestCase):

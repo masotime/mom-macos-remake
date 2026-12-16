@@ -143,54 +143,113 @@ def tower(wide):
 
 class Sleeve:
     """A lifted forearm and a hanging, flared cuff with its own delayed sway."""
+    cap = 8
+    density = 4
+
     def __init__(self, side, library, body, cloth, lining, braid, skin):
         self.side = side
-        self.parent = body
-        self.forearm = ellipsoid('Undersleeve', (0., 0., 0.), (.048, .048, .21), lining,
-                                 body, n=24)
+        self.forearm = subdiv(grid('Undersleeve', [(0.,)*3]*32*13, 32, lining,
+                                     body, closed=True), 1)
         self.wrist = link('Wrist', parent=body)
         v, faces, _ = template(library, BASE_HAND)
         v = v.copy()
         if side > 0:
             v[:, 0] *= -1
             faces = [tuple(reversed(f)) for f in faces]
+        # The neutral mesh extends up the forearm. End it inside the
+        # bracelet so it stays covered when the wrist bends.
+        v[:, 2] -= .79*np.maximum(0., v[:, 2]-.016)
         hand = subdiv(mesh('Casting hand', v, faces, skin, self.wrist), 2)
+        self.hand = hand
         hand.shape_key_add(name='Rest')
         # Flex from knuckles through the fingertips. Keep the thumb apart.
-        t = np.maximum(0., -v[:, 2]-.095)
-        angle = np.clip(t*19., 0., 1.49)
+        # Bend the centreline with constant arc length. A straight rotation
+        # of successively longer segments pinches off the fingertips.
+        t = np.maximum(0., -v[:, 2]-.097)
+        t[np.abs(v[:, 0]) > .063] = 0.
+        radius = .076
+        angle = t/radius
         curved = v.copy()
-        curved[:, 2] += t*(1-np.cos(angle))
-        curved[:, 1] += t*np.sin(angle)
+        curved[:, 2] += t-(radius-v[:, 1])*np.sin(angle)
+        curved[:, 1] += (radius-v[:, 1])*(1-np.cos(angle))
+        # Fingers relax together, including a smaller movement at the thumb.
+        curved[:, 0] *= 1.-.29*np.clip((-v[:, 2]-.063)*8., 0., 1.)
         self.curl = expression(hand, 'Gather', curved)
         self.mark = link('Fingertips', pos=(0, .015, -.179), parent=self.wrist)
-        for z in (.015, .037):
-            lathe('Cuff', (0, 0, z), [(0, .037, .029), (.002, .039, .031),
-                  (.014, .039, .031), (.016, .037, .029)], braid, self.wrist)
+        lathe('Vambrace', (0, -.0035, 0),
+              [(.006, .022, .014), (.006, .035, .028), (.009, .037, .029),
+               (.032, .039, .032), (.044, .041, .033), (.046, .023, .014)], lining, self.wrist)
+        for z in (.004, .032):
+            lathe('Cuff', (0, -.0035, z), [(0, .024, .015), (0, .037, .029),
+                  (.003, .043, .035), (.012, .043, .035), (.015, .041, .034),
+                  (.015, .027, .021)], braid, self.wrist)
+        for j in range(28):
+            a = tau*j/28
+            ellipsoid('Stud', (.038*cos(a), -.0035+.031*sin(a), .025),
+                      (.0025, .0025, .004), braid, self.wrist, n=8)
         self.rows, self.cols = 19, 48
         self.layers = []
         for name, material, a, b, height in (
-                ('Outer sleeve', cloth, 0, 19, 1.), ('Lining', lining, 11, 19, .974),
-                ('Cuff embroidery', braid, 16, 18, 1.013),
+                ('Outer sleeve', cloth, -self.cap, 19, 1.), ('Lining', lining, 11, 19, .974),
+                ('Shoulder seam', lining, 1, 3, 1.016),
+                ('Cuff embroidery', lining, 16, 18, 1.013),
                 ('Hem', braid, 18, 19, 1.021)):
             count = (b-a) if a < 18 else 2
             tube = grid(name, [(0., 0., 0.)]*(self.cols*count),
                         self.cols, material, body, closed=True, reverse=name == 'Lining')
             subdiv(tube, 1)
             if name == 'Outer sleeve':
-                thicken(tube, .007)
+                self.outer = thicken(tube, .007)
             self.layers.append((tube, a, b, height))
-        ellipsoid('Shoulder', (side*.188, .031, 1.451), (.107, .116, .112), cloth, body)
-        self.pose(0, 0., 0.)
+        # Keep the goldwork in sleeve coordinates. All four threads follow
+        # the folds and the delayed motion of the fabric.
+        self.bands = []
+        for row in (1, 16):
+            for braid_index in range(4):
+                n = self.cols*self.density
+                a = np.arange(n+3)*tau/n
+                if braid_index < 2:
+                    s = np.full_like(a, .028 if braid_index == 0 else .972)
+                    w = .0024
+                else:
+                    s = .5+(.317 if braid_index == 2 else -.317)*np.cos(15*a)
+                    w = .00113
+                trim = cord('Brocade', [(0, 0, 0)]*len(a), w, braid, body, res=2, sides=1)
+                self.bands.append((row+self.cap, s, trim.data.splines[0].points))
+        self.pose(0., 0.)
 
-    def pose(self, t, cast, walk):
+    def underlayer(self, wrist, elbow):
+        # Follow the local bracelet axes at one end and the elbow at the
+        # other. Transport a frame along the curve so the fabric never
+        # turns inside out when the arm bends.
+        basis = self.wrist.rotation_euler.to_matrix()
+        x, z = basis.col[0], basis.col[2]
+        p = wrist+basis @ Vector((0, -.0035, .032))
+        q = p+.062*z
+        points = []
+        for i in range(13):
+            f = i/12
+            at = (1-f)**2*p+2*f*(1-f)*q+f*f*elbow
+            tangent = ((1-f)*(q-p)+f*(elbow-q)).normalized()
+            u = z.rotation_difference(tangent) @ x
+            v = tangent.cross(u)
+            for j in range(32):
+                a = tau*j/32
+                flutes = 1+.033*cos(8*a+3*f)
+                offset = (.035+.022*f)*cos(a)*u+(.028+.025*f)*sin(a)*v
+                points.append((at+offset*flutes)[:])
+        self.forearm.data.vertices.foreach_set('co', np.asarray(points, np.float32).ravel())
+        self.forearm.data.update()
+
+    def pose(self, t, cast):
         side = self.side
         sway = .022*sin(2.3*t+side)
-        swing = walk*side*cos(6.9*t)
         shoulder = Vector((side*.184, .035, 1.454))
-        elbow = Vector((side*.237, .012+.075*swing, 1.163-.041*walk))
-        wrist = Vector((side*.013, -.255+.085*swing, 1.218+.061*sway-.265*walk-.046*side))
+        elbow = Vector((side*.237, .012, 1.163))
+        wrist = Vector((side*.013, -.255, 1.218+.061*sway-.046*side))
+        # Rest the relaxed upper hand on the lower cuff as the arms fold.
         if side < 0:
+            wrist += Vector((0, -.023, .039))
             aim = Vector((-.23, -.55-.017*cast, 1.687+sway))
             joint = Vector((-.236, -.291, 1.523+sway))
             rotation = (-1.96+.089*sin(t*4.1), -.11*sin(t*2.7)+.104, -.247)
@@ -200,13 +259,12 @@ class Sleeve:
             rotation = (-1.257+.085*sin(3*t), -.55, 1.64)
         elbow = elbow.lerp(joint, cast)
         wrist = wrist.lerp(aim, cast)
-        self.forearm.location = wrist.lerp(elbow, .46)
-        self.forearm.scale.z = (elbow-wrist).length*2.61
-        orient(self.forearm, elbow)
         self.wrist.location = wrist
-        self.wrist.rotation_euler = Vector((-1.46+1.04*walk, .34*side, -side*1.47)).lerp(
-            Vector(rotation), cast)
-        self.curl.value = .71*(1-cast)+cast*(.189+.069*sin(2.9*t))
+        # Tuck the lower fingers into the open fold of the other sleeve.
+        rest = Vector((-1.64, .58, -1.9) if side > 0 else (-1.46, -.34, 1.47))
+        self.wrist.rotation_euler = rest.lerp(Vector(rotation), cast)
+        self.underlayer(wrist, elbow)
+        self.curl.value = .62*(1-cast)+cast*(.19+.072*sin(2.9*t))
         # A smooth quadratic path with gravity sag increasing toward the wrist.
         elbow = 1.72*elbow-.36*(shoulder+wrist)
         rings, centers = [], []
@@ -219,13 +277,22 @@ class Sleeve:
             # Keep the mouth of the sleeve vertical on a raised arm.
             drop = f**2.4*(.04+.147*cast)
             p.z -= drop
-            p.y += .04*cast*f*f*sin(3.8*t+f)+.02*f*walk
+            p.y += .04*cast*f*f*sin(3.8*t+f)
+            # A rounded shoulder cut from the sleeve itself follows the
+            # raised arm. Ease the folds down as they reach the shoulder.
+            if i == 0:
+                for k in range(self.cap):
+                    arc = (k-self.cap)*1.56/self.cap
+                    centers.append((p+.1*sin(arc)*tangent)[:])
+                    rings.append([(.108*cos(arc)*(cos(a)*u+sin(a)*v))[:]
+                                  for a in (tau*j/self.cols for j in range(self.cols))])
             centers.append(p[:])
             r = .108-.023*f+.021*sin(f*pi)+.024*f**5
             ring = []
             for j in range(self.cols):
                 a = j*tau/self.cols
-                folds = 1+.072*cos(8*a+f*2.5)+.036*sin(6*a+f*5)+.039*sin(13*a+f)
+                folds = 1.+ramp(f, 0., .23)*(.072*cos(8*a+f*2.5)+.036*sin(6*a+f*5)
+                                               +.039*sin(13*a+f))
                 delta = r*folds*cos(a)*u+(r+drop)*folds*sin(a)*v
                 ring.append(delta[:])
             rings.append(ring)
@@ -235,9 +302,21 @@ class Sleeve:
             if start == 18:
                 points = centers[-1:]+rings[-1:]*np.array([1.023, .949])[:, None, None]
             else:
-                points = centers[start:stop]+rings[start:stop]*k
+                region = slice(start+self.cap, stop+self.cap)
+                points = centers[region]+rings[region]*k
             ob.data.vertices.foreach_set('co', points.astype(np.float32).ravel())
             ob.data.update()
+        for row, s, pts in self.bands:
+            # Cyclic quadratic B-splines interpolate the radial sleeve folds.
+            ii = np.arange(len(s))[:, None]
+            j, d = ii[:, 0]//self.density, ii%self.density/self.density
+            panel = centers[row:row+2]+rings[row:row+2]*1.029
+            edge = (.5*(1-d)**2*panel[:, (j-1)%self.cols]
+                    +(.5+d-d**2)*panel[:, j%self.cols]
+                    +.5*d**2*panel[:, (j+1)%self.cols])
+            thread = np.ones((len(s), 4), np.float32)
+            thread[:, :3] = edge[0]+(edge[1]-edge[0])*s[:, None]
+            pts.foreach_set('co', thread.ravel())
 
 
 def robe(body):
@@ -262,11 +341,17 @@ def robe(body):
              (side*.037, -.109, 1.014), (side*.061, -.155, .8),
              (side*.145, -.239, .22), (side*.183, -.281, .031)],
              .042, lining if j else deep, body)
-        cord('Trim', [(side*.14, .04, 1.565), (side*.173, -.05, 1.511),
+        cord('Trim', [(side*.124, .04, 1.583), (side*.173, -.09, 1.536),
              (side*.134, -.149, 1.409), (side*.046, -.198, 1.271),
              (side*.045, -.163, 1.014), (side*.059, -.212, .785),
              (side*.146, -.29, .21), (side*.18, -.33, .031)],
-             .0085, gold, body)
+             .006, gold, body)
+        for i in (-1, 1):
+            cord('Goldwork', [(side*(.124+i*.016), .04, 1.583),
+                 (side*(.173+i*.012), -.082, 1.53),
+                 (side*(.134+i*.017), -.151, 1.409),
+                 (side*(.046+i*.013), -.193, 1.271),
+                 (side*(.045+i*.013), -.16, 1.014)], .0019, gold, body)
     for z, dz, r, mat in ((1.011, .077, .221, deep), (1.006, .012, .223, gold),
                           (1.078, .016, .224, gold), (1.033, .018, .224, sea)):
         lathe('Girdle', (0, .04, z), [(0, r, .215), (dz, r, .211)], mat, body)
@@ -358,13 +443,16 @@ def build(args):
         step = .123*ramp(t, 1.65, 1.93) if wide else 0.
         merlin.location = (.016*sin(6.9*t)*walk+.091*stroll, 1.733*(1-stroll)-.026*stroll,
                            walk*.016*(1+sin(t*13.8))+.004*sin(t*3.24)+step)
+        # He walks with arms folded. Sway the torso slightly with each pace.
+        merlin.rotation_euler.x = walk*(.041+.018*cos(6.9*t))
+        merlin.rotation_euler.y = walk*.028*sin(6.9*t)
         merlin.rotation_euler.z = .184+.059*sin(1.47*t)+.105*walk*sin(6.9*t)+.116*cast
         face.head.rotation_euler = (.203-.238*cast+.036*sin(4.2*t)-.046*voice,
                                     .04*cos(t*2.5), .062*sin(t*1.693)+.085-.069*cast)
         face.perform(number, f)
         gust.value = (.44+.256*sin(t*3.7)+.13*sin(t*6.07))*stroll
         for sleeve in sleeves:
-            sleeve.pose(t, cast, walk)
+            sleeve.pose(t, cast)
         power = conjure(f) if active else 0.
         red.data.energy = 7.3*power
         halo.data.energy = 36.1*power*ramp(f, 21, 43)
