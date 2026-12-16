@@ -44,7 +44,7 @@ The [1.31 Wrack routine](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6d
 
 ## Studio checks
 
-Run these from the project root with `MOM_DATA` set. The [inspector](../../macos/studios/effects/main.go) uses the actual Studio graphics context. The default pass visits the timeline stops and checks that returning to frame zero restores the starting picture. It checks the controls for the first outcome of each entry. `-every-frame` also draws all intervening frames. `-out` retains small local inspection images and a tab-separated index with the scope, name, outcome, stop and frame. Omit it to keep no images.
+Run these from the project root with `MOM_DATA` set. The [inspector](../../macos/studios/effects/main.go) uses the actual Studio graphics context. The default pass visits the timeline stops and checks that returning to frame zero restores the starting picture. It reads the audio for each take and checks the controls for the first outcome of each entry. `-every-frame` also draws all intervening frames. `-out` retains small local inspection images and creates an offline `index.html` plus a tab-separated index with the scope, name, outcome, stop and frame. Add `-controls` for an extra image of the Studio controls per entry. Omit `-out` to keep no images.
 
 ```sh
 python3 macos/with_go_cache.py sh -ec '
@@ -53,6 +53,14 @@ python3 macos/with_go_cache.py sh -ec '
   go run -mod=readonly ./macos/studios/effects -roster
   go run -mod=readonly ./macos/studios/effects -match lightning -out "$(mktemp -d)"
 '
+```
+
+Build the [local index](../../dist/Previews/Combat-effects/index.html) from the signed Studio in a fresh directory. Use a different output path for later reviews. The gallery only reads the small JPEG thumbnails beside it. All images and the gallery stay out of Git.
+
+```sh
+python3 macos/with_go_cache.py go run -mod=readonly ./macos/studios/effects \
+  -data "dist/Combat Studio.app/Contents/Resources/GameData" \
+  -out "dist/Previews/Combat-effects"
 ```
 
 - **Spell casting** uses [92 battle spells](../../game/magic/combat/effects_test.go). [Studio](../../game/magic/studio/effects_test.go) adds Summon Demons and the Chaos Channels transformation. The [discovery check](../../game/magic/studio/stage_test.go) covers all 214 catalog entries as treasure and research. Overland-only spells do not become battle casts.

@@ -23,13 +23,14 @@ import (
 )
 
 var (
-	out    = flag.String("out", "", "fresh directory for thumbnails and a tab-separated index")
-	every  = flag.Bool("every-frame", false, "draw intermediate frames too")
-	data   = flag.String("data", os.Getenv("MOM_DATA"), "Classic DOS directory or Combat Studio's GameData")
-	match  = flag.String("match", "", "only effects with this substring in the name")
-	roster = flag.Bool("roster", false, "check the complete unit roster and its attack frames")
-	zoom   = flag.Float64("zoom", 3, "camera limit, from 1 to 5")
-	layout = flag.Int("view", -1, "override the initial view (0-2)")
+	out      = flag.String("out", "", "fresh directory for the local gallery and a tab-separated index")
+	controls = flag.Bool("controls", false, "also save a 1280x720 Studio view per entry")
+	every    = flag.Bool("every-frame", false, "draw intermediate frames too")
+	data     = flag.String("data", os.Getenv("MOM_DATA"), "Classic DOS directory or Combat Studio's GameData")
+	match    = flag.String("match", "", "only effects with this substring in the name")
+	roster   = flag.Bool("roster", false, "check the complete unit roster and its attack frames")
+	zoom     = flag.Float64("zoom", 3, "camera limit, from 1 to 5")
+	layout   = flag.Int("view", -1, "override the initial view (0-2)")
 )
 
 type audit struct {
@@ -93,6 +94,10 @@ func (a *audit) Update() error {
 			if err := s.SetTake(t); err != nil {
 				return err
 			}
+			// Check the same audio data the bundle can actually open.
+			if _, err := s.Soundtrack(); err != nil {
+				return fmt.Errorf("take %d %s audio: %w", a.at, p.Name, err)
+			}
 			a.changed = false
 		}
 		stop := -1
@@ -117,7 +122,7 @@ func (a *audit) Update() error {
 				a.changed = true
 			}
 			if *out != "" {
-				base := fmt.Sprintf("%03d-%02d", a.at, stop)
+				base := frameKey(a.at, stop)
 				if err := save(base+".jpg", pic); err != nil {
 					return err
 				}
@@ -134,7 +139,7 @@ func (a *audit) Update() error {
 				if err := a.app.RenderError(); err != nil {
 					return err
 				}
-				if *out != "" {
+				if *out != "" && *controls {
 					if err := save(fmt.Sprintf("%03d-view.jpg", a.at), sample(a.viewer, a.small)); err != nil {
 						return err
 					}
@@ -230,9 +235,16 @@ func run() error {
 	if len(a.takes) == 0 {
 		return fmt.Errorf("no matching effects")
 	}
-	if *out != "" {
+	if *out != "" && !*roster {
 		if err := os.MkdirAll(*out, 0700); err != nil {
 			return err
+		}
+		entries, err := os.ReadDir(*out)
+		if err != nil {
+			return err
+		}
+		if len(entries) != 0 {
+			return fmt.Errorf("choose an empty output directory for the gallery")
 		}
 		a.index, err = os.OpenFile(filepath.Join(*out, "index.tsv"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
@@ -249,7 +261,13 @@ func run() error {
 	if runtime.GOOS == "darwin" {
 		options.GraphicsLibrary = ebiten.GraphicsLibraryMetal
 	}
-	return ebiten.RunGameWithOptions(a, options)
+	if err := ebiten.RunGameWithOptions(a, options); err != nil {
+		return err
+	}
+	if a.index != nil {
+		return publish(*out, a.takes)
+	}
+	return nil
 }
 func main() {
 	if err := run(); err != nil {

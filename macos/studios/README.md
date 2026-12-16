@@ -105,6 +105,8 @@ A separate check on a disposable campaign copy exercised the build command and e
 
 ## Combat effects
 
+[Browse the local timeline index](../../dist/Previews/Combat-effects/index.html) for a quick comparison. Try `fire bolt, ice bolt, lightning bolt` and choose **Impact or reaction**. Select a thumbnail to see every stop, switch outcomes and copy the exact frame details. This private page is generated locally by the [inspector](../../docs/rules/combat-effects.md#studio-checks) and is absent from a fresh clone.
+
 Open **Combat Studio**, press **2** and type **/** followed by a name, realm or category. For example, try `chaos curse` or `lightning`. Press **Return** to use a match. **T** plays one outcome per entry. To review a particular moment, pause, click its name under **Jump to frame** and use ← / →. If reporting a problem, include the tab, effect, outcome and frame number. The unit, view and terrain help reproduce visual overlaps.
 
 | Tab | Try this |

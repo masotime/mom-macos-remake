@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combat effects · Combat Studio</title>
+<style>
+:root{color-scheme:dark;--paper:#f9edd3;--gold:#f3c779;--faint:#b1c6c1;--rule:#365451;
+ --ink:#07191b;--card:#10282a;--serif:Georgia,serif;font:15px/1.45 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0 auto;background:var(--ink);color:var(--paper);max-width:1880px;padding:0 clamp(16px,4vw,68px) 44px}
+h1,h2{font:normal clamp(34px,3.4vw,55px)/1.2 var(--serif);margin:5px 0}h2{font-size:30px}
+small{color:var(--faint);font-size:13px}.brand{color:var(--gold);font-size:12px;font-weight:650;letter-spacing:2.6px;text-transform:uppercase}
+header,.line,nav{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+header,.spread{justify-content:space-between}
+header{padding:28px 0 16px;align-items:flex-end}
+button,input,select{background:var(--card);border:1px solid var(--rule);font:inherit;color:inherit;min-height:39px;padding:8px 13px;border-radius:6px}
+button,select,label{cursor:pointer}button:hover,select:hover{border-color:var(--gold)}
+button[aria-pressed=true]{background:#184744;border-color:var(--gold);color:var(--gold)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button span{color:var(--faint);font-variant-numeric:tabular-nums;margin-left:7px;font-size:.88em}
+#filters{background:var(--ink);z-index:1;position:sticky;top:0;border-block:1px solid var(--rule);padding:15px 0}
+#search{width:clamp(280px,32vw,480px);max-width:100%;background:#051214}
+input[type=checkbox]{accent-color:var(--gold);min-height:0;width:17px;height:17px;vertical-align:middle}
+#summary{margin:14px 0;display:block;color:var(--faint)}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(275px,100%),1fr));gap:21px}
+.tile{padding:0;overflow:hidden;display:flex;flex-direction:column;text-align:left;transition:border-color .1s}
+img{display:block;width:100%;aspect-ratio:8/5;background:#001315}
+.tile div{width:100%;padding:13px 15px 15px}.tile strong{font:normal 21px/1.3 var(--serif);display:block;margin:1px 0 4px}
+.tile small{display:block}.tile b{color:var(--gold);font-size:12px;font-weight:600;letter-spacing:.5px}
+.tile time{float:right;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+dialog{background:var(--ink);color:inherit;border:1px solid #a28452;border-radius:10px;width:min(1160px,94vw);padding:22px}
+dialog::backdrop{background:#000b}body:has(dialog[open]){overflow:hidden}
+#stops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(232px,100%),1fr));gap:12px;margin:22px 0}
+#stops button{padding:0;overflow:hidden;text-align:left}#stops div{padding:7px 10px}
+#stops span{float:right}#note{color:var(--gold);font-variant-numeric:tabular-nums;user-select:all}
+#copy{white-space:nowrap}#outcome{max-width:100%}
+@media(max-width:730px){#filters{position:static}nav{gap:6px}button{padding:7px 9px}#search{width:100%}dialog{padding:14px}#stops{grid-template-columns:repeat(2,minmax(0,1fr))}#stops span{float:none;margin:0;display:block}}
+</style>
+<header>
+ <div><div class="brand">✦ &nbsp; Combat Studio</div><h1>Combat effects</h1></div>
+ <nav id="tabs" aria-label="Effect category"></nav>
+</header>
+<div id="filters" class="line spread">
+ <input type="search" id="search" aria-label="Search effects, schools and outcomes" placeholder="Search by name, school or outcome" autocomplete="off">
+ <div class="line">
+  <label><input id="variants" type="checkbox"> Show all outcomes</label>
+  <select id="phase" aria-label="Timeline position">
+   <option value="0">Before</option><option selected value="1">Cast or action</option>
+   <option value="2">Impact or reaction</option><option value="-1">Final state</option>
+  </select>
+ </div>
+</div>
+<div id="summary" aria-live="polite"></div>
+<main id="cards"></main>
+<dialog id="detail" aria-labelledby="title">
+ <div class="line spread">
+  <div><div id="caption" class="brand"></div><h2 id="title"></h2></div>
+  <div class="line">
+   <select id="outcome" aria-label="Outcome"></select>
+   <button id="close">Close</button>
+  </div>
+ </div>
+ <section id="stops" aria-label="Timeline"></section>
+ <div class="line spread"><div id="note"></div><button id="copy">Copy frame details</button></div>
+ <small>Choose a frame or step with ← and →. To see it in motion, find the effect in Combat Studio.</small>
+</dialog>
+<script>
+const effects = {{.}};
+const $ = id => document.getElementById(id)
+const el = (tag,text) => { const node = document.createElement(tag); node.textContent = text; return node }
+const detail = $('detail'), search = $('search'), phase = $('phase'), all = $('variants'), outcome = $('outcome')
+const num = n => String(n).padStart(3,'0')
+const position = v => phase.value === '-1' ? v.Stops.length-1 : +phase.value
+function image(m, lazy) {
+  const img = document.createElement('img')
+  img.alt = ''
+  if (lazy) img.loading = 'lazy'
+  img.src = m.Key + '.jpg'
+  return img
+}
+const label = e => [e.School,e.Scope].filter(Boolean).join(' · ')
+let tab = 'All', current, selected, index
+for (const name of ['All', 'Spells', 'Abilities', 'Status']) {
+  const count = effects.filter(e=> name==='All' || e.Tab===name).length
+  if (!count) continue
+  const b = el('button',name)
+  b.append(el('span',count))
+  b.onclick = () => { tab=name; render() }
+  b.dataset.tab=name
+  $('tabs').append(b)
+}
+function render() {
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab===tab)
+  const queries = search.value.toLowerCase().split(',').map(s=>s.trim()).filter(Boolean)
+  const cards = document.createDocumentFragment()
+  const visible=effects.filter(e=>tab==='All' || tab===e.Tab)
+  const matches=(q,e,v='')=>q.split(/\s+/).every(w=>[e.Name,label(e),v].join(' ').toLowerCase().includes(w))
+  // A search for Fire Bolt should find the spell first. Show all
+  // outcomes to include spells that produce Fire Bolt as a side effect.
+  const filters=queries.map(q=>all.checked || !visible.some(e=>matches(q,e))
+    ? (e,v)=>matches(q,e,v.Name) : e=>matches(q,e))
+  for (const e of visible) {
+    for (const v of e.Variants) {
+      if (filters.length && !filters.some(ok=>ok(e,v))) continue
+      const i = position(v), m = v.Stops[i]
+      const b = el('button',''), meta = el('div','')
+      b.className='tile'
+      meta.append(el('time',m.Label+' · '+num(m.Frame)),el('b',label(e)),el('strong',e.Name))
+      const extra = !all.checked && e.Variants.length>1 ? '  ·  '+e.Variants.length+' outcomes' : ''
+      meta.append(el('small',v.Name+extra))
+      b.append(image(m,true),meta)
+      b.onclick=()=>openEntry(e,v,i)
+      cards.append(b)
+      if (!all.checked) break
+    }
+  }
+  const n=cards.childElementCount
+  $('summary').textContent=n ? n+(n===1?' preview':' previews')+'   ·   Select a preview for the timeline. Separate searches with commas to compare effects.' : 'No matches. Try a different category or search term.'
+  $('cards').replaceChildren(cards)
+}
+function openEntry(e,v,i) {
+  current=e
+  selected=v
+  $('title').textContent=e.Name
+  $('caption').textContent=e.Tab+'   /   '+label(e)
+  outcome.replaceChildren(...e.Variants.map((x,j)=>new Option(x.Name,j,false,x===v)))
+  outcome.disabled=e.Variants.length===1
+  $('stops').replaceChildren(...v.Stops.map((m,j)=>{
+    const b=el('button',''), c=el('div',m.Label)
+    c.append(el('span','Frame '+num(m.Frame)))
+    b.append(image(m,false),c)
+    b.onclick=()=>select(j)
+    return b
+  }))
+  select(i)
+  if(!detail.open) {
+    detail.showModal()
+    $('stops').children[index].focus()
+  }
+}
+function select(i) {
+  index=Math.max(0,Math.min(i,selected.Stops.length-1))
+  const m=selected.Stops[index]
+  Array.from($('stops').children).forEach((b,j)=>b.setAttribute('aria-pressed',j===index))
+  $('note').textContent=['Combat Studio',current.Tab,current.Name,selected.Name,m.Label,'frame '+m.Frame].join(' · ')
+  $('copy').textContent='Copy frame details'
+  history.replaceState(null,'','#'+m.Key)
+}
+outcome.onchange=()=>{
+  const v=current.Variants[+outcome.value]
+  const i=v.Stops.findIndex(m=>m.Label===selected.Stops[index].Label)
+  openEntry(current,v,i<0?position(v):i)
+}
+$('close').onclick=()=>detail.close()
+detail.onclose=()=>{ if (!detail.open) history.replaceState(null,'',location.href.split('#')[0]) }
+$('copy').onclick=async()=>{
+  try {
+    await navigator.clipboard.writeText($('note').textContent)
+    $('copy').textContent='Copied'
+  } catch {
+    const range = document.createRange()
+    range.selectNodeContents($('note'))
+    window.getSelection().removeAllRanges()
+    window.getSelection().addRange(range)
+    $('copy').textContent='Use ⌘C to copy'
+  }
+}
+document.onkeydown=event=>{
+  if (event.altKey||event.metaKey||event.ctrlKey) return
+  if (detail.open && event.target!==outcome && ['ArrowLeft','ArrowRight'].includes(event.key)) {
+    event.preventDefault()
+    select(index+(event.key==='ArrowLeft'?-1:1))
+    $('stops').children[index].focus()
+  } else if (!detail.open && event.target!==search && event.key==='/') {
+    event.preventDefault()
+    search.focus()
+  }
+}
+search.oninput=phase.onchange=all.onchange=render
+render()
+if(location.hash) {
+  const key=location.hash.slice(1)
+  for(const e of effects) for(const v of e.Variants) {
+    const i=v.Stops.findIndex(m=>m.Key===key)
+    if(i>=0) openEntry(e,v,i)
+  }
+}
+</script>
+</html>
