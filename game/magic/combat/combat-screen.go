@@ -3139,7 +3139,7 @@ func (combat *CombatScreen) Update(yield coroutine.YieldFunc) CombatState {
        mouseY < scale.Scale(hudY) {
 
         showUnit := combat.Model.GetUnit(combat.MouseTileX, combat.MouseTileY)
-        if showUnit != nil {
+        if combat.inspectOnRightClick(showUnit) {
             combat.UI.AddGroup(MakeUnitView(combat.Cache, combat.UI, showUnit))
         }
     }
@@ -4114,8 +4114,8 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
         }
 
         unitOptions.ColorScale.ScaleAlpha(1 - unit.Fade)
-        use := util.First(unit.GetEnchantments(), data.UnitEnchantmentNone)
-        if !unit.IsInvisible() && !unit.IsAsleep() {
+        use := unit.GetEnchantments()
+        if !scale.HD && !unit.IsInvisible() && !unit.IsAsleep() {
             for _, curse := range unit.GetCurses() {
                 switch curse {
                     case data.UnitCurseWarpCreatureDefense, data.UnitCurseWarpCreatureMelee, data.UnitCurseWarpCreatureResistance:
@@ -4167,9 +4167,9 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
                     unitview.RenderCombatSemiInvisible(screen, unitImage, unitOptions, unit.VisibleFigures(), unit.LostUnits, &dying, combat.Counter, &combat.ImageCache)
                 }
             } else if unit.IsAsleep() {
-                unitview.RenderCombatUnitGrey(screen, unitImage, unitOptions, unit.VisibleFigures(), unit.LostUnits, &dying, use, combat.Counter, &combat.ImageCache)
+                unitview.RenderCombatUnitGrey(screen, unitImage, unitOptions, unit.VisibleFigures(), unit.LostUnits, &dying, util.First(use, data.UnitEnchantmentNone), combat.Counter, &combat.ImageCache)
             } else {
-                unitview.RenderCombatUnit(screen, unitImage, unitOptions, unit.VisibleFigures(), unit.LostUnits, &dying, use, combat.Counter, &combat.ImageCache)
+                unitview.RenderCombatUnit(screen, unitImage, unitOptions, unit.VisibleFigures(), unit.LostUnits, &dying, util.First(use, data.UnitEnchantmentNone), combat.Counter, &combat.ImageCache)
             }
             var curseOptions ebiten.DrawImageOptions
 

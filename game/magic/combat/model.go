@@ -2031,7 +2031,7 @@ func (model *CombatModel) ChooseNextUnit(team Team) *ArmyUnit {
         u := available[*index % len(available)]
         *index = (*index + 1) % len(available)
         if u.LastTurn >= model.CurrentTurn { continue }
-        if u.IsAsleep() || u.IsWebbed() || u.MovesLeft.Equals(fraction.Zero()) || u.ConfusionAction == ConfusionActionDoNothing {
+        if !u.hasAction() {
             u.LastTurn = model.CurrentTurn
             continue
         }

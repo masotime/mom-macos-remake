@@ -42,7 +42,7 @@ func (combat *CombatScreen) guardPose(u *ArmyUnit) int {
 	return 0
 }
 
-func (combat *CombatScreen) drawGuardFormation(screen *ebiten.Image, unit *ArmyUnit, options ebiten.DrawImageOptions, dying colorm.ColorM, enchantment data.UnitEnchantment) bool {
+func (combat *CombatScreen) drawGuardFormation(screen *ebiten.Image, unit *ArmyUnit, options ebiten.DrawImageOptions, dying colorm.ColorM, effects []data.UnitEnchantment) bool {
 	if unit.Height <= -unitview.MergeDepth {
 		return true
 	}
@@ -82,7 +82,7 @@ func (combat *CombatScreen) drawGuardFormation(screen *ebiten.Image, unit *ArmyU
 	unitview.DrawFormation(screen, sprite, second, options, unitview.FormationState{
 		Visible: unit.VisibleFigures(), Lost: unit.LostUnits, Dying: dying,
 		Height: unit.Height, Hidden: unit.IsInvisible(), Asleep: unit.IsAsleep(),
-		Enchantment: enchantment, Counter: combat.Counter,
+		Effects: effects, Counter: combat.Counter,
 	})
 	return true
 }

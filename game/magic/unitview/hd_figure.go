@@ -202,13 +202,13 @@ func (preview Inspection) Draw(screen *ebiten.Image, unit CombatView, options eb
 	}
 	x, y := options.GeoM.Apply(0, 0)
 	skin.Inset(screen, image.Rect(int(x)-18, int(y)-23, int(x)+18, int(y)+13), false, options.ColorScale.A())
-	first := util.First(unit.GetEnchantments(), data.UnitEnchantmentNone)
+	effects := unit.GetEnchantments()
 	n := unit.VisibleFigures()
-	fit := inspectionTransform(preview.outline, n, first != data.UnitEnchantmentNone)
+	fit := inspectionTransform(preview.outline, n, len(effects) > 0)
 	fit.Concat(options.GeoM)
 	options.GeoM = fit
 	DrawFormation(screen, preview.sprite, nil, options, FormationState{
-		Visible: n, Hidden: unit.IsInvisible(), Asleep: asleep, Enchantment: first, Counter: counter,
+		Visible: n, Hidden: unit.IsInvisible(), Asleep: asleep, Effects: effects, Counter: counter,
 	})
 	return true
 }
@@ -218,20 +218,19 @@ type FormationState struct {
 	Visible, Lost, Height int
 	Hidden, Asleep        bool
 	Dying                 colorm.ColorM
-	Enchantment           data.UnitEnchantment
+	Effects               []data.UnitEnchantment
 	Counter               uint64
 }
 
 func DrawFormation(screen *ebiten.Image, sprite, second *ebiten.Image, options ebiten.DrawImageOptions, state FormationState) {
 	count, lost := state.Visible, state.Lost
-	enchantment := state.Enchantment
+	boon, harm := outlineEffects(state.Effects, state.Hidden)
 	// Only the caller decides whether a unit is visible to this player.
 	// Match the classic sleep and partial-visibility cues on the HD sheet.
 	hidden, asleep := state.Hidden, state.Asleep
 	var status colorm.ColorM
 	if hidden {
 		options.ColorScale.ScaleAlpha(.45)
-		enchantment = data.UnitEnchantmentNone
 	} else if asleep {
 		status.ChangeHSV(0, 0, 1)
 		status.Scale(1, 1, 1, float64(options.ColorScale.A()))
@@ -257,8 +256,11 @@ func DrawFormation(screen *ebiten.Image, sprite, second *ebiten.Image, options e
 			colorm.DrawImage(screen, frame, state.Dying, &colorm.DrawImageOptions{GeoM: options.GeoM, Filter: ebiten.FilterLinear})
 			continue
 		}
-		if enchantment != data.UnitEnchantmentNone && drop == 0 {
-			drawEnchantedFeet(screen, options, enchantment, state.Counter)
+		if drop == 0 && (boon != data.UnitEnchantmentNone || harm) {
+			if boon != data.UnitEnchantmentNone {
+				drawEnchantedFeet(screen, options, boon, state.Counter)
+			}
+			drawContour(screen, frame, options, boon, harm, state.Counter)
 		}
 		if asleep && !hidden {
 			colorm.DrawImage(screen, frame, status, &colorm.DrawImageOptions{GeoM: options.GeoM, Filter: ebiten.FilterLinear})
@@ -335,8 +337,8 @@ func formationPoints(count int) []image.Point {
 	return CombatPoints(count)
 }
 
-// A one-texel outline on a transparent 3D render produced intermittent
-// specks on feather tips and shadows. Anchor the effect to the foot plane.
+// Keep the foot ring as a second cue for boons, especially when a unit
+// also has a curse or the terrain closely matches its realm color.
 func drawEnchantedFeet(dst *ebiten.Image, opt ebiten.DrawImageOptions, e data.UnitEnchantment, tick uint64) {
 	m := opt.GeoM
 	cx, cy := m.Apply(guardWidth/2, guardFoot)

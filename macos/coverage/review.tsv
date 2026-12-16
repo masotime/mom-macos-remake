@@ -96,6 +96,7 @@ ui/dialogs.go	makeConfirmDialog	*	upstream	choices,preferences	MakeConfirmDialog
 ui/hd_dialog.go	.*	*	native	help,choices	HD panel slices, filtered and tinted at display resolution.
 ui/ui.go	.*	helper	native	help,roster	RenderTooltip uses scalable text and a procedural backing.
 units/graphics.go	.*	source	layout	roster	Shared unit background helper used for Classic art or original dimensions. HD uses a portrait in a banner-colored frame.
+unitview/hd_contour\.go	drawContour	draw	native	orders,battle	Only the alpha silhouette of a rendered HD formation cell feeds this outline shader.
 unitview/combat.go	.*	*	upstream	battle,cards,fields	Callers use painted cards and Blender formations. These helpers only submit the original Classic tiles, figures and outlines.
 unitview/hd.go	.*	*	native	cards,notices	Filtered full-color roster portrait.
 unitview/hd_figure\.go	(readFormation|uploadFormation)	source	native	cards,muster	Decode the local formation PNG, validate dimensions, tint the cloth and upload the sheet once per pose and banner.

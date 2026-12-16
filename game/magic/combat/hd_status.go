@@ -63,7 +63,14 @@ func statusLine(u *ArmyUnit, limit int) string {
 }
 
 func drawInspectionStatus(dst *ebiten.Image, u *ArmyUnit, x, y int, a float32) {
-	if label := statusText(u); label != "" {
+	label := statusText(u)
+	if hint := u.orderHint(); hint != "" {
+		if label != "" {
+			hint += "  ·  "
+		}
+		label = hint + label
+	}
+	if label != "" {
 		skin.Text(dst, label, image.Rect(x, y+26, x+155, y+37), 7.5, skin.Gold, a)
 	}
 }

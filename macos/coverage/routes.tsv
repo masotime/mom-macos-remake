@@ -182,7 +182,7 @@ game/magic/combat/combat-screen.go	CombatScreen.DrawHighlightedTile	2	layout 1 /
 game/magic/combat/combat-screen.go	CombatScreen.DrawWall	8	composition 3 / upstream 5	4c440b9f49e0c0b3a633b6f2
 game/magic/combat/combat-screen.go	CombatScreen.MakeInfoUI	18	guarded 18	92ce75951813b50be97a2689
 game/magic/combat/combat-screen.go	CombatScreen.MakeUI	45	HD art 2 / composition 4 / guarded 37 / layout 2	d8ac0f20c18f15a753f0f450
-game/magic/combat/combat-screen.go	CombatScreen.NormalDraw	63	HD art 2 / composition 23 / guarded 32 / layout 3 / metrics/vector 1 / upstream 2	797e8e25e2b91aba49d52f12
+game/magic/combat/combat-screen.go	CombatScreen.NormalDraw	63	HD art 2 / composition 23 / guarded 32 / layout 3 / metrics/vector 1 / upstream 2	47bdb3ba7f40f0afc7e689d8
 game/magic/combat/combat-screen.go	CombatScreen.ShowCombatInfo	13	composition 1 / guarded 12	12e652669bed6f33b41b78e2
 game/magic/combat/combat-screen.go	CombatScreen.ShowExtraHighlight	3	guarded 3	704f0f21a33d7d8e5c0aa931
 game/magic/combat/combat-screen.go	CombatScreen.ShowUnitInfo	32	composition 1 / guarded 31	456498213f909763de114a23
@@ -205,7 +205,7 @@ game/magic/combat/hd_effects.go	CombatScreen.createAura	1	timing 1	d8e6901a735e9
 game/magic/combat/hd_effects.go	CombatScreen.drawHDLandmark	2	native 2	5274de2001f4252d2a643ebf
 game/magic/combat/hd_effects.go	CombatScreen.drawSpellAura	2	HD art 1 / vector 1	176b81ffcc2bdf06ef2aec3e
 game/magic/combat/hd_effects.go	drawCasualties	3	HD art 3	a50ea73699df738c3953ffaa
-game/magic/combat/hd_figure.go	CombatScreen.drawGuardFormation	3	HD art 2 / composition 1	2d3f0adbba1ed86eddd2519c
+game/magic/combat/hd_figure.go	CombatScreen.drawGuardFormation	3	HD art 2 / composition 1	828ff07f6729ed258a436cf6
 game/magic/combat/hd_figure.go	CombatScreen.drawReservePortrait	2	HD art 1 / native 1	80fbeba458ede0ee77143fe6
 game/magic/combat/hd_flare.go	init	1	shader 1	49c7f28e95d02a53e509292d
 game/magic/combat/hd_flare.go	radiance.flare	1	native 1	8236e3c85ddfc93788234175
@@ -251,7 +251,7 @@ game/magic/combat/hd_status.go	drawInspectionStatus	1	HD art 1	cf5153cc20e74a4e2
 game/magic/combat/hd_status.go	statusLine	1	HD art 1	65412766b05a958f91c4ec2c
 game/magic/combat/hd_volley.go	CombatScreen.paintVolley	2	vector 2	4d73bbff6cbcfe89dc4e68be
 game/magic/combat/model.go	makeTiles	4	upstream 4	e6f015d87feced26884a0c4d
-game/magic/combat/rehearsal.go	Rehearsal.Draw	7	HD art 1 / composition 6	e7f687bbc49dc737ca51e7f1
+game/magic/combat/rehearsal.go	Rehearsal.Draw	7	HD art 1 / composition 6	3e550ac6dcf8afca3921e409
 game/magic/combat/unit-view.go	MakeUnitView	11	HD art 3 / composition 1 / guarded 5 / layout 1 / native 1	eeeff4aafa70bcac81913aac
 game/magic/combat/unit-view.go	RenderUnitInfo	9	HD art 1 / composition 1 / guarded 7	3a0ebb8367937d46c7a99b22
 game/magic/console/console.go	Console.Draw	3	unused 3	208f7f3caa8cb60a8b683d1c
@@ -705,9 +705,11 @@ game/magic/unitview/hd.go	DrawHDUnitPortrait	4	HD art 1 / native 1 / vector 2	a2
 game/magic/unitview/hd_abilities.go	cardEntries	4	HD art 4	9e74277c35e680733ba1de4b
 game/magic/unitview/hd_abilities.go	hdAbilities	8	HD art 6 / composition 2	6245190bb97b08510a1c7bcc
 game/magic/unitview/hd_choices.go	hdUnitChoices	12	HD art 12	84827910bed259fbba88457a
-game/magic/unitview/hd_figure.go	DrawFormation	5	composition 1 / native 4	a68bc6ddb14ac949d024ec84
+game/magic/unitview/hd_contour.go	drawContour	1	native 1	7f66b13b81f38128b40edd8f
+game/magic/unitview/hd_contour.go	init	1	shader 1	c590ff9152c9bcd3dec1b168
+game/magic/unitview/hd_figure.go	DrawFormation	6	composition 2 / native 4	00a8c2afd1ea79e78b2a2cf1
 game/magic/unitview/hd_figure.go	FormationImage	1	native 1	d340c24f404ec4feb6153922
-game/magic/unitview/hd_figure.go	Inspection.Draw	2	HD art 1 / composition 1	9df771c1c8fc6abb124b6dd2
+game/magic/unitview/hd_figure.go	Inspection.Draw	2	HD art 1 / composition 1	7623483c9bc39cb54715f72e
 game/magic/unitview/hd_figure.go	NewInspection	1	native 1	0a6e4d50b16a64aa02ed7e71
 game/magic/unitview/hd_figure.go	drawEnchantedFeet	2	vector 2	77cc3d2a26bb35f8fa9a5ffb
 game/magic/unitview/hd_figure.go	readFormation	2	HD art 1 / native 1	ca3175c4dc536eecf18b0cf8

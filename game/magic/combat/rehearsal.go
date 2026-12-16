@@ -176,10 +176,10 @@ func (r *Rehearsal) Draw(dst *ebiten.Image, v RehearsalView, tick int) bool {
 			if sprite == nil {
 				return false
 			}
-			unitview.DrawFormation(dst, sprite, nil, opts, unitview.FormationState{Visible: 1, Height: unit.Height, Counter: c.Counter, Hidden: unit.IsInvisible()})
+			unitview.DrawFormation(dst, sprite, nil, opts, unitview.FormationState{Visible: 1, Height: unit.Height, Counter: c.Counter, Hidden: unit.IsInvisible(), Effects: unit.GetEnchantments(), Asleep: unit.IsAsleep()})
 			return true
 		}
-		return c.drawGuardFormation(dst, unit, opts, colorm.ColorM{}, data.UnitEnchantmentNone)
+		return c.drawGuardFormation(dst, unit, opts, colorm.ColorM{}, unit.GetEnchantments())
 	}
 	ok := true
 	if pair && by < ay {

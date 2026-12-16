@@ -1,0 +1,47 @@
+//kage:unit pixels
+
+package main
+
+var Realm vec3
+var Glow float
+var Curse float
+var Opacity float
+
+// Dilation on the actual pose, including different facing and wing frames.
+// Reject faint baked shadows. Two concentric bands keep the breathing rim
+// continuous on thin feathers and leave the rendered materials untouched.
+// Sum coverage across the arc rather than taking the brightest single
+// texel. This smooths small details as the radius moves between texels.
+func arc(p vec2, d vec2) float {
+	q := vec2(-d.y,d.x)
+	a := vec4(imageSrc0At(p+d).a,imageSrc0At(p-d).a,imageSrc0At(p+q).a,imageSrc0At(p-q).a)
+	return dot(smoothstep(vec4(.36),vec4(.94),a),vec4(1))
+}
+func spread(p vec2, r float) float {
+	hits := arc(p,vec2(r,0))+arc(p,vec2(.707)*r)
+	hits += arc(p,vec2(.924,.383)*r)+arc(p,vec2(.383,.924)*r)
+	return smoothstep(.05,3.25,hits)
+}
+
+func Fragment(dst vec4, p vec2, color vec4) vec4 {
+	if imageSrc0At(p).a >= .96 { return vec4(0) }
+	dual := Curse > 0 && dot(Realm, Realm) > 0
+	v := Glow
+	if Curse > 0 { v = Curse }
+	outer := 3.1+1.45*v
+	if dual { outer += 2.0 }
+	inner := spread(p,2.1)
+	edge := max(inner,spread(p,outer))
+	halo := (spread(p,outer+1.75)+spread(p,outer+4.25))*.5
+	hue := Realm
+	if Curse > 0 {
+		hue = vec3(1,.062+.085*v,.125)
+		if dual {
+			hue = mix(hue,Realm,inner)
+		}
+	}
+	light := .61+.38*v
+	rgb := mix(.54*hue,hue,edge)+inner*vec3(.12,.17,.17)*light
+	a := max(halo*(.30+.21*v),edge*light)*Opacity
+	return vec4(min(rgb,vec3(1))*a,a)
+}

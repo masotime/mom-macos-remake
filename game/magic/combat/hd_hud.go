@@ -389,6 +389,9 @@ func drawHDUnitInfo(dst *ebiten.Image, u *ArmyUnit) {
 	hudLabel(dst, fmt.Sprintf("Defense  %d   ·   Resistance  %d", u.GetDefense(), u.GetResistance()), 1990, 193, 34, 395, hudIvory)
 	movement, _ := unitview.Movement(u.IsFlying(), u.Unit.IsSailing(), u.IsSwimmer())
 	detail := fmt.Sprintf("%s  %g left", movement, u.MovesLeft.ToFloat())
+	if label := u.orderHint(); label != "" {
+		detail = label
+	}
 	if supply != "" {
 		detail += "   ·   " + supply
 	}
