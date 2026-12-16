@@ -20,7 +20,7 @@ class Cut(unittest.TestCase):
             parse_range('9:3', shot)
 
     def test_baked_fades(self):
-        from deliver import fade
+        from edit import fade
         for n, shot in SHOTS.items():
             profile = [fade(shot, i) for i in shot.frames()]
             self.assertTrue(0 < min(profile) <= max(profile) == 1.)

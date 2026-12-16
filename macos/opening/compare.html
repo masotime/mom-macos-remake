@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Master of Magic · Opening comparison</title>
+<style>
+:root { color-scheme:dark; --ink:#f7efe1; --dim:#adb9c0; --gold:#eac386; --edge:#343942 }
+* { box-sizing:border-box }
+body { margin:0; background:#101217; color:var(--ink); font:14px -apple-system,BlinkMacSystemFont,sans-serif }
+main { width:min(94%,2112px); margin:clamp(20px,4vh,52px) auto }
+header, .label, .controls, .line { display:flex; align-items:center; justify-content:space-between; gap:16px }
+h1,h2 { font:normal clamp(26px,2.4vw,42px) Georgia,serif; margin:0 }
+h2 { font-size:clamp(21px,1.45vw,29px) }
+header { border-bottom:1px solid var(--edge); padding-bottom:18px; margin-bottom:19px }
+small { font-size:11px; letter-spacing:.17em; text-transform:uppercase; color:var(--gold) }
+h1 { margin-top:5px }
+a { color:var(--gold); text-decoration:none; padding:10px 0 }
+a:hover { text-decoration:underline }
+.views { display:grid; grid-template-columns:1fr 1fr; gap:14px }
+.label { margin-bottom:10px; color:var(--dim); font-size:13px }
+.label strong { color:var(--ink); font-weight:500; font-size:15px }
+canvas, video { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; background:black }
+canvas { image-rendering:pixelated }
+.matte { background:black }
+video { cursor:pointer }
+button, input, label { cursor:pointer; font:inherit }
+button { color:var(--ink); background:#20232a; border:1px solid var(--edge); border-radius:5px; padding:8px 14px }
+button:hover { background:#323942 }
+button:focus-visible, a:focus-visible, input:focus-visible { outline:2px solid #6de1e6; outline-offset:3px }
+input { accent-color:var(--gold) }
+input[type=range] { margin:15px 0 11px; width:100% }
+.controls { justify-content:flex-start; gap:9px; flex-wrap:wrap }
+.controls label { margin-left:auto }
+#play { min-width:86px; background:var(--gold); color:#17150f; font-weight:600; border-color:transparent }
+#play:hover { background:#ffe1a8 }
+#mute { min-width:90px }
+#clock { font:14px ui-monospace,monospace; color:var(--ink); padding-left:9px }
+#speed { padding:8px; background:#20232a; color:var(--ink); border:1px solid var(--edge); font:inherit }
+.line { margin:clamp(20px,3vh,36px) 0 14px }
+#shot { color:var(--gold); font:14px ui-monospace,monospace; margin-right:12px }
+#frame, footer { color:var(--dim); font-size:13px; font-variant-numeric:tabular-nums }
+nav { display:grid; grid-template-columns:repeat(13,1fr); gap:clamp(6px,.7vw,13px) }
+nav button { padding:0; display:block; border-radius:0; border:0; background:none; font-size:12px; color:var(--dim) }
+nav img { display:block; width:100%; aspect-ratio:16/9; border:2px solid transparent; margin-bottom:7px }
+nav button[aria-current=true] img { border-color:var(--gold) }
+nav button[aria-current=true] { color:var(--gold) }
+footer { border-top:1px solid var(--edge); margin-top:22px; padding-top:14px; line-height:1.6 }
+#error { color:#ffcf9e }
+@media(max-width:850px) {
+  header,.label { gap:6px; flex-wrap:wrap }
+  nav { grid-template-columns:repeat(7,1fr) }
+  .controls label { margin-left:0 }
+}
+@media(max-width:600px) {
+  .views { grid-template-columns:1fr }
+  nav { grid-template-columns:repeat(5,1fr) }
+  #clock { padding:0 }
+}
+</style>
+<main>
+<header>
+  <div><small>Opening comparison</small><h1>Master of Magic</h1></div>
+  <a href="Opening.mp4">Watch the HD film ↗</a>
+</header>
+<div class="views">
+  <section>
+    <div class="label"><strong>Classic</strong>320 × 200 &nbsp;·&nbsp; 6 fps</div>
+    <div class="matte"><canvas width="320" height="200" aria-label="Classic frame"></canvas></div>
+  </section>
+  <section>
+    <div class="label"><strong>New render</strong>2560 × 1440 &nbsp;·&nbsp; 30 fps</div>
+    <video controls playsinline preload="auto" src="Opening.mp4" aria-label="HD opening with sound"></video>
+  </section>
+</div>
+<input id="scrub" aria-label="Playback frame" type="range" step="1" min="0" value="0">
+<div class="controls">
+  <button id="play">Play</button>
+  <button id="prev" aria-label="Previous frame" title="Previous frame">−1</button>
+  <button id="next" aria-label="Next frame" title="Next frame">+1</button>
+  <output id="clock"></output>
+  <label><input type="checkbox" id="loop"> Loop shot</label>
+  <select id="speed" aria-label="Playback speed">
+    <option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option>
+  </select>
+  <button id="mute">Mute</button>
+</div>
+<p id="error" role="alert" hidden>Open this page in Safari on a Mac that supports HEVC, with Opening.mp4 alongside it.</p>
+<div class="line">
+  <h2><span id="shot"></span><span id="name"></span></h2>
+  <span id="frame"></span>
+</div>
+<nav aria-label="Jump to a shot"></nav>
+<footer>Space plays or pauses. Use ← and → to step one HD frame. Hold Shift to move by one Classic frame.</footer>
+</main>
+<script>
+const cut = /* LOCAL_MEDIA */
+const el = id => document.getElementById(id)
+const film = document.querySelector('video')
+const ctx = document.querySelector('canvas').getContext('2d')
+const nav = document.querySelector('nav')
+const max = cut.alpha.length - 1
+const pad = n => String(n).padStart(2,'0')
+const time = f => [Math.floor(f/(60*cut.fps)), Math.floor(f/cut.fps)%60, f%cut.fps].map(pad).join(':')
+const slider = el('scrub')
+let current = 0, selected = -1, drawn = -1, pending = false
+slider.max = max
+film.controls = false
+const plates = cut.images.map(src => {
+  const image = new Image()
+  image.src = 'data:image/png;base64,' + src
+  return image
+})
+cut.shots.forEach((s, i) => {
+  const key = document.createElement('button')
+  const img = new Image()
+  img.alt = ''
+  img.src = 'data:image/jpeg;base64,' + s.still
+  key.title = s.name
+  key.setAttribute('aria-label', pad(i+1)+' '+s.name)
+  key.append(img,pad(i+1))
+  key.onclick = () => seek(s.start)
+  nav.appendChild(key)
+})
+function display(frame) {
+  const f = Math.min(max,Math.max(0,frame))
+  const i = cut.shots.findIndex(s => f < s.end)
+  current = f
+  const n = Math.floor(f/cut.scale)
+  const image = cut.timeline[n]
+  if (image !== drawn && plates[image].naturalWidth) {
+    ctx.clearRect(0,0,320,200)
+    ctx.drawImage(plates[image],0,0)
+    drawn = image
+  }
+  ctx.canvas.style.opacity = cut.alpha[f]
+  if (selected !== i) {
+    if (selected !== -1) nav.children[selected].removeAttribute('aria-current')
+    selected = i
+    nav.children[i].setAttribute('aria-current','true')
+    el('shot').textContent = pad(i+1)+' / '+cut.shots.length
+    el('name').textContent = cut.shots[i].name
+  }
+  slider.value = f
+  el('clock').textContent = time(f)+' / '+time(max+1)
+  el('frame').textContent = 'Classic '+(n+1)+'  ·  HD '+(f+1)
+}
+function seek(f) {
+  display(f)
+  // Aim inside the selected frame, clear of a boundary rounded by the decoder.
+  film.currentTime = (current+.2)/cut.fps
+  pending = film.seeking
+}
+function show(t) {
+  if (pending || film.seeking || film.paused) return
+  const f = Math.floor(t*cut.fps+.0001)
+  const s = cut.shots[selected]
+  if (el('loop').checked && f >= s.end) seek(s.start)
+  else display(f)
+}
+function tick(_,info) {
+  show(info.mediaTime)
+  film.requestVideoFrameCallback(tick)
+}
+function toggle() {
+  if (film.paused) {
+    if (film.ended) seek(el('loop').checked ? cut.shots[selected].start : 0)
+    film.play().catch(() => { if (film.error) el('error').hidden = false })
+  }
+  else film.pause()
+}
+function step(count) {
+  film.pause()
+  seek(current+count)
+}
+film.onseeked = () => { pending = false }
+film.onplay = () => el('play').textContent = 'Pause'
+film.onpause = () => el('play').textContent = 'Play'
+film.onended = () => {
+  if (el('loop').checked) {
+    seek(cut.shots[selected].start)
+    toggle()
+  } else display(max)
+}
+film.onclick = el('play').onclick = toggle
+slider.oninput = () => seek(Number(slider.value))
+el('prev').onclick = () => step(-1)
+el('next').onclick = () => step(1)
+el('speed').onchange = e => film.playbackRate = Number(e.target.value)
+el('mute').onclick = () => {
+  film.muted = !film.muted
+  el('mute').textContent = film.muted ? 'Unmute' : 'Mute'
+}
+document.addEventListener('keydown', e => {
+  if (e.altKey || e.metaKey || e.ctrlKey || e.target.matches('select, input')) return
+  if (e.code === 'Space') toggle()
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+    step((e.key === 'ArrowLeft' ? -1 : 1)*(e.shiftKey ? cut.scale : 1))
+  else return
+  e.preventDefault()
+})
+film.onerror = () => el('error').hidden = false
+if (film.error) film.onerror()
+if (film.requestVideoFrameCallback) film.requestVideoFrameCallback(tick)
+else film.ontimeupdate = () => show(film.currentTime)
+display(0)
+Promise.all(plates.map(i => i.decode())).then(() => display(current)).catch(film.onerror)
+</script>
+</html>

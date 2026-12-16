@@ -9,18 +9,8 @@ import tempfile
 
 import numpy as np
 
-from edit import FPS, SHOTS, TOTAL, WIDTH, HEIGHT
+from edit import FPS, SHOTS, TOTAL, WIDTH, HEIGHT, fade
 from process import frames
-
-
-def fade(shot, frame):
-    """The in-game logo and end fades in display space, sampled at 30 Hz."""
-    duration = 2*shot.count
-    if shot.number <= 3:
-        return min(1., (2*min(frame, shot.count-1-frame)+1)/min(26, duration//3+1))
-    if shot.number == len(SHOTS):
-        return min(1., (duration-2*frame-1)/min(duration, 17))
-    return 1.
 
 
 def inspect(path, count):

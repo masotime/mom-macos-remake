@@ -193,3 +193,23 @@ encodes the packaged mix as stereo AAC. It checks the two tracks, their
 duration and the compressed video hash, and decodes the entire file.
 The [receipt](../../../dist/Previews/Opening/Opening.json) records the hashes.
 Both files stay under the ignored `dist/` folder.
+
+### Compare the staging against Classic
+
+After exporting, run the following from the repository root.
+
+```sh
+python3 macos/with_go_cache.py python3 macos/opening/compare.py
+```
+
+Open [the comparison](../../../dist/Previews/Opening/Compare-opening.html)
+in Safari. The two panels share the HD movie's playback clock. The Classic
+panel uses the original 320 × 200 aspect ratio with narrow black bars.
+The strip jumps to each cut. Turn on **Loop shot** to study an effect or
+a line of dialogue. Left and right step one HD frame. Hold Shift to step
+one Classic frame at a time.
+
+[The generator](../compare.py) checks the export receipt and the original
+330 frame keys. It decodes the source frames into temporary storage. The
+resulting private page embeds Classic images and needs `Opening.mp4` in
+the same folder. Never commit the generated page or the preview movie.

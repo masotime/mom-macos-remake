@@ -27,6 +27,16 @@ SHOTS = {i+1: Shot(i+1, name, sum(LENGTHS[:i])*SCALE, LENGTHS[i]*SCALE)
 TOTAL = sum(LENGTHS)*SCALE
 
 
+def fade(shot, frame):
+    """The in-game logo and end fades in display space, sampled at 30 Hz."""
+    duration = 2*shot.count
+    if shot.number <= 3:
+        return min(1., (2*min(frame, shot.count-1-frame)+1)/min(26, duration//3+1))
+    if shot.number == len(SHOTS):
+        return min(1., (duration-2*frame-1)/min(duration, 17))
+    return 1.
+
+
 def clamp(v, low=0., high=1.):
     return max(low, min(high, v))
 
