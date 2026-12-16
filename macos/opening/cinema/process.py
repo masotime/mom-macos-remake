@@ -1,0 +1,163 @@
+"""Composite the CG plates and atmospheric light in scene-linear RGB."""
+import argparse
+import json
+import os
+import struct
+import subprocess
+from pathlib import Path
+
+os.environ['OPENCV_IO_ENABLE_OPENEXR'] = '1'
+import cv2 as cv
+import numpy as np
+from effects import discharge
+from edit import FPS, SHOTS, staff, flash, parse_range
+
+HERE = Path(__file__).resolve().parent
+
+
+class Volume:
+    def __init__(self, binary, w, h):
+        self.bin, self.w, self.h = binary, w, h
+
+    def __enter__(self):
+        self.p = subprocess.Popen([self.bin, HERE/'atmosphere.metal', str(self.w), str(self.h)],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        return self
+
+    def __exit__(self, typ, value, tb):
+        self.p.stdin.close()
+        self.p.stdout.close()
+        if self.p.wait() and typ is None:
+            raise RuntimeError('Metal pass failed')
+
+    def raster(self, seconds, number, horizon, lens, warmth, light, at,
+               radius=0., power=0., extra=(0., 0., 0., 0.)):
+        self.p.stdin.write(struct.pack('<16f', 0, 0, seconds, number, horizon, lens,
+                                       warmth, light, *at, radius, power, *extra))
+        self.p.stdin.flush()
+        data = self.p.stdout.read(self.w*self.h*8)
+        if len(data) != self.w*self.h*8:
+            raise RuntimeError("Incomplete volume")
+        return np.frombuffer(data, dtype=np.float16).reshape(self.h, self.w, 4).astype(np.float32)
+
+    def sky(self, shot, f, marks):
+        s = shot.number
+        # Background parallax is continuous across returns to the same camera.
+        t = (shot.start+f)/FPS
+        horizon, lens, warmth, light, strike = .83, 1.13, .37, 0., (.21, .19)
+        if s in (5, 8, 12):
+            horizon, lens, warmth = 1.205, 1.24-.095*f/shot.count, .32
+            if s == 8:
+                light = staff(f)*.69
+                strike = marks['staff']
+            elif s == 12:
+                horizon, lens, warmth = 1.221, 1.71, .55
+        elif s in (7, 10):
+            horizon, warmth = .78, .85
+        elif s == 6:
+            horizon, lens = .97, 1.1
+        elif s == 4:
+            horizon, warmth = .64, .44
+        elif s == 9:
+            light = flash(f-50)*2.4
+            strike = marks.get('turret', (.28, .43))
+        elif s == 11:
+            light = flash(f-38)*2.8
+            strike = marks.get('spire', (.51, .24))
+        layer = self.raster(t, s, horizon, lens, warmth, light, strike)[:, :, :3]
+        layer *= .45 if s in (5, 8, 12) else .68
+        return cv.GaussianBlur(layer, (0, 0), self.w*(.0021 if s in (5, 7, 8, 10, 12) else .00055))
+
+
+def plate(src):
+    raw = cv.imread(str(src), cv.IMREAD_UNCHANGED)
+    if raw is None or raw.dtype != np.float32 or raw.shape[2] != 4:
+        raise ValueError(f'Invalid linear plate {src}')
+    marks = json.loads(src.with_suffix('.json').read_text())
+    return cv.cvtColor(raw, cv.COLOR_BGRA2RGBA), marks
+
+
+def bloom(im):
+    w = im.shape[1]
+    down = cv.resize(im, (w//2, im.shape[0]//2), interpolation=cv.INTER_AREA)
+    light = np.maximum(np.minimum(down, 20.)-.26, 0.)
+    glow = np.zeros_like(light)
+    for strength in (.142, .126, .104, .068, .054, .040, .028):
+        half = cv.pyrDown(light)
+        back = cv.pyrUp(half, dstsize=(light.shape[1], light.shape[0]))
+        glow += cv.resize(back, (glow.shape[1], glow.shape[0]))*strength
+        light = half
+    return im+cv.resize(glow, (w, im.shape[0]))
+
+
+def vignette(w, h):
+    x = np.linspace(-1., 1., w, dtype=np.float32)[None, :]
+    y = np.linspace(-1., 1., h, dtype=np.float32)[:, None]
+    return np.maximum(.40, 1-.164*(x*x+y*y)**1.68)[:, :, None]
+
+
+def tone(im, exposure=.98):
+    # Filmic shoulder with a soft, desaturating roll-off for magic and fire.
+    v = np.maximum(0., im*exposure)
+    peak = np.max(v, axis=2, keepdims=True)
+    v += (peak-v)*(.23*peak/(.63+peak))
+    col = v*(2.51*v+.03)/(v*(2.43*v+.59)+.14)
+    rgb = cv.pow(np.maximum(0., col), 1./2.25)
+    return np.clip(rgb, 0., 1.)
+
+
+def grade(rgb, vign, frame, exposure=1.):
+    glow = bloom(rgb)
+    graded = tone(glow*vign, exposure*.835)
+    # One layer of fine film grain, applied after lens effects.
+    grain = np.random.default_rng(1422+frame).standard_normal((*rgb.shape[:2], 1),
+                                                             dtype=np.float32)
+    out = graded*255+grain*.82+.5
+    return cv.cvtColor(np.clip(out, 0., 255.).astype(np.uint8), cv.COLOR_RGB2BGR)
+
+
+def composite(shot, frame, raw, marks, volume, vign):
+    sky = volume.sky(shot, frame, marks)
+    if sky.shape[:2] != raw.shape[:2]:
+        sky = cv.resize(sky, (raw.shape[1], raw.shape[0]), interpolation=cv.INTER_CUBIC)
+    # Cycles writes associated alpha in EXR. Do not multiply the foreground again.
+    rgb = raw[:, :, :3]+sky*(1.-raw[:, :, 3:4])
+    if shot.number == 8:
+        discharge(rgb, frame, marks['staff'])
+    return grade(rgb, vign, shot.start+frame)
+
+
+def process(args):
+    shot = SHOTS[args.shot]
+    seq = parse_range(args.frames, shot)
+    base = args.src / f'{shot.number:02}'
+    pattern = lambda f: base/f'{f:03}.exr'
+    im, _ = plate(pattern(seq[0]))
+    h, w = im.shape[:2]
+    vw = min(w, 1440)
+    varnish = vignette(w, h)
+    dest = args.out / f'{shot.number:02}'
+    dest.mkdir(parents=True, exist_ok=True)
+    with Volume(args.volume, vw, round(vw*h/w)) as volume:
+        for frame in seq:
+            raw, marks = plate(pattern(frame))
+            if raw.shape[:2] != varnish.shape[:2]:
+                raise ValueError("Render all frames of one shot at the same size")
+            im = composite(shot, frame, raw, marks, volume, varnish)
+            if not cv.imwrite(str(dest/f'{frame:03}.jpg'), im, [cv.IMWRITE_JPEG_QUALITY, 95]):
+                raise RuntimeError("Could not write sample")
+            print(f'Graded {shot.number:02}/{frame:03}', flush=True)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--src', type=Path, required=True)
+    p.add_argument('--out', type=Path, required=True)
+    p.add_argument('--volume', type=Path, required=True)
+    p.add_argument('--shot', type=int, choices=SHOTS, required=True)
+    p.add_argument('--frames', default='all')
+    process(p.parse_args())
+
+
+if __name__ == '__main__':
+    main()

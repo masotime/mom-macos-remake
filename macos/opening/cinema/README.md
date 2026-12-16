@@ -1,0 +1,57 @@
+# Shooting the opening
+
+These are editable sets and rigs. The game doesn't run Blender. Shot numbers
+are one-based, with a separate local frame counter starting at zero after
+each cut. [The edit list](edit.py) keeps each of the 330 exposures on the
+same timeline at five new frames per exposure.
+
+## Reproduce a shot on Apple silicon
+
+The character sculpts start from the neutral animation head and hand in
+[Blender Studio and community contributors' CC0 Human Base Meshes 1.4.1](https://www.blender.org/download/demo-files/).
+Only geometry is imported. The facial controls, styling, costumes,
+architecture, atmosphere, lights and animation are built in Python or Metal.
+The source for the original game and recordings stays separate.
+
+Run from the repository root. The scripts replace the current Blender scene,
+so use a fresh Python process as shown here. The volume renderer requires
+a Metal device and the Apple command line tools.
+
+```sh
+mkdir -p .build/cinema
+uv pip install --python "$(command -v python3.11)" --target .build/cinema/lib \
+  --only-binary :all: bpy==4.5.9 numpy==1.26.4 scipy==1.15.3 opencv-python-headless==4.11.0.86
+curl -fL 'https://mirror.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip' \
+  -o .build/cinema/human.zip
+echo '811f43accbb31a88266d932f8f5563b2d13586fca0ba2693aad1f5fe582b3515  .build/cinema/human.zip' | shasum -a 256 -c - &&
+  unzip -p .build/cinema/human.zip '*/human_base_meshes_bundle.blend' > .build/cinema/base.blend
+export PYTHONPATH="$PWD/.build/cinema/lib"
+cinema=macos/opening/cinema
+xcrun clang -O3 -fobjc-arc -framework Foundation -framework Metal \
+  "$cinema/atmosphere.m" -o .build/cinema/volume
+python3.11 "$cinema/test_cinema.py"
+work=$(mktemp -d)
+python3.11 "$cinema/shoot.py" --out "$work" --base .build/cinema/base.blend \
+  --shot 8 --frames 108,134,150 --samples 24 --width 1280
+python3.11 "$cinema/process.py" --src "$work" --out "$work/graded" \
+  --volume .build/cinema/volume --shot 8 --frames 108,134,150
+```
+
+[The renderer](shoot.py) writes half-float OpenEXR and camera-space markers.
+`--preview` writes uncomposited AgX PNG tests instead. In normal mode
+[the compositor](process.py) adds the moving atmosphere, light effects and
+grade. Use separate working directories when testing different sizes. Completed
+frames can be reused after an interruption. Pass `--replace` to re-render an
+existing frame after changing a set. Discard temporary EXR plates and previews
+when finished.
+
+## Where to edit
+
+- [The challenger](challenger.py) controls shots 5, 8 and 12. The staff marker
+  follows the animated finial in projection. It drives both [the discharge](effects.py)
+  and the illumination of the [storm deck](atmosphere.metal).
+- [The faces](faces.py) use mesh-distance lip weights to distinguish the
+  upper and lower lips. The performance controls are in shot-local seconds.
+  The incantation follows stresses in the recording.
+- [The modelling helpers](craft.py) build meshes in metres and use linear
+  RGB. The player only sees finished frames.

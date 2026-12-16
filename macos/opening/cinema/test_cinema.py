@@ -1,0 +1,56 @@
+"""Run from this directory or use unittest discovery. No private game files."""
+import unittest
+
+from edit import FPS, SHOTS, TOTAL, flash, parse_range, staff
+
+
+class Cut(unittest.TestCase):
+    def test_schedule(self):
+        self.assertEqual(TOTAL, 55 * FPS)
+        self.assertEqual([s.start for s in SHOTS.values()],
+                         [0, 75, 135, 285, 375, 500, 660, 780, 940, 1090, 1275, 1425, 1490])
+        self.assertEqual(SHOTS[13].start + SHOTS[13].count, TOTAL)
+
+    def test_frame_spec(self):
+        shot = SHOTS[8]
+        self.assertEqual(parse_range('0,122:133:5,-1', shot), [0, 122, 127, 132, 159])
+        with self.assertRaises(IndexError):
+            parse_range('160', shot)
+        with self.assertRaises(ValueError):
+            parse_range('9:3', shot)
+
+    def test_discharge(self):
+        self.assertEqual(staff(0), 0.)
+        self.assertLess(staff(96), .05)
+        self.assertGreater(staff(131), 1.)
+        self.assertLess(staff(159), staff(131))
+        self.assertEqual(flash(-5), 0.)
+        self.assertGreater(flash(0), flash(5))
+        self.assertLess(flash(60), .005)
+
+
+class Light(unittest.TestCase):
+    def test_animation(self):
+        import numpy as np
+        from effects import discharge
+        from process import grade, vignette
+        original = np.full((180, 320, 3), .04, np.float32)
+        still = original.copy()
+        discharge(still, 30, (.16, .2))
+        np.testing.assert_array_equal(still, original)
+        discharge(still, 131, (.16, .2))
+        self.assertGreater(still.max(), 1.)
+        self.assertTrue(np.isfinite(still).all())
+        self.assertGreater(still[36, 51, 0], 1.)
+        graded = grade(still, vignette(320, 180), 131)
+        self.assertEqual(graded.dtype, np.uint8)
+        self.assertEqual(graded.shape, original.shape)
+        same = original.copy()
+        discharge(same, 131, (.16, .2))
+        np.testing.assert_array_equal(still, same)
+        discharge(original, 134, (.16, .2))
+        self.assertFalse(np.array_equal(original, still))
+
+
+if __name__ == '__main__':
+    unittest.main()

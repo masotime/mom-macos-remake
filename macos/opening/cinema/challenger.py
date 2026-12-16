@@ -1,0 +1,310 @@
+"""The challenge, staff discharge and final reaction (shots 5, 8, 12)."""
+from math import cos, sin, pi, tau
+from scipy.interpolate import BSpline
+import numpy as np
+
+from craft import (link, surface, ellipsoid, camera, lamp, sky, lathe, cord, grid,
+                   thicken, subdiv, orient, relief, variation, bsdf)
+from edit import FPS, bell, ramp, staff, flicker
+from faces import Face
+
+
+def alloy():
+    return (surface('Chased electrum', (.71, .344, .081), .36, .87, grain=50, depth=.00105),
+            surface('Old gold', (.317, .119, .024), .41, .83, grain=52, depth=.00128),
+            surface('Oxide', (.027, .017, .019), .43, .75, grain=56, depth=.0004))
+
+
+def hood(root, gold, brass, fabric):
+    # A U-shaped opening running from the breast over the head. Sweep it back
+    # around the temples, gathering the fabric beneath the collar.
+    half = [(0, -.065, .128), (.021, -.066, .123), (.053, -.064, .099),
+            (.072, -.064, .069), (.081, -.057, .028), (.099, -.054, -.015),
+            (.102, -.043, -.053), (.094, -.044, -.084), (.099, -.066, -.121),
+            (.078, -.093, -.151), (.048, -.112, -.188), (.024, -.116, -.21),
+            (0, -.123, -.231)]
+    edge = [(-x, y, z) for x, y, z in half[-1:0:-1]]+half
+    vs = []
+    w = len(edge)
+    for j in range(22):
+        t = j/21
+        for i, (x, y, z) in enumerate(edge):
+            a = (i-w//2)*pi/(w*.5)
+            side = 1 if i > w//2 else -1
+            wave = .004*sin(11*a+7*t)+.005*sin(19*a-5*t)+.012*sin(6*a+3*t)
+            crest = (.031+.014*sin(1.22*a)+wave)*sin(t*pi)**.61
+            k = 1-.995*t**4
+            qx = (x+sin(a)*crest+side*.018*ramp(t, 0, .24))*k
+            qz = (z+crest*cos(a)+.043*ramp(t, 0, .51))*k-.036*(1-k)
+            qy = y*(1-t)+.263*t+.008*sin(4*a+8*t)*sin(pi*t)
+            vs.append((qx, qy, qz))
+    cloak = grid('Split mantle', vs, w, fabric, root)
+    subdiv(cloak)
+    thicken(cloak, .004)
+    cord('Rolled edge', edge, .0056, fabric, root, res=8)
+    cord('Gold piping', [(x, y-.0059, z, .02+.91*ramp(z, -.117, -.034))
+                          for x, y, z in edge], .00165, gold, root, res=9)
+    # A second set of seams is taken directly from the cloth surface.
+    for j, r in ((1, .00081), (2, .00118)):
+        seam = []
+        for i, (x, y, z) in enumerate(vs[j*w:(j+1)*w]):
+            angle = (i-w//2)*tau/w
+            seam.append((x+.0045*sin(angle), y-.001, z+.0045*cos(angle)))
+        cord('Braiding', seam, r, brass if j == 1 else gold, root, res=9)
+    # Interlaced embroidery follows the same quadratic B-spline as the hem.
+    thread = surface("Thread", (.61, .291, .069), .57, .31)
+    knots = np.r_[0, 0, np.linspace(0, 1, w-1), 1, 1]
+    hem = BSpline(knots, np.asarray(edge), 2)
+    band = BSpline(knots, np.asarray(seam), 2)
+    ts = np.linspace(.062, .938, 781)
+    lo, hi = hem(ts), band(ts)
+    for j in (-1, 1):
+        path = []
+        for i, t in enumerate(ts):
+            u = .51+.315*j*sin(2*pi*i/20)
+            a = (t-.5)*tau
+            pt = (1-u)*lo[i]+u*hi[i]+np.asarray((sin(a)*.006, -.0031, cos(a)*.005))
+            path.append(tuple(pt))
+        cord('Twined laurel', path, .00058, thread, root, res=1, sides=1)
+
+
+def regalia(body, gold, brass, black, fabric):
+    silk = surface('Embossed surcoat', (.004, .014, .018), .56, .27, grain=135, depth=.00089,
+                   sheen=.07)
+    jade = surface('Peacock glass', (.001, .095, .106), .18, .59, glow=.28)
+    lathe('Torso', (0, .054, 0),
+          [(-.86, .185, .16), (-.34, .25, .181), (-.222, .251, .144),
+           (-.194, .164, .128), (-.163, .091, .083), (-.155, .07, .072)], silk, body)
+    # Padded silk under the armour. A split collar leaves the jaw free.
+    for j in (-1, 1):
+        ellipsoid('Upper sleeve', (.217*j, .064, -.389), (.116, .153, .209),
+                  fabric, body, rot=(.13, -.28*j, -.09*j))
+        ellipsoid('Under sleeve', (.226*j, .055, -.29), (.091, .132, .104), silk, body)
+        for row in range(3):
+            dz = -.013*row
+            cord('Stand collar', [(j*.086, .026, -.105+dz), (j*.087, -.064, -.14+dz),
+                 (j*.053, -.108, -.173+dz), (j*.012, -.125, -.179+dz),
+                 (0, -.125, -.184+dz)], .013, silk, body)
+            cord('Collar piping', [(j*.089, -.003, -.103+dz), (j*.082, -.081, -.138+dz),
+                 (j*.039, -.126, -.178+dz), (0, -.138, -.183+dz)], .0013, brass, body)
+        # Long hanging folds gather under each pauldron.
+        vs = []
+        for k in range(24):
+            f = k/23
+            for i in range(57):
+                u = i/56
+                y = .125-.225*sin(u*pi*.94)-.135*f
+                y += (.012+.019*f)*sin(9*u*pi+2.2*f+.7*j)
+                x = (.096+.186*u+f*(.033+.188*u)+.018*sin(u*15+1.4*f))
+                vs.append((j*x, y, -.206-.099*u-.59*f+.014*sin(u*3+f)))
+        cape = grid('Falling folds', vs, 57, fabric, body, reverse=j > 0)
+        subdiv(cape, 1)
+        thicken(cape, .003)
+        cord('Mantle border', vs[0::57], .003, gold, body)
+        # Cast half shells flaring out from the collar.
+        arm = link('Pauldron', pos=(j*.196, .012, -.195), parent=body,
+                   rot=(0, .225*j, .05*j))
+        shape = [(-.027, .12, .135), (-.022, .133, .15), (-.012, .134, .149),
+                 (-.007, .131, .148), (.012, .12, .138), (.034, .092, .111),
+                 (.046, .059, .078), (.053, .024, .044), (.056, .001, .001)]
+        lathe('Scalloped plate', (0, 0, 0), shape, brass, arm, n=96)
+        for z, a, b, r, m in [(-.023, .133, .15, .0038, gold),
+                              (-.014, .134, .149, .0019, black),
+                              (-.004, .131, .148, .0025, gold),
+                              (.025, .106, .125, .0022, gold)]:
+            cord('Beaded edge', [(a*cos(t*pi/32), b*sin(t*pi/32), z) for t in range(66)],
+                 r, m, arm)
+        for i in range(33):
+            a = i*tau/33
+            ellipsoid('Rivet', (.134*cos(a), .15*sin(a), -.013), (.0031,)*3, gold, arm, n=10)
+            cord('Fluted shoulder', [(r*cos(a+.5*z), v*sin(a+.5*z), z, .2+(.05-z)*11)
+                 for z, r, v in shape[3:-1]], .0016, gold, arm)
+        # Chained links of office.
+        for i in range(27):
+            f = i/26
+            x = (.022+.174*f)*j
+            y = -.153-.007*f+.006*sin(f*pi)
+            z = -.301+.084*f**1.7
+            cord('Collar chain', [(x+.0052*cos(a*.52), y+.0017*sin(a*.52)*(-1)**i,
+                  z+.004*sin(a*.52)+.003*f*cos(a*.52)) for a in range(14)], .00123,
+                 gold if i % 2 else brass, body, res=2, sides=1)
+        seam = [(j*.16, -.031, -.162), (j*.088, -.076, -.157),
+                (j*.074, -.127, -.17), (j*.041, -.137, -.259), (0, -.171, -.32)]
+        cord('Cowl trim', seam, .006, brass, body)
+        cord('Narrow braid', [(x, y-.005, z) for x, y, z in seam], .0022, gold, body)
+    badge = link('Sigil', pos=(0, -.154, -.292), parent=body)
+    for m, size, y in ((brass, .048, 0.), (gold, .041, -.004), (black, .037, -.007),
+                       (jade, .026, -.009)):
+        ellipsoid('Gorget', (0, y, 0), (size, .011, size*1.2), m, badge)
+    for i in range(12):
+        a = i*tau/12
+        ellipsoid('Claw', (.032*cos(a), -.017, .038*sin(a)), (.0038,)*3, gold, badge, n=12)
+
+
+def guard(pos, parent, turn=0., scale=1.):
+    soldier = link("House guard", pos=pos, parent=parent, rot=(0, 0, turn))
+    soldier.scale = (scale,)*3
+    steel = surface('Cold steel', (.068, .098, .136), .41, .88, grain=18, depth=.0007)
+    dark = surface('Blackened plate', (.017, .022, .029), .32, .74, grain=26, depth=.0007)
+    trim = surface('Tarnish', (.39, .22, .065), .34, .86, grain=45, depth=.0006)
+    red = surface('Crimson', (.184, .007, .002), .67, grain=67, depth=.0023, sheen=.092)
+    lathe('Breastplate', (0, 0, 0), [(-.95, .206, .174), (-.46, .214, .17),
+          (-.27, .243, .18), (-.165, .188, .137), (-.127, .099, .095)], steel, soldier)
+    lathe('Pointed helm', (0, 0, 0), [(-.103, .118, .12), (-.02, .106, .113),
+          (.016, .107, .116), (.046, .099, .10), (.12, .067, .073),
+          (.192, .01, .013), (.21, .001, .001)], steel, soldier)
+    for h in (-.095, .005, .022):
+        lathe('Band', (0, 0, h), [(0, .112, .119), (.009, .112, .119)], trim, soldier)
+    lathe('Visor', (0, -.003, 0), [(-.14, .105, .135), (-.1, .118, .133),
+          (-.019, .114, .127), (.002, .116, .126)], dark, soldier)
+    slot = surface('Dark slit', (.0013, .00085, .001), .96)
+    for j in (-1, 1):
+        ellipsoid('Slit', (j*.052, -.112, -.014), (.047, .009, .0075), slot, soldier,
+                  n=12, rot=(0, -.11*j, .39*j))
+        for k in range(5):
+            theta = (k+1)*.163
+            ellipsoid('Vent', (j*.114*sin(theta), -.137*cos(theta), -.079), (.003, .005, .031),
+                      slot, soldier, n=10)
+        ellipsoid('Armour', (j*.208, 0, -.225), (.113, .159, .097), dark, soldier, n=22)
+        ellipsoid('Mantle', (j*.226, .046, -.555), (.142, .157, .398), red, soldier,
+                  n=18, rot=(0, -.21*j, 0))
+    cord('Nasal ridge', [(0, -.144, -.14), (0, -.145, -.045), (0, -.125, .038),
+         (0, -.089, .111), (0, 0, .207)], .007, trim, soldier)
+    for i in range(6):
+        ob = lathe('Scarf', (0, .003, -.216+i*.019),
+                   [(-.012, .142, .151), (0, .17-i*.004, .161),
+                    (.024, .15-i*.004, .155)], red, soldier)
+        ob.rotation_euler[1] = .13*sin(i+turn)-.052*i
+    return soldier
+
+
+def focus_staff(parent, gold, brass, black):
+    wood = surface('Rosewood', (.125, .03, .012), .34, .12, grain=24, depth=.0008)
+    leather = surface('Gauntlet', (.072, .033, .011), .56, grain=184, depth=.0005)
+    gem = surface('Lodestone', (.016, .152, .127), .135, .57)
+    root = link('Rod', parent=parent)
+    lathe('Spindle', (0, 0, 0), [(-1.78, .015), (-.12, .014), (.0, .012)], wood, root)
+    for i in range(9):
+        z = -.076+.007*i
+        lathe('Sceptre bands', (0, 0, z), [(0, .015), (.0033, .0165),
+              (.0044, .015)], brass if i % 2 else gold, root)
+    lathe('Socket', (0, 0, 0), [(-.04, .013), (-.02, .024), (-.008, .018),
+          (.0, .031), (.013, .02)], gold, root, flutes=8)
+    crown = link('Finial', pos=(0, 0, .064), parent=root)
+    # The winding openwork keeps the circular silhouette of the original.
+    for i in range(3):
+        path = []
+        for j in range(101):
+            a = j*tau/100
+            r = .049+.006*sin(3*a+i*tau/3)
+            path.append((r*cos(a), .014*sin(3*a+i*tau/3), r*1.19*sin(a)))
+        cord('Cage', path, .004, (gold, brass, gold)[i], crown, res=2)
+    ellipsoid("Heart", (0, 0, 0), (.025, .023, .0365), gem, crown)
+    for i in range(8):
+        a = tau*i/8
+        path = []
+        for j in range(12):
+            u = j/11
+            d = a-.64*u
+            r = .021+.04*u
+            path.append((cos(d)*r, -.024+.02*u, sin(d)*r*1.2, .24+sin(u*pi)))
+        cord('Claw', path, .0043, gold, crown)
+        ellipsoid('Knot', (.047*cos(a), -.014, .056*sin(a)), (.0065,)*3, gold, crown, n=16)
+    sphere = surface('Spell seed', (.004, .089, .132), .14, .52)
+    bsdf(sphere, 'Emission Color', (1., .74, .3, 1.))
+    center = ellipsoid('Seal', (0, -.022, 0), (.011, .005, .018), sphere, crown)
+    flare = lamp('Sceptre light', (0, -.048, .03), (1., .67, .26), 0., .067,
+                 parent=crown)
+    # Articulated plate glove enclosing the shaft.
+    grip = link('Glove', parent=root, pos=(0, 0, -.374))
+    ellipsoid('Palm', (0, .027, 0), (.048, .032, .061), leather, grip)
+    for j in range(4):
+        z = .037-j*.023
+        reach = .04-j*.002
+        cord('Curled finger', [(reach, .024, z), (reach, -.014, z+.004),
+             (.024, -.028, z+.002), (-.025, -.03, z),
+             (-.034, -.009, z-.004), (-.021, .009, z-.005)], .0127, leather, grip)
+        ellipsoid('Finger plate', (.004, -.035, z), (.028, .009, .009), brass, grip, n=18)
+        ellipsoid('Knuckle', (.029, -.029, z+.003), (.011, .011, .010), gold, grip, n=16)
+    cord('Thumb', [(-.04, .026, -.02), (-.054, -.012, 0), (-.038, -.031, .039),
+         (-.015, -.038, .048)], .016, leather, grip)
+    return root, center, sphere, flare
+
+
+def build(args):
+    number = args.shot
+    close = number == 12
+    sky((.022, .032, .054))
+    gold, brass, black = alloy()
+    velvet = surface('Storm silk', (.0026, .039, .064), .63, .075, grain=61,
+                     depth=.00213, sheen=.11, bruise=.72)
+    fleck = variation(velvet, 735, 3, distortion=.18)
+    rough = variation(velvet, 182, 4, distortion=.28)
+    relief(velvet, fleck, .00175, .82, relief(velvet, rough, .0033, .71))
+    bsdf(velvet, 'Specular IOR Level', .19)
+    stage = link('Breath')
+    face = Face(args.base, stage)
+    hood(face.head, gold, brass, velvet)
+    regalia(stage, gold, brass, black, velvet)
+    if not close:
+        guards = [guard((j*.69, .614, -.23), None, -.125*j) for j in (-1, 1)]
+        rod, tip, charge, glow = focus_staff(None, gold, brass, black)
+        hand = link('Staff sleeve', pos=(0, .056, -.365), parent=rod)
+        ellipsoid('Forearm', (.044, .091, -.021), (.088, .178, .073), velvet, hand,
+                  rot=(.18, -.15, -.46))
+        for i in range(3):
+            torc = lathe('Vambrace', (.025+i*.008, .027+i*.024, -.017),
+                         [(-.014, .070+i*.006), (.0, .077+i*.006), (.01, .07+i*.005)],
+                         brass if i != 1 else gold, hand)
+            torc.rotation_euler = (1.44, -.29, -.36)
+    aim = (0, 0, .012 if close else -.077)
+    home = (0, -1.185, -.048) if close else (0, -1.87, -.331)
+    cam = camera(home, aim, 69 if close else 56.5, 8.5 if close else 3.7, (0, -.013, 0))
+    # A warm bounce from the valley cuts through the shadow of the hood.
+    key = lamp('Valley fire', (-.341, -.608, .175), (1, .69, .48),
+               6.2, .235, (0, 0, -.008))
+    lamp('Blue moon', (.23, -.36, .128), (.22, .45, 1.), 1.36, .25, (0, 0, 0))
+    lamp('Silver lining', (-.34, .32, .389), (.313, .7, 1.), 12.7, .23, (0, 0, 0))
+    lamp('Low sun', (.67, .28, .203), (1., .322, .105), 10.8, .24, (0, 0, -.1))
+    lamp('Sky dome', (0, .47, .75), (.41, .65, 1.), 8, .75, (0, .3, -.16))
+    lamp('Eye sparkle', (.037, -.687, .034), (1, .91, .71), .31, .07, (0, 0, 0))
+    storm = lamp('Illumination', (-.51, -.9, .431), (.377, .58, 1.), 0., .34, (0, 0, -.1))
+    def pose(frame):
+        t = frame/FPS
+        face.perform(number, frame)
+        stage.location.z = .0028*sin(t*2.9)
+        stage.rotation_euler.z = .014*sin(t*1.7)
+        marks = {}
+        if close:
+            panic = ramp(t, .13, .94)
+            face.head.rotation_euler = (.065-.125*panic, -.037*sin(t*3), .033*sin(t*3.71))
+            face.head.location = (.005*sin(t*3.3), .025*panic, -.007*panic)
+            cam.location.y = home[1]+.038*t
+            key.data.energy = 4.8+panic*(3.2+1.5*flicker(t))
+            key.data.color = (1., .62-.236*panic, .37-.234*panic)
+            storm.data.energy = 3.*bell(t, .03, .27)
+            return marks
+        attack = number == 8
+        pose = ramp(t, 2.6, 4.18) if attack else 0
+        sparks = staff(frame) if attack else 0.
+        voice = bell(t, 3.47, .21) if attack else .54*bell(t, 2.71, .44)
+        face.head.rotation_euler = (.068+.019*sin(4.4*t)-.076*voice-.046*pose,
+                                    .044*sin(2.1*t+.13)-.045*pose,
+                                    .061*sin(t*1.8+.4)-.067*pose)
+        face.head.location.z = .005*cos(4.6*t)-.004*voice
+        for i, person in enumerate(guards):
+            person.location.z = -.229+.0048*sin(t*2.4+i*2)
+            person.rotation_euler.z = (1-2*i)*(.16+.044*sin(t*1.3+i))
+        rod.location = (-.413+.071*pose+.004*sin(t*1.7), -.116-.045*pose,
+                        .004+.013*pose+.004*cos(t*1.6))
+        rod.rotation_euler = (.063+.027*sin(t*1.83), -.057-.048*pose+.012*cos(t*2.17),
+                              .044*cos(t*2.7)+.26*pose)
+        bsdf(charge, 'Emission Strength', 42*sparks**2)
+        glow.data.energy = 2.6*sparks
+        storm.data.energy = 8.3*sparks**2
+        key.data.energy = 4.65+.66*flicker(t)
+        cam.location.y = home[1]+(.027 if attack else .023)*t
+        orient(cam, aim)
+        marks['staff'] = tip
+        return marks
+    return pose
