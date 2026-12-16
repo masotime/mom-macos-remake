@@ -139,12 +139,12 @@ func mapCenter(geom ebiten.GeoM, x, y float64) (int, int) {
 	return int(math.Round(scale.Scale(px))), int(math.Round(scale.Scale(py)))
 }
 
-func mapBadge(dst *ebiten.Image, geom ebiten.GeoM, x, y float64, leader units.StackUnit, selected, garrison bool, counter uint64) {
+func mapBadge(dst *ebiten.Image, geom ebiten.GeoM, x, y float64, leader units.StackUnit, selected, shareTile bool, counter uint64) {
 	zoom := mapMarkerScale(geom)
 	px, py := mapCenter(geom, x, y)
 	w := int(109 * zoom)
-	if garrison {
-		// Leave the castle and its name legible when the garrison is selected.
+	if shareTile {
+		// Leave the node or castle visible beside its occupants.
 		w = int(68 * zoom)
 		px += int(39 * zoom)
 		py -= int(31 * zoom)

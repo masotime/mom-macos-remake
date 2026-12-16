@@ -26,7 +26,15 @@ For each plane, [land.go](../../../game/magic/maplib/hdart/land.go) assembles th
 
 [The coast test](../../coverage/coast.go.txt) reads the shader's land and water classification on both planes at four scales. In [the measurements](../../../dist/Coverage/coast.tsv) the largest difference from a tile edge dropped from 0.241 to 0.087 tile. No disagreement crossed the inner 10% buffer in those cases. Rivers count as traversable land, so this comparison omits river tiles. The final foam, sand and wave colors can still extend across the boundary. Inspect [the terrain cases](../../../dist/Coverage/index.html#check/terrain) and [landmark cases](../../../dist/Coverage/index.html#check/sites) for the complete image.
 
-When replacing a sheet, check the transparent gutters in the new PNG and adjust the cut coordinates in `hdart/land.go`, `hdart/sheets.go` or `hdart/bonuses.go`. The rows have slightly different heights. Use `go test -mod=readonly ./game/magic/maplib` to check the sheet layout, shader compilation and terrain updates. Check the result in play at the coast, at the wrapping map edge and at different zoom levels.
+When replacing a sheet, check the transparent gutters in the new PNG and adjust the cut coordinates in `hdart/land.go`, `hdart/sheets.go` or `hdart/bonuses.go`. The rows have slightly different heights. Use `python3 macos/with_go_cache.py go test -mod=readonly ./game/magic/maplib` to check the sheet layout, shader compilation and terrain updates. Check the result in play at the coast, at the wrapping map edge and at different zoom levels.
+
+## Magic nodes
+
+[ReMoM’s reconstruction of the map routine](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MainScr_Maps.c#L2827-L2890) staggers sparkles across the melded tiles and picks their color from the owner's banner. The HD [node renderer](../../../game/magic/maplib/hd_nodes.go) and [shader](../../../game/magic/maplib/hdart/node.kage) generate the light procedurally. A wild node has a realm-colored glint confined to its own tile. A meld uses the owner's color everywhere in the saved zone, including the center. The guardian rim and warp spiral stay at the source.
+
+The [gameplay map](../../../game/magic/maplib/map.go) draws the lights after terrain and before cities, army portraits, routes and fog. The camera includes nodes up to two squares outside the viewport so a visible aura keeps animating as its source scrolls away. The sidebar minimap uses the terrain pass alone. [Map Studio](../../studios/README.md#map-studio) previews the same shader on a temporary copy of each node. Its optional **Auras** grid still identifies the underlying realms.
+
+For a visual regression check, compare [terrain probe](../../coverage/probe_terrain.go.txt) frames Z03 and Z04 on Arcanus, then Z13 and Z14 on Myrror. The guarded landmarks in the top row should sparkle only at their centers. The lower row exercises the five banners, guardian rims and warped nodes. [Unit tests](../../../game/magic/maplib/hd_nodes_test.go) check the exact footprint and colors on either side of a meld.
 
 ## The ending globes
 

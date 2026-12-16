@@ -52,7 +52,17 @@ func (v *nodePreview) buttons() []mapButton {
 	return buttons
 }
 
-func (v nodePreview) draw(dst *ebiten.Image, m *maplib.Map, left, top, cols, rows float64, tick uint64) {
+func (a *MapStudio) previewNode(src *maplib.ExtraMagicNode) maplib.ExtraMagicNode {
+	node := *src
+	if a.showMelds() {
+		node.MeldingWizard = a.nodeView
+		node.GuardianSpiritMeld = a.nodeView.mode == nodeGuardian
+		node.Warped = a.nodeView.mode == nodeWarped
+	}
+	return node
+}
+
+func (a *MapStudio) drawNodeLights(dst *ebiten.Image, m *maplib.Map, left, top, cols, rows float64) {
 	r := dst.Bounds()
 	w, h := float64(r.Dx())/cols, float64(r.Dy())/rows
 	tw, th := m.TileWidth(), m.TileHeight()
@@ -62,13 +72,10 @@ func (v nodePreview) draw(dst *ebiten.Image, m *maplib.Map, left, top, cols, row
 		if x < -3 || y < -3 || x > cols+2 || y > rows+2 {
 			continue
 		}
-		node := *m.GetMagicNode(p.X, p.Y)
-		node.MeldingWizard = v
-		node.GuardianSpiritMeld = v.mode == nodeGuardian
-		node.Warped = v.mode == nodeWarped
+		node := a.previewNode(m.GetMagicNode(p.X, p.Y))
 		var op ebiten.DrawImageOptions
 		op.GeoM.Scale(scale.Unscale(w/float64(tw)), scale.Unscale(h/float64(th)))
 		op.GeoM.Translate(scale.Unscale(float64(r.Min.X)+x*w), scale.Unscale(float64(r.Min.Y)+y*h))
-		node.DrawLayer2(dst, nil, &op, tick, tw, th)
+		node.DrawLayer2(dst, nil, &op, a.tick, tw, th)
 	}
 }

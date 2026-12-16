@@ -6897,6 +6897,7 @@ func (overworld *Overworld) DrawOverworld(screen *ebiten.Image, geom ebiten.GeoM
 
         if doDraw {
             var options ebiten.DrawImageOptions
+            shareTile := hasCity || (scale.HD && overworld.Map.GetMagicNode(stack.X(), stack.Y()) != nil)
             // options.GeoM = geom
 
             /*
@@ -6921,9 +6922,9 @@ func (overworld *Overworld) DrawOverworld(screen *ebiten.Image, geom ebiten.GeoM
                     px, py := options.GeoM.Apply(0,0)
                     if stack == overworld.SelectedStack {
                         // Draw the visible selection last, over its route and other armies sharing the tile.
-                        defer mapBadge(screen, geom, px, py, leader, true, hasCity, overworld.Counter)
+                        defer mapBadge(screen, geom, px, py, leader, true, shareTile, overworld.Counter)
                     } else {
-                        mapBadge(screen, geom, px, py, leader, false, hasCity, overworld.Counter)
+                        mapBadge(screen, geom, px, py, leader, false, shareTile, overworld.Counter)
                     }
                     continue
                 }

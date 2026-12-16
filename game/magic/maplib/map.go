@@ -2147,6 +2147,9 @@ func (mapObject *Map) DrawLayer1_y(camera cameralib.Camera, animationCounter uin
 func (mapObject *Map) DrawLayer1(camera cameralib.Camera, animationCounter uint64, imageCache *util.ImageCache, screen *ebiten.Image, geom ebiten.GeoM){
     if scale.HD {
         mapObject.DrawHDLandscape(screen, geom, animationCounter, nil)
+        // HD node lights belong above the terrain but behind city labels
+        // and army portraits. Insets draw the landscape alone.
+        mapObject.DrawLayer2Internal(camera, animationCounter, imageCache, screen, geom, mapObject)
         return
     }
     tileWidth := mapObject.TileWidth()
@@ -2209,14 +2212,16 @@ func (mapObject *Map) DrawLayer1(camera cameralib.Camera, animationCounter uint6
 }
 
 func (mapObject *Map) DrawLayer2(camera cameralib.Camera, animationCounter uint64, imageCache *util.ImageCache, screen *ebiten.Image, geom ebiten.GeoM){
-    mapObject.DrawLayer2Internal(camera, animationCounter, imageCache, screen, geom, mapObject)
+    if !scale.HD {
+        mapObject.DrawLayer2Internal(camera, animationCounter, imageCache, screen, geom, mapObject)
+    }
 }
 
 type DrawTile interface {
     DrawTileLayer2(screen *ebiten.Image, imageCache *util.ImageCache, getOptions func() *ebiten.DrawImageOptions, animationCounter uint64, tileX int, tileY int)
 }
 
-// give the extra nodes a chance to draw on top of cities/units, but still under the fog
+// Visit the visible tiles for node effects and the road planner before fog.
 func (mapObject *Map) DrawLayer2Internal(camera cameralib.Camera, animationCounter uint64, imageCache *util.ImageCache, screen *ebiten.Image, geom ebiten.GeoM, drawer DrawTile){
     tileWidth := mapObject.TileWidth()
     tileHeight := mapObject.TileHeight()

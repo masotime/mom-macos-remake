@@ -249,9 +249,7 @@ func (a *MapStudio) drawCatchment(dst *ebiten.Image, c *capitalPreview) {
 func (a *MapStudio) drawRegion(dst *ebiten.Image, left, top, columns, rows float64) {
 	m := a.draft.Maps[a.plane]
 	m.DrawHDRegion(dst, left, top, columns, rows, a.tick)
-	if a.showMelds() {
-		a.nodeView.draw(dst, m, left, top, columns, rows, a.tick)
-	}
+	a.drawNodeLights(dst, m, left, top, columns, rows)
 }
 
 func (a *MapStudio) drawWorld(dst *ebiten.Image, capital *capitalPreview) {

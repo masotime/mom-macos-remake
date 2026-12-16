@@ -369,8 +369,8 @@ func (art *landscapeArt) drawExtra(screen *ebiten.Image, geo ebiten.GeoM, r *hda
 	cx, cy := float64(x)+.5, float64(y)+.94
 	switch e := extra.(type) {
 	case *ExtraMagicNode, *ExtraVolcano:
-		// The relief is part of the live grid. Node lights are a second
-		// pass above stacks and below the fog.
+		// The relief is part of the live grid. Node lights follow the
+		// terrain pass on the gameplay map and in Map Studio.
 	case *ExtraEncounter:
 		if e.Type >= EncounterTypeLair && e.Type <= EncounterTypeSorceryNode {
 			art.landmark(screen, geo, r.Sites[e.Type], cx, cy)

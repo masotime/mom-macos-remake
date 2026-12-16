@@ -243,6 +243,16 @@ func TestStudioNodePreviewsAreTransient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	m := a.draft.Maps[a.plane]
+	p := m.GetMagicNodeLocations()[0]
+	src := m.GetMagicNode(p.X, p.Y)
+	checkWild := func() {
+		t.Helper()
+		n := a.previewNode(src)
+		if n.MeldingWizard != nil || n.GuardianSpiritMeld || n.Warped {
+			t.Fatal("preview left a claim on a wild node")
+		}
+	}
 	choose := func(name string) {
 		t.Helper()
 		for _, b := range a.mapButtons() {
@@ -265,10 +275,15 @@ func TestStudioNodePreviewsAreTransient(t *testing.T) {
 		if a.nodeView.mode != i || a.showMelds() != (i != nodeWild) {
 			t.Fatal(label)
 		}
+		if i == nodeWild {
+			checkWild()
+		}
 		for banner := data.BannerGreen; banner <= data.BannerYellow; banner++ {
 			choose(banner.String())
-			if a.nodeView.GetBanner() != banner || !a.showMelds() {
-				t.Fatal("banner", banner)
+			n := a.previewNode(src)
+			if n.MeldingWizard == nil || n.MeldingWizard.GetBanner() != banner ||
+				n.GuardianSpiritMeld != (i == nodeGuardian) || n.Warped != (i == nodeWarped) {
+				t.Fatal("incorrect preview", label, banner)
 			}
 		}
 	}
@@ -277,6 +292,7 @@ func TestStudioNodePreviewsAreTransient(t *testing.T) {
 		t.Fatal("could not compare planes")
 	}
 	choose("Resources")
+	checkWild()
 	if a.showMelds() || a.dirty() || !reflect.DeepEqual(a.draft.Snapshot(), a.saved) {
 		t.Fatal("preview became an edit")
 	}

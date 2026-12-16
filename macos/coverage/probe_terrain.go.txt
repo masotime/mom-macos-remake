@@ -79,6 +79,13 @@ func (q *audit) terrain() {
 		for e := maplib.EncounterTypeLair; e <= maplib.EncounterTypeSorceryNode; e++ {
 			extra(1+int(e), 1, maplib.ExtraKindEncounter, &maplib.ExtraEncounter{Type: e})
 		}
+		// Guarded nodes have both an encounter and a node. The encounter
+		// draws the landmark, while the node supplies the wild realm lights.
+		for i, e := range []maplib.EncounterType{maplib.EncounterTypeNatureNode, maplib.EncounterTypeSorceryNode, maplib.EncounterTypeChaosNode} {
+			x := 1 + int(e)
+			put(l+x, t+1, []terrain.Tile{terrain.TileNatureForest, terrain.TileSorceryLake, terrain.TileChaosVolcano}[i])
+			extra(x, 1, maplib.ExtraKindMagicNode, &maplib.ExtraMagicNode{Kind: maplib.MagicNode(i)})
+		}
 		extra(12, 1, maplib.ExtraKindOpenTower, &maplib.ExtraOpenTower{})
 		for b := data.BonusWildGame; b <= data.BonusCrysxCrystal; b++ {
 			m.SetBonus(l+int(b), t+3, b)

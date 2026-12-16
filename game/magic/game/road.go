@@ -48,7 +48,10 @@ func (roadMap *RoadMap) DrawLayer2(camera_ camera.Camera, animationCounter uint6
 }
 
 func (roadMap *RoadMap) DrawTileLayer2(screen *ebiten.Image, imageCache *util.ImageCache, getOptions func() *ebiten.DrawImageOptions, animationCounter uint64, tileX int, tileY int){
-    roadMap.Map.DrawTileLayer2(screen, imageCache, getOptions, animationCounter, tileX, tileY)
+    if !scale.HD {
+        // On the HD map the terrain pass already drew the node lights.
+        roadMap.Map.DrawTileLayer2(screen, imageCache, getOptions, animationCounter, tileX, tileY)
+    }
 
     index, ok := roadMap.Road[image.Pt(tileX, tileY)]
     if !ok {
