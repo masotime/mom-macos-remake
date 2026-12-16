@@ -135,11 +135,20 @@ func TestHDLoadRetainsZoom(t *testing.T) {
 func TestHDMiniMapAndControls(t *testing.T) {
 	var v hdView
 	mini := v.miniRect()
-	for y := range miniRows {
-		for x := range miniCols {
-			q := mini.Min.Add(image.Pt((2*x+1)*mini.Dx()/(2*miniCols), (2*y+1)*mini.Dy()/(2*miniRows)))
-			if v.miniOffset(q) != image.Pt(x-miniCols/2, y-miniRows/2) {
-				t.Fatalf("inset click %v returned %v", q, v.miniOffset(q))
+	for _, size := range []image.Point{{60, 40}, {100, 100}, {200, 150}} {
+		m := &maplib.Map{Map: terrain.MakeMap(size.Y, size.X)}
+		inset := v.insetLayout(m)
+		r := inset.rect
+		if !r.In(mini) || r.Dx() < size.X || r.Dy() < size.Y {
+			t.Fatalf("plane %v does not fit in the minimap %v", size, r)
+		}
+		// Each tile must stay reachable, even on a much larger legacy plane.
+		for y := range size.Y {
+			for x := range size.X {
+				q := r.Min.Add(image.Pt((2*x+1)*r.Dx()/(2*size.X), (2*y+1)*r.Dy()/(2*size.Y)))
+				if got := inset.target(camera.MakeCameraAt(7, 9), q, q, false); got != image.Pt(x, y) {
+					t.Fatalf("plane %v click %v returned %v, want (%d,%d)", size, q, got, x, y)
+				}
 			}
 		}
 	}

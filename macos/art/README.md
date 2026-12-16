@@ -18,7 +18,7 @@ The examples below use the optional Alderkeep sample. Launch it with `open -n "d
 | --- | --- |
 | **V** or the grid size below the minimap | Cycle through **28 × 20** (default), **21 × 15** and **14 × 10**. The toolbar and sidebar stay the same size. |
 | **−** and **+** or scroll | Zoom one step at a time. The widest setting shows **42 × 30** tiles. City names appear at 28 × 20 and closer. |
-| Minimap | Click to recenter the view or drag the light rectangle to pan. The focus follows the pointer across the map seam. |
+| Minimap | The entire current plane stays in view. Click a tile to center on it or drag the light rectangle to pan. When the view crosses the east–west edge, you can drag either half. Unexplored land and water stay hidden. |
 | Map hover | The lower corner compares tile yields with a city's maximum population, production and gold bonuses. Special resources, scouting and settlement restrictions appear when relevant. The panel moves aside to keep your target clear. |
 | **Info → Surveyor** | Open the full survey and hover over a square to inspect it. **Cancel** or **Esc** returns to the map. |
 | **Info → Mirror** | Check your bookshelf and retorts. Right-click a known rival in **Magic** to see theirs. Hover over a retort name here or during wizard setup for its effect. |

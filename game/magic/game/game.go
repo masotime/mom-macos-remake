@@ -6736,6 +6736,7 @@ func (overworld *Overworld) DrawFog(screen *ebiten.Image, geom ebiten.GeoM){
 
 type OverworldMap interface {
     XDistance(x1 int, x2 int) int
+    DrawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter uint64, fog data.FogMap)
     DrawMinimap(screen *ebiten.Image, cities []maplib.MiniMapCity, centerX int, centerY int, zoom float64, fog data.FogMap, counter uint64, crosshairs bool)
     Width() int
     Height() int

@@ -2,6 +2,7 @@ package game
 
 import (
 	"image"
+	"math"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
@@ -17,38 +18,72 @@ import (
 
 func TestInsetDrag(t *testing.T) {
 	var v hdView
-	m := &maplib.Map{Map: terrain.MakeMap(50, 60)}
-	r := v.miniRect()
-	center := r.Min.Add(r.Size().Div(2))
-	// Grab the box away from its center, then cross the longitude seam.
-	start := image.Pt(59, 24)
-	down := center.Sub(image.Pt(14, 7))
-	q := down.Add(image.Pt(36, 22))
-	for range 5 {
-		if got := v.insetTarget(start, down, q, true, m); got != image.Pt(4, 27) {
-			t.Fatalf("dragged to %v", got)
+	m := &maplib.Map{Map: terrain.MakeMap(40, 60)}
+	i := v.insetLayout(m)
+	r := i.rect
+	cam := v.project(camera.MakeCameraAt(59, 24), m.Height())
+	boxes := i.focus(cam)
+	// Both halves of the outline can be picked up away from their center.
+	for _, x := range []int{15, r.Dx() - 30} {
+		p := image.Pt(x, r.Dy()/2)
+		if !p.In(boxes[0]) && !p.In(boxes[1]) {
+			t.Fatalf("cannot grab split outline at %v: %v", p, boxes)
+		}
+		down := r.Min.Add(p)
+		if got := i.target(cam, down, down, true); got != image.Pt(59, 24) {
+			t.Fatalf("drag jumped at start %v", got)
+		}
+		q := down.Add(image.Pt(19, 17))
+		for range 5 {
+			if got := i.target(cam, down, q, true); got != image.Pt(2, 27) {
+				t.Fatalf("dragged across seam to %v", got)
+			}
 		}
 	}
-	if got := v.insetTarget(start, down, down, true, m); got != start {
-		t.Fatalf("drag jumped at start %v", got)
+	for _, pair := range [][2]image.Point{
+		{r.Min.Sub(image.Pt(500, 500)), {0, 0}},
+		{r.Max.Add(image.Pt(500, 500)), {59, 39}},
+		{r.Min.Add(r.Size().Div(2)), {30, 20}},
+	} {
+		if got := i.target(cam, r.Min, pair[0], false); got != pair[1] {
+			t.Fatalf("outside-focus drag to %v: got %v, want %v", pair[0], got, pair[1])
+		}
 	}
-	if got := v.insetTarget(start, down, q, false, m); got != image.Pt(2, 26) {
-		t.Fatalf("outside-focus target %v", got)
+	// Centering a unit at the pole shifts the projected camera onto the map.
+	// Horizontal motion must not bake that shift into the zoom target.
+	pole := camera.MakeCameraAt(1, 0)
+	pole.SetOffset(.5, .5)
+	pole = v.project(pole, m.Height())
+	down := r.Min.Add(image.Pt(40, 30))
+	if got := i.target(pole, down, down.Sub(image.Pt(19, 0)), true); got != image.Pt(58, 0) {
+		t.Fatalf("horizontal drag shifted the pole target to %v", got)
 	}
-	if got := v.insetTarget(image.Pt(10, 10), center, r.Min.Sub(image.Pt(500, 500)), false, m); got != image.Pt(43, 0) {
-		t.Fatalf("clamp %v", got)
-	}
-	v.draggingInset, v.insetAnchor = true, start
-	c, box := v.insetLayout(v.project(camera.MakeCameraAt(4, 27), m.Height()), m)
-	if m.WrapX(c.X) != start.X || c.Y != start.Y || !q.Sub(r.Min).In(box) {
-		t.Fatalf("grab left the anchored map %v %v", c, box)
-	}
-	for z := hdMinZoom; z <= camera.ZoomMax; z++ {
-		v.setZoom(z)
-		for _, pos := range []image.Point{{0, 0}, {59, 49}, {28, 41}} {
-			_, box = v.insetLayout(v.project(camera.MakeCameraAt(pos.X, pos.Y), m.Height()), m)
-			if box.Empty() || !box.In(r.Sub(r.Min).Inset(-1)) {
-				t.Errorf("focus outside inset at zoom %d %v: %v", z, pos, box)
+}
+
+func TestInsetFocus(t *testing.T) {
+	var v hdView
+	for _, size := range []image.Point{{60, 40}, {100, 100}, {200, 150}} {
+		m := &maplib.Map{Map: terrain.MakeMap(size.Y, size.X)}
+		i := v.insetLayout(m)
+		local := i.rect.Sub(i.rect.Min)
+		for z := hdMinZoom; z <= camera.ZoomMax; z++ {
+			v.setZoom(z)
+			for _, pos := range []image.Point{{0, 0}, size.Sub(image.Pt(1, 1)), size.Div(2)} {
+				cam := camera.MakeCameraAt(pos.X, pos.Y)
+				cam.SetOffset(.5, .5)
+				cam = v.project(cam, m.Height())
+				boxes := i.focus(cam)
+				a, b := boxes[0].Intersect(local), boxes[1].Intersect(local)
+				w := float64(hdColumns*local.Dx()) / cam.GetZoom() / float64(size.X)
+				h := float64(hdRows*local.Dy()) / cam.GetZoom() / float64(size.Y)
+				if a.Empty() || a.Overlaps(b) || math.Abs(float64(a.Dx()+b.Dx())-w) > 1 || math.Abs(float64(a.Dy())-h) > 1 {
+					t.Fatalf("plane %v zoom %d at %v has wrong extent %v, %v (want %.2f × %.2f)", size, z, pos, a, b, w, h)
+				}
+				if pos.Y == 0 && (a.Min.Y != 0 || b.Empty()) ||
+					pos.Y == size.Y-1 && (a.Max.Y != local.Max.Y || b.Empty()) ||
+					pos == size.Div(2) && !b.Empty() {
+					t.Fatalf("plane %v zoom %d at %v has misplaced outline %v", size, z, pos, boxes)
+				}
 			}
 		}
 	}

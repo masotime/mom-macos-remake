@@ -11,7 +11,6 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
-	"github.com/kazzmir/master-of-magic/game/magic/camera"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
@@ -227,8 +226,8 @@ func (game *Game) hdAtlas(yield coroutine.YieldFunc) {
 		if page == nil {
 			page = ebiten.NewImage(b.Dx(), b.Dy())
 			explored = 0
-			world := Overworld{Camera: camera.MakeCameraAt(w/2, h/2), Map: m, Fog: fog, ImageCache: &game.ImageCache, Counter: game.Counter}
-			drawInsetTerrain(page, &world, w, h, &hdFog{})
+			world := Overworld{Map: m, Fog: fog, Counter: game.Counter}
+			drawInsetTerrain(page, &world, image.Rect(0, 0, w, h), &hdFog{})
 			entries, explored = game.atlasEntries(plane, &world)
 			for pt, e := range entries {
 				atlasGlyph(page, atlasCell(pt, w, h).Sub(b.Min), e.mark, chartColor(e.banner))

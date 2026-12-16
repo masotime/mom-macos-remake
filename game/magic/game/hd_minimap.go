@@ -5,82 +5,94 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/kazzmir/master-of-magic/game/magic/camera"
-	citylib "github.com/kazzmir/master-of-magic/game/magic/city"
-	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
-	"github.com/kazzmir/master-of-magic/lib/coroutine"
-
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+	"github.com/kazzmir/master-of-magic/game/magic/camera"
+	citylib "github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
-// The inset uses the same projected terrain as the world, at a fixed scale.
-// Its center tracks the map camera even as the main view zooms in or out.
-const miniCols, miniRows = 54, 30
-
-func (v *hdView) miniOffset(q image.Point) image.Point {
-	m := v.miniRect()
-	return image.Pt((q.X-m.Min.X)*miniCols/m.Dx()-miniCols/2, (q.Y-m.Min.Y)*miniRows/m.Dy()-miniRows/2)
+// Keep the same origin as the Cartographer. Fit the actual plane (including
+// older saves) to the sidebar with the overworld's 20:18 tile proportions.
+type planeInset struct {
+	rect  image.Rectangle
+	world OverworldMap
 }
 
-func insetCenter(cam camera.Camera) image.Point {
-	// A unit can be centered at (x+.5, y+.5). Keep its own tile under the
-	// pointer when the player grabs the minimap.
-	return image.Pt(int(math.Floor(cam.GetOffsetX())), int(math.Floor(cam.GetOffsetY())))
+func (v *hdView) insetLayout(world OverworldMap) planeInset {
+	slot := v.miniRect()
+	w, h := float64(world.Width()*20), float64(world.Height()*18)
+	fit := min(float64(slot.Dx())/w, float64(slot.Dy())/h)
+	size := image.Pt(min(slot.Dx(), int(math.Ceil(w*fit))), min(slot.Dy(), int(math.Ceil(h*fit))))
+	start := slot.Min.Add(slot.Size().Sub(size).Div(2))
+	return planeInset{image.Rectangle{Min: start, Max: start.Add(size)}, world}
 }
 
-// Return the fixed terrain origin and the movable focus outline in local
-// inset pixels. Follow the focus only when it would leave the inset.
-func (v *hdView) insetLayout(cam camera.Camera, m OverworldMap) (image.Point, image.Rectangle) {
-	center := insetCenter(cam)
-	if v.draggingInset {
-		halfX := int(math.Ceil(float64(cam.SizeX) / cam.GetZoom() / 2))
-		halfY := int(math.Ceil(float64(cam.SizeY) / cam.GetZoom() / 2))
-		limitX, limitY := max(0, miniCols/2-halfX), max(0, miniRows/2-halfY)
-		dx := m.XDistance(m.WrapX(center.X), m.WrapX(v.insetAnchor.X))
-		center.X += min(limitX, max(-limitX, dx))
-		center.Y += min(limitY, max(-limitY, v.insetAnchor.Y-center.Y))
+// The viewport can straddle longitude zero. Draw and hit-test the same two
+// copies, letting the image clip them so there is no false edge at the seam.
+func (i planeInset) focus(cam camera.Camera) [2]image.Rectangle {
+	w, h := i.rect.Dx(), i.rect.Dy()
+	sx, sy := float64(w)/float64(i.world.Width()), float64(h)/float64(i.world.Height())
+	left, top := cam.GetZoomedX(), cam.GetZoomedY()
+	right := left + float64(cam.SizeX)/cam.GetZoom()
+	bottom := top + float64(cam.SizeY)/cam.GetZoom()
+	x0, x1 := int(math.Round(left*sx)), int(math.Round(right*sx))
+	x := (x0%w + w) % w
+	y0, y1 := max(0, int(math.Round(top*sy))), min(h, int(math.Round(bottom*sy)))
+	box := image.Rect(x, y0, x+x1-x0, y1)
+	var extra image.Rectangle
+	if box.Dx() >= w {
+		box.Min.X, box.Max.X = 0, w
+	} else if box.Max.X > w {
+		extra = box.Sub(image.Pt(w, 0))
 	}
-	box := v.miniRect()
-	sx, sy := float64(box.Dx())/miniCols, float64(box.Dy())/miniRows
-	left, top := center.X-miniCols/2, center.Y-miniRows/2
-	x, y := cam.GetZoomedX()-float64(left), cam.GetZoomedY()-float64(top)
-	w, h := float64(cam.SizeX)/cam.GetZoom(), float64(cam.SizeY)/cam.GetZoom()
-	// At maximum extent a fractional origin can put an edge just outside.
-	x = max(0, min(x, miniCols-w))
-	y = max(0, min(y, miniRows-h))
-	return center, image.Rect(int(math.Round(x*sx)), int(math.Round(y*sy)), int(math.Round((x+w)*sx)), int(math.Round((y+h)*sy)))
+	return [2]image.Rectangle{box, extra}
 }
 
-// Grab inside the focus box without snapping its center to the pointer.
-// A press elsewhere moves to that square. Always measure from the initial
-// camera, so a stationary mouse can never cause repeated movement.
-func (v *hdView) insetTarget(origin, down, now image.Point, grabbed bool, world OverworldMap) image.Point {
-	m := v.miniRect()
-	now.X = min(m.Max.X-1, max(m.Min.X, now.X))
-	now.Y = min(m.Max.Y-1, max(m.Min.Y, now.Y))
-	delta := v.miniOffset(now)
-	if grabbed {
-		delta = image.Pt(int(math.Round(float64((now.X-down.X)*miniCols)/float64(m.Dx()))),
-			int(math.Round(float64((now.Y-down.Y)*miniRows)/float64(m.Dy()))))
+// Pick an absolute tile, or preserve the grab point inside the focus box.
+// Measure every drag from the initial projected camera, including at a pole.
+func (i planeInset) target(cam camera.Camera, down, now image.Point, grabbed bool) image.Point {
+	r := i.rect
+	now.X = min(r.Max.X-1, max(r.Min.X, now.X))
+	now.Y = min(r.Max.Y-1, max(r.Min.Y, now.Y))
+	w, h := i.world.Width(), i.world.Height()
+	if !grabbed {
+		p := now.Sub(r.Min)
+		return image.Pt((2*p.X+1)*w/(2*r.Dx()), (2*p.Y+1)*h/(2*r.Dy()))
 	}
-	return image.Pt(world.WrapX(origin.X+delta.X), max(0, min(world.Height()-1, origin.Y+delta.Y)))
+	dx := int(math.Round(float64((now.X-down.X)*w) / float64(r.Dx())))
+	dy := int(math.Round(float64((now.Y-down.Y)*h) / float64(r.Dy())))
+	// A horizontal drag at a pole must keep the original target for zoom-in.
+	y := cam.Y
+	if dy != 0 {
+		y = int(math.Floor(cam.GetOffsetY())) + dy
+	}
+	return image.Pt(i.world.WrapX(cam.X+dx), max(0, min(h-1, y)))
 }
 
 func (game *Game) panInset(yield coroutine.YieldFunc) bool {
 	v := &game.hd
 	down := image.Pt(inputmanager.MousePosition())
-	if !down.In(v.miniRect()) || !(inputmanager.LeftClick() || inputmanager.RightClick()) {
+	if !inputmanager.LeftClick() && !inputmanager.RightClick() {
 		return false
 	}
 	world := game.Model.CurrentMap()
+	inset := v.insetLayout(world)
+	if !down.In(inset.rect) {
+		return false
+	}
 	cam := v.project(game.Camera, world.Height())
-	origin, view := v.insetLayout(cam, world)
 	if inputmanager.LeftClick() {
-		grabbed := down.Sub(v.miniRect().Min).In(view)
-		dx, dy := game.Camera.DX, game.Camera.DY
+		p := down.Sub(inset.rect.Min)
+		boxes := inset.focus(cam)
+		grabbed := p.In(boxes[0]) || p.In(boxes[1])
+		dx, dy := 0.5, 0.5
+		if grabbed {
+			dx, dy = game.Camera.DX, game.Camera.DY
+		}
 		defer func() { v.draggingInset = false }()
 		for {
 			released := inputmanager.LeftClickReleased()
@@ -89,12 +101,10 @@ func (game *Game) panInset(yield coroutine.YieldFunc) bool {
 				now = image.Pt(inputmanager.LeftReleasePosition())
 			}
 			if v.draggingInset || absHD(now.X-down.X) >= 4 || absHD(now.Y-down.Y) >= 4 {
-				v.draggingInset, v.insetAnchor = true, origin
-				target := v.insetTarget(origin, down, now, grabbed, world)
+				v.draggingInset = true
+				target := inset.target(cam, down, now, grabbed)
 				game.Camera.Center(target.X, target.Y)
-				if grabbed {
-					game.Camera.SetOffset(dx, dy)
-				}
+				game.Camera.SetOffset(dx, dy)
 			}
 			if released || !ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
 				break
@@ -107,30 +117,36 @@ func (game *Game) panInset(yield coroutine.YieldFunc) bool {
 			return true
 		}
 	}
-	target := origin.Add(v.miniOffset(down))
-	if target.Y >= 0 && target.Y < world.Height() {
-		game.doMoveCamera(yield, world.WrapX(target.X), target.Y)
-	}
+	target := inset.target(cam, down, down, false)
+	game.moveCamera(yield, GameEventMoveCamera{Plane: game.Model.Plane, X: target.X, Y: target.Y, CenterTile: true})
 	return true
 }
 
 func (v *hdView) drawInset(dst *ebiten.Image, world *Overworld) {
-	m := v.miniRect()
-	if v.mini == nil {
-		v.mini = ebiten.NewImage(m.Dx(), m.Dy())
+	inset := v.insetLayout(world.Map)
+	m := inset.rect
+	// Filter the detailed coastline and relief down to a few pixels per
+	// square. Keep town markers and the draggable frame at display scale.
+	size := m.Size().Mul(2)
+	if v.mini == nil || v.mini.Bounds().Size() != size {
+		v.mini = ebiten.NewImage(size.X, size.Y)
 	}
-	mini := v.mini
-	center, viewport := v.insetLayout(world.Camera, world.Map)
-	local := *world
-	local.Camera = camera.MakeCameraAt(center.X, center.Y)
-	drawInsetTerrain(mini, &local, miniCols, miniRows, &v.miniFog)
-	frame(mini, viewport.Inset(-1), color.RGBA{2, 6, 8, 135}, 4)
+	tiles := image.Rect(0, 0, world.Map.Width(), world.Map.Height())
+	drawInsetTerrain(v.mini, world, tiles, &v.miniFog)
+	paint(dst, v.mini, m)
+	overlay := dst.SubImage(m).(*ebiten.Image)
+	drawInsetCities(overlay, world, tiles)
 	c := cream
 	if v.draggingInset {
 		c = gold
 	}
-	frame(mini, viewport, c, 2)
-	paint(dst, mini, m)
+	for _, viewport := range inset.focus(world.Camera) {
+		if !viewport.Empty() {
+			viewport = viewport.Add(m.Min)
+			frame(overlay, viewport.Inset(-1), color.RGBA{2, 6, 8, 135}, 4)
+			frame(overlay, viewport, c, 2)
+		}
+	}
 	frame(dst, m.Inset(-3), brass, 3)
 }
 
@@ -141,13 +157,15 @@ func (game *Game) drawListMap(dst *ebiten.Image, x, y int, plane data.Plane, fog
 	if v.listMap == nil || v.listMap.Bounds().Size() != dst.Bounds().Size() {
 		v.listMap = ebiten.NewImage(dst.Bounds().Dx(), dst.Bounds().Dy())
 	}
-	world := Overworld{Camera: camera.MakeCameraAt(x, y), Map: game.GetMap(plane), Fog: fog, Counter: counter, ImageCache: &game.ImageCache}
+	world := Overworld{Map: game.GetMap(plane), Fog: fog, Counter: counter}
 	for _, c := range cities {
 		if c.Plane == plane {
 			world.Cities = append(world.Cities, c)
 		}
 	}
-	drawInsetTerrain(v.listMap, &world, 21, 15, &v.listFog)
+	tiles := bounds(x-10, y-7, 21, 15)
+	drawInsetTerrain(v.listMap, &world, tiles, &v.listFog)
+	drawInsetCities(v.listMap, &world, tiles)
 	paint(dst, v.listMap, dst.Bounds())
 	frame(dst, dst.Bounds(), brass, 2)
 	vector.StrokeCircle(dst, float32(dst.Bounds().Min.X+dst.Bounds().Dx()/2), float32(dst.Bounds().Min.Y+dst.Bounds().Dy()/2), 11, 2, cream, true)
@@ -156,30 +174,37 @@ func (world *Overworld) knowsCity(c *citylib.City) bool {
 	return world.Fog == nil || world.Fog.GetFog(c.X, c.Y) != data.FogTypeUnexplored
 }
 
-func drawInsetTerrain(mini *ebiten.Image, world *Overworld, cols, rows int, mist *hdFog) {
+func drawInsetTerrain(mini *ebiten.Image, world *Overworld, tiles image.Rectangle, mist *hdFog) {
 	m := mini.Bounds()
 	mini.Fill(ink)
-	cam := world.Camera
-	center := insetCenter(cam)
-	left, top := center.X-cols/2, center.Y-rows/2
-	sx, sy := float64(m.Dx())/float64(cols), float64(m.Dy())/float64(rows)
+	sx, sy := float64(m.Dx())/float64(tiles.Dx()), float64(m.Dy())/float64(tiles.Dy())
 	tw, th := float64(world.Map.TileWidth()), float64(world.Map.TileHeight())
 	var geo ebiten.GeoM
-	geo.Translate(-float64(left)*tw, -float64(top)*th)
+	geo.Translate(-float64(tiles.Min.X)*tw, -float64(tiles.Min.Y)*th)
 	geo.Scale(sx/scale.Scale(tw), sy/scale.Scale(th))
-	world.Map.DrawLayer1(cam, world.Counter, world.ImageCache, mini, geo)
+	world.Map.DrawHDLandscape(mini, geo, world.Counter, world.Fog)
 	// Fog must cover every unseen pixel before any town marker is drawn.
-	mist.paint(mini, world, geo, left, top, cols, rows)
+	if world.Fog != nil {
+		mist.paint(mini, world, geo, tiles.Min.X, tiles.Min.Y, tiles.Dx(), tiles.Dy())
+	}
+}
+
+func drawInsetCities(dst *ebiten.Image, world *Overworld, tiles image.Rectangle) {
+	m := dst.Bounds()
+	sx, sy := float64(m.Dx())/float64(tiles.Dx()), float64(m.Dy())/float64(tiles.Dy())
+	// Nearby towns can be only a few pixels apart on older 200×150 planes.
+	radius := float32(max(3, min(6, .9*min(sx, sy))))
 	for _, c := range world.Cities {
-		y := c.Y - top
-		if y < 0 || y >= rows || !world.knowsCity(c) {
+		y := c.Y - tiles.Min.Y
+		if y < 0 || y >= tiles.Dy() || !world.knowsCity(c) {
 			continue
 		}
-		for x := world.Map.WrapX(c.X - left); x < cols; x += world.Map.Width() {
-			px, py := float32((float64(x)+.5)*sx), float32((float64(y)+.5)*sy)
-			vector.FillCircle(mini, px, py, 7, ink, true)
-			vector.FillCircle(mini, px, py, 6, cream, true)
-			vector.FillCircle(mini, px, py, 4, c.GetBanner().Color(), true)
+		for x := world.Map.WrapX(c.X - tiles.Min.X); x < tiles.Dx(); x += world.Map.Width() {
+			px := float32(float64(m.Min.X) + (float64(x)+.5)*sx)
+			py := float32(float64(m.Min.Y) + (float64(y)+.5)*sy)
+			vector.FillCircle(dst, px, py, radius+1, ink, true)
+			vector.FillCircle(dst, px, py, radius, cream, true)
+			vector.FillCircle(dst, px, py, radius*2/3, c.GetBanner().Color(), true)
 		}
 	}
 }

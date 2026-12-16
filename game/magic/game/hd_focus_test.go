@@ -40,10 +40,13 @@ func TestCenterOnUnit(t *testing.T) {
 		if absHD(d.X) > 1 || absHD(d.Y) > 1 || x != s.X() || y != s.Y() || g.hd.zoomLevel() != z {
 			t.Fatalf("zoom %d tile %v at %v picked (%d,%d)", z, r, center, x, y)
 		}
-		mini := g.hd.miniRect()
-		origin, box := g.hd.insetLayout(cam, world)
-		if origin != image.Pt(x, y) || !box.In(mini.Sub(mini.Min)) {
-			t.Fatalf("zoom %d inset shifted to %v / %v", z, origin, box)
+		inset := g.hd.insetLayout(world)
+		boxes := inset.focus(cam)
+		// The selected tile is in the last column, even when the viewport
+		// wraps or is wider than this small test world.
+		tile := image.Pt(inset.rect.Dx()-1, inset.rect.Dy()/2)
+		if !tile.In(boxes[0]) && !tile.In(boxes[1]) {
+			t.Fatalf("zoom %d inset lost the selected tile %v / %v", z, tile, boxes)
 		}
 	}
 

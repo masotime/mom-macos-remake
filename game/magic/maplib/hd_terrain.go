@@ -169,7 +169,10 @@ func (m *Map) landscapeTexture() *ebiten.Image {
 	return m.landscape.texture
 }
 
-func (m *Map) drawLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter uint64) {
+// DrawHDLandscape renders the projected terrain. Insets can skip thousands
+// of unseen features on large planes. The caller still applies the fog mask
+// over the continuous ground and water shader.
+func (m *Map) DrawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter uint64, fog data.FogMap) {
 	art := getLandscape()
 
 	// Original tile geometry stays authoritative for placements, cursor
@@ -209,12 +212,19 @@ func (m *Map) drawLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter uint
 	// Paint north to south so a foreground ridge can overlap its neighbor.
 	for y := minY; y < maxY; y++ {
 		for x := minX; x < maxX; x++ {
+			if fog != nil && fog.GetFog(m.WrapX(x), y) == data.FogTypeUnexplored {
+				continue
+			}
 			art.drawRelief(screen, transform, m, region, x, y)
 		}
 	}
 	for y := minY; y < maxY; y++ {
 		for x := minX; x < maxX; x++ {
-			extras := m.ExtraMap[image.Pt(m.WrapX(x), y)]
+			tx := m.WrapX(x)
+			if fog != nil && fog.GetFog(tx, y) == data.FogTypeUnexplored {
+				continue
+			}
+			extras := m.ExtraMap[image.Pt(tx, y)]
 			if len(extras) == 0 {
 				continue
 			}

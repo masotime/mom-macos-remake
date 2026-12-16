@@ -20,7 +20,7 @@ func (v *hdView) center() int { return (scale.HDWidth + hdMapWidth) / 2 }
 func (v *hdView) tab(i int) image.Rectangle {
 	return image.Rect(i*hdMapWidth/7, 0, (i+1)*hdMapWidth/7, hdMapTop)
 }
-func (v *hdView) miniRect() image.Rectangle   { return bounds(v.center()-192, 122, 384, 216) }
+func (v *hdView) miniRect() image.Rectangle   { return bounds(v.center()-192, 115, 384, 230) }
 func (v *hdView) minus() image.Rectangle      { return bounds(v.center()-192, 352, 60, 55) }
 func (v *hdView) plus() image.Rectangle       { return bounds(v.center()+132, 352, 60, 55) }
 func (v *hdView) zoom() image.Rectangle       { return bounds(v.center()-128, 352, 256, 55) }

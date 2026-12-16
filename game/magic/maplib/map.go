@@ -2145,7 +2145,7 @@ func (mapObject *Map) DrawLayer1_y(camera cameralib.Camera, animationCounter uin
 // draw base map tiles, in general stuff that should go under cities/units
 func (mapObject *Map) DrawLayer1(camera cameralib.Camera, animationCounter uint64, imageCache *util.ImageCache, screen *ebiten.Image, geom ebiten.GeoM){
     if scale.HD {
-        mapObject.drawLandscape(screen, geom, animationCounter)
+        mapObject.DrawHDLandscape(screen, geom, animationCounter, nil)
         return
     }
     tileWidth := mapObject.TileWidth()
