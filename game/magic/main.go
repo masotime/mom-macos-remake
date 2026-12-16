@@ -117,7 +117,6 @@ func runIntro(yield coroutine.YieldFunc, game *MagicGame) error {
         return nil
     }
     defer intro.Close()
-    intro.StartSoundtrack(game.Music)
     if scale.HD {
         previous := ebiten.CursorMode()
         ebiten.SetCursorMode(ebiten.CursorModeHidden)
@@ -128,8 +127,7 @@ func runIntro(yield coroutine.YieldFunc, game *MagicGame) error {
     game.opening = true
     defer func(){ game.opening = false }()
     game.Drawer = intro.Draw
-    start := time.Now()
-    for intro.Advance(time.Since(start)) == introlib.IntroStateRunning {
+    for intro.Play(game.Music, time.Now()) == introlib.IntroStateRunning {
         if err := yield(); err != nil {
             return err
         }

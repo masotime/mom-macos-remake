@@ -10,6 +10,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/audio"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
 	"github.com/kazzmir/master-of-magic/lib/lbx"
@@ -30,6 +31,66 @@ func (m sampleMovie) read(pix []byte, i int) bool {
 
 func (m sampleMovie) close() {
 	close(m.stopped)
+}
+
+func TestFirstDrawAndPacing(t *testing.T) {
+	bounds := image.Rect(0, 0, 2, 1)
+	display := ebiten.NewImage(2, 1)
+	defer display.Deallocate()
+	muted := &music.Music{}
+	now := time.Unix(123, 0)
+	makePlayer := func() *Intro {
+		frames := make(chan frame, 12)
+		for i := range cap(frames) {
+			frames <- frame{index: i / picturesPerExposure, count: 15, picture: image.NewRGBA(bounds), rendered: true}
+		}
+		close(frames)
+		player := &Intro{frames: frames, cancel: func() {}, AnimationSpeed: DefaultAnimationSpeed, rendered: true}
+		t.Cleanup(player.Close)
+		return player
+	}
+	player := makePlayer()
+	player.Play(muted, now)
+	player.Play(muted, now.Add(650*time.Millisecond))
+	if !player.started.IsZero() || player.Pictures != 1 {
+		t.Fatal("a slow first draw ate the start of the film")
+	}
+	player.Draw(display)
+	start := now.Add(700 * time.Millisecond)
+	player.Play(muted, start)
+	if player.started != start || player.Pictures != 1 {
+		t.Fatalf("expected playback to start with the first picture, got %d", player.Pictures)
+	}
+
+	// Two updates came in before a draw. The second picture must
+	// survive until Draw even if it is already time for the third.
+	player.Play(muted, start.Add(45*time.Millisecond))
+	player.Play(muted, start.Add(76*time.Millisecond))
+	if player.Pictures != 2 {
+		t.Fatal("overwrote an undrawn picture")
+	}
+	player.Draw(display)
+	player.Play(muted, start.Add(84*time.Millisecond))
+	if player.Pictures != 3 {
+		t.Fatal("failed to resume")
+	}
+	player.Play(muted, start.Add(2*time.Second))
+	if player.Pictures != 3+picturesPerExposure {
+		t.Fatal("failed to catch up a full exposure")
+	}
+	player.Close()
+	if player.Play(muted, start) != IntroStateDone {
+		t.Fatal("restarted closed player")
+	}
+
+	// A window hidden before the first Draw must not wedge startup.
+	hidden := makePlayer()
+	hidden.Play(muted, now)
+	hidden.Play(muted, now.Add(time.Second))
+	hidden.Play(muted, now.Add(3*time.Second))
+	if hidden.started.IsZero() || hidden.Pictures <= 1 {
+		t.Fatal("waited forever for Draw")
+	}
 }
 
 func TestPictureClockAndBuffers(t *testing.T) {

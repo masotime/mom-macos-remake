@@ -81,6 +81,9 @@ type Intro struct {
 	player   *audiolib.Player
 	rendered bool
 	score    *music.CuePlayer
+	preroll  time.Time
+	started  time.Time
+	drawn    int
 }
 
 func MakeIntro(cache *lbx.LbxCache, speed uint64) (*Intro, error) {
@@ -136,6 +139,30 @@ func (intro *Intro) Close() {
 	intro.active = frame{}
 }
 
+// Play primes the first picture before starting either clock. The first
+// Metal draw on a cold launch can take longer than the whole logo fade.
+// An obscured window might not get any draws, so bound the wait and keep
+// yielding to the usual input and cancellation checks.
+func (intro *Intro) Play(m *music.Music, now time.Time) IntroState {
+	if intro.cancel == nil {
+		return IntroStateDone
+	}
+	if intro.started.IsZero() {
+		if intro.rendered && intro.drawn == 0 && (intro.Counter == 0 || intro.active.rendered) {
+			if intro.preroll.IsZero() {
+				intro.preroll = now
+				intro.Muted = !m.Enabled
+			}
+			if now.Sub(intro.preroll) < time.Second {
+				return intro.Advance(0)
+			}
+		}
+		intro.StartSoundtrack(m)
+		intro.started = now
+	}
+	return intro.Advance(now.Sub(intro.started))
+}
+
 // Advance uses the same time base as the soundtrack, including on a Mac
 // throttling a hidden window. Limit catch-up to one exposure per call so
 // a long pause cannot trap input behind a backlog of frame decodes.
@@ -145,6 +172,13 @@ func (intro *Intro) Advance(elapsed time.Duration) IntroState {
 		target = uint64(intro.score.NextFrame(max(0, int(intro.Counter)-1))) + 1
 	}
 	stop := min(target, intro.Counter+intro.AnimationSpeed)
+	// An audio callback or several updates before the next Draw can
+	// otherwise upload and immediately overwrite a picture. For small
+	// corrections defer that second upload to the next displayed frame.
+	// Still catch up a full exposure at a time after a long suspension.
+	if intro.active.rendered && target <= intro.Counter+intro.AnimationSpeed {
+		stop = min(stop, uint64(intro.drawn+1)*(DefaultAnimationSpeed/picturesPerExposure))
+	}
 	for intro.Counter < stop {
 		if intro.Update() == IntroStateDone {
 			return IntroStateDone
@@ -239,4 +273,5 @@ func (intro *Intro) Draw(screen *ebiten.Image) {
 		float64(b.Min.Y)+(float64(b.Dy())-k*float64(r.Dy()))/2)
 	op.ColorScale.ScaleAlpha(intro.brightness())
 	screen.DrawImage(intro.image, &op)
+	intro.drawn = intro.Pictures
 }

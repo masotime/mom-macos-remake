@@ -140,9 +140,14 @@ effect tails. Stereo peaks share one gain across the cut. The resulting
 at 44,100 Hz and lasts exactly 2,425,500 stereo pairs. It is disposable and
 must never be added to Git.
 
-The player follows the same sound clock as spell discovery. With the
-soundtrack disabled, elapsed time controls the picture. A skip stops the
-player and cancels the reader before handing input to the menu.
+On a cold launch, [the player](../../../game/magic/intro/intro.go) draws
+the first picture before starting the soundtrack. A hidden window can
+delay that start by at most one second. The movie follows the same sound
+clock as spell discovery, or elapsed time when muted. For small timing
+corrections it waits until the current picture has been drawn before
+uploading the next one. After a long pause it can catch up a full Classic
+exposure per update. A skip stops the sound and cancels the reader before
+handing input to the menu.
 
 ```sh
 export MOM_CINEMA_DATA="$PWD/dist/Master of Magic HD.app/Contents/Resources/GameData"
