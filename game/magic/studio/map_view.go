@@ -179,7 +179,62 @@ func (a *MapStudio) tileRect(p image.Point, radius int) image.Rectangle {
 	return image.Rectangle{Min: a.view.pixel(p.Sub(d)), Max: a.view.pixel(p.Add(d).Add(image.Pt(1, 1)))}
 }
 
-func (a *MapStudio) drawWorld(dst *ebiten.Image) {
+type capitalPreview struct {
+	area    map[image.Point]maplib.FullTile
+	site    maplib.Site
+	island  bool
+	nearest int
+	blocked error
+}
+
+// Use the game surveyor's 21 squares and pre-building estimates. The
+// editor has no fog or settled towns, even where two markers are close.
+func (a *MapStudio) previewCapital() *capitalPreview {
+	if a.brush.Layer != maplib.PaintStart || !a.cursor.In(mapCanvas) || a.dialog != nil || a.drag != nil && a.drag.pan {
+		return nil
+	}
+	p := a.inspect
+	if err := a.draft.CheckStart(a.plane, p); err != nil {
+		return &capitalPreview{blocked: err}
+	}
+	m := a.draft.Maps[a.plane]
+	c := &capitalPreview{area: m.GetCatchmentArea(p.X, p.Y), site: m.Survey(p.X, p.Y, nil), island: true}
+	for q, t := range c.area {
+		if m.WrapDistance(p, q) == 1 && t.Tile.IsLand() {
+			c.island = false
+			break
+		}
+	}
+	for _, other := range a.draft.Starts[a.plane] {
+		if dist := m.WrapDistance(p, other); dist > 0 && (c.nearest == 0 || dist < c.nearest) {
+			c.nearest = dist
+		}
+	}
+	return c
+}
+
+func (a *MapStudio) drawCatchment(dst *ebiten.Image, c *capitalPreview) {
+	for p := range c.area {
+		r := a.tileRect(p, 0)
+		fill(dst, r, color.NRGBA{255, 211, 102, 32})
+		// Trace only the outside edge so the terrain stays legible.
+		for _, edge := range []struct {
+			offset image.Point
+			line   image.Rectangle
+		}{
+			{image.Pt(0, -1), box(r.Min.X, r.Min.Y, r.Dx(), 3)},
+			{image.Pt(0, 1), box(r.Min.X, r.Max.Y-3, r.Dx(), 3)},
+			{image.Pt(-1, 0), box(r.Min.X, r.Min.Y, 3, r.Dy())},
+			{image.Pt(1, 0), box(r.Max.X-3, r.Min.Y, 3, r.Dy())},
+		} {
+			if _, inside := c.area[p.Add(edge.offset)]; !inside {
+				fill(dst, edge.line, skin.Gold)
+			}
+		}
+	}
+}
+
+func (a *MapStudio) drawWorld(dst *ebiten.Image, capital *capitalPreview) {
 	m := a.draft.Maps[a.plane]
 	w, h := a.view.span()
 	m.DrawHDRegion(dst, a.view.x, a.view.y, w, h, a.tick)
@@ -212,6 +267,9 @@ func (a *MapStudio) drawWorld(dst *ebiten.Image) {
 			frame(dst, a.tileRect(p, 0).Inset(-2), skin.Cream)
 		}
 	}
+	if capital != nil {
+		a.drawCatchment(dst, capital)
+	}
 	for i, p := range a.draft.Starts[a.plane] {
 		r := a.tileRect(p, 0)
 		if !r.Overlaps(mapCanvas) {
@@ -227,7 +285,11 @@ func (a *MapStudio) drawWorld(dst *ebiten.Image) {
 	if a.cursor.In(mapCanvas) && a.dialog == nil && (a.drag == nil || !a.drag.pan) {
 		r := a.tileRect(a.inspect, a.brushRadius())
 		frame(dst, r.Inset(-2), ink)
-		frame(dst, r, skin.Cream)
+		outline := skin.Cream
+		if capital != nil && capital.blocked != nil {
+			outline = skin.Negative
+		}
+		frame(dst, r, outline)
 		frame(dst, r.Inset(2), ink)
 	}
 }
@@ -267,7 +329,8 @@ func (a *MapStudio) drawInspect(dst *ebiten.Image) {
 func (a *MapStudio) Draw(dst *ebiten.Image) {
 	dst.Fill(ink)
 	a.makeSwatches()
-	a.drawWorld(dst.SubImage(mapCanvas).(*ebiten.Image))
+	capital := a.previewCapital()
+	a.drawWorld(dst.SubImage(mapCanvas).(*ebiten.Image), capital)
 	frame(dst, mapCanvas.Inset(-3), skin.Brass)
 	paint(dst, skin.Advisor(1), box(26, 12, 96, 92))
 	text(dst, box(126, 8, 266, 94), "Map Studio", 55, skin.Cream, false)
@@ -308,13 +371,42 @@ func (a *MapStudio) Draw(dst *ebiten.Image) {
 			tool = c.label
 		}
 	}
-	text(dst, box(1300, 1294, 652, 68), "Tool    ·    "+tool, 36, skin.Gold, true)
+	if capital != nil && capital.blocked == nil {
+		s := capital.site
+		pop := fmt.Sprint(s.Population)
+		if s.Population > 0 {
+			pop += ",000"
+		}
+		label := fmt.Sprintf("Base capacity  %s     ·     Production  %+d%%     ·     Gold  %+d%%", pop, s.Production, s.Trade)
+		text(dst, box(790, 1294, 1162, 68), label, 36, skin.Gold, true)
+	} else {
+		text(dst, box(1300, 1294, 652, 68), "Tool    ·    "+tool, 36, skin.Gold, true)
+	}
 	hint, tint := "Drag to paint     ·     Right-click to erase objects     ·     Option-click to sample     ·     Scroll to zoom     ·     Space-drag to pan     ·     Tab to switch planes", skin.Quiet
 	switch {
 	case a.tick < a.until && a.info != "":
 		hint, tint = a.info, accent
 		if a.warn {
 			tint = skin.Negative
+		}
+	case capital != nil && capital.blocked != nil:
+		hint, tint = "To mark a capital, "+capital.blocked.Error()+".", skin.Negative
+	case capital != nil:
+		hint = "Click to mark a capital."
+		if slices.Contains(a.draft.Starts[a.plane], a.inspect) {
+			hint = "Right-click to remove this start."
+		}
+		if capital.nearest > 0 {
+			unit := "tiles"
+			if capital.nearest == 1 {
+				unit = "tile"
+			}
+			hint = fmt.Sprintf("Nearest other start    %d %s     ·     %s", capital.nearest, unit, hint)
+		}
+		if capital.island {
+			hint, tint = "One-tile island.    "+hint, skin.Gold
+		} else if capital.site.Population < 4 {
+			hint, tint = "Below the starting population of 4,000.    "+hint, skin.Gold
 		}
 	case a.brush.Layer == maplib.PaintStart:
 		hint = "Mark empty land for a capital. Wizards draw from starts on their own plane. Right-click to remove a marker."

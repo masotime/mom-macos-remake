@@ -98,6 +98,22 @@ func (d *MapDraft) clear(plane data.Plane, p image.Point) bool {
 	return true
 }
 
+// CheckStart lets the editor explain an invalid capital before a click.
+// Deliberately poor or closely spaced starts are legal for custom scenarios.
+func (d *MapDraft) CheckStart(plane data.Plane, p image.Point) error {
+	if !startInside(p) {
+		return errors.New("move farther from the edge")
+	}
+	if plane != data.PlaneArcanus && plane != data.PlaneMyrror {
+		return errors.New("unknown plane")
+	}
+	m := d.Maps[plane]
+	if m.water(p) || len(m.ExtraMap[p]) != 0 {
+		return errors.New("choose empty land")
+	}
+	return nil
+}
+
 // Paint edits a single tile atomically. Terrain brushes leave compatible
 // objects in place. Object brushes replace one another on the same tile.
 func (d *MapDraft) Paint(plane data.Plane, p image.Point, brush MapBrush) (bool, error) {
@@ -169,11 +185,8 @@ func (d *MapDraft) Paint(plane data.Plane, p image.Point, brush MapBrush) (bool,
 			extras[ExtraKindMagicNode] = &ExtraMagicNode{Kind: node, Zone: zone}
 		}
 	case PaintStart:
-		if !startInside(p) {
-			return false, errors.New("place starts farther from the edge")
-		}
-		if m.water(p) || len(extras) != 0 {
-			return false, errors.New("choose empty land for a starting city")
+		if err := d.CheckStart(plane, p); err != nil {
+			return false, err
 		}
 		if slices.Contains(d.Starts[plane], p) {
 			return false, nil

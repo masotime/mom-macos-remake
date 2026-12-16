@@ -191,3 +191,49 @@ func TestMapStudioGestures(t *testing.T) {
 		}
 	}
 }
+
+func TestStudioStartingSiteSurvey(t *testing.T) {
+	a, err := NewMapStudio(classic(t), maplib.MapLibrary(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.reset(maplib.BlankDraft(a.td, true), "")
+	a.brush = maplib.MapBrush{Layer: maplib.PaintStart}
+	p := image.Pt(3, 12)
+	a.updateMap(mapInput{cursor: a.view.pixel(p).Add(image.Pt(10, 10))})
+	if c := a.previewCapital(); c == nil || c.blocked == nil {
+		t.Fatal("water accepted")
+	}
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		a.plane = plane
+		for _, q := range []image.Point{p, image.Pt(56, 12)} {
+			if _, err := a.draft.Paint(plane, q, maplib.MapBrush{Ground: terrain.Grass}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := a.draft.Paint(plane, q, a.brush); err != nil {
+				t.Fatal(err)
+			}
+		}
+		c := a.previewCapital()
+		if c == nil || c.blocked != nil || !c.island || len(c.area) != 21 || c.nearest != 7 {
+			t.Fatal("expected island with a nearby start across the seam", plane, c)
+		}
+		next := p.Add(image.Pt(1, 0))
+		for _, brush := range []maplib.MapBrush{{Ground: terrain.Hill}, {Layer: maplib.PaintResource, Bonus: data.BonusGoldOre}} {
+			if _, err := a.draft.Paint(plane, next, brush); err != nil {
+				t.Fatal(err)
+			}
+		}
+		after := a.previewCapital()
+		if after.island || after.site.Production <= c.site.Production || after.site != a.draft.Maps[plane].Survey(p.X, p.Y, nil) {
+			t.Fatal("survey failed to refresh after painting")
+		}
+		if a.draft.CheckStart(plane, next) == nil {
+			t.Fatal("ignored a resource")
+		}
+	}
+	a.brush = maplib.MapBrush{Layer: maplib.EraseFeature}
+	if a.previewCapital() != nil {
+		t.Fatal("survey stayed active outside Mark start")
+	}
+}

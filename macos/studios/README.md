@@ -25,6 +25,7 @@ Launch **Map Studio.app** or use `-sandbox=map` with the source command above. I
 | Inspect influence | Hover a node or toggle **Auras** with **A**. The colors show each realm's actual footprint. A new node needs space for its aura. Changing its realm keeps the footprint. |
 | Check a tower | Place a tower on land. Its paired entrance needs an empty square on the opposite plane. Water there becomes a small island. Clearing an entrance removes its twin. |
 | Mark a capital | Choose **Mark start** and click empty land away from the edges. Right-click a numbered marker to remove it. Numbers identify locations. Each wizard draws a position independently of those numbers. |
+| Compare starting sites | With **Mark start** selected, hover over empty land or an existing marker. The outline includes the city center and its 20 surrounding tiles. The survey estimates population capacity, production and gold before buildings or competing cities. Distance to the nearest other marker accounts for east–west wrapping. The editor flags isolated islands and sites below the initial population of 4,000. |
 | Move the view | Scroll over the map or use **+** and **−**. Hold Space and drag, or use arrow keys. **0** fits the whole plane. **G** toggles the grid. |
 | Undo or redo | Command-Z and Shift-Command-Z work across both planes. The last 64 strokes are available until you create or open another map. |
 | Manage maps | Command-N creates a map. Command-S saves both planes. Shift-Command-S saves a copy. Command-O opens the library. Escape cancels a dialog. |
