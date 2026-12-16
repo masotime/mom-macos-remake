@@ -48,6 +48,7 @@ type mapButton struct {
 	click              func()
 	selected, disabled bool
 	icon               *ebiten.Image
+	swatch             color.NRGBA
 	illustrated        bool
 }
 
@@ -81,6 +82,8 @@ func (a *MapStudio) mapButtons() []mapButton {
 			c.selected = a.radius == i
 			out = append(out, c)
 		}
+	} else if a.brush.Layer == maplib.PaintSite {
+		out = append(out, a.nodeView.buttons()...)
 	}
 	for i, name := range []string{"Terrain", "Nodes & sites", "Resources"} {
 		c := button(box(2008+178*i, 142, 170, 66), name, func() { a.tab, a.brush = i, palettes[i][0].brush })
@@ -133,6 +136,15 @@ func drawMapButton(dst *ebiten.Image, c mapButton, hover bool) {
 		frame(dst, c.r.Inset(4), skin.Brass)
 	}
 	r := c.r.Inset(10)
+	if c.swatch.A != 0 {
+		// Use the middle of a banner swatch for its actual hue, leaving the
+		// normal selected and hover outlines around the outside.
+		mid := c.r.Min.Add(c.r.Size().Div(2))
+		vector.FillCircle(dst, float32(mid.X), float32(mid.Y), 18, c.swatch, true)
+		vector.StrokeCircle(dst, float32(mid.X), float32(mid.Y), 18, 2, fg, true)
+		frame(dst, c.r, edge)
+		return
+	}
 	size := 36
 	if c.illustrated {
 		if c.icon != nil {
@@ -234,10 +246,18 @@ func (a *MapStudio) drawCatchment(dst *ebiten.Image, c *capitalPreview) {
 	}
 }
 
+func (a *MapStudio) drawRegion(dst *ebiten.Image, left, top, columns, rows float64) {
+	m := a.draft.Maps[a.plane]
+	m.DrawHDRegion(dst, left, top, columns, rows, a.tick)
+	if a.showMelds() {
+		a.nodeView.draw(dst, m, left, top, columns, rows, a.tick)
+	}
+}
+
 func (a *MapStudio) drawWorld(dst *ebiten.Image, capital *capitalPreview) {
 	m := a.draft.Maps[a.plane]
 	w, h := a.view.span()
-	m.DrawHDRegion(dst, a.view.x, a.view.y, w, h, a.tick)
+	a.drawRegion(dst, a.view.x, a.view.y, w, h)
 	if a.grid {
 		c := color.NRGBA{8, 17, 20, 113}
 		for x := 1; x < 60; x++ {
@@ -247,7 +267,7 @@ func (a *MapStudio) drawWorld(dst *ebiten.Image, capital *capitalPreview) {
 			fill(dst, box(mapCanvas.Min.X, a.view.pixel(image.Pt(0, y)).Y, mapCanvas.Dx(), 2), c)
 		}
 	}
-	if a.auras || a.cursor.In(mapCanvas) && m.GetMagicNode(a.inspect.X, a.inspect.Y) != nil {
+	if a.auras || !a.showMelds() && a.cursor.In(mapCanvas) && m.GetMagicNode(a.inspect.X, a.inspect.Y) != nil {
 		for _, p := range m.GetMagicNodeLocations() {
 			if !a.auras && p != a.inspect {
 				continue
@@ -299,7 +319,7 @@ func (a *MapStudio) drawInspect(dst *ebiten.Image) {
 	p := a.inspect
 	r := box(2008, 1076, 240, 216)
 	left, top := float64(p.X)-.36, max(0, min(40-1.72, float64(p.Y)-.36))
-	m.DrawHDRegion(dst.SubImage(r).(*ebiten.Image), left, top, 1.72, 1.72, a.tick)
+	a.drawRegion(dst.SubImage(r).(*ebiten.Image), left, top, 1.72, 1.72)
 	frame(dst, r.Inset(-2), skin.Brass)
 	text(dst, box(2008, 981, 526, 70), fmt.Sprintf("%s    ·    %d, %d", a.plane, p.X, p.Y), 40, skin.Gold, false)
 	ground := m.GetTile(p.X, p.Y).Tile.TerrainType().String()
@@ -312,6 +332,9 @@ func (a *MapStudio) drawInspect(dst *ebiten.Image) {
 		if n := m.GetMagicNode(p.X, p.Y); n != nil {
 			ground, detail = e.Type.Name(), fmt.Sprintf("%d aura tiles", len(n.Zone))
 			extra = "Guarded"
+			if a.showMelds() {
+				extra = nodeModes[a.nodeView.mode] + " preview"
+			}
 		} else if e.Type == maplib.EncounterTypePlaneTower {
 			extra = "Both planes"
 		}
@@ -379,6 +402,8 @@ func (a *MapStudio) Draw(dst *ebiten.Image) {
 		}
 		label := fmt.Sprintf("Base capacity  %s     ·     Production  %+d%%     ·     Gold  %+d%%", pop, s.Production, s.Trade)
 		text(dst, box(790, 1294, 1162, 68), label, 36, skin.Gold, true)
+	} else if a.brush.Layer == maplib.PaintSite {
+		text(dst, box(775, 1294, 137, 68), "Preview", 35, skin.Quiet, true)
 	} else {
 		text(dst, box(1300, 1294, 652, 68), "Tool    ·    "+tool, 36, skin.Gold, true)
 	}
@@ -410,8 +435,12 @@ func (a *MapStudio) Draw(dst *ebiten.Image) {
 		}
 	case a.brush.Layer == maplib.PaintStart:
 		hint = "Mark empty land for a capital. Wizards draw from starts on their own plane. Right-click to remove a marker."
+	case a.showMelds():
+		hint = fmt.Sprintf("Painting %s     ·     %s nodes with the %s banner     ·     Preview only. New games start with unclaimed nodes.", tool, nodeModes[a.nodeView.mode], a.nodeView.banner)
 	case a.brush.Layer == maplib.PaintSite && a.brush.Site == maplib.EncounterTypePlaneTower:
 		hint = "A tower connects the same square on both planes. Erasing either entrance removes both."
+	case a.brush.Layer == maplib.PaintSite:
+		hint = "Painting " + tool + "     ·     Choose a banner to preview magical influence. Toggle Auras to see each node's boundaries."
 	case a.brush.Ground == terrain.Ocean:
 		hint = "Water clears objects. Shores and lakes form automatically around land."
 	}

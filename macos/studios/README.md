@@ -23,6 +23,7 @@ Launch **Map Studio.app** or use `-sandbox=map` with the source command above. I
 | Compare a resource against different terrain | Paint the resource on land, then paint new land types underneath it. Hover for a magnified view. Water clears objects and updates nearby coasts and lakes. |
 | Sample or remove a feature | Option-click to pick it up as the current brush. Right-click or use **Erase object** to clear it. Removing a node leaves grass. |
 | Inspect influence | Hover a node or toggle **Auras** with **A**. The colors show each realm's actual footprint. A new node needs space for its aura. Changing its realm keeps the footprint. |
+| Preview node magic | Select a brush under **Nodes & sites**. Use **Wild**, **Melded**, **Guardian** or **Warped** and a banner color below the map. The game’s animated lights appear on the map and in the magnifier. The preview follows you between planes. It changes neither the layout nor the starting ownership of nodes. |
 | Check a tower | Place a tower on land. Its paired entrance needs an empty square on the opposite plane. Water there becomes a small island. Clearing an entrance removes its twin. |
 | Mark a capital | Choose **Mark start** and click empty land away from the edges. Right-click a numbered marker to remove it. Numbers identify locations. Each wizard draws a position independently of those numbers. |
 | Compare starting sites | With **Mark start** selected, hover over empty land or an existing marker. The outline includes the city center and its 20 surrounding tiles. The survey estimates population capacity, production and gold before buildings or competing cities. Distance to the nearest other marker accounts for east–west wrapping. The editor flags isolated islands and sites below the initial population of 4,000. |
@@ -44,7 +45,7 @@ When a plane runs out of markers the [capital picker](../../game/magic/settlemen
 
 Every campaign keeps the terrain, resources, sites and node footprints you saw in Studio. Guardians and treasure roll afresh for the campaign. Capitals, neutral towns, roads and exploration belong to that game. Saving a campaign stores the played world independently, so editing or removing a layout never changes an existing game.
 
-For implementation and tests see [brushes](../../game/magic/maplib/paint.go), [layout validation](../../game/magic/maplib/layout.go), [storage](../../game/magic/maplib/map_library.go), [controls](../../game/magic/studio/map_app.go), [palette and inspector](../../game/magic/studio/map_view.go), [dialogs](../../game/magic/studio/map_dialog.go), [input tests](../../game/magic/studio/map_test.go), [campaign picker](../../game/magic/setup/hd_maps.go) and [start and reload tests](../../game/magic/map_campaign_test.go).
+For implementation and tests see [brushes](../../game/magic/maplib/paint.go), [layout validation](../../game/magic/maplib/layout.go), [storage](../../game/magic/maplib/map_library.go), [controls](../../game/magic/studio/map_app.go), [palette and inspector](../../game/magic/studio/map_view.go), [node previews](../../game/magic/studio/map_nodes.go), [dialogs](../../game/magic/studio/map_dialog.go), [input tests](../../game/magic/studio/map_test.go), [campaign picker](../../game/magic/setup/hd_maps.go) and [start and reload tests](../../game/magic/map_campaign_test.go).
 
 ## Compare scenes
 

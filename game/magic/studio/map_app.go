@@ -101,6 +101,7 @@ type MapStudio struct {
 	plane           data.Plane
 	view            mapView
 	grid, auras     bool
+	nodeView        nodePreview
 	tab, radius     int
 	brush           maplib.MapBrush
 	drag            *mapDrag

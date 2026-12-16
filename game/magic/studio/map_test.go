@@ -237,3 +237,47 @@ func TestStudioStartingSiteSurvey(t *testing.T) {
 		t.Fatal("survey stayed active outside Mark start")
 	}
 }
+
+func TestStudioNodePreviewsAreTransient(t *testing.T) {
+	a, err := NewMapStudio(classic(t), maplib.MapLibrary(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	choose := func(name string) {
+		t.Helper()
+		for _, b := range a.mapButtons() {
+			if b.label == name {
+				p := b.r.Min.Add(b.r.Size().Div(2))
+				a.updateMap(mapInput{cursor: p, left: true, held: true})
+				a.updateMap(mapInput{cursor: p})
+				return
+			}
+		}
+		t.Fatal("missing control", name)
+	}
+	choose("Nodes & sites")
+	choose("blue")
+	if !a.showMelds() || a.nodeView.mode != nodeMelded {
+		t.Fatal("banner did not enable preview")
+	}
+	for i, label := range nodeModes {
+		choose(label)
+		if a.nodeView.mode != i || a.showMelds() != (i != nodeWild) {
+			t.Fatal(label)
+		}
+		for banner := data.BannerGreen; banner <= data.BannerYellow; banner++ {
+			choose(banner.String())
+			if a.nodeView.GetBanner() != banner || !a.showMelds() {
+				t.Fatal("banner", banner)
+			}
+		}
+	}
+	choose("Myrror")
+	if !a.showMelds() || a.nodeView.mode != nodeWarped {
+		t.Fatal("could not compare planes")
+	}
+	choose("Resources")
+	if a.showMelds() || a.dirty() || !reflect.DeepEqual(a.draft.Snapshot(), a.saved) {
+		t.Fatal("preview became an edit")
+	}
+}
