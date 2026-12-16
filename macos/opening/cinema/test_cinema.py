@@ -19,6 +19,18 @@ class Cut(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_range('9:3', shot)
 
+    def test_outlines(self):
+        from lettering import contours, GLYPHS, TECH
+        for title, alphabet in (("MasterofMAGIC", GLYPHS), ("SIMTEX", TECH)):
+            for letter in title:
+                width, path = alphabet[letter]
+                curves = contours(path)
+                self.assertGreater(width, 0)
+                self.assertEqual(len(curves), 2 if letter in 'Aaoe' else 1)
+                self.assertTrue(all(len(c) >= 3 for c in curves))
+        with self.assertRaises(ValueError):
+            contours("M2 5 L5 5 L5 15")
+
     def test_counterattack(self):
         from edit import THROWS, tracer, ward
         for path in THROWS:

@@ -72,10 +72,14 @@ def distance_pass(scene, out):
 def shoot(args):
     scene = setup(args)
     shot = SHOTS[args.shot]
-    out = args.out / f'{shot.number:02}'
+    out = args.out / ('title' if args.inscription else f'{shot.number:02}')
     out.mkdir(parents=True, exist_ok=True)
-    if args.shot in (5, 8, 12):
+    if args.inscription or args.shot in (1, 2):
+        from cards import build
+    elif args.shot in (5, 8, 12):
         from challenger import build
+    elif args.shot == 4:
+        from ridge import build
     elif args.shot in (6, 7, 10):
         from balcony import build
     else:
@@ -114,15 +118,18 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--base', type=Path, help='Human Base Meshes 1.4.1 .blend')
     p.add_argument('--out', type=Path, required=True)
-    p.add_argument('--shot', type=int, choices=(3, 5, 6, 7, 8, 9, 10, 11, 12, 13), required=True)
+    p.add_argument('--shot', type=int, choices=SHOTS, required=True)
     p.add_argument('--frames', default='all', help='e.g. 0,30,60:110:5,-1')
     p.add_argument('--samples', type=int, default=32)
     p.add_argument('--width', type=int, default=WIDTH)
     p.add_argument('--device', default='METAL')
     p.add_argument('--preview', action='store_true', help='AgX stills for lighting tests')
     p.add_argument('--replace', action='store_true')
+    p.add_argument('--inscription', action='store_true', help='Shoot the title layer of shot 3')
     args = p.parse_args()
-    if args.shot in (5, 6, 7, 8, 10, 12) and not (args.base and args.base.is_file()):
+    if args.inscription and args.shot != 3:
+        p.error("Only shot 3 has a separate title layer")
+    if args.shot in (4, 5, 6, 7, 8, 10, 12) and not (args.base and args.base.is_file()):
         p.error("Give --base for shots with actors")
     shoot(args)
 

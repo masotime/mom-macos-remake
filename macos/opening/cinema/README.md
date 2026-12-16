@@ -70,3 +70,10 @@ when finished.
   move both the light sources on the ground and the animated projectiles.
   At the default frame rate the first two pass the lens at 55 and 95, and
   the third fills the frame around 150.
+- [The opening titles](cards.py) are independent 3D sets. The custom curves
+  in [lettering.py](lettering.py) define the raised, bevelled inscriptions.
+  For shot 3, render the castle first, then run `shoot.py` again with
+  `--shot 3 --inscription --frames 33:` for the separate title pass.
+  The compositor combines them using a gradual shadow and light sweep.
+- [The ridge](ridge.py) stages the uphill approach of the challenger and
+  seven guards. The camera looks up from below the crest.

@@ -108,8 +108,10 @@ def tone(im, exposure=.98):
     return np.clip(rgb, 0., 1.)
 
 
-def grade(rgb, vign, frame, exposure=1.):
+def grade(rgb, vign, frame, exposure=1., scatter=1.):
     glow = bloom(rgb)
+    if scatter != 1.:
+        glow = rgb+(glow-rgb)*scatter
     graded = tone(glow*vign, exposure*.835)
     # One layer of fine film grain, applied after lens effects.
     grain = np.random.default_rng(1422+frame).standard_normal((*rgb.shape[:2], 1),
@@ -118,13 +120,23 @@ def grade(rgb, vign, frame, exposure=1.):
     return cv.cvtColor(np.clip(out, 0., 255.).astype(np.uint8), cv.COLOR_RGB2BGR)
 
 
-def composite(shot, frame, raw, marks, volume, vign, depth=None):
+def composite(shot, frame, raw, marks, volume, vign, depth=None, title=None):
+    if shot.number <= 2:
+        return grade(raw[:, :, :3], vign, shot.start+frame, .716 if shot.number == 1 else .643, .201)
     sky = volume.sky(shot, frame, marks)
     if sky.shape[:2] != raw.shape[:2]:
         sky = cv.resize(sky, (raw.shape[1], raw.shape[0]), interpolation=cv.INTER_CUBIC)
     # Cycles writes associated alpha in EXR. Do not multiply the foreground again.
     rgb = raw[:, :, :3]+sky*(1.-raw[:, :, 3:4])
-    if shot.number == 8:
+    if shot.number == 3 and title is not None:
+        from edit import ramp
+        amount = ramp(frame, 32, 82)
+        shade = cv.GaussianBlur(title[:, :, 3], (0, 0), rgb.shape[0]*.024)
+        rgb *= (1.-amount*(.491+.489*shade[:, :, None]))
+        rgb *= 1.-amount*title[:, :, 3:4]
+        rgb += title[:, :, :3]*(.589*amount)
+        return grade(rgb, vign, shot.start+frame, scatter=.519)
+    elif shot.number == 8:
         discharge(rgb, frame, marks['staff'])
     elif shot.number == 9:
         strike(rgb, frame, marks, volume)
@@ -160,7 +172,10 @@ def process(args):
                     raise ValueError(f'Bad depth plate at {frame}')
                 if depth.ndim == 3:
                     depth = depth[:, :, 0]
-            im = composite(shot, frame, raw, marks, volume, varnish, depth)
+            title = None
+            if shot.number == 3 and frame > 32:
+                title, _ = plate(args.src/'title'/f'{frame:03}.exr')
+            im = composite(shot, frame, raw, marks, volume, varnish, depth, title)
             if not cv.imwrite(str(dest/f'{frame:03}.jpg'), im, [cv.IMWRITE_JPEG_QUALITY, 95]):
                 raise RuntimeError("Could not write sample")
             print(f'Graded {shot.number:02}/{frame:03}', flush=True)
