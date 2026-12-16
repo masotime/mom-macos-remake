@@ -40,6 +40,12 @@ int main(int argc, const char **argv) {
         if (combat) {
             [image drawInRect:body fromRect:NSMakeRect(5,5,502,502)
                 operation:NSCompositingOperationSourceOver fraction:1];
+        } else if (strcmp(argv[1], "map") == 0) {
+            // Chart and compass from the project's advisors atlas.
+            [image drawInRect:NSMakeRect(102,177,820,757) fromRect:NSMakeRect(420,842,414,411)
+                operation:NSCompositingOperationSourceOver fraction:1];
+            [image drawInRect:NSMakeRect(115,109,366,366) fromRect:NSMakeRect(2,842,414,411)
+                operation:NSCompositingOperationSourceOver fraction:1];
         } else {
             NSGradient *aura = [[NSGradient alloc] initWithStartingColor:rgb(0x64eaff)
                 endingColor:[rgb(0x2344d7) colorWithAlphaComponent:0.0]];

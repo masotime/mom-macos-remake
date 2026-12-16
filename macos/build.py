@@ -219,7 +219,8 @@ def studios(images):
              '-framework', 'AppKit', src/'icon.m', '-o', tools/'icon'], check=True)
         for mode, name, art, required in [
                 ('cutscenes', 'Cutscene Studio', 'lectern', ('SPELLDAT', 'DESC', 'MUSIC')),
-                ('combat', 'Combat Studio', 'company', ('CMBTSND', 'SOUNDFX', 'SPELLDAT', 'NEWSOUND'))]:
+                ('combat', 'Combat Studio', 'company', ('CMBTSND', 'SOUNDFX', 'SPELLDAT', 'NEWSOUND')),
+                ('map', 'Map Studio', 'advisors', ('TERRAIN', 'TERRSTAT'))]:
             with tempfile.TemporaryDirectory(dir=DIST) as stage:
                 app = Path(stage)/(name+'.app')
                 mac, resources = app/'Contents/MacOS', app/'Contents/Resources'
@@ -230,7 +231,12 @@ def studios(images):
                 for item in required:
                     store(game/(item+'.LBX'), data/(item+'.LBX'))
                 licenses(resources)
-                include_art(resources, images)
+                # The map editor never enters combat, cities or wizard setup.
+                art_files = images
+                if mode == 'map':
+                    art_files = [f for f in images if f.parent == Path('maplib/hdart')
+                                 or str(f) in ('skin/advisors.png', 'skin/regalia.png', 'skin/leather.png')]
+                include_art(resources, art_files)
                 png = tools/(mode+'.png')
                 run([tools/'icon', mode, ROOT/'game/magic/skin'/(art+'.png'), png], check=True)
                 publish(app, dict(CFBundleIdentifier='local.masotime.masterofmagic.hd.'+mode,
@@ -246,7 +252,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, default=DEFAULT_DATA)
     parser.add_argument('--reference', action='store_true', help='Also build the ReMoM comparison app')
-    parser.add_argument('--hd', action='store_true', help='Build the 1440p game and both standalone animation studios')
+    parser.add_argument('--hd', action='store_true', help='Build the 1440p game and all three standalone studios')
     args = parser.parse_args()
     source = args.data.resolve()
     BUILD.mkdir(exist_ok=True)

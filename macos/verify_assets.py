@@ -63,7 +63,7 @@ def external_art():
 
 
 def check_bundle_art(app, expected):
-    # Compare independently to the reviewed inventory, even when the three
+    # Compare independently to the reviewed inventory, even when the
     # apps share APFS blocks with the working tree.
     root = app / "Contents/Resources/Art"
     actual = {f.relative_to(root) for f in root.rglob("*") if f.is_file()}
@@ -79,6 +79,7 @@ def check_studios(game, expected):
     for mode, name, required in [
         ("cutscenes", "Cutscene Studio", {"SPELLDAT.LBX", "DESC.LBX", "MUSIC.LBX"}),
         ("combat", "Combat Studio", {"CMBTSND.LBX", "SOUNDFX.LBX", "SPELLDAT.LBX", "NEWSOUND.LBX"}),
+        ("map", "Map Studio", {"TERRAIN.LBX", "TERRSTAT.LBX"}),
     ]:
         bundle = game.with_name(name + ".app")
         info = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
@@ -93,7 +94,11 @@ def check_studios(game, expected):
         for file in required:
             if (data / file).is_symlink() or digest(data / file) != digest(game / "Contents/Resources/GameData" / file):
                 raise ValueError(f"Missing or linked local file in {name} {file}")
-        check_bundle_art(bundle, expected)
+        art = expected
+        if mode == "map":
+            art = {file: sha for file, sha in expected.items() if file.parts[0] == "maplib"
+                   or str(file) in {"skin/advisors.png", "skin/regalia.png", "skin/leather.png"}}
+        check_bundle_art(bundle, art)
 
 
 def check_movie(app):
@@ -120,7 +125,7 @@ def check_movie(app):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path, help="also verify the HD artwork and movie inside this local app")
-    parser.add_argument("--studios", action="store_true", help="verify both studios built next to --app")
+    parser.add_argument("--studios", action="store_true", help="verify all studios built next to --app")
     args = parser.parse_args()
     if args.studios and not args.app:
         parser.error("--studios requires --app")

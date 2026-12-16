@@ -398,3 +398,16 @@ func EncounterArtOn(plane data.Plane, kind EncounterType) *ebiten.Image {
 }
 
 func EncounterArt(kind EncounterType) *ebiten.Image { return EncounterArtOn(data.PlaneArcanus, kind) }
+
+// DrawHDRegion projects a fog-free rectangle of the live map into the
+// destination, including non-zero-origin subimages used by Studio and setup.
+// The origin is in tiles so zooming never needs a resampled screenshot.
+func (m *Map) DrawHDRegion(dst *ebiten.Image, left, top, columns, rows float64, tick uint64) {
+	r := dst.Bounds()
+	tw, th := float64(m.TileWidth()), float64(m.TileHeight())
+	var geo ebiten.GeoM
+	geo.Translate(-left*tw, -top*th)
+	geo.Scale(float64(r.Dx())/(columns*scale.Scale(tw)), float64(r.Dy())/(rows*scale.Scale(th)))
+	geo.Translate(scale.Unscale(float64(r.Min.X)), scale.Unscale(float64(r.Min.Y)))
+	m.DrawHDLandscape(dst, geo, tick, nil)
+}

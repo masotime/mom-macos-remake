@@ -1,16 +1,37 @@
-# Cutscene Studio and Combat Studio
+# Map Studio, Cutscene Studio and Combat Studio
 
-Use the two apps in `dist/` to check an animation without loading a campaign. The studios start before the game opens its profile, saves or presets. They use the game's Metal renderer and your local Classic sound and music archives.
+Use the standalone apps in `dist/` to inspect maps and animations without loading a campaign. They share the game's Metal renderer. Map Studio saves layouts in a separate Maps folder. The animation studios use your local Classic sound and music archives.
 
-From the repository root, follow the [setup guide](../../README.md) to set `MOM_DATA`. Build once, then open either app whenever needed.
+From the repository root, follow the [setup guide](../../README.md) to set `MOM_DATA`. Build once, then open any app whenever needed.
 
 ```sh
 python3 macos/with_go_cache.py python3 macos/build.py --hd --data "$MOM_DATA"
+open "dist/Map Studio.app"
 open "dist/Cutscene Studio.app"
 open "dist/Combat Studio.app"
 ```
 
 The game still starts at the opening movie. To work from source, run `python3 macos/with_go_cache.py go run -mod=readonly ./game/magic -sandbox=cutscenes -data "$MOM_DATA"`. Use `-sandbox=combat` for the unit viewer. Add `-music=false` to start muted.
+
+## Map Studio
+
+Launch **Map Studio.app** or use `-sandbox=map` with the source command above. It opens a fresh medium world. **New map** offers three land sizes and two blank canvases, grassland and ocean. Every choice creates one 60 × 40 Arcanus and one 60 × 40 Myrror. Switch planes with **Tab** to inspect the same position and zoom.
+
+| Action | Control |
+| --- | --- |
+| Paint a tile or a continuous stroke | Select **Terrain**, **Nodes & sites** or **Resources**, then a picture. Click or drag. Terrain brushes cover 1, 3 or 5 tiles on a side. |
+| Compare a resource against different terrain | Paint the resource on land, then paint new land types underneath it. Hover for a magnified view. Water clears objects and updates nearby coasts and lakes. |
+| Sample or remove a feature | Option-click to pick it up as the current brush. Right-click or use **Erase object** to clear it. Removing a node leaves grass. |
+| Inspect influence | Hover a node or toggle **Auras** with **A**. The colors show each realm's actual footprint. A new node needs space for its aura. Changing its realm keeps the footprint. |
+| Check a tower | Place a tower on land. Its paired entrance needs an empty square on the opposite plane. Water there becomes a small island. Clearing an entrance removes its twin. |
+| Mark a capital | Choose **Mark start** and click empty land away from the edges. Right-click a numbered marker to remove it. Numbers identify locations. Each wizard draws a position independently of those numbers. |
+| Move the view | Scroll over the map or use **+** and **−**. Hold Space and drag, or use arrow keys. **0** fits the whole plane. **G** toggles the grid. |
+| Undo or redo | Command-Z and Shift-Command-Z work across both planes. The last 64 strokes are available until you create or open another map. |
+| Manage maps | Command-N creates a map. Command-S saves both planes. Shift-Command-S saves a copy. Command-O opens the library. Escape cancels a dialog. |
+
+Map files live under `~/Library/Application Support/Master of Magic HD/Maps/` with the extension `.mom-map`. Back up this directory with your personal saves. A layout records terrain variants, resource and site locations, node footprints and start markers. It contains no original artwork, armies or player data. Keep personal layouts outside Git.
+
+For implementation and tests see [brushes](../../game/magic/maplib/paint.go), [layout validation](../../game/magic/maplib/layout.go), [storage](../../game/magic/maplib/map_library.go), [controls](../../game/magic/studio/map_app.go), [palette and inspector](../../game/magic/studio/map_view.go), [dialogs](../../game/magic/studio/map_dialog.go) and [input tests](../../game/magic/studio/map_test.go).
 
 ## Compare scenes
 
@@ -126,7 +147,7 @@ Combat rehearses **Idle**, **Move**, **Melee**, **Ranged** when available, **Def
 
 ## Development checks
 
-The [packager](../build.py) signs each app with a separate identity. Cutscene Studio carries SPELLDAT, DESC and MUSIC. Combat Studio carries SPELLDAT, CMBTSND, NEWSOUND and SOUNDFX. Their art is self-contained. On APFS the builder clones the large images so the apps can share disk blocks. Keep the apps and any recordings with licensed audio private.
+The [packager](../build.py) signs each app with a separate identity. Cutscene Studio carries SPELLDAT, DESC and MUSIC. Combat Studio carries SPELLDAT, CMBTSND, NEWSOUND and SOUNDFX. Map Studio carries TERRAIN and TERRSTAT plus the landscape and interface art it uses. Their art is self-contained. On APFS the builder clones the large images so the apps can share disk blocks. Keep the apps and any recordings with licensed audio private.
 
 For repeated captures, use `studio.New`, copy `app.Stage().Take()`, change the inputs and call `app.Inspect(take, frame)`. In the Metal draw loop call `app.Draw` for a 2560 × 1440 view with controls, or `stage.DrawFrame` on a 2240 × 1400 target for the scene alone. Valid frame numbers run from zero through `stage.Duration()-1`. `stage.Soundtrack()` supplies stereo float32 at 44.1 kHz, 735 sample pairs per frame, or nil for a silent take. Close the app when done.
 

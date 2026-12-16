@@ -16,7 +16,7 @@ For the HD build, use an Apple silicon Mac, Apple command line tools, Go 1.27 or
 
 ## Build the latest version
 
-Use Git with SHA-256 repository support. The original checkpoint used Git 2.56.1. Clone `main` for the game and both animation studios. The historical tag `hd-checkpoint-2026-12-13` predates the studios. Set `MOM_DATA` to the directory containing `MAGIC.LBX`, `INTRO.LBX` and the other English Classic archives.
+Use Git with SHA-256 repository support. The original checkpoint used Git 2.56.1. Clone `main` for the game and all three studios. The historical tag `hd-checkpoint-2026-12-13` predates the studios. Set `MOM_DATA` to the directory containing `MAGIC.LBX`, `INTRO.LBX` and the other English Classic archives.
 
 ```sh
 git clone https://github.com/masotime/mom-macos-remake.git
@@ -52,7 +52,9 @@ python3 macos/with_go_cache.py python3 macos/build.py --hd --data "$MOM_DATA"
 open "dist/Master of Magic HD.app"
 ```
 
-The builder signs three arm64 apps in `dist/`. **Cutscene Studio** previews spell discoveries and [outpost founding](macos/studios/README.md#outpost-landscapes). Compare nine terrains across both planes. **Combat Studio** previews units, formations, attacks and [combat effects](macos/studios/README.md#combat-effects). Press **/** to find a spell or **T** to play through the selected list. Open either app directly, pick a scene and drag the timeline. See [studio controls, timing and sources](macos/studios/README.md) for details.
+The builder signs four arm64 apps in `dist/`. [**Map Studio**](macos/studios/README.md#map-studio) generates and paints both campaign planes, including nodes, resources, lairs, linked towers and starting cities.
+
+**Cutscene Studio** previews spell discoveries and [outpost founding](macos/studios/README.md#outpost-landscapes). Compare nine terrains across both planes. **Combat Studio** previews units, formations, attacks and [combat effects](macos/studios/README.md#combat-effects). Press **/** to find a spell or **T** to play through the selected list. Open either app directly, pick a scene and drag the timeline. See [studio controls, timing and sources](macos/studios/README.md) for details.
 
 The game uses the optional GOG icon if `gog_master_of_magic_2.0.0.3.sh` is next to the DOS directory. All three apps contain licensed files. Keep them private.
 
@@ -76,6 +78,7 @@ Back up `~/Library/Application Support/Master of Magic HD/` separately for perso
 | --- | --- |
 | Controls, startup and game options | [Mac guide](macos/README.md) · [Startup](macos/opening/README.md) · [Bookshelves](macos/opening/options.md) |
 | Map controls, city budgets and empire income | [Gameplay guide and regression checks](macos/coverage/gameplay.md) |
+| Generate, edit and save both planes | [Map Studio](macos/studios/README.md#map-studio) |
 | Preview spells, settlers and combat units | [Cutscene Studio and Combat Studio](macos/studios/README.md) |
 | Unit cards, saves, movement and earlier animations | [Playtest changes and checks](docs/rules/field-notes.md) |
 | Wizard presets and research | [Presets](macos/opening/presets.md) · [Classic spellbook rules](macos/opening/spellbooks.md) |

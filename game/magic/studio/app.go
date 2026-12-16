@@ -14,6 +14,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/kazzmir/master-of-magic/game/magic/audio"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/lib/font"
 	"github.com/kazzmir/master-of-magic/lib/lbx"
@@ -21,7 +22,7 @@ import (
 
 // Run starts before the campaign configures its application support folder.
 // Launching, changing scenarios and closing these apps never touch saves.
-func Run(mode, path string, sound bool) error {
+func Run(mode, path string, sound bool, profile string) error {
 	var scene Scene
 	title := "Cutscene Studio"
 	switch mode {
@@ -30,8 +31,10 @@ func Run(mode, path string, sound bool) error {
 	case "combat":
 		scene = Combat
 		title = "Combat Studio"
+	case "map":
+		title = "Map Studio"
 	default:
-		return fmt.Errorf("unknown sandbox %q, choose cutscenes or combat", mode)
+		return fmt.Errorf("unknown sandbox %q, choose cutscenes, combat or map", mode)
 	}
 	var cache *lbx.LbxCache
 	if path == "" {
@@ -54,6 +57,14 @@ func Run(mode, path string, sound bool) error {
 	scale.HD = true
 	scale.UpdateScale(7)
 	font.EnableHD()
+	if mode == "map" {
+		app, err := NewMapStudio(cache, maplib.MapLibrary(filepath.Join(profile, "Maps")))
+		if err != nil {
+			return err
+		}
+		ebiten.SetWindowClosingHandled(true)
+		return runWindow(title, app)
+	}
 	audio.Initialize()
 	app, err := New(cache, scene)
 	if err != nil {
@@ -66,11 +77,15 @@ func Run(mode, path string, sound bool) error {
 			return err
 		}
 	}
+	return runWindow(title, app)
+}
+
+func runWindow(title string, app ebiten.Game) error {
 	width, height := ebiten.Monitor().Size()
 	size := max(1, min(120, (width-48)/16, (height-96)/9))
 	ebiten.SetWindowSize(size*16, size*9)
 	ebiten.SetWindowTitle(title)
-	// Both tools can stay open. Suspend playback and the audio device
+	// Multiple tools can stay open. Suspend playback and the audio device
 	// for the inactive studio so its loop cannot play over the other one.
 	ebiten.SetRunnableOnUnfocused(false)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)

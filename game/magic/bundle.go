@@ -10,6 +10,10 @@ import (
 )
 
 func applicationSupport() (string, error) {
+    return supportForEdition(edition)
+}
+
+func supportForEdition(edition string) (string, error) {
     root, err := os.UserConfigDir()
     if err != nil {
         return "", err
