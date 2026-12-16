@@ -42,9 +42,8 @@ def check_files(rows):
 
 
 def check_art():
-    if picture.REELS.is_dir():
-        picture.assemble(picture.REELS)
-        print("Verified the silent CG opening.")
+    picture.assemble(picture.REELS)
+    print("Verified the silent CG opening.")
     files = check_files(table(HERE / "coverage/assets.tsv"))
     current = set(embeds(ROOT))
     if current != files:
@@ -110,8 +109,7 @@ def check_studios(game, expected):
 
 def check_movie(app):
     movie = app / "Contents/Resources/GameData/IntroHD"
-    if (picture.REELS.is_dir()
-            and digest(movie.parent/"INTRO.LBX") == picture.ORIGINAL):
+    if digest(movie.parent/"INTRO.LBX") == picture.ORIGINAL:
         picture.verify(movie.parent)
         print("Verified the CG opening and length of the private mix.")
         if not movie.is_dir():

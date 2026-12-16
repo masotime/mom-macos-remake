@@ -125,7 +125,7 @@ def main():
     check(original==archives(app/"Contents/Resources/GameData"),"Archive digest mismatch")
     film=app/"Contents/Resources/GameData/IntroHD/index.json"
     opening={}
-    if original["INTRO.LBX"]==picture.ORIGINAL and picture.REELS.is_dir():
+    if original["INTRO.LBX"]==picture.ORIGINAL:
         opening["picture"]=picture.verify(film.parents[1])
         opening["picture_frames"]=1650
     if film.exists() or not opening:
