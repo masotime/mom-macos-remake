@@ -854,7 +854,7 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
             buyIndex = 1
         },
         LeftClickRelease: func(element *uilib.UIElement) {
-            if !canBuy {
+            if !canBuy && (!scale.HD || buyAmount <= 0) {
                 return
             }
 
@@ -878,12 +878,17 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
             } else {
                 name = cityScreen.City.ProducingUnit.Name
             }
-            message := fmt.Sprintf("Do you wish to spend %v by purchasing a %v?", buyAmount, name)
             if scale.HD {
-                message = fmt.Sprintf("Spend %d gold to finish %s in %s?", buyAmount, name, cityScreen.City.Name)
+                message := rushQuote(name, cityScreen.City.Name, buyAmount, cityScreen.Player.Gold)
+                choices := []uilib.Selection{{Name: "OK", Action: no, Cancel: true}}
+                if canBuy {
+                    choices = []uilib.Selection{{Name: "Cancel", Action: no, Cancel: true}, {Name: "Buy", Action: yes}}
+                }
+                group.AddElements(uilib.MakeHDDecision(group, 1, message, true, nil, choices...))
+            } else {
+                message := fmt.Sprintf("Do you wish to spend %v by purchasing a %v?", buyAmount, name)
+                group.AddElements(uilib.MakeConfirmDialog(group, cityScreen.LbxCache, &cityScreen.ImageCache, message, false, yes, no))
             }
-            elements := uilib.MakeConfirmDialog(group, cityScreen.LbxCache, &cityScreen.ImageCache, message, false, yes, no)
-            group.AddElements(elements)
             ui.AddGroup(group)
 
         },

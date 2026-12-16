@@ -192,7 +192,7 @@ func TestArriveOrWaitForInfantry(t *testing.T) {
 			if p.SelectedStack != nil || !s.OutOfMoves() || len(s.CurrentPath) != 1 {
 				t.Fatal("unfinished group automatically split or reactivated")
 			}
-			stopMarch(s)
+			stopMarch(p, s)
 		}
 		if !s.HasMoves() || !s.IsActive(horse) || s.IsActive(foot) || !s.GetRemainingMoves().Equals(fraction.FromInt(1)) {
 			t.Fatal("horse cannot continue after arrival")
@@ -302,5 +302,58 @@ func TestSailSeparately(t *testing.T) {
 	party, now := movingParty(s, false)
 	if !now || party.Size() != 2 || !party.ContainsUnit(passenger) || party.ContainsUnit(spare) || len(leftBehind(s, party).Stranded()) > 0 {
 		t.Fatal("passenger should travel with the selected ship")
+	}
+}
+
+func TestPathfindingImmediatelyOnStopping(t *testing.T) {
+	g, p, s := routeWorld(units.Longbowmen)
+	climber := units.MakeOverworldUnit(units.HeroBrax, 29, 5, s.Plane())
+	stationary := p.AddStack(player.MakeUnitStackFromUnits([]units.StackUnit{climber}))
+	passing := p.AddStack(player.MakeUnitStackFromUnits([]units.StackUnit{units.MakeOverworldUnit(units.HighMenCavalry, 29, 5, s.Plane())}))
+	passing.CurrentPath = pathfinding.Path{{28, 5}}
+	s.CurrentPath = pathfinding.Path{{0, 5}}
+	stopMarch(p, s)
+	if p.SelectedStack != stationary || stationary.Size() != 2 || len(p.Stacks) != 2 || len(passing.CurrentPath) != 1 {
+		t.Fatal("stopped party did not join the stationary garrison or interfered with a passing march")
+	}
+	check := func(want string) {
+		t.Helper()
+		party, now := movingParty(stationary, false)
+		label, _, _ := travelBadge(party.Travel())
+		if !now || label != want || stationary.HasPathfinding() != (want == "Pathfinding") {
+			t.Fatalf("got %q for %+v, want %q", label, party.Travel(), want)
+		}
+	}
+	check("Pathfinding")
+	stationary.SetActive(climber, false)
+	check("Forester")
+	stationary.ToggleActive(climber)
+	check("Pathfinding")
+	// Unknown terrain must neither reveal its real price nor lose the
+	// discount. Two adjacent steps in one turn need no confirmation.
+	p.ArcanusFog[0][5] = data.FogTypeUnexplored
+	p.ArcanusFog[1][5] = data.FogTypeUnexplored
+	plan := g.Model.travelPlan(p, stationary, pathfinding.Path{{0, 5}, {1, 5}}, true)
+	if !plan.uncertain || plan.today != 2 || plan.turns != 1 {
+		t.Fatalf("immediate estimate %+v", plan)
+	}
+	climber.SetMovesLeft(true, fraction.Zero())
+	stationary.EnableMovers()
+	check("Forester")
+}
+
+func TestTravelBadge(t *testing.T) {
+	for _, tc := range []struct {
+		m    player.TravelMode
+		want string
+	}{
+		{player.TravelMode{Mountaineer: true}, "Mountaineer"},
+		{player.TravelMode{Pathfinding: true}, "Pathfinding"},
+		{player.TravelMode{Flying: true, Pathfinding: true}, ""},
+		{player.TravelMode{Sailing: true, Forester: true}, ""},
+	} {
+		if got, _, _ := travelBadge(tc.m); got != tc.want {
+			t.Errorf("%+v got %q", tc.m, got)
+		}
 	}
 }

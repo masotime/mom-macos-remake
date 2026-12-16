@@ -398,3 +398,10 @@ func DrawBuildingNotice(dst *ebiten.Image, city string, race data.Race, id build
 	skin.Center(dst, name, image.Rect(137, 85, 276, 104), 11.5, skin.Cream, a)
 	skin.Center(dst, "Construction complete", image.Rect(139, 105, 274, 117), 7, skin.Quiet, a)
 }
+
+func rushQuote(project, city string, price, gold int) string {
+	if gold < price {
+		return fmt.Sprintf("Finishing %s in %s costs %d gold.\nTreasury now  %d gold\nStill needed  %d gold", project, city, price, gold, price-gold)
+	}
+	return fmt.Sprintf("Finish %s in %s for %d gold?\nTreasury now  %d gold\nAfter purchase  %d gold", project, city, price, gold, gold-price)
+}

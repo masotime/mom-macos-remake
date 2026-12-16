@@ -277,10 +277,9 @@ func (stack *UnitStack) GetActiveUnitWithAbility(ability data.AbilityType) units
     return nil
 }
 
-// returns true if none of the active units in the stack have the given ability
-// if a single unit has the ability then return false
+// Orders split the active party before evaluating its travel abilities.
 func (stack *UnitStack) HasPathfinding() bool {
-    return stack.Travel().Pathfinding
+    return MakeUnitStackFromUnits(stack.ActiveUnits()).Travel().Pathfinding
 }
 
 func (stack *UnitStack) AllActive() bool {

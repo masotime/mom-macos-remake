@@ -3654,7 +3654,7 @@ func (game *Game) doPlayerUpdate(yield coroutine.YieldFunc, player *playerlib.Pl
         } else if clickedMap && !scale.Wide {
             // HD has a separate Stop route control. Clicking a selected
             // army again must not silently discard its remaining orders.
-            stopMarch(stack)
+            stopMarch(player, stack)
         }
     } else if scale.Wide && clickedMap {
         // With no army selected on this plane, a click can inspect an

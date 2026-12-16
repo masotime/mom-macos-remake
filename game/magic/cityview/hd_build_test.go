@@ -293,3 +293,18 @@ func TestCityPlotCatalogue(t *testing.T) {
 		check(105 + kind)
 	}
 }
+
+func TestRushQuote(t *testing.T) {
+	for _, tc := range []struct {
+		gold int
+		want string
+	}{
+		{168, "Finish Swordsmen in Alderkeep for 120 gold?\nTreasury now  168 gold\nAfter purchase  48 gold"},
+		{120, "Finish Swordsmen in Alderkeep for 120 gold?\nTreasury now  120 gold\nAfter purchase  0 gold"},
+		{20, "Finishing Swordsmen in Alderkeep costs 120 gold.\nTreasury now  20 gold\nStill needed  100 gold"},
+	} {
+		if got := rushQuote("Swordsmen", "Alderkeep", 120, tc.gold); got != tc.want {
+			t.Errorf("balance %d: %q", tc.gold, got)
+		}
+	}
+}

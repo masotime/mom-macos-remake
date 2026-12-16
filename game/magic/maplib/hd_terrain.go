@@ -368,7 +368,7 @@ func (art *landscapeArt) drawExtra(screen *ebiten.Image, geo ebiten.GeoM, r *hda
 	case *ExtraOpenTower:
 		art.landmark(screen, geo, r.Sites[11], cx, cy)
 	case *ExtraBonus:
-		if img := hdart.Bonus(e.Bonus); img != nil {
+		if img := hdart.MapBonus(e.Bonus); img != nil {
 			paintFeature(screen, geo, art.shadow, cx+.03, cy, .84, .45, 1)
 			paintFeature(screen, geo, img, cx, cy-.1, .62, .70, 1)
 		}

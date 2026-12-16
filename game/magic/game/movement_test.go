@@ -220,3 +220,44 @@ func TestInvisibleOverlandObservation(t *testing.T) {
 		t.Fatal("friendly invisible force hidden")
 	}
 }
+
+func TestJoinedPathfindersAfterLoad(t *testing.T) {
+	td := campaignMovementData(t)
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m, _, _ := raidWorld()
+		m.Plane = plane
+		m.ArcanusMap.Data, m.MyrrorMap.Data = td, td
+		p := m.GetHumanPlayer()
+		p.AddUnit(units.MakeOverworldUnit(units.Longbowmen, 4, 5, plane))
+		p.AddUnit(units.MakeOverworldUnit(units.DwarfSwordsmen, 4, 5, plane))
+		p.LiftFogSquare(4, 5, 2, plane)
+		w := m.GetMap(plane)
+		w.Map.Terrain[4][5] = terrain.TileForest1.Index(plane)
+		w.Map.Terrain[3][5] = terrain.TileLand.Index(plane)
+		w.Map.Terrain[2][5] = terrain.TileMountain1.Index(plane)
+		for _, loaded := range []bool{false, true} {
+			if loaded {
+				m = roundTripFieldwork(t, m)
+			}
+			p = m.GetHumanPlayer()
+			s := p.FindStack(4, 5, plane)
+			if s == nil || !s.HasPathfinding() {
+				t.Fatalf("missing pathfinders on %v after load %v", plane, loaded)
+			}
+			for _, x := range []int{3, 2} {
+				cost, ok := m.ComputeTerrainCost(s, x+1, 5, x, 5, m.GetMap(plane), nil)
+				if !ok || cost.ToFloat() != .5 {
+					t.Fatalf("%v x=%d cost %v allowed %t", plane, x, cost, ok)
+				}
+				if loaded {
+					s.Move(-1, 0, cost, m.GetNormalizeCoordinateFunc())
+				}
+			}
+		}
+		m = roundTripFieldwork(t, m)
+		s := m.GetHumanPlayer().FindStack(2, 5, plane)
+		if s == nil || s.Size() != 2 || !s.OutOfMoves() || m.GetMap(plane).Map.Terrain[3][5] != terrain.TileLand.Index(plane) {
+			t.Fatal("movement or old terrain did not survive the round trip")
+		}
+	}
+}

@@ -48,7 +48,7 @@ func (m *GameModel) FindPath(oldX, oldY, newX, newY int, owner *player.Player, s
 			if mode.Flying {
 				return 1
 			}
-			if mode.Pathfinding && mode.Swimming {
+			if mode.Pathfinding && !mode.Sailing {
 				return 0.5
 			}
 			// Prefer known routes. Actual passage is checked on arrival.

@@ -366,7 +366,7 @@ game/magic/game/hd_heroes.go	drawNamePanel	5	HD art 5	614257ec7538f0402d80702d
 game/magic/game/hd_heroes.go	drawVault	20	HD art 20	6c7e96754ad0abffd428d46f
 game/magic/game/hd_heroes.go	drawVaultHero	5	HD art 5	b4961ee40a3b3d9c827606ef
 game/magic/game/hd_heroes.go	drawVaultSlot	4	HD art 4	0cda3ced742f37971303cea4
-game/magic/game/hd_hud.go	Game.drawHD	21	HD art 12 / canvas 1 / composition 5 / native 3	350254a398f11a466d5b432f
+game/magic/game/hd_hud.go	Game.drawHD	24	HD art 15 / canvas 1 / composition 5 / native 3	a0afe49e258115d73559ba78
 game/magic/game/hd_hud.go	hdView.drawThinking	4	HD art 2 / canvas 1 / native 1	51a65a1deca18207051c1b6b
 game/magic/game/hd_hud.go	hdView.highlight	1	composition 1	4f8bc387451678061d0ce2bd
 game/magic/game/hd_laboratory.go	DiscoverySkip.Draw	13	HD art 13	2b8c5ae4a1c897e93ed9b922
@@ -468,10 +468,12 @@ game/magic/maplib/hd_roads.go	ExtraRoad.paintRoad	1	native 1	20a99a6510369214371
 game/magic/maplib/hd_terrain.go	EncounterArtOn	1	HD art 1	59884b35fc156b72e4d5cb4a
 game/magic/maplib/hd_terrain.go	Map.drawLandscape	5	HD art 2 / composition 2 / native 1	59e777bcf34f79d483a7a796
 game/magic/maplib/hd_terrain.go	Map.landscapeTexture	2	canvas 1 / native 1	26696062b971464cd16e7bdc
-game/magic/maplib/hd_terrain.go	landscapeArt.drawExtra	2	HD art 2	5e0d038d6283830ee2866c66
+game/magic/maplib/hd_terrain.go	landscapeArt.drawExtra	2	HD art 2	ab41d4ab31c15012a47d0c7e
 game/magic/maplib/hd_terrain.go	landscapeArt.drawRelief	1	native 1	6361b593421c3e951de5caa9
 game/magic/maplib/hd_terrain.go	loadLandscape	6	HD art 1 / native 4 / shader 1	b55250da97027ffb281e0683
 game/magic/maplib/hd_terrain.go	paintFeature	1	native 1	eb540789ec191b491d2e6348
+game/magic/maplib/hdart/bonuses.go	init	1	native 1	5028a35ecfd509029b88762f
+game/magic/maplib/hdart/bonuses.go	rimOre	1	composition 1	ae897e0bf96eeafae2e64657
 game/magic/maplib/hdart/sheets.go	plate.cut	2	native 2	33615692ebc94a2dd29899d9
 game/magic/maplib/hdart/sheets.go	plate.read	2	HD art 1 / native 1	d9e1652230b6f18b87a594fe
 game/magic/maplib/map.go	ExtraBonus.DrawLayer1	2	upstream 2	20cf581334b7a073a8d87553

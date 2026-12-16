@@ -199,7 +199,7 @@ func (game *Game) handleHD(yield coroutine.YieldFunc, p *player.Player) bool {
 	}
 	capital, stop := game.hd.travelControls(p.SelectedStack)
 	if selected(stop) {
-		stopMarch(p.SelectedStack)
+		stopMarch(p, p.SelectedStack)
 		game.RefreshUI()
 		return true
 	}

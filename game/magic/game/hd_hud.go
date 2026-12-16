@@ -303,11 +303,25 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 				hovered = fmt.Sprintf("%s left   ·   (%d, %d)", tileCount(len(path)), end.X, end.Y)
 			}
 		}
+		party, now := movingParty(stack, city != nil)
+		mode := party.Travel()
+		if !now {
+			mode = player.TravelMode{}
+		}
+		movement, icon := unitview.Movement(mode.Flying, mode.Sailing, mode.Swimming)
+		if title, symbol, hint := travelBadge(mode); title != "" {
+			if point.In(bounds(cx-191, 980, 382, 62)) {
+				hovered = hint
+			}
+			paint(screen, icon, bounds(cx-183, 988, 42, 42))
+			label(screen, fmt.Sprintf("%.1f", stack.GetRemainingMoves().ToFloat()), cx-104, 1009, 33, 64, true, celadon)
+			paint(screen, skin.Symbol(symbol), bounds(cx-47, 983, 52, 52))
+			label(screen, title, cx+101, 1009, 29, 178, true, gold)
+		} else {
+			paint(screen, icon, bounds(cx-134, 985, 46, 46))
+			label(screen, fmt.Sprintf("%s   %.1f", movement, stack.GetRemainingMoves().ToFloat()), cx+34, 1009, 33, 244, true, celadon)
+		}
 		label(screen, hovered, cx, 959, 30, 376, false, cream)
-		moves := stack.GetRemainingMoves().ToFloat()
-		movement, icon := unitview.Movement(active > 0 && stack.AllFlyers(), sailing, active > 0 && stack.AllSwimmers())
-		paint(screen, icon, bounds(cx-134, 985, 46, 46))
-		label(screen, fmt.Sprintf("%s   %.1f", movement, moves), cx+34, 1009, 33, 244, true, celadon)
 		if focus.toggle.Empty() {
 			hdButton(screen, focus.center, "Center on unit", false, true)
 		} else {
@@ -420,4 +434,24 @@ func (v *hdView) drawThinking(dst *ebiten.Image, tick uint64) {
 	op.GeoM.Translate(20, hdMapTop+16)
 	op.ColorScale.ScaleAlpha(alpha)
 	dst.DrawImage(s, &op)
+}
+
+// The same precedence as stepCost. A flying party cannot claim a walking
+// discount, and a ship in port doesn't borrow skills from its garrison.
+func travelBadge(m player.TravelMode) (label, symbol, hint string) {
+	switch {
+	case m.Flying, m.Sailing:
+		return "", "", ""
+	case m.Pathfinding:
+		hint = "Half a move per passable tile"
+		if m.Forester && m.Mountaineer {
+			hint = "Forester + Mountaineer  ·  ½ move"
+		}
+		return "Pathfinding", "Path Finding", hint
+	case m.Forester:
+		return "Forester", "Forester", "The party travels faster in forests"
+	case m.Mountaineer:
+		return "Mountaineer", "Mountaineer", "Faster in mountains, slower on plains"
+	}
+	return "", "", ""
 }

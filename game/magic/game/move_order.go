@@ -184,6 +184,7 @@ func (model *GameModel) travelPlanOn(owner *player.Player, party *player.UnitSta
 		remaining = fraction.Zero()
 	}
 	speed := party.TravelSpeed()
+	mode := party.Travel()
 	getStack := func(x, y int) (player.PathStack, bool) {
 		s := owner.ArmyAt(m.WrapX(x), y, plane)
 		return s, s != nil
@@ -199,6 +200,11 @@ func (model *GameModel) travelPlanOn(owner *player.Player, party *player.UnitSta
 		// Never reveal the cost of unexplored terrain through an ETA.
 		cost := fraction.FromInt(1)
 		if fog.GetFog(next.X, next.Y) == data.FogTypeUnexplored || fog.GetFog(here.X, here.Y) == data.FogTypeUnexplored {
+			// Estimate ordinary passable terrain without looking behind fog.
+			// A newly combined group already has the half-step discount.
+			if mode.Pathfinding && !mode.Flying && !mode.Sailing {
+				cost = fraction.Make(1, 2)
+			}
 			order.uncertain = true
 		} else if c, ok := model.ComputeTerrainCost(party, here.X, here.Y, next.X, next.Y, m, getStack); ok {
 			cost = c
@@ -246,9 +252,15 @@ func (game *Game) finishMarch(p *player.Player, s *player.UnitStack) {
 	game.RefreshUI()
 }
 
-func stopMarch(s *player.UnitStack) {
+func stopMarch(p *player.Player, s *player.UnitStack) {
 	s.CurrentPath = nil
 	s.SetBuildRoadPath(nil)
+	// A passing company was deliberately kept separate while it had
+	// orders. Once stopped, it must share travel skills immediately.
+	// Never pull in another march or a guard on the other plane.
+	if other := p.StationaryStack(s.X(), s.Y(), s.Plane(), s); other != nil {
+		s = p.MergeStacks(other, s)
+	}
 	s.EnableMovers()
 	s.DisableNonTransport()
 }
