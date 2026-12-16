@@ -10,6 +10,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	audiolib "github.com/hajimehoshi/ebiten/v2/audio"
 	"github.com/kazzmir/master-of-magic/game/magic/audio"
+	"github.com/kazzmir/master-of-magic/game/magic/music"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
@@ -69,14 +70,17 @@ type Intro struct {
 	AnimationSpeed uint64
 	FramesShown    int
 	Restored       int
+	Pictures       int
 	Muted          bool
 
-	cache  *lbx.LbxCache
-	frames <-chan frame
-	cancel context.CancelFunc
-	active frame
-	image  *ebiten.Image
-	player *audiolib.Player
+	cache    *lbx.LbxCache
+	frames   <-chan frame
+	cancel   context.CancelFunc
+	active   frame
+	image    *ebiten.Image
+	player   *audiolib.Player
+	rendered bool
+	score    *music.CuePlayer
 }
 
 func MakeIntro(cache *lbx.LbxCache, speed uint64) (*Intro, error) {
@@ -87,11 +91,16 @@ func MakeIntro(cache *lbx.LbxCache, speed uint64) (*Intro, error) {
 	if movie.TotalEntries() == 0 || speed == 0 {
 		return nil, fmt.Errorf("invalid opening with %d scenes and speed %d", movie.TotalEntries(), speed)
 	}
+	var reader decoder
+	if scale.HD && speed == DefaultAnimationSpeed && movie.TotalEntries() == len(exposures) {
+		reader = picture(cache.Base)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	frames := make(chan frame, 2)
-	go stream(ctx, movie, cache.Base, scale.HD, frames)
+	go stream(ctx, movie, cache.Base, scale.HD, reader, frames)
 	return &Intro{
 		MaxScene:       Scene(movie.TotalEntries()),
+		rendered:       reader != nil,
 		AnimationSpeed: speed,
 		cache:          cache,
 		frames:         frames,
@@ -115,6 +124,11 @@ func (intro *Intro) Close() {
 	intro.cancel()
 	intro.cancel = nil
 	intro.stopSound()
+	if intro.score != nil {
+		intro.score.Pause()
+		intro.score.Close()
+		intro.score = nil
+	}
 	if intro.image != nil {
 		intro.image.Deallocate()
 		intro.image = nil
@@ -127,6 +141,9 @@ func (intro *Intro) Close() {
 // a long pause cannot trap input behind a backlog of frame decodes.
 func (intro *Intro) Advance(elapsed time.Duration) IntroState {
 	target := uint64(max(0, elapsed)*ebiten.DefaultTPS/time.Second) + 1
+	if intro.score != nil && audio.IsReady() && intro.score.IsPlaying() {
+		target = uint64(intro.score.NextFrame(max(0, int(intro.Counter)-1))) + 1
+	}
 	stop := min(target, intro.Counter+intro.AnimationSpeed)
 	for intro.Counter < stop {
 		if intro.Update() == IntroStateDone {
@@ -144,13 +161,14 @@ func (intro *Intro) Update() IntroState {
 	if intro.cancel == nil {
 		return IntroStateDone
 	}
-	if intro.Counter%intro.AnimationSpeed == 0 {
+	first := intro.Counter%intro.AnimationSpeed == 0
+	if first || (intro.active.rendered && intro.Counter%(DefaultAnimationSpeed/picturesPerExposure) == 0) {
 		next, ok := <-intro.frames
 		if !ok {
 			intro.Close()
 			return IntroStateDone
 		}
-		if next.index == 0 {
+		if first && next.index == 0 {
 			log.Printf("Opening scene %d of %d (%d frames)", next.scene+1, intro.MaxScene, next.count)
 		}
 		if next.picture != intro.active.picture {
@@ -164,11 +182,16 @@ func (intro *Intro) Update() IntroState {
 		}
 		intro.active = next
 		intro.CurrentScene, intro.CurrentIndex = next.scene, next.index
-		intro.FramesShown++
-		if next.restored {
-			intro.Restored++
+		if next.rendered {
+			intro.Pictures++
 		}
-		if id, play := sounds[cue{next.scene, next.index}]; play && !intro.Muted && audio.Context != nil {
+		if first {
+			intro.FramesShown++
+			if next.restored {
+				intro.Restored++
+			}
+		}
+		if id, play := sounds[cue{next.scene, next.index}]; first && play && intro.score == nil && !intro.Muted && audio.Context != nil {
 			player, err := audio.LoadSound(intro.cache, id)
 			if err != nil {
 				log.Printf("Unable to load opening sound %d: %v", id, err)
@@ -184,6 +207,9 @@ func (intro *Intro) Update() IntroState {
 }
 
 func (intro *Intro) brightness() float32 {
+	if intro.active.rendered {
+		return 1 // The CG cut includes the same fades as the standalone preview.
+	}
 	// Fade the two logos and title in and out. Keep the dramatic cuts
 	// between later shots, then fade the last flash into the title screen.
 	duration := uint64(intro.active.count) * intro.AnimationSpeed

@@ -31,7 +31,7 @@ if not campaign:
     changes[str(base/"game/playtest_review.go")] = str(here/"review.go.txt")
     hook = "func (game *Game) Update(yield coroutine.YieldFunc) GameState {"
     overlay("game/game.go", [(hook, hook+"\n    game.review(yield)")])
-    intro.append(('if config.LoadSave == "" {\n        game.Music.PlaySong(musiclib.SongIntro)', 'if !testTitle && config.LoadSave == "" {\n        game.Music.PlaySong(musiclib.SongIntro)'))
+    intro.append(('if config.LoadSave == "" {\n        if err := runIntro(yield, game)', 'if !testTitle && config.LoadSave == "" {\n        if err := runIntro(yield, game)'))
 
 overlay("main.go", intro + [
     ('menu := mainview.MakeMainScreen(', 'test.stage = "main.runMainMenu"\n    menu := mainview.MakeMainScreen('),

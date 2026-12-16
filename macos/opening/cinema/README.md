@@ -108,3 +108,36 @@ frames are used. Joining the reels copies the encoded video. The check reads
 every presentation timestamp, including across cuts, and rejects extra tracks,
 missing frames, incorrect colour tags and timing drift. The final file is
 published only after it passes. Keep any export with game audio private.
+
+## Playback and audio
+
+[The Go player](../../../game/magic/intro/cinema.go) checks the original edit
+before starting [AVFoundation](../../../game/magic/intro/cinema_darwin.m).
+It reads one frame at a time with a four-picture ring. The Mac reader checks
+geometry, duration and every presentation time. A broken frame switches to
+the restoration at that exposure. Playback at a custom speed, modded edits
+and builds without a native reader use the previous path.
+
+[The mix](../../../game/magic/intro/score.go) uses the game's own XMI synth,
+soundfont and voice/effect decoder. Each of the nine cues starts at the exact
+sample corresponding to [the game's cue table](../../../game/magic/intro/intro.go).
+The three thunder strikes share a sample. The score dips under the dialogue
+and comes back up for the final throws. A 10 ms ramp handles interrupted
+effect tails. Stereo peaks share one gain across the cut. The resulting
+`Opening.f32` is private. It has two interleaved 32-bit floating-point channels
+at 44,100 Hz and lasts exactly 2,425,500 stereo pairs. It is disposable and
+must never be added to Git.
+
+The player follows the same sound clock as spell discovery. With the
+soundtrack disabled, elapsed time controls the picture. A skip stops the
+player and cancels the reader before handing input to the menu.
+
+```sh
+export MOM_CINEMA_DATA="$PWD/dist/Master of Magic HD.app/Contents/Resources/GameData"
+python3 macos/with_go_cache.py go test -mod=readonly -count=1 -race ./game/magic/intro
+```
+
+That test includes cancellation with a full queue, a mid-exposure failure,
+the original timing and all 1,650 native frames when the packaged data is
+present. Set `MOM_DATA` as in the [main guide](../../../README.md) for the
+additional Classic and audio checks.

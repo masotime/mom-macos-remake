@@ -32,6 +32,7 @@ type frame struct {
 	index, count int
 	picture      *image.RGBA
 	restored     bool
+	rendered     bool
 }
 
 func readHD(base fs.FS, key string, bounds image.Rectangle) (*image.RGBA, error) {
@@ -73,9 +74,13 @@ func decode(base fs.FS, src *image.Paletted, key string, hd bool) (*image.RGBA, 
 
 // Decode only the current LBX scene and a bounded number of upcoming HD
 // frames. All graphics and sound operations stay on the game's update path.
-func stream(ctx context.Context, movie *lbx.LbxFile, base fs.FS, hd bool, frames chan<- frame) {
+func stream(ctx context.Context, movie *lbx.LbxFile, base fs.FS, hd bool, cinema decoder, frames chan<- frame) {
 	defer close(frames)
-	for scene := range movie.TotalEntries() {
+	var resume cue
+	if cinema != nil {
+		resume = streamPicture(ctx, cinema, frames, image.Rect(0, 0, pictureWidth, pictureHeight))
+	}
+	for scene := int(resume.scene); scene < movie.TotalEntries(); scene++ {
 		if ctx.Err() != nil {
 			return
 		}
@@ -87,6 +92,9 @@ func stream(ctx context.Context, movie *lbx.LbxFile, base fs.FS, hd bool, frames
 		var previous string
 		next := frame{scene: Scene(scene), count: len(images)}
 		for i, src := range images {
+			if Scene(scene) == resume.scene && i < resume.index {
+				continue
+			}
 			if ctx.Err() != nil {
 				return
 			}

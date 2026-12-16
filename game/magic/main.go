@@ -117,7 +117,7 @@ func runIntro(yield coroutine.YieldFunc, game *MagicGame) error {
         return nil
     }
     defer intro.Close()
-    intro.Muted = !game.Music.Enabled
+    intro.StartSoundtrack(game.Music)
     if scale.HD {
         previous := ebiten.CursorMode()
         ebiten.SetCursorMode(ebiten.CursorModeHidden)
@@ -143,6 +143,9 @@ func runIntro(yield coroutine.YieldFunc, game *MagicGame) error {
             // Consume the skip here, even over a title button.
             return yield()
         }
+    }
+    if intro.Pictures > 0 {
+        log.Printf("Cinematic pictures decoded: %d", intro.Pictures)
     }
     log.Printf("Finished opening cinematic: %d frames (%d HD)", intro.FramesShown, intro.Restored)
     return nil
@@ -899,7 +902,6 @@ func runGame(yield coroutine.YieldFunc, game *MagicGame, config GameConfig) erro
     }
 
     if config.LoadSave == "" {
-        game.Music.PlaySong(musiclib.SongIntro)
         if err := runIntro(yield, game); err != nil {
             return err
         }

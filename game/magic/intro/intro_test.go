@@ -128,7 +128,7 @@ func TestGOGOpening(t *testing.T) {
 	}
 	m.Muted = true
 	defer m.Close()
-	lengths := [...]int{15, 12, 30, 18, 25, 32, 24, 32, 30, 37, 30, 13, 32}
+	lengths := exposures
 	if int(m.MaxScene) != len(lengths) {
 		t.Fatalf("scene count %d", m.MaxScene)
 	}

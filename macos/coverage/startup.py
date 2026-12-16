@@ -78,6 +78,9 @@ func StartupKey(key ebiten.Key) bool {
 
     // Position""")
     ])
+    inject(game/"intro/cinema.go", [
+        ("intro.score.Play()", "intro.score.SetVolume(0)\n\t\t\tintro.score.Play()")
+    ])
     inject(game/"intro/intro.go", [
         ("player.Play()", """player.SetVolume(0)
                 player.Play()
@@ -236,9 +239,20 @@ def opening(out):
         s(MENU, ticks=20, shot="main-menu")
         s("exit", 52, 181, "left", 15)
     log = (out/"opening/game.log").read_text()
+    opening_log(log, require_cinema=(data/"Opening.mp4").is_file())
+
+
+def opening_log(log, require_cinema=False):
+    # Keep earlier galleries verifiable. A new package must actually play
+    # its picture and premix, with no duplicate live dialogue players.
     cues = list(map(int, re.findall(r"Opening cue (\d+)", log)))
-    check(cues == [115, 4, 116, 1, 27, 27, 118, 27, 3], f"Unexpected audio cues {cues}")
-    check(log.count("Music player started")==2 and "Finished opening cinematic: 330 frames (330 HD)" in log, log[-1000:])
+    if require_cinema or "Cinematic picture:" in log:
+        check("Cinematic soundtrack: mixed score and 9 cues" in log and not cues and
+              "Cinematic pictures decoded: 1650" in log and log.count("Music player started")==1, log[-1250:])
+    else:
+        check(cues == [115, 4, 116, 1, 27, 27, 118, 27, 3], f"Unexpected audio cues {cues}")
+        check(log.count("Music player started")==2, log[-1000:])
+    check("Finished opening cinematic: 330 frames (330 HD)" in log, log[-1000:])
 
 
 def skip(s, button):
@@ -846,7 +860,7 @@ def notices(out):
 # the evidence excludes save files, temporary home directories and commands
 # outside this fixed set of inputs.
 CASES = {
-    "opening": ("Opening and main menu", "Let all 13 scenes play. The two music players and nine sound cues ran at zero output volume."),
+    "opening": ("Opening and main menu", "Let all 13 scenes play. The score, nine sound cues and title theme ran at zero output volume."),
     "options": ("Choose game options", "Dismiss without changes, navigate by keyboard, drag to a choice, switch lists, then select all four fields by mouse. Confirm and quit during wizard setup."),
     "remember": ("Options after relaunch", "Open a second process with the same private preferences. Edit and cancel, reopen New Game and compare all four choices."),
     "shelves": ("Spellbook shelves", "Hover, drag, release, cancel a drag, remove books, inspect help, reach the pick cap and test ability prerequisites."),
@@ -922,9 +936,8 @@ def verify_cases(dest, write, keep_png, read_png):
         check("Renderer: Metal (darwin/arm64)" in text and not any(k in text for k in ("fatal error:","panic:")),name)
         check(not list(d.rglob("*.magic-save")),f"Unexpected save file in {name}")
         if name=="opening":
-            check(text.count("Opening cue ")==9 and text.count("Music player started")==2 and
-                  "Finished opening cinematic: 330 frames (330 HD)" in text and
-                  "Main menu displayed" in text and "Create neutral player" not in text, "Cinematic incomplete")
+            opening_log(text)
+            check("Main menu displayed" in text and "Create neutral player" not in text, "Cinematic incomplete")
         elif name not in {"sample","random","direct","missing"}:
             check("Skipped opening cinematic" in text and "Main menu displayed" in text,name)
         else:
