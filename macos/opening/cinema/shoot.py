@@ -53,26 +53,56 @@ def setup(args):
     return scene
 
 
+def distance_pass(scene, out):
+    """A camera distance plate for occluding the light volumes in compositing."""
+    scene.view_layers[0].use_pass_z = True
+    scene.use_nodes = True
+    tree = scene.node_tree
+    layers = next(n for n in tree.nodes if n.type == 'R_LAYERS')
+    sink = tree.nodes.new('CompositorNodeOutputFile')
+    sink.base_path = str(out)
+    sink.format.file_format = 'OPEN_EXR'
+    sink.format.color_mode = 'RGB'
+    sink.format.color_depth = '16'
+    sink.format.exr_codec = 'ZIP'
+    tree.links.new(layers.outputs['Depth'], sink.inputs[0])
+    return sink.file_slots[0]
+
+
 def shoot(args):
     scene = setup(args)
     shot = SHOTS[args.shot]
     out = args.out / f'{shot.number:02}'
     out.mkdir(parents=True, exist_ok=True)
-    from challenger import build
+    if args.shot in (5, 8, 12):
+        from challenger import build
+    else:
+        from balcony import build
     pose = build(args)
+    depth = distance_pass(scene, out) if args.shot == 10 and not args.preview else None
     for frame in parse_range(args.frames, shot):
         dest = out / f'{frame:03}'
         ext = '.png' if args.preview else '.exr'
-        if not args.replace and dest.with_suffix(ext).is_file() and dest.with_suffix('.json').is_file():
+        if (not args.replace and dest.with_suffix(ext).is_file()
+                and dest.with_suffix('.json').is_file()
+                and (not depth or dest.with_suffix('.z.exr').is_file())):
             continue
         started = time.monotonic()
         scene.frame_set(frame+1)
+        if depth:
+            depth.path = 'distance-###'
         marks = pose(frame) or {}
         bpy.context.view_layer.update()
         positions = {key: project(value) for key, value in marks.items()}
+        if depth:
+            pos = scene.camera.matrix_world.translation
+            positions['distance'] = {k: (v.matrix_world.translation-pos).length
+                                     for k, v in marks.items() if hasattr(v, 'matrix_world')}
         print(f'SHOT {shot.number:02} FRAME {frame:03} {positions}', flush=True)
         scene.render.filepath = str(dest.with_suffix('.tmp'+ext))
         bpy.ops.render.render(write_still=True)
+        if depth:
+            (out/f'distance-{frame+1:03}.exr').replace(dest.with_suffix('.z.exr'))
         dest.with_suffix('.tmp'+ext).replace(dest.with_suffix(ext))
         dest.with_suffix('.json').write_text(json.dumps(positions))
         print(f'DONE {shot.number:02}/{frame:03} in {time.monotonic()-started:.2f}s', flush=True)
@@ -82,7 +112,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--base', type=Path, help='Human Base Meshes 1.4.1 .blend')
     p.add_argument('--out', type=Path, required=True)
-    p.add_argument('--shot', type=int, choices=(5, 8, 12), required=True)
+    p.add_argument('--shot', type=int, choices=(5, 6, 7, 8, 10, 12), required=True)
     p.add_argument('--frames', default='all', help='e.g. 0,30,60:110:5,-1')
     p.add_argument('--samples', type=int, default=32)
     p.add_argument('--width', type=int, default=WIDTH)

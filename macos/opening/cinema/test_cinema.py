@@ -30,6 +30,26 @@ class Cut(unittest.TestCase):
 
 
 class Light(unittest.TestCase):
+    def test_occlusion(self):
+        import numpy as np
+        from effects import invocation
+
+        class Red:
+            def raster(self, *args):
+                field = np.zeros((180, 320, 4), np.float32)
+                field[:, :, 0] = field[:, :, 3] = 1.
+                return field
+
+        marks = {'hand': (.29, .31), 'distance': {'hand': 4.35, 'brow': 4.6}}
+        z = np.full((180, 320), 7., np.float32)
+        z[:, 150:192] = 4.5
+        rgb = np.zeros((180, 320, 3), np.float32)
+        invocation(rgb, 0, marks, Red(), z)
+        self.assertEqual(rgb.max(), 0.)
+        invocation(rgb, 80, marks, Red(), z)
+        self.assertLess(rgb[78, 164, 0], .01)
+        self.assertGreater(rgb[78, 212, 0], .98)
+
     def test_animation(self):
         import numpy as np
         from effects import discharge

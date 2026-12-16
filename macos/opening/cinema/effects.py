@@ -135,3 +135,41 @@ def discharge(rgb, frame, tip):
     for i, birth in enumerate((115, 128, 134, 139)):
         motes(rgb, tip, (f-birth)/FPS, (6., 2.51, .35), 477+i, (31, 152, 63, 36)[i],
               .027, .32, .15, .65)
+
+
+def invocation(rgb, frame, marks, volume, z):
+    """Ray-marched fire behind the hand with small surface arcs and cinders."""
+    from edit import conjure
+    level = conjure(frame)
+    if level <= 0.:
+        return
+    h, w = rgb.shape[:2]
+    t = frame/FPS
+    hand = marks['hand']
+    at = (hand[0]-.013, hand[1]-.01)
+    radius = (.026+.076*ramp(frame, 0, 27))*(1+.047*cos(11*t))
+    reach = ramp(frame, 22, 53)
+    body = ramp(frame, 40, 66)
+    flame = volume.raster(t, 100, 0., 0., 0., 0., at, radius, level,
+                          (reach*1.26, body, 0., 0.))
+    flame = cv.resize(flame, (w, h), interpolation=cv.INTER_LINEAR)
+    # Arc from just behind the fingertips to the far side of the shoulders.
+    j = np.clip((np.arange(w, dtype=np.float32)/w-at[0])/.25, 0., 1.)
+    focus = marks['distance']
+    z0 = focus['hand']+.084
+    distance = z0+j*(focus['brow']+.374-z0)
+    visible = cv.GaussianBlur((z > distance).astype(np.float32), (0, 0), max(.68, h*.0014))
+    rgb *= 1.-flame[:, :, 3:]*visible[:, :, None]
+    rgb += flame[:, :, :3]*visible[:, :, None]
+    glow(rgb, at, radius*.99, (1., .017, .003), .143*level)
+    flare(rgb, at, radius*.244, (1., .085, .012), level*.34)
+    ember = (4.27, .48, .028)
+    for burst in range(max(0, (frame-34)//5), frame//5+1):
+        motes(rgb, at, (frame-burst*5)/FPS, ember, 14306+burst, 16, radius*.82,
+              .196, -.143, .79)
+    if reach:
+        for i in range(max(0, (frame-47)//5), (frame-27)//5+1):
+            u = (.085+i*.247)%1
+            origin = (at[0]+(.064+.248*u)*reach, at[1]+.087*u-.112*body)
+            motes(rgb, origin, (frame-i*5-27)/FPS, ember, 87271+i, 13,
+                  .068, .173, -.64, .54)

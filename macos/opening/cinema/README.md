@@ -55,3 +55,11 @@ when finished.
   The incantation follows stresses in the recording.
 - [The modelling helpers](craft.py) build meshes in metres and use linear
   RGB. The player only sees finished frames.
+- [The balcony](balcony.py) shares an arched passage, stone gallery and
+  rig between the walk (6), answer (7) and invocation (10). The last shot
+  records a second camera distance EXR for each frame. Keep the matching
+  `NNN.z.exr` with the colour plate. The plasma builds from the fingertips
+  and passes behind the shoulder, with the face occluding the plume.
+- [Stonework](stone.py) and the [mountain folds](valley.py) use seeded
+  variation. The skyline is defined in the starting frame and stays in
+  world space on a camera move.

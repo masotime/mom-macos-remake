@@ -43,6 +43,65 @@ struct Field {
         return saturate(.46*shape-.064+sum*1.51);
     }
 
+    // A curl of plasma climbs the arm, then fans out behind the shoulder.
+    // Light and optical depth are integrated from the front of the volume.
+    float turbulence(float3 p, float t, int levels) const {
+        float sum = 0., amp = .525;
+        for (int i=0; i<levels; ++i) {
+            sum += amp*(2.*n(p)-1.);
+            amp *= .536;
+            p = spin*p*2.21 + float3(8.12, -.29*t, 1.22);
+        }
+        return sum;
+    }
+
+    float4 invocation(float2 uv, constant Settings &s) const {
+        float t = s.t;
+        float2 p = (uv-s.origin)*float2(1.77778, 1.);
+        if (p.x<-.18 || p.x>.83 || p.y>.303 || p.y<-.38 || s.power<=0.) return 0.;
+        float along = saturate(p.x/.617);
+        float start = smoothstep(.0, .12, along);
+        float end = 1.-smoothstep(.77, 1.11, p.x/.617);
+        float w = start*end*smoothstep(.0, .12, s.extra.x-along);
+        float lift = sin(along*3.14159);
+        float reach = s.extra.y;
+        float dt = .335/40;
+        float z = -.167+dt*fract(52.982*fract(dot(uv*s.size, float2(.0671,.00584))));
+        float trans = 1.;
+        float3 light = 0.;
+        for (int i=0; i<40; ++i, z+=dt) {
+            float3 q = float3(p, z);
+            float d = length(q)/s.radius;
+            float trailY = p.y-.148*along+.047*lift;
+            float tail = length(float2(trailY,z));
+            if (d>1.53 && (w<=0. || tail>.36)) continue;
+            // Upward convection, turbulent eddies, and a slow twist around the core.
+            float3 a = q*float3(12.1, 6.2, 9.3) + float3(-.37*t, 1.71*t, .33*t);
+            float3 twist = float3(n(a),n(a+31.),n(a+48.3))-.5;
+            float3 plume = a+1.14*twist;
+            float f = turbulence(plume, t, 6);
+            float b = turbulence(a*1.37+.53*twist, t+.7, 5);
+            float shape = max(0., 1.-d+.49*f+.17*b);
+            float hot = pow(saturate(.71-d+.17*f), 2.f);
+            float shell = exp(-abs(d-.78+.31*f)*19.)*.28;
+            float bustle = .071+.133*reach*lift;
+            float upward = trailY<0. ? bustle : .088;
+            float plumeD = length(float2(trailY/upward, z/.093));
+            float stream = w*max(0., .782-plumeD+1.19*f+.53*b);
+            float tongue = min(1.3f, stream*stream*stream);
+            float alpha = 1.-exp(-dt*33.*(shape+.48*shell+stream));
+            float3 scarlet = float3(.483, .001, .001)*(.49+.47*f);
+            float3 amber = float3(2.21,.097,.002);
+            float3 fire = scarlet+amber*(shape*shape+shell+.49*tongue);
+            fire += hot*float3(19., 6., 1.4);
+            fire *= .65+.45*saturate(1.4*f+.5);
+            light += alpha*trans*fire;
+            trans *= 1.-alpha;
+            if (trans<.008) break;
+        }
+        return float4(light*s.power, 1.-trans);
+    }
+
     float3 sky(float2 uv, constant Settings &s) const {
         float t = s.t;
         float3 rd = normalize(float3((uv.x-.5)*1.778, s.horizon-uv.y, s.lens));
@@ -100,6 +159,8 @@ kernel void volume(device half4 *raster [[buffer(0)]], constant Settings &s [[bu
                    uint2 xy [[thread_position_in_grid]]) {
     Field field{tex};
     float2 uv = (float2(xy)+.5f)/s.size;
-    float3 color = field.sky(uv, s);
-    raster[xy.y*uint(s.size.x)+xy.x] = half4(half3(color), 1.h);
+    float4 value;
+    if (s.shot==100.) value = field.invocation(uv, s);
+    else value = float4(field.sky(uv, s), 1.);
+    raster[xy.y*uint(s.size.x)+xy.x] = half4(value);
 }

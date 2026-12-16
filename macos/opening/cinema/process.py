@@ -9,7 +9,7 @@ from pathlib import Path
 os.environ['OPENCV_IO_ENABLE_OPENEXR'] = '1'
 import cv2 as cv
 import numpy as np
-from effects import discharge
+from effects import discharge, invocation
 from edit import FPS, SHOTS, staff, flash, parse_range
 
 HERE = Path(__file__).resolve().parent
@@ -53,9 +53,9 @@ class Volume:
             elif s == 12:
                 horizon, lens, warmth = 1.221, 1.71, .55
         elif s in (7, 10):
-            horizon, warmth = .78, .85
+            horizon, warmth = .874, .52
         elif s == 6:
-            horizon, lens = .97, 1.1
+            horizon, lens = 1.086, 1.1
         elif s == 4:
             horizon, warmth = .64, .44
         elif s == 9:
@@ -65,7 +65,7 @@ class Volume:
             light = flash(f-38)*2.8
             strike = marks.get('spire', (.51, .24))
         layer = self.raster(t, s, horizon, lens, warmth, light, strike)[:, :, :3]
-        layer *= .45 if s in (5, 8, 12) else .68
+        layer *= .45 if s in (5, 8, 12) else (.357 if s in (6, 7, 10) else .68)
         return cv.GaussianBlur(layer, (0, 0), self.w*(.0021 if s in (5, 7, 8, 10, 12) else .00055))
 
 
@@ -100,7 +100,9 @@ def tone(im, exposure=.98):
     # Filmic shoulder with a soft, desaturating roll-off for magic and fire.
     v = np.maximum(0., im*exposure)
     peak = np.max(v, axis=2, keepdims=True)
-    v += (peak-v)*(.23*peak/(.63+peak))
+    # Preserve the saturated mid-tones of scarlet pyromancy.
+    scarlet = np.clip((v[:, :, :1]-v[:, :, 1:2]*3.-v[:, :, 2:])*.98, 0., 1.)
+    v += (peak-v)*((.23-.203*scarlet)*peak/(.63+peak))
     col = v*(2.51*v+.03)/(v*(2.43*v+.59)+.14)
     rgb = cv.pow(np.maximum(0., col), 1./2.25)
     return np.clip(rgb, 0., 1.)
@@ -116,7 +118,7 @@ def grade(rgb, vign, frame, exposure=1.):
     return cv.cvtColor(np.clip(out, 0., 255.).astype(np.uint8), cv.COLOR_RGB2BGR)
 
 
-def composite(shot, frame, raw, marks, volume, vign):
+def composite(shot, frame, raw, marks, volume, vign, depth=None):
     sky = volume.sky(shot, frame, marks)
     if sky.shape[:2] != raw.shape[:2]:
         sky = cv.resize(sky, (raw.shape[1], raw.shape[0]), interpolation=cv.INTER_CUBIC)
@@ -124,6 +126,8 @@ def composite(shot, frame, raw, marks, volume, vign):
     rgb = raw[:, :, :3]+sky*(1.-raw[:, :, 3:4])
     if shot.number == 8:
         discharge(rgb, frame, marks['staff'])
+    elif shot.number == 10:
+        invocation(rgb, frame, marks, volume, depth)
     return grade(rgb, vign, shot.start+frame)
 
 
@@ -143,7 +147,14 @@ def process(args):
             raw, marks = plate(pattern(frame))
             if raw.shape[:2] != varnish.shape[:2]:
                 raise ValueError("Render all frames of one shot at the same size")
-            im = composite(shot, frame, raw, marks, volume, varnish)
+            depth = None
+            if shot.number == 10:
+                depth = cv.imread(str(pattern(frame).with_suffix('.z.exr')), cv.IMREAD_UNCHANGED)
+                if depth is None or depth.shape[:2] != raw.shape[:2]:
+                    raise ValueError(f'Bad depth plate at {frame}')
+                if depth.ndim == 3:
+                    depth = depth[:, :, 0]
+            im = composite(shot, frame, raw, marks, volume, varnish, depth)
             if not cv.imwrite(str(dest/f'{frame:03}.jpg'), im, [cv.IMWRITE_JPEG_QUALITY, 95]):
                 raise RuntimeError("Could not write sample")
             print(f'Graded {shot.number:02}/{frame:03}', flush=True)

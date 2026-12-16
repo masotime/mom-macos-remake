@@ -1,0 +1,368 @@
+"""One stone balcony seen from the valley, then beside Merlin's raised arm."""
+from math import cos, sin, sqrt, pi, tau
+
+import numpy as np
+from mathutils import Vector
+
+from craft import (link, block, lathe, surface, grid, mesh, subdiv, thicken, cord,
+                   ellipsoid, lamp, camera, orient, sky, emitter)
+from edit import FPS, bell, ramp, flicker, conjure
+from faces import Face, template, BASE_HAND, expression
+from stone import stonework, rock, Bond, arch, brazier
+from valley import mountains
+
+
+def parapet(stage, mats):
+    mortar = rock('Worn mortar', (.059, .047, .043))
+    cap = rock('Pale sandstone', (.442, .344, .257))
+    walls = Bond(mats, 118)
+    block('Balcony foundation', (0, .043, -.177), (2.51, 2.46, .317), mortar, stage, .012)
+    for j in range(3):
+        walls.run((-1.34, -1.138), (1.34, -1.138), -.55+j*.25, .25, .402, .64)
+        for sign in (-1, 1):
+            walls.run((sign*1.135, -.988), (sign*1.135, 1.14), -.55+j*.25, .25, .393, .64)
+    for z, h, length, width in ((-.53, .14, 2.69, 2.55), (-.65, .09, 2.47, 2.45),
+                               (-.751, .13, 2.29, 2.48)):
+        block('Cornice', (0, -.022, z), (length, width, h), cap, stage, .029)
+    for j in range(8):
+        walls.run((-1.1, -.889+j*.252), (1.1, -.889+j*.252), -.081, .1, .25, .61, vary=.001)
+    runs = [((-1.345, -1.14), (1.345, -1.14)),
+            ((1.139, -.96), (1.139, 1.16)), ((-1.139, -.96), (-1.139, 1.16))]
+    for p, q in runs:
+        axis = int(q[0] == p[0])
+        core = [abs(p[0]-q[0]), abs(p[1]-q[1]), .71]
+        core[1-axis] = .297
+        block('Mortar', ((p[0]+q[0])/2, (p[1]+q[1])/2, .48), core, mortar, stage)
+        for i in range(3):
+            walls.run(p, q, .2+.215*i, .215, .374, .44, vary=.013)
+        walls.run(p, q, .841, .107, .401, .58, vary=.002)
+    positions = [(x, -1.14) for x in (-1.138, -.382, .382, 1.138)]
+    for s in (-1, 1):
+        positions.extend([(s*1.138, -.382), (s*1.138, .378), (s*1.138, 1.138)])
+    for i, (x, y) in enumerate(positions):
+        for j in range(2):
+            walls.add((x, y, 1.042+j*.168), (.368, .383, .161))
+        block('Merlon crown', (x, y, 1.325), (.402, .405, .125), cap, stage, .027)
+        block('Lip', (x, y, 1.246), (.42, .424, .049), mats[i % 5], stage, .014)
+    for s in (-1, 1):
+        for j in range(8):
+            l = 2.32-.231*j
+            block('Cantilever', (.862*s, 1.1-l*.5, -.894-.238*j),
+                  (.338, l, .238), mats[(j+2)%5], stage, .027)
+    walls.build(stage, radius=.021, steps=3)
+
+
+def tower(wide):
+    stage = link('High watch')
+    stone = stonework()
+    pale = rock('Window trim', (.327, .266, .221))
+    grout = rock('Mortar', (.079, .059, .048))
+    width, front, back = 2.68, 1.29, 6.65
+    walls = Bond(stone, 354)
+    low = -63 if wide else -20
+    # A continuous opening into a lit room, with a semicircular arch
+    # starting at 1.645 m. Course widths avoid stray polygons in the archway.
+    h = .235
+    spring = 7*h
+    for j in range(low, 22):
+        z = h*j
+        r = .658
+        extent = r if z < spring else sqrt(max(0., r*r-(z-spring)**2))
+        if z+h < .001:
+            extent = 0.
+        if extent:
+            walls.run((-width, front), (-extent, front), z, h, .46, .482)
+            walls.run((extent, front), (width, front), z, h, .46, .482)
+        else:
+            walls.run((-width, front), (width, front), z, h, .46, .482)
+        if wide:
+            for sign in (-1, 1):
+                at = width-.218
+                walls.run((sign*at, front+.23), (sign*at, back), z, h, .437, .59)
+                if j % 2 == 0:
+                    block('Quoin', (sign*at, front, z+h/2), (.526, .535, .219), pale,
+                          stage, .015)
+    for s in (-1, 1):
+        block('Reveal', (s*1.67, 1.418, 1.1), (1.96, .423, 3.86), grout, stage)
+        if wide:
+            block('Flank', (s*(width-.32), (back+front)/2, -4.06),
+                  (.409, back-front-.25, 18.6), grout, stage)
+            # Arrow windows high in the returns.
+            bronze = surface('Light beyond', (1., .326, .054), glow=1.)
+            rim = surface('Deep sill', (.009, .006, .004), .85)
+            for y in (2.38, 4.012, 5.663):
+                for z in (-4.1, 2.09):
+                    block('Window niche', (s*(width+.021), y, z), (.114, .301, 1.4), rim, stage)
+                    block('Lit slit', (s*(width+.086), y, z), (.045, .067, 1.18), bronze, stage)
+                    for dz in (-.735, .735):
+                        block('Cut stone', (s*(width+.036), y, z+dz), (.312, .48, .116),
+                              pale, stage, .016)
+    block('Tower body', (0, 1.37, h*low*.5), (5.202, .352, -h*low), grout, stage)
+    block('Spandrel', (0, 1.37, 3.754), (5.202, .352, 2.73), grout, stage)
+    block('Interior floor', (0, 1.97, -.086), (2.59, 2.92, .167), stone[0], stage)
+    block('Vestibule', (0, 3.374, 1.78), (4.78, .33, 3.985), grout, stage)
+    for s in (-1, 1):
+        block('Interior return', (s*1.09, 2.221, 1.64), (.31, 2.116, 3.52), grout, stage)
+        shadow = emitter('Inner passage', (.008, .008, .013), .7)
+        block('Recess', (s*.679, 1.498, spring*.5), (.164, 1.112, spring), shadow, stage)
+        for j in range(7):
+            block('Door jamb', (s*.719, 1.023, h*j+h*.5), (.219, .252, h-.006),
+                  pale if j % 2 else stone[0], stage, .014)
+        block('Capital', (s*.72, .967, spring-.041), (.262, .193, .096), pale, stage, .009)
+    arch(stage, (0, 1.18, spring), .61, .833, 13, [pale, stone[0], stone[3]], .549)
+    # Continuous dark vault beyond the dressed voussoirs.
+    tunnel = [(.581*cos(t), y, spring+.581*sin(t)) for y in (.936, 2.165)
+              for t in np.linspace(0., pi, 49)]
+    grid('Recess vault', tunnel, 49, shadow, stage)
+    wall_torch = brazier(stage, (-.955, 1.696, 1.362), .81)
+    # Upper story stepped out from the rest of the tower.
+    for j in range(6):
+        depth = j*.144
+        block('Tower cornice', (0, 3.94, 5.216+.177*j),
+              (2*width+depth+.06, 5.75+depth, .173), pale if j in (0, 5) else stone[2],
+              stage, .024)
+    if wide:
+        for j in range(9):
+            for s in (-1, 1):
+                block('Corbel', (-2.496+.617*j, 1.035+s*.136, 4.919),
+                      (.248, .332, .447), stone[j % 5], stage, .018)
+                block('Corbel', (s*(width+.059), 1.34+.64*j, 4.906),
+                      (.375, .278, .52), stone[j % 5], stage, .018)
+        block('Lantern', (0, 3.94, 7.), (5.972, 6.45, 2.75), stone[2], stage)
+    walls.build(stage, radius=.012 if wide else .015)
+    rail = link("Gallery", parent=stage)
+    rail.scale = (1., 1., .806)
+    parapet(rail, stone)
+    return wall_torch
+
+
+class Sleeve:
+    """A lifted forearm and a hanging, flared cuff with its own delayed sway."""
+    def __init__(self, side, library, body, cloth, lining, braid, skin):
+        self.side = side
+        self.parent = body
+        self.forearm = ellipsoid('Undersleeve', (0., 0., 0.), (.048, .048, .21), lining,
+                                 body, n=24)
+        self.wrist = link('Wrist', parent=body)
+        v, faces, _ = template(library, BASE_HAND)
+        v = v.copy()
+        if side > 0:
+            v[:, 0] *= -1
+            faces = [tuple(reversed(f)) for f in faces]
+        hand = subdiv(mesh('Casting hand', v, faces, skin, self.wrist), 2)
+        hand.shape_key_add(name='Rest')
+        # Flex from knuckles through the fingertips. Keep the thumb apart.
+        t = np.maximum(0., -v[:, 2]-.095)
+        angle = np.clip(t*19., 0., 1.49)
+        curved = v.copy()
+        curved[:, 2] += t*(1-np.cos(angle))
+        curved[:, 1] += t*np.sin(angle)
+        self.curl = expression(hand, 'Gather', curved)
+        self.mark = link('Fingertips', pos=(0, .015, -.179), parent=self.wrist)
+        for z in (.015, .037):
+            lathe('Cuff', (0, 0, z), [(0, .037, .029), (.002, .039, .031),
+                  (.014, .039, .031), (.016, .037, .029)], braid, self.wrist)
+        self.rows, self.cols = 19, 48
+        self.layers = []
+        for name, material, a, b, height in (
+                ('Outer sleeve', cloth, 0, 19, 1.), ('Lining', lining, 11, 19, .974),
+                ('Cuff embroidery', braid, 16, 18, 1.013),
+                ('Hem', braid, 18, 19, 1.021)):
+            count = (b-a) if a < 18 else 2
+            tube = grid(name, [(0., 0., 0.)]*(self.cols*count),
+                        self.cols, material, body, closed=True, reverse=name == 'Lining')
+            subdiv(tube, 1)
+            if name == 'Outer sleeve':
+                thicken(tube, .007)
+            self.layers.append((tube, a, b, height))
+        ellipsoid('Shoulder', (side*.188, .031, 1.451), (.107, .116, .112), cloth, body)
+        self.pose(0, 0., 0.)
+
+    def pose(self, t, cast, walk):
+        side = self.side
+        sway = .022*sin(2.3*t+side)
+        swing = walk*side*cos(6.9*t)
+        shoulder = Vector((side*.184, .035, 1.454))
+        elbow = Vector((side*.237, .012+.075*swing, 1.163-.041*walk))
+        wrist = Vector((side*.013, -.255+.085*swing, 1.218+.061*sway-.265*walk-.046*side))
+        if side < 0:
+            aim = Vector((-.23, -.55-.017*cast, 1.687+sway))
+            joint = Vector((-.236, -.291, 1.523+sway))
+            rotation = (-1.96+.089*sin(t*4.1), -.11*sin(t*2.7)+.104, -.247)
+        else:
+            aim = Vector((.543, .159, 1.354+sway))
+            joint = Vector((.412, .124, 1.36+sway))
+            rotation = (-1.257+.085*sin(3*t), -.55, 1.64)
+        elbow = elbow.lerp(joint, cast)
+        wrist = wrist.lerp(aim, cast)
+        self.forearm.location = wrist.lerp(elbow, .46)
+        self.forearm.scale.z = (elbow-wrist).length*2.61
+        orient(self.forearm, elbow)
+        self.wrist.location = wrist
+        self.wrist.rotation_euler = Vector((-1.46+1.04*walk, .34*side, -side*1.47)).lerp(
+            Vector(rotation), cast)
+        self.curl.value = .71*(1-cast)+cast*(.189+.069*sin(2.9*t))
+        # A smooth quadratic path with gravity sag increasing toward the wrist.
+        elbow = 1.72*elbow-.36*(shoulder+wrist)
+        rings, centers = [], []
+        for i in range(self.rows):
+            f = i/(self.rows-1)
+            p = (1-f)**2*shoulder+2*f*(1-f)*elbow+f*f*wrist
+            tangent = ((1-f)*(elbow-shoulder)+f*(wrist-elbow)).normalized()
+            u = tangent.cross(Vector((.02, 0, 1.))).normalized()
+            v = tangent.cross(u).normalized()
+            # Keep the mouth of the sleeve vertical on a raised arm.
+            drop = f**2.4*(.04+.147*cast)
+            p.z -= drop
+            p.y += .04*cast*f*f*sin(3.8*t+f)+.02*f*walk
+            centers.append(p[:])
+            r = .108-.023*f+.021*sin(f*pi)+.024*f**5
+            ring = []
+            for j in range(self.cols):
+                a = j*tau/self.cols
+                folds = 1+.072*cos(8*a+f*2.5)+.036*sin(6*a+f*5)+.039*sin(13*a+f)
+                delta = r*folds*cos(a)*u+(r+drop)*folds*sin(a)*v
+                ring.append(delta[:])
+            rings.append(ring)
+        centers = np.asarray(centers, np.float32)[:, None, :]
+        rings = np.asarray(rings, np.float32)
+        for ob, start, stop, k in self.layers:
+            if start == 18:
+                points = centers[-1:]+rings[-1:]*np.array([1.023, .949])[:, None, None]
+            else:
+                points = centers[start:stop]+rings[start:stop]*k
+            ob.data.vertices.foreach_set('co', points.astype(np.float32).ravel())
+            ob.data.update()
+
+
+def robe(body):
+    silk = surface('Peacock velvet', (.009, .053, .156), .57, .115, sheen=.159,
+                   grain=62., depth=.0023, bruise=.6)
+    lining = surface('Amethyst lining', (.094, .029, .216), .54, .147,
+                     grain=89., depth=.0016, sheen=.16)
+    deep = surface('Indigo', (.006, .023, .092), .61, grain=82., depth=.0022, sheen=.17)
+    sea = surface('Azurite', (.011, .168, .173), .51, .19, grain=81., depth=.002)
+    gold = surface('Ancient filigree', (.873, .474, .095), .314, .869, grain=67., depth=.00079)
+    profile = [(.017, .416, .321, .095), (.21, .36, .313, .088),
+               (.54, .292, .258, .09), (.806, .209, .183, .07),
+               (.96, .172, .149, .07), (1.031, .189, .164, .047),
+               (1.147, .192, .178, .053), (1.365, .238, .184, .045),
+               (1.47, .24, .145, .064), (1.545, .151, .131, .048),
+               (1.602, .076, .089, .015)]
+    coat = lathe('Folds', (0, .053, 0), profile, silk, body, n=128, flutes=18, twist=3.64)
+    subdiv(coat)
+    for j, side in enumerate((-1, 1)):
+        cord('Stole', [(side*.111, .041, 1.565), (side*.145, -.039, 1.516),
+             (side*.107, -.118, 1.401), (side*.043, -.148, 1.28),
+             (side*.037, -.109, 1.014), (side*.061, -.155, .8),
+             (side*.145, -.239, .22), (side*.183, -.281, .031)],
+             .042, lining if j else deep, body)
+        cord('Trim', [(side*.14, .04, 1.565), (side*.173, -.05, 1.511),
+             (side*.134, -.149, 1.409), (side*.046, -.198, 1.271),
+             (side*.045, -.163, 1.014), (side*.059, -.212, .785),
+             (side*.146, -.29, .21), (side*.18, -.33, .031)],
+             .0085, gold, body)
+    for z, dz, r, mat in ((1.011, .077, .221, deep), (1.006, .012, .223, gold),
+                          (1.078, .016, .224, gold), (1.033, .018, .224, sea)):
+        lathe('Girdle', (0, .04, z), [(0, r, .215), (dz, r, .211)], mat, body)
+    # Folded travelling hood. A long cape in the wind from the valley.
+    for i in range(5):
+        lathe('Cowl', (0, .096, 1.416+.018*i),
+              [(-.04, .187-.011*i, .171), (0, .227-.008*i, .199-.003*i),
+               (.045, .213-.009*i, .18-.002*i), (.057, .16-.012*i, .104)],
+              (deep, silk, deep, sea, silk)[i], body, n=72).rotation_euler.x = -.15+i*.05
+    ellipsoid('Clasp', (.027, -.178, 1.375), (.045, .015, .044), gold, body)
+    ellipsoid('Cabochon', (.027, -.192, 1.375), (.024, .014, .024), sea, body)
+    vs, lift = [], []
+    for i in range(28):
+        f = i/27
+        for j in range(41):
+            a = j/40*2-1
+            x = a*(.208+.217*f)
+            z = 1.522-1.31*f+.084*sin(a*pi)*f*f
+            y = .161+.352*f+.271*f*f+.052*sin(18*a+.64*f)+.13*(1-a*a)
+            vs.append((x, y, z))
+            lift.append((x+.11*f*f, y+.31*f**1.8, z+.19*f*f+.069*sin(12*a)*f))
+    cape = grid('Windblown mantle', vs, 41, deep, body)
+    cape.shape_key_add(name='Rest')
+    wind = expression(cape, 'Gust', lift)
+    thicken(subdiv(cape, 1), .005)
+    return silk, lining, gold, wind
+
+
+def diadem(head, gold):
+    base = surface('Old silver', (.397, .436, .484), .279, .88, grain=58, depth=.00043)
+    sapphire = surface('Sapphire', (.006, .055, .218), .115, .55, glow=.62)
+    pts = []
+    for j in range(101):
+        a = tau*j/100
+        pts.append((.084*sin(a), .051-.084*cos(a), .042+.008*sin(3*a)**2))
+    cord('Coronet', pts, .0054, base, head, res=2)
+    for sign in (-1, 1):
+        cord('Wire', [(x, y, z+.005*sign) for x, y, z in pts],
+             .00146, gold, head, res=2)
+    for i in (-2, -1, 0, 1, 2):
+        a = i*.39
+        x, y = .083*sin(a), .051-.084*cos(a)
+        z = .042+.008*sin(3*a)**2
+        r = .011 if i == 0 else .0056
+        ellipsoid('Setting', (x, y, z), (r, r*.87, r*1.2), gold, head, n=18)
+        ellipsoid('Sapphire', (x, y-.005, z), (r*.8, r*.73, r), sapphire, head, n=18)
+
+
+def build(args):
+    number = args.shot
+    wide = number == 6
+    sky((.034, .055, .098))
+    sconce = tower(wide)
+    merlin = link('Merlin')
+    silk, lining, trim, gust = robe(merlin)
+    face = Face(args.base, merlin, elder=True)
+    face.head.location = (0, -.069, 1.701)
+    diadem(face.head, trim)
+    sleeves = [Sleeve(side, args.base, merlin, silk, lining, trim, face.skin)
+               for side in (-1, 1)]
+    red = lamp('Magic', (0, -.031, .024), (1., .019, .003), 0., .144, parent=sleeves[0].mark)
+    halo = lamp('Nimbus', (0, .503, 1.514), (1., .028, .008), 0., .29, parent=merlin)
+    lamp('Moon', (-1.7, -1.434, 4.), (.55, .68, 1.), 173, 2., (0, 0, 1.43))
+    lamp('Edge', (-.45, .61, 2.4), (.313, .633, 1.), 29, .81, (0, 0, 1.33))
+    lamp('Fire below', (2., -2.36, 1.262), (1., .546, .237), 52, 1.45, (0, 0, 1.06))
+    lamp('Bounce', (.91, -.326, 2.72), (.284, .463, 1.), 21, .94, (0, 0, 1.376))
+    if wide:
+        lamp('Silver rim', (-6.2, 1.98, 9.8), (.394, .53, 1.), 1740, 5., (0, 0, .5))
+        lamp('Sundown', (5.89, -9.6, 1.63), (1., .48, .219), 639, 7., (0, 0, 0))
+        home = Vector((11.36, -9.17, -2.683))
+        target = (0., .621, 1.239)
+        cam = camera(home, target, 36.)
+        mountains(cam, ((0., 1.), (.125, .904), (.248, 1.), (.409, .826), (1., .96)), scale=.87)
+    else:
+        home = Vector((4.492, -1.525, 1.432))
+        target = (0, -.086, 1.384)
+        cam = camera(home, target, 46.35, 4.8, (0, -.091, 1.69))
+        mountains(cam, ((0., .79), (.194, .976), (.45, 1.1), (1., .89)), scale=.74)
+
+    def pose(f):
+        t = f/FPS
+        active = number == 10
+        stroll = ramp(t, .176, 3.82) if wide else 1.
+        walk = 1-ramp(t, 2.15, 3.8) if wide else 0.
+        cast = 1. if active else 0.
+        voice = bell(t, 2.866, .36) if number == 7 else 0.
+        merlin.location = (.016*sin(6.9*t)*walk+.091*stroll, 1.733*(1-stroll)-.026*stroll,
+                           walk*.016*(1+sin(t*13.8))+.004*sin(t*3.24))
+        merlin.rotation_euler.z = .184+.059*sin(1.47*t)+.105*walk*sin(6.9*t)+.116*cast
+        face.head.rotation_euler = (.203-.238*cast+.036*sin(4.2*t)-.046*voice,
+                                    .04*cos(t*2.5), .062*sin(t*1.693)+.085-.069*cast)
+        face.perform(number, f)
+        gust.value = (.44+.256*sin(t*3.7)+.13*sin(t*6.07))*stroll
+        for sleeve in sleeves:
+            sleeve.pose(t, cast, walk)
+        power = conjure(f) if active else 0.
+        red.data.energy = 7.3*power
+        halo.data.energy = 36.1*power*ramp(f, 21, 43)
+        sconce.data.energy = (5.8+2.7*flicker(t))*flicker(t)
+        cam.location = home.lerp(Vector(target), (.071 if wide else .039)*ramp(t, 0., 5.3))
+        orient(cam, target)
+        return {'hand': sleeves[0].mark, 'brow': face.head, 'aura': halo}
+
+    return pose
