@@ -243,7 +243,7 @@ def build(args):
     relief(velvet, fleck, .00175, .82, relief(velvet, rough, .0033, .71))
     bsdf(velvet, 'Specular IOR Level', .19)
     stage = link('Breath')
-    face = Face(args.base, stage)
+    face = Face(args.base, stage, close=close)
     hood(face.head, gold, brass, velvet)
     regalia(stage, gold, brass, black, velvet)
     if close:
@@ -289,10 +289,12 @@ def build(args):
             face.head.location = (.005*sin(t*3.3), .036*panic-.013*brace, -.011*panic)
             stage.location.z += .008*brace-.004*recoil
             cam.location.y = home[1]+.046*t
-            key.data.energy = 4.8+panic*(2.13+1.4*flicker(t))
+            key.data.energy = 4.5+panic*(1.67+1.26*flicker(t))
+            key.location.z = .312+.035*panic
+            orient(key, (0., 0., -.008))
             key.data.color = (1., .62-.185*panic, .37-.211*panic)
             ember.location.x = .182-.126*sin(3.3*t)
-            ember.data.energy = (1.66*shock+4.6*recoil)*flicker(t)
+            ember.data.energy = (1.46*shock+4.2*recoil)*flicker(t)
             storm.data.energy = 3.*bell(t, .03, .27)+.96*brace
             return marks
         attack = number == 8

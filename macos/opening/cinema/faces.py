@@ -165,13 +165,20 @@ def sculpt(library, root, elder):
     return drivers, mat, look
 
 
-def irises(root, elder):
+def irises(root, elder, close):
     from craft import emitter
     eye_white = surface('Ivory', (.242, .198, .155), .19)
     glint = emitter('Sky catchlight', (.92, .96, 1.), 2.8)
     iris = surface('Iris', (.08, .14, .057), .23)
     pigment = shader_node(iris, 'Attribute', attribute_name='pigment')
     bsdf(iris, 'Base Color', pigment.outputs['Color'])
+    # Soften the broad reflection from the fire in the extreme close-up.
+    if close:
+        bsdf(eye_white, 'Base Color', (.186, .149, .12, 1.))
+        bsdf(eye_white, 'Specular IOR Level', .23)
+        bsdf(eye_white, 'Roughness', .28)
+        bsdf(iris, 'Specular IOR Level', .17)
+        bsdf(iris, 'Roughness', .29)
     controls = []
     rng = Random(831)
     for side in (-1, 1):
@@ -191,17 +198,34 @@ def irises(root, elder):
         cornea = grid('Radial filaments', vs, len(fib), iris, ob, closed=True, reverse=True)
         data = cornea.data.color_attributes.new(name='pigment', type='FLOAT_COLOR', domain='POINT')
         data.data.foreach_set('color', np.array(colors, dtype=np.float32).ravel())
-        ellipsoid('Reflection', (-.0024, -.01294, .002), (.00062, .00022, .00044),
-                  glint, ob, n=12)
+        light = ellipsoid('Reflection', (-.0024, -.01294, .002), (.00062, .00022, .00044),
+                          glint, ob, n=12)
+        if close:
+            light.scale = (.77, .84, .86)
     return controls
 
 
-def teeth(root, jaw):
+def teeth(root, jaw, close):
     enamel = surface('Enamel', (.46, .375, .28), .32)
     gums = surface('Gums', (.115, .017, .016), .38)
     dark = surface('Inside mouth', (.009, .001, .0008), .82)
-    ellipsoid('Throat', (0, -.004, -.077), (.021, .006, .023), dark, root)
-    ellipsoid('Tongue', (0, -.0122, -.083), (.014, .0079, .0036), gums, jaw, n=24)
+    throat = ellipsoid('Throat', (0, -.004, -.077), (.021, .006, .023), dark, root)
+    tongue = ellipsoid('Tongue', (0, -.0122, -.083), (.014, .0079, .0036), gums, jaw, n=24)
+    if close:
+        # Keep the inside of the open mouth in shadow during the second flash.
+        rnd = Random(3302)
+        bsdf(enamel, 'Base Color', (.245, .201, .159, 1.))
+        bsdf(enamel, 'Roughness', .45)
+        bsdf(enamel, 'Specular IOR Level', .19)
+        throat.scale = (1.14, 1., 1.16)
+        bsdf(dark, 'Base Color', (.004, .00042, .00039, 1.))
+        bsdf(dark, 'Specular IOR Level', .027)
+        tongue.scale = (1.23, .9, 1.35)
+        for v in tongue.data.vertices:
+            v.co.z -= .0013*math.exp(-((v.co.x/.00233)**2))
+        bsdf(gums, 'Specular IOR Level', .13)
+        bsdf(gums, 'Roughness', .49)
+        relief(gums, variation(gums, 72, 2), .00034)
     for p, bottom in ((root, False), (jaw, True)):
         for j in range(8):
             t = (j-3.5)*.284
@@ -216,6 +240,16 @@ def teeth(root, jaw):
             for v in tooth.data.vertices:
                 for i, r in enumerate((w, .0029, dz)):
                     v.co[i] = math.copysign(r*(abs(v.co[i])/r)**.57, v.co[i])
+            if close:
+                # Shorter lateral incisors and an uneven edge at this distance.
+                factor = .954 if abs(x) < .007 else .85 if abs(x) < .015 else 1.
+                tooth.scale.z = factor*rnd.uniform(.94, 1.06)
+                tooth.scale.x = rnd.uniform(.91, 1.)
+                tooth.rotation_euler.y = rnd.uniform(-.079, .087)
+                tooth.location.y += rnd.uniform(.00023, .00065)
+                tooth.location.z += (.00115 if bottom else -.00034)+rnd.uniform(-.00023, .00023)
+    return tongue
+
 
 class Locks:
     """Comb a guide into tapered groups with a few finer flyaway hairs."""
@@ -460,15 +494,15 @@ PHRASES = {
 
 
 class Face:
-    def __init__(self, library, parent, elder=False):
+    def __init__(self, library, parent, elder=False, close=False):
         self.head = link('Merlin' if elder else 'The challenger', parent=parent)
         self.muscle, self.skin, look = sculpt(library, self.head, elder)
         self.jaw = link('Chin', parent=self.head)
         self.lips = link('Philtrum', parent=self.head)
         self.brows = link('Forehead', parent=self.head)
         self.breeze = link('Hair tips', parent=self.head)
-        self.gaze = irises(self.head, elder)
-        teeth(self.head, self.jaw)
+        self.gaze = irises(self.head, elder, close)
+        self.tongue = teeth(self.head, self.jaw, close)
         age_lines(self.head, elder, look, self.brows)
         hair(self.head, elder, look, self.jaw, self.lips, self.brows, self.breeze)
 
@@ -494,7 +528,14 @@ class Face:
         alarm = .11*lift
         if shot == 12:
             alarm = .56*bell(t, .58, .32)+.65*ramp(t, 1.41, 1.72)
-            blink = .44*bell(t, 1.19, .071)
+            blink = .76*bell(t, 1.19, .071)
+            self.tongue.location.z = -.083+.0084*o-.001*bell(t, 1.3, .17)
+            self.tongue.location.y = -.0124-.00117*o
+            r += .21*o
+            w *= .77
+            o *= .95
+            anger += .1*o
+            s *= .83
         for name, val in zip(('open', 'round', 'wide', 'sneer', 'raise', 'anger', 'blink', 'alarm'),
                              (o, r, w, s, lift, anger, blink, alarm)):
             self.muscle[name].value = val
