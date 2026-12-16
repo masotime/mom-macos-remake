@@ -84,3 +84,45 @@ def parse_range(expr, shot):
     if not selected:
         raise ValueError("Empty selection")
     return selected
+
+
+def ward(frame):
+    return envelope(frame, (0, .12), (21, .52), (35, .93), (49, 1.04),
+                    (89, .87), (112, .67), (134, .26), (147, 0.))
+
+
+# Shot 13. Each throw starts while the previous one is still in the shot.
+# (local frame, horizontal, vertical, apparent radius in frame heights)
+THROWS = (
+    ((0, .51, .368, .005), (12, .502, .392, .011), (24, .532, .436, .014),
+     (35, .589, .472, .021), (44, .642, .509, .03), (51, .751, .583, .052),
+     (55, .943, .712, .099), (60, 1.491, 1.062, .228)),
+    ((43, .51, .369, .005), (56, .517, .404, .011), (70, .502, .452, .018),
+     (78, .475, .468, .025), (85, .422, .493, .034), (90, .365, .532, .043),
+     (95, .057, .695, .104), (99, -.473, .995, .225)),
+    ((74, .51, .369, .004), (90, .516, .406, .012), (104, .501, .421, .016),
+     (124, .467, .475, .026), (133, .452, .493, .035), (140, .468, .486, .073),
+     (145, .489, .493, .216), (148, .495, .496, .564), (151, .501, .505, 1.419)),
+)
+
+
+def tracer(frame, track):
+    """Nonuniform cubic Hermite interpolation with a monotonicity limiter."""
+    def tangent(i, k):
+        def slope(n):
+            return (track[n+1][k]-track[n][k])/(track[n+1][0]-track[n][0])
+        if i == 0:
+            return slope(i)
+        if i == len(track)-1:
+            return slope(i-1)
+        a, b = slope(i-1), slope(i)
+        return 0. if a*b <= 0. else 2*a*b/(a+b)
+
+    for i, (a, b) in enumerate(zip(track, track[1:])):
+        if a[0] <= frame <= b[0]:
+            span = b[0]-a[0]
+            t = (frame-a[0])/span
+            q = t*t*(3.-2.*t)
+            return tuple(a[k]*(1-q)+b[k]*q + t*(1-t)*span*(
+                (1-t)*tangent(i, k)-t*tangent(i+1, k)) for k in range(1, len(a)))
+    return None

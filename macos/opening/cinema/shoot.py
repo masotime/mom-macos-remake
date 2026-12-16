@@ -76,8 +76,10 @@ def shoot(args):
     out.mkdir(parents=True, exist_ok=True)
     if args.shot in (5, 8, 12):
         from challenger import build
-    else:
+    elif args.shot in (6, 7, 10):
         from balcony import build
+    else:
+        from keep import build
     pose = build(args)
     depth = distance_pass(scene, out) if args.shot == 10 and not args.preview else None
     for frame in parse_range(args.frames, shot):
@@ -112,7 +114,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--base', type=Path, help='Human Base Meshes 1.4.1 .blend')
     p.add_argument('--out', type=Path, required=True)
-    p.add_argument('--shot', type=int, choices=(5, 6, 7, 8, 10, 12), required=True)
+    p.add_argument('--shot', type=int, choices=(3, 5, 6, 7, 8, 9, 10, 11, 12, 13), required=True)
     p.add_argument('--frames', default='all', help='e.g. 0,30,60:110:5,-1')
     p.add_argument('--samples', type=int, default=32)
     p.add_argument('--width', type=int, default=WIDTH)
@@ -120,7 +122,7 @@ def main():
     p.add_argument('--preview', action='store_true', help='AgX stills for lighting tests')
     p.add_argument('--replace', action='store_true')
     args = p.parse_args()
-    if not (args.base and args.base.is_file()):
+    if args.shot in (5, 6, 7, 8, 10, 12) and not (args.base and args.base.is_file()):
         p.error("Give --base for shots with actors")
     shoot(args)
 

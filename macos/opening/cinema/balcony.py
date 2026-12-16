@@ -133,7 +133,7 @@ def tower(wide):
     rail = link("Gallery", parent=stage)
     rail.scale = (1., 1., .806)
     parapet(rail, stone)
-    return wall_torch
+    return stage, wall_torch
 
 
 class Sleeve:
@@ -314,7 +314,7 @@ def build(args):
     number = args.shot
     wide = number == 6
     sky((.034, .055, .098))
-    sconce = tower(wide)
+    _, sconce = tower(wide)
     merlin = link('Merlin')
     silk, lining, trim, gust = robe(merlin)
     face = Face(args.base, merlin, elder=True)

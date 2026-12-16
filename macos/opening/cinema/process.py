@@ -9,7 +9,7 @@ from pathlib import Path
 os.environ['OPENCV_IO_ENABLE_OPENEXR'] = '1'
 import cv2 as cv
 import numpy as np
-from effects import discharge, invocation
+from effects import discharge, invocation, strike, protection, counterattack
 from edit import FPS, SHOTS, staff, flash, parse_range
 
 HERE = Path(__file__).resolve().parent
@@ -62,11 +62,11 @@ class Volume:
             light = flash(f-50)*2.4
             strike = marks.get('turret', (.28, .43))
         elif s == 11:
-            light = flash(f-38)*2.8
+            light = flash(f-36)*2.8
             strike = marks.get('spire', (.51, .24))
         layer = self.raster(t, s, horizon, lens, warmth, light, strike)[:, :, :3]
-        layer *= .45 if s in (5, 8, 12) else (.357 if s in (6, 7, 10) else .68)
-        return cv.GaussianBlur(layer, (0, 0), self.w*(.0021 if s in (5, 7, 8, 10, 12) else .00055))
+        layer *= .45 if s in (5, 8, 12) else (.357 if s in (6, 7, 10) else .395)
+        return cv.GaussianBlur(layer, (0, 0), self.w*(.0021 if s in (5, 7, 8, 10, 12) else .00092))
 
 
 def plate(src):
@@ -126,6 +126,12 @@ def composite(shot, frame, raw, marks, volume, vign, depth=None):
     rgb = raw[:, :, :3]+sky*(1.-raw[:, :, 3:4])
     if shot.number == 8:
         discharge(rgb, frame, marks['staff'])
+    elif shot.number == 9:
+        strike(rgb, frame, marks, volume)
+    elif shot.number == 11:
+        protection(rgb, frame, marks, volume, raw[:, :, 3])
+    elif shot.number == 13:
+        counterattack(rgb, frame, marks, volume)
     elif shot.number == 10:
         invocation(rgb, frame, marks, volume, depth)
     return grade(rgb, vign, shot.start+frame)

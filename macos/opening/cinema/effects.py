@@ -173,3 +173,132 @@ def invocation(rgb, frame, marks, volume, z):
             origin = (at[0]+(.064+.248*u)*reach, at[1]+.087*u-.112*body)
             motes(rgb, origin, (frame-i*5-27)/FPS, ember, 87271+i, 13,
                   .068, .173, -.64, .54)
+
+
+def overlay(rgb, raster):
+    layer = cv.resize(raster, (rgb.shape[1], rgb.shape[0]))
+    rgb *= 1.-layer[:, :, 3:]
+    rgb += layer[:, :, :3]
+
+
+def strike(rgb, frame, marks, volume):
+    from edit import flash, flicker
+    at = marks['turret']
+    f = frame-50
+    energy = flash(f)
+    if f > 0:
+        dust = envelope(f, (0, 0.), (5, .97), (21, .656), (47, .373), (99, .036))
+        overlay(rgb, volume.raster(f/FPS, 101, 0., 0., 0., energy, at, 0., dust))
+    if -4 <= f <= 11:
+        for n, (dx, start, duration) in enumerate(((-.103, -4, 11), (-.137, 3, 8))):
+            if start <= f < start+duration:
+                extent = .33+.67*ramp(f, start, start+3)
+                p = (at[0]+dx, -.051)
+                end = (p[0]+(at[0]-p[0])*extent, p[1]+(at[1]-p[1])*extent)
+                electricity(rgb, [p, end], (energy*.85+.13)*(17.-5.1*n),
+                            244+n, .0012+.0054*energy, .138, 14, (.61, .766, 1.), f)
+    flare(rgb, at, .035, (.75, .881, 1.), energy*1.713*ramp(f, -1, 0)*(1.-ramp(f, 6, 22)))
+    glow(rgb, at, .175, (.392, .453, 1.), energy*.61)
+    glow(rgb, at, .053, (1., .144, .017), flicker(f/FPS)*ramp(f, -2, 4)*(1.-ramp(f, 5, 27)))
+    for i, birth in enumerate((0, 4, 9)):
+        motes(rgb, at, (f-birth)/FPS, (6., 3.36, 1.27), 318+i, (410, 141, 39)[i],
+              .041, .246, .229, 1.26)
+
+
+def protection(rgb, frame, marks, volume, solid):
+    from edit import ward, flash
+    f = frame
+    energy = ward(f)
+    t = f/FPS
+    impact = flash(f-36)
+    at = marks['spire']
+    radius = (.059+.146*ramp(f, -9, 32))*(1.+.036*sin(5*t)+.081*impact)
+    contact = (at[0]-.107, at[1]-.053)
+    alive = ramp(f, 33, 42)*(1.-ramp(f, 93, 117))
+    if energy:
+        shell = volume.raster(t, 102, 0., 0., 0., impact, at, radius, energy,
+                              (alive, 0., 0., 0.))
+        overlay(rgb, shell)
+        glow(rgb, at, radius*.816, (1., .242, .013), .103*energy)
+    if 32 <= frame <= 49:
+        source = (.203, -.039)
+        fraction = ramp(f, 31, 36)
+        end = tuple(a+(b-a)*fraction for a, b in zip(source, contact))
+        electricity(rgb, [source, end], 24.*impact+1.3, 225, .0023+.004*impact, .126,
+                    13, (.764, .834, 1.), t*20)
+        flare(rgb, end, .028, (.713, .798, 1.), 2.61*impact)
+    if 34 <= f < 129:
+        # A shock front sweeps around a great circle. The far half of each
+        # orbit disappears behind the lantern. The raised pole precesses.
+        tail = ramp(f, 34, 55)*(1.-ramp(f, 82, 122))
+        phase = (f-35)*.149
+        azimuth = .29+.51*sin(phase*.659)
+        c, s = cos(azimuth), sin(azimuth)
+        def point(u):
+            x = -radius*cos(u)
+            y = radius*sin(u)*(.24+.33*sin(phase*.363))
+            return (at[0]+(x*c-y*s)*.5625, at[1]+x*s+y*c)
+        h, w = rgb.shape[:2]
+        rays = np.zeros((h, w), np.uint8)
+        rng = Random(142)
+        for i in range(3):
+            line = []
+            for k in range(215):
+                a = k/214
+                u = phase-5.17*tail*a
+                x, y = point(u)
+                jitter = (.0011+i*.0015)*sin(27*u+t*5)
+                line.append((round((x+.49*jitter)*w), round((y+jitter)*h)))
+            for k in range(len(line)-1):
+                u = phase-5.17*tail*k/214.
+                weight = (1.-k/214)**.85*(.55+.43*rng.random())
+                x, y = line[k]
+                if sin(u) < 0. and 0 <= x < w and 0 <= y < h:
+                    weight *= 1.-.94*solid[y, x]
+                thickness = max(1, round(.0045*h*weight/(1+i)))
+                cv.line(rays, line[k], line[k+1], round(255*weight/(i+.999)), thickness, cv.LINE_AA)
+        rgb += rays[:, :, None]*np.array([8.16, 6.74, 4.11], np.float32)*(alive/255)
+        head = point(phase)
+        flare(rgb, head, .016, (1., .817, .354), 1.12*alive)
+        for k in range(max(0, (f-57)//3), min(24, (f-34)//3+1)):
+            start = 35+3*k
+            motes(rgb, point((start-35)*.149), (f-start)/FPS, (4.85, 2.764, .398),
+                  833+k, 19, .019, .237, .18, .61)
+    motes(rgb, contact, (frame-36)/FPS, (5.27, 4.976, 3.614), 417, 129, .041, .265, .26, .95)
+
+
+def counterattack(rgb, frame, marks, volume):
+    """Three throws from one balcony. The last enters the camera."""
+    from edit import THROWS, tracer, flicker
+    h, w = rgb.shape[:2]
+    t = frame/FPS
+    for i, path in reversed(list(enumerate(THROWS))):
+        location = tracer(frame, path)
+        if location is None:
+            continue
+        x, y, radius = location
+        elapsed = frame-path[0][0]
+        x += (marks['gallery'][0]-.51)*(1.-ramp(elapsed, 0, 12))
+        y += (marks['gallery'][1]-.37)*(1.-ramp(elapsed, 0, 12))
+        at = x, y
+        a, b, _ = tracer(max(frame-8, path[0][0]), path)
+        dx, dy = (a-x)*w/h, b-y
+        mag = max(.0001, np.hypot(dx, dy))
+        axis = (dx/mag, dy/mag) if mag > .00011 else (0., -1.)
+        length = min(4.2, .71*mag/radius)
+        strength = (.683+.182*flicker(t))*(1.+.49*ramp(radius, .08, .5))
+        plume = volume.raster(t+i*.611, 103, 0., 0., 0., 0., at, radius,
+                              strength, (*axis, length, 0.))
+        overlay(rgb, plume)
+        if radius < .4:
+            flare(rgb, at, .39*radius, (1., .296, .016), .276)
+            glow(rgb, at, 1.716*radius, (1., .059, .002), .246)
+        for birth in range(max(0, elapsed-10)//4, elapsed//4+1):
+            a, b, r = tracer(path[0][0]+birth*4, path)
+            motes(rgb, (a, b), (elapsed-birth*4)/FPS, (5.14, 2.26, .157), 2891+birth+i,
+                  15, .9*r, 4.2*r, .18, .39)
+    if frame >= 146:
+        alpha = ramp(frame, 146, 151)
+        fire = volume.raster((frame-146)/13, 104, 0., 0., 0., 0., (.51, .503), 1., alpha)
+        rgb *= 1.-alpha
+        rgb += cv.resize(fire[:, :, :3], (w, h))*alpha

@@ -19,6 +19,23 @@ class Cut(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_range('9:3', shot)
 
+    def test_counterattack(self):
+        from edit import THROWS, tracer, ward
+        for path in THROWS:
+            self.assertIsNone(tracer(path[0][0]-1, path))
+            for f, *xyz in path:
+                self.assertEqual(tracer(f, path), tuple(xyz))
+            self.assertIsNone(tracer(path[-1][0]+1, path))
+            for a, b in zip(path, path[1:]):
+                for f in range(a[0], b[0]):
+                    for u, v, x in zip(a[1:], b[1:], tracer(f, path)):
+                        self.assertTrue(min(u, v) <= x <= max(u, v))
+        self.assertGreater(tracer(55, THROWS[0])[0], .9)
+        self.assertLess(tracer(95, THROWS[1])[0], .1)
+        self.assertGreater(tracer(151, THROWS[2])[2], 1.)
+        self.assertGreater(ward(36), .88)
+        self.assertEqual(ward(149), 0.)
+
     def test_discharge(self):
         self.assertEqual(staff(0), 0.)
         self.assertLess(staff(96), .05)

@@ -63,3 +63,10 @@ when finished.
 - [Stonework](stone.py) and the [mountain folds](valley.py) use seeded
   variation. The skyline is defined in the starting frame and stays in
   world space on a camera move.
+- [The keep](keep.py) is seen in shots 3, 9, 11 and 13. The break occurs
+  at frame 50 of shot 9. The remaining two views share the same fractured
+  geometry. Its companion atmospheric passes integrate the dust cloud, the
+  lantern ward and the three throws. Change [the trajectories](edit.py) to
+  move both the light sources on the ground and the animated projectiles.
+  At the default frame rate the first two pass the lens at 55 and 95, and
+  the third fills the frame around 150.

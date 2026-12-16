@@ -102,6 +102,133 @@ struct Field {
         return float4(light*s.power, 1.-trans);
     }
 
+    // Wind shears the top of the dust column away from the broken battlement.
+    float4 rubble(float2 uv, constant Settings &s) const {
+        float t=s.t;
+        float2 p=(uv-s.origin)*float2(1.77778, 1.);
+        p.y+=.088*t;
+        p.x+=.066*t;
+        float r=.037+.101*(1.-exp(-2.*t))+.038*t;
+        p /= r;
+        if (abs(p.x)>2.1 || abs(p.y)>1.9) return 0.;
+        float3 light=0.;
+        float trans=1.;
+        float z=-1.38+.04*fract(52.982*fract(dot(uv*s.size, float2(.0671,.00584))));
+        for (int i=0; i<48; ++i, z+=.0575) {
+            float3 q=float3(p, z);
+            q.y*=1.18-.24*saturate(t);
+            q.x-=q.y*.32;
+            float3 flow=q*1.36+float3(.56*t, .23*t,-.466*t);
+            flow+=.43*(n(flow*2.19)-.5);
+            float f=turbulence(flow, t, 6);
+            float l=length(q);
+            float d=max(0.,.882-l+1.153*f)*s.power;
+            if (d<.001) continue;
+            float alpha=1.-exp(-d*.39);
+            float exposed=exp(-2.3*d-1.53*max(0.,.6+z));
+            float3 ash=float3(.192,.18,.157)*(.126+exposed+.553*s.light);
+            float heat=exp(-3.*l*l-2.81*t);
+            float3 ember=float3(4.28,1.37,.28)*heat*(.79+.61*f);
+            light+=trans*alpha*(ash+ember);
+            trans*=1.-alpha;
+        }
+        return float4(light,1.-trans);
+    }
+
+    // The ward is an optically thin spherical shell. Lightning travels over
+    // it as bright contact arcs followed by rippling currents of amber light.
+    float4 barrier(float2 uv, constant Settings &s) const {
+        float t=s.t;
+        float2 p=(uv-s.origin)*float2(1.77778,1.)/s.radius;
+        float r=length(p);
+        if (r>1.36) return 0.;
+        float fresnel=sqrt(saturate(1.-r*r));
+        float3 point=float3(p,fresnel);
+        float2 spin=float2(cos(t*.785),sin(t*.785));
+        float3 q=float3(dot(point.xz,spin), point.y+.214*t, dot(point.zx, spin*float2(1,-1)));
+        float f=turbulence(2.36*q,t,6);
+        float v=turbulence(7.31*q+.29*f,t,5);
+        float edge=abs(r-.984+.027*f);
+        float rim=.78*exp(-edge*152.)+.253*exp(-edge*28.)+.13*exp(-edge*11.);
+        float thin=exp(-29.*abs(f+.151*v));
+        float fork=exp(-21.*abs(v-.27));
+        float haze=saturate((1.02-r)*5.);
+        float ripples=dot(point, float3(-.85,-.23,.374));
+        float wave=pow(saturate(.5+.5*cos(35.*ripples+29.*t+1.21*v)),5.f);
+        float flow=saturate(.63-.58*fresnel+.43*f);
+        float veins=haze*flow*(.114+thin*.548+fork*.31+wave*s.extra.x*.404);
+        float3 amber=float3(1.,.251,.021);
+        float3 filament=mix(amber,float3(1.,.72,.25),s.light*.41);
+        float3 light=amber*(veins+.056*haze)+filament*rim*(.648+.73*f+.271*v);
+        light+=float3(.86,.126,.003)*haze*.142*flow;
+        return float4(max(float3(0.), light)*s.power,.136*haze*s.power);
+    }
+
+    float3 thermal(float v) const {
+        float heat=saturate(v);
+        float3 col=mix(float3(.161,.003,.001),float3(1.68,.048,.001),smoothstep(.0,.45,heat));
+        col=mix(col,float3(3.04,.717,.008),smoothstep(.41,.74,heat));
+        col+=float3(8.28,4.1,1.05)*pow(saturate((v-.69)*2.27), 1.36f);
+        return col;
+    }
+
+    float4 missile(float2 uv, constant Settings &s) const {
+        float2 unit=(uv-s.origin)*float2(1.77778, 1.)/s.radius;
+        float2 axis=s.extra.xy;
+        float2 p=float2(dot(unit,axis), dot(unit,float2(-axis.y,axis.x)));
+        float trail=s.extra.z;
+        if (p.x< -1.57 || p.x>1.57+trail || abs(p.y)>1.72) return 0.;
+        float trans=1.;
+        float3 light=0.;
+        float z=-1.52+.062*fract(52.982*fract(dot(uv*s.size, float2(.0671,.00584))));
+        float t=s.t;
+        for (int i=0; i<48; ++i,z+=.0633) {
+            float3 q=float3(p,z);
+            float d=length(q);
+            float tail=saturate(q.x/max(.001f,trail));
+            float scale=1.-.53*tail;
+            float omega=t*1.37+.713*q.x;
+            float a=cos(omega), b=sin(omega);
+            float3 v=float3(q.x-1.28*t,q.y*a-q.z*b,q.y*b+q.z*a)*1.536;
+            v+=.63*float3(n(v*.93), n(v*.93+2.6),n(v*.93-8.))- .314;
+            float f=turbulence(v,t,6);
+            float fractal=turbulence(v*2.66+f*.74,t,5);
+            float plume=length(float2(q.y+.073*sin(4.*q.x+t*6.),z));
+            float fly=(.878-plume/scale+.617*f+.41*fractal)*smoothstep(0.,.46,q.x)*(1.-tail);
+            float inside=1.-d+.566*f+.179*fractal;
+            float vol=max(inside,fly);
+            if (vol<.002) continue;
+            float alpha=1.-exp(-vol*.431);
+            float vein=exp(-24.*abs(f+.139*fractal-.04));
+            float heat=.115+.733*vol+.225*max(0.,1.-d)+.191*vein+.477*fractal+.36*f;
+            float3 col=thermal(heat);
+            light+=trans*alpha*col;
+            trans*=1.-alpha;
+            if (trans<.012) break;
+        }
+        return float4(s.power*light,1.-trans);
+    }
+
+    // Crossing the fire front fills the field of view with incandescent gas.
+    float4 impact(float2 uv, constant Settings &s) const {
+        float2 p=(uv-s.origin)*float2(1.7778,1.);
+        float r=max(length(p), .0001f);
+        float2 dir=p/r;
+        float t=s.t;
+        float3 gas=float3(p*(5.18-2.113*t),1.25*t-r*.464);
+        float ash=turbulence(gas,t,7);
+        float pockets=turbulence(gas*1.876+.54*ash,t,5);
+        float3 v=float3(dir*1.91,t*-1.9+r*.71)+.47*ash;
+        float ray=turbulence(float3(dir*13.424, r*.24-t),t,5);
+        float g=turbulence(v,t,7);
+        float f=turbulence(v*2.733+g*.475,t,6);
+        float q=saturate(1.-r*1.24);
+        float heat=.443+.412*q+.26*g+.347*f+.18*ray+.49*ash+.427*pockets;
+        float3 fire=thermal(heat);
+        fire+=float3(1.,.521,.048)*(.055+.143*q+(1.12-.87*t)*q*q*q);
+        return float4(fire,s.power);
+    }
+
     float3 sky(float2 uv, constant Settings &s) const {
         float t = s.t;
         float3 rd = normalize(float3((uv.x-.5)*1.778, s.horizon-uv.y, s.lens));
@@ -121,14 +248,14 @@ struct Field {
         if (rd.y < .025) return base;
         float z = max(.1, .77/rd.y);
         float last = min(26.f, 3.43/rd.y);
-        float dz = (last-z)/66.f;
+        float dz = (last-z)/96.f;
         if (dz <= 0.) return base;
         // Interleaved sampling is fixed in screen space, so a locked-off
         // shot has no frame-to-frame sparkle in its dark clouds.
         z += dz*fract(52.982f*fract(dot(uv*s.size, float2(.0671, .00584))));
         float trans = 1.f;
         float3 result = 0.;
-        for (int i=0; i<66; ++i) {
+        for (int i=0; i<96; ++i) {
             float3 p = ro+rd*z;
             float density = cloud(p, t, 7);
             if (density>.001) {
@@ -161,6 +288,10 @@ kernel void volume(device half4 *raster [[buffer(0)]], constant Settings &s [[bu
     float2 uv = (float2(xy)+.5f)/s.size;
     float4 value;
     if (s.shot==100.) value = field.invocation(uv, s);
+    else if (s.shot==101.) value = field.rubble(uv, s);
+    else if (s.shot==102.) value = field.barrier(uv, s);
+    else if (s.shot==103.) value = field.missile(uv, s);
+    else if (s.shot==104.) value = field.impact(uv, s);
     else value = float4(field.sky(uv, s), 1.);
     raster[xy.y*uint(s.size.x)+xy.x] = half4(value);
 }
