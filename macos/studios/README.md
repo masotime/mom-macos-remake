@@ -15,7 +15,7 @@ The game still starts at the opening movie. To work from source, run `python3 ma
 ## Compare scenes
 
 * **Discovery** opens with Merlin, a dove and Summoning Circle. Listen through the ascent at 1×. Press **R** to replay, then **Return** partway through the climb to hear the shortcut. Pause at **Crescendo** and change **Rarity** to compare the effects at their peak. Try **Revelation** and the two page turns. Switch **Source** to **Lair treasure** to see the shorter ending.
-* **Outpost founding** opens the racial caravan controls. Choose a race, plane and banner. **Disembark**, **Walk** and **Plant flag** show the transition at the cart. The enlarged wagon detail is only in the studio.
+* **Outpost founding** lets you choose the settlers, plane, banner and terrain. Pause at **Plant flag**, then cycle **Terrain** or **Plane** to compare [all 18 landscapes](#outpost-landscapes) at the same moment. Use **Arrival** for a clear view before construction starts. The enlarged wagon detail is only in the studio.
 * **Combat** opens on High Elf Longbowmen shooting at a Guardian Spirit. Choose either combatant from the 196 entries. **Duel** includes both sides, **Formation** shows the selected survivors, and **One figure** isolates a single model. Choose a heading, terrain, banner and zoom limit. In a duel the camera can pull back to fit both sides. At 5× the source sprites can look softer than at game scale.
 
 Click a field to open its list. Type a name or several words such as `high elf long`. Use the wheel or scrollbar, or select with ↑ ↓ and Return. Escape cancels. The arrows beside a field cycle the current choice. The spell arrows stay in the selected realm and rarity. Searching the full spell list can change both together. **From books** follows the selected wizard's books. The five overrides are dove, scarab, snake, black cat and imp.
@@ -69,7 +69,38 @@ The studio supplies a small, consistent set of neighboring spells to make compar
 
 ## Outposts and combat
 
-Founding uses cue 107. A crew member emerges at frame 122, walks forward, raises the short pole at 170 and plants it at 182. The ground contact then stays fixed as the cloth opens. At 252 the game continues to naming. The studio uses 300 settlers and a representative landscape. Its full score option holds the completed outpost. The crew sheet has 16 poses for each of 14 peoples. The pole and cloth are drawn separately so the hand can guide the pole during the approach.
+Founding uses cue 107. A crew member emerges at frame 122, walks forward, raises the short pole at 170 and plants it at 182. The ground contact then stays fixed as the cloth opens. At 252 the game continues to naming. The studio uses 300 settlers and starts on grassland. Its full score option holds the completed outpost. The crew sheet has 16 poses for each of 14 peoples. The pole and cloth are drawn separately so the hand can guide the pole during the approach.
+
+### Outpost landscapes
+
+[The ceremony](../../game/magic/game/hd_founding.go) reads the terrain under the new outpost on its own plane, even if the camera has moved to the other plane. The new road leaves the landscape intact. A raised volcano takes precedence. Each terrain has one painting per plane, shared by its tile variants. Neighbors and resources do not change the scene. [Settlement rules](../../game/magic/game/outpost_site.go) exclude open water, shore, lakes and magic nodes.
+
+[The landscape list](../../game/magic/skin/founding.go) also supplies the Studio picker. The two existing grasslands serve as the fallback for an unknown site. The built-in ImageGen tool used those paintings as references for the other 16. Each prompt names its reference. The renderer fills the 2240 × 1400 stage with a centered crop. When replacing a painting, check the sun at (83, 50), the wagon tracks, the three house sites and the flagpole base near (163, 134) in 320 × 200 logical coordinates. The renderer adds river glints, crater light and embers, marsh mist, desert dust and snow behind the settlement.
+
+| Terrain | Arcanus | Myrror |
+| --- | --- | --- |
+| Grassland | [Painting](../../game/magic/skin/firstlight.png) · [Prompt](../art/prompts/firstlight.txt) | [Painting](../../game/magic/skin/strangedawn.png) · [Prompt](../art/prompts/strangedawn.txt) |
+| Forest | [Painting](../../game/magic/skin/founding-arcanus-forest.png) · [Prompt](../art/prompts/founding-arcanus-forest.txt) | [Painting](../../game/magic/skin/founding-myrror-forest.png) · [Prompt](../art/prompts/founding-myrror-forest.txt) |
+| Hills | [Painting](../../game/magic/skin/founding-arcanus-hill.png) · [Prompt](../art/prompts/founding-arcanus-hill.txt) | [Painting](../../game/magic/skin/founding-myrror-hill.png) · [Prompt](../art/prompts/founding-myrror-hill.txt) |
+| Mountain | [Painting](../../game/magic/skin/founding-arcanus-mountain.png) · [Prompt](../art/prompts/founding-arcanus-mountain.txt) | [Painting](../../game/magic/skin/founding-myrror-mountain.png) · [Prompt](../art/prompts/founding-myrror-mountain.txt) |
+| Volcano | [Painting](../../game/magic/skin/founding-arcanus-volcano.png) · [Prompt](../art/prompts/founding-arcanus-volcano.txt) | [Painting](../../game/magic/skin/founding-myrror-volcano.png) · [Prompt](../art/prompts/founding-myrror-volcano.txt) |
+| River | [Painting](../../game/magic/skin/founding-arcanus-river.png) · [Prompt](../art/prompts/founding-arcanus-river.txt) | [Painting](../../game/magic/skin/founding-myrror-river.png) · [Prompt](../art/prompts/founding-myrror-river.txt) |
+| Swamp | [Painting](../../game/magic/skin/founding-arcanus-swamp.png) · [Prompt](../art/prompts/founding-arcanus-swamp.txt) | [Painting](../../game/magic/skin/founding-myrror-swamp.png) · [Prompt](../art/prompts/founding-myrror-swamp.txt) |
+| Desert | [Painting](../../game/magic/skin/founding-arcanus-desert.png) · [Prompt](../art/prompts/founding-arcanus-desert.txt) | [Painting](../../game/magic/skin/founding-myrror-desert.png) · [Prompt](../art/prompts/founding-myrror-desert.txt) |
+| Tundra | [Painting](../../game/magic/skin/founding-arcanus-tundra.png) · [Prompt](../art/prompts/founding-arcanus-tundra.txt) | [Painting](../../game/magic/skin/founding-myrror-tundra.png) · [Prompt](../art/prompts/founding-myrror-tundra.txt) |
+
+[Compare both planes](../../dist/Previews/Animation-studio/terrain/index.html) or [watch all nine terrains together](../../dist/Previews/Animation-studio/terrain/Founding.mp4). These private local previews are absent from a fresh clone. The movie holds race and banner constant, with one 4.2-second pass per plane.
+
+With the HD app built and a [turn-one save](../coverage/README.md#reproduce-one-observation) available, run [the founding probe](../coverage/probe_founding.go.txt) below. It uses temporary grids, sets the camera to the opposite plane and checks the actual painting drawn at frame 182 for every site. The `notices` group checks the handoff to naming after a skip. To use another save, add `--load /path/to/campaign.magic-save`. Choose a campaign where the human player still has a fortress.
+
+```sh
+out=$(mktemp -d)
+python3 macos/with_go_cache.py python3 macos/coverage/render.py founding notices --out "$out"
+```
+
+A separate check on a disposable campaign copy exercised the build command and event queue all the way through naming. Test settlers founded 16 outposts on unmodified sites, eight terrain types per plane. The map offered no eligible volcanoes. Six more builds covered Raise Volcano, grassland changed to forest, and forest changed back to grassland on each plane. All 22 kept the expected landscape through naming with the camera on the opposite plane. These additional orders used a temporary test driver.
+
+### Combat
 
 Combat rehearses **Idle**, **Move**, **Melee**, **Ranged** when available, **Defend**, **Emerge** and **Turntable**. These use the battle camera, terrain, figure sheets, pose selection and volley painter. The eight-way turntable holds each facing for 24 frames. For Longbowmen inspect **Release** at 22 and **Impact** at 44. These previews do not roll damage, spend ammunition or determine which actions are legal on a campaign tile.
 

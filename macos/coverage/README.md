@@ -2,7 +2,9 @@
 
 **13 December 2026 · Apple silicon · Metal · 2560 × 1440**
 
-> **15 December update.** For the timing of spell discovery, the early skip and the local comparison movies, see the [studio notes](../studios/README.md#discovery-timing-and-artwork). The updated [source register](routes.tsv) covers 4,188 calls in 781 functions, including the studios. Targeted checks of `study`, `market`, `notices` and `cards` recorded 58 captures with zero tagged archive submissions. The counts for the earlier full review below remain historical.
+[Outpost landscapes](../studios/README.md#outpost-landscapes) now cover all nine settlement terrains on Arcanus and Myrror. The [founding check](probe_founding.go.txt) exercises the in-game ceremony with the camera on the other plane. Together with the notices check it recorded 28 Metal captures at 2560 × 1440 with zero tagged archive draws. The [source register](routes.tsv) now covers 4,193 calls in 783 functions.
+
+> **15 December update.** For the timing of spell discovery, the early skip and the local comparison movies, see the [studio notes](../studios/README.md#discovery-timing-and-artwork). That review covered 4,188 calls in 781 functions, including the studios. Targeted checks of `study`, `market`, `notices` and `cards` recorded 58 captures with zero tagged archive submissions. The counts for the earlier full review below remain historical.
 
 > The retained tables below describe the earlier graphics release. For the [Classic 1.31 audit](../../docs/rules/README.md) and [Freya’s campaign](../../docs/rules/campaign.md), use the [second local gallery](../../dist/Classic%20131%20Coverage/index.html). It keeps the same historical baseline. Its new captures include [one guard](../../dist/Classic%20131%20Coverage/index.html#frame/QA01), [a complete pair](../../dist/Classic%20131%20Coverage/index.html#frame/QA02), [Fame](../../dist/Classic%20131%20Coverage/index.html#frame/QA03) and [a stalemate](../../dist/Classic%20131%20Coverage/index.html#frame/QD10).
 
