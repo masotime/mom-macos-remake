@@ -13,6 +13,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE / "coverage"))
 from assets import embeds
+if __package__:
+    from .opening import picture
+else:
+    from opening import picture
 
 
 def table(path):
@@ -38,6 +42,9 @@ def check_files(rows):
 
 
 def check_art():
+    if picture.REELS.is_dir():
+        picture.assemble(picture.REELS)
+        print("Verified the silent CG opening.")
     files = check_files(table(HERE / "coverage/assets.tsv"))
     current = set(embeds(ROOT))
     if current != files:
@@ -103,6 +110,12 @@ def check_studios(game, expected):
 
 def check_movie(app):
     movie = app / "Contents/Resources/GameData/IntroHD"
+    if (picture.REELS.is_dir()
+            and digest(movie.parent/"INTRO.LBX") == picture.ORIGINAL):
+        picture.verify(movie.parent)
+        print("Verified the CG opening and length of the private mix.")
+        if not movie.is_dir():
+            return
     manifest = json.loads((movie / "index.json").read_text())
     if manifest["source"] != digest(movie.parent / "INTRO.LBX"):
         raise ValueError("Restoration belongs to different game data")

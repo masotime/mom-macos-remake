@@ -141,3 +141,50 @@ That test includes cancellation with a full queue, a mid-exposure failure,
 the original timing and all 1,650 native frames when the packaged data is
 present. Set `MOM_DATA` as in the [main guide](../../../README.md) for the
 additional Classic and audio checks.
+
+## Packaging the shots
+
+The HD build for the matching edition assembles the picture at packaging
+time. It needs only the normal build dependencies. The separate shots let
+you review an effect in QuickTime and update that shot without storing
+the rest of the film again in Git.
+
+Each silent MP4 in `reels` plays independently. `Opening.header` is the
+fast-start index for the entire silent film up to the first media sample.
+[The packager](../picture.py) reads the media box from each shot in order.
+It checks the SHA-256 of each file and the assembled movie against
+`Opening.sha256`. The app gets the one assembled stream and a separate
+soundtrack made locally. It can also carry the [earlier restoration](../README.md#recreate-the-optional-fallback)
+for recovery after a decode failure.
+
+To prepare a new release, run the full renderer above or copy the
+untouched numbered shots into the work folder and re-render the changed
+ones. Then run the release tool from the repository root.
+
+```sh
+python3 -m unittest macos.opening.test_picture
+staging=$(mktemp -d)
+python3.11 macos/opening/release.py .build/cinema/reels "$staging/reels"
+```
+
+[The release tool](../release.py) decodes all thirteen shots and the
+assembled cut, verifies timing and track counts, then checks that ordinary
+packaging reproduces the silent cut byte for byte. Review the staged shots
+before copying them and the two index files into `macos/opening/cinema/reels`.
+Only original, silent renders made by these scripts belong there.
+
+## Export a preview with sound
+
+After packaging the HD game, run this command from the repository root
+with FFmpeg and ffprobe on the path.
+
+```sh
+python3 macos/opening/preview.py
+```
+
+Open [the preview](../../../dist/Previews/Opening/Opening.mp4) in QuickTime.
+The [exporter](../preview.py) copies the picture without recompression and
+encodes the packaged mix as stereo AAC. It checks the two tracks, their
+duration and the compressed video hash, and decodes the entire file.
+The [receipt](../../../dist/Previews/Opening/Opening.json) records the hashes.
+Both files stay under the ignored `dist/` folder.

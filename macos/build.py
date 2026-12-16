@@ -12,8 +12,10 @@ import zipfile
 
 if __package__:
     from .screenshots import clone
+    from .opening import picture
 else:
     from screenshots import clone
+    from opening import picture
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / '.build'
@@ -48,9 +50,19 @@ def encode_icon(resources, png):
 
 def include_opening(data):
     source = hashlib.sha256((data / 'INTRO.LBX').read_bytes()).hexdigest()
+    # The new picture is built entirely from the project rigs. Only a local
+    # app gets its accompanying recording, mixed from the user's archives.
+    if source == picture.ORIGINAL and picture.REELS.is_dir():
+        with (data/picture.MOVIE).open('xb') as movie:
+            picture.assemble(picture.REELS, movie)
+        run(['go', 'run', '-mod=readonly', './macos/opening', '--soundtrack', data,
+             data/'Opening.f32'], cwd=ROOT, check=True)
+        picture.verify(data)
+        print("3D opening with a private 55-second soundtrack", flush=True)
     cache = BUILD / 'opening' / source
     if not cache.is_dir():
-        print("No restoration for this INTRO.LBX. Using the built-in cinematic scaler.", flush=True)
+        if not (data/'Opening.mp4').exists():
+            print("No matching HD opening. Using the built-in cinematic scaler.", flush=True)
         return
     index = json.loads((cache / 'index.json').read_text())
     if (index['source'] != source or len(index['frames']) != 330

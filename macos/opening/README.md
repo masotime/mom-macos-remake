@@ -2,6 +2,10 @@
 
 [Open the HD app](../../dist/Master%20of%20Magic%20HD.app) · [Game Options and shelves](options.md) · [Saved wizards](presets.md) · [Spell access](spellbooks.md) · [Mac walkthrough](../../dist/Startup/mac-presets/index.html) · [Startup screenshots](../../dist/Startup/index.html) · [Cinematic scenes](../../dist/Coverage/index.html#check/opening) · [Graphics audit](../coverage/README.md) · [HD controls](../art/README.md)
 
+## The new opening
+
+A normal launch of the HD game with the tested English Classic 1.31 data plays a full-width, 55-second 3D film. The original nine sound cues follow the same timeline as the 13 scenes. The [scene guide](cinema/README.md) covers editing the performances, camera, lighting and effects. The [local preview](../../dist/Previews/Opening/Opening.mp4) includes sound. Keep it private.
+
 ## Start a new game
 
 1. Launch the HD app. The movie runs for about 55 seconds. Click or press Escape, Space, Return or keypad Enter to skip. A skip over New Game leaves you on the menu.
@@ -24,7 +28,8 @@ The earlier HD launcher always called the Alderkeep demonstration before reachin
 | Area | Implementation and purpose | Evidence |
 | --- | --- | --- |
 | Launch | [main.go](../../game/magic/main.go) routes a normal launch through `runIntro`, `runMainMenu` and `runNewGame`. The window title identifies the HD app on both planes. The demonstration requires `-sample`. | [Signed app receipt](../../dist/Coverage/bundle.json) · [Opening log](../../dist/Startup/opening/game.log) |
-| Movie | [intro.go](../../game/magic/intro/intro.go) follows elapsed time even when macOS throttles a hidden window. The decoder in [frames.go](../../game/magic/intro/frames.go) streams one scene with two frames of read-ahead. Skipping restores the cursor, stops speech and cancels the stream. | [All 330 frame records](frames.tsv) · [Title](../../dist/Coverage/index.html#frame/OP03) · [Lightning](../../dist/Coverage/index.html#frame/OP09) |
+| 3D movie | [The player](../../game/magic/intro/cinema.go) reads 1,650 pictures, following the [private soundtrack](../../game/magic/intro/score.go). The packager [assembles the shots](picture.py). | [Timeline](cinema/edit.py) · [Playback tests](../../game/magic/intro/cinema_test.go) |
+| Original movie | [intro.go](../../game/magic/intro/intro.go) follows elapsed time even when macOS throttles a hidden window. The decoder in [frames.go](../../game/magic/intro/frames.go) streams one scene with two frames of read-ahead. Skipping restores the cursor, stops speech and cancels the stream. | [All 330 frame records](frames.tsv) · [Title](../../dist/Coverage/index.html#frame/OP03) · [Lightning](../../dist/Coverage/index.html#frame/OP09) |
 | Title | [Main menu](../../game/magic/mainview/view.go) keeps New Game in place when Continue appears. [Hover text](../../game/magic/mainview/hd.go) explains the two start modes. The [Load dialog](../../game/magic/gamemenu/menu.go) distinguishes Back from Quit. | [No saves](../../dist/Startup/index.html#opening) · [Two saves](../../dist/Startup/index.html#continue) · [Load](../../dist/Startup/index.html#load) |
 | Game Options | [Four dropdowns](../../game/magic/setup/hd_options.go) and [preferences](../../game/magic/setup/options.go). The confirmed settings live in `~/Library/Application Support/Master of Magic HD/NewGame.json`. | [Select](../../dist/Startup/index.html#options) · [Relaunch and cancel](../../dist/Startup/index.html#remember) |
 | Books | [Interactive shelves](../../game/magic/setup/hd_bookshelf.go) and [art](../../game/magic/skin/bookshelf.go). The book collection below the portrait follows the wizard through setup. | [Mouse input](../../dist/Startup/mac-options/index.html#dragged) · [Limits and dependencies](../../dist/Startup/index.html#shelves) |
@@ -61,7 +66,7 @@ The [19 window screenshots](../../dist/Startup/mac/index.html) show the earlier 
 3. I selected four Life books, four Sorcery books, Warlord and Archmage. I [replaced Endurance with Healing](../../dist/Startup/mac/index.html#healing), chose High Elves, picked a purple banner and renamed the capital Ash. Turn one showed Lyra and Ash on Arcanus.
 4. I saved in slot one. The compressed save contained all six choices, including Healing and Confusion which were absent from the overland page. I quit, launched again, watched the movie finish at the [main menu](../../dist/Startup/mac/index.html#with-save) and clicked [Continue](../../dist/Startup/mac/index.html#continued). The restored position matched the name, capital, map, timestamp and turn.
 
-## Image quality and verification
+## Previous restoration and setup checks
 
 The game reads the supplied 320 × 200 `INTRO.LBX` sequence, including both logos. The local restoration contains 206 unique 1280 × 800 images for 330 exposures. The player preserves the original motion and aspect ratio, fitting the image to 2304 × 1440 with black side margins on the 2560 × 1440 canvas. It uses six exposures per second, with fades on the logos, title and finale. The restored frames still reflect the limited detail in the source. There are no interpolated animation frames.
 
@@ -103,9 +108,11 @@ The first command plays the movie and waits at the title. The others open the pr
 
 ## Rebuild the movie
 
-See [full recovery](../../README.md) for the first build after a fresh clone. The restored frames stay local. To compare the result against the recorded image hashes, run `python3 macos/verify_assets.py --app "dist/Master of Magic HD.app"`. Add `--menu-only` to the background bundle check below to run it without the archived campaign saves.
+See [full recovery](../../README.md) for the first build after a fresh clone. For the 3D picture, use [the scene guide](cinema/README.md). To compare the new picture and any optional restoration against the recorded hashes, run `python3 macos/with_go_cache.py python3 macos/verify_assets.py --app "dist/Master of Magic HD.app"`. Add `--menu-only` to the background bundle check below to run it without the archived campaign saves.
 
-The [Mac build](../build.py) already uses the restoration under `.build/opening/<INTRO.LBX SHA-256>` on this Mac. For normal rebuilds just run `python3 macos/build.py --hd`. If the source hash has no matching pack, the player filters the original frames live. This fallback preserves the sequence with lower detail. A damaged cache fails the packaging check. The strict release test requires the restored pack.
+### Recreate the optional fallback
+
+The [Mac build](../build.py) also includes the restoration under `.build/opening/<INTRO.LBX SHA-256>` if present. This fallback keeps the original camera, framing and animation rate. Without that pack, the player can still filter original frames live. A damaged cache fails the packaging check.
 
 For a fresh offline restoration, the following recreates the tested environment. The model download is only needed once. [The extractor](main.go) and [baker](bake.py) run locally. The baker checks the model digest before loading weights and writes a content index for the original palette and pixels. The packaged game needs no Python, network or model weights.
 
@@ -114,8 +121,10 @@ mkdir -p .build/opening
 uv venv --python 3.11 .build/opening/.venv
 uv pip install --python .build/opening/.venv/bin/python torch==2.15.0 numpy==2.4.6 pillow==13.0.0
 curl -fL --proto '=https' https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth -o .build/opening/RealESRGAN_x4plus.pth
-.build/opening/.venv/bin/python macos/opening/bake.py
-python3 macos/build.py --hd
+python3 macos/with_go_cache.py sh -ec '
+  .build/opening/.venv/bin/python macos/opening/bake.py
+  python3 macos/build.py --hd
+'
 ```
 
 ## Repeat the checks
@@ -125,6 +134,7 @@ The first group checks the signed app and the saved evidence. The remaining comm
 ```sh
 set -e
 export MOM_DATA="$HOME/Downloads/master_of_magic_classic/DOS"
+python3 macos/with_go_cache.py sh -ec '
 go test -mod=readonly -count=1 ./game/magic/intro ./game/magic/inputmanager ./game/magic/setup ./game/magic/skin ./game/magic/ui
 python3 macos/coverage/shortcuts.py
 python3 macos/coverage/drag.py
@@ -137,6 +147,7 @@ python3 macos/coverage/startup.py --out "$work/Startup"
 MOM_CAPTURE_MOVIE=all python3 macos/coverage/render.py --out "$work/movie" opening
 go run -mod=readonly ./macos/playtest/pixelcheck -multi -dir "$work/movie/frames" > "$work/movie/pixels.tsv"
 python3 macos/coverage/movie.py "$work/movie"
+'
 ```
 
 The stored `.build/opening/release-exposures` directory belongs to this local run. On a new machine skip the check against that directory and use the fresh captures. The movie report compares exact PNGs. When deliberately changing the rendering or model, review the new images before running `movie.py` with `--write` to accept changed hashes.

@@ -12,6 +12,9 @@
 *.app.zip
 **/WizardPresets/
 **/IntroHD/
+**/Opening.f32
+**/Opening.mp4
+**/Opening-with-audio.*
 **/GameData/
 **/master_of_magic_classic/
 **/gog_master_of_magic*.sh

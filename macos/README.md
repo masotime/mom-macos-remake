@@ -1,6 +1,6 @@
 # Master of Magic on Apple Silicon
 
-For a fresh clone, follow the [recovery instructions](../README.md). The game needs the 101 English Classic LBX archives from your own installation. The optional movie restoration uses your copy of INTRO.LBX. The app and screenshot links on this page open local build results and development records, which are excluded from the public repository.
+For a fresh clone, follow the [recovery instructions](../README.md). The game needs the 101 English Classic LBX archives from your own installation. For Classic 1.31 the build mixes the intro soundtrack from your own installation. The [3D opening](opening/cinema/README.md) uses the original timeline. The app and screenshot links on this page open local build results and development records, which are excluded from the public repository.
 
 **[Master of Magic HD.app](../dist/Master%20of%20Magic%20HD.app)** plays the opening movie and waits at the main menu. Click or press Escape, Space or Return to skip the movie. Choose **New Game → set the options → OK → Custom** to design a wizard. Choose **Quick Start** for a random campaign. **Continue** opens the most recent save and **Load** lets you choose a slot.
 
@@ -49,7 +49,7 @@ The working tree is based on [Kazzmir's Go engine](https://github.com/kazzmir/ma
 | Unit attributes and city economy | [Units](../game/magic/units/unit.go) and [cities](../game/magic/city/city.go) |
 | Campaign rules, AI and persistence | [Game model](../game/magic/game/model.go), [AI](../game/magic/ai/) and [serialization](../game/magic/serialize/) |
 
-For graphics work, keep original archives intact. The standard build uses the original art. The HD build loads the [restored movie](opening/README.md#rebuild-the-movie) from its own resources and selects embedded paintings, scalable type, shaders and prerendered formations at draw time. Look up a painting and its recipe in [the asset inventory](coverage/assets.tsv) and its use in [the source review](../dist/Coverage/calls.tsv). There is no separate mod installer.
+For graphics work, keep original archives intact. The standard build uses the original art. The HD build loads the [new 3D opening](opening/cinema/README.md) from its own resources and selects embedded paintings, scalable type, shaders and prerendered formations at draw time. Look up a painting and its recipe in [the asset inventory](coverage/assets.tsv) and its use in [the source review](../dist/Coverage/calls.tsv). There is no separate mod installer.
 
 **ReMoM Classic.app** is an experimental comparison build of [ReMoM](https://github.com/jbalcomb/ReMoM/tree/ab2e44aa3ab43e6dafaffc34da17238055839dba), whose goal is fidelity to version 1.31. It runs C and SDL2 on Metal. The [Mac patch](reference.patch) covers ARM64 pointer alignment in a UI table, bundle data lookup, high DPI and windowed startup. Its settings and game files live under `~/Library/Application Support/ReMoM/`. Use separate campaigns for the two apps. ReMoM reads .GAM files and the Go engine uses .magic-save files.
 

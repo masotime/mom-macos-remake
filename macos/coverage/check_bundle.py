@@ -6,12 +6,15 @@ import os
 from pathlib import Path
 import plistlib
 import subprocess
+import sys
 import tempfile
 import time
 
 from evidence import check
 from register import HERE, ROOT, tsv
 from report import sha
+sys.path.insert(0, str(ROOT/"macos"))
+from opening import picture
 
 
 def archives(folder):
@@ -73,6 +76,8 @@ def launch(binary, name, save, stage, helper=None):
         else:
             order=["Opening cinematic: 13 scenes", *[f"Opening scene {i} of 13 " for i in range(1,14)],
                    "Finished opening cinematic: 330 frames (330 HD)", message]
+            if (binary.parents[1]/"Resources/GameData/Opening.mp4").is_file():
+                order.insert(-2, "Cinematic pictures decoded: 1650")
             check(all(lines.count(part)==1 for part in order), lines[-1200:])
             check([lines.index(part) for part in order]==sorted(lines.index(part) for part in order), log)
             def timestamp(marker):
@@ -119,14 +124,21 @@ def main():
     original=archives(args.data)
     check(original==archives(app/"Contents/Resources/GameData"),"Archive digest mismatch")
     film=app/"Contents/Resources/GameData/IntroHD/index.json"
-    manifest=json.loads(film.read_text())
-    check(manifest["source"]==original["INTRO.LBX"] and len(manifest["frames"])==330, film)
-    check(set(manifest["frames"].values())==set(manifest["sha256"]) and len(manifest["sha256"])==206, film)
-    for key,value in manifest["sha256"].items():
-        check(sha(film.parent/(key+".png"))==value, f"Damaged movie frame {key}")
+    opening={}
+    if original["INTRO.LBX"]==picture.ORIGINAL and picture.REELS.is_dir():
+        opening["picture"]=picture.verify(film.parents[1])
+        opening["picture_frames"]=1650
+    if film.exists() or not opening:
+        manifest=json.loads(film.read_text())
+        check(manifest["source"]==original["INTRO.LBX"] and len(manifest["frames"])==330, film)
+        check(set(manifest["frames"].values())==set(manifest["sha256"]) and len(manifest["sha256"])==206, film)
+        for key,value in manifest["sha256"].items():
+            check(sha(film.parent/(key+".png"))==value, f"Damaged movie frame {key}")
+        opening["opening"]=sha(film)
+        opening["opening_frames"]=len(manifest["frames"])
     (stage/"archives.tsv").write_text(tsv([["File","SHA256"],*sorted(original.items())]))
     result={"identifier":plist["CFBundleIdentifier"],"sha256":sha(binary),"bytes":binary.stat().st_size,
-            "opening":sha(film),"opening_frames":len(manifest["frames"]),
+            **opening,
             "architecture":"arm64","archives":len(original),"signature":"ad hoc, verified",
             "go":build.splitlines()[0].split()[-1]}
     print(result,flush=True)

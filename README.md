@@ -1,6 +1,6 @@
 # Master of Magic HD for macOS
 
-A native Apple silicon version of Master of Magic Classic. It runs the Go engine on Metal through Ebitengine, with a 2560 × 1440 interface, painted terrain and cities, and animated units rendered from Blender models.
+A native Apple silicon version of Master of Magic Classic. It runs the Go engine on Metal through Ebitengine, with a 2560 × 1440 interface, painted terrain and cities, animated units and a [3D opening cinematic](macos/opening/cinema/README.md) rendered in Blender.
 
 This standalone repository builds on the [Go engine by Jon Rafkind (Kazzmir) and contributors](https://github.com/kazzmir/master-of-magic/tree/8a1ec1d5347625ee56cb91f6382adc7031e0b0ee). The original Go module name and [BSD 3-Clause license](LICENSE) are preserved.
 
@@ -10,7 +10,7 @@ See the [Classic 1.31 rules audit](docs/rules/README.md) for gameplay comparison
 
 **Bring your own English Classic game data.** This project was tested with the GOG release of Classic 1.31. The Mac packager reads the 101 `.LBX` archives in the original DOS directory. The engine uses them for content including spell definitions, strings, music, sounds and the opening cinematic. The game runs natively. If the English 1.31 `MAGIC.EXE` is present at build time, the packager reads the verified starting spell order into the private app bundle. The game never executes DOS code. With just the archives it uses random legal defaults for unfilled picks.
 
-The repository includes the code, HD artwork, fonts, shaders, all 2,352 unit animation sheets, 196 editable unit scenes, the ramparts scene, Blender scripts and the opening restoration tools. Ordinary Git retrieves them all. The commercial archives, installers, movie frames, packaged apps, player profiles, saves and local screenshot galleries stay outside Git. The text placeholder `data/data/data.zip` contains no game data.
+The repository includes the code, HD artwork, fonts, shaders, all 2,352 unit animation sheets, 196 editable unit scenes, the ramparts scene, Blender scripts, the new silent 3D shots and the original opening restoration tools. Ordinary Git retrieves them all. The commercial archives, installers, extracted frames, recordings, mixed movie, packaged apps, player profiles, saves and local screenshot galleries stay outside Git. The text placeholder `data/data/data.zip` contains no game data.
 
 For the HD build, use an Apple silicon Mac, Apple command line tools, Go 1.27 or later and Python 3.11 or later. You can build and play with the checked-in renders without installing Blender. Keep the original data outside the repository.
 
@@ -29,9 +29,14 @@ python3 macos/with_go_cache.py sh -ec '
 '
 ```
 
-### Recreate the restored movie
+### The opening cinematic
 
-For the full HD opening, run this once before packaging. The [restoration tool](macos/opening/bake.py) uses your own `INTRO.LBX`. It checks the model digest and writes 330 frames as 206 distinct images under the ignored `.build/opening/` directory. These commands use [uv](https://docs.astral.sh/uv/) and the [Real-ESRGAN x4plus model](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.1.0). Python and the model are only needed at build time.
+The HD build for the tested Classic 1.31 edition includes the full 55-second opening at 2560 × 1440 and 30 fps. It rebuilds the silent picture from 13 project-rendered shots, then mixes the original voices, effects and music from your installation into the private game bundle. All of this happens during packaging. You can skip straight to [Package and launch](#package-and-launch). See [the opening guide](macos/opening/cinema/README.md) to export a private preview or edit a scene.
+
+<details>
+<summary>Optional restoration of the original 6 fps movie</summary>
+
+To also include restored original frames for fallback playback, run this once before packaging. The [restoration tool](macos/opening/bake.py) uses your own `INTRO.LBX`. It checks the model digest and writes 330 frames as 206 distinct images under the ignored `.build/opening/` directory. These commands use [uv](https://docs.astral.sh/uv/) and the [Real-ESRGAN x4plus model](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.1.0). Python and the model are only needed at build time.
 
 ```sh
 mkdir -p .build/opening
@@ -40,10 +45,12 @@ uv pip install --python .build/opening/.venv/bin/python torch==2.15.0 numpy==2.4
 curl -fL --proto '=https' --proto-redir '=https' \
   https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth \
   -o .build/opening/RealESRGAN_x4plus.pth
-.build/opening/.venv/bin/python macos/opening/bake.py --data "$MOM_DATA"
+python3 macos/with_go_cache.py .build/opening/.venv/bin/python macos/opening/bake.py --data "$MOM_DATA"
 ```
 
-Skipping this step leaves a playable HD game with live scaling of the original opening. You can recreate the higher-detail version and rebuild later.
+If a different edition or an unavailable decoder requires the original movie, playback uses a matching restoration if available and live scaling otherwise.
+
+</details>
 
 ### Package and launch
 
@@ -56,9 +63,9 @@ The builder signs four arm64 apps in `dist/`. [**Map Studio**](macos/studios/REA
 
 **Cutscene Studio** previews spell discoveries and [outpost founding](macos/studios/README.md#outpost-landscapes). Compare nine terrains across both planes. **Combat Studio** previews units, formations, attacks and [combat effects](macos/studios/README.md#combat-effects). Press **/** to find a spell or **T** to play through the selected list. Open either app directly, pick a scene and drag the timeline. See [studio controls, timing and sources](macos/studios/README.md) for details.
 
-The game uses the optional GOG icon if `gog_master_of_magic_2.0.0.3.sh` is next to the DOS directory. All three apps contain licensed files. Keep them private.
+The game uses the optional GOG icon if `gog_master_of_magic_2.0.0.3.sh` is next to the DOS directory. All four apps contain licensed files. Keep them private.
 
-To verify a full restoration, quit the game and run the following checks. They compare the artwork and restored movie with the recorded hashes, check the signature and the 101 copied archives, and run the opening through to the main menu in an isolated background process. The movie hashes describe the tested Apple silicon build. Different inference hardware can produce different pixels.
+To verify the HD build, run the following checks. They compare the artwork, assembled movie and any optional restoration with recorded hashes, check the signature and the 101 copied archives, and run the opening through to the main menu in an isolated background process. Optional restoration hashes can differ across inference hardware.
 
 ```sh
 python3 macos/with_go_cache.py sh -ec '
@@ -85,6 +92,7 @@ Back up `~/Library/Application Support/Master of Magic HD/` separately for perso
 | Unit cards, saves, movement and earlier animations | [Playtest changes and checks](docs/rules/field-notes.md) |
 | Wizard presets and research | [Presets](macos/opening/presets.md) · [Classic spellbook rules](macos/opening/spellbooks.md) |
 | Find or change artwork | [Art guide](macos/art/README.md) · [Runtime asset inventory](macos/coverage/assets.tsv) |
+| Review or change the opening | [Shots, lighting, audio and playback](macos/opening/cinema/README.md) |
 | Edit unit models and animations | [Blender guide](macos/art/figure/README.md) · [Scene inventory](macos/art/figure/scenes.tsv) · [Unit roster](game/magic/combat/hdart/roster.tsv) |
 | Run repeated builds and tests | [Temporary Go build cache](macos/coverage/README.md#keeping-the-go-build-cache-small) |
 | Review previous work | [Standard campaign](docs/rules/campaign.md) · [Earlier sample](macos/playtest/journal.md) · [Graphics changes](macos/coverage/changes.md) · [Screen guide](macos/coverage/guide.md) |
