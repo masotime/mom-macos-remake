@@ -7,7 +7,7 @@ from challenger import alloy, focus_staff, hood, regalia, guard
 from craft import (camera, lamp, sky, link, ellipsoid, lathe, surface, grid, variation,
                    relief, rgb_ramp, bsdf, mix, orient, cord, thicken, subdiv)
 from edit import FPS, ramp
-from faces import Face
+from faces import Face, head_transform
 from valley import crags, rowan
 
 
@@ -104,7 +104,7 @@ def party(library):
     silk = surface('Storm silk', (.003, .039, .064), .63, .075, sheen=.114)
     leader = link('Sorcerer')
     face = Face(library, leader)
-    hood(face.head, gold, brass, silk)
+    cowl = hood(leader, gold, brass, silk)
     regalia(leader, gold, brass, black, silk)
     staff, tip, _, _ = focus_staff(leader, gold, brass, black)
     staff.location = (-.438, -.196, .063)
@@ -136,13 +136,13 @@ def party(library):
               gold, haft, n=8)
         ellipsoid('Glove', (0, 0, -.365), (.074, .057, .061), black, haft, n=12)
         figures.append((soldier, haft, x, dz, Livery(soldier, crimson, black, brass)))
-    return figures, face, tip
+    return figures, face, tip, cowl
 
 
 def build(args):
     sky((.029, .034, .061))
     trees = ridge()
-    figures, face, tip = party(args.base)
+    figures, face, tip, cowl = party(args.base)
     lamp('Back light', (-6.1, 7., 8.), (.417, .569, 1.), 1652., 5., (0., 1., 1.))
     lamp('Dying sun', (7.55, 4.09, 5.41), (.984, .481, .21), 813., 4., (0., 2., 1.))
     lamp('Valley', (-4., -4., 2.273), (.86, .654, .524), 339., 6.143, (0., 3., .9))
@@ -171,7 +171,8 @@ def build(args):
             pole.location.z = (.039 if i else .182)+.079*walk*sin(phase)
             if livery:
                 livery.move(pole, t, phase, walk)
-        face.head.rotation_euler = (.082, .027*cos(1.971*t), -.073*cos(t*1.92))
+        face.head.rotation_euler, face.head.location = head_transform(4, t)
+        cowl(4, t)
         for i, tree in enumerate(trees):
             tree.rotation_euler.y = .019*sin(2.61*t+i)+.007*sin(4.11*t+i)
         cam.location = home.lerp(Vector(aim), .046*ramp(t, 0., 3.12))

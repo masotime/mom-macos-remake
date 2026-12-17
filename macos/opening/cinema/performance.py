@@ -91,3 +91,36 @@ def mouth(shot, frame):
     else:
         raise ValueError(f'No facial performance for shot {shot}')
     return o, r, w, s
+
+
+# Head blocking in degrees. Each row is a time in the take, pitch, roll,
+# yaw and optional recoil in mm. Sustained vowels are driven by the face.
+# The eyes find the next target just before the neck turns.
+ATTITUDE = {
+    4: [(0, 4.6, .2, -1.2), (2., 4.6, .2, -1.2), (2.86, 3.45, .1, .15)],
+    # A beat after the address, then a slight inclination on "mastery".
+    5: [(0, 3.8, -.22, .6), (.96, 3.6, -.18, .52), (1.52, 4., .2, .12),
+        (2.27, 4., .2, .12), (2.76, 3.13, .14, -.2), (3.49, 3.71, .05, -.13)],
+    6: [(0, 8., .2, 3.4), (1.71, 9.8, .13, 4.5), (2.57, 11.65, 0, 4.91)],
+    # Consider the question, then hold his opponent's gaze.
+    7: [(0, 11.65, 0, 4.91), (1.3, 11.69, .13, 4.8), (2.12, 12.2, .25, 4.22),
+        (2.91, 12.2, .25, 4.22), (3.47, 10.99, -.15, 4.63), (3.98, 11.38, -.1, 4.6)],
+    # Lift the chin once as the staff rises.
+    8: [(0, 3.71, .05, -.13), (1.48, 3.82, .09, -.31), (2.41, 4.22, -.18, -.61),
+        (2.93, 4.22, -.18, -.61), (3.87, 2.68, -.46, -1.04), (4.9, 2.95, -.41, -.92)],
+    10: [(0, -1.38, .14, .77), (.93, -1.94, .08, .64), (2.59, -2., .1, .62),
+         (4.09, -2.61, -.1, .22), (5.09, -1.89, -.02, .31)],
+    # The flare is the one shot with a physical startle. No repeated shake.
+    12: [(0, 2.95, -.41, -.92, 0), (.28, 2.91, -.43, -.98, 0),
+         (.61, .42, -.18, -.4, 7), (1.13, 1., -.11, -.47, 6),
+         (1.45, 1., -.11, -.47, 6), (1.91, -1.48, .26, -1.13, 13)]
+}
+
+
+def attitude(shot, t):
+    """A repeatable pose at any time, including the preroll of the drapery."""
+    from math import radians
+    keys = ATTITUDE[shot]
+    angles = tuple(radians(envelope(t, *((k[0], k[i]) for k in keys))) for i in range(1, 4))
+    retreat = envelope(t, *((k[0], k[4]) for k in keys))*.001 if shot == 12 else 0.
+    return angles, retreat

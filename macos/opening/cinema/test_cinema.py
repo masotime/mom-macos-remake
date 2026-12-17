@@ -100,6 +100,69 @@ class Cut(unittest.TestCase):
 
 
 class Wardrobe(unittest.TestCase):
+    def test_speaking_gestures(self):
+        import math
+        from performance import attitude
+        for shot in (5, 7, 8, 10):
+            poses = [attitude(shot, i/FPS) for i in SHOTS[shot].frames()]
+            for angle in zip(*(angles for angles, _ in poses)):
+                arc = sum(abs(y-x) for x, y in zip(angle, angle[1:]))
+                self.assertLess(math.degrees(max(angle)-min(angle)), 1.6, shot)
+                self.assertLess(math.degrees(arc), 2.5, shot)
+            self.assertTrue(all(recoil == 0 for _, recoil in poses))
+        self.assertGreater(attitude(12, 1.9)[1], .01)
+
+    def test_gravity_and_reach(self):
+        import numpy as np
+        from drape import casting_arm, cloth, hanging_sleeve
+
+        for side in (-1, 1):
+            motion = cloth(side, 55)
+            # Pinned support, settled preroll and a little inertial travel.
+            np.testing.assert_array_equal(motion[:, 0], 0.)
+            self.assertLess(np.max(abs(motion[0]-motion[1])), .0001)
+            self.assertGreater(np.max(abs(motion[:, -1, -1, :2])), .001)
+            self.assertLess(np.max(abs(np.diff(motion, axis=0))), .001)
+            for i in SHOTS[10].frames():
+                t = i/FPS
+                shoulder, elbow, wrist, _, _ = casting_arm(side, t)
+                self.assertAlmostEqual(np.linalg.norm(elbow-shoulder), .342)
+                self.assertAlmostEqual(np.linalg.norm(wrist-elbow), .306)
+                centers, rings = hanging_sleeve(side, t, 55, 72, 8)
+                lip = centers[-1]+rings[-1]
+                fall = lip[18]-lip[54]
+                self.assertTrue(-.49 < fall[2] < -.43, (side, i))
+                self.assertLess(np.linalg.norm(fall[:2]), .043, (side, i))
+
+    @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs Blender')
+    def test_collar_and_stitching_stay_pinned(self):
+        import numpy as np
+        from challenger import hood
+        from craft import link
+        body = link('Shoulder test')
+        move = hood(body, None, None, None)
+        panels = body.children[0].children
+
+        def points():
+            vertices = []
+            for panel in panels:
+                pts = panel.data.vertices if panel.type == 'MESH' else panel.data.splines[0].points
+                vertices.extend(tuple(p.co)[:3] for p in pts)
+            return np.array(vertices)
+        rest = points()
+        self.assertGreater(len(rest[rest[:, 2] < -.14]), 20)
+        for shot in (4, 5, 8, 12):
+            move(shot, 0.)
+            first = points()
+            move(shot, (SHOTS[shot].count-1)/FPS)
+            last = points()
+            fixed = rest[:, 2] < -.14
+            np.testing.assert_array_equal(last[fixed], rest[fixed])
+            self.assertGreater(np.max(abs(last-first)), .0001)
+            move(shot, 0.)
+            np.testing.assert_array_equal(first, points())
+
+
     @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
     def test_hands_clear_the_cloth(self):
         import bpy
@@ -121,12 +184,21 @@ class Wardrobe(unittest.TestCase):
                 for arm in arms:
                     arm.pose(i/FPS, float(shot == 10))
                 bpy.context.view_layer.update()
-                hands = [tree(a.hand) for a in arms]
-                with self.subTest(shot=shot, frame=i):
-                    self.assertFalse(hands[0].overlap(hands[1]))
-                    for j, arm in enumerate(arms):
-                        self.assertFalse(hands[j].overlap(tree(arm.forearm)))
-                        self.assertFalse(hands[1-j].overlap(tree(arm.outer)))
+                parts = {f'{arm.side}/{name}': tree(getattr(arm, name)) for arm in arms
+                         for name in ('hand', 'forearm', 'outer')}
+                if shot == 7 and i == 0:
+                    # Leave just enough room for the gold braid under his fingers.
+                    hand = arms[0].hand.evaluated_get(bpy.context.evaluated_depsgraph_get())
+                    sleeve = parts['1/outer']
+                    gap = min(sleeve.find_nearest(hand.matrix_world @ v.co)[3]
+                              for v in hand.data.vertices)
+                    self.assertTrue(.001 < gap < .004, gap)
+                for n, (name, surface) in enumerate(parts.items()):
+                    if name.endswith('/outer') and surface.overlap(surface):
+                        self.fail(f'{name} crosses itself in shot {shot} frame {i}')
+                    for other in list(parts)[n+1:]:
+                        if surface.overlap(parts[other]):
+                            self.fail(f'{name} intersects {other} in shot {shot} frame {i}')
 
 
 class Light(unittest.TestCase):

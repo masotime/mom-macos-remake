@@ -13,12 +13,13 @@ import bpy
 import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
+from mathutils import Euler, Vector
 from mathutils.bvhtree import BVHTree
 
 from craft import (link, mesh, subdiv, ellipsoid, strands, surface, shader_node, bsdf,
                    relief, rgb_ramp, variation, mix, grid, cord)
 from edit import ramp, bell, FPS
-from performance import mouth
+from performance import attitude, mouth
 
 BASE_HEAD = 'GEO-head_animation_realistic'
 BASE_HAND = 'Hand  - Realistic'
@@ -455,6 +456,20 @@ def age_lines(head, elder, look, brows):
         cord('Forehead', path, .00023 if elder else .000142, pin, head)
 
 
+def head_transform(shot, t):
+    """Rotate around the joint under the ears. The mesh origin is at eye level."""
+    angles, retreat = attitude(shot, t)
+    turn = Euler(angles)
+    pivot = Vector((0., .029, -.074))
+    shift = pivot-turn.to_matrix() @ pivot
+    shift.y += retreat
+    if shot in (6, 7, 10):
+        # Preserve the neck join on the taller body, including its downward look.
+        rest = Euler(attitude(shot, 0.)[0])
+        shift += Vector((0., -.069, 1.701))-pivot+rest.to_matrix() @ pivot
+    return turn, shift
+
+
 class Face:
     def __init__(self, library, parent, elder=False, close=False):
         self.head = link('Merlin' if elder else 'The challenger', parent=parent)
@@ -470,6 +485,7 @@ class Face:
 
     def perform(self, shot, frame):
         t = frame/FPS
+        self.head.rotation_euler, self.head.location = head_transform(shot, t)
         o, r, w, s = mouth(shot, frame)
         anger = {5: .33+.53*bell(t, 2.72, .6), 8: .45+.54*bell(t, 3.6, .81),
                  7: .15, 10: .73, 12: .29+.6*bell(t, 1.35, .33)+.23*ramp(t, 1.48, 1.96)}.get(shot, 0.)
@@ -495,9 +511,16 @@ class Face:
         self.jaw.location = (0, o*.006, -o*.0205)
         self.lips.location = (0, -.0034*r, .0028*o+.0022*s)
         self.brows.location = (0, -.0018*anger, .006*lift-.0022*anger)
-        self.breeze.rotation_euler = (.018*sin(4*t), .055*cos(3.6*t), .048*sin(2.3*t))
+        gust = .4*bell(t, .78, .61)+bell(t, 3.2, .81)
+        self.breeze.rotation_euler = (.006*gust, .021*gust, -.017*gust)
+        # Hold the eyeline through the small head turn. A single brief glance
+        # toward the raised hand precedes the visible spell.
+        neutral = attitude(shot, 0.)[0]
+        pitch, _, yaw = self.head.rotation_euler
+        glance = {5: .016*bell(t, 1.12, .17), 7: -.022*bell(t, 1.77, .17),
+                  8: -.025*bell(t, 2.26, .22), 10: -.046*bell(t, .33, .25)}.get(shot, 0.)
         for ob in self.gaze:
-            ob.rotation_euler.x = (.045 if shot in (6, 7, 10) else -.042)-.09*alarm+.024*sin(t*4)
-            ob.rotation_euler.z = .028*sin(3*t)+.044*bell(t, 1.2, .25)
+            ob.rotation_euler.x = (.045 if shot in (6, 7, 10) else -.042)-.09*alarm-.74*(pitch-neutral[0])
+            ob.rotation_euler.z = glance-.78*(yaw-neutral[2])
             if shot == 12:
                 ob.rotation_euler.z += .099*bell(t, .94, .2)-.076*bell(t, 1.34, .19)

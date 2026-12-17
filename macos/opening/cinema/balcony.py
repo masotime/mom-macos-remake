@@ -6,7 +6,8 @@ from mathutils import Vector
 
 from craft import (link, block, lathe, surface, grid, mesh, subdiv, thicken, cord,
                    ellipsoid, lamp, camera, orient, sky)
-from edit import FPS, bell, ramp, flicker, conjure
+from edit import FPS, ramp, flicker, conjure
+from drape import casting_arm, hanging_sleeve
 from faces import Face, template, BASE_HAND, expression
 from stone import stonework, rock, Bond, arch, brazier
 from valley import mountains
@@ -147,7 +148,8 @@ def tower(wide):
 class Sleeve:
     """A lifted forearm and a hanging, flared cuff with its own delayed sway."""
     cap = 8
-    density = 4
+    divisions = 3
+    density = 3
 
     def __init__(self, side, library, body, cloth, lining, braid, skin):
         self.side = side
@@ -190,20 +192,24 @@ class Sleeve:
             a = tau*j/28
             ellipsoid('Stud', (.038*cos(a), -.0035+.031*sin(a), .025),
                       (.0025, .0025, .004), braid, self.wrist, n=8)
-        self.rows, self.cols = 19, 48
+        self.rows, self.cols = 18*self.divisions+1, 72
         self.layers = []
         for name, material, a, b, height in (
                 ('Outer sleeve', cloth, -self.cap, 19, 1.), ('Lining', lining, 11, 19, .974),
                 ('Shoulder seam', lining, 1, 3, 1.016),
                 ('Cuff embroidery', lining, 16, 18, 1.013),
                 ('Hem', braid, 18, 19, 1.021)):
-            count = (b-a) if a < 18 else 2
+            # The original tailoring stations still locate each gold band.
+            # Sample the cloth more densely between them for the crease detail.
+            first = 0 if a < 0 else self.cap+a*self.divisions
+            stop = self.cap+(b-1)*self.divisions+1
+            count = stop-first if a < 18 else 2
             tube = grid(name, [(0., 0., 0.)]*(self.cols*count),
                         self.cols, material, body, closed=True, reverse=name == 'Lining')
             subdiv(tube, 1)
             if name == 'Outer sleeve':
-                self.outer = thicken(tube, .007)
-            self.layers.append((tube, a, b, height))
+                self.outer = thicken(tube, .001)
+            self.layers.append((tube, slice(first, stop), height))
         # Keep the goldwork in sleeve coordinates. All four threads follow
         # the folds and the delayed motion of the fabric.
         self.bands = []
@@ -218,17 +224,17 @@ class Sleeve:
                     s = .5+(.317 if braid_index == 2 else -.317)*np.cos(15*a)
                     w = .00113
                 trim = cord('Brocade', [(0, 0, 0)]*len(a), w, braid, body, res=2, sides=1)
-                self.bands.append((row+self.cap, s, trim.data.splines[0].points))
+                self.bands.append((row*self.divisions+self.cap, s, trim.data.splines[0].points))
         self.pose(0., 0.)
 
-    def underlayer(self, wrist, elbow):
+    def underlayer(self, wrist, elbow, bend=.062):
         # Follow the local bracelet axes at one end and the elbow at the
         # other. Transport a frame along the curve so the fabric never
         # turns inside out when the arm bends.
         basis = self.wrist.rotation_euler.to_matrix()
         x, z = basis.col[0], basis.col[2]
         p = wrist+basis @ Vector((0, -.0035, .032))
-        q = p+.062*z
+        q = p+bend*z
         points = []
         for i in range(13):
             f = i/12
@@ -239,48 +245,52 @@ class Sleeve:
             for j in range(32):
                 a = tau*j/32
                 flutes = 1+.033*cos(8*a+3*f)
-                offset = (.035+.022*f)*cos(a)*u+(.028+.025*f)*sin(a)*v
+                offset = (.035+.017*f)*cos(a)*u+(.028+.019*f)*sin(a)*v
                 points.append((at+offset*flutes)[:])
         self.forearm.data.vertices.foreach_set('co', np.asarray(points, np.float32).ravel())
         self.forearm.data.update()
 
-    def pose(self, t, cast):
+    def folded(self):
+        # Each hand is supported by the opposite sleeve. In this pose the
+        # lower folds are gathered between the forearm and the torso.
         side = self.side
-        sway = .022*sin(2.3*t+side)
         shoulder = Vector((side*.184, .035, 1.454))
-        elbow = Vector((side*.237, .012, 1.163))
-        wrist = Vector((side*.013, -.255, 1.218+.061*sway-.046*side))
-        # Rest the relaxed upper hand on the lower cuff as the arms fold.
         if side < 0:
-            wrist += Vector((0, -.023, .039))
-            aim = Vector((-.23, -.55-.017*cast, 1.687+sway))
-            joint = Vector((-.236, -.291, 1.523+sway))
-            rotation = (-1.96+.089*sin(t*4.1), -.11*sin(t*2.7)+.104, -.247)
+            elbow = Vector((-.283, -.11, 1.189))
+            wrist = Vector((-.023, -.282, 1.31))
         else:
-            aim = Vector((.543, .159, 1.354+sway))
-            joint = Vector((.412, .124, 1.36+sway))
-            rotation = (-1.257+.085*sin(3*t), -.55, 1.64)
-        elbow = elbow.lerp(joint, cast)
-        wrist = wrist.lerp(aim, cast)
+            elbow = Vector((.251, -.076, 1.143))
+            wrist = Vector((.024, -.262, 1.155))
         self.wrist.location = wrist
-        # Tuck the lower fingers into the open fold of the other sleeve.
-        rest = Vector((-1.64, .58, -1.9) if side > 0 else (-1.46, -.34, 1.47))
-        self.wrist.rotation_euler = rest.lerp(Vector(rotation), cast)
-        self.underlayer(wrist, elbow)
-        self.curl.value = .62*(1-cast)+cast*(.19+.072*sin(2.9*t))
-        # A smooth quadratic path with gravity sag increasing toward the wrist.
-        elbow = 1.72*elbow-.36*(shoulder+wrist)
+        self.wrist.rotation_euler = (-1.64, .58, -1.35) if side > 0 else (-1.06, -.34, 1.47)
+        self.curl.value = .62
+        # Round the elbow in the plane of the bend. A constant radius and
+        # a transported frame keep the cloth from folding inside itself on
+        # the inside of the joint.
+        upper = (elbow-shoulder).normalized()
+        cuff = wrist+self.wrist.rotation_euler.to_matrix() @ Vector((0, -.0035, .054))
+        cuff += .043*(elbow-wrist).normalized()
+        lower = (cuff-elbow).normalized()
+        axis = upper.cross(lower).normalized()
+        normal = axis.cross(upper)
+        angle = upper.angle(lower)
+        radius = .108
+        length = radius*sin(angle)/(1.+cos(angle))
+        before, after = elbow-length*upper, elbow+length*lower
+        center = before+radius*normal
+        first = (shoulder-before).length
+        last = first+angle*radius
+        extent = last+(cuff-after).length
+        # Tuck the fitted forearm inside the gathered elbow.
+        self.underlayer(wrist, after-.041*lower, bend=.055)
         rings, centers = [], []
         for i in range(self.rows):
             f = i/(self.rows-1)
-            p = (1-f)**2*shoulder+2*f*(1-f)*elbow+f*f*wrist
-            tangent = ((1-f)*(elbow-shoulder)+f*(wrist-elbow)).normalized()
-            u = tangent.cross(Vector((.02, 0, 1.))).normalized()
-            v = tangent.cross(u).normalized()
-            # Keep the mouth of the sleeve vertical on a raised arm.
-            drop = f**2.4*(.04+.147*cast)
-            p.z -= drop
-            p.y += .04*cast*f*f*sin(3.8*t+f)
+            distance = f*extent
+            a = max(0., min(angle, (distance-first)/radius))
+            tangent = upper*cos(a)+normal*sin(a)
+            u, v = axis, tangent.cross(axis)
+            p = center+v*radius+tangent*(min(0., distance-first)+max(0., distance-last))
             # A rounded shoulder cut from the sleeve itself follows the
             # raised arm. Ease the folds down as they reach the shoulder.
             if i == 0:
@@ -290,22 +300,37 @@ class Sleeve:
                     rings.append([(.108*cos(arc)*(cos(a)*u+sin(a)*v))[:]
                                   for a in (tau*j/self.cols for j in range(self.cols))])
             centers.append(p[:])
-            r = .108-.023*f+.021*sin(f*pi)+.024*f**5
+            r = .108-.034*f+.007*sin(f*pi)+.006*f**5
             ring = []
             for j in range(self.cols):
                 a = j*tau/self.cols
                 folds = 1.+ramp(f, 0., .23)*(.072*cos(8*a+f*2.5)+.036*sin(6*a+f*5)
                                                +.039*sin(13*a+f))
-                delta = r*folds*cos(a)*u+(r+drop)*folds*sin(a)*v
+                # Ease the inner bend and let spare cloth fall below.
+                depth = r*(.84 if sin(a) < 0 else 1.04)
+                delta = r*folds*cos(a)*u+depth*folds*sin(a)*v
+                delta.z -= .015*f**2.4
                 ring.append(delta[:])
             rings.append(ring)
         centers = np.asarray(centers, np.float32)[:, None, :]
         rings = np.asarray(rings, np.float32)
-        for ob, start, stop, k in self.layers:
-            if start == 18:
+        return centers, rings
+
+    def pose(self, t, cast):
+        if cast:
+            _, elbow, wrist, turn, curl = casting_arm(self.side, t)
+            self.wrist.location = wrist
+            self.wrist.rotation_euler = turn
+            self.curl.value = curl
+            self.underlayer(Vector(wrist), Vector(elbow))
+            centers, rings = hanging_sleeve(self.side, t, self.rows, self.cols, self.cap)
+        else:
+            centers, rings = self.folded()
+
+        for ob, region, k in self.layers:
+            if region.stop-region.start == 1:
                 points = centers[-1:]+rings[-1:]*np.array([1.023, .949])[:, None, None]
             else:
-                region = slice(start+self.cap, stop+self.cap)
                 points = centers[region]+rings[region]*k
             ob.data.vertices.foreach_set('co', points.astype(np.float32).ravel())
             ob.data.update()
@@ -313,12 +338,16 @@ class Sleeve:
             # Cyclic quadratic B-splines interpolate the radial sleeve folds.
             ii = np.arange(len(s))[:, None]
             j, d = ii[:, 0]//self.density, ii%self.density/self.density
-            panel = centers[row:row+2]+rings[row:row+2]*1.029
+            region = slice(row, row+self.divisions+1)
+            panel = centers[region]+rings[region]*1.029
             edge = (.5*(1-d)**2*panel[:, (j-1)%self.cols]
                     +(.5+d-d**2)*panel[:, j%self.cols]
                     +.5*d**2*panel[:, (j+1)%self.cols])
             thread = np.ones((len(s), 4), np.float32)
-            thread[:, :3] = edge[0]+(edge[1]-edge[0])*s[:, None]
+            step = s*self.divisions
+            at = step.astype(int)
+            first, last = edge[at, ii[:, 0]], edge[at+1, ii[:, 0]]
+            thread[:, :3] = first+(last-first)*(step-at)[:, None]
             pts.foreach_set('co', thread.ravel())
 
 
@@ -411,7 +440,6 @@ def build(args):
     merlin = link('Merlin')
     silk, lining, trim, gust = robe(merlin)
     face = Face(args.base, merlin, elder=True)
-    face.head.location = (0, -.069, 1.701)
     diadem(face.head, trim)
     sleeves = [Sleeve(side, args.base, merlin, silk, lining, trim, face.skin)
                for side in (-1, 1)]
@@ -441,17 +469,14 @@ def build(args):
         stroll = (.81*ramp(t, -.12, 3.16)+.19*ramp(t, .07, 1.21)) if wide else 1.
         walk = 1-ramp(t, 1.96, 3.16) if wide else 0.
         cast = 1. if active else 0.
-        voice = bell(t, 3.446, .34) if number == 7 else 0.
         # A shallow stone step just inside the parapet in the low-angle view.
         step = .123*ramp(t, 1.65, 1.93) if wide else 0.
         merlin.location = (.016*sin(6.9*t)*walk+.091*stroll, 1.733*(1-stroll)-.026*stroll,
-                           walk*.016*(1+sin(t*13.8))+.004*sin(t*3.24)+step)
+                           walk*.012*(1+sin(t*13.8))+step)
         # He walks with arms folded. Sway the torso slightly with each pace.
         merlin.rotation_euler.x = walk*(.041+.018*cos(6.9*t))
         merlin.rotation_euler.y = walk*.028*sin(6.9*t)
-        merlin.rotation_euler.z = .184+.059*sin(1.47*t)+.105*walk*sin(6.9*t)+.116*cast
-        face.head.rotation_euler = (.203-.238*cast+.036*sin(4.2*t)-.046*voice,
-                                    .04*cos(t*2.5), .062*sin(t*1.693)+.085-.069*cast)
+        merlin.rotation_euler.z = .184+.068*walk*sin(6.9*t)+.116*cast
         face.perform(number, f)
         gust.value = (.44+.256*sin(t*3.7)+.13*sin(t*6.07))*stroll
         for sleeve in sleeves:

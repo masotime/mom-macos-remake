@@ -6,7 +6,7 @@ import numpy as np
 from craft import (link, surface, ellipsoid, camera, lamp, sky, lathe, cord, grid,
                    thicken, subdiv, orient, relief, variation, bsdf)
 from edit import FPS, bell, ramp, staff, flicker
-from faces import Face
+from faces import Face, head_transform
 
 
 def alloy():
@@ -15,13 +15,49 @@ def alloy():
             surface('Oxide', (.027, .017, .019), .43, .75, grain=56, depth=.0004))
 
 
-def hood(root, gold, brass, fabric):
+def bind_cowl(root):
+    """Skin the crown, mantle and all stitched borders in the same coordinates.
+
+    The steel collar holds the bottom. Above it, gravity leaves a little slack
+    at each temple. Most of the weight rides on the skull. A delayed second
+    support lets the loose pleats settle when he recoils, even on a random seek.
+    """
+    bindings = []
+    for ob in root.children:
+        is_mesh = ob.type == 'MESH'
+        points = ob.data.vertices if is_mesh else ob.data.splines[0].points
+        base = np.empty((len(points), 3 if is_mesh else 4), np.float32)
+        points.foreach_get('co', base.ravel())
+        rest = base[:, :3].copy()
+        # Skin weights are continuous across the gold cord and the fabric.
+        z = np.clip((rest[:, 2:3]+.137)/.213, 0., 1.)
+        back = np.clip((rest[:, 1:2]-.058)/.175, 0., 1.)
+        weight = z*z*(3-2*z)*(1.-.86*back*back)
+        slack = .12+.61*(1.-z)
+        bindings.append((ob, points, base, rest, weight, slack))
+
+    def move(shot, t):
+        head, delta = head_transform(shot, t)
+        earlier, lag = head_transform(shot, t-.107)
+        a, b = np.array(head.to_matrix()), np.array(earlier.to_matrix())
+        for ob, points, base, rest, weight, slack in bindings:
+            crown = rest@a.T + delta[:]
+            folds = rest@b.T + lag[:]
+            base[:, :3] = rest+weight*(crown-rest+slack*(folds-crown))
+            points.foreach_set('co', base.ravel())
+            if ob.type == 'MESH':
+                ob.data.update()
+    return move
+
+
+def hood(body, gold, brass, fabric):
+    root = link('Draped cowl', parent=body)
     # A U-shaped opening running from the breast over the head. Sweep it back
     # around the temples, gathering the fabric beneath the collar.
-    half = [(0, -.065, .128), (.021, -.066, .123), (.053, -.064, .099),
-            (.072, -.064, .069), (.081, -.057, .028), (.099, -.054, -.015),
-            (.102, -.043, -.053), (.094, -.044, -.084), (.099, -.066, -.121),
-            (.078, -.093, -.151), (.048, -.112, -.188), (.024, -.116, -.21),
+    half = [(0, -.073, .131), (.023, -.071, .123), (.052, -.066, .099),
+            (.074, -.057, .069), (.082, -.054, .028), (.092, -.052, -.015),
+            (.096, -.056, -.053), (.097, -.061, -.084), (.111, -.073, -.127),
+            (.101, -.083, -.15), (.052, -.109, -.183), (.024, -.116, -.21),
             (0, -.123, -.231)]
     edge = [(-x, y, z) for x, y, z in half[-1:0:-1]]+half
     vs = []
@@ -32,11 +68,17 @@ def hood(root, gold, brass, fabric):
             a = (i-w//2)*pi/(w*.5)
             side = 1 if i > w//2 else -1
             wave = .004*sin(11*a+7*t)+.005*sin(19*a-5*t)+.012*sin(6*a+3*t)
-            crest = (.031+.014*sin(1.22*a)+wave)*sin(t*pi)**.61
+            crest = (.026+.014*sin(1.22*a)+wave)*sin(t*pi)**.61
             k = 1-.995*t**4
-            qx = (x+sin(a)*crest+side*.018*ramp(t, 0, .24))*k
-            qz = (z+crest*cos(a)+.043*ramp(t, 0, .51))*k-.036*(1-k)
-            qy = y*(1-t)+.263*t+.008*sin(4*a+8*t)*sin(pi*t)
+            # Pleats hang down from the temples, widening where the cloth
+            # pools between the stand collar and the shoulder plates.
+            fall = ramp(-z, -.065, .137)
+            gather = fall*sin(t*pi)**.6
+            fold = .021*sin(9*pi*t+.69*side-2*fall)+.008*sin(15*pi*t-3*fall)
+            qx = (x+sin(a)*crest+side*(.018*ramp(t, 0, .24)+gather*(.039+fold)))*k
+            qz = (z+crest*cos(a)+.036*ramp(t, 0, .51)-.041*gather)*k-.095*(1-k)
+            qy = y*(1-t)+.237*t+.008*sin(4*a+8*t)*sin(pi*t)+gather*fold
+            qy += .012*fall*sin(13*a+5*t+.8)*sin(pi*t)**.4
             vs.append((qx, qy, qz))
     cloak = grid('Split mantle', vs, w, fabric, root)
     subdiv(cloak)
@@ -66,6 +108,7 @@ def hood(root, gold, brass, fabric):
             pt = (1-u)*lo[i]+u*hi[i]+np.asarray((sin(a)*.006, -.0031, cos(a)*.005))
             path.append(tuple(pt))
         cord('Twined laurel', path, .00058, thread, root, res=1, sides=1)
+    return bind_cowl(root)
 
 
 def regalia(body, gold, brass, black, fabric):
@@ -244,7 +287,7 @@ def build(args):
     bsdf(velvet, 'Specular IOR Level', .19)
     stage = link('Breath')
     face = Face(args.base, stage, close=close)
-    hood(face.head, gold, brass, velvet)
+    cowl = hood(stage, gold, brass, velvet)
     regalia(stage, gold, brass, black, velvet)
     if close:
         ember = lamp('Reflected ward', (.163, -.592, .114), (1., .208, .019),
@@ -262,7 +305,7 @@ def build(args):
             torc.rotation_euler = (1.44, -.29, -.36)
     aim = (0, 0, .012 if close else -.077)
     home = (0, -1.185, -.048) if close else (0, -1.87, -.331)
-    cam = camera(home, aim, 69 if close else 56.5, 8.5 if close else 3.7, (0, -.013, 0))
+    cam = camera(home, aim, 66 if close else 56.5, 8.5 if close else 3.7, (0, -.013, 0))
     # A warm bounce from the valley cuts through the shadow of the hood.
     key = lamp('Valley fire', (-.341, -.608, .175), (1, .69, .48),
                6.2, .235, (0, 0, -.008))
@@ -275,8 +318,8 @@ def build(args):
     def pose(frame):
         t = frame/FPS
         face.perform(number, frame)
-        stage.location.z = .0028*sin(t*2.9)
-        stage.rotation_euler.z = .014*sin(t*1.7)
+        cowl(number, t)
+        stage.location.z = .00075*bell(t, 2.25 if number == 8 else 1.18, .46)
         marks = {}
         if close:
             # He pulls back, takes a breath and recoils from the second flare.
@@ -284,11 +327,7 @@ def build(args):
             recoil = ramp(t, 1.43, 1.89)
             brace = bell(t, 1.36, .196)
             panic = .78*shock+recoil
-            face.head.rotation_euler = (.064-.148*panic+.036*brace+.009*recoil*sin(37*t),
-                                        -.031*sin(t*3)+.034*brace, .035*sin(t*3.71)-.047*recoil)
-            face.head.location = (.005*sin(t*3.3), .036*panic-.013*brace, -.011*panic)
-            stage.location.z += .008*brace-.004*recoil
-            cam.location.y = home[1]+.046*t
+            cam.location.y = home[1]+.022*t
             key.data.energy = 4.5+panic*(1.67+1.26*flicker(t))
             key.location.z = .312+.035*panic
             orient(key, (0., 0., -.008))
@@ -300,18 +339,13 @@ def build(args):
         attack = number == 8
         pose = ramp(t, 2.6, 4.18) if attack else 0
         sparks = staff(frame) if attack else 0.
-        voice = bell(t, 3.753, .21) if attack else .54*bell(t, 2.71, .44)
-        face.head.rotation_euler = (.068+.019*sin(4.4*t)-.076*voice-.046*pose,
-                                    .044*sin(2.1*t+.13)-.045*pose,
-                                    .061*sin(t*1.8+.4)-.067*pose)
-        face.head.location.z = .005*cos(4.6*t)-.004*voice
         for i, person in enumerate(guards):
             person.location.z = -.229+.0048*sin(t*2.4+i*2)
             person.rotation_euler.z = (1-2*i)*(.16+.044*sin(t*1.3+i))
-        rod.location = (-.413+.071*pose+.004*sin(t*1.7), -.116-.045*pose,
-                        .004+.013*pose+.004*cos(t*1.6))
-        rod.rotation_euler = (.063+.027*sin(t*1.83), -.057-.048*pose+.012*cos(t*2.17),
-                              .044*cos(t*2.7)+.26*pose)
+        rod.location = (-.413+.071*pose, -.116-.045*pose,
+                        .004+.013*pose)
+        rod.rotation_euler = (.063+.016*pose, -.057-.048*pose,
+                              .26*pose)
         bsdf(charge, 'Emission Strength', 42*sparks**2)
         glow.data.energy = 2.6*sparks
         storm.data.energy = 8.3*sparks**2
