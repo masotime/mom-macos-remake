@@ -1,5 +1,5 @@
 """Dialogue timing for the head rigs, sampled independently of Blender."""
-from edit import FPS, envelope
+from edit import FPS, envelope, ramp
 
 # Local seconds measured on the supplied dialogue. The four control values
 # describe jaw opening, rounded lips, spread lips and upper-lip lift.
@@ -146,3 +146,23 @@ def attitude(shot, t):
     angles = tuple(radians(envelope(t, *((k[0], k[i]) for k in keys))) for i in range(1, 4))
     retreat = envelope(t, *((k[0], k[4]) for k in keys))*.001 if shot == 12 else 0.
     return angles, retreat
+
+
+def tower_pose(number, t):
+    """Upper body frame shared by the actor, the hair roots and the contacts."""
+    from math import cos, sin
+    wide = number == 6
+    active = number == 10
+    # One measured pace per heel strike. Reach the threshold before speaking.
+    stroll = (.81*ramp(t, -.12, 3.16)+.19*ramp(t, .07, 1.21)) if wide else 1.
+    walk = 1-ramp(t, 1.96, 3.16) if wide else 0.
+    cast = 1. if active else 0.
+    # A shallow stone step just inside the parapet in the low-angle view.
+    step = .123*ramp(t, 1.65, 1.93) if wide else 0.
+    pos = (.016*sin(6.9*t)*walk+.091*stroll, 1.733*(1-stroll)-.026*stroll,
+           walk*.012*(1+sin(t*13.8))+step)
+    # He walks with arms folded. Sway the torso slightly with each pace.
+    x = walk*(.041+.018*cos(6.9*t))
+    y = walk*.028*sin(6.9*t)
+    z = .184+.068*walk*sin(6.9*t)+.116*cast
+    return (x, y, z), pos

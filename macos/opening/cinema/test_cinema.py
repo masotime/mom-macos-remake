@@ -192,24 +192,49 @@ class Wardrobe(unittest.TestCase):
         from pathlib import Path
         import numpy as np
         from craft import link
-        from faces import Face
+        from faces import Face, head_transform
+        from hairfall import ROOTS, solve
         elder = Face(Path(os.environ['MOM_CINEMA_BASE']), link('Speaker'), elder=True)
         self.assertTrue(elder.beard)
+        rest = np.array(elder.fall.guides)*.001
+        self.assertEqual(rest.shape, (68, 9, 3))
+        self.assertEqual(sum(len(t[0]) for t in elder.fall.targets), len(rest)*30)
+        splines, indices, original, _ = elder.fall.targets[0]
         for shot in (6, 7, 10):
             readings = []
             for i in SHOTS[shot].frames():
                 elder.perform(shot, i)
+                # Check a real render curve, including a later seek backwards.
+                line = np.array([p.co[:3] for p in splines[0].points])
+                np.testing.assert_allclose(line, original[0, :, :3]+elder.fall.moves[i, indices[0]],
+                                           atol=1e-7)
+                if i == 11:
+                    snapshot = line
                 for key, name in elder.beard:
                     if name != 'trail':
                         self.assertAlmostEqual(key.value, elder.muscle[name].value)
                     else:
                         tail = key.value
                 readings.append((elder.muscle['open'].value, tail))
+            moves = elder.fall.moves
+            np.testing.assert_array_equal(moves[:, :, :ROOTS], 0.)
+            strain = (np.linalg.norm(np.diff(rest+moves, axis=2), axis=-1)
+                      / np.linalg.norm(np.diff(rest, axis=1), axis=-1))
+            self.assertLess(np.max(abs(strain-1.)), .04)
+            travel = np.linalg.norm(np.diff(moves, axis=0), axis=-1)
+            self.assertLess(travel.max(), .052 if shot == 6 else .018)
+            self.assertGreater(np.ptp(moves[:, :, -1], axis=0).mean(), .003)
+            elder.perform(shot, 11)
+            np.testing.assert_array_equal([p.co[:3] for p in splines[0].points], snapshot)
+            if shot == 7:
+                # Same performance with gravity disabled. The free tips should
+                # hang visibly lower in the actual dialogue shot.
+                zero = solve(rest, shot, head_transform, gravity=0.)
+                self.assertGreater(np.median((zero-rest-moves)[:, :, -1, 2]), .04)
             if shot != 6:
                 jaw, tail = np.array(readings).T
                 self.assertGreater(jaw.max(), .4)
                 self.assertLess(abs(np.diff(tail)).max(), abs(np.diff(jaw)).max())
-                elder.perform(shot, 11)
                 self.assertAlmostEqual(next(key.value for key, name in elder.beard
                                             if name == 'trail'), tail[11])
 
@@ -346,10 +371,12 @@ class Wardrobe(unittest.TestCase):
     @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
     def test_hands_clear_the_cloth(self):
         import bpy
+        import numpy as np
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
         from balcony import Sleeve
         from craft import link
+        from folds import folded_pattern
 
         # Evaluate the animated, subdivided geometry, including cloth thickness.
         def tree(ob):
@@ -370,6 +397,13 @@ class Wardrobe(unittest.TestCase):
                 for arm in arms:
                     sleeve = parts[f'{arm.side}/outer']
                     if shot == 7 and i == 0:
+                        # Measure the actual resting cloth, including the cuff.
+                        # Keep ease under the elbow without a tube on the arm.
+                        rings = folded_pattern(arm.side, arm.rows, arm.cols, arm.cap)[-1][arm.cap:]
+                        radius = np.linalg.norm(rings, axis=-1)
+                        self.assertLess(radius[-1].max(), .078)
+                        self.assertLess(np.median(radius[arm.rows//2:]), .069)
+                        self.assertGreater(np.ptp(radius[arm.rows//3]), .008)
                         # Wrists cross the centre line. Check that the hands
                         # are enclosed from both camera positions, including
                         # the low angle during the walk up the stone step.

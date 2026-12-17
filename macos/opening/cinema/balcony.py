@@ -8,6 +8,8 @@ from craft import (link, block, lathe, surface, grid, mesh, subdiv, thicken, cor
                    ellipsoid, lamp, camera, orient, sky)
 from edit import FPS, ramp, flicker, conjure
 from drape import casting_arm, hanging_sleeve
+from folds import folded_pattern
+from performance import tower_pose
 from faces import Face, template, BASE_HAND, expression
 from stone import stonework, rock, Bond, arch, brazier
 from valley import mountains
@@ -146,7 +148,7 @@ def tower(wide):
 
 
 class Sleeve:
-    """A lifted forearm and a hanging, flared cuff with its own delayed sway."""
+    """A tucked hand and close folds at rest, a hanging bell cuff in the cast."""
     cap = 8
     divisions = 3
     density = 3
@@ -180,6 +182,14 @@ class Sleeve:
         # Fingers relax together, including a smaller movement at the thumb.
         curved[:, 0] *= 1.-.29*np.clip((-v[:, 2]-.063)*8., 0., 1.)
         self.curl = expression(hand, 'Gather', curved)
+        # Bend the fingers toward the palm while the hands are tucked.
+        t = np.maximum(-v[:, 2]-.074, 0.)
+        r = .036
+        grip = v.copy()
+        grip[:, 0] *= 1.-.26*np.clip((-v[:, 2]-.023)*13., 0., 1.)
+        grip[:, 1] += (r-v[:, 1])*(1-np.cos(t/r))
+        grip[:, 2] += t-(r-v[:, 1])*np.sin(t/r)
+        self.tuck = expression(hand, 'Resting fingers', grip)
         self.mark = link('Fingertips', pos=(0, .015, -.179), parent=self.wrist)
         lathe('Vambrace', (0, -.0035, 0),
               [(.006, .022, .014), (.006, .035, .028), (.009, .037, .029),
@@ -227,9 +237,8 @@ class Sleeve:
                     w = .00113
                 trim = cord('Brocade', [(0, 0, 0)]*len(a), w, braid, body, res=2, sides=1)
                 self.bands.append((row*self.divisions+self.cap, s, trim, braid_index < 2))
-        self.pose(0., 0.)
 
-    def underlayer(self, wrist, elbow, bend=.062):
+    def underlayer(self, wrist, elbow, bend=.062, fit=1.):
         # Follow the local bracelet axes at one end and the elbow at the
         # other. Transport a frame along the curve so the fabric never
         # turns inside out when the arm bends.
@@ -248,95 +257,12 @@ class Sleeve:
                 a = tau*j/32
                 flutes = 1+.033*cos(8*a+3*f)
                 offset = (.035+.017*f)*cos(a)*u+(.028+.019*f)*sin(a)*v
-                points.append((at+offset*flutes)[:])
+                points.append((at+offset*(fit*flutes))[:])
         self.forearm.data.vertices.foreach_set('co', np.asarray(points, np.float32).ravel())
         self.forearm.data.update()
 
-    def folded(self):
-        # Stack the forearms across the ribs. Wrap each sleeve beyond
-        # the bracelet so the fingers disappear into the opposing folds.
-        side = self.side
-        shoulder = Vector((side*.184, .035, 1.454))
-        if side < 0:
-            elbow = Vector((-.269, -.125, 1.143))
-            target = Vector((.038, -.203, 1.102))
-            turn = (-1.72, -.41, 1.34)
-        else:
-            elbow = Vector((.24, -.25, 1.266))
-            target = Vector((-.056, -.26, 1.345))
-            turn = (-1.59, .41, -1.758)
-        elbow = shoulder+.342*(elbow-shoulder).normalized()
-        wrist = elbow+.306*(target-elbow).normalized()
-        self.wrist.location = wrist
-        self.wrist.rotation_euler = turn
-        self.curl.value = .92
-        # Round the elbow in the plane of the bend. A constant radius and
-        # a transported frame keep the cloth from folding inside itself on
-        # the inside of the joint.
-        upper = (elbow-shoulder).normalized()
-        reach = .105 if side > 0 else .246
-        cuff = wrist+reach*(wrist-elbow).normalized()
-        lower = (cuff-elbow).normalized()
-        axis = upper.cross(lower).normalized()
-        normal = axis.cross(upper)
-        angle = upper.angle(lower)
-        radius = .108
-        length = radius*sin(angle)/(1.+cos(angle))
-        before, after = elbow-length*upper, elbow+length*lower
-        center = before+radius*normal
-        first = (shoulder-before).length
-        last = first+angle*radius
-        extent = last+(cuff-after).length
-        # Tuck the fitted forearm inside the gathered elbow.
-        self.underlayer(wrist, after-.041*lower, bend=.055)
-        rings, centers = [], []
-        for i in range(self.rows):
-            f = i/(self.rows-1)
-            distance = f*extent
-            a = max(0., min(angle, (distance-first)/radius))
-            tangent = upper*cos(a)+normal*sin(a)
-            u, v = axis, tangent.cross(axis)
-            p = center+v*radius+tangent*(min(0., distance-first)+max(0., distance-last))
-            # A rounded shoulder cut from the sleeve itself follows the
-            # raised arm. Ease the folds down as they reach the shoulder.
-            if i == 0:
-                for k in range(self.cap):
-                    arc = (k-self.cap)*1.56/self.cap
-                    centers.append((p+.1*sin(arc)*tangent)[:])
-                    rings.append([(.108*cos(arc)*(cos(a)*u+sin(a)*v))[:]
-                                  for a in (tau*j/self.cols for j in range(self.cols))])
-            if side < 0:
-                end = ramp(f, .813, 1.)
-                p.y += .122*end**2.4 + .042*ramp(f, .67, .85)
-                p.z += .026*ramp(f, .731, 1.)
-            else:
-                p.y += .043*ramp(f, .746, 1.)
-                p.z -= .024*ramp(f, .727, 1.)
-            centers.append(p[:])
-            r = .108-.033*f+.024*f**5
-            ring = []
-            for j in range(self.cols):
-                a = j*tau/self.cols
-                folds = 1.+ramp(f, 0., .23)*(.072*cos(8*a+f*2.5)+.036*sin(6*a+f*5)
-                                               +.039*sin(13*a+f))
-                # Ease the inner bend and let spare cloth fall below.
-                depth = r*(.84 if sin(a) < 0 else 1.04)
-                delta = r*folds*cos(a)*u+depth*folds*sin(a)*v
-                delta.z -= .015*f**2.4
-                fall = ramp(f, .42, .93)*max(0., -delta.z/r)**1.35
-                if side < 0:
-                    delta.y *= 1.+.23*ramp(f, .58, .83)
-                    delta.x *= 1.-ramp(f, .68, .832)
-                    delta.z -= .092*fall*f**2
-                else:
-                    delta.z -= .011*fall*f**2
-                ring.append(delta[:])
-            rings.append(ring)
-        centers = np.asarray(centers, np.float32)[:, None, :]
-        rings = np.asarray(rings, np.float32)
-        return centers, rings
-
     def pose(self, t, cast, arm=casting_arm):
+        self.tuck.value = 0. if cast else 1.
         if cast:
             _, elbow, wrist, turn, curl = arm(self.side, t)
             self.wrist.location = wrist
@@ -345,7 +271,12 @@ class Sleeve:
             self.underlayer(Vector(wrist), Vector(elbow))
             centers, rings = hanging_sleeve(self.side, t, self.rows, self.cols, self.cap, arm)
         else:
-            centers, rings = self.folded()
+            wrist, turn, elbow, centers, rings = folded_pattern(
+                self.side, self.rows, self.cols, self.cap)
+            self.wrist.location = wrist
+            self.wrist.rotation_euler = turn
+            self.curl.value = 0.
+            self.underlayer(wrist, elbow, bend=.055, fit=.955)
 
         cloth = (centers+rings).astype(np.float32)
         self.outer.data.vertices.foreach_set('co', cloth.ravel())
@@ -483,18 +414,8 @@ def build(args):
     def pose(f):
         t = f/FPS
         active = number == 10
-        # One measured pace per heel strike. Reach the threshold before speaking.
-        stroll = (.81*ramp(t, -.12, 3.16)+.19*ramp(t, .07, 1.21)) if wide else 1.
-        walk = 1-ramp(t, 1.96, 3.16) if wide else 0.
         cast = 1. if active else 0.
-        # A shallow stone step just inside the parapet in the low-angle view.
-        step = .123*ramp(t, 1.65, 1.93) if wide else 0.
-        merlin.location = (.016*sin(6.9*t)*walk+.091*stroll, 1.733*(1-stroll)-.026*stroll,
-                           walk*.012*(1+sin(t*13.8))+step)
-        # He walks with arms folded. Sway the torso slightly with each pace.
-        merlin.rotation_euler.x = walk*(.041+.018*cos(6.9*t))
-        merlin.rotation_euler.y = walk*.028*sin(6.9*t)
-        merlin.rotation_euler.z = .184+.068*walk*sin(6.9*t)+.116*cast
+        merlin.rotation_euler, merlin.location = tower_pose(number, t)
         face.perform(number, f)
         for sleeve in sleeves:
             sleeve.pose(t, cast)

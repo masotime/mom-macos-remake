@@ -76,13 +76,21 @@ when finished.
   `NNN.z.exr` with the colour plate. The plasma builds from the fingertips
   and passes behind the shoulder, with the face occluding the plume.
   The folded and extended poses share arm lengths and articulated undersleeves.
-  The crossed forearms tuck both hands away inside the fabric. The rolled
-  collar ends at the shoulder. The moon rakes the far cheek, leaving the
+  The [crossed sleeves](folds.py) tuck curled fingers into narrow cuffs.
+  Blender Cloth settles the velvet over arm supports with gravity, contact
+  and self-collision. Keep the shoulder and cuff pinned. The solver runs
+  once per side for the resting pose and the braid follows the final surface.
+  The rolled collar ends at the shoulder. The moon rakes the far cheek, leaving the
   near side in shadow until the light from the spell reaches the face.
   The elder's lower jaw opens on a hinge. His moustache, cheek and chin
   locks follow the nearby moving skin at each root. The free ends trail
   the motion over six samples, computed even when seeking to a single frame.
-  [The drape solver](drape.py) locates the elbow from the shoulder and wrist.
+  [Long hair](hairfall.py) uses 68 guides for 2,040 strands. Four roots on
+  each guide travel with the scalp. The free lengths respond to gravity,
+  wind, drag, bending and contact with the shoulders and collar at 120 Hz.
+  These are NURBS curves, so they use the guide solver in place of a
+  particle system. Neither rig needs a physics add-on.
+  [The casting sleeve solver](drape.py) locates the elbow from the shoulder and wrist.
   It settles the fabric for a second before frame zero, then advances at
   120 Hz with gravity, drag and a heavier embroidered hem. One shell carries
   the lining and rim. The braid follows the subdivided surface. Supplying

@@ -20,6 +20,7 @@ from mathutils.bvhtree import BVHTree
 from craft import (link, mesh, subdiv, ellipsoid, strands, surface, shader_node, bsdf,
                    relief, rgb_ramp, variation, mix, grid, cord)
 from edit import ramp, bell, FPS
+from hairfall import Hair, long_lock
 from performance import attitude, challenge, mouth
 
 BASE_HEAD = 'GEO-head_animation_realistic'
@@ -294,6 +295,8 @@ def teeth(root, jaw, close, hostile):
 class Locks:
     """Comb a guide into tapered groups with a few finer flyaway hairs."""
     def __init__(self, elder, seed):
+        self.fall = Hair() if elder else None
+        self.guides = {}
         self.rng = Random(seed)
         if elder:
             shades = [(.205, .198, .19), (.43, .46, .51), (.59, .626, .66),
@@ -305,7 +308,9 @@ class Locks:
                        for c in shades]
         self.paths = {}
 
-    def guide(self, parent, points, radius, *, density=12, width=1., wisp=.29, wave=0.):
+    def guide(self, parent, points, radius, *, density=12, width=1., wisp=.29, wave=0., fall=False):
+        if fall:
+            index = self.fall.add(points)
         rnd = self.rng
         count = len(points)-1
         for i in range(density+1):
@@ -331,10 +336,14 @@ class Locks:
                 w = radius*.61*k if core else k*width*(.107+.22*rnd.random())
                 hair.append((.001*x, .001*y, .001*z, max(.008, w)))
             group.append(hair)
+            if fall:
+                self.guides.setdefault((parent, color), []).append(index)
 
     def bake(self):
         for (p, i), lines in self.paths.items():
-            strands('Locks', lines, .001, self.shades[i], p, sides=0, res=3)
+            obj = strands('Locks', lines, .001, self.shades[i], p, sides=0, res=3)
+            if (p, i) in self.guides:
+                self.fall.bind(obj, lines, self.guides[p, i])
 
 
 def hair(root, elder, look, jaw, lips, brows, breeze):
@@ -370,6 +379,19 @@ def hair(root, elder, look, jaw, lips, brows, breeze):
                       (.42*x+.58*x2, (.6*y2+.4*y)-3.5, z+h, .88),
                       (x2, y2, z+h-3, .02)], rnd.uniform(.53, 1.)*(1.32 if elder else 1),
               density=3, width=.85, wisp=.51)
+        # The short, combed locks close the part down to the scalp.
+        if elder:
+            bridge = Locks(True, 343+sign)
+            for i in range(24):
+                x = sign*(.55+i*.91)
+                high = 103+4*sin(i*.83)
+                bridge.guide(root, [(x, -5, 74, .8), (x+sign*4, -8, 91, 1.),
+                                    (x+sign*5, 36, high+10, 1.),
+                                    (x+sign*12, 85, high-1, .94),
+                                    (x+sign*23, 128, 68, .65),
+                                    (x+sign*32, 144, 24, .03)],
+                             5.3, density=8, width=1.1, wave=.41)
+            bridge.bake()
         # Temple hair, centre part, wind off the left side of the tower.
         for i in range(26):
             f = i/25
@@ -393,13 +415,8 @@ def hair(root, elder, look, jaw, lips, brows, breeze):
             x = 69+9*sin(f*pi)+rnd.uniform(-3, 5)
             if elder:
                 k = rnd.uniform(-23, 22)
-                g(breeze, [(sign*(x-24), y+1, 73, .85), (sign*x, y-18, 61, 1),
-                           (sign*(x+10), y-8, 39, 1.22), (sign*(x+14), y+14, -14, 1.15),
-                           (sign*(x+16), y+29, -72, 1.2), (sign*(x-1), y+80, -107, 1.1),
-                           (sign*(x+27), y+105, -151+k, .83),
-                           (sign*(x+32), y+155, -158+k, .12),
-                           (sign*(x+23), y+190, -190+k, .005)],
-                  rnd.uniform(8., 12.5), density=29, width=2.1, wave=.8, wisp=.35)
+                g(breeze, long_lock(sign, f, x, y, k), rnd.uniform(8., 12.5),
+                  density=29, width=2.1, wave=.8, wisp=.35, fall=True)
             else:
                 g(root, [(sign*(x-12), y, 41), (sign*(x+3), y-7, 20),
                          (sign*(x+3), y+9, -13), (sign*(x-5), y, -76)],
@@ -475,7 +492,7 @@ def hair(root, elder, look, jaw, lips, brows, breeze):
                           (.45*x, -61+u*42, -213+u*27+offset, .03)],
                   rnd.uniform(3.5, 6.), density=12, width=1.53, wave=1.47)
     groom.bake()
-    return beard
+    return beard, groom.fall
 
 
 def bind_beard(beard, muscles):
@@ -584,11 +601,11 @@ class Face:
         self.jaw = link('Chin', parent=self.head)
         self.lips = link('Philtrum', parent=self.head)
         self.brows = link('Forehead', parent=self.head)
-        self.breeze = link('Hair tips', parent=self.head)
+        breeze = link('Hair tips', parent=self.head)
         self.gaze = irises(self.head, elder, close, hostile)
         self.tongue = teeth(self.head, self.jaw, close, hostile)
         age_lines(self.head, elder, look, self.brows)
-        beard = hair(self.head, elder, look, self.jaw, self.lips, self.brows, self.breeze)
+        beard, self.fall = hair(self.head, elder, look, self.jaw, self.lips, self.brows, breeze)
         self.beard = bind_beard(beard, self.muscle) if elder else []
         self.frown = knit(self.brows) if hostile else []
 
@@ -641,8 +658,8 @@ class Face:
             self.jaw.location = (0, o*.006, -o*.0205)
         self.lips.location = (0, -.0034*r, .0028*o+.0022*s)
         self.brows.location = (0, -.0018*anger, .006*lift-.0022*anger)
-        gust = .4*bell(t, .78, .61)+bell(t, 3.2, .81)
-        self.breeze.rotation_euler = (.006*gust, .021*gust, -.017*gust)
+        if self.fall:
+            self.fall.pose(shot, frame, head_transform)
         # Hold the eyeline through the small head turn. A single brief glance
         # toward the raised hand precedes the visible spell.
         neutral = attitude(shot, 0.)[0]
