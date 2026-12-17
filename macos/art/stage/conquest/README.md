@@ -54,3 +54,9 @@ python3.11 "$stage/pack.py" --out "$work/reels" "$work/"*-00
 [pack.py](pack.py) checks framing, foot contact and the recoil before publishing a take. Each `.reel` is a seekable ZIP with individually encoded WebP frames and a small `take.json` containing the projected fingertips for each exposure. The close-up stores the head pivot in the same field. RGB uses quality 91 for the figures and 89 for the portal, both with sharp chroma conversion. Alpha is lossless at playback resolution. Keep raw renders, the CC0 source library and reference captures outside Git. Copy only reviewed reels to [cinema](../../../../game/magic/cinema/) and guard plates to [banish/hdart](../../../../game/magic/banish/hdart/). Run the [studio checks](../../../studios/README.md#development-checks) and update the [inventory](../../../coverage/assets.tsv) before release.
 
 The older [painted landscape](exile.png) and [art brief](../../prompts/exile.txt) remain available for comparison. The chamber uses the laboratory.
+
+## Loading the performances
+
+Ordinary development builds stream the reels from the checkout. The loader first checks the compiled source location. For a build made with `-trimpath`, run inside the checkout or place the executable under it. Use the [bundle builder](../../../build.py) for a self-contained Mac build. The signed game and Cutscene Studio use only their own `Contents/Resources/Art/cinema`. Combat Studio and Map Studio omit these films.
+
+The `embedcinema` tag gives the manifest tools a Go file list without building a game. Leave this tag off game builds. Combining all five takes of every actor and the other HD artwork in a single executable can exceed the Go linker's read-only section limit.

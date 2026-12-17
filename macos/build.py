@@ -88,18 +88,18 @@ def sign(path):
     run(['codesign', '--force', '--sign', '-', '--timestamp=none', path], check=True)
 
 
-ART_GROUPS = ('skin', 'banish/hdart', 'combat/hdart', 'cityview/hdart', 'maplib/hdart')
+ART_GROUPS = ('skin', 'cinema', 'banish/hdart', 'combat/hdart', 'cityview/hdart', 'maplib/hdart')
 
 
 def bundle_art():
-    # Ask Go for the default embeds. This also picks up work in progress
-    # before the release inventory is regenerated.
+    # Use the manifest tag to include the separately streamed cinema reels
+    # without linking them into the game or the development binaries.
     game = ROOT/'game/magic'
     packages = ['./game/magic/'+g for g in ART_GROUPS]
     layout = r'{{$base := .Dir}}{{range .EmbedFiles}}{{$base}}/{{.}}{{"\n"}}{{end}}'
-    paths = check_output(['go', 'list', '-mod=readonly', '-f', layout, *packages], cwd=ROOT, text=True)
+    paths = check_output(['go', 'list', '-mod=readonly', '-tags=embedcinema', '-f', layout, *packages], cwd=ROOT, text=True)
     images = [Path(path).relative_to(game) for path in paths.splitlines()
-              if path.endswith(('.png', '.jpg', '.webp'))]
+              if path.endswith(('.png', '.jpg', '.webp', '.reel'))]
     if {str(path.parent) for path in images} != set(ART_GROUPS):
         raise ValueError("Incomplete set of HD art groups")
     return images
@@ -246,7 +246,7 @@ def studios(images):
                 # The map editor never enters combat, cities or wizard setup.
                 art_files = images
                 if mode == 'combat':
-                    art_files = [f for f in images if f.parent != Path('banish/hdart')]
+                    art_files = [f for f in images if f.parent not in {Path('cinema'), Path('banish/hdart')}]
                 if mode == 'map':
                     art_files = [f for f in images if f.parent == Path('maplib/hdart')
                                  or str(f) in ('skin/advisors.png', 'skin/regalia.png', 'skin/leather.png')]

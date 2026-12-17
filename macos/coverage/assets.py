@@ -1,12 +1,14 @@
-"""Inventory the app's actual go:embed inputs and relate them to GPU captures."""
+"""Inventory the app's embedded resources and streamed cast and relate them to GPU captures."""
 import argparse
 from collections import Counter, defaultdict
 import csv
 import hashlib
+import json
 import re
 import struct
 import subprocess
 from pathlib import Path
+from zipfile import ZipFile
 
 from register import ROOT, tsv
 
@@ -18,7 +20,9 @@ POSE = re.compile(r"^(.+)-(\d\d)\.png$")
 
 
 def embeds(project=ROOT, *, tags=""):
-    flags = ["-tags=" + tags] if tags else []
+    # Include the separately streamed wizard reels in the source manifest.
+    # macbundle alone describes resources inside the actual executable.
+    flags = ["-tags=" + (tags or "embedcinema")]
     files = subprocess.check_output(
         ["go", "list", "-mod=readonly", *flags, "-deps", "-f", FORMAT, "./game/magic"],
         text=True, cwd=project)
@@ -26,6 +30,12 @@ def embeds(project=ROOT, *, tags=""):
 
 
 def size(path):
+    if path.suffix == ".reel":
+        with ZipFile(path) as z:
+            m = json.loads(z.read("take.json"))
+            if path.stem != f"{m['role']}-{m['wizard']:02}" or len(z.filelist) != len(m["hand"]) + 1:
+                raise ValueError(path)
+            return m["width"], m["height"]
     if path.suffix == ".webp":
         # The banishment performances use lossless WebP with alpha (VP8L).
         with path.open("rb") as fp:
@@ -56,6 +66,8 @@ def size(path):
 
 
 def recipe(path, models):
+    if path.parent == GAME / "cinema" and path.suffix == ".reel":
+        return SOURCE / "stage/conquest/pack.py"
     if path.parent == GAME / "banish/hdart" and path.suffix == ".webp":
         return SOURCE / "stage/conquest/render.py"
     if path.suffix not in (".png", ".jpg"):

@@ -47,8 +47,8 @@ def check_art():
     files = check_files(table(HERE / "coverage/assets.tsv"))
     current = set(embeds(ROOT))
     if current != files:
-        raise ValueError(f"Go embed inputs differ from the inventory {sorted(current ^ files)}")
-    print(f"Verified {len(files):,} embedded assets, including the animation sheets.")
+        raise ValueError(f"Source assets differ from the inventory {sorted(current ^ files)}")
+    print(f"Verified {len(files):,} source assets, including animation sheets and cinema reels.")
 
     scenes = table(HERE / "art/figure/scenes.tsv")
     check_files(scenes)
@@ -59,7 +59,7 @@ def check_art():
 
 
 def external_art():
-    # Only assets dropped from the Mach-O move into the resource folder.
+    # Any inventory item outside the Mach-O goes in the resource folder.
     # The same directory can contain files embedded by its parent package.
     rows = {Path(row["File"]): row["SHA256"] for row in table(HERE / "coverage/assets.tsv")}
     internal = set(embeds(ROOT, tags="macbundle"))
@@ -102,7 +102,7 @@ def check_studios(game, expected):
                 raise ValueError(f"Missing or linked local file in {name} {file}")
         art = expected
         if mode == "combat":
-            art = {file: sha for file, sha in expected.items() if file.parts[0] != "banish"}
+            art = {file: sha for file, sha in expected.items() if file.parts[0] not in {"banish", "cinema"}}
         if mode == "map":
             art = {file: sha for file, sha in expected.items() if file.parts[0] == "maplib"
                    or str(file) in {"skin/advisors.png", "skin/regalia.png", "skin/leather.png"}}
