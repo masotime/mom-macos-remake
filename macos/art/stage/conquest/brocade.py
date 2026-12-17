@@ -310,15 +310,21 @@ def patterned(title, part, motif, ground, trim, metal):
             fabric.tree(76,21,981,86,1,motif)
             ground = tuple(c*t for c,t in zip(trim,(.393,.294,.345)))
         fabric.lace(18,15,5,motif,horizontal=True)
-    elif part == 'cope':
+    elif part=='near sleeve':
+        fabric = Loom(1024,512)
+        fabric.field(56,56,motif,1.09)
+        fabric.lace(454,35,28,motif,horizontal=True)
+        fabric.lace(505,7,31,motif,horizontal=True)
+    elif part in ('cope','star cope'):
         fabric = Loom(724, 724)
         if motif=='star':
             fabric.field(69,102,motif,1.39)
-            fabric.lace(634,57,20,motif)
+            fabric.lace(634,60 if part=='star cope' else 57,20,motif)
             fabric.lace(541,10,22,motif)
             fabric.lace(715,6,17,motif)
             fabric.lace(53,48,21,motif,horizontal=True)
-            fabric.lace(695,16,23,motif,horizontal=True)
+            if part == 'cope':
+                fabric.lace(695,16,23,motif,horizontal=True)
             fabric.lace(34,25,18,motif)
             fabric.band(698,19,724,724,.19,silk=True)
         else:

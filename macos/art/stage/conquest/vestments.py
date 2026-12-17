@@ -288,14 +288,55 @@ class Bell(Sleeve):
         self.take, self.c = take,c
         super().__init__(side,library,body,c.outer,c.inner,c.gimp,c.skin)
         self.digits = None
-        if c.index == 0 and take.ritual and side>0:
+        if c.index == 0 and take.role=='vortex' and side>0:
             self.hand.active_material = surface('Upturned palm',(.284,.073,.034),.76,grain=93,depth=.00073)
+        if c.index==0 and take.role=='study':
+            self.palm(side)
         if c.index==6:
             from ossuary import Bones
             self.digits = Bones(self)
         if c.index==7:
             from drake import Talons
             self.digits = Talons(self)
+
+    def palm(self, side):
+        """Let the outside fingers fold first. Keep the thumb and index open."""
+        from craft import bsdf, mix, rgb_ramp, shader_node, variation
+        mesh = self.hand.data
+        rest = mesh.shape_keys.key_blocks['Rest']
+        v = np.array([tuple(p.co) for p in rest.data])
+        x, y, z = v.T
+        x = -x*side
+        flex = np.clip((-z-.078)/.093,0.,1.)
+        little = np.clip((.041-x)/.084,0.,1.)
+        thumb = np.clip((x-.054)/.014,0.,1.)
+        t = np.maximum(-z-.094,0.)*(1.-thumb)
+        r = .083-.044*little
+        arc = t/r
+        hand = v.copy()
+        hand[:,1] += (r-y)*(1.-np.cos(arc))
+        hand[:,2] += t-(r-y)*np.sin(arc)
+        hand[:,0] *= 1.-(.13+.24*little)*flex
+        hand[:,1] += .018*thumb*flex
+        hand[:,0] -= side*.036*thumb*flex
+        for pt, co in zip(self.curl.data,hand):
+            pt.co = co
+
+        # Crease the palms along the knuckles and thumb pad.
+        pad = np.clip((y+.006)*46.,0.,1.)
+        thenar = np.exp(-((x-.004+.5*(z+.068))/.011)**2-((z+.064)/.036)**2)
+        crease = np.exp(-((z+.086-.18*x)/.007)**2)
+        crease += .67*np.exp(-((z+.069+.32*x)/.006)**2)
+        fold = sum(np.exp(-((z+base-.32*np.abs(x-.017))/.005)**2) for base in (.126,.153,.181))
+        weight = .57-.47*pad*(thenar+crease)-.24*fold
+        weight += .24*pad*np.sin(123.*z-21.*x)
+        channel = mesh.attributes.new('Palm','FLOAT','POINT')
+        channel.data.foreach_set('value',weight.astype(np.float32))
+        skin = surface('Palm',(.277,.083,.037),.54,grain=57,depth=.00083)
+        f = shader_node(skin,'Attribute',attribute_name='Palm').outputs['Fac']
+        hue = rgb_ramp(skin,f,[(.04,(.095,.024,.008)),(.56,(.37,.122,.052)),(.95,(.647,.263,.119))])
+        bsdf(skin,'Base Color',mix(skin,hue,(.751,.69,.604),variation(skin,29.),'MULTIPLY'))
+        self.hand.active_material = skin
 
     def tailor(self,body,cloth,lining,braid):
         side = self.side
@@ -315,13 +356,16 @@ class Bell(Sleeve):
             return layers*v*np.array([-.37*gust,.644*gust,.059*gust])*blow
 
         self.move = self.take.settle(suspend(pattern,frames,wind=wind,drag=6.))
-        self.outer = fabric_mesh('Hanging bell', self.cloth(0),self.c.fabric('bell' if self.c.index==0 and self.take.ritual else 'sleeve'),
+        near = self.c.index==0 and self.take.role=='study' and side<0
+        section = 'near sleeve' if near else 'bell' if self.c.index==0 and self.take.ritual else 'sleeve'
+        self.outer = fabric_mesh('Hanging bell', self.cloth(0),self.c.fabric(section),
                                  body,inside=self.c.fabric('facing'),thickness=.0039)
 
         self.over = None
         if self.take.ritual and side<0:
-            self.over = fabric_mesh('Hanging tabard', self.tabard(0),self.c.fabric('cope'),
-                                    body,inside=self.c.fabric('cope'),closed=False,reverse=side<0,thickness=.003)
+            silk = self.c.fabric('star cope' if near else 'cope')
+            self.over = fabric_mesh('Hanging tabard',self.tabard(0),silk,
+                                    body,inside=silk,closed=False,reverse=True,thickness=.003)
 
     def tabard(self,index):
         """Silk cope caught at the left shoulder and around the cuff.
@@ -364,10 +408,24 @@ class Bell(Sleeve):
             p += (.05*b-.047*u+.014*u*np.sin(5.27*u))[...,None]*vertical
             p += (.016*b*d**.78+.133*u*d**1.181-.027*u)[...,None]*across
             p -= (.112*b+.063*u+.127*d*u+.089*u*cross+.099*b*d**.81)[...,None]*out
-            p -= ((.735+.151*b)*d*u**.875)[...,None]*vertical
+            p -= (((.76 if self.take.role=='study' else .735)+.151*b)*d*u**.875)[...,None]*vertical
             fold = (d**.91*(29.64+5.97*u)-3.737*np.sin(pi*u)+.77*u)*u**.39
             rib = np.sin(fold)+.33*np.sin(1.91*fold+.865)
             fullness = (.047+.022*d)*u**.415*(1.-.88*u**8)
+            if self.take.role=='study':
+                # Pleat from the clasp toward the open cuff. Both ends
+                # are sewn, so let the fullness fall between them.
+                flutes = np.sin(20.*u+7.*d*b-3.*cross)
+                p += (.007*flutes*b*(1.-d)**2+.047*b*(1.-d)**1.12)[...,None]*vertical
+                p += (.011*flutes*b*(1.-d)**2-.042*b*(1.-d)**1.7)[...,None]*out
+                stitch = (1.-d)**1.7
+                roll = np.sin((34.*u+16.*d)*u**.73)
+                p -= ((.017+.007*roll)*b**.79*stitch)[...,None]*vertical
+                p -= (.009*roll*b*stitch)[...,None]*out
+                p += (.042*b**2*d+.032*cross*u**2)[...,None]*across
+                roll = np.sin(29.*d+1.83*u-3.54*b)*b*(1.-d)**2
+                p -= (.016*roll)[...,None]*out
+                p -= (.009*roll)[...,None]*vertical
             p -= (rib*fullness)[...,None]*out
             p += ((.005+.011*d)*rib*u+.02*d*u*np.sin(11.*u-6.*d))[...,None]*vertical
             p += (.018*np.sin(26.*u+.84*d)*u*b)[...,None]*out
@@ -488,6 +546,17 @@ class Bell(Sleeve):
             p[:,:,0] -= .146*sweep+.054*sweep*s
             p[:,:,1] += .097*sweep+.029*sweep*np.sin(7.*a+5.62*v)
             height -= .171*q**1.13*np.sin(np.pi*v)**2*v**.44
+            if self.take.role=='study':
+                p[:,:,0] -= (.02+.031*s)*wave
+                p[:,:,1] += (.019+.057*s)*wave
+                height -= .051*q**1.1*v**2
+        if self.c.index==0 and self.side<0 and self.take.role=='study':
+            roll = np.sin(a)
+            # Flare below the elbow, taper to the point below the wrist.
+            splay = (.044+.063*roll+.029*np.cos(10.51*q))*q**.73*v**2.15
+            p -= splay[...,None]*np.array([.951,-.316,0.])
+            p[:,:,1] += .022*np.sin(17.*q+1.35*roll)*v**2.31*q**.73
+            height += .019*np.sin(14.*q+1.53*roll)*v**1.78*q**.62
         if self.take.ritual and self.side>0:
             height += .029*q**1.59*v**2*(.35+.64*np.cos(2.3*a+1.2))
         p[:,:,2] += height
@@ -564,6 +633,9 @@ class Drape:
         crease = (.983*np.sin(20*v+3.1*dist+3*front)+.53*np.cos(37*v+2.1*dist)
                   +.33*np.sin(67*v+4.71*dist))
         fillet = .013*crease*np.sin(pi*v)**.69
+        if self.c.index==0 and self.take.role=='study':
+            shoulder = np.clip((-side-.17)/.61,0.,1.)
+            fillet += .015*shoulder*crease*np.sin(pi*v)**.52
         x = .083+(.185+.063*dist)*np.sin(drape*pi*.477)+fillet
         y = .099+(.113+.044*behind)*np.sin(drape*pi*.59)+fillet
         # The two sleeves can move to different heights. Sample the upper

@@ -40,6 +40,9 @@ def render(args, role, index):
     folder = args.out/stem
     folder.mkdir(exist_ok=True)
     width, height = CAMERA[role]
+    # Supersample the pale ringlets and rolled edges in the book light.
+    if role=='study' and index==0:
+        width = height = 1280
     actual = args.width or width
     scene = stage(args, actual, round(actual*height/width), 64)
     settings = dict(role=role, wizard=index, name=CAST[index].name, fps=FPS,

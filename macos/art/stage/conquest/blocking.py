@@ -94,11 +94,12 @@ def study(t):
 def merlin_study(t):
     """Turn into the light, counterturn with the head and lift the chin."""
     p = study(t)
-    p.neck.x -= .078*ramp(t,.51,4.62)
-    p.neck.z -= .114*ramp(t,.52,3.76)
+    p.neck.x += .029*ramp(t,.51,4.62)
+    p.neck.z -= .049*ramp(t,.52,3.76)
     p.spine.z += .083*ramp(t,.33,3.52)
     p.hip.x += .026*ramp(t,.45,3.88)
     p.hip.y += .011*ramp(t,.45,3.88)
+    p.hip.z += .031*ramp(t,.5,3.6)
     return p
 
 
@@ -303,7 +304,10 @@ class Take:
         if self.ritual:
             e.rotate_axis('Z', .462 if side<0 else -.032)
             if self.index==0:
-                e.rotate_axis('Z', .285 if side<0 else -.086)
+                if self.role=='study':
+                    e.rotate_axis('Z', -.029 if side<0 else -.124)
+                else:
+                    e.rotate_axis('Z', .285 if side<0 else -.086)
         if self.role=='cast' and side>0:
             e.rotate_axis('Z', -.956)
         return e
@@ -313,12 +317,17 @@ class Take:
         hand, turn, pole, curl = self.reach(side, max(0., t))
         wrist = np.asarray(hand, dtype=float)
         if self.role=='study' and self.index==0:
+            # Turn up the near palm, reaching into the column with
+            # the far hand. Both poses open from the same book cue.
             reach = ramp(t,.51,3.84)
             if side>0:
-                wrist += reach*np.array([.079,-.029,.008])
+                wrist += reach*np.array([.081,-.029,.016])
+                curl += .072*reach
+                turn = (turn[0]-.19*reach,turn[1]+.073*reach,turn[2]-.06*reach)
             else:
                 wrist += reach*np.array([-.066,.01,.044])
-                curl -= .147*reach
+                curl += .051*reach
+                turn = (turn[0]-.058*reach,turn[1]-.133*reach,turn[2]+.108*reach)
         if self.role != 'cast':
             wrist[0] += shoulder[0]-side*.188
         return shoulder, elbow(shoulder, wrist, pole), wrist, turn, curl

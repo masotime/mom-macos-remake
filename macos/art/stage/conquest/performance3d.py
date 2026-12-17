@@ -68,19 +68,25 @@ def iris(camera):
     gate.visible_diffuse = gate.visible_glossy = gate.visible_transmission = False
 
 
-def study_light(scene, index):
+def study_light(scene, index, *, book=False):
+    book = book and index==0
     scene.view_settings.exposure = -.922
     sky((.06,.08,.117))
-    lamp('Blue edge',(-1.,.77,2.45),(.561,.68,1.),137,.77,(0.,0.,1.3))
+    lamp('Blue edge',(-1.,.77,2.45),(.561,.68,1.),71 if book else 137,.77,(0.,0.,1.3))
     gold = (1.,.691,.46) if index==0 else (1.,.681,.446)
     lamp('Gold',(.414,-1.035,2.737),gold,59 if index==0 else 96,.811,(0.,0.,1.26))
     lamp('Bounce',(-1.37,-1.44,1.62),(1.,.733,.547),37,1.15,(0.,0.,1.23))
     lamp('Book',(.49,-.75,1.606),(1.,.673,.466),6.4,.29,(0.,-.051,1.68))
-    lamp('Reflected',(.95,.29,1.28),(1.,.74,.383),48,.582,(0.,0.,1.29))
-    lamp('Rim on silver',(.58,.018,2.401),(1.,.762,.478),28,.35,(0.,-.07,1.65))
+    lamp('Reflected',(.95,.29,1.28),(1.,.74,.383),27 if book else 48,.582,(0.,0.,1.29))
+    lamp('Rim on silver',(.58,.018,2.401),(1.,.762,.478),15 if book else 28,.35,(0.,-.07,1.65))
     if index==0:
         lamp('Warm silver',(.361,-.32,1.752),(1.,.57,.41),1.285,.191,(0,0,1.67))
-        lamp('Curl light',(.272,-.167,1.629),(1.,.516,.228),3.67,.086,(.2,0,1.48))
+        key = (.328,-.159,1.615) if book else (.272,-.167,1.629)
+        lamp('Curl light',key,(1.,.516,.228),4.28 if book else 3.67,.086,(.2,0,1.48))
+        if book:
+            scene.cycles.adaptive_threshold = .017
+            lamp('Sleeve',(-.51,-1.21,1.51),(1.,.676,.441),3.18,.212,(-.46,-.51,1.29),angle=1.65)
+            lamp('Edge',(-.623,.54,1.772),(.644,.698,1.),10.9,.18,(-.249,0.,1.594),angle=1.21)
         lamp('Floor bounce',(-.774,-.7,.641),(.77,.57,.446),12.,.55,(0,0,.71))
         lamp('Palm edge',(1.41,.31,2.28),(.638,.738,1.),12.,.29,(.7,0,1.95))
     lamp('Book spill',(.811,-.39,.82),(1.,.62,.279),6.,.371,(0.,0.,1.1))
@@ -140,10 +146,14 @@ class Actor:
     def __init__(self,role,index,library):
         take = self.take = Take(role,index)
         c = self.costume = Silks(index,take.build)
+        if role=='study' and index==0:
+            # Keep the silk and bullion distinct under the light of the book.
+            c.trim = tuple(t*x for t,x in zip(c.trim,(.623,.572,.502)))
+            c.gold = tuple(t*x for t,x in zip(c.gold,(.702,.599,.539)))
         root = self.root = link(c.pattern.name)
         self.body = link('Thorax',parent=root)
         if role=='study':
-            root.location.x,root.rotation_euler.z = (.017 if index==0 else .034),.583
+            root.location.x,root.rotation_euler.z = (-.018 if index==0 else .034),.583
         elif role=='vortex':
             root.rotation_euler.z = .53
         elif role=='vision':
@@ -180,7 +190,7 @@ def build(scene, role, index, library):
     actor = Actor(role,index,library)
     cam = view(role,index)
     if role=='study':
-        study_light(scene, index)
+        study_light(scene, index, book=True)
     elif role=='vortex':
         study_light(scene, index)
         # The light should pick up the underside of the chin and cuffs

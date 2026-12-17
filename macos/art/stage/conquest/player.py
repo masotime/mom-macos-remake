@@ -38,7 +38,7 @@ def eye_shadow(ax,z):
     return gauss(ax,34.,18.)*gauss(z,7.+.197*(ax-33.),7.4)
 
 
-def likeness(c, close=False):
+def likeness(c, close=False, book=False):
     """Sculpt in the opening rig's eye coordinates before skinning the jaw."""
     jaw, cheek, projection, tip, brow, tilt, blush = PROFILES[c.index]
     soft = c.index in (2,9,11,13)
@@ -98,6 +98,18 @@ def likeness(c, close=False):
             v[:,2] += 1.013*lid
             v[:,2] -= 1.427*gauss(ax,4.,19.)*gauss(z,-38.,17.)*front
             stubble[:] = unit(stubble+.168*temple+.491*furrow+.19*lid)
+            if book:
+                # The high book light otherwise flattens the cheek and nostril.
+                v[:,1] += 10.21*gauss(ax,2.,12.)*gauss(z,-29.,19.)*front
+                v[:,1] -= 1.69*bag+.28*lid+2.03*cheekbone-.72*hollow
+                v[:,2] -= 1.92*gauss(ax,4.,13.)*gauss(z,-52.,13.)*front
+                stubble[:] = unit(stubble*.944+.116*hollow-.274*plane-.156*bag)
+                color = (.642,.266,.139)
+                v[:,1] -= 4.11*gauss(ax,9.,13.)*gauss(z,-49.,13.)*front
+                v[:,2] += 2.02*gauss(ax,4.,24.)*gauss(z,-37.,12.)*front
+                v[:,1] -= 2.48*gauss(ax,5.,5.)*gauss(z,-34.,7.)*front
+                v[:,1] += 1.96*gauss(ax,9.,5.)*gauss(z,-38.,8.)*front
+                v[:,1] -= 2.41*gauss(ax,29.5,12.)*gauss(z,-8.,7.)*front
         if c.index in (1,9,11):
             color = tuple(t*s for t,s in zip(color,(.789,.872,.921)))
         lips = (color[0]*(.635 if soft else (.506 if c.index==0 else .461)),color[1]*blush*.584,color[2]*blush*.89)
@@ -183,6 +195,8 @@ def likeness(c, close=False):
         v[:,0] *= 1.-.91*taper
         v[:,1] += (64.-v[:,1])*.915*taper
         v[:,2] += np.maximum(0.,-v[:,2]-130.)*.981
+        if book and c.index==0:
+            lips = (.233,.113,.063)
         return flesh(c.index in (0,3),skin=color,lips=lips)
     return shape
 
@@ -389,7 +403,7 @@ class Lead:
             self.drape = Fall(head,take,c)
             return
         self.elder = c.index in (0,3)
-        self.muscles,self.skin,look = sculpt(library,head,self.elder,False,portrait=likeness(c,self.closeup))
+        self.muscles,self.skin,look = sculpt(library,head,self.elder,False,portrait=likeness(c,self.closeup,take.role=='study'))
         if c.index==12:
             from plumage import dye
             dye(next(o for o in head.children if o.data and o.active_material==self.skin),self.skin)
@@ -404,6 +418,18 @@ class Lead:
                     eye.location.z += .00042
         self.brows,lines = eyebrows(c,head,look,self.closeup)
         self.lids = lash_keys(lines,self.muscles) if self.closeup else []
+        if c.index==0 and take.role=='study':
+            # The grazing source catches the upper edge of the cheek.
+            bronze = surface('Smile',(.139,.048,.027),.74)
+            blush = surface('Temple',(.807,.461,.265),.531)
+            for s in (-1,1):
+                for j in range(2):
+                    path=[]
+                    for f in np.linspace(0.,1.,25):
+                        x=s*(13.+13.*f+j*2.)
+                        z=-31.-31.*f+1.7*j
+                        path.append((x*.001,(look(x,z)-.42)*.001,z*.001,.055+.82*sin(pi*f)**.632))
+                    cord('Smile crease',path,.00082,bronze if j==0 else blush,head,sides=1)
         if self.elder:
             age_lines(head,True,look,self.brows[0])
             grief(head,look,self.closeup)
@@ -440,14 +466,15 @@ class Lead:
             self.muscles['alarm'].value += .236*(1.-p.blink)
             self.muscles['wide'].value = .123
         if self.costume.index == 0:
-            dx = .17 if self.take.ritual else .183
+            dx = .158 if self.take.role=='study' else .17 if self.take.ritual else .183
         else:
             dx = .109
         if self.closeup:
             # Settle on the lens before the slight turn of the head.
             dx = -.041-.16*(1.-ramp(n,1,17))+.019*sin(n*tau/BREATH)
+        glint = .016 if self.take.role=='study' and self.costume.index==0 else 0.
         for eye,brow in zip(self.gaze,self.brows):
-            eye.rotation_euler.x = p.glance
+            eye.rotation_euler.x = p.glance-glint
             eye.rotation_euler.z = dx
             brow.location.z = -.0043*p.frown+.002*p.breath
         for lash, lid in self.lids:

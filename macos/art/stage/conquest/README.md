@@ -4,7 +4,7 @@
 
 | Take | Angle and movement | First and last visible game ticks at 60 Hz | Render | Playback |
 | --- | --- | --- | --- | --- |
-| study | Read the page, open the hands, look into the light and raise the book hand on the crescendo | 14–424 | 896 × 896 | 206 frames at 672 × 672 |
+| study | Read the page, open the hands, look into the light and raise the book hand on the crescendo | 14–424 | 896 × 896, Merlin at 1280 × 1280 | 206 frames at 672 × 672 |
 | defend | Watch, brace, shield the face, recoil, then rise. Raiders stop before the recoil | 0–342 | 720 × 972 | 172 frames at 560 × 756 |
 | cast | Approach from behind the guards, extend the hand, discharge, lower the arm | 53–447 | 1024 × 1248 | 198 frames at 896 × 1092 |
 | vision | Raise the gaze into the light inside a circular aperture, then breathe and blink | 0–251, then repeat 84–251 | 752 × 752 | 126 frames at 512 × 512 |
