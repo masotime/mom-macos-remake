@@ -11,6 +11,7 @@ import (
 func init() {
 	probes["income"] = (*audit).magicIncome
 	probes["census"] = (*audit).census
+	probes["raising"] = (*audit).raising
 }
 
 // Exercise the actual pointer targets on all three staffs and the power
@@ -91,5 +92,30 @@ func (q *audit) census() {
 	})
 	if population != c.Population || farmers != c.Farmers || workers != c.Workers {
 		panic("population report changed the workforce")
+	}
+}
+
+// Compare the spell window and a normal construction under the same
+// crowded city layout. Include the city-wide walls and the waterfront.
+func (q *audit) raising() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	c := p.FindFortressCity()
+	list := []building.Building{building.BuildingSummoningCircle, building.BuildingWizardsGuild, building.BuildingCityWalls, building.BuildingMaritimeGuild}
+	c.Buildings.InsertMany(list...)
+	for i, b := range list {
+		advance(func(y coroutine.YieldFunc) {
+			if i == 0 {
+				q.showCastNewBuilding(y, c, p, b, "Summoning Circle")
+			} else {
+				q.doCityScreen(y, c, p, b)
+			}
+		}, func(t int) bool {
+			switch t {
+			case 12, 29, 48, 67, 100, 117:
+				q.window(fmt.Sprintf("RI%d%03d", i, t))
+			}
+			return t >= 118
+		})
 	}
 }

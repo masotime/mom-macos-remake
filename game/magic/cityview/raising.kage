@@ -1,0 +1,80 @@
+//kage:unit pixels
+
+package main
+
+var Pass float
+var Frame float
+var Arcane float
+var Site vec4
+
+func grain(p vec2) float {
+    q := fract(p.xyx * vec3(.1031,.1030,.0973))
+    q += dot(q, q.yzx+33.33)
+    return fract((q.x+q.y)*q.z)
+}
+
+func sampleArt(p vec2) vec4 {
+    corner := floor(p-.5)+.5
+    d := p-corner
+    return mix(mix(imageSrc0At(corner),imageSrc0At(corner+vec2(1,0)),d.x),
+               mix(imageSrc0At(corner+vec2(0,1)),imageSrc0At(corner+vec2(1)),d.x),d.y)
+}
+
+func Fragment(dst vec4, src vec2, tint vec4) vec4 {
+    p := src-imageSrc0Origin()
+    // Irregular courses of stone rise from a fixed footprint. The circle
+    // condenses in scattered pieces across a much wider advancing edge.
+    t := clamp((Frame-7)/60,0,1)
+    height := mix(t, smoothstep(0,1,t),.38)
+    base := mix(vec3(1,.53,.12),vec3(.16,.77,1),Arcane)
+    bright := mix(vec3(1,.96,.62),vec3(.79,1,1),Arcane)
+    if Pass < .5 {
+        uv := p/imageSrc0Size()
+        course := floor((1-uv.y)*Site.w*1.85)
+        brick := vec2(floor(uv.x*Site.z*.82+mod(course,2)*.5),course)
+        threshold := (1-uv.y) + (grain(brick)-.5)*mix(.15,.66,Arcane)
+        edge := mix(-.09-.26*Arcane,1.12+.28*Arcane,height)-threshold
+        rgba := sampleArt(src)
+        lit := mix(bright,base,smoothstep(.01,.08,edge))
+        coating := (1-smoothstep(.02,.19,edge))*(1-smoothstep(64,77,Frame))
+        return mix(rgba,vec4(lit,1)*rgba.a,coating)*smoothstep(-.01,.01,edge)*tint
+    }
+    // Local coordinates in town units, +y towards the sky.
+    d := vec2(p.x-Site.x-Site.z*.5,Site.y-p.y)
+    envelope := smoothstep(0,12,Frame)*(1-smoothstep(65,104,Frame))
+    radius := length((d-vec2(0,Site.w*.44))/(Site.zw*.52+vec2(5)))
+    dim := .33*smoothstep(.72,2.5,radius)*envelope
+    pulse := .25+.75*exp(-.006*(Frame-51)*(Frame-51))
+    x := d.x/(Site.z*.5)
+    y := d.y-Site.w*height
+    // A raking glint follows the new roofline.
+    beam := (1-smoothstep(.54,1.17,abs(x)))*exp(-.084*y*y)
+    beam *= (.66+.34*cos(13*x-Frame*.17))*mix(.57,.86,Arcane)*(1-smoothstep(55,72,Frame))
+    // Fine glints drift above the last course on staggered arcs.
+    sparks := 0.0
+    if abs(x)<1.36 && d.y>0 && d.y<Site.w+12 {
+        col := floor(d.x*.52)
+        seq := Frame/33+grain(vec2(col,3))
+        u := fract(seq)
+        r := grain(vec2(col,floor(seq)))
+        pos := (col+.22+.56*r+.25*sin(u*5+col))/.52
+        off := vec2(d.x-pos,y-u*(4+5*r)+1)
+        sparks = sin(3.14159*u)*(exp(-dot(off,off)*10)+.42*exp(-dot(off,off)*1.35))
+    }
+    energy := beam + sparks
+    if Arcane>.5 {
+        // The chalk ring ignites at ground level, then sends a pulse up
+        // through a narrow curtain of light.
+        q := vec2(x,(d.y-Site.w*.4)/(Site.w*.395))
+        ring := length(q)-(.52+.55*smoothstep(0,35,Frame)+.24*pulse)
+        energy += (exp(-abs(ring)*43)+.4*exp(-abs(ring)*8))*(.72+.28*cos(Frame*.19))
+        rays := .22+.22*sin(8*x+Frame*.17)+.12*sin(21*x-Frame*.32)+.12*cos(43*x-Frame*.23)
+        rays += exp(-abs(x)*14)
+        shaft := (1-smoothstep(.15,1.1,abs(x)))*smoothstep(2,9,d.y)*(1-smoothstep(16,48,d.y))
+        energy += shaft*max(0,rays)*(.46+.72*pulse)
+    }
+    energy = max(0,energy+.22*exp(-radius*radius)*pulse)*envelope
+    shine := mix(base,bright,smoothstep(.16,.94,energy))
+    a := min(1,energy)
+    return vec4(shine*a+vec3(.018,.045,.065)*dim*(1-a),a+dim*(1-a))*tint
+}

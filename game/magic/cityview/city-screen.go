@@ -1624,6 +1624,7 @@ func drawCityScape(screen *ebiten.Image, city *citylib.City, buildings []Buildin
     }
 
     // buildings
+    var completion *raisingSite
     for _, building := range buildings {
         index := GetBuildingIndex(building.Building)
 
@@ -1648,7 +1649,7 @@ func drawCityScape(screen *ebiten.Image, city *citylib.City, buildings []Buildin
         var options ebiten.DrawImageOptions
 
         useAlpha := alphaScale
-        if newBuilding == building.Building {
+        if !scale.HD && newBuilding == building.Building {
             if animationCounter < 10 {
                 useAlpha *= float32(animationCounter) / 10
             }
@@ -1672,7 +1673,11 @@ func drawCityScape(screen *ebiten.Image, city *citylib.City, buildings []Buildin
         // x,y position is the bottom left of the sprite
         options.GeoM.Translate(float64(x) + roadX, float64(y) + roadY)
         if scale.HD {
-            sprite.draw(screen, options, tick)
+            if isRising(building, newBuilding, tick) {
+                completion = sprite.raise(screen, options, tick, newBuilding, float64(x)+roadX, float64(y)+roadY)
+            } else {
+                sprite.draw(screen, options, tick)
+            }
         } else {
             options.GeoM.Translate(0, float64(-extent.Y))
             scale.DrawScaled(screen, use, &options)
@@ -1715,6 +1720,7 @@ func drawCityScape(screen *ebiten.Image, city *citylib.City, buildings []Buildin
             return cmp.Compare(a.Enchantment, b.Enchantment)
         })
         drawCityEffects(screen, baseGeoM, effects, tick, alphaScale)
+        if completion != nil { completion.light(screen, baseGeoM, alphaScale) }
         drawName()
         return
     }

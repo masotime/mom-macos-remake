@@ -308,3 +308,38 @@ func TestRushQuote(t *testing.T) {
 		}
 	}
 }
+
+// Each structure must be present at its actual street location, even when
+// it uses the shore or wall path instead of a normal building footprint.
+func TestConstructionSite(t *testing.T) {
+	old := scale.HD
+	scale.HD = true
+	defer func() { scale.HD = old }()
+	if raisingShader() == nil {
+		t.Fatal("missing construction effect")
+	}
+	p := player.MakePlayer(setup.WizardCustom{Race: data.RaceHighMen, Banner: data.BannerBlue}, true, 12, 12, nil, nil)
+	for b := building.BuildingBarracks; b <= building.BuildingSummoningCircle; b++ {
+		c := city.MakeCity("Test", 6, 6, data.RaceHighMen, nil, productionValley{}, productionValley{}, p)
+		c.AddBuilding(b)
+		got := 0
+		for _, slot := range makeBuildingSlots(c) {
+			if isRising(slot, building.BuildingNone, 25) || isRising(slot, b, settledTick) {
+				t.Fatalf("unexpected replay on %d", b)
+			}
+			if isRising(slot, b, 36) {
+				got++
+				if slot.Building != b || replacement(GetBuildingIndex(b)) == nil {
+					t.Errorf("wrong plot for building %d", b)
+				}
+				slot.IsRubble = true
+				if isRising(slot, b, 36) {
+					t.Errorf("rubble still under construction for %d", b)
+				}
+			}
+		}
+		if got != 1 {
+			t.Errorf("building %d affected %d sites", b, got)
+		}
+	}
+}
