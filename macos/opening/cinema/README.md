@@ -86,8 +86,13 @@ when finished.
   variation. The skyline is defined in the starting frame and stays in
   world space on a camera move.
 - [The keep](keep.py) is seen in shots 3, 9, 11 and 13. The break occurs
-  at frame 51 of shot 9. The remaining two views share the same fractured
-  geometry. The storm rolls before impact, with a flash in the clouds at
+  at frame 51 of shot 9. [The collapse](collapse.py) hands 208 tumbling
+  blocks to Blender's Bullet solver at the strike. The broken masonry,
+  rocky slope and scree are colliders. The intact upper deck must be
+  excluded. Later views run from the same impact on the film clock, so
+  a block can come to rest on a parapet or roll out of view. The solver
+  records the required interval before rendering starts, including when
+  rendering a single frame. The storm rolls before impact, with a flash in the clouds at
   frames 15 and 32. The current splits across the curved ward in shot 11
   at frame 27. The stonework masks the far side of those arcs.
   The atmospheric passes integrate the dust cloud, the

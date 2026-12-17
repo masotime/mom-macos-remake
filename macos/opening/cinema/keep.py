@@ -1,10 +1,11 @@
 """The fortress, from the title through the destruction and counterattack."""
-from math import cos, sin, pi, sqrt
+from math import atan2, cos, sin, pi, sqrt
 from random import Random
 
 from mathutils import Vector
 
 from balcony import tower
+from collapse import simulate
 from craft import (link, lamp, sky, surface, lathe, ellipsoid, block,
                    emitter, cord, camera, orient, radiance)
 from stone import Bond, rock, stonework, arch, brazier
@@ -199,55 +200,49 @@ class Breach:
                 top.add((x, y, z-.238), (.538, .553, .736), rng.uniform(-.52, .52))
         top.build(self.broken, .044, 'Jagged stone')
         self.fall = []
-        if shot != 9:
-            return
+        radii = []
         cracks = Random(42)
         for j in range(208):
-            size = .073+.694*rng.random()**2
-            thin = rng.uniform(.24, .85)
+            size = .124+.643*rng.random()**2
+            thin = rng.uniform(.37, .85)
             ob = block('Ejecta', (0, 0, 0), (size, size*rng.uniform(.35, 1.1), size*thin),
                        rng.choice(m.stone), self.broken, .026 if size > .15 else .009)
             for vertex in ob.data.vertices:
                 vertex.co *= cracks.uniform(.71, 1.17)
-            angle = rng.uniform(-pi, pi)
-            origin = Vector((cos(angle), sin(angle), 0.))*rng.uniform(.08, 2.04)
-            origin.z = rng.uniform(6.54, 8.16)
-            speed = rng.uniform(1.91, 8.36)*(1.26-.9*size)
+            radii.append((max(v.co.length for v in ob.data.vertices), ob, size))
+        # Pack the largest blocks first. Intersecting hulls at release
+        # add a second, spurious impulse to the blast.
+        packed = []
+        for radius, ob, size in sorted(radii, reverse=True, key=lambda x: x[0]):
+            for trial in range(1500):
+                origin = Vector((cracks.uniform(-2.23, 2.23), cracks.uniform(-2.23, 2.23),
+                                 cracks.uniform(6.43+radius, 8.91)))
+                if (origin.z >= 6.4+radius+max(0., -.54*origin.x+.24*origin.y-.5) and
+                        all((origin-p).length_squared > (radius+r)**2 for p, r in packed)):
+                    break
+            else:
+                raise RuntimeError('Could not place gallery fragment')
+            packed.append((origin, radius))
+            angle = atan2(origin.y, origin.x)
+            speed = rng.uniform(1.91, 7.91)*(1.16-.72*size)
             velocity = Vector((cos(angle), sin(angle), rng.uniform(.15, 1.04)))*speed
             velocity.x -= 2.01
             velocity.y -= 1.352
-            velocity.z += rng.uniform(1., 4.48)
+            velocity.z += rng.uniform(.92, 3.52)
             spin = Vector([rng.uniform(-7.26, 7.68) for _ in range(3)])
-            # A single inelastic bounce on the tower, curtain or hillside.
-            ground = 5.981 if speed < 2.41 else .076
-            hit = (velocity.z+sqrt(velocity.z**2+19.62*(origin.z-ground)))/9.81
-            end = origin+hit*velocity
-            if abs(end.x) < 2.57 and abs(end.y) < 2.57:
-                ground = 6.184
-            elif end.x > 1.8 and abs(end.y) < 1.33:
-                ground = 5.66
-            else:
-                ground = -.415*max(0., -end.x-1.9)-.32*max(0., -end.y-2.86)
-            hit = (velocity.z+sqrt(velocity.z**2+19.62*(origin.z-ground)))/9.81
-            self.fall.append((ob, origin, velocity, spin, hit, ground))
+            self.fall.append((ob, origin, velocity, spin))
+
+    def bake(self, shot):
+        self.samples = simulate(shot, self.broken, self.intact, self.fall)
 
     def move(self, frame):
-        t = (frame-TURRET_HIT)/FPS
-        for root, hide in ((self.intact, t > 0.), (self.broken, t <= 0.)):
+        hit = frame in self.samples
+        for root, hide in ((self.intact, hit), (self.broken, not hit)):
             for ob in root.children_recursive:
                 ob.hide_render = hide
-        if t <= 0.:
-            return
-        for ob, origin, speed, spin, hit, ground in self.fall:
-            a = min(t, hit)
-            b = min(.49, t-a)
-            point = origin+speed*(a+b*.33)
-            if b > 0:
-                point.z = ground+b*(2.41-4.905*b)
-            else:
-                point.z -= 4.905*a*a
-            ob.location = point
-            ob.rotation_euler = spin*(a+.39*b)
+        if hit:
+            for (ob, *_), matrix in zip(self.fall, self.samples[frame]):
+                ob.matrix_basis = matrix
 
 
 def battlement(shot, m):
@@ -287,6 +282,8 @@ def build(args):
     m = Fabric()
     damage = battlement(shot, m)
     escarpment(142. if long else 90., 188. if long else 128.)
+    if damage:
+        damage.bake(shot)
     lamp('Storm light', (-22., -28., 42.), (.45, .61, 1.), 14878, 24., (0., 0., 9.))
     lamp('Edge', (31., 8., 37.), (1., .518, .25), 19563, 17., (0, 2., 13.))
     lamp('Earth light', (5., -29., -1.), (.719, .373, .201), 1002., 27., (0., 0., 7.))
@@ -328,8 +325,9 @@ def build(args):
         if long:
             for i, tree in enumerate(trees):
                 tree.rotation_euler.y = .012*sin(1.86*t+i)+.006*sin(3.3*t)
-        if shot == 9:
+        if damage:
             damage.move(f)
+        if shot == 9:
             hit = f-TURRET_HIT
             spark.data.energy = flash(hit)*19952.+rumble(f)*1652.
             burnt.data.energy = ramp(hit, -1, 6)*(1.-ramp(hit, 12, 84))*2596.*flicker(t)

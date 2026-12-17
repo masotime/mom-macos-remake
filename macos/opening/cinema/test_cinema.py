@@ -147,7 +147,47 @@ class Cut(unittest.TestCase):
         self.assertLess(flash(60), .005)
 
 
+@unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs Blender')
+class Collapse(unittest.TestCase):
+    def test_release_and_landing(self):
+        import bpy
+        import numpy as np
+        from edit import TURRET_HIT
+        from keep import Fabric, battlement
+        from valley import escarpment, terrain
+        self.assertTrue(bpy.app.build_options.bullet)
+        breach = battlement(9, Fabric())
+        escarpment(90., 128.)
+        breach.bake(9)
+        self.assertEqual(list(breach.samples), list(range(TURRET_HIT+1, SHOTS[9].count)))
+        paths = np.array([[tuple(p.translation) for p in positions]
+                          for positions in breach.samples.values()])
+        self.assertEqual(paths.shape[1], 208)
+        self.assertTrue(np.isfinite(paths).all())
+        # The removed upper gallery mustn't remain as an invisible collider.
+        self.assertGreater(np.median((paths[1]-paths[0])[:, 2]*FPS), 2.)
+        self.assertLess(paths[-1, :, 2].max(), 7.)
+        x, y, z = paths[-1].T
+        offset = breach.broken.matrix_world.translation
+        ground = terrain(x+offset.x, y+offset.y)
+        self.assertGreater(np.min(z-ground), -.2)
+        self.assertGreater(np.count_nonzero(abs(z-ground) < .7), 120)
+        # Some pieces settle early, others keep rolling into the cut.
+        speed = np.linalg.norm(paths[-1]-paths[-2], axis=1)*FPS
+        self.assertGreater(np.count_nonzero(speed < .04), 20)
+        self.assertGreater(np.count_nonzero(speed > .4), 40)
+        # Out-of-order frame requests don't depend on the last frame rendered.
+        breach.move(SHOTS[9].count-1)
+        breach.move(TURRET_HIT)
+        self.assertTrue(all(ob.hide_render for ob, *_ in breach.fall))
+        breach.move(TURRET_HIT+1)
+        for (ob, *_), position in zip(breach.fall, paths[0]):
+            self.assertFalse(ob.hide_render)
+            np.testing.assert_allclose(ob.location, position, atol=1e-5)
+
+
 class Wardrobe(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
     def test_challenger_expression(self):
         from pathlib import Path
         from craft import link
