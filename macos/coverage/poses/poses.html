@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Banishment · The defender</title>
+<style>
+:root{color-scheme:dark;--line:#776044;--gold:#efc77f;--dim:#acbcb6;--teal:#1e4249}
+*{box-sizing:border-box}
+body{margin:0;color:#f8f0df;background:radial-gradient(ellipse at top,#10282d,#071416 62%);font:16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;min-height:100vh}
+main{margin:auto;max-width:min(95vw,1550px,calc(150vh - 255px));padding:clamp(16px,3vh,48px) 0 10px}
+h1,h2,h3,figure,p{margin:0}
+h1,h2,h3{font:normal 2.6em Georgia,serif}
+h1{font-size:clamp(30px,4.4vh,56px);letter-spacing:-.02em}
+h2{font-size:clamp(20px,2.65vh,32px)}
+h3{margin-bottom:.45em;color:var(--gold);font-size:clamp(21px,2.8vh,36px)}
+header,footer,figcaption,.picker{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{border-bottom:1px solid var(--line);padding:0 0 16px}
+small{font-size:12px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
+button,select{font:inherit;color:inherit;border:1px solid transparent;background:transparent;padding:.55em;cursor:pointer;border-radius:4px}
+select{padding-left:14px;min-width:136px;background:#19383d;border-color:#355055}
+button:hover,select:hover{background:var(--teal)}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #70ecdc;outline-offset:2px}
+.picker button{border:1px solid #355055;min-width:2.5em}
+section{display:grid;grid-template-columns:minmax(259px,.86fr) 1fr 1fr;gap:clamp(14px,2vw,30px);margin:2vh 0;align-items:start}
+figcaption{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px;margin-bottom:10px}
+figure{min-width:0}
+.art{overflow:hidden;border:1px solid var(--line);width:100%;aspect-ratio:102/174;background:#130d0f;position:relative}
+.art img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill}
+.art img#orig{image-rendering:pixelated}
+#hd{clip-path:inset(3% 0 0)}
+.art:last-child{background:#0a191c}
+.art:has(#hd)::before{position:absolute;content:'';top:0;left:0;width:100%;height:9%;background:linear-gradient(#0a191c 33%,#0a191c00);z-index:2}
+section>aside{display:flex;flex-direction:column;gap:1.8vh;padding:2px 6px 0 0}
+nav{display:flex;flex-direction:column;gap:5px}
+nav button{display:flex;align-items:center;gap:14px;text-align:left;border-left:2px solid #3c433b;padding:clamp(6px,1.3vh,18px) 16px;color:#c8d4ce;font-size:clamp(15px,1.8vh,21px)}
+nav button b{font:normal .75em Menlo,monospace;letter-spacing:.09em;color:#78938e}
+nav button[aria-pressed=true]{color:#fff3cf;border-color:#3e635b;border-left-color:var(--gold);background:var(--teal)}
+nav button[aria-pressed=true] b{color:var(--gold)}
+article{border-top:1px solid var(--line);padding-top:2.4vh;margin-top:1vh}
+p{line-height:1.52;color:#c8d4ce;font-size:clamp(15px,1.7vh,20px)}
+#clock{font-variant-numeric:tabular-nums;color:var(--gold)}
+footer{border-top:1px solid var(--line);padding:16px 0 0;color:var(--dim);font-size:.88em;line-height:1.55;flex-wrap:wrap}
+a{color:var(--gold);text-underline-offset:4px}
+@media(max-aspect-ratio:13/10),(max-width:890px){
+main{max-width:94vw}section{grid-template-columns:1fr 1fr}
+aside{grid-column:1/3}
+nav{display:grid;grid-template-columns:repeat(3,1fr)}
+nav button{gap:7px;padding:7px}
+article{margin:0;padding-top:12px}
+article p{min-height:4.5em}
+header{flex-wrap:wrap}
+}
+@media(max-width:510px){
+nav button b,.picker small{display:none}
+figcaption small{font-size:10px}
+nav button{font-size:13px}
+.picker{flex:1}
+select{flex:1}
+article p{min-height:6em}
+}
+</style></head>
+<body><main>
+<header><h1>Banishment</h1>
+<div class="picker"><small>Defender</small>
+<button id="prev" aria-label="Previous wizard">←</button><select id="wiz" aria-label="Defending wizard"></select><button id="next" aria-label="Next wizard">→</button></div></header>
+<section>
+<aside><small>Compare poses</small><nav aria-label="Scene"></nav>
+<article aria-live="polite"><h3 id="title"></h3><p id="copy"></p></article>
+</aside>
+<figure><figcaption><h2>Classic 1.31</h2><small id="source"></small></figcaption><div class="art"><img id="orig" alt=""></div></figure>
+<figure><figcaption><h2>HD</h2><small id="clock"></small></figcaption><div class="art"><img id="hd" alt=""></div></figure>
+</section>
+<footer><span>The Classic view isolates the defender and room. Compare matching phases across both versions.<br>← → change phase &nbsp; &nbsp; ↑ ↓ change wizard</span>{{if .Film}}<a href="Banishment.mp4">Play the HD scene with sound ↗</a>{{end}}</footer>
+</main>
+<script>
+const data = {{.Cast}}
+const ticks = {{.Ticks}}
+const names = data.map(wizard => wizard.Name)
+const states=[
+ ["Arrival",0,"Before the charge","The original starts with the arms open, just as in spell discovery. In HD the defender watches the entrance. Both feet are on the floor."],
+ ["Guard",0,"Shielding the eyes","Classic holds the same image as the attacker approaches. In HD the defender bends at the knees, turns away and raises a forearm against the light."],
+ ["Recoil",1,"The spell hits","The first Classic effect blurs the outstretched figure. In HD the flash opens into a ring so you can see the impact drive the shoulders back."],
+ ["Release",2,"Leaving the floor","Classic draws the figure upward. In HD the robe begins to pull apart near the feet as the spell lifts the defender."],
+ ["Ascent",3,"Rising","The Classic silhouette stretches vertically. In HD the hem scatters into sparks and the body rises through them."],
+ ["Dissolve",4,"Disappearing","The last Classic image is a thin streak. In HD the upper body is still visible as the spell dissolves the robe from below."]]
+const el = s=>document.getElementById(s)
+let wiz=Math.max(0,names.indexOf("Freya")),stage=1
+const actions=states.map(([label],i)=>{
+ const button=document.createElement('button')
+ button.innerHTML='<b>0'+(i+1)+'</b>'+label
+ button.onclick=()=>show(wiz,i)
+ document.querySelector('nav').append(button)
+ return button
+})
+names.forEach((name,i)=>el("wiz").add(new Option(name,i)))
+function show(id,n) {
+ wiz=(id+names.length)%names.length
+ stage=(n+states.length)%states.length
+ const [step,src,title,explanation]=states[stage]
+ const t=ticks[stage]
+ el('wiz').value=wiz
+ actions.forEach((b,i)=>b.setAttribute('aria-pressed',i===stage))
+ el('orig').alt=names[wiz]+' · '+(src?'effect '+src:'standing')
+ el('orig').src='data:image/png;base64,'+data[wiz].Classic[src]
+ el('hd').alt=names[wiz]+' · '+step
+ el('hd').src='data:image/jpeg;base64,'+data[wiz].HD[stage]
+ el('title').textContent=title
+ el('copy').textContent=explanation
+ el('source').textContent=src?'Effect '+src+' of 4':'Standing'
+ el('clock').textContent=(t/60).toFixed(2)+' s  ·  Frame '+t
+ document.title=names[wiz]+' · '+step+' · Banishment'
+}
+el('wiz').onchange=e=>{show(+e.target.value,stage);e.target.blur()}
+el('prev').onclick=()=>show(wiz-1,stage)
+el('next').onclick=()=>show(wiz+1,stage)
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||e.target.tagName==='SELECT')return
+ if(e.key==='ArrowLeft')show(wiz,stage-1)
+ else if(e.key==='ArrowRight')show(wiz,stage+1)
+ else if(e.key==='ArrowUp')show(wiz-1,stage)
+ else if(e.key==='ArrowDown')show(wiz+1,stage)
+ else return
+ e.preventDefault()
+})
+show(wiz,stage)
+</script></body></html>

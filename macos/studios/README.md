@@ -112,6 +112,16 @@ The [game and viewer share one scene](../../game/magic/banish/scene.go). At 60 u
 
 Choose **Charge** (172) and **Defender** beneath the jump buttons to see the wizard shielding their eyes. Step to 185 for the hit, or choose **Strike** (221) to see the recoil through the fading flash. Switch to **Feet** to watch the robe meet the floor until **Ascent**. **Hand** shows the attacker's palm at full extension. These three controls change only the close-up. Use the **Player** field above for the musical perspective. Raiders have two close-ups and keep the defender in the guard pose.
 
+The [local pose comparison](../../dist/Previews/Banishment-poses.html) pairs six HD moments with the defender artwork in your Classic installation. Use ← and → to change phases and ↑ and ↓ to change wizards. The Classic column isolates the room and defender. In 1.31 the figure holds the same stance during Arrival and Guard. The four later images blur and stretch that figure upward. The labels and times follow the HD performance.
+
+To [regenerate the comparison](../coverage/poses/main.go), set `MOM_DATA` to the Classic DOS directory. The tool reads the original palette and poses, runs the game renderer, then writes a single private page in a fresh directory. Keep that page out of version control.
+
+```sh
+out=$(mktemp -d)
+python3 macos/with_go_cache.py go run -mod=readonly ./macos/coverage/poses --out "$out"
+open "$out/Banishment-poses.html"
+```
+
 Use a private native save as the environment for the graphics check. The check changes only the in-memory cast. `chamber` enters the campaign’s film player, then inspects the guard-only variant. `victors` checks every wizard in both roles during approach, charge, recoil and outcome. `ending` includes the other outcomes and the following victory sequence.
 
 ```sh
