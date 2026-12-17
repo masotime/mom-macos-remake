@@ -36,9 +36,9 @@ def casting_arm(side, t):
     return shoulder, elbow, wrist, turn, curl
 
 
-def supports(side, t, rows):
+def supports(side, t, rows, arm=casting_arm):
     """Smooth the elbow join without lifting the cuff off the fitted sleeve."""
-    shoulder, elbow, wrist, _, _ = casting_arm(side, t)
+    shoulder, elbow, wrist, _, _ = arm(side, t)
     cuff = wrist-.077*unit(wrist-elbow)
     f = np.linspace(0., 1., rows)[:, None]
     a, b = (elbow-shoulder)/.6, (cuff-elbow)/.4
@@ -63,7 +63,7 @@ def measure(rows):
 
 
 @lru_cache(maxsize=2)
-def cloth(side, rows):
+def cloth(side, rows, arm=casting_arm):
     """A strip of hanging panels, solved at 120 Hz with gravity and drag.
 
     Pin the top row to the moving arm. Constrain vertical and crosswise
@@ -76,7 +76,7 @@ def cloth(side, rows):
     height = measure(rows)[1]
     z = np.linspace(0., 1., layers)[:, None, None]
     def pattern(t):
-        spine, _, _ = supports(side, t, rows)
+        spine, _, _ = supports(side, t, rows, arm)
         return spine[None, :, :]-z*height*np.array([0., 0., 1.])
 
     rest = pattern(0.)
@@ -123,9 +123,9 @@ def cloth(side, rows):
     return np.stack(frames)
 
 
-def hanging_sleeve(side, t, rows, cols, cap):
+def hanging_sleeve(side, t, rows, cols, cap, arm=casting_arm):
     """Drape a rounded cap, a fitted upper arm and a vertical, folded bell."""
-    spine, width, down = supports(side, t, rows)
+    spine, width, down = supports(side, t, rows, arm)
     top, drop = measure(rows)
     f = np.linspace(0., 1., rows)[:, None]
     # Room over the bent elbow and the upward slant of the forearm.
@@ -158,7 +158,7 @@ def hanging_sleeve(side, t, rows, cols, cap):
 
     # Interpolate the mesh simulation down each pleat, with the portion
     # above the arm fully supported. The lining and braid use the same rings.
-    motion = cloth(side, rows)[round(t*FPS)]
+    motion = cloth(side, rows, arm)[round(t*FPS)]
     at = np.clip(depth/drop, 0., 1.)*(len(motion)-1)
     j = np.minimum(at.astype(int), len(motion)-2)
     k = np.arange(rows)[:, None]

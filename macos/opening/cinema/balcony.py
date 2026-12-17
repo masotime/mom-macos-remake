@@ -336,14 +336,14 @@ class Sleeve:
         rings = np.asarray(rings, np.float32)
         return centers, rings
 
-    def pose(self, t, cast):
+    def pose(self, t, cast, arm=casting_arm):
         if cast:
-            _, elbow, wrist, turn, curl = casting_arm(self.side, t)
+            _, elbow, wrist, turn, curl = arm(self.side, t)
             self.wrist.location = wrist
             self.wrist.rotation_euler = turn
             self.curl.value = curl
             self.underlayer(Vector(wrist), Vector(elbow))
-            centers, rings = hanging_sleeve(self.side, t, self.rows, self.cols, self.cap)
+            centers, rings = hanging_sleeve(self.side, t, self.rows, self.cols, self.cap, arm)
         else:
             centers, rings = self.folded()
 
