@@ -63,6 +63,11 @@ when finished.
   with a catch of breath between frames 28 and 46. Speech drives the lips
   and jaw. Separate, sparse keys turn the head around the neck at changes
   of intent. Save the larger recoil for the reaction in shot 12.
+  Shots 5 and 8 have their own narrowed lids, inner brow compression,
+  outer arches and recessed eye lighting. The underlying forehead and
+  the brow strands follow the same keys. The teeth stay out of the
+  speaking silhouette. Keep the open eyes, visible teeth and lighting
+  of the scream independent of this performance.
 - [The modelling helpers](craft.py) build meshes in metres and use linear
   RGB. The player only sees finished frames.
 - [The balcony](balcony.py) shares an arched passage, stone gallery and

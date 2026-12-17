@@ -71,6 +71,28 @@ PHRASES = {
 }
 
 
+def challenge(shot, frame):
+    """Inner brow compression and the counter-motion of the outer arches."""
+    t = frame/FPS
+    if shot == 5:
+        # A long look during the first pause. Press the brow down twice,
+        # on "spell" and "mastery", before holding his opponent's gaze.
+        press = ((0, .8), (.22, .64), (.78, 1.), (1.13, .81), (1.49, .44),
+                 (1.99, .78), (2.35, .58), (2.67, .97), (3.03, .67),
+                 (3.29, 1.), (3.65, .91), (4., .72))
+        arch = ((0, .22), (.29, .74), (.81, .26), (1.34, .17), (1.89, .87),
+                (2.42, .56), (2.72, .14), (3.3, .62), (3.93, .28))
+    elif shot == 8:
+        press = ((0, .72), (.4, .93), (.74, .65), (1.19, .42), (1.63, .92),
+                 (2.08, .81), (2.39, .56), (2.88, .77), (3.24, .93),
+                 (3.47, .74), (3.81, 1.), (4.36, .95), (5.01, .78))
+        arch = ((0, .28), (.44, .4), (1.13, .95), (1.8, .15), (2.61, .38),
+                (3.12, .79), (3.86, .13), (4.24, .24), (5.19, .17))
+    else:
+        raise ValueError('This expression is only for the challenge and threat')
+    return envelope(t, *press), envelope(t, *arch)
+
+
 def mouth(shot, frame):
     """Return jaw, rounding, spread and lift for a shot-local picture."""
     t = frame/FPS

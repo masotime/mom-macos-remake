@@ -70,6 +70,18 @@ class Cut(unittest.TestCase):
         self.assertLess(mouth(12, 43)[0], .32)
         self.assertEqual(max(SHOTS[8].frames(), key=lambda f: mouth(8, f)[0]), 114)
 
+    def test_brow_performance(self):
+        from performance import challenge
+        for shot in (5, 8):
+            for axis in zip(*(challenge(shot, f) for f in SHOTS[shot].frames())):
+                self.assertGreaterEqual(min(axis), 0.)
+                self.assertLessEqual(max(axis), 1.)
+                self.assertGreater(max(axis)-min(axis), .45)
+                self.assertLess(max(abs(b-a) for a, b in zip(axis, axis[1:])), .115)
+        self.assertGreater(challenge(8, 114)[0], .97)
+        with self.assertRaises(ValueError):
+            challenge(12, 0)
+
     def test_frame_spec(self):
         shot = SHOTS[8]
         self.assertEqual(parse_range('0,122:133:5,-1', shot), [0, 122, 127, 132, 164])
@@ -136,6 +148,22 @@ class Cut(unittest.TestCase):
 
 
 class Wardrobe(unittest.TestCase):
+    def test_challenger_expression(self):
+        from pathlib import Path
+        from craft import link
+        from faces import Face
+        from performance import challenge
+        actor = Face(Path(os.environ['MOM_CINEMA_BASE']), link('Test'), hostile=True)
+        self.assertTrue(actor.frown)
+        for shot, frames in ((5, (22, 31, 45, 95)), (8, (36, 114, 125))):
+            for frame in frames:
+                actor.perform(shot, frame)
+                press, lift = challenge(shot, frame)
+                for a, b in actor.frown:
+                    self.assertAlmostEqual(a.value, press, places=6)
+                    self.assertAlmostEqual(b.value, lift, places=6)
+                self.assertAlmostEqual(actor.muscle['gather'].value, press, places=6)
+
     def test_speaking_gestures(self):
         import math
         from performance import attitude

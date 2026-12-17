@@ -19,7 +19,7 @@ from mathutils.bvhtree import BVHTree
 from craft import (link, mesh, subdiv, ellipsoid, strands, surface, shader_node, bsdf,
                    relief, rgb_ramp, variation, mix, grid, cord)
 from edit import ramp, bell, FPS
-from performance import attitude, mouth
+from performance import attitude, challenge, mouth
 
 BASE_HEAD = 'GEO-head_animation_realistic'
 BASE_HAND = 'Hand  - Realistic'
@@ -82,7 +82,7 @@ def gauss(x, center, width):
     return np.exp(-np.square((x-center)/width))
 
 
-def sculpt(library, root, elder):
+def sculpt(library, root, elder, hostile):
     v, faces, edges = template(library, BASE_HEAD)
     if len(v) != 3242:
         raise ValueError("Expected the animation head from Human Base Meshes v1.4.1")
@@ -129,6 +129,8 @@ def sculpt(library, root, elder):
     flush = unit(lip*.98+.42*cheek+.34*ridge+.42*gauss(z, -42, 10)*front+.22*eye)
     stubble = unit((.47*jaw+.22*gauss(z, -59, 24)*front)*(1-unit(lip*1.7))
                    +.24*hollow+.56*eye+.44*folds+.33*frown+.27*nasolabial)
+    if hostile:
+        stubble = unit(stubble+.42*eye+.36*frown)
     vertices_to_scalars(head, 'flush', flush)
     vertices_to_scalars(head, 'stubble', stubble)
 
@@ -168,6 +170,13 @@ def sculpt(library, root, elder):
     margin = span*gauss(z, middle, 8.9)
     shape('blink', 0., -2.17*margin, (-10.2*top_lid+3.55*(1-top_lid))*margin)
     shape('alarm', 0., .35*margin, (top_lid*3.5-1.16*(1-top_lid))*margin)
+    if hostile:
+        inside = gauss(a, 16., 19.)*gauss(z, 13., 11.)*front
+        shape('gather', -sign*2.12*inside, -2.2*inside+1.8*frown, -2.6*inside)
+        # The lower lid rises into a squint while the inner top corner
+        # bears down on the eye. Keep both corners attached to the face.
+        shape('narrow', 0., -1.63*margin,
+              (2.84-8.38*top_lid+.102*(a-32))*margin)
     # Y at the camera-facing skin, used only while placing strand roots.
     skin = BVHTree.FromPolygons(v, faces)
     def look(x, z):
@@ -176,7 +185,7 @@ def sculpt(library, root, elder):
     return drivers, mat, look
 
 
-def irises(root, elder, close):
+def irises(root, elder, close, hostile):
     from craft import emitter
     eye_white = surface('Ivory', (.242, .198, .155), .19)
     glint = emitter('Sky catchlight', (.92, .96, 1.), 2.8)
@@ -191,6 +200,10 @@ def irises(root, elder, close):
         bsdf(iris, 'Specular IOR Level', .17)
         bsdf(iris, 'Roughness', .29)
     controls = []
+    if hostile:
+        bsdf(eye_white, 'Base Color', (.124, .099, .083, 1.))
+        bsdf(eye_white, 'Roughness', .37)
+        bsdf(iris, 'Specular IOR Level', .13)
     rng = Random(831)
     for side in (-1, 1):
         ob = link('Gaze', pos=(side*.03229, .00018, -.00072), parent=root)
@@ -213,10 +226,13 @@ def irises(root, elder, close):
                           glint, ob, n=12)
         if close:
             light.scale = (.77, .84, .86)
+        if hostile:
+            light.scale = (.92, .88, 1.04)
+            light.location = (-.00181, -.01336, -.00152)
     return controls
 
 
-def teeth(root, jaw, close):
+def teeth(root, jaw, close, hostile):
     enamel = surface('Enamel', (.46, .375, .28), .32)
     gums = surface('Gums', (.115, .017, .016), .38)
     dark = surface('Inside mouth', (.009, .001, .0008), .82)
@@ -237,6 +253,10 @@ def teeth(root, jaw, close):
         bsdf(gums, 'Specular IOR Level', .13)
         bsdf(gums, 'Roughness', .49)
         relief(gums, variation(gums, 72, 2), .00034)
+    if hostile:
+        # Leave the two low-angle speaking shots in silhouette inside
+        # the mouth. The close-up has its own lit teeth and gums.
+        return tongue
     for p, bottom in ((root, False), (jaw, True)):
         for j in range(8):
             t = (j-3.5)*.284
@@ -475,18 +495,37 @@ def head_transform(shot, t):
     return turn, shift
 
 
+def knit(brows):
+    """Pull the roots together at the bridge while the outer hair lifts."""
+    drivers = []
+    for ob in brows.children:
+        ob.shape_key_add(name='Rest')
+        press = ob.shape_key_add(name='Draw together', from_mix=False)
+        arch = ob.shape_key_add(name='Outer arch', from_mix=False)
+        for p, q in zip(press.data, arch.data):
+            x = abs(p.co.x)*1000
+            inside = 1.-ramp(x, 12., 51.)
+            p.co.x -= math.copysign(.0037*inside, p.co.x)
+            p.co.z -= .00084+.0032*inside
+            p.co.y -= .0018*inside
+            q.co.z += .0086*bell(x, 44., 18.)
+        drivers.append((press, arch))
+    return drivers
+
+
 class Face:
-    def __init__(self, library, parent, elder=False, close=False):
+    def __init__(self, library, parent, elder=False, close=False, hostile=False):
         self.head = link('Merlin' if elder else 'The challenger', parent=parent)
-        self.muscle, self.skin, look = sculpt(library, self.head, elder)
+        self.muscle, self.skin, look = sculpt(library, self.head, elder, hostile)
         self.jaw = link('Chin', parent=self.head)
         self.lips = link('Philtrum', parent=self.head)
         self.brows = link('Forehead', parent=self.head)
         self.breeze = link('Hair tips', parent=self.head)
-        self.gaze = irises(self.head, elder, close)
-        self.tongue = teeth(self.head, self.jaw, close)
+        self.gaze = irises(self.head, elder, close, hostile)
+        self.tongue = teeth(self.head, self.jaw, close, hostile)
         age_lines(self.head, elder, look, self.brows)
         hair(self.head, elder, look, self.jaw, self.lips, self.brows, self.breeze)
+        self.frown = knit(self.brows) if hostile else []
 
     def perform(self, shot, frame):
         t = frame/FPS
@@ -499,6 +538,14 @@ class Face:
         blink = {5: 1.019, 7: .81, 8: 1.686, 10: 4.975}.get(shot, -2.)
         blink = .80*bell(t, blink, .054)
         alarm = .11*lift
+        if self.frown:
+            press, arch = challenge(shot, frame)
+            for inner, outer in self.frown:
+                inner.value, outer.value = press, arch
+            self.muscle['gather'].value = press
+            self.muscle['narrow'].value = (.219+.176*press)*(1.-blink)
+            anger, lift, alarm = .21+.79*press, .16*arch, 0.
+            o, w, s = .84*o, .57*w, .59*s
         if shot == 12:
             alarm = .56*bell(t, .58, .32)+.65*ramp(t, 1.41, 1.72)
             blink = .76*bell(t, 1.19, .071)

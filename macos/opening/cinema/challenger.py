@@ -299,7 +299,7 @@ def build(args):
     relief(velvet, fleck, .00175, .82, relief(velvet, rough, .0033, .71))
     bsdf(velvet, 'Specular IOR Level', .19)
     stage = link('Breath')
-    face = Face(args.base, stage, close=close)
+    face = Face(args.base, stage, close=close, hostile=not close)
     cowl = hood(stage, gold, brass, velvet)
     regalia(stage, gold, brass, black, velvet)
     if close:
@@ -322,12 +322,20 @@ def build(args):
     # A warm bounce from the valley cuts through the shadow of the hood.
     key = lamp('Valley fire', (-.341, -.608, .175), (1, .69, .48),
                6.2, .235, (0, 0, -.008))
-    lamp('Blue moon', (.23, -.36, .128), (.22, .45, 1.), 1.36, .25, (0, 0, 0))
+    moon = lamp('Blue moon', (.23, -.36, .128), (.22, .45, 1.), 1.36, .25, (0, 0, 0))
     lamp('Silver lining', (-.34, .32, .389), (.313, .7, 1.), 12.7, .23, (0, 0, 0))
     lamp('Low sun', (.67, .28, .203), (1., .322, .105), 10.8, .24, (0, 0, -.1))
     lamp('Sky dome', (0, .47, .75), (.41, .65, 1.), 8, .75, (0, .3, -.16))
-    lamp('Eye sparkle', (.037, -.687, .034), (1, .91, .71), .31, .07, (0, 0, 0))
+    fill = lamp('Eye sparkle', (.037, -.687, .034), (1, .91, .71), .31, .07, (0, 0, 0))
     storm = lamp('Illumination', (-.51, -.9, .431), (.377, .58, 1.), 0., .34, (0, 0, -.1))
+    if not close:
+        # Rake the cheekbones from above. The cowl and orbital ridges cut
+        # into the light, leaving just a sliver of green below the brow.
+        key.location = (-.297, -.583, .315)
+        key.data.size = .149
+        orient(key, (0., 0., -.025))
+        moon.data.energy = .67
+        fill.data.energy = .202
     def pose(frame):
         t = frame/FPS
         face.perform(number, frame)
@@ -362,7 +370,7 @@ def build(args):
         bsdf(charge, 'Emission Strength', 42*sparks**2)
         glow.data.energy = 2.6*sparks
         storm.data.energy = 8.3*sparks**2
-        key.data.energy = 4.65+.66*flicker(t)
+        key.data.energy = 4.16+.59*flicker(t)
         cam.location.y = home[1]+(.027 if attack else .023)*t
         orient(cam, aim)
         marks['staff'] = tip
