@@ -7,11 +7,9 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
-	"github.com/kazzmir/master-of-magic/game/magic/help"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
-	"github.com/kazzmir/master-of-magic/game/magic/util"
 )
 
 // Health is shared across the company. The model's integer average per
@@ -84,10 +82,15 @@ func DrawHDHeader(dst *ebiten.Image, x, y int, name, title string, moves float64
 		}
 		skin.Icon(dst, skin.Emblem([]int{7, 9, 8}[i]), left, y+26, 10, a)
 		skin.Text(dst, strconv.Itoa(cost), image.Rect(left+12, y+26, left+34, y+37), 8, skin.Cream, a)
-		left += 32
+		left += 25
 	}
 	if left == x+33 {
 		skin.Text(dst, "None", image.Rect(left, y+26, right, y+37), 7.5, skin.Quiet, a)
+	}
+	if equipment, ok := unit.(interface{ GetWeaponBonus() data.WeaponBonus }); ok {
+		if w := equipment.GetWeaponBonus(); w != data.WeaponNone {
+			skin.Center(dst, units.WeaponName(w), image.Rect(right-44, y+26, right, y+37), 7.7, armaments()[w].ink, a)
+		}
 	}
 }
 
@@ -110,14 +113,6 @@ func readStat(u UnitStats, row int) hdStat {
 	switch row {
 	case 0:
 		s = hdStat{"Melee", skin.Badge(skin.Blade), u.GetBaseMeleeAttackPower(), u.GetMeleeAttackPower(), 0}
-		switch u.GetWeaponBonus() {
-		case data.WeaponMagic:
-			s.image = skin.Symbol("Magic Weapon")
-		case data.WeaponMythril:
-			s.image = skin.Symbol("Mithril Weapon")
-		case data.WeaponAdamantium:
-			s.image = skin.Symbol("Adamantium Weapon")
-		}
 	case 1:
 		s = hdStat{"Ranged", skin.Badge(skin.Bow), u.GetBaseRangedAttackPower(), u.GetRangedAttackPower(), 0}
 		switch u.GetRangedAttackDamageType() {
@@ -134,6 +129,22 @@ func readStat(u UnitStats, row int) hdStat {
 		s = hdStat{"Resist", skin.Badge(skin.Ward), u.GetBaseResistance(), u.GetResistance(), 0}
 	case 4:
 		s = hdStat{"Hits / fig.", skin.Badge(skin.Heart), u.GetBaseHitPoints(), u.GetFullHitPoints(), 0}
+	}
+	if w := u.GetWeaponBonus(); w != data.WeaponNone {
+		metal := armaments()[w]
+		switch row {
+		case 0:
+			s.image = metal.blade
+		case 1:
+			switch u.GetRangedAttackDamageType() {
+			case units.DamageRangedPhysical:
+				s.image = metal.bow
+			case units.DamageRangedBoulder:
+				s.image = metal.rock
+			}
+		case 2:
+			s.image = metal.armor
+		}
 	}
 	s.current = s.total
 	return s
@@ -168,7 +179,9 @@ func drawHDStat(dst *ebiten.Image, r image.Rectangle, s hdStat, a float32) {
 		if delta < 0 {
 			c = skin.Negative
 		}
-		skin.Center(dst, fmt.Sprintf("%+d", delta), image.Rect(right-19, y, right, r.Max.Y), 7, c, a)
+		badge := image.Rect(right-19, y, right, r.Max.Y-1)
+		skin.Inset(dst, badge, false, a)
+		skin.Center(dst, fmt.Sprintf("%+d", delta), badge, 7, c, a)
 		right -= 20
 	}
 	x += 59
@@ -196,7 +209,7 @@ func drawHDAbility(dst *ebiten.Image, r image.Rectangle, name string, pic *ebite
 }
 
 // StatHelp is shared by the city preview and the full inspection card.
-func StatHelp(group *ui.UIElementGroup, images *util.ImageCache, layer ui.UILayer, u UnitStats, row int) ui.UIClickElementFunc {
+func StatHelp(group *ui.UIElementGroup, layer ui.UILayer, u UnitStats, row int) ui.UIClickElementFunc {
 	return func(*ui.UIElement) {
 		s := readStat(u, row)
 		details := [...]string{
@@ -210,10 +223,6 @@ func StatHelp(group *ui.UIElementGroup, images *util.ImageCache, layer ui.UILaye
 		if row == 1 && s.total == 0 {
 			text = "This unit has no regular ranged attack."
 		}
-		if s.total != s.base {
-			text += fmt.Sprintf(" Base %d, modified by %+d.", s.base, s.total-s.base)
-		}
-		topic := help.HelpEntry{Headline: fmt.Sprintf("%s  ·  %d", s.name, s.total), Text: text}
-		group.AddElement(ui.MakeHelpWithArt(group, images.LbxCache, images, layer+1, s.image, topic))
+		group.AddElement(statPanel(group, layer+1, u, row, s, text))
 	}
 }

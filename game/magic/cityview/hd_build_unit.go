@@ -108,7 +108,7 @@ func addBuildUnitHD(group *uilib.UIElementGroup, build *BuildScreen, unit units.
 		}
 		value := strconv.Itoa(total)
 		hint := label + "  " + value
-		explain := unitview.StatHelp(group, build.ImageCache, 0, u, i)
+		explain := unitview.StatHelp(group, 0, u, i)
 		group.AddElement(&uilib.UIElement{
 			Rect:      image.Rect(x, 82, x+28, 107),
 			LeftClick: explain, RightClick: explain,

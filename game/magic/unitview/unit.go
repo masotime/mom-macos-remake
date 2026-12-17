@@ -378,7 +378,7 @@ func CreateUnitInfoStatsElements(group *uilib.UIElementGroup, imageCache *util.I
         elementX, elementY := x, y
         var explain uilib.UIClickElementFunc
         if scale.HD {
-            explain = StatHelp(group, imageCache, layer, unit, row)
+            explain = StatHelp(group, layer, unit, row)
         }
         elements = append(elements, &uilib.UIElement{
             Order: 1,

@@ -5,12 +5,18 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/magicview"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/game/magic/unitview"
 )
 
 func init() {
 	probes["income"] = (*audit).magicIncome
 	probes["census"] = (*audit).census
+	probes["metals"] = (*audit).metals
 	probes["raising"] = (*audit).raising
 }
 
@@ -117,5 +123,75 @@ func (q *audit) raising() {
 			}
 			return t >= 118
 		})
+	}
+}
+
+func (q *audit) metals() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	var equipped, archer units.StackUnit
+	for u := range p.Units() {
+		raw := u.GetRawUnit()
+		if u.GetWeaponBonus() == data.WeaponMythril && raw.Equals(units.Longbowmen) {
+			archer = u
+		}
+		if u.IsHero() {
+			for _, item := range u.GetArtifacts() {
+				if item != nil && (equipped == nil || item.Type == artifact.ArtifactTypeBow) {
+					equipped = u
+				}
+			}
+		}
+	}
+	if archer == nil || equipped == nil {
+		panic("metals needs mithril Longbowmen and an equipped hero")
+	}
+	show := func(u units.StackUnit, id string, details bool) {
+		menu := &ui.UI{Cache: q.Cache}
+		menu.SetElementsFromArray(nil)
+		g := unitview.MakeUnitContextMenu(q.Cache, menu, u, func() { panic("unexpected disband") })
+		menu.AddGroup(g)
+		step := func(x, y int, button string, n int) {
+			panelPoint(x, y, button)
+			for range n {
+				menu.StandardUpdate()
+			}
+		}
+		step(-1, -1, "", 14)
+		q.modal(id+"0", g)
+		if !details {
+			return
+		}
+		rows := 0
+		for _, e := range g.Elements[1] {
+			if e.Rect.Min.X != 41 || e.Rect.Min.Y < 56 || e.Rect.Min.Y >= 110 || e.Rect.Dy() > 13 || e.LeftClick == nil {
+				continue
+			}
+			x, y := e.Rect.Max.X-10, e.Rect.Min.Y+e.Rect.Dy()/2
+			step(x, y, "left", 1)
+			step(x, y, "up", 1)
+			step(-1, -1, "", 8)
+			if menu.GetHighestLayerValue() != 2 {
+				panic(fmt.Sprintf("missing stat report at %d,%d", x, y))
+			}
+			rows++
+			q.modal(fmt.Sprintf("%s%d", id, rows), g)
+			step(250, 170, "left", 1)
+			step(250, 170, "up", 1)
+			step(-1, -1, "", 8)
+			if menu.GetHighestLayerValue() != 1 {
+				panic("report did not close")
+			}
+		}
+		if rows != 5 {
+			panic(fmt.Sprintf("expected 5 rows, got %d", rows))
+		}
+	}
+	show(archer, "WE", true)
+	show(equipped, "HE", true)
+	for i, w := range []data.WeaponBonus{data.WeaponNone, data.WeaponMagic, data.WeaponAdamantium} {
+		u := units.MakeOverworldUnit(units.Longbowmen, 0, 0, data.PlaneArcanus)
+		u.SetWeaponBonus(w)
+		show(u, fmt.Sprintf("WM%d", i), false)
 	}
 }
