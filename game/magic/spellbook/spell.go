@@ -686,7 +686,7 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
     }
 
     flipping := false
-    var leaf studyTurn
+    var leaf bookTurn
     defer leaf.close()
 
     quit := false
@@ -817,7 +817,7 @@ func ShowSpellBook(yield coroutine.YieldFunc, cache *lbx.LbxCache, allSpells Spe
                 if flipping {
                     // In either direction the visible pair straddles the moving sheet.
                     elapsed := float64(ui.Counter - bookFlipIndex) / float64(bookFlipSpeed * uint64(len(bookFlip)))
-                    leaf.draw(screen, elapsed, bookFlipReverse, func(dst *ebiten.Image, offset int){
+                    leaf.draw(screen, elapsed, bookFlipReverse, studyPaper, 1, func(dst *ebiten.Image, offset int){
                         i := showLeftPage + offset
                         drawStudy(dst, halfPages, i, i+1, knownSpells, researchingSpell, learnedSpell, researchProgress, actualResearch, castingSkill, spellDescriptions, caster, pickResearchSpell, -1, 1)
                     })
@@ -1636,7 +1636,7 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
                     }
                 },
                 RightClick: func(element *uilib.UIElement){
-                    if closing {
+                    if closing || flipping {
                         return
                     }
                     helpEntries := spell.HelpEntries(&help)
@@ -1699,10 +1699,17 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
         }
     }
 
-    bookFlip, _ := imageCache.GetImages("book.lbx", 0)
+    var leaf bookTurn
+    var bookFlip []*ebiten.Image
+    if !scale.HD { bookFlip, _ = imageCache.GetImages("book.lbx", 0) }
     bookFlipIndex := uint64(0)
     bookFlipReverse := false
     bookFlipSpeed := uint64(6)
+    flipDuration := func(reverse bool) uint64 {
+        if scale.HD { return castTurnTicks }
+        if reverse { return bookFlipSpeed * uint64(len(bookFlip)-1) }
+        return bookFlipSpeed * uint64(len(bookFlip))
+    }
 
     showPageLeft := 0
     showPageRight := 0
@@ -1725,6 +1732,7 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
         shutdownFinal := func(){
             getAlpha = ui.MakeFadeOut(7)
             ui.AddDelay(7, func(){
+                leaf.close()
                 ui.RemoveGroup(book)
                 ui.RemoveElements(elements)
                 chosenCallback(spell, picked)
@@ -1777,31 +1785,41 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
     elements = append(elements, &uilib.UIElement{
         Layer: 1,
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
-            // FIXME: do the whole page flipping thing with distorted pages
             vector.FillRect(screen, 0, 0, float32(screen.Bounds().Dx()), float32(screen.Bounds().Dy()), color.RGBA{R: 0, G: 0, B: 0, A: 128}, false)
 
             if scale.HD {
                 box := image.Rect(10, 6, 295, 177)
                 a := getAlpha()
-                parchment(screen, box, a)
                 if len(spellPages) == 0 {
+                    parchment(screen, box, a)
                     drawEmptyCastBook(screen, overland, a)
                     return
                 }
-                left, right := *currentPage, *currentPage+1
-                if flipping { left, right = showPageLeft, showPageRight }
-                for side, index := range []int{left, right} {
-                    if index >= 0 && index < len(spellPages) {
-                        drawCastPage(screen, spellPages[index], side, highlightedSpell, currentSpell, currentProgress, overland, charges, caster, canCast, a)
-                    } else if side == 1 && index == len(spellPages) {
-                        castIndex(screen, schools, filterMagic, hoverRealm, a)
+                spread := func(dst *ebiten.Image, left int, hover Spell, alpha float32) {
+                    parchment(dst, box, alpha)
+                    for side := range 2 {
+                        index := left+side
+                        if index >= 0 && index < len(spellPages) {
+                            drawCastPage(dst, spellPages[index], side, hover, currentSpell, currentProgress, overland, charges, caster, canCast, alpha)
+                        } else if side == 1 && index == len(spellPages) {
+                            castIndex(dst, schools, filterMagic, hoverRealm, alpha)
+                        }
                     }
+                    drawCastFooter(dst, caster, len(useSpells.Spells), len(casting.Spells), schools, filterMagic, hoverRealm, alpha)
                 }
-                drawCastFooter(screen, caster, len(useSpells.Spells), len(casting.Spells), schools, filterMagic, hoverRealm, a)
+                left := *currentPage
                 if flipping {
-                    pageLight(screen, box, ui.Counter, bookFlipIndex, bookFlipSpeed*uint64(len(bookFlip)-1), bookFlipReverse, a)
+                    u := float64(ui.Counter - bookFlipIndex) / castTurnTicks
+                    leaf.draw(screen, u, bookFlipReverse, castPaper, a, func(dst *ebiten.Image, offset int) {
+                        spread(dst, showPageLeft+offset, Spell{}, 1)
+                    })
+                    if bookFlipReverse { u = 1-u }
+                    left = showPageLeft
+                    if u >= .5 { left += 2 }
+                } else {
+                    spread(screen, left, highlightedSpell, a)
                 }
-                skin.Center(screen, fmt.Sprintf("%d  /  %d", left/2 + 1, max(1,(len(spellPages)+1)/2)), image.Rect(132,155,173,166), 7, burgundy, a)
+                skin.Center(screen, fmt.Sprintf("%d  /  %d", left/2 + 1, max(1,(len(spellPages)+1)/2)), image.Rect(96,175,143,193), 8, skin.Cream, a)
                 return
             }
             background, _ := imageCache.GetImage("spells.lbx", 0, 0)
@@ -1901,10 +1919,12 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
                 pageSideRight = *currentPage + 2
                 showPageLeft = *currentPage
 
-                book.AddDelay(bookFlipSpeed * uint64(len(bookFlip)), func (){
+                book.AddDelay(flipDuration(false), func (){
                     if closing {
                         return
                     }
+                    leaf.close()
+                    highlightedSpell = Spell{}
                     flipping = false
                     *currentPage += 2
                     setupSpells(*currentPage)
@@ -1912,7 +1932,7 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
             }
         },
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
-            if *currentPage + 2 < len(spellPages) {
+            if *currentPage + 2 < len(spellPages) && (!scale.HD || !flipping) {
                 var options ebiten.DrawImageOptions
                 options.ColorScale.ScaleAlpha(getAlpha())
                 options.GeoM.Translate(float64(pageTurnRightRect.Min.X), float64(pageTurnRightRect.Min.Y))
@@ -1942,10 +1962,12 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
                 pageSideLeft = *currentPage - 1
                 pageSideRight = *currentPage
 
-                book.AddDelay(bookFlipSpeed * uint64(len(bookFlip) - 1), func (){
+                book.AddDelay(flipDuration(true), func (){
                     if closing {
                         return
                     }
+                    leaf.close()
+                    highlightedSpell = Spell{}
                     flipping = false
                     *currentPage -= 2
                     setupSpells(*currentPage)
@@ -1953,7 +1975,7 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
             }
         },
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
-            if *currentPage > 0 {
+            if *currentPage > 0 && (!scale.HD || !flipping) {
                 var options ebiten.DrawImageOptions
                 options.ColorScale.ScaleAlpha(getAlpha())
                 options.GeoM.Translate(float64(pageTurnLeftRect.Min.X), float64(pageTurnLeftRect.Min.Y))
@@ -2069,7 +2091,7 @@ func MakeSpellBookCastUI(ui *uilib.UI, cache *lbx.LbxCache, spells Spells, charg
                     }
                 },
                 Draw: func(_ *uilib.UIElement, screen *ebiten.Image) {
-                    if filterMagic.Size() != 0 {
+                    if !flipping && filterMagic.Size() != 0 {
                         uilib.DrawHDButton(screen, clearBox, "Clear filters", false, getAlpha())
                     }
                 },

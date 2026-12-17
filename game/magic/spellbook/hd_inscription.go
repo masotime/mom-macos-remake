@@ -38,81 +38,6 @@ func inscribedRow(pages []Page, learned Spell) (int, image.Rectangle) {
 	return -1, image.Rectangle{}
 }
 
-const leafStrips = 72
-
-// Integrate the local angle of the paper out from the spine. The free
-// edge leads, lifting toward the viewer before the sheet settles flat.
-type leafEdge struct{ x, lift float64 }
-
-func leafProfile(progress float64) [leafStrips + 1]leafEdge {
-	var edges [leafStrips + 1]leafEdge
-	t := progress * progress * (3 - 2*progress)
-	edges[0].x = 160
-	for i := range leafStrips {
-		u := (float64(i) + .5) / leafStrips
-		theta := math.Pi*t + .88*(u-.45)*math.Sin(t*math.Pi)
-		edge := edges[i]
-		edge.x += 152. * math.Cos(theta) / leafStrips
-		edge.lift += 152. * math.Sin(theta) / leafStrips
-		edges[i+1] = edge
-	}
-	return edges
-}
-
-func turnLeaf(dst, book, next *ebiten.Image, progress float64) {
-	if progress <= 0 {
-		dst.DrawImage(book, nil)
-		return
-	}
-	if progress >= 1 {
-		dst.DrawImage(next, nil)
-		return
-	}
-	hinge := scale.Scale(160)
-	dst.DrawImage(next, nil)
-	dst.SubImage(image.Rect(0, 0, hinge, book.Bounds().Dy())).(*ebiten.Image).DrawImage(book, nil)
-	edges := leafProfile(progress)
-	// The stationary pages sit below a shadow that follows the raised edge.
-	shadow := math.Sin(progress * math.Pi)
-	tip := edges[leafStrips].x
-	skin.Mist(dst, tip+9*shadow, 103, 30*shadow, 270, skin.Ink, .52*shadow)
-	skin.Mist(dst, 160+6*shadow, 104, 15, 240, skin.Ink, .47*shadow)
-	var vertices [2][4 * leafStrips]ebiten.Vertex
-	var indices [2][6 * leafStrips]uint16
-	var count [2]int
-	for i := range leafStrips {
-		dx := edges[i+1].x - edges[i].x
-		side := 0
-		if dx < 0 {
-			side = 1
-		}
-		k := count[side]
-		for j := range 4 {
-			col := i + j/2
-			e := edges[col]
-			u := float64(col) / leafStrips
-			v := float64(j % 2)
-			fromX := 160 + float64(1-2*side)*152*u
-			fromY := 5 + v*190
-			// The bent parchment extends toward the eye. Both the paper edge
-			// and the printed baselines follow the same arched surface.
-			bend := math.Sin(math.Pi*u) * shadow
-			y := fromY + e.lift*((v-.5)*.11-.129) - (14+4*v)*bend
-			light := float32(1 - .38*(1-math.Abs(dx)*leafStrips/152) + .185*bend)
-			vertices[side][4*k+j] = ebiten.Vertex{DstX: scale.Scale(float32(e.x)), DstY: scale.Scale(float32(y)), SrcX: scale.Scale(float32(fromX)), SrcY: scale.Scale(float32(fromY)), ColorR: light, ColorG: light, ColorB: light, ColorA: 1}
-		}
-		for j, v := range [...]uint16{0, 1, 2, 1, 2, 3} {
-			indices[side][k*6+j] = uint16(k*4) + v
-		}
-		count[side]++
-	}
-	for i, sheet := range []*ebiten.Image{book, next} {
-		if n := count[i]; n > 0 {
-			dst.DrawTriangles(vertices[i][:4*n], indices[i][:6*n], sheet, &ebiten.DrawTrianglesOptions{Filter: ebiten.FilterLinear})
-		}
-	}
-}
-
 // Inscription is a seekable sequence of real spellbook spreads. There are
 // at most two page turns: first one leaf, then directly to research.
 type Inscription struct {
@@ -331,30 +256,5 @@ func inkHelix(dst, book *ebiten.Image, row image.Rectangle, sp Spell, tick int) 
 			skin.Mist(dst, px, py, 2.8, 2.8, cobalt, .88*strength*(1-age))
 			skin.Spark(dst, px, py, .89+.42*math.Sin(a), edge, strength*(1-age))
 		}
-	}
-}
-
-// A manually opened reference book uses the same two-sided leaf, in
-// reverse when paging back. The UI owns these images for one turn only.
-type studyTurn struct{ first, last *ebiten.Image }
-
-func (t *studyTurn) draw(dst *ebiten.Image, u float64, reverse bool, render func(*ebiten.Image, int)) {
-	if t.first == nil {
-		t.first = ebiten.NewImage(scale.Scale(320), scale.Scale(200))
-		t.last = ebiten.NewImage(scale.Scale(320), scale.Scale(200))
-		render(t.first, 0)
-		render(t.last, 2)
-	}
-	if reverse {
-		u = 1 - u
-	}
-	turnLeaf(dst, t.first, t.last, u)
-}
-
-func (t *studyTurn) close() {
-	if t.first != nil {
-		t.first.Deallocate()
-		t.last.Deallocate()
-		*t = studyTurn{}
 	}
 }

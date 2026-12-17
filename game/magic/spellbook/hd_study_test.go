@@ -143,20 +143,35 @@ func TestInscribedRow(t *testing.T) {
 }
 
 func TestLeafProfile(t *testing.T) {
-	for frame := 0; frame <= leafTicks; frame++ {
-		edges := leafProfile(float64(frame) / leafTicks)
-		if edges[0] != (leafEdge{x: 160}) {
-			t.Fatal("detached leaf")
-		}
-		for i := range leafStrips {
-			a, b := edges[i], edges[i+1]
-			if b.lift < -1e-6 || math.Abs(math.Hypot(b.x-a.x, b.lift-a.lift)*leafStrips-152) > 1e-6 {
-				t.Fatalf("stretched paper at frame %d", frame)
+	dist := func(a, b leafPoint) float64 { return math.Hypot(math.Hypot(a.x-b.x, a.y-b.y), a.z-b.z) }
+	for _, paper := range []image.Rectangle{castPaper, studyPaper} {
+		for tick := 0; tick <= 100; tick++ {
+			c := curlAt(paper, float64(tick)/100)
+			for row := 0; row <= leafRows; row++ {
+				v := float64(row) / leafRows
+				for col := 0; col <= leafCols; col++ {
+					u := float64(col) / leafCols
+					p := c.point(u, v)
+					x, y := c.project(p)
+					if p.z < -1e-6 || x < 0 || x > 320 || y < 0 || y > 200 {
+						t.Fatalf("page %v, tick %d: paper outside book at %v, projected %f,%f", paper, tick, p, x, y)
+					}
+					if col == 0 && (math.Abs(x-c.spine) > 1e-6 || math.Abs(y-(c.top+c.height*v)) > 1e-6) {
+						t.Fatal("detached leaf")
+					}
+					// Orthogonal unit steps remain unit length, including diagonally
+					// across the moving crease. Neither text nor paper can stretch.
+					const delta = .0001
+					du := c.point(u+delta/c.width, v)
+					dv := c.point(u, v+delta/c.height)
+					if math.Abs(dist(p, du)/delta-1) > 1e-5 || math.Abs(dist(p, dv)/delta-1) > 1e-5 || math.Abs(dist(du, dv)/delta-math.Sqrt2) > 1e-5 {
+						t.Fatalf("stretched page at tick %d near %v", tick, p)
+					}
+					if col == leafCols && (tick == 0 && math.Abs(x-float64(paper.Max.X)) > 1e-6 || tick == 100 && math.Abs(x-float64(paper.Min.X)) > 1e-6 || tick == 50 && p.z < .75*c.width) {
+						t.Fatalf("incomplete turn, tick %d tip %+v", tick, p)
+					}
+				}
 			}
-		}
-		tip := edges[leafStrips]
-		if frame == 0 && math.Abs(tip.x-312) > 1e-6 || frame == leafTicks && math.Abs(tip.x-8) > 1e-6 || frame == leafTicks/2 && tip.lift < 140 {
-			t.Fatalf("incomplete turn, frame %d tip %+v", frame, tip)
 		}
 	}
 }

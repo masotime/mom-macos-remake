@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"math"
 	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -96,24 +95,6 @@ func StudyPages(pool, candidates Spells, learned Spell, choose bool, rate float6
 	return append(pages,
 		Page{Title: "Research", Spells: candidates.Sub(0, 4), ForceRender: true, IsResearch: true},
 		Page{Title: "Spells", Spells: candidates.Sub(4, 8), ForceRender: true, IsResearch: true})
-}
-
-// Use a light passing across the fold while one leaf recedes and the next
-// comes into focus. No low-resolution frames are composited during the turn.
-func pageLight(dst *ebiten.Image, box image.Rectangle, tick, start, length uint64, reverse bool, a float32) {
-	t := math.Min(1, float64(tick-start)/float64(max(1, length)))
-	if !reverse {
-		t = 1 - t
-	}
-	x := box.Min.X + int(float64(box.Dx())*t)
-	for i := -12; i <= 12; i++ {
-		r := image.Rect(x+i, box.Min.Y+5, x+i+1, box.Max.Y-7).Intersect(box)
-		c := color.NRGBA{103, 65, 24, 72}
-		if i > 0 {
-			c = color.NRGBA{255, 246, 189, 134}
-		}
-		skin.Fill(dst, r, c, a*float32(math.Sin(t*math.Pi)*(1-math.Abs(float64(i))/13)))
-	}
 }
 
 func studyBox(side, row int) image.Rectangle {

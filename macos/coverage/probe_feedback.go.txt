@@ -8,6 +8,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/magicview"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/game/magic/unitview"
@@ -18,6 +19,76 @@ func init() {
 	probes["census"] = (*audit).census
 	probes["metals"] = (*audit).metals
 	probes["raising"] = (*audit).raising
+	probes["leaves"] = (*audit).leaves
+}
+
+// Turn the populated casting book both ways. A preview in the middle
+// must show the text of the actual two sides of the moving leaf.
+func (q *audit) leaves() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	caster := CastPlayer{player: p, mana: 354, manaPerTurn: 25, castingSkill: 39, remainingCastingSkill: 36}
+	for _, world := range []bool{true, false} {
+		pane := &ui.UI{Cache: q.Cache}
+		pane.SetElementsFromArray([]*ui.UIElement{{Layer: 0}})
+		page := 0
+		all := q.AllSpells()
+		options, id := all.CombatSpells(true), "LF"
+		if world {
+			options, id = all.OverlandSpells(), "LW"
+		}
+		closed := 0
+		pane.AddElements(spellbook.MakeSpellBookCastUI(pane, q.Cache, options, nil, 39, spellbook.Spell{}, 0, world, &caster, &page, func(s spellbook.Spell, picked bool) {
+			if picked || s.Valid() {
+				panic("cast through a turning page")
+			}
+			closed++
+		}))
+		frame := func(x, y int, button string) {
+			panelPoint(x, y, button)
+			pane.StandardUpdate()
+		}
+		for range 12 {
+			frame(-1, -1, "")
+		}
+		q.centered(id+"00", pane.StandardDraw)
+		for turn, x := range []int{274, 29} {
+			frame(x, 19, "left")
+			frame(x, 19, "up")
+			for tick := 2; tick <= 40; tick++ {
+				frame(-1, -1, "")
+				switch tick {
+				case 5, 9, 12, 15, 18, 21, 25, 40:
+					q.centered(fmt.Sprintf("%s%02d", id, turn*50+tick), pane.StandardDraw)
+				}
+			}
+			if page != 2-2*turn {
+				panic(fmt.Sprintf("cast book stopped on %d", page))
+			}
+		}
+		frame(274, 19, "left")
+		frame(274, 19, "up")
+		for range 7 {
+			frame(-1, -1, "")
+		}
+		frame(47, 37, "left")
+		frame(47, 37, "up")
+		frame(47, 37, "right")
+		frame(47, 37, "up")
+		if pane.GetHighestLayerValue() != 1 || closed != 0 {
+			panic("spell target active mid-turn")
+		}
+		q.centered(id+"91", pane.StandardDraw)
+		frame(174, 180, "left")
+		frame(174, 180, "up")
+		q.centered(id+"92", pane.StandardDraw)
+		for range 38 {
+			frame(-1, -1, "")
+		}
+		if page != 0 || closed != 1 || len(pane.Groups) != 0 {
+			panic("closing the book left an active turn")
+		}
+	}
 }
 
 // Exercise the actual pointer targets on all three staffs and the power
