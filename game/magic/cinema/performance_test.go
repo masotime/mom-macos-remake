@@ -30,7 +30,7 @@ func extent(p []byte, width, height int) image.Rectangle {
 }
 
 func TestPerformances(t *testing.T) {
-	for wizard := data.WizardMerlin; wizard <= data.WizardSharee; wizard++ {
+	for wizard := data.WizardMerlin; wizard <= data.WizardJafar; wizard++ {
 		for _, role := range []Role{Study, Defend, Cast} {
 			t.Run(fmt.Sprintf("%02d/%s", wizard, role), func(t *testing.T) {
 				r, err := readReel(files, role, wizard)
