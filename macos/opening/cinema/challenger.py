@@ -52,62 +52,75 @@ def bind_cowl(root):
 
 def hood(body, gold, brass, fabric):
     root = link('Draped cowl', parent=body)
-    # A U-shaped opening running from the breast over the head. Sweep it back
-    # around the temples, gathering the fabric beneath the collar.
-    half = [(0, -.073, .131), (.023, -.071, .123), (.052, -.066, .099),
-            (.074, -.057, .069), (.082, -.054, .028), (.092, -.052, -.015),
-            (.096, -.056, -.053), (.097, -.061, -.084), (.111, -.073, -.127),
-            (.101, -.083, -.15), (.052, -.109, -.183), (.024, -.116, -.21),
-            (0, -.123, -.231)]
-    edge = [(-x, y, z) for x, y, z in half[-1:0:-1]]+half
-    vs = []
-    w = len(edge)
-    for j in range(22):
-        t = j/21
-        for i, (x, y, z) in enumerate(edge):
-            a = (i-w//2)*pi/(w*.5)
-            side = 1 if i > w//2 else -1
-            wave = .004*sin(11*a+7*t)+.005*sin(19*a-5*t)+.012*sin(6*a+3*t)
-            crest = (.026+.014*sin(1.22*a)+wave)*sin(t*pi)**.61
-            k = 1-.995*t**4
-            # Pleats hang down from the temples, widening where the cloth
-            # pools between the stand collar and the shoulder plates.
-            fall = ramp(-z, -.065, .137)
-            gather = fall*sin(t*pi)**.6
-            fold = .021*sin(9*pi*t+.69*side-2*fall)+.008*sin(15*pi*t-3*fall)
-            qx = (x+sin(a)*crest+side*(.018*ramp(t, 0, .24)+gather*(.039+fold)))*k
-            qz = (z+crest*cos(a)+.036*ramp(t, 0, .51)-.041*gather)*k-.095*(1-k)
-            qy = y*(1-t)+.237*t+.008*sin(4*a+8*t)*sin(pi*t)+gather*fold
-            qy += .012*fall*sin(13*a+5*t+.8)*sin(pi*t)**.4
-            vs.append((qx, qy, qz))
-    cloak = grid('Split mantle', vs, w, fabric, root)
-    subdiv(cloak)
-    thicken(cloak, .004)
-    cord('Rolled edge', edge, .0056, fabric, root, res=8)
-    cord('Gold piping', [(x, y-.0059, z, .02+.91*ramp(z, -.117, -.034))
-                          for x, y, z in edge], .00165, gold, root, res=9)
-    # A second set of seams is taken directly from the cloth surface.
-    for j, r in ((1, .00081), (2, .00118)):
-        seam = []
-        for i, (x, y, z) in enumerate(vs[j*w:(j+1)*w]):
-            angle = (i-w//2)*tau/w
-            seam.append((x+.0045*sin(angle), y-.001, z+.0045*cos(angle)))
-        cord('Braiding', seam, r, brass if j == 1 else gold, root, res=9)
-    # Interlaced embroidery follows the same quadratic B-spline as the hem.
+    # The mantle is open under the shoulder plates. Start with its front
+    # edge. The skull supports the upper curve, and the free fabric gathers
+    # where it reaches the stand collar. Each successive rib runs further
+    # back from the face, with the crown drooping toward the nape.
+    hem = [(-.093, -.023, -.193), (-.12, -.052, -.16), (-.118, -.083, -.123),
+           (-.102, -.077, -.096), (-.113, -.091, -.066), (-.101, -.08, -.026),
+           (-.087, -.06, .023), (-.083, -.055, .058), (-.062, -.064, .093),
+           (-.038, -.071, .12), (-.006, -.079, .134),
+           (.021, -.079, .125), (.052, -.072, .104), (.078, -.058, .066),
+           (.084, -.056, .032), (.095, -.063, -.014), (.105, -.082, -.05),
+           (.099, -.10, -.087), (.109, -.087, -.126), (.112, -.049, -.161),
+           (.097, -.024, -.193)]
+    cols, rows = 161, 65
+    u = np.linspace(-1., 1., cols)[None, :]
+    t = np.linspace(0., 1., rows)[:, None]
+
+    def ease(q):
+        f = np.clip(q, 0., 1.)
+        return f*f*(3.-2.*f)
+
+    knots = np.r_[0, 0, 0, np.linspace(0, 1, len(hem)-2), 1, 1, 1]
+    x, y, z = BSpline(knots, np.array(hem), 3)(.5*u[0]+.5).T
+    fall = ease((.068-z)/.196)
+    side = np.tanh(6.*u)
+    taper = 1.-.81*ease((t-.575)/.425)
+    gather = ease(t/.15)*(1.-ease((t-.44)/.52))
+    # Slightly offset the fold at the crown from the parting, then
+    # separate into asymmetric, nearly vertical pleats below the temples.
+    pinch = .009*np.exp(-((u+.051-.119*t)/.079)**2)-.006*np.exp(-((u-.05-.161*t)/.073)**2)
+    # Let the silk settle onto the hair over the crown, leaving
+    # a few millimetres for the flyaways above the main hair mass.
+    support = ease(t/.26)*(1.-ease((t-.435)/.23))
+    hood_top = .018*ease(t/.36)-.124*ease((t-.496)/.519)+gather*pinch
+    hood_top = hood_top-.019*support*np.exp(-(u/.269)**2)
+    crown = z+hood_top*(1.-fall)-fall*.027*ease(t/.37)
+    room = .017*ease(t/.16)+.024*fall*gather
+    pleat = (.016*np.sin(23*t+1.6*fall+.73*side)+.008*np.sin(39*t-4*fall+.45*side))
+    give = .032*np.exp(-((t-.143-.047*fall+.022*side)/.057)**2)
+    give -= .017*np.exp(-((t-.236-.067*fall)/.066)**2)
+    fold = (give+.68*pleat)*gather*(.23+.77*fall)
+    # Fold the sides back into the collar at the lower edge.
+    tuck = ease((-z-.094)/.096)
+    width = (x+side*(room+fold-.024*tuck*(1.-t)))*taper
+    # The first gathered ridge bends over the two shoulder plates.
+    fluting = np.exp(-((t-.14)/.11)**2)*fall
+    back = (1.-t)*(y-.017*tuck)+t*.26+fluting*.006*np.sin(17.*u+4.*t+.32)
+    crown = crown+fluting*.003*np.cos(15.*u-3.*t)
+    panel = np.stack((width, back, crown), axis=-1)
+    cloth = grid('Split mantle', panel.reshape(-1, 3).tolist(), cols, fabric, root)
+    thicken(cloth, .0015)
+
+    # The braid runs on the same surface as the silk. Sample position and
+    # normal together so stitches remain seated on the shoulders as well.
+    normal = np.cross(np.gradient(panel, axis=1), np.gradient(panel, axis=0))
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    cord('Rolled edge', panel[0], .0049, fabric, root, res=3)
+    for j, name, mat, r in ((1, 'Gold piping', gold, .00143),
+                            (7, 'Braiding', brass, .00091), (8, 'Braiding', gold, .00122)):
+        cord(name, panel[j]+normal[j]*r*.51, r, mat, root, res=3)
     thread = surface("Thread", (.61, .291, .069), .57, .31)
-    knots = np.r_[0, 0, np.linspace(0, 1, w-1), 1, 1]
-    hem = BSpline(knots, np.asarray(edge), 2)
-    band = BSpline(knots, np.asarray(seam), 2)
-    ts = np.linspace(.062, .938, 781)
-    lo, hi = hem(ts), band(ts)
-    for j in (-1, 1):
-        path = []
-        for i, t in enumerate(ts):
-            u = .51+.315*j*sin(2*pi*i/20)
-            a = (t-.5)*tau
-            pt = (1-u)*lo[i]+u*hi[i]+np.asarray((sin(a)*.006, -.0031, cos(a)*.005))
-            path.append(tuple(pt))
-        cord('Twined laurel', path, .00058, thread, root, res=1, sides=1)
+    ix = np.linspace(2, cols-3, 793)
+    points = panel+normal*.00046
+    for strand in (-1, 1):
+        iy = 4.+2.45*strand*np.sin(np.arange(len(ix))*tau/24)
+        a, b = ix.astype(int), iy.astype(int)
+        p, q = (ix-a)[:, None], (iy-b)[:, None]
+        low = points[b, a]*(1.-p)+points[b, a+1]*p
+        high = points[b+1, a]*(1.-p)+points[b+1, a+1]*p
+        cord('Twined laurel', low*(1.-q)+high*q, .00068, thread, root, res=2, sides=1)
     return bind_cowl(root)
 
 

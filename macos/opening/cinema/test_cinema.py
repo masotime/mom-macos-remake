@@ -162,6 +162,56 @@ class Wardrobe(unittest.TestCase):
             move(shot, 0.)
             np.testing.assert_array_equal(first, points())
 
+    @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
+    def test_hood_fit(self):
+        import bpy
+        from pathlib import Path
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        from challenger import hood
+        from craft import link
+        from faces import Face, head_transform
+
+        body = link('Hood test')
+        move = hood(body, None, None, None)
+        panels = body.children[0].children
+        cloth = next(p for p in panels if p.type == 'MESH')
+        threads = [p.data.splines[0] for p in panels if p.name.startswith('Twined laurel')]
+        self.assertEqual(len(threads), 2)
+        face = Face(Path(os.environ['MOM_CINEMA_BASE']), body, close=True)
+        parts = [p for p in face.head.children if p.name.startswith(('Countenance', 'Hair cap', 'Nape'))]
+        self.assertEqual(len(parts), 3)
+        for shot in (4, 5, 8, 12):
+            for frame in SHOTS[shot].frames():
+                move(shot, frame/FPS)
+                if shot == 4:
+                    face.head.rotation_euler, face.head.location = head_transform(shot, frame/FPS)
+                else:
+                    face.perform(shot, frame)
+                bpy.context.view_layer.update()
+                deps = bpy.context.evaluated_depsgraph_get()
+                silk = BVHTree.FromObject(cloth, deps)
+                if silk.overlap(silk):
+                    self.fail(f'Lining intersects itself in shot {shot} frame {frame}')
+                # The centre of each thread should stay within its own radius of the cloth.
+                gap = max(silk.find_nearest(Vector(p.co[:3]))[3] for s in threads for p in s.points)
+                self.assertLess(gap, .00068, (shot, frame, gap))
+                if frame not in (0, 20, SHOTS[shot].count-1):
+                    continue
+                for part in parts:
+                    obj = part.evaluated_get(deps)
+                    mesh = obj.to_mesh()
+                    try:
+                        mesh.transform(obj.matrix_world)
+                        head = BVHTree.FromPolygons([v.co[:] for v in mesh.vertices],
+                                                    [p.vertices[:] for p in mesh.polygons])
+                        if silk.overlap(head):
+                            self.fail(f'Hood crosses {part.name} in shot {shot} frame {frame}')
+                        if part.name.startswith('Hair cap'):
+                            distance = min(silk.find_nearest(v.co)[3] for v in mesh.vertices)
+                            self.assertLess(distance, .006, (shot, frame, distance))
+                    finally:
+                        obj.to_mesh_clear()
 
     @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
     def test_hands_clear_the_cloth(self):

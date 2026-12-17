@@ -117,6 +117,11 @@ def sculpt(library, root, elder):
     else:
         v[:, 0] += sign*3*gauss(a, 36, 15)*chin
         v[:, 2] -= 1.3*brow
+        # The template extends into a pair of shoulders. Fit the neck
+        # inside the fixed stand collar below the jaw.
+        neck = unit((-z-112)/63)
+        v[:, 0] *= 1.-.62*neck
+        v[:, 1] -= (v[:, 1]-40)*.56*neck
     # Subtle hollows above the orbital ridge and a heavier upper lid.
     v[:, 2] += (1.4-2.7*unit((z+2)/3))*eye
     mat = flesh(elder)
