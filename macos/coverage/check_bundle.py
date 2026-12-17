@@ -77,14 +77,16 @@ def launch(binary, name, save, stage, helper=None):
             order=["Opening cinematic: 13 scenes", *[f"Opening scene {i} of 13 " for i in range(1,14)],
                    "Finished opening cinematic: 330 frames (330 HD)", message]
             if (binary.parents[1]/"Resources/GameData/Opening.mp4").is_file():
-                order.insert(-2, "Cinematic pictures decoded: 1650")
+                order.insert(-2, f"Cinematic pictures decoded: {picture.TOTAL}")
             check(all(lines.count(part)==1 for part in order), lines[-1200:])
             check([lines.index(part) for part in order]==sorted(lines.index(part) for part in order), log)
             def timestamp(marker):
                 stamp=next(line[:26] for line in lines.splitlines() if marker in line)
                 return datetime.strptime(stamp,"%Y/%m/%d %H:%M:%S.%f")
             elapsed=(timestamp(order[-2])-timestamp(order[0])).total_seconds()
-            check(54 <= elapsed <= 75, f"Unexpected opening duration {elapsed:.2f}s")
+            original = binary.parents[1]/"Resources/GameData/INTRO.LBX"
+            expected = picture.TOTAL/picture.FPS if picture.picture_digest(original) == picture.ORIGINAL else 55
+            check(expected - 1 <= elapsed <= expected + 20, f"Unexpected opening duration {elapsed:.2f}s")
             print(f"13 scenes in {elapsed:.2f}s",flush=True)
             check("Restored campaign" not in lines and "Starting game with" not in lines and
                   "Create neutral player" not in lines and not list((app_log.parent/"Saves").glob("*.magic-save")), log)
@@ -127,7 +129,7 @@ def main():
     opening={}
     if original["INTRO.LBX"]==picture.ORIGINAL:
         opening["picture"]=picture.verify(film.parents[1])
-        opening["picture_frames"]=1650
+        opening["picture_frames"]=picture.TOTAL
     if film.exists() or not opening:
         manifest=json.loads(film.read_text())
         check(manifest["source"]==original["INTRO.LBX"] and len(manifest["frames"])==330, film)

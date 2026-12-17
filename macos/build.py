@@ -58,7 +58,7 @@ def include_opening(data):
         run(['go', 'run', '-mod=readonly', './macos/opening', '--soundtrack', data,
              data/'Opening.f32'], cwd=ROOT, check=True)
         picture.verify(data)
-        print("3D opening with a private 55-second soundtrack", flush=True)
+        print(f"3D opening with a private {picture.TOTAL/picture.FPS:.3f}-second soundtrack", flush=True)
     cache = BUILD / 'opening' / source
     if not cache.is_dir():
         if not (data/'Opening.mp4').exists():

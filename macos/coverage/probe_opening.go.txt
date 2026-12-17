@@ -24,11 +24,17 @@ func (q *audit) opening() {
 	}
 	defer movie.Close()
 	movie.Muted = true
-	keyframes := [...]int{7, 6, 22, 15, 12, 24, 12, 18, 10, 18, 7, 6, 30}
+	keyframes := [...]int{7, 6, 22, 15, 12, 24, 12, 18, 10, 18, 7, 6, 29}
 	all := os.Getenv("MOM_CAPTURE_MOVIE") == "all"
-	scenes := 0
+	scenes, exposure, age := 0, 0, 0
 	for movie.Update() == intro.IntroStateRunning {
-		if movie.Counter%intro.DefaultAnimationSpeed != 5 {
+		// Sample the third picture once per exposure. A global modulus
+		// duplicates long fades and slips across the shorter holds.
+		if exposure != movie.FramesShown {
+			exposure, age = movie.FramesShown, 0
+		}
+		age++
+		if age != 5 {
 			continue
 		}
 		keyframe := movie.CurrentIndex == keyframes[movie.CurrentScene]

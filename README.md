@@ -31,10 +31,10 @@ python3 macos/with_go_cache.py sh -ec '
 
 ### The opening cinematic
 
-The HD build for the tested Classic 1.31 edition includes the full 55-second opening at 2560 × 1440 and 30 fps. It rebuilds the silent picture from 13 project-rendered shots, then mixes the original voices, effects and music from your installation into the private game bundle. All of this happens during packaging. You can skip straight to [Package and launch](#package-and-launch). See [the opening guide](macos/opening/cinema/README.md) to export a private preview or edit a scene.
+The HD build for the tested Classic 1.31 edition includes a 71.83-second opening at 2560 × 1440 and 30 fps. The [cuts and effects follow the full score](macos/opening/cinema/sync.md), including its final chord. Packaging joins 13 project-rendered shots and mixes the original voices, effects and music from your installation into the private game bundle. You can skip straight to [Package and launch](#package-and-launch). See [the opening guide](macos/opening/cinema/README.md) to export a private preview or edit a scene.
 
 <details>
-<summary>Optional restoration of the original 6 fps movie</summary>
+<summary>Optional restoration of the original opening frames</summary>
 
 To also include restored original frames for fallback playback, run this once before packaging. The [restoration tool](macos/opening/bake.py) uses your own `INTRO.LBX`. It checks the model digest and writes 330 frames as 206 distinct images under the ignored `.build/opening/` directory. These commands use [uv](https://docs.astral.sh/uv/) and the [Real-ESRGAN x4plus model](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.1.0). Python and the model are only needed at build time.
 

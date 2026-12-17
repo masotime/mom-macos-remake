@@ -4,13 +4,13 @@
 
 ## The new opening
 
-A normal launch of the HD game with the tested English Classic 1.31 data plays a full-width, 55-second 3D film. The original nine sound cues follow the same timeline as the 13 scenes. The [scene guide](cinema/README.md) covers editing the performances, camera, lighting and effects.
+A normal launch of the HD game with the tested English Classic 1.31 data plays a full-width, 71.83-second 3D film. The 13 scenes and nine sound cues follow the [music through its final chord](cinema/sync.md). The [scene guide](cinema/README.md) covers editing the performances, camera, lighting and effects.
 
-[Watch the local film with sound](../../dist/Previews/Opening/Opening.mp4) or [compare it with Classic](../../dist/Previews/Opening/Compare-opening.html) in Safari. Select a thumbnail to jump to a shot. The arrow keys step through individual frames. Both files contain material from your installation. Keep them together and private. A fresh checkout can [generate both previews](cinema/README.md#export-a-preview-with-sound) after packaging.
+[Watch the local film with sound](../../dist/Previews/Opening/Opening.mp4) or [compare it with Classic](../../dist/Previews/Opening/Compare-opening.html) in Safari. Select a thumbnail to jump to a shot or choose a musical cue to play from one second before the accent. The arrow keys step through individual frames. Both files contain material from your installation. Keep them together and private. A fresh checkout can [generate both previews](cinema/README.md#export-a-preview-with-sound) after packaging.
 
 ## Start a new game
 
-1. Launch the HD app. The movie runs for about 55 seconds. Click or press Escape, Space, Return or keypad Enter to skip. A skip over New Game leaves you on the menu.
+1. Launch the HD app. The movie runs for about 72 seconds. Click or press Escape, Space, Return or keypad Enter to skip. A skip over New Game leaves you on the menu.
 2. Choose [New Game](../../dist/Startup/index.html#custom-new-game). Use the four dropdowns to set difficulty, opponents, land size and magic. **OK** remembers your choices for the next game, even across a restart. **Cancel** leaves the last confirmed choices intact.
 3. Choose a built-in wizard, [Saved Presets](presets.md) or [Custom](../../dist/Startup/index.html#custom-custom) below the portraits. For a custom wizard, select a portrait, type a name and use **Continue** or Return. Spend all 11 picks on books and abilities. Click a position or drag along a shelf and release to set the total for that realm. Click **×** at the left of a row to clear it. Right-click a book for help. Costs are on the right of each ability. Select starting spells for each eligible realm.
 4. Reaching **Select Race** automatically saves a completed custom wizard. Next time, pick the wizard in **Saved Presets** and press **OK** to return here with the same books, retorts and spell choices. Choose your race and banner. The five races on Myrror require the Myrran ability. Name your capital or press Return to accept its name. The first turn starts in the new world.
@@ -30,7 +30,7 @@ The earlier HD launcher always called the Alderkeep demonstration before reachin
 | Area | Implementation and purpose | Evidence |
 | --- | --- | --- |
 | Launch | [main.go](../../game/magic/main.go) routes a normal launch through `runIntro`, `runMainMenu` and `runNewGame`. The window title identifies the HD app on both planes. The demonstration requires `-sample`. | [Signed app receipt](../../dist/Coverage/bundle.json) · [Opening log](../../dist/Startup/opening/game.log) |
-| 3D movie | [The player](../../game/magic/intro/cinema.go) reads 1,650 pictures, following the [private soundtrack](../../game/magic/intro/score.go). The packager [assembles the shots](picture.py). | [Timeline](cinema/edit.py) · [Playback tests](../../game/magic/intro/cinema_test.go) |
+| 3D movie | [The player](../../game/magic/intro/cinema.go) reads 2,155 pictures, following the [private soundtrack](../../game/magic/intro/score.go). The packager [assembles the shots](picture.py). | [Timeline](../../game/magic/intro/cut.json) · [Playback tests](../../game/magic/intro/cinema_test.go) |
 | Original movie | [intro.go](../../game/magic/intro/intro.go) follows elapsed time even when macOS throttles a hidden window. The decoder in [frames.go](../../game/magic/intro/frames.go) streams one scene with two frames of read-ahead. Skipping restores the cursor, stops speech and cancels the stream. | [All 330 frame records](frames.tsv) · [Title](../../dist/Coverage/index.html#frame/OP03) · [Lightning](../../dist/Coverage/index.html#frame/OP09) |
 | Title | [Main menu](../../game/magic/mainview/view.go) keeps New Game in place when Continue appears. [Hover text](../../game/magic/mainview/hd.go) explains the two start modes. The [Load dialog](../../game/magic/gamemenu/menu.go) distinguishes Back from Quit. | [No saves](../../dist/Startup/index.html#opening) · [Two saves](../../dist/Startup/index.html#continue) · [Load](../../dist/Startup/index.html#load) |
 | Game Options | [Four dropdowns](../../game/magic/setup/hd_options.go) and [preferences](../../game/magic/setup/options.go). The confirmed settings live in `~/Library/Application Support/Master of Magic HD/NewGame.json`. | [Select](../../dist/Startup/index.html#options) · [Relaunch and cancel](../../dist/Startup/index.html#remember) |
@@ -70,7 +70,7 @@ The [19 window screenshots](../../dist/Startup/mac/index.html) show the earlier 
 
 ## Previous restoration and setup checks
 
-The game reads the supplied 320 × 200 `INTRO.LBX` sequence, including both logos. The local restoration contains 206 unique 1280 × 800 images for 330 exposures. The player preserves the original motion and aspect ratio, fitting the image to 2304 × 1440 with black side margins on the 2560 × 1440 canvas. It uses six exposures per second, with fades on the logos, title and finale. The restored frames still reflect the limited detail in the source. There are no interpolated animation frames.
+The game reads the supplied 320 × 200 `INTRO.LBX` sequence, including both logos. The local restoration contains 206 unique 1280 × 800 images for 330 exposures. The player preserves the original aspect ratio, fitting the image to 2304 × 1440 with black side margins on the 2560 × 1440 canvas. In HD at normal speed, the matching edition follows the same variable holds and fades as the 3D film. Other edits retain the old playback path. The restored frames still reflect the limited detail in the source. There are no interpolated animation frames.
 
 On representative logos, the title and both wizard close-ups, nearest-neighbor enlargement exposed the original grid. Lanczos and xBR retained more steps or softened small features. The general, x4plus and anime variants of Real-ESRGAN were also compared. x4plus kept the gold title strokes and modeled facial shading most consistently in those samples. The large painted wizard portraits use a separate bounded Catmull–Rom filter. It kept more facial detail than bilinear sampling without spreading neighboring paintings into the crop. No learned model runs during play.
 
@@ -152,4 +152,4 @@ python3 macos/coverage/movie.py "$work/movie"
 '
 ```
 
-The stored `.build/opening/release-exposures` directory belongs to this local run. On a new machine skip the check against that directory and use the fresh captures. The movie report compares exact PNGs. When deliberately changing the rendering or model, review the new images before running `movie.py` with `--write` to accept changed hashes.
+The stored `.build/opening/release-exposures` directory belongs to this local run. On a new machine skip the check against that directory and use the fresh captures. The `MOM_CAPTURE_MOVIE=all` probe compares exact PNGs of the optional restoration using its historical ten-tick exposures and fades. The normal launch tests use the current edit, including the longer logo holds. When deliberately changing the restoration or model, review the new images before running `movie.py` with `--write` to accept changed hashes.

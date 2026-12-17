@@ -7,10 +7,42 @@ from edit import FPS, SHOTS, TOTAL, flash, parse_range, staff
 
 class Cut(unittest.TestCase):
     def test_schedule(self):
-        self.assertEqual(TOTAL, 55 * FPS)
+        self.assertEqual(TOTAL, 2155)
+        self.assertEqual(FPS, 30)
         self.assertEqual([s.start for s in SHOTS.values()],
-                         [0, 75, 135, 285, 375, 500, 660, 780, 940, 1090, 1275, 1425, 1490])
+                         [0, 194, 357, 616, 719, 849, 1024, 1149, 1314, 1481, 1662, 1818, 1883])
         self.assertEqual(SHOTS[13].start + SHOTS[13].count, TOTAL)
+        self.assertEqual([len(s.exposures) for s in SHOTS.values()],
+                         [15, 12, 30, 18, 25, 32, 24, 32, 30, 37, 30, 13, 32])
+        for s in SHOTS.values():
+            for i, start in enumerate(s.exposures):
+                self.assertEqual(s.exposure(start), i)
+                self.assertEqual(s.exposure(start-1), i-1)
+            self.assertEqual(s.exposure(s.count-1), len(s.exposures)-1)
+
+    def test_score_marks(self):
+        from edit import (TITLE_GLINT, STAFF_ARC, TURRET_HIT, WARD_HIT,
+                          FIRST_PASS, SECOND_PASS, LAST_HIT)
+        # The XMI clock has four ticks per picture. Compare against the
+        # actual attack ticks so even a half-picture tie stays exact.
+        for shot, f, tick in (
+            (3, TITLE_GLINT, 1883), (4, 0, 2462), (5, 0, 2876), (6, 0, 3396),
+            (7, 0, 4098), (8, 0, 4595), (8, STAFF_ARC, 5095), (9, 0, 5256),
+            (9, 15, 5316), (9, TURRET_HIT, 5460), (10, 0, 5926), (11, 0, 6646),
+            (11, WARD_HIT, 6756), (12, 0, 7273), (13, 0, 7532),
+            (13, FIRST_PASS, 7753), (13, SECOND_PASS, 7975), (13, LAST_HIT, 8233),
+        ):
+            self.assertLessEqual(abs(4*(SHOTS[shot].start+f)-tick), 2, (shot, f))
+        self.assertGreaterEqual(4*TOTAL-8319, 300)
+
+        # Corresponding Classic images in the recovery player and the viewer.
+        # Thunder starts on the first trace of the bolt above the turret.
+        for shot, exposure, marker in (
+            (8, 26, STAFF_ARC), (9, 3, 15), (9, 9, TURRET_HIT-4),
+            (9, 10, TURRET_HIT), (11, 7, WARD_HIT),
+            (13, 11, FIRST_PASS), (13, 19, SECOND_PASS), (13, 30, LAST_HIT),
+        ):
+            self.assertEqual(SHOTS[shot].exposures[exposure], marker)
 
     def test_performance(self):
         from performance import PHRASES, mouth
@@ -40,9 +72,9 @@ class Cut(unittest.TestCase):
 
     def test_frame_spec(self):
         shot = SHOTS[8]
-        self.assertEqual(parse_range('0,122:133:5,-1', shot), [0, 122, 127, 132, 159])
+        self.assertEqual(parse_range('0,122:133:5,-1', shot), [0, 122, 127, 132, 164])
         with self.assertRaises(IndexError):
-            parse_range('160', shot)
+            parse_range('165', shot)
         with self.assertRaises(ValueError):
             parse_range('9:3', shot)
 
@@ -50,13 +82,17 @@ class Cut(unittest.TestCase):
         from edit import fade
         for n, shot in SHOTS.items():
             profile = [fade(shot, i) for i in shot.frames()]
-            self.assertTrue(0 < min(profile) <= max(profile) == 1.)
+            self.assertTrue(0 <= min(profile) <= max(profile) == 1.)
             if n <= 3:
-                self.assertEqual(profile, profile[::-1])
-                self.assertAlmostEqual(profile[0], 1/26)
+                self.assertEqual((profile[0], profile[-1]), (0., 0.))
+                self.assertEqual(profile.index(1.), (84, 81, 78)[n-1])
+                self.assertEqual(profile[shot.exposures[-1]], 1.)
+                self.assertEqual(sorted(profile[:80]), profile[:80])
+                self.assertEqual(sorted(profile[-35:], reverse=True), profile[-35:])
             elif n == 13:
-                self.assertEqual(profile[0], 1.)
-                self.assertAlmostEqual(profile[-1], 1/17)
+                self.assertEqual(min(profile[:200]), 1.)
+                self.assertEqual(profile[234], .5)
+                self.assertEqual(profile[-3:], [0., 0., 0.])
             else:
                 self.assertEqual(min(profile), 1.)
 
@@ -84,9 +120,9 @@ class Cut(unittest.TestCase):
                     for u, v, x in zip(a[1:], b[1:], tracer(f, path)):
                         self.assertTrue(min(u, v) <= x <= max(u, v))
         self.assertGreater(tracer(55, THROWS[0])[0], .9)
-        self.assertLess(tracer(95, THROWS[1])[0], .1)
-        self.assertGreater(tracer(151, THROWS[2])[2], 1.)
-        self.assertGreater(ward(36), .88)
+        self.assertLess(tracer(111, THROWS[1])[0], .1)
+        self.assertGreater(tracer(175, THROWS[2])[2], 1.)
+        self.assertGreater(ward(27), .88)
         self.assertEqual(ward(149), 0.)
 
     def test_discharge(self):

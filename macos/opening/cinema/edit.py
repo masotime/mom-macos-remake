@@ -1,14 +1,16 @@
 """The cut, in 30 Hz frames. Shot numbers are one-based, local frames zero-based."""
+from bisect import bisect_right
 from dataclasses import dataclass
+import json
 from math import exp, sin
+from pathlib import Path
 
-FPS = 30
+# The native player, mixer, picture renderer and local Classic comparison
+# have to change shots on exactly the same frame. Each exposure is a local
+# offset. A long logo fade or an accented throw can span many new pictures.
+CUT = json.loads((Path(__file__).resolve().parents[3]/'game/magic/intro/cut.json').read_text())
+FPS, TOTAL = CUT['fps'], CUT['frames']
 WIDTH, HEIGHT = 2560, 1440
-SCALE = 5  # five new frames per original exposure
-LENGTHS = (15, 12, 30, 18, 25, 32, 24, 32, 30, 37, 30, 13, 32)
-NAMES = ("Simtex", "MicroProse", "Master of Magic", "The ridge", "The challenge",
-         "The balcony", "The answer", "The threat", "The broken turret",
-         "The invocation", "The ward", "The scream", "Three fireballs")
 
 
 @dataclass(frozen=True)
@@ -17,24 +19,47 @@ class Shot:
     name: str
     start: int
     count: int
+    exposures: tuple
+    fade: tuple
 
     def frames(self):
         return range(self.count)
 
+    def exposure(self, frame):
+        return bisect_right(self.exposures, frame)-1
 
-SHOTS = {i+1: Shot(i+1, name, sum(LENGTHS[:i])*SCALE, LENGTHS[i]*SCALE)
-         for i, name in enumerate(NAMES)}
-TOTAL = sum(LENGTHS)*SCALE
+
+def shots():
+    starts = [row['start'] for row in CUT['shots']]+[TOTAL]
+    for n, row in enumerate(CUT['shots'], 1):
+        start, end = starts[n-1:n+1]
+        at = tuple(row['exposures'])
+        if at[0] != 0 or any(b <= a for a, b in zip(at, at[1:]+(end-start,))):
+            raise ValueError(f'Bad exposure schedule for shot {n}')
+        yield n, Shot(n, row['name'], start, end-start, at, tuple(row.get('fade', ())))
+
+
+SHOTS = dict(shots())
+# Let the letters build to a glint at the first choir entrance, become
+# legible at the second, and reach full brightness by the third.
+TITLE_GLINT = 114
+TITLE_IN, TITLE_FULL = TITLE_GLINT-11, TITLE_GLINT+45
+# Frames *within* each shot. Place the staff, roof collapse and shield
+# contact on the attacks at 42.458, 45.500 and 56.300 s. All layers follow
+# the same markers, from the light in Cycles to debris and the sky in post.
+STAFF_ARC = 125
+TURRET_HIT = 51
+WARD_HIT = 27
 
 
 def fade(shot, frame):
-    """The in-game logo and end fades in display space, sampled at 30 Hz."""
-    duration = 2*shot.count
-    if shot.number <= 3:
-        return min(1., (2*min(frame, shot.count-1-frame)+1)/min(26, duration//3+1))
-    if shot.number == len(SHOTS):
-        return min(1., (duration-2*frame-1)/min(duration, 17))
-    return 1.
+    """Display-space opacity, including the extra holds between cards."""
+    if not shot.fade:
+        return 1.
+    start, lit, dim, end = shot.fade
+    if frame < lit:
+        return clamp((frame-start)/(lit-start))
+    return clamp((end-frame)/(end-dim))
 
 
 def clamp(v, low=0., high=1.):
@@ -65,8 +90,9 @@ def flicker(t):
 
 def staff(frame):
     return (ramp(frame, 97, 127)*.38 +
-            envelope(frame, (122, 0), (129, .36), (131, 1.1), (134, .53),
-                     (138, .91), (142, .45), (148, .79), (156, .28), (160, .4)))
+            envelope(frame-STAFF_ARC, (-5, 0), (0, .86), (2, .22), (4, .36),
+                     (6, 1.1), (9, .53), (13, .91), (17, .45), (23, .79),
+                     (31, .28), (35, .4)))
 
 
 def conjure(frame):
@@ -102,7 +128,7 @@ def parse_range(expr, shot):
 
 
 def ward(frame):
-    return envelope(frame, (0, .12), (21, .52), (35, .93), (49, 1.04),
+    return envelope(frame, (0, .12), (14, .52), (WARD_HIT-1, .93), (WARD_HIT+13, 1.04),
                     (89, .87), (112, .67), (134, .26), (147, 0.))
 
 
@@ -112,13 +138,15 @@ THROWS = (
     ((0, .51, .368, .005), (12, .502, .392, .011), (24, .532, .436, .014),
      (35, .589, .472, .021), (44, .642, .509, .03), (51, .751, .583, .052),
      (55, .943, .712, .099), (60, 1.491, 1.062, .228)),
-    ((43, .51, .369, .005), (56, .517, .404, .011), (70, .502, .452, .018),
-     (78, .475, .468, .025), (85, .422, .493, .034), (90, .365, .532, .043),
-     (95, .057, .695, .104), (99, -.473, .995, .225)),
-    ((74, .51, .369, .004), (90, .516, .406, .012), (104, .501, .421, .016),
-     (124, .467, .475, .026), (133, .452, .493, .035), (140, .468, .486, .073),
-     (145, .489, .493, .216), (148, .495, .496, .564), (151, .501, .505, 1.419)),
+    ((42, .51, .369, .005), (59, .517, .404, .011), (79, .502, .452, .018),
+     (90, .475, .468, .025), (99, .422, .493, .034), (105, .365, .532, .043),
+     (111, .057, .695, .104), (115, -.473, .995, .225)),
+    ((98, .51, .369, .004), (114, .516, .406, .012), (128, .501, .421, .016),
+     (148, .467, .475, .026), (157, .452, .493, .035), (164, .468, .486, .073),
+     (169, .489, .493, .216), (172, .495, .496, .564), (175, .501, .505, 1.419)),
 )
+FIRST_PASS, SECOND_PASS = THROWS[0][-2][0], THROWS[1][-2][0]
+LAST_HIT = THROWS[-1][-1][0]
 
 
 def tracer(frame, track):

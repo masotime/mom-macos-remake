@@ -209,23 +209,35 @@ struct Field {
         return float4(s.power*light,1.-trans);
     }
 
-    // Crossing the fire front fills the field of view with incandescent gas.
+    // Time in seconds from the last drum hit. The camera crosses the fire
+    // front. Bright radial filaments give way to buoyant, cooling gas over
+    // the held note and release. The edit supplies the final fade to black.
     float4 impact(float2 uv, constant Settings &s) const {
         float2 p=(uv-s.origin)*float2(1.7778,1.);
         float r=max(length(p), .0001f);
         float2 dir=p/r;
-        float t=s.t;
-        float3 gas=float3(p*(5.18-2.113*t),1.25*t-r*.464);
+        float age=max(0.f,s.t);
+        float t=1.-exp(-1.61*(s.t+.271))+.48*s.t;
+        float flight=exp(-2.64*age);
+        float2 q=p*float2(1.,1.-.31*saturate(age));
+        q.y+=.63*age*age/(1.+age);
+        q.x+=.045*age+.071*sin(q.y*6.+t*3.)*(1.-flight);
+        float3 gas=float3(q*(3.91+2.17*exp(-2.*t)),1.25*t-r*.464);
         float ash=turbulence(gas,t,7);
-        float pockets=turbulence(gas*1.876+.54*ash,t,5);
+        float pockets=turbulence(gas*1.876+.54*ash,t,6);
         float3 v=float3(dir*1.91,t*-1.9+r*.71)+.47*ash;
         float ray=turbulence(float3(dir*13.424, r*.24-t),t,5);
         float g=turbulence(v,t,7);
         float f=turbulence(v*2.733+g*.475,t,6);
-        float q=saturate(1.-r*1.24);
-        float heat=.443+.412*q+.26*g+.347*f+.18*ray+.49*ash+.427*pockets;
-        float3 fire=thermal(heat);
-        fire+=float3(1.,.521,.048)*(.055+.143*q+(1.12-.87*t)*q*q*q);
+        float core=saturate(1.-r*1.18);
+        float heat=.47+.41*core+(.26*g+.347*f+.18*ray)*flight
+                   +.49*ash+.427*pockets-.41*age;
+        float3 fire=thermal(heat)*exp(-.87*age*age);
+        float shock=exp(-abs(s.t)*(s.t<0. ? 61. : 19.));
+        fire+=float3(1.,.779,.354)*(2.64+6.*core)*shock;
+        fire+=float3(1.,.521,.048)*(.055+.143*core+1.12*core*core*core)*flight;
+        float sparks=smoothstep(.47,.683,pockets+.24*ash+.25*turbulence(gas*8.,t,4));
+        fire+=float3(1.,.236,.018)*sparks*(1.-flight)*exp(-.91*age);
         return float4(fire,s.power);
     }
 

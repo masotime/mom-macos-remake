@@ -9,7 +9,7 @@ from craft import (link, lamp, sky, surface, lathe, ellipsoid, block,
                    emitter, cord, camera, orient, radiance)
 from stone import Bond, rock, stonework, arch, brazier
 from valley import mountains, escarpment, terrain, rowan
-from edit import FPS, ramp, flash, rumble, ward, flicker, THROWS, tracer
+from edit import FPS, ramp, flash, rumble, ward, flicker, THROWS, tracer, TURRET_HIT, WARD_HIT
 
 # The same stonework and architectural sightlines are used for each angle.
 CORNER = 20.45
@@ -232,7 +232,7 @@ class Breach:
             self.fall.append((ob, origin, velocity, spin, hit, ground))
 
     def move(self, frame):
-        t = (frame-50)/FPS
+        t = (frame-TURRET_HIT)/FPS
         for root, hide in ((self.intact, t > 0.), (self.broken, t <= 0.)):
             for ob in root.children_recursive:
                 ob.hide_render = hide
@@ -330,15 +330,16 @@ def build(args):
                 tree.rotation_euler.y = .012*sin(1.86*t+i)+.006*sin(3.3*t)
         if shot == 9:
             damage.move(f)
-            spark.data.energy = flash(f-50)*19952.+rumble(f)*1652.
-            burnt.data.energy = ramp(f, 49, 56)*(1.-ramp(f, 62, 134))*2596.*flicker(t)
+            hit = f-TURRET_HIT
+            spark.data.energy = flash(hit)*19952.+rumble(f)*1652.
+            burnt.data.energy = ramp(hit, -1, 6)*(1.-ramp(hit, 12, 84))*2596.*flicker(t)
             # Short, damped movement of the camera immediately after impact.
-            shake = ramp(f, 49, 51)*(1.-ramp(f, 52, 74))
-            cam.location.z += .221*shake*cos((f-52)*1.48)
-            cam.location.x += .138*shake*sin((f-51)*1.28)
+            shake = ramp(hit, -1, 1)*(1.-ramp(hit, 2, 24))
+            cam.location.z += .221*shake*cos((hit-2)*1.48)
+            cam.location.x += .138*shake*sin((hit-1)*1.28)
         if shot == 11:
             pulse = ward(f)*flicker(t)
-            shield.data.energy = 4183*pulse+14520.*flash(f-36)
+            shield.data.energy = 4183*pulse+14520.*flash(f-WARD_HIT)
             alt.data.energy = pulse*3139.
         orient(cam, target)
         for source, path in zip(missiles, THROWS):
@@ -354,7 +355,7 @@ def build(args):
             else:
                 source.data.energy = 0.
         if shot == 9:
-            cam.rotation_euler.rotate_axis("Z", .0095*shake*sin((f-52)*1.45))
+            cam.rotation_euler.rotate_axis("Z", .0095*shake*sin((hit-2)*1.45))
         return {'turret': TURRET, 'spire': LANTERN, 'gallery': BALCONY,
                 'portal': (0., -.6, 0.)}
 

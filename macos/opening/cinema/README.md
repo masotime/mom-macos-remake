@@ -2,8 +2,10 @@
 
 These are editable sets and rigs. The game doesn't run Blender. Shot numbers
 are one-based, with a separate local frame counter starting at zero after
-each cut. [The edit list](edit.py) keeps each of the 330 exposures on the
-same timeline at five new frames per exposure.
+each cut. [The edit list](../../../game/magic/intro/cut.json) places 330
+Classic exposures across 2,155 HD frames. The renderer, player, soundtrack
+and comparison page all read it. See [the cue sheet](sync.md) for the
+timing measurements, including the holds on the titles and the final chord.
 
 ## Reproduce a shot on Apple silicon
 
@@ -49,14 +51,18 @@ when finished.
 
 - [The challenger](challenger.py) controls shots 5, 8 and 12. The staff marker
   follows the animated finial in projection. It drives both [the discharge](effects.py)
-  and the illumination of the [storm deck](atmosphere.metal).
+  and the illumination of the [storm deck](atmosphere.metal). The fitted
+  crown turns with the skull. The folds below the jaw gradually pick up the
+  shoulder motion. The trim is sampled on the rounded cloth surface.
 - [The faces](faces.py) use mesh-distance lip weights to distinguish the
   upper and lower lips. The [mouth poses](performance.py) are in
   shot-local seconds. The closed lips, stressed vowels and pauses follow
   the original recordings. The strongest vowel of the threat lands at
   frame 114 in shot 8. [The checks](test_cinema.py) cover these timing
   marks without recordings or Blender. Shot 12 has two cries,
-  with a catch of breath between frames 28 and 46.
+  with a catch of breath between frames 28 and 46. Speech drives the lips
+  and jaw. Separate, sparse keys turn the head around the neck at changes
+  of intent. Save the larger recoil for the reaction in shot 12.
 - [The modelling helpers](craft.py) build meshes in metres and use linear
   RGB. The player only sees finished frames.
 - [The balcony](balcony.py) shares an arched passage, stone gallery and
@@ -64,27 +70,33 @@ when finished.
   records a second camera distance EXR for each frame. Keep the matching
   `NNN.z.exr` with the colour plate. The plasma builds from the fingertips
   and passes behind the shoulder, with the face occluding the plume.
-  The folded and extended poses share a pair of articulated undersleeves.
-  The braid is evaluated against the folds of the outer sleeves. Supplying
-  `MOM_CINEMA_BASE` to the tests checks both subdivided hands against
-  each other, the undersleeves and the opposite sleeves on all 465 frames.
+  The folded and extended poses share arm lengths and articulated undersleeves.
+  [The drape solver](drape.py) locates the elbow from the shoulder and wrist.
+  It settles the fabric for a second before frame zero, then advances at
+  120 Hz with gravity, drag and a heavier embroidered hem. One shell carries
+  the lining and rim. The braid follows the subdivided surface. Supplying
+  `MOM_CINEMA_BASE` to the tests checks the two hands, sleeve clearance
+  and trim attachment on all 481 frames, plus the fit of the hood.
 - [Stonework](stone.py) and the [mountain folds](valley.py) use seeded
   variation. The skyline is defined in the starting frame and stays in
   world space on a camera move.
 - [The keep](keep.py) is seen in shots 3, 9, 11 and 13. The break occurs
-  at frame 50 of shot 9. The remaining two views share the same fractured
+  at frame 51 of shot 9. The remaining two views share the same fractured
   geometry. The storm rolls before impact, with a flash in the clouds at
   frames 15 and 32. The current splits across the curved ward in shot 11
-  after frame 54. The stonework masks the far side of those arcs.
+  at frame 27. The stonework masks the far side of those arcs.
   The atmospheric passes integrate the dust cloud, the
   lantern ward and the three throws. Change [the trajectories](edit.py) to
   move both the light sources on the ground and the animated projectiles.
-  At the default frame rate the first two pass the lens at 55 and 95, and
-  the third fills the frame around 150.
+  The first two pass the lens at 55 and 111. The third fills the frame
+  at 175. The compositor renders the flash and cooling embers from there
+  through the final fade, so the castle plates end at frame 174.
+  Run `process.py` with `--shot 13 --frames 175,218,245` to check that
+  effect in isolation. An empty source folder gives full-size frames.
 - [The opening titles](cards.py) are independent 3D sets. The custom curves
   in [lettering.py](lettering.py) define the raised, bevelled inscriptions.
   For shot 3, render the castle first, then run `shoot.py` again with
-  `--shot 3 --inscription --frames 33:` for the separate title pass.
+  `--shot 3 --inscription --frames 104:` for the separate title pass.
   The compositor combines them using a gradual shadow and light sweep.
 - [The ridge](ridge.py) stages the uphill approach of the challenger and
   seven guards. Each guard's grip follows the moving standard. The camera looks up
@@ -127,26 +139,34 @@ published only after it passes. Keep any export with game audio private.
 before starting [AVFoundation](../../../game/magic/intro/cinema_darwin.m).
 It reads one frame at a time with a four-picture ring. The Mac reader checks
 geometry, duration and every presentation time. A broken frame switches to
-the restoration at that exposure. Playback at a custom speed, modded edits
-and builds without a native reader use the previous path.
+the restoration at the corresponding exposure. A matching HD installation
+keeps the same timing even without a native reader. Custom speeds and
+other editions retain the earlier fixed-duration exposure clock.
 
 [The mix](../../../game/magic/intro/score.go) uses the game's own XMI synth,
 soundfont and voice/effect decoder. Each of the nine cues starts at the exact
 sample corresponding to [the game's cue table](../../../game/magic/intro/intro.go).
-The three thunder strikes share a sample. The score dips under the dialogue
+The three thunder strikes share a sample. [The final recording](../../../game/magic/intro/finale.go)
+uses crossfades in the wind between passes. The score dips under the dialogue
 and comes back up for the final throws. A 10 ms ramp handles interrupted
 effect tails. Stereo peaks share one gain across the cut. The resulting
 `Opening.f32` is private. It has two interleaved 32-bit floating-point channels
-at 44,100 Hz and lasts exactly 2,425,500 stereo pairs. It is disposable and
+at 44,100 Hz and lasts exactly 3,167,850 stereo pairs. It is disposable and
 must never be added to Git.
+
+If the premix is missing or truncated, the player starts the live score
+once and prepares the nine cues during the logos. The HD cut still uses
+the retimed wind and flybys. This recovery path uses the game clock and
+separate audio players, so it lacks the premix's sample-accurate alignment
+and automatic music levels. Repackage to restore the premix.
 
 On a cold launch, [the player](../../../game/magic/intro/intro.go) draws
 the first picture before starting the soundtrack. A hidden window can
 delay that start by at most one second. The movie follows the same sound
 clock as spell discovery, or elapsed time when muted. For small timing
 corrections it waits until the current picture has been drawn before
-uploading the next one. After a long pause it can catch up a full Classic
-exposure per update. A skip stops the sound and cancels the reader before
+uploading the next one. After a long pause it can catch up by five HD
+pictures per update. A skip stops the sound and cancels the reader before
 handing input to the menu.
 
 ```sh
@@ -155,11 +175,13 @@ python3 macos/with_go_cache.py go test -mod=readonly -count=1 -race ./game/magic
 ```
 
 That test includes cancellation with a full queue, a mid-exposure failure,
-the original timing and all 1,650 native frames when the packaged data is
+variable holds and all 2,155 native frames when the packaged data is
 present. Set `MOM_DATA` as in the [main guide](../../../README.md) for the
-additional Classic and audio checks. The audio tests compare all nine
-recordings with both channels of the local mix. Each cue must correlate
-most strongly at its original start when compared with shifts of one
+additional Classic and audio checks. [The audio tests](../../../game/magic/intro/cinema_test.go)
+isolate the orchestral ending by subtracting the two channels. They then
+subtract an independent render of the score to check the nine sound cues
+on each channel, including the decay of the thunder. Each recording must
+match more closely at its scheduled position than when shifted by one
 sample or one HD frame in either direction.
 
 ### Check playback in a visible window
@@ -170,6 +192,16 @@ To check smoothness, keep the window visible for the whole run. Count
 distinct values of `intro.Pictures` at the end of [`Intro.Draw`](../../../game/magic/intro/intro.go).
 Several draws can show the same picture on a 60 Hz display. When the window
 is fully covered, macOS can limit draws while the audio clock keeps advancing.
+
+For the 71.83-second cut the signed app reached the menu in 72.10 seconds.
+A separate run with the packaged picture and mix drew all 2,155 pictures
+into a 2560 × 1440 Metal surface. With the mixer running at zero volume,
+we compared the first draw of each picture with the audio player's position
+after accounting for the Mac output queue. Across the 18 [musical cues](sync.md)
+the clock was between 8.2 ms behind and 12.4 ms ahead of picture time.
+At the final flash it was 1.5 ms ahead. These are software clock readings.
+Physical speaker and display latency can vary. Skipping with a click, Escape,
+Space, Return or keypad Enter also passed the menu and game setup checks.
 
 For the first 3D release (`665cd91`), the visible 2560 × 1440 render drew
 all 1,650 pictures. With the window completely covered, the same test drew
@@ -237,7 +269,8 @@ python3 macos/with_go_cache.py python3 macos/opening/compare.py
 Open [the comparison](../../../dist/Previews/Opening/Compare-opening.html)
 in Safari. The two panels share the HD movie's playback clock. The Classic
 panel uses the original 320 × 200 aspect ratio with narrow black bars.
-The strip jumps to each cut. Turn on **Loop shot** to study an effect or
+The strip jumps to each cut. The musical cue menu starts playback one
+second before the selected beat. Turn on **Loop shot** to study an effect or
 a line of dialogue. Left and right step one HD frame. Hold Shift to step
 one Classic frame at a time.
 

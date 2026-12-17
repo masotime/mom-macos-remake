@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 from deliver import encode, inspect, join
-from edit import SHOTS
+from edit import SHOTS, TITLE_IN, LAST_HIT
 
 HERE = Path(__file__).resolve().parent
 SAMPLES = {1: 32, 2: 32, 3: 40, 4: 42, 5: 48, 6: 40, 7: 48, 8: 48, 9: 48, 10: 48,
@@ -16,9 +16,10 @@ SAMPLES = {1: 32, 2: 32, 3: 40, 4: 42, 5: 48, 6: 40, 7: 48, 8: 48, 9: 48, 10: 48
 def render(number, base, working):
     cmd = [sys.executable, HERE/'shoot.py', '--base', base, '--shot', str(number),
            '--out', working]
-    subprocess.run(cmd+['--samples', str(SAMPLES[number])], check=True)
+    selected = ['--frames', f':{LAST_HIT}'] if number == 13 else []
+    subprocess.run(cmd+selected+['--samples', str(SAMPLES[number])], check=True)
     if number == 3:
-        subprocess.run(cmd+['--inscription', '--frames', '33:', '--samples', '36'], check=True)
+        subprocess.run(cmd+['--inscription', '--frames', f'{TITLE_IN+1}:', '--samples', '36'], check=True)
 
 
 def main():

@@ -2,13 +2,18 @@
 from hashlib import sha256
 from pathlib import Path
 
+if __package__:
+    from .cinema.edit import FPS, SHOTS, TOTAL
+else:
+    from cinema.edit import FPS, SHOTS, TOTAL
+
 ORIGINAL = '3c092a724ecf301aaa818600a28923e2ea241527d35f30fd71e3fc445f71563e'
 REELS = Path(__file__).resolve().parent/'cinema/reels'
-NAMES = tuple(f'{i:02}.mp4' for i in range(1, 14))
+NAMES = tuple(f'{i:02}.mp4' for i in SHOTS)
 HEADER = 'Opening.header'
 MOVIE = 'Opening.mp4'
 SUMS = 'Opening.sha256'
-PAIRS = 55*44100
+PAIRS = TOTAL*(44100//FPS)
 
 
 def picture_digest(path):

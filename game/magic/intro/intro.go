@@ -22,7 +22,7 @@ const (
 	IntroStateDone
 )
 
-// Six exposures per second at the game's normal 60 updates per second.
+// Default for the original stills. The matched HD cut has variable holds.
 const DefaultAnimationSpeed = 10
 
 type Scene int
@@ -73,17 +73,19 @@ type Intro struct {
 	Pictures       int
 	Muted          bool
 
-	cache    *lbx.LbxCache
-	frames   <-chan frame
-	cancel   context.CancelFunc
-	active   frame
-	image    *ebiten.Image
-	player   *audiolib.Player
-	rendered bool
-	score    *music.CuePlayer
-	preroll  time.Time
-	started  time.Time
-	drawn    int
+	cache   *lbx.LbxCache
+	frames  <-chan frame
+	done    <-chan struct{}
+	cancel  context.CancelFunc
+	active  frame
+	image   *ebiten.Image
+	player  *audiolib.Player
+	timed   bool // Follow the HD edit, including during a decoder fallback.
+	score   *music.CuePlayer
+	takes   map[cue]func() (effect, error)
+	preroll time.Time
+	started time.Time
+	drawn   int
 }
 
 func MakeIntro(cache *lbx.LbxCache, speed uint64) (*Intro, error) {
@@ -95,7 +97,8 @@ func MakeIntro(cache *lbx.LbxCache, speed uint64) (*Intro, error) {
 		return nil, fmt.Errorf("invalid opening with %d scenes and speed %d", movie.TotalEntries(), speed)
 	}
 	var reader decoder
-	if scale.HD && speed == DefaultAnimationSpeed && movie.TotalEntries() == len(exposures) {
+	timed := scale.HD && speed == DefaultAnimationSpeed && movie.TotalEntries() == len(cut.Shots) && matchCut(cache.Base)
+	if timed {
 		reader = picture(cache.Base)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -103,10 +106,11 @@ func MakeIntro(cache *lbx.LbxCache, speed uint64) (*Intro, error) {
 	go stream(ctx, movie, cache.Base, scale.HD, reader, frames)
 	return &Intro{
 		MaxScene:       Scene(movie.TotalEntries()),
-		rendered:       reader != nil,
+		timed:          timed,
 		AnimationSpeed: speed,
 		cache:          cache,
 		frames:         frames,
+		done:           ctx.Done(),
 		cancel:         cancel,
 	}, nil
 }
@@ -119,6 +123,20 @@ func (intro *Intro) stopSound() {
 	}
 }
 
+func (intro *Intro) liveSound(at cue) (*audiolib.Player, error) {
+	load := intro.takes[at]
+	if load == nil {
+		return audio.LoadSound(intro.cache, sounds[at])
+	}
+	take, err := load()
+	if err != nil {
+		return nil, err
+	}
+	player := audio.Context.NewPlayerFromBytes(take.pcm)
+	player.SetVolume(take.gain)
+	return player, nil
+}
+
 // Close is also used on a skip, a window close and an interrupted test.
 func (intro *Intro) Close() {
 	if intro.cancel == nil {
@@ -126,6 +144,7 @@ func (intro *Intro) Close() {
 	}
 	intro.cancel()
 	intro.cancel = nil
+	intro.takes = nil
 	intro.stopSound()
 	if intro.score != nil {
 		intro.score.Pause()
@@ -148,7 +167,7 @@ func (intro *Intro) Play(m *music.Music, now time.Time) IntroState {
 		return IntroStateDone
 	}
 	if intro.started.IsZero() {
-		if intro.rendered && intro.drawn == 0 && (intro.Counter == 0 || intro.active.rendered) {
+		if intro.timed && intro.drawn == 0 && (intro.Counter == 0 || intro.active.rendered) {
 			if intro.preroll.IsZero() {
 				intro.preroll = now
 				intro.Muted = !m.Enabled
@@ -177,7 +196,7 @@ func (intro *Intro) Advance(elapsed time.Duration) IntroState {
 	// corrections defer that second upload to the next displayed frame.
 	// Still catch up a full exposure at a time after a long suspension.
 	if intro.active.rendered && target <= intro.Counter+intro.AnimationSpeed {
-		stop = min(stop, uint64(intro.drawn+1)*(DefaultAnimationSpeed/picturesPerExposure))
+		stop = min(stop, uint64(intro.drawn+1)*ticksPerPicture)
 	}
 	for intro.Counter < stop {
 		if intro.Update() == IntroStateDone {
@@ -196,7 +215,14 @@ func (intro *Intro) Update() IntroState {
 		return IntroStateDone
 	}
 	first := intro.Counter%intro.AnimationSpeed == 0
-	if first || (intro.active.rendered && intro.Counter%(DefaultAnimationSpeed/picturesPerExposure) == 0) {
+	picture := intro.Counter%ticksPerPicture == 0
+	if intro.timed {
+		// Read each new picture from the movie, but only advance the
+		// archive player and dispatch sound at an exposure boundary.
+		n := int(intro.Counter / ticksPerPicture)
+		first = picture && (n == 0 || n >= pictureCount() || cut.timeline[n] != cut.timeline[n-1])
+	}
+	if first || (intro.active.rendered && picture) {
 		next, ok := <-intro.frames
 		if !ok {
 			intro.Close()
@@ -225,8 +251,9 @@ func (intro *Intro) Update() IntroState {
 				intro.Restored++
 			}
 		}
-		if id, play := sounds[cue{next.scene, next.index}]; first && play && intro.score == nil && !intro.Muted && audio.Context != nil {
-			player, err := audio.LoadSound(intro.cache, id)
+		at := cue{next.scene, next.index}
+		if id, play := sounds[at]; first && play && intro.score == nil && !intro.Muted && audio.Context != nil {
+			player, err := intro.liveSound(at)
 			if err != nil {
 				log.Printf("Unable to load opening sound %d: %v", id, err)
 			} else {
@@ -243,6 +270,9 @@ func (intro *Intro) Update() IntroState {
 func (intro *Intro) brightness() float32 {
 	if intro.active.rendered {
 		return 1 // The CG cut includes the same fades as the standalone preview.
+	}
+	if intro.timed {
+		return cut.Shots[intro.CurrentScene].opacity(int((intro.Counter - 1) / ticksPerPicture))
 	}
 	// Fade the two logos and title in and out. Keep the dramatic cuts
 	// between later shots, then fade the last flash into the title screen.

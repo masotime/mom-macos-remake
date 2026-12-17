@@ -7,6 +7,11 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+if __package__:
+    from .picture import FPS, PAIRS, TOTAL
+else:
+    from picture import FPS, PAIRS, TOTAL
+
 ROOT = Path(__file__).resolve().parents[2]
 PREVIEWS = ROOT/'dist/Previews/Opening'
 DEFAULT = ROOT/'dist/Master of Magic HD.app/Contents/Resources/GameData'
@@ -31,12 +36,12 @@ def streams(path, with_audio):
     if len(tracks) != (2 if with_audio else 1):
         raise ValueError(f'Unexpected track count in {path}')
     for track in tracks:
-        if track['start_pts'] != 0 or Fraction(track['time_base'])*track['duration_ts'] != 55:
+        if track['start_pts'] != 0 or Fraction(track['time_base'])*track['duration_ts'] != Fraction(TOTAL, FPS):
             raise ValueError(f'Unexpected start time or duration in {path}')
     video = tracks[0]
     if (video['codec_tag_string'] != 'hvc1' or video['pix_fmt'] != 'yuv420p10le' or
             (video['width'], video['height']) != (2560, 1440) or
-            int(video['nb_frames']) != 1650 or Fraction(video['avg_frame_rate']) != 30):
+            int(video['nb_frames']) != TOTAL or Fraction(video['avg_frame_rate']) != FPS):
         raise ValueError(f'Expected the complete HD picture in {path}')
     if with_audio:
         audio = tracks[1]
@@ -46,7 +51,7 @@ def streams(path, with_audio):
 
 def export(data, folder):
     source, mix = data/'Opening.mp4', data/'Opening.f32'
-    if mix.stat().st_size != 55*44100*8:
+    if mix.stat().st_size != PAIRS*8:
         raise ValueError('Unexpected soundtrack length')
     streams(source, False)
     target = folder/'Opening.mp4'
@@ -59,6 +64,7 @@ def export(data, folder):
             'ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-i', source,
             '-f', 'f32le', '-ar', '44100', '-ac', '2', '-i', mix,
             '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '288k',
+            '-movie_timescale', '44100',
             '-metadata', 'title=Master of Magic HD — Opening', '-movflags', '+faststart', output,
         ], check=True)
         streams(output, True)
@@ -69,13 +75,13 @@ def export(data, folder):
         manifest = output.with_suffix('.json')
         manifest.write_text(json.dumps(dict(
             picture_sha256=digest(source), soundtrack_sha256=digest(mix),
-            file_sha256=digest(output), frames=1650, seconds=55, fps=30,
+            file_sha256=digest(output), frames=TOTAL, seconds=TOTAL/FPS, fps=FPS,
             video='HEVC Main 10, 2560x1440, stream copy',
             audio='Private Classic voice and effect recordings, original XMI score, 44100 Hz stereo AAC',
         ), indent=2)+'\n')
         output.replace(target)
         manifest.replace(target.with_suffix('.json'))
-    print(f'Checked all 1,650 frames and 55 s of audio in {target}')
+    print(f'Checked all {TOTAL:,} frames and {PAIRS:,} stereo sample pairs in {target}')
 
 
 if __name__ == '__main__':

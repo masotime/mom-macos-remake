@@ -17,11 +17,9 @@ import (
 )
 
 const (
-	picturesPerExposure = 5
-	pictureFPS          = 6 * picturesPerExposure
-	pictureWidth        = 2560
-	pictureHeight       = 1440
-	cutArchiveSHA       = "3c092a724ecf301aaa818600a28923e2ea241527d35f30fd71e3fc445f71563e"
+	pictureWidth  = 2560
+	pictureHeight = 1440
+	cutArchiveSHA = "3c092a724ecf301aaa818600a28923e2ea241527d35f30fd71e3fc445f71563e"
 )
 
 // The stream owns the decoder. Pixels are copied into a small ring of
@@ -34,15 +32,16 @@ type decoder interface {
 // Set on platforms with a native reader. The game does not require FFmpeg.
 var openPicture func(path string, width, height, count, fps int) (decoder, error)
 
-func pictureCount() int {
-	return exposure(SceneFinale+1, 0) * picturesPerExposure
-}
-
 func matchCut(base fs.FS) bool {
+	if base == nil {
+		return false
+	}
 	data, err := fs.ReadFile(base, "INTRO.LBX")
 	return err == nil && fmt.Sprintf("%x", sha256.Sum256(data)) == cutArchiveSHA
 }
 
+// Only called after checking matchCut. An unavailable decoder or absent
+// reel still lets this edition use the edit list with the restored frames.
 func picture(base fs.FS) decoder {
 	if base == nil || openPicture == nil {
 		return nil
@@ -56,8 +55,7 @@ func picture(base fs.FS) decoder {
 	}
 	defer file.Close()
 	disk, ok := file.(*os.File)
-	if !ok || !matchCut(base) {
-		// Zip-backed data and alternate edits retain their own introduction.
+	if !ok {
 		return nil
 	}
 	path, err := filepath.Abs(disk.Name())
@@ -80,30 +78,25 @@ func streamPicture(ctx context.Context, movie decoder, frames chan<- frame, boun
 	defer movie.close()
 	ring := make([]*image.RGBA, cap(frames)+2)
 	done := cue{scene: SceneFinale + 1}
-	n := 0
-	for scene, count := range exposures {
-		for i := range count {
-			for range picturesPerExposure {
-				if ctx.Err() != nil {
-					return done
-				}
-				slot := n % len(ring)
-				if ring[slot] == nil {
-					ring[slot] = image.NewRGBA(bounds)
-				}
-				im := ring[slot]
-				if !movie.read(im.Pix, n) {
-					log.Printf("Cinematic picture ended at %d. Resuming scene %d exposure %d", n, scene+1, i)
-					return cue{Scene(scene), i}
-				}
-				next := frame{scene: Scene(scene), index: i, count: count, picture: im, restored: true, rendered: true}
-				select {
-				case frames <- next:
-				case <-ctx.Done():
-					return done
-				}
-				n++
-			}
+	for n, at := range cut.timeline {
+		if ctx.Err() != nil {
+			return done
+		}
+		slot := n % len(ring)
+		if ring[slot] == nil {
+			ring[slot] = image.NewRGBA(bounds)
+		}
+		im := ring[slot]
+		if !movie.read(im.Pix, n) {
+			log.Printf("Cinematic picture ended at %d. Resuming scene %d exposure %d", n, at.scene+1, at.index)
+			return at
+		}
+		next := frame{scene: at.scene, index: at.index, count: len(cut.Shots[at.scene].Exposures),
+			picture: im, restored: true, rendered: true}
+		select {
+		case frames <- next:
+		case <-ctx.Done():
+			return done
 		}
 	}
 	return done
@@ -119,7 +112,7 @@ func readMix(base fs.FS) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	want := exposure(SceneFinale+1, 0) * samplesPerExposure * 8
+	want := pictureCount() * samplesPerPicture * 8
 	if stat.Size() != int64(want) {
 		return nil, fmt.Errorf("expected %d soundtrack bytes, found %d", want, stat.Size())
 	}
@@ -136,7 +129,7 @@ func (intro *Intro) StartSoundtrack(m *music.Music) {
 	if intro.Muted {
 		return
 	}
-	if intro.rendered && audio.Context != nil {
+	if intro.timed && audio.Context != nil {
 		track, err := readMix(intro.cache.Base)
 		if err == nil {
 			intro.score, err = music.NewCuePlayer(track)
@@ -149,6 +142,9 @@ func (intro *Intro) StartSoundtrack(m *music.Music) {
 			return
 		}
 		log.Printf("Using live opening sound: %v", err)
+		if fx, err := intro.cache.GetLbxFile("soundfx.lbx"); err == nil {
+			intro.takes = prepareTakes(fx, intro.done)
+		}
 	}
 	m.PlaySong(music.SongIntro)
 }

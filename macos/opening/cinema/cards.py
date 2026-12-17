@@ -6,7 +6,7 @@ import bpy
 
 from craft import (camera, link, sky, lamp, surface, emitter, bsdf, paint, rgb_ramp,
                    shader_node, variation, relief, ellipsoid, mesh, block, orient)
-from edit import ramp
+from edit import SHOTS, TITLE_IN, ramp
 from lettering import contours, GLYPHS, TECH
 
 SANS = Path(__file__).resolve().parents[3]/'ebitenui/_examples/demo/assets/fonts/notosans-bold.ttf'
@@ -94,8 +94,8 @@ def studios(root):
                  (x*(1-.238*k), y*(1-.238*k), z)], [(0, 1, 2)], dye, beams, False)
 
     def pose(f):
-        orb.rotation_euler.y = radians(.412*f)
-        beams.rotation_euler.z = radians(.029*(f-35))
+        orb.rotation_euler.y = radians(.186*f)
+        beams.rotation_euler.z = radians(.013*(f-96))
     return pose
 
 
@@ -114,7 +114,7 @@ def publisher(root):
         line.visible_shadow = False
 
     def pose(f):
-        root.rotation_euler.y = .083*sin((f-30)*.054)
+        root.rotation_euler.y = .083*sin((f/SHOTS[2].count-.5)*3.24)
     return pose
 
 
@@ -134,7 +134,7 @@ def title(root):
     calligraphy(root, 'of', (-.142, 1.521), 1.934, 1.159, mats, lean=.271, spacing=-3.)
 
     def pose(f):
-        size = .967+.033*ramp(f, 24, 143)
+        size = .967+.033*ramp(f, TITLE_IN-10, SHOTS[3].count-12)
         root.scale = (size,)*3
     return pose
 
@@ -159,7 +159,10 @@ def build(args):
         key.data.size = 2.16
     def pose(frame):
         motion(frame)
-        u = frame/(75 if args.shot == 1 else (60 if args.shot == 2 else 150))
+        u = frame/SHOTS[args.shot].count
+        if args.shot == 3:
+            # Cross the face of the lettering as the choir enters.
+            u = ramp(frame, TITLE_IN-14, SHOTS[3].count-12)
         key.location.x = -9.+u*18.19
         key.location.y = 1.642*cos(2.4*u)
         orient(key, (0., 0., 0.))

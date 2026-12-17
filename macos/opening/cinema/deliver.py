@@ -51,7 +51,8 @@ def encode(src, volume, shot, destination):
             '-crf', '15', '-preset', 'slow', '-x265-params',
             'pools=7:log-level=error:aq-mode=3:aq-strength=0.8:no-sao=1:keyint=60:open-gop=0:'
             'colorprim=bt709:transfer=bt709:colormatrix=bt709',
-            '-video_track_timescale', '30000', path,
+            # Millisecond movie times would round non-integral cuts before concat.
+            '-movie_timescale', '30000', '-video_track_timescale', '30000', path,
         ]
         with subprocess.Popen(command, stdin=subprocess.PIPE) as movie:
             with movie.stdin as pipe:
@@ -85,7 +86,7 @@ def join(reels, destination):
             subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-f', 'concat',
                             '-safe', '0', '-i', playlist, '-map', '0:v:0', '-c:v', 'copy',
                             '-an', '-movflags', '+faststart', '-video_track_timescale', '30000',
-                            path], check=True)
+                            '-movie_timescale', '30000', path], check=True)
             inspect(path, TOTAL)
             print(f'Picture SHA256 {sha256(path.read_bytes()).hexdigest()}')
             path.replace(destination)

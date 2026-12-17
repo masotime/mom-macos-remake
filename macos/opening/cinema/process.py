@@ -10,7 +10,8 @@ os.environ['OPENCV_IO_ENABLE_OPENEXR'] = '1'
 import cv2 as cv
 import numpy as np
 from effects import discharge, invocation, strike, protection, counterattack
-from edit import FPS, SHOTS, staff, flash, rumble, parse_range
+from edit import (FPS, WIDTH, HEIGHT, SHOTS, TITLE_IN, TITLE_FULL, TURRET_HIT, WARD_HIT, LAST_HIT,
+                  staff, flash, rumble, parse_range)
 
 HERE = Path(__file__).resolve().parent
 
@@ -59,10 +60,10 @@ class Volume:
         elif s == 4:
             horizon, warmth = .64, .44
         elif s == 9:
-            light = flash(f-50)*2.4+rumble(f)
-            strike = (.046+.0057*f, .039) if f < 46 else marks['turret']
+            light = flash(f-TURRET_HIT)*2.4+rumble(f)
+            strike = (.046+.0057*f, .039) if f < TURRET_HIT-4 else marks['turret']
         elif s == 11:
-            light = flash(f-36)*2.8
+            light = flash(f-WARD_HIT)*2.8
             strike = marks.get('spire', (.51, .24))
         layer = self.raster(t, s, horizon, lens, warmth, light, strike)[:, :, :3]
         layer *= .45 if s in (5, 8, 12) else (.357 if s in (6, 7, 10) else .395)
@@ -131,7 +132,7 @@ def composite(shot, frame, raw, marks, volume, vign, depth=None, title=None, *, 
     rgb = raw[:, :, :3]+sky*(1.-raw[:, :, 3:4])
     if shot.number == 3 and title is not None:
         from edit import ramp
-        amount = ramp(frame, 32, 82)
+        amount = ramp(frame, TITLE_IN, TITLE_FULL)
         shade = cv.GaussianBlur(title[:, :, 3], (0, 0), rgb.shape[0]*.024)
         rgb *= (1.-amount*(.491+.489*shade[:, :, None]))
         rgb *= 1.-amount*title[:, :, 3:4]
@@ -154,13 +155,27 @@ def frames(src, volume_binary, shot, seq, *, cinema=False):
     """Yield composited BGR frames directly to the encoder or the contact sheet."""
     base = src / f'{shot.number:02}'
     pattern = lambda f: base/f'{f:03}.exr'
-    im, _ = plate(pattern(seq[0]))
-    h, w = im.shape[:2]
-    del im
+    # The final chord and its decay can be previewed on their own. After
+    # the third impact there is no longer a castle plate for each frame.
+    ref = pattern(seq[0])
+    if shot.number == 13 and seq[0] >= LAST_HIT and not ref.exists():
+        ref = next(base.glob('[0-9][0-9][0-9].exr'), None)
+    if ref is None:
+        w, h = WIDTH, HEIGHT
+    else:
+        im, _ = plate(ref)
+        h, w = im.shape[:2]
+        del im
     vw = min(w, 1440)
     varnish = vignette(w, h)
     with Volume(volume_binary, vw, round(vw*h/w)) as volume:
         for frame in seq:
+            if shot.number == 13 and frame >= LAST_HIT:
+                # Beyond the fire front the whole picture is moving gas.
+                rgb = np.zeros((h, w, 3), np.float32)
+                counterattack(rgb, frame, None, volume)
+                yield frame, grade(rgb, varnish, shot.start+frame, cinema=cinema)
+                continue
             raw, marks = plate(pattern(frame))
             if raw.shape[:2] != varnish.shape[:2]:
                 raise ValueError("Render all frames of one shot at the same size")
@@ -172,7 +187,7 @@ def frames(src, volume_binary, shot, seq, *, cinema=False):
                 if depth.ndim == 3:
                     depth = depth[:, :, 0]
             title = None
-            if shot.number == 3 and frame > 32:
+            if shot.number == 3 and frame > TITLE_IN:
                 title, _ = plate(src/'title'/f'{frame:03}.exr')
             yield frame, composite(shot, frame, raw, marks, volume, varnish, depth, title, cinema=cinema)
 

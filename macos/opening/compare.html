@@ -35,7 +35,7 @@ input[type=range] { margin:15px 0 11px; width:100% }
 #play:hover { background:#ffe1a8 }
 #mute { min-width:90px }
 #clock { font:14px ui-monospace,monospace; color:var(--ink); padding-left:9px }
-#speed { padding:8px; background:#20232a; color:var(--ink); border:1px solid var(--edge); font:inherit }
+select { padding:8px; background:#20232a; color:var(--ink); border:1px solid var(--edge); font:inherit }
 .line { margin:clamp(20px,3vh,36px) 0 14px }
 #shot { color:var(--gold); font:14px ui-monospace,monospace; margin-right:12px }
 #frame, footer { color:var(--dim); font-size:13px; font-variant-numeric:tabular-nums }
@@ -64,7 +64,7 @@ footer { border-top:1px solid var(--edge); margin-top:22px; padding-top:14px; li
 </header>
 <div class="views">
   <section>
-    <div class="label"><strong>Classic</strong>320 × 200 &nbsp;·&nbsp; 6 fps</div>
+    <div class="label"><strong>Classic</strong>320 × 200 &nbsp;·&nbsp; Matched to the HD cut</div>
     <div class="matte"><canvas width="320" height="200" aria-label="Classic frame"></canvas></div>
   </section>
   <section>
@@ -78,6 +78,9 @@ footer { border-top:1px solid var(--edge); margin-top:22px; padding-top:14px; li
   <button id="prev" aria-label="Previous frame" title="Previous frame">−1</button>
   <button id="next" aria-label="Next frame" title="Next frame">+1</button>
   <output id="clock"></output>
+  <select id="cue" aria-label="Review musical cue with one second of lead-in">
+    <option value="">Play from just before…</option>
+  </select>
   <label><input type="checkbox" id="loop"> Loop shot</label>
   <select id="speed" aria-label="Playback speed">
     <option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option>
@@ -99,12 +102,16 @@ const film = document.querySelector('video')
 const ctx = document.querySelector('canvas').getContext('2d')
 const nav = document.querySelector('nav')
 const max = cut.alpha.length - 1
+const exposure = new Array(max+1)
+cut.starts.forEach((f, i) => exposure.fill(i, f, cut.starts[i+1] ?? max+1))
 const pad = n => String(n).padStart(2,'0')
 const time = f => [Math.floor(f/(60*cut.fps)), Math.floor(f/cut.fps)%60, f%cut.fps].map(pad).join(':')
 const slider = el('scrub')
 let current = 0, selected = -1, drawn = -1, pending = false
 slider.max = max
 film.controls = false
+for (const [f, label] of cut.marks)
+  el('cue').add(new Option((f/cut.fps).toFixed(2)+' s · '+label, f))
 const plates = cut.images.map(src => {
   const image = new Image()
   image.src = 'data:image/png;base64,' + src
@@ -125,7 +132,7 @@ function display(frame) {
   const f = Math.min(max,Math.max(0,frame))
   const i = cut.shots.findIndex(s => f < s.end)
   current = f
-  const n = Math.floor(f/cut.scale)
+  const n = exposure[f]
   const image = cut.timeline[n]
   if (image !== drawn && plates[image].naturalWidth) {
     ctx.clearRect(0,0,320,200)
@@ -168,9 +175,12 @@ function toggle() {
   }
   else film.pause()
 }
-function step(count) {
+function step(count, classic=false) {
   film.pause()
-  seek(current+count)
+  if (classic) {
+    const n = Math.min(cut.starts.length-1, Math.max(0, exposure[current]+count))
+    seek(cut.starts[n])
+  } else seek(current+count)
 }
 film.onseeked = () => { pending = false }
 film.onplay = () => el('play').textContent = 'Pause'
@@ -185,6 +195,14 @@ film.onclick = el('play').onclick = toggle
 slider.oninput = () => seek(Number(slider.value))
 el('prev').onclick = () => step(-1)
 el('next').onclick = () => step(1)
+el('cue').onchange = e => {
+  if (!e.target.value) return
+  el('loop').checked = false
+  seek(Number(e.target.value)-cut.fps)
+  if (film.paused) toggle()
+  e.target.selectedIndex = 0
+  e.target.blur()
+}
 el('speed').onchange = e => film.playbackRate = Number(e.target.value)
 el('mute').onclick = () => {
   film.muted = !film.muted
@@ -194,7 +212,7 @@ document.addEventListener('keydown', e => {
   if (e.altKey || e.metaKey || e.ctrlKey || e.target.matches('select, input')) return
   if (e.code === 'Space') toggle()
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
-    step((e.key === 'ArrowLeft' ? -1 : 1)*(e.shiftKey ? cut.scale : 1))
+    step(e.key === 'ArrowLeft' ? -1 : 1, e.shiftKey)
   else return
   e.preventDefault()
 })

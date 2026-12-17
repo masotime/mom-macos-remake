@@ -120,12 +120,13 @@ func coverageObserve(i *Image){
         inject(game/"cityview/hd_panel.go", [(caption, caption+'\n\tif ebiten.CoverageDraw != nil { fmt.Println("CAPTION", name) }')])
         # Content-addressed movie frames replace their source image before
         # upload. Trace the fallback separately so a missing PNG cannot pass.
-        # The archived 330-frame baseline specifically covers the optional
-        # PNG restoration. All normal probes exercise the packaged player.
+        # The archived Metal hashes are the optional PNG restoration at
+        # the midpoint of each fixed 10-tick exposure. Use that clock and
+        # fade curve only for this comparison. Other probes use the HD cut.
         if not replay:
-            check_native = "if base == nil || openPicture == nil {"
-            inject(game/"intro/cinema.go", [(check_native,
-                'if os.Getenv("MOM_CAPTURE_MOVIE") == "all" { return nil }\n\t'+check_native)])
+            check_cut = "func matchCut(base fs.FS) bool {"
+            inject(game/"intro/cinema.go", [(check_cut,
+                check_cut+'\n\tif os.Getenv("MOM_CAPTURE_MOVIE") == "all" { return false }')])
         write_movie = "intro.image.WritePixels(next.picture.Pix)"
         inject(game/"intro/intro.go", [(write_movie,write_movie+"""
             if next.restored {

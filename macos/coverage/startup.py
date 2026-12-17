@@ -18,6 +18,8 @@ import time
 import tempfile
 
 from journey import data, here, root, saves, digest
+sys.path.insert(0, str(root/"macos"))
+from opening import picture
 
 
 binary = root/".build/coverage/build-startup/coverage"
@@ -246,9 +248,13 @@ def opening_log(log, require_cinema=False):
     # Keep earlier galleries verifiable. A new package must actually play
     # its picture and premix, with no duplicate live dialogue players.
     cues = list(map(int, re.findall(r"Opening cue (\d+)", log)))
-    if require_cinema or "Cinematic picture:" in log:
+    if require_cinema or "Cinematic picture:" in log or "Cinematic soundtrack:" in log:
         check("Cinematic soundtrack: mixed score and 9 cues" in log and not cues and
-              "Cinematic pictures decoded: 1650" in log and log.count("Music player started")==1, log[-1250:])
+              log.count("Music player started")==1, log[-1250:])
+        if require_cinema or "Cinematic picture:" in log:
+            decoded = re.search(r"Cinematic pictures decoded: (\d+)", log)
+            valid = {picture.TOTAL} if require_cinema else {1650, picture.TOTAL}
+            check(decoded and int(decoded[1]) in valid, log[-1250:])
     else:
         check(cues == [115, 4, 116, 1, 27, 27, 118, 27, 3], f"Unexpected audio cues {cues}")
         check(log.count("Music player started")==2, log[-1000:])

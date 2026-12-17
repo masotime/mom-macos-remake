@@ -5,7 +5,7 @@ from random import Random
 import cv2 as cv
 import numpy as np
 
-from edit import FPS, ramp, staff, envelope
+from edit import FPS, clamp, ramp, staff, envelope, STAFF_ARC, TURRET_HIT, WARD_HIT, LAST_HIT
 
 
 def glow(rgb, at, radius, color, amount, power=2.):
@@ -115,11 +115,11 @@ def discharge(rgb, frame, tip):
         return
     blue, gold = (.4, .64, 1.), (1., .55, .16)
     # Two leaders find the cloud, followed by a much wider return stroke.
-    for i, (start, x, offset, k) in enumerate(((126, .116, 1, .68),
-                                              (129, .228, 3, 1.),
-                                              (136, .375, 2, .85),
-                                              (141, .025, 1, .43))):
-        t = f-start
+    for i, (start, x, offset, k) in enumerate(((-1, .116, 1, .81),
+                                              (4, .228, 2, 1.),
+                                              (11, .375, 2, .85),
+                                              (16, .025, 1, .43))):
+        t = f-STAFF_ARC-start
         if 0 <= t <= 9:
             scale = ramp(t, -1, offset)
             to = (tip[0]+scale*(x-tip[0]), tip[1]-(.043+tip[1])*scale)
@@ -184,7 +184,7 @@ def overlay(rgb, raster):
 def strike(rgb, frame, marks, volume):
     from edit import flash, flicker
     at = marks['turret']
-    f = frame-50
+    f = frame-TURRET_HIT
     energy = flash(f)
     if f > 0:
         dust = envelope(f, (0, 0.), (5, .97), (21, .656), (47, .373), (99, .036))
@@ -192,7 +192,7 @@ def strike(rgb, frame, marks, volume):
     if -4 <= f <= 11:
         for n, (dx, start, duration) in enumerate(((-.103, -4, 11), (-.137, 3, 8))):
             if start <= f < start+duration:
-                extent = .33+.67*ramp(f, start, start+3)
+                extent = .33+.67*ramp(f, start, 0 if n == 0 else start+1)
                 p = (at[0]+dx, -.051)
                 end = (p[0]+(at[0]-p[0])*extent, p[1]+(at[1]-p[1])*extent)
                 electricity(rgb, [p, end], (energy*.85+.13)*(17.-5.1*n),
@@ -269,28 +269,29 @@ def protection(rgb, frame, marks, volume, solid):
     f = frame
     energy = ward(f)
     t = f/FPS
-    impact = flash(f-36)
+    hit = f-WARD_HIT
+    impact = flash(hit)
     at = marks['spire']
-    radius = (.059+.146*ramp(f, -9, 32))*(1.+.036*sin(5*t)+.081*impact)
-    contact = (at[0]-.107, at[1]-.053)
-    alive = ramp(f, 33, 42)*(1.-ramp(f, 93, 117))
+    radius = (.059+.146*ramp(f, -9, WARD_HIT-4))*(1.+.036*sin(5*t)+.081*impact)
+    contact = (at[0]-.53*radius, at[1]-.28*radius)
+    alive = ramp(hit, -3, 6)*(1.-ramp(f, 93, 117))
     if energy:
         shell = volume.raster(t, 102, 0., 0., 0., impact, at, radius, energy,
                               (alive, 0., 0., 0.))
         overlay(rgb, shell)
         glow(rgb, at, radius*.816, (1., .242, .013), .103*energy)
-    if 32 <= frame <= 49:
+    if -4 <= hit <= 13:
         source = (.203, -.039)
-        fraction = ramp(f, 31, 36)
+        fraction = ramp(hit, -5, 0)
         end = tuple(a+(b-a)*fraction for a, b in zip(source, contact))
         electricity(rgb, [source, end], 24.*impact+1.3, 225, .0023+.004*impact, .126,
                     13, (.764, .834, 1.), t*20)
         flare(rgb, end, .028, (.713, .798, 1.), 2.61*impact)
-    if 34 <= f < 129:
+    if hit >= 0 and f < 129:
         # A shock front sweeps around a great circle. The far half of each
         # orbit disappears behind the lantern. The raised pole precesses.
-        tail = ramp(f, 34, 55)*(1.-ramp(f, 82, 122))
-        phase = (f-35)*.149
+        tail = ramp(hit, 0, 20)*(1.-ramp(f, 82, 122))
+        phase = hit*.149
         azimuth = .29+.51*sin(phase*.659)
         c, s = cos(azimuth), sin(azimuth)
         def point(u):
@@ -319,12 +320,12 @@ def protection(rgb, frame, marks, volume, solid):
         rgb += rays[:, :, None]*np.array([8.16, 6.74, 4.11], np.float32)*(alive/255)
         head = point(phase)
         flare(rgb, head, .016, (1., .817, .354), 1.12*alive)
-        for k in range(max(0, (f-57)//3), min(24, (f-34)//3+1)):
-            start = 35+3*k
-            motes(rgb, point((start-35)*.149), (f-start)/FPS, (4.85, 2.764, .398),
+        for k in range(max(0, (hit-22)//3), min(24, hit//3+1)):
+            start = 3*k
+            motes(rgb, point(start*.149), (hit-start)/FPS, (4.85, 2.764, .398),
                   833+k, 19, .019, .237, .18, .61)
     split_charge(rgb, f, at, radius, solid)
-    motes(rgb, contact, (frame-36)/FPS, (5.27, 4.976, 3.614), 417, 129, .041, .265, .26, .95)
+    motes(rgb, contact, hit/FPS, (5.27, 4.976, 3.614), 417, 129, .041, .265, .26, .95)
 
 
 def counterattack(rgb, frame, marks, volume):
@@ -333,6 +334,8 @@ def counterattack(rgb, frame, marks, volume):
     h, w = rgb.shape[:2]
     t = frame/FPS
     for i, path in reversed(list(enumerate(THROWS))):
+        if frame >= LAST_HIT:
+            break
         location = tracer(frame, path)
         if location is None:
             continue
@@ -357,8 +360,12 @@ def counterattack(rgb, frame, marks, volume):
             a, b, r = tracer(path[0][0]+birth*4, path)
             motes(rgb, (a, b), (elapsed-birth*4)/FPS, (5.14, 2.26, .157), 2891+birth+i,
                   15, .9*r, 4.2*r, .18, .39)
-    if frame >= 146:
-        alpha = ramp(frame, 146, 151)
-        fire = volume.raster((frame-146)/13, 104, 0., 0., 0., 0., (.51, .503), 1., alpha)
+    if frame >= LAST_HIT-5:
+        age = (frame-LAST_HIT)/FPS
+        alpha = clamp(1.+age*FPS/5)**2
+        fire = volume.raster(age, 104, 0., 0., 0., 0., (.501, .505), 1., alpha)
         rgb *= 1.-alpha
         rgb += cv.resize(fire[:, :, :3], (w, h))*alpha
+        # Fragments decelerate through the cooling cloud, swept upwards.
+        if age > 0:
+            motes(rgb, (.5, .63), age, (1.36, .417, .048), 517, 192, .77, .24, -.074, 3.36)

@@ -4,29 +4,66 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"sync"
 
 	"github.com/kazzmir/master-of-magic/game/magic/audio"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
+	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
 
-// Lengths of the thirteen shots in 1/6 s exposures. TestGOGOpening checks
-// this edit against the local English archive. The new film has five
-// pictures per exposure but retains the original dialogue boundaries.
-var exposures = [...]int{15, 12, 30, 18, 25, 32, 24, 32, 30, 37, 30, 13, 32}
-
-const samplesPerExposure = audio.SampleRate / 6
-
-func exposure(scene Scene, index int) int {
-	for _, count := range exposures[:scene] {
-		index += count
-	}
-	return index
+type effect struct {
+	start  int // stereo sample pairs from the head of the film
+	gain   float64
+	pcm    []byte // little-endian stereo int16
+	flybys bool
 }
 
-type effect struct {
-	start int // stereo sample pairs from the head of the film
-	gain  float64
-	pcm   []byte // little-endian stereo int16
+// Without the packaged mix, resampling a recording at its cue can stall
+// the picture for a quarter second. Prepare the takes during the logos.
+// Each function is safe to call early, and only Update can play a sound.
+func prepareTakes(fx *lbx.LbxFile, done <-chan struct{}) map[cue]func() (effect, error) {
+	takes := make(map[cue]func() (effect, error), len(sounds))
+	for at := range sounds {
+		takes[at] = sync.OnceValues(func() (effect, error) { return at.recording(fx) })
+	}
+	go func() {
+		for _, load := range takes {
+			select {
+			case <-done:
+				return
+			default:
+				load()
+			}
+		}
+	}()
+	return takes
+}
+
+// The live fallback and the packaged mix need the same edit within the
+// last recording. Starting the unedited take on the right frame is not
+// enough to put the impact on the chord.
+func (at cue) recording(fx *lbx.LbxFile) (effect, error) {
+	id := sounds[at]
+	pcm, err := audio.SoundPCM(fx, id)
+	if err != nil {
+		return effect{}, fmt.Errorf("opening effect %d: %w", id, err)
+	}
+	gain := map[Scene]float64{
+		SceneEvilWizardIntro: .80, SceneGoodWizardWalk: .90,
+		SceneGoodWizardIntro: .96, SceneWorkMustStop: .79,
+		SceneLightningHitsTower: .66, SceneGoodWizardCast: .74,
+		SceneLightningHitsShield: .79, SceneEvilScream: .59,
+	}[at.scene]
+	if gain == 0 || len(pcm) < 4 || len(pcm)%4 != 0 {
+		return effect{}, fmt.Errorf("bad opening effect %d at %v", id, at)
+	}
+	if at.scene == SceneEvilScream {
+		pcm, err = finale(pcm)
+		if err != nil {
+			return effect{}, err
+		}
+	}
+	return effect{at.picture() * samplesPerPicture, gain, pcm, at.scene == SceneEvilScream}, nil
 }
 
 // Soundtrack renders the private voices, effects and XMI score to the same
@@ -38,32 +75,27 @@ func Soundtrack(m *music.Music) ([]byte, error) {
 		return nil, err
 	}
 	var cues []effect
-	for s, count := range exposures {
-		for i := range count {
+	for s, shot := range cut.Shots {
+		for i := range shot.Exposures {
 			at := cue{Scene(s), i}
-			id, ok := sounds[at]
-			if !ok {
+			if _, ok := sounds[at]; !ok {
 				continue
 			}
-			pcm, err := audio.SoundPCM(fx, id)
+			take, err := at.recording(fx)
 			if err != nil {
-				return nil, fmt.Errorf("opening effect %d: %w", id, err)
+				return nil, err
 			}
-			gain := map[Scene]float64{
-				SceneEvilWizardIntro: .80, SceneGoodWizardWalk: .90,
-				SceneGoodWizardIntro: .96, SceneWorkMustStop: .79,
-				SceneLightningHitsTower: .66, SceneGoodWizardCast: .74,
-				SceneLightningHitsShield: .79, SceneEvilScream: .59,
-			}[at.scene]
-			if gain == 0 || len(pcm) < 4 || len(pcm)%4 != 0 {
-				return nil, fmt.Errorf("bad opening effect %d at %v", id, at)
-			}
-			cues = append(cues, effect{exposure(at.scene, at.index) * samplesPerExposure, gain, pcm})
+			cues = append(cues, take)
 		}
 	}
-	track, err := m.RenderCue(music.SongIntro, exposure(SceneFinale+1, 0)*DefaultAnimationSpeed)
+	// Render through the last note-off and release. A future edit cannot
+	// silently truncate the score by asking for fewer pictures.
+	track, err := m.RenderCue(music.SongIntro, 0)
 	if err != nil {
 		return nil, err
+	}
+	if want := pictureCount() * samplesPerPicture; len(track) != want*8 {
+		return nil, fmt.Errorf("opening score has %d stereo pairs, picture requires %d", len(track)/8, want)
 	}
 	mix(track, cues)
 	return track, nil
@@ -80,8 +112,12 @@ func scoreLevel(t float64) float64 {
 	under := func(a, b float64) float64 {
 		return smooth((t-a+.32)/.32) * smooth((b+.56-t)/.56)
 	}
-	return .83 - .405*under(12.5, 30.1) - .30*under(36+1./3, 40.95) -
-		.24*under(42+5./6, 45.7) - .19*under(47+5./6, 49.8)
+	start := func(scene Scene) float64 { return float64(cut.Shots[scene].Start) / pictureFPS }
+	return .83 - .405*under(start(SceneEvilWizardIntro), start(SceneGoodWizardWalk)-.42) -
+		.405*under(start(SceneGoodWizardWalk)+50./pictureFPS, start(SceneWorkMustStop)+3.68) -
+		.36*under(start(SceneGoodWizardCast), start(SceneGoodWizardCast)+5.04) -
+		.17*under(start(SceneLightningHitsShield)+10./pictureFPS, start(SceneLightningHitsShield)+3.3) -
+		.19*under(start(SceneEvilScream)+10./pictureFPS, start(SceneFinale)+.17)
 }
 
 func mix(track []byte, cues []effect) {
@@ -102,10 +138,15 @@ func mix(track []byte, cues []effect) {
 		}
 		t := float64(i) / audio.SampleRate
 		bed := scoreLevel(t)
-		tail := smooth(float64(length-1-i) / (.26 * audio.SampleRate))
+		tail := smooth(float64(length-1-i) / (.12 * audio.SampleRate))
 		var gain float64
 		if i < end {
 			gain = current.gain * smooth(float64(end-1-i)/(.010*audio.SampleRate)) / 32768
+			if current.flybys {
+				// Ease the wind down after the scream to leave the final
+				// drum roll and cymbal audible through the explosion.
+				gain *= 1 - .4*smooth((float64(i-current.start)/audio.SampleRate-2.3)/1.25)
+			}
 		}
 		for ch := range 2 {
 			dst := track[i*8+4*ch:]
