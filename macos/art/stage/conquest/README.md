@@ -21,3 +21,5 @@ Omit both selection flags to bake the full set. Omit just `--frames` to replace 
 | spear | 672 × 644 | Same timing as axe. The near rank enters at three different offsets. |
 
 Check a normal and a lit pose at full size, including gear against the frame edges. Install only the reviewed `banish-*.webp` sheets in [banish/hdart](../../../../game/magic/banish/hdart/). The [live compositor](../../../../game/magic/banish/scene.go) adds the laboratory, defender, coupled light, discharge and disappearance. Run the [studio checks](../../../studios/README.md#development-checks) and refresh the [inventory](../../../coverage/assets.tsv) for changed files. Keep reference frames, sound and previews private.
+
+[The earlier painted landscape](exile.png) and [its art brief](../../prompts/exile.txt) are kept for reference outside the app. The chamber now uses the laboratory.

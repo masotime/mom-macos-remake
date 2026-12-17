@@ -83,7 +83,7 @@ func (q *audit) ending() {
 		{"E09", human, rival, banish.RealmDissolved},
 	} {
 		run, draw := banish.ShowBanishAnimation(q.Cache, scene.attacker, scene.defender, scene.outcome)
-		q.movie(scene.key, true, run, draw, 49, 116, 188)
+		q.movie(scene.key, true, run, draw, 49, 116, 188, 221, 310, 388)
 	}
 	run, draw := q.masteryEnd(rival)
 	q.movie("E04", true, run, draw, 140)

@@ -51,6 +51,7 @@ For implementation and tests see [brushes](../../game/magic/maplib/paint.go), [l
 
 * **Discovery** opens with Merlin, a dove and Summoning Circle. Listen through the ascent at 1×. Press **R** to replay, then **Return** partway through the climb to hear the shortcut. Pause at **Crescendo** and change **Rarity** to compare the effects at their peak. Try **Revelation** and the two page turns. Switch **Source** to **Lair treasure** to see the shorter ending.
 * **Outpost founding** lets you choose the settlers, plane, banner and terrain. Pause at **Plant flag**, then cycle **Terrain** or **Plane** to compare [all 18 landscapes](#outpost-landscapes) at the same moment. Use **Arrival** for a clear view before construction starts. The enlarged wagon detail is only in the studio.
+* **Banishment** follows a fortress capture. Pause at **Strike** to compare the casting hand of each invader. Choose **Defender** under **Player** to switch music and see the message the defeated player receives. Change **Outcome** to compare exile, loss of the last city and dissolution of the remaining realm. **Raiders** bring only the guards. Select them to inspect the scene without the discharge, scream or ascent.
 * **Combat Studio** opens on [Warp Creature](#combat-effects) over High Elf Longbowmen. Press **1** to return to the duel with a Guardian Spirit. Choose either combatant from the 196 entries. **Duel** includes both sides, **Formation** shows the selected survivors, and **One figure** isolates a single model. Choose a heading, terrain, banner and zoom limit. In a duel the camera can pull back to fit both sides. At 5× the source sprites can look softer than at game scale.
 
 Click a field to open its list. Type a name or several words such as `high elf long`. Use the wheel or scrollbar, or select with ↑ ↓ and Return. Escape cancels. The arrows beside a field cycle the current choice. The spell arrows stay in the selected realm and rarity. Searching the full spell list can change both together. **From books** follows the selected wizard's books. The five overrides are dove, scarab, snake, black cat and imp.
@@ -104,6 +105,17 @@ The studio supplies a small, consistent set of neighboring spells to make compar
 | Founding | [Arrival and standard](../../game/magic/game/hd_founding.go), [crew atlas](../../game/magic/unitview/hd_founder.go), [Blender travel poses](../art/stage/founders.py) |
 | Unit rehearsal | [Pose, camera and movement](../../game/magic/combat/rehearsal.go), [shared projectile art](../../game/magic/combat/hd_volley.go), [unit scenes](../art/figure/README.md) |
 | Controls and transport | [Input](../../game/magic/studio/app.go), [fields](../../game/magic/studio/choices.go), [layout](../../game/magic/studio/view.go), [timeline](../../game/magic/studio/stage.go), [audio](../../game/magic/studio/sound.go) |
+
+## Banishment
+
+The [game and viewer share one scene](../../game/magic/banish/scene.go). At 60 updates per second, guards enter from frame 53 and the raised hand starts gathering light at 132. The discharge and voice meet at 185. The defender rises at 290. The outcome appears after 343. The regular scene lasts 448 frames, about 7.47 seconds. **Full music** holds the result through the end of the selected score. [Rebuild the actors](../art/stage/conquest/README.md) from their editable 3D rigs.
+
+Use a private native save as the environment for the graphics check. The check changes only the in-memory cast. `chamber` enters the campaign’s film player, then inspects the guard-only variant. `victors` draws each wizard entering, attacking and holding the final pose. `ending` includes the other outcomes and the following victory sequence.
+
+```sh
+out=$(mktemp -d)
+python3 macos/with_go_cache.py python3 macos/coverage/render.py --out "$out" --load "$save" chamber victors ending
+```
 
 ## Outposts and combat
 
@@ -161,7 +173,7 @@ Combat rehearses **Idle**, **Move**, **Melee**, **Ranged** when available, **Def
 
 ## Development checks
 
-The [packager](../build.py) signs each app with a separate identity. Cutscene Studio carries SPELLDAT, DESC and MUSIC. Combat Studio carries SPELLDAT, CMBTSND, NEWSOUND and SOUNDFX. Map Studio carries TERRAIN and TERRSTAT plus the landscape and interface art it uses. Their art is self-contained. On APFS the builder clones the large images so the apps can share disk blocks. Keep the apps and any recordings with licensed audio private.
+The [packager](../build.py) signs each app with a separate identity. Cutscene Studio carries SPELLDAT, DESC, MUSIC and SOUNDFX. Combat Studio carries SPELLDAT, CMBTSND, NEWSOUND and SOUNDFX. Map Studio carries TERRAIN and TERRSTAT plus the landscape and interface art it uses. Their art is self-contained. On APFS the builder clones the large images so the apps can share disk blocks. Keep the apps and any recordings with licensed audio private.
 
 For repeated captures, use `studio.New`, copy `app.Stage().Take()`, change the inputs and call `app.Inspect(take, frame)`. In the Metal draw loop call `app.Draw` for a 2560 × 1440 view with controls, or `stage.DrawFrame` on a 2240 × 1400 target for the scene alone. Valid frame numbers run from zero through `stage.Duration()-1`. `stage.Soundtrack()` supplies stereo float32 at 44.1 kHz, 735 sample pairs per frame, or nil for a silent take. Close the app when done.
 
@@ -170,7 +182,7 @@ Render the two Blender scenes with `bpy` 4.5.9 and Python 3.11. With the [figure
 ```sh
 # From the repository root with MOM_DATA exported
 python3 macos/with_go_cache.py sh -ec '
-  go test -count=1 -mod=readonly ./game/magic/music ./game/magic/studio ./game/magic/spellbook ./game/magic/game ./game/magic/unitview ./game/magic/combat
+  go test -count=1 -mod=readonly ./game/magic/music ./game/magic/studio ./game/magic/banish/... ./game/magic/spellbook ./game/magic/game ./game/magic/unitview ./game/magic/combat
   # This additional check requires a bundled, restored opening.
   python3 macos/verify_assets.py --app "dist/Master of Magic HD.app" --studios
 '

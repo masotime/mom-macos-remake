@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/kazzmir/master-of-magic/game/magic/audio"
+	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
 )
@@ -26,6 +27,8 @@ func (s *Stage) cue() ([]byte, error) {
 	song := music.SongLearnSpell
 	if s.take.Scene == Outpost {
 		song = music.SongNewOutpost
+	} else if s.take.Scene == Banishment {
+		song = banish.Score(s.take.Duel.HumanLoss)
 	}
 	if s.sound.music == nil {
 		s.sound.music = music.MakeMusic(s.cache)
@@ -74,6 +77,12 @@ func (s *Stage) Soundtrack() ([]byte, error) {
 	switch t.Scene {
 	case Discovery, Outpost:
 		return s.musicClip()
+	case Banishment:
+		out, err := s.musicClip()
+		if sound := t.Duel.Scream(); err == nil && sound >= 0 {
+			err = s.mix(out, audio.SoundLbxPath, sound, banish.Strike, false)
+		}
+		return out, err
 	}
 	if s.cache == nil || s.cache.Base == nil {
 		return nil, nil
@@ -151,6 +160,10 @@ func (s *Stage) mix(out []byte, name string, index, start int, loop bool) error 
 	if err != nil || len(pcm) < 4 {
 		return err
 	}
+	gain := float32(1. / 32768)
+	if s.take.Scene == Banishment {
+		gain *= banish.VoiceGain
+	}
 	for i := start * frameBytes; i < len(out); i += 4 {
 		offset := (i - start*frameBytes) / 2
 		if offset >= len(pcm) && !loop {
@@ -158,7 +171,7 @@ func (s *Stage) mix(out []byte, name string, index, start int, loop bool) error 
 		}
 		sample := int16(binary.LittleEndian.Uint16(pcm[offset%len(pcm):]))
 		prev := math.Float32frombits(binary.LittleEndian.Uint32(out[i:]))
-		x := max(-1, min(1, prev+float32(sample)/32768))
+		x := max(-1, min(1, prev+float32(sample)*gain))
 		binary.LittleEndian.PutUint32(out[i:], math.Float32bits(x))
 	}
 	return nil

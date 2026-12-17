@@ -189,8 +189,11 @@ func (a *App) change(t Take) error {
 		tick = t.Preview.Moments()[1].Frame
 	case a.stage.take.Scene != t.Scene:
 		tick = 69
-		if t.Scene == Outpost {
+		switch t.Scene {
+		case Outpost:
 			tick = 182
+		case Banishment:
+			tick = 221
 		}
 	case t.Scene == Discovery && t.Treasure && !a.stage.take.Treasure && tick > game.DiscoveryTicks+110:
 		tick = game.DiscoveryTicks + 82

@@ -26,6 +26,13 @@ def embeds(project=ROOT, *, tags=""):
 
 
 def size(path):
+    if path.suffix == ".webp":
+        # The banishment performances use lossless WebP with alpha (VP8L).
+        with path.open("rb") as fp:
+            riff, kind, signature, packed = struct.unpack("<4s4x8s4xBI", fp.read(25))
+        if riff != b"RIFF" or kind != b"WEBPVP8L" or signature != 0x2f or packed >> 29:
+            raise ValueError(path)
+        return (packed & 0x3fff)+1, ((packed >> 14) & 0x3fff)+1
     if path.suffix == ".png":
         with path.open("rb") as fp:
             magic, length, code, w, h = struct.unpack(">8sI4sII", fp.read(24))
@@ -49,6 +56,8 @@ def size(path):
 
 
 def recipe(path, models):
+    if path.parent == GAME / "banish/hdart" and path.suffix == ".webp":
+        return SOURCE / "stage/conquest/render.py"
     if path.suffix not in (".png", ".jpg"):
         return None
     if path.stem in ("lectern", "founders"):

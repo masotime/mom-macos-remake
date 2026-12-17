@@ -88,7 +88,7 @@ def sign(path):
     run(['codesign', '--force', '--sign', '-', '--timestamp=none', path], check=True)
 
 
-ART_GROUPS = ('skin', 'combat/hdart', 'cityview/hdart', 'maplib/hdart')
+ART_GROUPS = ('skin', 'banish/hdart', 'combat/hdart', 'cityview/hdart', 'maplib/hdart')
 
 
 def bundle_art():
@@ -99,7 +99,7 @@ def bundle_art():
     layout = r'{{$base := .Dir}}{{range .EmbedFiles}}{{$base}}/{{.}}{{"\n"}}{{end}}'
     paths = check_output(['go', 'list', '-mod=readonly', '-f', layout, *packages], cwd=ROOT, text=True)
     images = [Path(path).relative_to(game) for path in paths.splitlines()
-              if path.endswith(('.png', '.jpg'))]
+              if path.endswith(('.png', '.jpg', '.webp'))]
     if {str(path.parent) for path in images} != set(ART_GROUPS):
         raise ValueError("Incomplete set of HD art groups")
     return images
@@ -230,7 +230,7 @@ def studios(images):
         run(['xcrun', 'clang', '-fobjc-arc', '-arch', 'arm64', '-mmacosx-version-min=13.0',
              '-framework', 'AppKit', src/'icon.m', '-o', tools/'icon'], check=True)
         for mode, name, art, required in [
-                ('cutscenes', 'Cutscene Studio', 'lectern', ('SPELLDAT', 'DESC', 'MUSIC')),
+                ('cutscenes', 'Cutscene Studio', 'lectern', ('SPELLDAT', 'DESC', 'MUSIC', 'SOUNDFX')),
                 ('combat', 'Combat Studio', 'company', ('CMBTSND', 'SOUNDFX', 'SPELLDAT', 'NEWSOUND')),
                 ('map', 'Map Studio', 'advisors', ('TERRAIN', 'TERRSTAT'))]:
             with tempfile.TemporaryDirectory(dir=DIST) as stage:
@@ -245,6 +245,8 @@ def studios(images):
                 licenses(resources)
                 # The map editor never enters combat, cities or wizard setup.
                 art_files = images
+                if mode == 'combat':
+                    art_files = [f for f in images if f.parent != Path('banish/hdart')]
                 if mode == 'map':
                     art_files = [f for f in images if f.parent == Path('maplib/hdart')
                                  or str(f) in ('skin/advisors.png', 'skin/regalia.png', 'skin/leather.png')]

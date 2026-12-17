@@ -5,10 +5,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"image"
 	"math"
-	"sync"
 )
-
-var Exile = sync.OnceValue(func() *ebiten.Image { return sheet("exile") })
 
 // Cover preserves the composition and clips to the logical destination box.
 // For full-screen cinematics use CoverPixels with the actual viewport.

@@ -101,9 +101,10 @@ func (a *App) buildUI() {
 			add(box(2358, 25, 166, 64), swap, 0, "Swap   X")
 		}
 	} else {
-		add(box(547, 24, 304, 64), scenario, int(Discovery), "Spell discovery")
-		add(box(860, 24, 308, 64), scenario, int(Outpost), "Outpost founding")
-		add(box(1214, 24, 305, 64), fullMusic, 0, "Full music   C")
+		add(box(480, 24, 264, 64), scenario, int(Discovery), "Spell discovery")
+		add(box(754, 24, 270, 64), scenario, int(Outpost), "Outpost founding")
+		add(box(1034, 24, 246, 64), scenario, int(Banishment), "Banishment")
+		add(box(1290, 24, 232, 64), fullMusic, 0, "Full music   C")
 		if a.stage.take.Scene == Discovery {
 			add(box(1540, 24, 340, 64), skipBook, 0, "Skip to book   Enter")
 		}
@@ -183,6 +184,8 @@ func (a *App) Draw(dst *ebiten.Image) {
 	app, group := "Cutscene Studio", "Cast & spell"
 	if a.stage.take.Scene == Outpost {
 		group = "Founding party"
+	} else if a.stage.take.Scene == Banishment {
+		group = "Fortress siege"
 	}
 	if a.stage.take.Scene == Combat {
 		app, group = "Combat Studio", "Combatants"
@@ -217,7 +220,7 @@ func (a *App) chapterTop() int {
 	if a.stage.take.Scene == Combat && len(a.fields) < 6 {
 		return 956 - (6-len(a.fields))*138
 	}
-	if a.stage.take.Scene == Outpost {
+	if a.stage.take.Scene == Outpost || a.stage.take.Scene == Banishment {
 		return 672
 	}
 	return 956
@@ -225,6 +228,16 @@ func (a *App) chapterTop() int {
 
 func (a *App) drawDetails(dst *ebiten.Image) {
 	y := a.chapterTop()
+	if a.stage.take.Scene == Banishment {
+		label, inset := "Casting hand", image.Rect(146, 63, 286, 135)
+		if a.stage.take.Duel.Raiders {
+			label, inset = "Defender", image.Rect(44, 72, 184, 144)
+		}
+		text(dst, box(1956, 950, 568, 56), label, 36, skin.Gold, false)
+		area := box(1956, 1012, 568, 294)
+		paint(dst, a.panel.SubImage(scale.ScaleRect(inset)).(*ebiten.Image), area)
+		frame(dst, area.Inset(-2), skin.Brass)
+	}
 	if a.stage.take.Scene == Outpost {
 		text(dst, box(1956, 950, 568, 56), "Wagon detail", 36, skin.Gold, false)
 		area := box(1956, 1012, 568, 294)
@@ -348,8 +361,12 @@ func (a *App) drawControl(dst *ebiten.Image, c control) {
 func (a *App) drawItem(dst *ebiten.Image, label string, v item, r image.Rectangle, caret bool) {
 	var pic *ebiten.Image
 	switch label {
-	case "Wizard":
-		pic = skin.Wizard(v.key)
+	case "Wizard", "Invader", "Defender":
+		if v.key < 0 {
+			pic = skin.RaiderCaptain()
+		} else {
+			pic = skin.Wizard(v.key)
+		}
 	case "Familiar":
 		realm := data.MagicType(v.key)
 		if v.key == 0 {

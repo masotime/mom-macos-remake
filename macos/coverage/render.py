@@ -47,7 +47,9 @@ def inject(src, pairs, suffix=""):
     for old,new,*counts in pairs:
         assert source.count(old)==(counts[0] if counts else 1),(src,old)
         source = source.replace(old,new)
-    tmp = build/(src.parent.name+"_"+src.name)
+    # Map and banishment art both have an hdart/sheets.go. An overlay
+    # must not substitute the other package's source at the same path.
+    tmp = build/f"{src.parent.parent.name}_{src.parent.name}_{src.name}"
     tmp.write_text(source+suffix)
     replace[str(src)]=str(tmp)
 

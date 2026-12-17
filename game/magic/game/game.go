@@ -3442,12 +3442,13 @@ func (game *Game) defeatCity(yield coroutine.YieldFunc, attacker *playerlib.Play
 func (game *Game) doBanish(yield coroutine.YieldFunc, e *GameEventShowBanish) {
     banishLogic, banishDraw := banish.ShowBanishAnimation(game.Cache, e.Attacker, e.Defender, e.Outcome)
 
+    if scale.HD && game.Music != nil {
+        game.Music.PushSong(banish.Score(e.Defender.IsHuman()))
+        defer game.Music.PopSong()
+    }
     game.pushFilm(banishDraw)
     defer game.PopDrawer()
-
     banishLogic(yield)
-
-    yield()
 }
 
 func (game *Game) GetStackOwner(stack *playerlib.UnitStack) *playerlib.Player {

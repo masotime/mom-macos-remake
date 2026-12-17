@@ -1,0 +1,82 @@
+//kage:unit pixels
+
+package main
+
+var Tick float
+var Charge float
+var Strike float
+var Bolt float
+
+func hash(p vec2) float {
+    a := fract(p.xyx*vec3(.1031,.1030,.0973))
+    a += dot(a,a.yzx+33.33)
+    return fract((a.x+a.y)*a.z)
+}
+
+func cloud(p vec2) float {
+    b := floor(p)
+    t := fract(p)
+    t = t*t*(3-2*t)
+    return mix(mix(hash(b),hash(b+vec2(1,0)),t.x),
+               mix(hash(b+vec2(0,1)),hash(b+vec2(1)),t.x),t.y)
+}
+
+// A boiling shell with streaks of plasma running radially through it.
+// Sampling the unit direction avoids a line where polar angles wrap.
+func plasma(p vec2, size float, clock float) vec3 {
+    r := length(p)/max(1,size)
+    if r > 1.53 {return vec3(0)}
+    dir := p/max(.01,length(p))
+    q := p/max(1,size)
+    mist := cloud(q*4.1 + vec2(clock,-clock))
+    vein := cloud(dir*19 + q*4 - vec2(clock*1.3))
+    fine := cloud(dir*69 + q*7.5 - vec2(clock*2,clock*.6))
+    ray := vein*.74+fine*.63
+    shell := r+.075*mist+.043*vein
+    border := exp(-23*abs(shell-1.))
+    edge := 1.-smoothstep(.82,1.07,shell)
+    core := (.73+.27*ray)*exp(-2.65*r*r)+.2*(mist-.5)
+    filaments := pow(ray*.83,4.)*edge
+    white := (1.-smoothstep(.31,.64,r-.28*(ray-.62)))*1.36
+    c := vec3(.053,.161,.97)*(edge*core+border*.62+edge*.23)
+    c += vec3(.33,.69,1.)*(filaments*2.18+edge*core+border*.43)
+    c += vec3(.92,.88,.96)*white
+    return c*(1.-smoothstep(1.12,1.51,r))
+}
+
+func path(t,clock float) float {
+    seed := vec2(t*6.,clock)
+    return sin(3.141593*t)*(
+        31.*(cloud(seed)-.55)+
+        9.*(cloud(seed*vec2(2.5,1.75))-.5)+
+        4.*(cloud(seed*vec2(8.3,2.3))-.5)+
+        1.84*(cloud(seed*vec2(16,2.9))-.5))
+}
+
+func filament(p,hit,hand vec2,clock float) vec3 {
+    t := clamp((p.x-hit.x)/(hand.x-hit.x),0.,1.)
+    if t<=0 || t>=1 {return vec3(0)}
+    y := mix(hit.y,hand.y,t)
+    bend := path(t,clock)
+    d := abs(p.y-y-bend)
+    minor := abs(p.y-y-.8*bend-.62*path(t,clock+12.4))
+    branch := exp(-2.6*minor)
+    halo := exp(-.147*d)
+    spark := exp(-.62*d)
+    return vec3(.27,.49,1.)*(halo+spark+branch)+vec3(.88,.91,1.)*
+        (spark*2.3+.37*branch+1.-smoothstep(.8,1.8,d))
+}
+
+func Fragment(_ vec4,src vec2,_ vec4) vec4 {
+    p := src-imageSrc0Origin()+vec2(48,34)
+    clock := Tick*.044
+    hand,hit := vec2(214.75,91.7),vec2(115,109)
+    c := Charge*plasma(p-hand, (.66+.34*Charge)*(26.+sin(clock*7.)),clock)
+    if Strike>0 {
+        c += Strike*plasma(p-hit,(.37+.63*Strike)*(41.+1.2*sin(clock*9.)),clock+31.2)
+    }
+    if Bolt>0 {c += Bolt*filament(p,hit,hand,clock*3.1)}
+    // A denser blue envelope veils the scenery only near the two sources.
+    alpha := min(1.,max(max(c.r,c.g),c.b))
+    return vec4(min(c,vec3(1.)),alpha)
+}

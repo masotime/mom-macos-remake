@@ -7,6 +7,7 @@ labels downstream or mistake the tags for a list of all visible pixels.
 """
 
 UPLOADS = {
+    "banish/hdart/sheets.go": [('art', '"banish/hdart/" + name')],
     "skin/skin.go": [('painting(name)', '"skin/" + name + ".png"')],
     "skin/relics.go": [('atlas', 'fmt.Sprintf("skin/relics%d.png", n+1)')],
     "skin/wonders.go": [('src', '"skin/wonders.png"')],

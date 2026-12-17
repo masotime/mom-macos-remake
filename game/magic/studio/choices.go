@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
@@ -157,6 +158,26 @@ func (s *Stage) fields() []field {
 	switch t.Scene {
 	case Discovery:
 		return s.discoveryFields()
+	case Banishment:
+		attacker := field{label: "Invader", set: func(t *Take, k int) {
+			t.Duel.Raiders = k < 0
+			if !t.Duel.Raiders {
+				t.Duel.Attacker = data.WizardBase(k)
+			}
+		}}
+		defender := field{label: "Defender", set: func(t *Take, k int) { t.Duel.Defender = data.WizardBase(k) }}
+		for _, w := range s.wizards {
+			attacker.add(w.Name, "", int(w.Base), w.Base == t.Duel.Attacker && !t.Duel.Raiders)
+			defender.add(w.Name, "", int(w.Base), w.Base == t.Duel.Defender)
+		}
+		attacker.add("Raiders", "", -1, t.Duel.Raiders)
+		result := names("Outcome", []string{"Exile", "Last city lost", "Realm dissolved"}, int(t.Duel.Result), func(t *Take, k int) { t.Duel.Result = banish.Outcome(k) })
+		pov := field{label: "Player", set: func(t *Take, k int) { t.Duel.HumanLoss = k == 1 }}
+		if !t.Duel.Raiders {
+			pov.add("Invader", "", 0, !t.Duel.HumanLoss)
+		}
+		pov.add("Defender", "", 1, t.Duel.HumanLoss)
+		return []field{attacker, defender, result, pov}
 	case Outpost:
 		race := field{label: "Settlers", set: func(t *Take, k int) { t.Race = data.Race(k) }}
 		for _, r := range append(data.ArcanianRaces(), data.MyrranRaces()...) {

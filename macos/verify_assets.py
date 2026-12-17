@@ -83,7 +83,7 @@ def check_bundle_art(app, expected):
 
 def check_studios(game, expected):
     for mode, name, required in [
-        ("cutscenes", "Cutscene Studio", {"SPELLDAT.LBX", "DESC.LBX", "MUSIC.LBX"}),
+        ("cutscenes", "Cutscene Studio", {"SPELLDAT.LBX", "DESC.LBX", "MUSIC.LBX", "SOUNDFX.LBX"}),
         ("combat", "Combat Studio", {"CMBTSND.LBX", "SOUNDFX.LBX", "SPELLDAT.LBX", "NEWSOUND.LBX"}),
         ("map", "Map Studio", {"TERRAIN.LBX", "TERRSTAT.LBX"}),
     ]:
@@ -101,6 +101,8 @@ def check_studios(game, expected):
             if (data / file).is_symlink() or digest(data / file) != digest(game / "Contents/Resources/GameData" / file):
                 raise ValueError(f"Missing or linked local file in {name} {file}")
         art = expected
+        if mode == "combat":
+            art = {file: sha for file, sha in expected.items() if file.parts[0] != "banish"}
         if mode == "map":
             art = {file: sha for file, sha in expected.items() if file.parts[0] == "maplib"
                    or str(file) in {"skin/advisors.png", "skin/regalia.png", "skin/leather.png"}}

@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -28,6 +29,7 @@ const (
 	Discovery Scene = iota
 	Outpost
 	Combat
+	Banishment
 )
 
 // Take is a reproducible set of inputs. The UI and the local frame checker
@@ -39,6 +41,7 @@ type Take struct {
 	Spell     spellbook.Spell
 	Treasure  bool
 	FullMusic bool
+	Duel      banish.Encounter
 
 	Race    data.Race
 	Plane   data.Plane
@@ -68,6 +71,7 @@ type Stage struct {
 	images       util.ImageCache
 	town         *city.City
 	battle       *combat.Rehearsal
+	chamber      banish.Scene
 	marks        []mark
 	length       int
 	sound        score
@@ -101,6 +105,7 @@ func newStage(cache *lbx.LbxCache, scene Scene) (*Stage, error) {
 		}
 		t.Spell = s.spells.FindByName("Summoning Circle")
 		t.Wizard = data.WizardMerlin
+		t.Duel = banish.Encounter{Attacker: data.WizardMerlin, Defender: data.WizardFreya}
 		t.Familiar = data.LifeMagic
 	}
 	if err := s.SetTake(t); err != nil {
@@ -114,6 +119,7 @@ func (s *Stage) Spells() []spellbook.Spell { return slices.Clone(s.spells.Spells
 func (s *Stage) Duration() int             { return s.length }
 
 func (s *Stage) closeScene() {
+	s.chamber.Close()
 	if s.book != nil {
 		s.book.Close()
 		s.book = nil
@@ -198,8 +204,26 @@ func (s *Stage) SetTake(t Take) error {
 		t.Banner == prev.Banner && t.Other == prev.Other {
 		s.length = t.View.Motion.Ticks()
 	} else {
-		s.closeScene()
+		if t.Scene != Banishment || prev.Scene != Banishment {
+			s.closeScene()
+		}
 		switch t.Scene {
+		case Banishment:
+			if t.Duel.Raiders {
+				t.Duel.HumanLoss = true
+			}
+			for _, w := range s.wizards {
+				if w.Base == t.Duel.Attacker {
+					t.Duel.Winner = w.Name
+				}
+				if w.Base == t.Duel.Defender {
+					t.Duel.Loser = w.Name
+				}
+			}
+			if err := s.chamber.Prepare(t.Duel); err != nil {
+				return err
+			}
+			s.length = banish.Duration
 		case Discovery:
 			if err := s.study(t); err != nil {
 				return err
@@ -265,6 +289,12 @@ func (s *Stage) drawFrame(dst *ebiten.Image, tick int, skip game.DiscoverySkip) 
 		} else {
 			s.book.Draw(dst, s.bookTick(tick))
 		}
+	case Banishment:
+		// Hold the final title through the coda in full music mode.
+		if tick > banish.Duration-18 {
+			tick = max(banish.Duration-18, banish.Duration-(s.length-tick))
+		}
+		s.chamber.Draw(dst, tick)
 	case Outpost:
 		game.DrawFounding(dst, &s.images, s.town, t.Terrain, tick)
 	case Combat:
@@ -288,6 +318,12 @@ type mark struct {
 
 func (s *Stage) chapters() []mark {
 	switch s.take.Scene {
+	case Banishment:
+		m := []mark{{0, 28, "Laboratory"}, {banish.Approach, 109, "Guards"}}
+		if !s.take.Duel.Raiders {
+			m = append(m, mark{banish.Charge, 172, "Charge"}, mark{banish.Strike, 221, "Strike"}, mark{banish.Ascend, 310, "Ascent"})
+		}
+		return append(m, mark{banish.Aftermath, 388, "Outcome"})
 	case Outpost:
 		return []mark{{0, 36, "Arrival"}, {50, 92, "Construction"}, {122, 140, "Disembark"}, {150, 162, "Walk"}, {170, 182, "Plant flag"}, {191, 213, "Outpost"}}
 	case Discovery:

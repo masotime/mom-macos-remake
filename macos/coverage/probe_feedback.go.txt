@@ -2,12 +2,16 @@ package game
 
 import (
 	"fmt"
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/magicview"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
@@ -20,6 +24,62 @@ func init() {
 	probes["metals"] = (*audit).metals
 	probes["raising"] = (*audit).raising
 	probes["leaves"] = (*audit).leaves
+	probes["chamber"] = (*audit).chamber
+	probes["victors"] = (*audit).victors
+}
+
+func (q *audit) chamber() {
+	defer panelSession()()
+	p := &player.Player{Human: true, Wizard: setup.WizardCustom{Name: "Merlin", Base: data.WizardMerlin, Banner: data.BannerBlue}}
+	rival := &player.Player{Wizard: setup.WizardCustom{Name: "Freya", Base: data.WizardFreya, Banner: data.BannerRed}}
+	depth, frames := len(q.Drawers), 0
+	event := &GameEventShowBanish{Attacker: p, Defender: rival, Outcome: banish.Exiled}
+	advance(func(y coroutine.YieldFunc) { q.doBanish(y, event) }, func(t int) bool {
+		frames = t
+		switch t {
+		case 26, 65, 85, 110, 132, 150, 174, 186, 193, 221, 268, 290, 303, 310, 320, 335, 380, 440:
+			q.window(fmt.Sprintf("BN%03d", t))
+		}
+		return t > banish.Duration
+	})
+	if frames != banish.Duration || len(q.Drawers) != depth {
+		panic("short banishment or stale layer")
+	}
+	q.doBanish(func() error {
+		frames++
+		panelPoint(1, 1, "left")
+		return nil
+	}, event)
+	panelPoint(1, 1, "up")
+	if frames != banish.Duration+1 || len(q.Drawers) != depth {
+		panic("banishment did not dismiss")
+	}
+	var scene banish.Scene
+	defer scene.Close()
+	if err := scene.Prepare(banish.Encounter{Loser: "Merlin", Defender: data.WizardMerlin, Raiders: true, HumanLoss: true, Result: banish.FinalCity}); err != nil {
+		panic(err)
+	}
+	for _, t := range []int{210, 382} {
+		q.centered(fmt.Sprintf("BR%03d", t), func(dst *ebiten.Image) { scene.Draw(dst, t) })
+	}
+}
+
+func (q *audit) victors() {
+	var scene banish.Scene
+	defer scene.Close()
+	slots := setup.DefaultWizardSlots()
+	for i, slot := range slots {
+		if len(slot.Books) == 0 {
+			continue
+		}
+		other := slots[(i+1)%14]
+		if err := scene.Prepare(banish.Encounter{Winner: slot.Name, Attacker: slot.Base, Loser: other.Name, Defender: other.Base, Result: banish.Exiled}); err != nil {
+			panic(err)
+		}
+		for _, t := range []int{96, 221, 381} {
+			q.centered(fmt.Sprintf("VB%02d-%03d", i, t), func(dst *ebiten.Image) { scene.Draw(dst, t) })
+		}
+	}
 }
 
 // Turn the populated casting book both ways. A preview in the middle

@@ -1,0 +1,82 @@
+package studio
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/banish"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+)
+
+func TestBanishmentControls(t *testing.T) {
+	d := viewer(t, Discovery)
+	d.click(400, 720)
+	d.click(1140, 57)
+	checkLayout(t, d.App)
+	s := d.stage
+	if s.take.Scene != Banishment || s.phase(d.tick) != "Strike" || d.playing || s.Duration() != banish.Duration {
+		t.Fatal("wrong chamber or pose", d.tick)
+	}
+	d.pickName(2220, 193, "Raven")
+	d.pickName(2220, 330, "Ariel")
+	d.pickName(2220, 470, "last city")
+	d.pickName(2220, 610, "Defender")
+	duel := s.take.Duel
+	if duel.Result != banish.FinalCity || duel.Attacker != data.WizardRaven || duel.Loser != "Ariel" || !duel.HumanLoss || duel.Scream() != 34 || d.tick != 221 {
+		t.Fatal(duel, d.tick)
+	}
+	d.click(2040, 910)
+	if s.phase(d.tick) != "Ascent" {
+		t.Fatal("missing chapter", d.tick)
+	}
+	d.pickName(2220, 193, "Raiders")
+	checkLayout(t, d.App)
+	if !s.take.Duel.Raiders || len(s.marks) != 3 || s.take.Duel.Scream() != -1 || len(d.fields[3].items) != 1 {
+		t.Fatal("raider magic")
+	}
+	d.click(720, 55)
+	d.click(1140, 57)
+	if !s.take.Duel.Raiders || s.take.Duel.Loser != "Ariel" || s.phase(d.tick) != "Guards" {
+		t.Fatal("lost roles")
+	}
+}
+
+func TestBanishmentScore(t *testing.T) {
+	s, err := newStage(classic(t), Banishment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.closeScene()
+	for _, loss := range []bool{true, false} {
+		take := s.Take()
+		take.Duel.Raiders = false
+		take.Duel.HumanLoss = loss
+		take.FullMusic = true
+		if err = s.SetTake(take); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("loss %v studio duration %d frames", loss, s.Duration())
+		before, err := s.musicClip()
+		if err != nil {
+			t.Fatal(err)
+		}
+		mix, err := s.Soundtrack()
+		if err != nil || len(mix) != s.Duration()*frameBytes || silent(mix) {
+			t.Fatal(err, len(mix))
+		}
+		start := banish.Strike * frameBytes
+		if !bytes.Equal(before[:start], mix[:start]) || bytes.Equal(before[start:], mix[start:]) {
+			t.Fatal("scream must start at impact")
+		}
+		if loss {
+			take.Duel.Raiders = true
+			if err = s.SetTake(take); err != nil {
+				t.Fatal(err)
+			}
+			mix, err = s.Soundtrack()
+			if err != nil || !bytes.Equal(mix, before) {
+				t.Fatal("unexpected raider voice", err)
+			}
+		}
+	}
+}
