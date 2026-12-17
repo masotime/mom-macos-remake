@@ -88,7 +88,7 @@ spellbook/hd_inscription\.go	Inscription\.Draw	*	native	study	Print into the HD 
 spellbook/hd_inscription\.go	inkHelix	*	native	study	The twin trails reveal the HD printing through a widening clip in the rune layer.
 spellbook/hd_runes\.go	(init|drawRunes)	*	native	study,grimoire	Slice glyphs from a canvas of vector pen strokes, then tint and filter them on the parchment.
 spellbook/hd_leaf\.go	turnPaper	*	native	leaves,study	Keep the stationary halves clipped at the spine. Sample the two printed HD spreads on either side of the curling paper mesh.
-studio/view\.go	(paint|App\.drawDetails)	*	native		Studio controls resample the HD scene, including close views of the wagon and the banishment spell. Check the signed studios separately from campaign probes.
+studio/view\.go	(paint|App\.drawDetails)	*	native		Studio controls resample the HD scene, including close views of the wagon, casting hand, defender and floor. Check the signed studios separately from campaign probes.
 studio/map_nodes\.go	MapStudio\.drawNodeLights	helper	native		Preview the same procedural lights as the game on the Map Studio canvas.
 studio/map_view\.go	MapStudio\.(Draw|drawInspect)	region	native		Clip the HD landscape to the main canvas and the enlarged tile inspection pane.
 spellbook/spell.go	makeAdditionalPowerElements	*	upstream	study	The HD book opens powerPicker and returns before creating these controls.
@@ -124,7 +124,7 @@ lib/lbx/lbx.go	.*	source	bridge		Generic archive loader. Decode and layout do no
 lib/mouse/mouse.go	.*	source	upstream	pointers	The Mac pointer is visible in HD. Game initialization, combat and vault only attach or display the archive cursors in Classic.
 armyview/view.go	ArmyScreen.MakeUI	region	native	roster	The army inset crops the destination to the live map.
 banish/hdart/sheets\.go	(Load|Reel\.Frame)	*	native	chamber,victors	Decode locally rendered lossless WebP sheets and crop one HD pose from a 4 by 4 grid.
-banish/scene\.go	(plate|drawLoser|drawArc)	*	native	chamber,victors,ending	Blend the actors with their illuminated poses, lift the painted wizard and generate the lightning procedurally.
+banish/scene\.go	(plate|drawLoser|drawArc)	*	native	chamber,victors,ending	Blend the attacker's lit poses, play the defender's bracing and recoil sheets, then lift the figure. Generate lightning and the shell procedurally.
 cityview/(city-screen|enchantment)\.go	.*	region	native	towns,notices,construction	City building and map insets, building and earthquake notices crop the screen to their HD viewport.
 combat/combat-screen.go	CombatScreen\.(Create|create).*	animation	timing	battle,orders	Frame timing for the simulation. The render queue uses the HD impact or volley keyed by the combat effect.
 combat/hd_.*	.*	region	native	fields,siege,orders,muster	The figure cells, ground, rail, wall faces and clip regions use the local HD sheets or the display target.

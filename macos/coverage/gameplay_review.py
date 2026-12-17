@@ -66,10 +66,14 @@ CHAPTERS = {
         ("LF15", "Combat", "The combat book uses the same turning sheet with the battle’s available spells and costs."),
     ],
     "Banishment": [
-        ("BN174", "Charge", "The wizard gathers energy above the guards. The spell illuminates the casting hand."),
-        ("BN193", "Strike", "The discharge crosses the room as the attacker speaks."),
+        ("BN026", "Approach", "Watch the defender’s feet against the stone floor before the guards arrive."),
+        ("BN174", "Guard", "The defender crouches, shielding the eyes with one arm and reaching toward the light with the other."),
+        ("BN193", "Strike", "The discharge crosses the room. The cry starts on impact."),
+        ("BN221", "Recoil", "The white flash opens into a ring, revealing the defender thrown back against the force of the spell."),
         ("BN303", "Ascent", "The defender rises and dissolves, leaving sparks behind."),
-        ("BR210", "Raiders", "A neutral army uses the guard sequence without a casting wizard."),
+        ("BR210", "Raiders", "A neutral army enters. The defender stays braced with both feet on the floor."),
+        ("BS01", "Defender detail", "In Cutscene Studio choose Defender below the timeline shortcuts to follow the head and hands."),
+        ("BS02", "Feet detail", "Switch to Feet on the same frame to check the hem against the floor."),
     ],
 }
 

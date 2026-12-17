@@ -5,6 +5,7 @@ package main
 var Tick float
 var Charge float
 var Strike float
+var Shell float
 var Bolt float
 
 func hash(p vec2) float {
@@ -73,7 +74,16 @@ func Fragment(_ vec4,src vec2,_ vec4) vec4 {
     hand,hit := vec2(214.75,91.7),vec2(115,109)
     c := Charge*plasma(p-hand, (.66+.34*Charge)*(26.+sin(clock*7.)),clock)
     if Strike>0 {
-        c += Strike*plasma(p-hit,(.37+.63*Strike)*(41.+1.2*sin(clock*9.)),clock+31.2)
+        // Let the initial white flare open out into a transparent shell.
+        // The defender remains legible through the sustained discharge.
+        radius := (.37+.63*Strike)*(41.+1.2*sin(clock*9.))
+        core := length(p-hit)/radius
+        burst := plasma(p-hit,radius,clock+31.2)
+        shell := smoothstep(.45,.96,core)
+        c += Strike*burst*mix(1.,.074+.46*shell,Shell)
+        // A hot point on the chest hides the abrupt end of the filament.
+        contact := exp(-.39*length(p-hit))
+        c += Strike*Shell*contact*(vec3(.63,1.12,2.8)+vec3(1.25)*contact)
     }
     if Bolt>0 {c += Bolt*filament(p,hit,hand,clock*3.1)}
     // A denser blue envelope veils the scenery only near the two sources.

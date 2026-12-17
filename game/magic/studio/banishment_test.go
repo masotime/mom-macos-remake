@@ -2,6 +2,7 @@ package studio
 
 import (
 	"bytes"
+	"image"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/banish"
@@ -17,6 +18,15 @@ func TestBanishmentControls(t *testing.T) {
 	if s.take.Scene != Banishment || s.phase(d.tick) != "Strike" || d.playing || s.Duration() != banish.Duration {
 		t.Fatal("wrong chamber or pose", d.tick)
 	}
+	revision, tick := s.revision, d.tick
+	for i, x := range []int{2046, 2240, 2433} {
+		d.click(x, 979)
+		view, inset := d.chamberDetail()
+		if view != i || !inset.In(image.Rect(0, 0, 320, 200)) || s.revision != revision || d.tick != tick || d.playing {
+			t.Fatalf("detail %d moved the take or chose a bad crop: %d %v", i, view, inset)
+		}
+	}
+	d.click(2046, 979)
 	d.pickName(2220, 193, "Raven")
 	d.pickName(2220, 330, "Ariel")
 	d.pickName(2220, 470, "last city")
@@ -33,6 +43,13 @@ func TestBanishmentControls(t *testing.T) {
 	checkLayout(t, d.App)
 	if !s.take.Duel.Raiders || len(s.marks) != 3 || s.take.Duel.Scream() != -1 || len(d.fields[3].items) != 1 {
 		t.Fatal("raider magic")
+	}
+	if view, _ := d.chamberDetail(); view != defenderView {
+		t.Fatal("no casting hand for raiders")
+	}
+	d.click(2350, 979)
+	if view, _ := d.chamberDetail(); view != feetView {
+		t.Fatal("missing feet close-up for raiders")
 	}
 	d.click(720, 55)
 	d.click(1140, 57)

@@ -1,6 +1,7 @@
 package banish
 
 import (
+	"image"
 	"strings"
 	"testing"
 
@@ -60,5 +61,44 @@ func TestDistinctOutcomes(t *testing.T) {
 	match.Raiders = true
 	if match.headline() != "Raiders destroy Myra’s fortress" {
 		t.Fatal(match.headline())
+	}
+}
+
+func TestDefenderMotion(t *testing.T) {
+	for _, raiders := range []bool{false, true} {
+		last := 0
+		for tick := range Duration {
+			m := at(tick, raiders)
+			box := DefenderDetail(tick, raiders)
+			if !box.In(image.Rect(0, 0, 320, 200)) || box.Size() != image.Pt(85, 44) {
+				t.Fatalf("bad detail view on tick %d: %v", tick, box)
+			}
+			if m.defense < last || m.defense > last+1 {
+				t.Fatalf("skipped pose on tick %d, from %d to %d", tick, last, m.defense)
+			}
+			if tick <= Approach && m.defense != 0 || tick == Charge && (m.defense < 16 || m.defense >= 30) {
+				t.Fatalf("defender missed approach at %d: %+v", tick, m)
+			}
+			if tick <= Strike && m.defense > 33 || tick == Strike && m.defense != 33 {
+				t.Fatalf("early or missing guard at %d: %+v", tick, m)
+			}
+			if raiders && tick >= Strike && m.defense != 33 {
+				t.Fatalf("raiders should leave the defender cowering at %d", tick)
+			}
+			if !raiders && tick >= Strike+42 && m.defense != 47 {
+				t.Fatalf("expected recoil before the ascent at %d: %+v", tick, m)
+			}
+			last = m.defense
+		}
+	}
+}
+
+func TestInvalidSelectionPreservesScene(t *testing.T) {
+	current := Encounter{Attacker: data.WizardSharee, Defender: data.WizardRaven}
+	scene := Scene{encounter: current}
+	for _, next := range []Encounter{{Attacker: data.WizardKali + 1}, {Defender: data.WizardKali + 1, Raiders: true}} {
+		if scene.Prepare(next) == nil || scene.encounter != current {
+			t.Fatalf("invalid selection replaced the current scene: %+v", next)
+		}
 	}
 }

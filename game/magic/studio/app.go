@@ -101,6 +101,7 @@ type App struct {
 	panel         *ebiten.Image
 	panelTick     int
 	panelRevision uint64
+	chamberView   int
 	fields        []field
 	ui            []control
 	menu          *picker
@@ -376,6 +377,9 @@ func (a *App) handle(in input) error {
 func (a *App) activate(c control) error {
 	t := a.stage.take
 	switch c.action {
+	case closeUp:
+		a.chamberView = c.index
+		return nil
 	case skipBook:
 		if a.canSkip() {
 			if a.playing {

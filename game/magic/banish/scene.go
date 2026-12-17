@@ -37,21 +37,31 @@ var ascent = shader(ascentSource)
 // Scene draws any instant directly. The studio can scrub in either
 // direction without replaying audio, motion, or the particle simulation.
 type Scene struct {
-	encounter          Encounter
-	caster, axe, spear hdart.Reel
+	encounter        Encounter
+	caster, defender hdart.Reel
+	axe, spear       hdart.Reel
 }
 
 func (s *Scene) Prepare(e Encounter) error {
-	if e.Attacker != s.encounter.Attacker || e.Raiders {
-		s.caster.Close()
-		s.caster = nil
-	}
-	s.encounter = e
 	if e.Defender < data.WizardMerlin || e.Defender > data.WizardKali ||
 		!e.Raiders && (e.Attacker < data.WizardMerlin || e.Attacker > data.WizardKali) {
 		return fmt.Errorf("invalid wizards in banishment %+v", e)
 	}
+	if e.Attacker != s.encounter.Attacker || e.Raiders {
+		s.caster.Close()
+		s.caster = nil
+	}
+	if e.Defender != s.encounter.Defender {
+		s.defender.Close()
+		s.defender = nil
+	}
+	s.encounter = e
 	var err error
+	if s.defender == nil {
+		if s.defender, err = hdart.Load(fmt.Sprintf("def%02d", e.Defender), 3); err != nil {
+			return err
+		}
+	}
 	if s.axe == nil {
 		if s.axe, err = hdart.Load("axe", 1); err != nil {
 			return err
@@ -67,15 +77,15 @@ func (s *Scene) Prepare(e Encounter) error {
 			return err
 		}
 	}
-	// Prime the scenery, standing figure and shaders before starting the cue.
+	// Prime the scenery and shaders before starting the cue.
 	skin.Laboratory()
-	skin.CastingWizard(e.Defender)
 	lightning()
 	ascent()
 	return nil
 }
 
 func (s *Scene) Close() {
+	s.defender.Close()
 	s.caster.Close()
 	s.spear.Close()
 	s.axe.Close()
@@ -89,11 +99,35 @@ func ease(t float64) float64 {
 
 type moment struct {
 	frame, entry, reach, charge, bolt, impact, lift, light float64
+	defense                                                int
+}
+
+// Bend away from the approach and shield the face. Only a magical blow
+// breaks the guard. The recoil is faster than the approach and settles
+// before the ascent. The raiders never deliver that blow.
+func defensePose(tick int, raiders bool) int {
+	if tick <= Strike || raiders {
+		return min(33, max(0, tick-Approach)*33/(Strike-Approach))
+	}
+	return min(47, 33+(tick-Strike)/3)
+}
+
+// DefenderDetail keeps both palms and the face in the studio close-up.
+// Follow the crouch, recoil and ascent without moving the main camera.
+func DefenderDetail(tick int, raiders bool) image.Rectangle {
+	a := at(tick, raiders)
+	bend := ease((a.frame - Approach) / (Charge + 30 - Approach))
+	if !raiders {
+		bend *= 1 - ease((a.frame-Strike)/27)
+	}
+	top := 77 + int(math.Round(11*bend-39*a.lift))
+	return image.Rect(75, top, 160, top+44)
 }
 
 func at(tick int, raiders bool) moment {
 	t := float64(max(0, min(tick, Duration-1)))
 	a := moment{frame: t, entry: ease((t - Approach) / (Charge - Approach)), reach: max(0, min(1, (t-Approach)/(Charge+8-Approach)))}
+	a.defense = defensePose(int(t), raiders)
 	if raiders {
 		return a
 	}
@@ -115,11 +149,11 @@ func (s *Scene) Draw(dst *ebiten.Image, tick int) {
 	dst.Fill(color.Black)
 	skin.CoverPixels(dst, skin.Laboratory(), dst.Bounds(), .61)
 	cool := color.NRGBA{92, 130, 255, 255}
-	skin.Glow(dst, x+154, y+175, 117, 24, cool, .58+a.light*.95)
+	skin.Glow(dst, x+154, y+175, 117, 24, cool, .46+a.light*.44)
 	skin.Glow(dst, x+95, y+106, 141, 100, cool, .11+.71*a.impact)
 	skin.Glow(dst, x+225, y+98, 108, 94, cool, .86*a.light)
-	if a.lift < 1 {
-		drawLoser(dst, x, y, e.Defender, a)
+	if a.lift < 1 && len(s.defender) > 0 {
+		drawLoser(dst, x, y, s.defender.Frame(a.defense), a)
 	}
 	if a.entry > 0 {
 		step := int(math.Round(14 * a.entry))
@@ -147,10 +181,10 @@ func (s *Scene) Draw(dst *ebiten.Image, tick int) {
 				skin.Glow(dst, x+214.75, y+91.7, 11, 10, color.NRGBA{175, 221, 255, 255}, a.charge*.83)
 			}
 		}
-		// Stagger the near rank. The left guard carries his spear on
-		// the other shoulder, with his bright rim facing the spell.
+		// Keep the left spear on the outside of the crouching figure.
+		// The two front ranks arrive on different steps.
 		for _, g := range []struct{ cx, top, size, delay float64 }{
-			{138, 121, -1, 4}, {193, 126, .94, 10}, {302, 123, 1.045, 1},
+			{154, 121, 1, 4}, {202, 129, .91, 10}, {302, 123, 1.045, 1},
 		} {
 			move := ease((a.frame - Approach - g.delay) / (Charge - Approach - g.delay))
 			dx := x + g.cx - 48*g.size + .6*(g.cx-112)*(1-move)
@@ -195,15 +229,17 @@ func plate(dst *ebiten.Image, r hdart.Reel, n, lit int, x, y, w, h, strength flo
 	}
 }
 
-func drawLoser(dst *ebiten.Image, x, y float64, base data.WizardBase, a moment) {
-	skin.Mist(dst, x+115, y+170, 39, 7, color.NRGBA{1, 3, 10, 255}, .97*(1-a.lift))
-	skin.Glow(dst, x+115, y+169, 50, 9, color.NRGBA{81, 128, 255, 255}, 1.3*a.impact+.5*a.lift*(1-a.lift))
-	pic := skin.CastingWizard(base)
+func drawLoser(dst *ebiten.Image, x, y float64, pic *ebiten.Image, a moment) {
+	// Anchor the hem and shoes at y=167. Only the ascent leaves a pool
+	// of light behind. A separate ground ellipse made the feet float.
+	if a.lift > 0 {
+		skin.Glow(dst, x+115, y+168, 50, 9, color.NRGBA{81, 128, 255, 255}, .63*a.lift*(1-a.lift))
+	}
 	w, h := pic.Bounds().Dx(), pic.Bounds().Dy()
 	op := ebiten.DrawRectShaderOptions{}
 	op.Images[0] = pic
-	op.GeoM.Scale(93/float64(w), 93/float64(h))
-	op.GeoM.Translate(x+68, y+77-39*a.lift)
+	op.GeoM.Scale(80/float64(w), 108/float64(h))
+	op.GeoM.Translate(x+75, y+65-39*a.lift)
 	op.GeoM = scale.ScaleGeom(op.GeoM)
 	op.Uniforms = map[string]any{"Flash": float32(a.light), "Rise": float32(a.lift)}
 	dst.DrawRectShader(w, h, ascent(), &op)
@@ -226,6 +262,9 @@ func drawArc(dst *ebiten.Image, x, y float64, a moment) {
 	op := ebiten.DrawRectShaderOptions{}
 	op.GeoM.Translate(x+48, y+34)
 	op.GeoM = scale.ScaleGeom(op.GeoM)
-	op.Uniforms = map[string]any{"Tick": float32(a.frame), "Charge": float32(a.charge), "Bolt": float32(a.bolt), "Strike": float32(a.impact)}
+	op.Uniforms = map[string]any{
+		"Tick": float32(a.frame), "Charge": float32(a.charge), "Bolt": float32(a.bolt),
+		"Strike": float32(a.impact), "Shell": float32(ease((a.frame - Strike - 8) / 11)),
+	}
 	dst.DrawRectShader(224, 148, lightning(), &op)
 }

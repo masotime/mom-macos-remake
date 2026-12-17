@@ -9,6 +9,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
@@ -50,7 +51,14 @@ const (
 	mode
 	findItem
 	playTour
+	closeUp
 	selectItem
+)
+
+const (
+	handView = iota
+	defenderView
+	feetView
 )
 
 type control struct {
@@ -127,6 +135,16 @@ func (a *App) buildUI() {
 	start := a.chapterTop() + 66
 	for i, m := range a.stage.marks {
 		add(box(1956+294*(i%2), start+72*(i/2), 274, 62), jump, m.tick, m.name)
+	}
+	if a.stage.take.Scene == Banishment {
+		if a.stage.take.Duel.Raiders {
+			add(box(1956, 953, 274, 49), closeUp, defenderView, "Defender")
+			add(box(2250, 953, 274, 49), closeUp, feetView, "Feet")
+		} else {
+			add(box(1956, 953, 181, 49), closeUp, handView, "Hand")
+			add(box(2149, 953, 182, 49), closeUp, defenderView, "Defender")
+			add(box(2343, 953, 181, 49), closeUp, feetView, "Feet")
+		}
 	}
 }
 
@@ -226,14 +244,22 @@ func (a *App) chapterTop() int {
 	return 956
 }
 
+func (a *App) chamberDetail() (int, image.Rectangle) {
+	raiders := a.stage.take.Duel.Raiders
+	switch {
+	case a.chamberView == feetView:
+		return feetView, image.Rect(78, 145, 144, 179)
+	case a.chamberView == defenderView || raiders:
+		return defenderView, banish.DefenderDetail(a.tick, raiders)
+	default:
+		return handView, image.Rect(175, 70, 260, 114)
+	}
+}
+
 func (a *App) drawDetails(dst *ebiten.Image) {
 	y := a.chapterTop()
 	if a.stage.take.Scene == Banishment {
-		label, inset := "Casting hand", image.Rect(146, 63, 286, 135)
-		if a.stage.take.Duel.Raiders {
-			label, inset = "Defender", image.Rect(44, 72, 184, 144)
-		}
-		text(dst, box(1956, 950, 568, 56), label, 36, skin.Gold, false)
+		_, inset := a.chamberDetail()
 		area := box(1956, 1012, 568, 294)
 		paint(dst, a.panel.SubImage(scale.ScaleRect(inset)).(*ebiten.Image), area)
 		frame(dst, area.Inset(-2), skin.Brass)
@@ -325,6 +351,9 @@ func (a *App) drawControl(dst *ebiten.Image, c control) {
 		}
 	case jump:
 		active = c.title == s.phase(a.tick)
+	case closeUp:
+		view, _ := a.chamberDetail()
+		active = c.index == view
 	}
 	bg, stroke, fg := sea, rule, skin.Cream
 	if active {

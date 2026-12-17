@@ -38,11 +38,11 @@ game/magic/banish/banish.go	ShowBanishAnimation	19	guarded 19	98e3d2d2a7cfbb28b1
 game/magic/banish/hd.go	showExile	1	composition 1	ef8c410ed2101585f29cea57
 game/magic/banish/hdart/sheets.go	Load	1	native 1	d3d1262acb784a4b7805b938
 game/magic/banish/hdart/sheets.go	Reel.Frame	1	native 1	7ca4f3f16f3a39e1d4da5660
-game/magic/banish/scene.go	Scene.Draw	13	HD art 11 / composition 2	7c3e8bde025ec841cf00160d
-game/magic/banish/scene.go	Scene.Prepare	5	HD art 5	d6611efcffd33ca6799f03da
-game/magic/banish/scene.go	drawArc	1	native 1	72e93f15a8fb25c99959d1ce
-game/magic/banish/scene.go	drawLoser	5	HD art 4 / native 1	41e1951d9be7d8abc3d7ce5a
-game/magic/banish/scene.go	plate	2	native 2	ab889fa692ced8ce4f01d1fc
+game/magic/banish/scene.go	Scene.Draw	13	HD art 11 / composition 2	9db55446c52c2f9abfd0fabb
+game/magic/banish/scene.go	Scene.Prepare	5	HD art 5	f0ef56e29514bced710c550e
+game/magic/banish/scene.go	drawArc	1	native 1	176c00aa69cd05fd0f56d82c
+game/magic/banish/scene.go	drawLoser	3	HD art 2 / native 1	dc00e260fb9eebe02403d98f
+game/magic/banish/scene.go	plate	2	native 2	19124da06a4733bbebfb824f
 game/magic/banish/scene.go	shader	1	shader 1	b70e3f8a62fb39644d0559cb
 game/magic/cartographer/cartographer.go	MakeCartographer	19	canvas 1 / composition 4 / metrics/vector 3 / upstream 8 / vector 3	6348fdbe802961222c6abee3
 game/magic/citylistview/hd.go	CityListScreen.drawHD	7	HD art 2 / composition 1 / native 4	f041ae559036be83da02fc03
@@ -86,7 +86,7 @@ game/magic/cityview/hd_citizens.go	CityScreen.citizenButtons	1	HD art 1	28e99f52
 game/magic/cityview/hd_citizens.go	showCivicReport	12	HD art 12	4fcded328e4c4720623094bd
 game/magic/cityview/hd_empire.go	ShowEmpireReport	11	HD art 10 / composition 1	9deab5b07e30bcb35a4f629a
 game/magic/cityview/hd_empire.go	castingSummary.draw	10	HD art 10	c0026159b04419ce2e873947
-game/magic/cityview/hd_empire.go	ledger.draw	19	HD art 18 / composition 1	07d77f9b9f30fd4ea796c62b
+game/magic/cityview/hd_empire.go	ledger.draw	25	HD art 22 / composition 3	e36fa5a50d4a3908efde0800
 game/magic/cityview/hd_enchantment.go	drawCityEffects	3	HD art 2 / composition 1	e0ad24869e7a71cd33b474f9
 game/magic/cityview/hd_enchantment.go	drawGround	2	HD art 1 / composition 1	fc9f99d3deafd0d1ef2fc948
 game/magic/cityview/hd_enchantment.go	drawHorizon	2	HD art 1 / composition 1	56213f4dd50a467ef049e4b4
@@ -669,14 +669,14 @@ game/magic/studio/stage.go	Stage.DrawFrame	1	composition 1	c5d26cde4d920b3b17918
 game/magic/studio/stage.go	Stage.drawFrame	6	composition 6	3cd77e07ea8b4cc46b738424
 game/magic/studio/view.go	App.Draw	8	HD art 1 / canvas 1 / composition 6	966793af566199a9ad56a2bd
 game/magic/studio/view.go	App.drawControl	1	composition 1	66168d53894fb62dd3bc1a83
-game/magic/studio/view.go	App.drawDetails	2	native 2	f8cf685f6a6511a2d066785b
+game/magic/studio/view.go	App.drawDetails	2	native 2	8557a8b8e91bc8da5e177424
 game/magic/studio/view.go	App.drawItem	12	HD art 10 / vector 2	d97f86e142f14b69b22f5959
 game/magic/studio/view.go	App.drawList	1	composition 1	6883420b1103adcc5f9dbfcf
 game/magic/studio/view.go	App.drawTimeline	1	vector 1	544a74647e3e80fd58ab3f3c
 game/magic/studio/view.go	arrow	2	vector 2	e6f13d6bb626bcc919980df9
 game/magic/studio/view.go	fill	1	vector 1	d35e249eb742b45815df6e86
 game/magic/studio/view.go	frame	1	vector 1	48de1f81aa0a79f45d799663
-game/magic/studio/view.go	paint	1	native 1	4b0274e4bd26891d8e6ead3f
+game/magic/studio/view.go	paint	1	native 1	17c7e9c38d74422e0c0b0f6d
 game/magic/studio/view.go	text	1	HD art 1	48d36f75cb96b8b6fe1073c9
 game/magic/summon/hd.go	Summon.ShowHero	1	HD art 1	13a1bdf87a1a3b2f557c0363
 game/magic/summon/hd.go	Summon.drawHD	16	HD art 14 / native 1 / vector 1	e8969649b12e01614648a879

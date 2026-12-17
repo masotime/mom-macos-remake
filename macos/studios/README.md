@@ -110,7 +110,9 @@ The studio supplies a small, consistent set of neighboring spells to make compar
 
 The [game and viewer share one scene](../../game/magic/banish/scene.go). At 60 updates per second, guards enter from frame 53 and the raised hand starts gathering light at 132. The discharge and voice meet at 185. The defender rises at 290. The outcome appears after 343. The regular scene lasts 448 frames, about 7.47 seconds. **Full music** holds the result through the end of the selected score. [Rebuild the actors](../art/stage/conquest/README.md) from their editable 3D rigs.
 
-Use a private native save as the environment for the graphics check. The check changes only the in-memory cast. `chamber` enters the campaign’s film player, then inspects the guard-only variant. `victors` draws each wizard entering, attacking and holding the final pose. `ending` includes the other outcomes and the following victory sequence.
+Choose **Charge** (172) and **Defender** beneath the jump buttons to see the wizard shielding their eyes. Step to 185 for the hit, or choose **Strike** (221) to see the recoil through the fading flash. Switch to **Feet** to watch the robe meet the floor until **Ascent**. **Hand** shows the attacker's palm at full extension. These three controls change only the close-up. Use the **Player** field above for the musical perspective. Raiders have two close-ups and keep the defender in the guard pose.
+
+Use a private native save as the environment for the graphics check. The check changes only the in-memory cast. `chamber` enters the campaign’s film player, then inspects the guard-only variant. `victors` checks every wizard in both roles during approach, charge, recoil and outcome. `ending` includes the other outcomes and the following victory sequence.
 
 ```sh
 out=$(mktemp -d)

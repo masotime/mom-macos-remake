@@ -418,7 +418,7 @@ func (q *audit) victors() {
 		if err := scene.Prepare(banish.Encounter{Winner: slot.Name, Attacker: slot.Base, Loser: other.Name, Defender: other.Base, Result: banish.Exiled}); err != nil {
 			panic(err)
 		}
-		for _, t := range []int{96, 221, 381} {
+		for _, t := range []int{96, 174, 221, 381} {
 			q.centered(fmt.Sprintf("VB%02d-%03d", i, t), func(dst *ebiten.Image) { scene.Draw(dst, t) })
 		}
 	}
