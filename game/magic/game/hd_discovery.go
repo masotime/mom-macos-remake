@@ -5,6 +5,7 @@ import (
 	"image/color"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/cinema"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
@@ -102,15 +103,17 @@ func DiscoveryBlackout(dst *ebiten.Image, tick int) {
 	skin.Fill(dst, screen, color.NRGBA{A: 255}, float32(sceneEase(0, DiscoveryFade-1, float64(tick))))
 }
 
-func drawAugury(dst *ebiten.Image, wizard setup.WizardCustom, human bool, spell data.Enchantment, phase int, tick uint64, a float32) {
+func drawAugury(dst *ebiten.Image, face *cinema.Actor, wizard setup.WizardCustom, human bool, spell data.Enchantment, phase int, tick uint64, a float32) {
 	// Keep the portal over the center of the map, leaving the sidebar visible.
 	cx := int(float64(hdMapWidth) / (2 * scale.ScaleAmount))
 	label := wizard.Name + " has cast"
 	if human {
 		label = "You have finished casting"
 	}
-	picture := skin.Wizard(int(wizard.Base))
-	if phase == 1 {
+	var picture *ebiten.Image
+	if phase == 0 && face != nil {
+		picture, _, _ = face.At(int(tick))
+	} else {
 		picture = skin.Vision(spell)
 	}
 	skin.Fill(dst, image.Rect(0, 0, dst.Bounds().Dx()/scale.Scale(1)+1, dst.Bounds().Dy()/scale.Scale(1)+1), color.NRGBA{2, 7, 16, 124}, 1)

@@ -20,6 +20,7 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/ai"
     "github.com/kazzmir/master-of-magic/game/magic/units"
     "github.com/kazzmir/master-of-magic/game/magic/maplib"
+    "github.com/kazzmir/master-of-magic/game/magic/cinema"
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/dice"
     "github.com/kazzmir/master-of-magic/game/magic/scale"
@@ -1961,8 +1962,14 @@ func (game *Game) doCastGlobalEnchantment(yield coroutine.YieldFunc, player *pla
 
     var drawPhase func (*ebiten.Image)
     if scale.HD {
+        face, err := cinema.Open(cinema.Vision, player.Wizard.Base)
+        if err != nil {
+            log.Printf("Could not play the wizard's appearance: %v", err)
+        }
+        defer face.Close()
+        start := game.Counter
         drawPhase = func(screen *ebiten.Image) {
-            drawAugury(screen, player.Wizard, player.IsHuman(), enchantment, doDraw, game.Counter, fader())
+            drawAugury(screen, face, player.Wizard, player.IsHuman(), enchantment, doDraw, game.Counter - start, fader())
         }
     } else {
         fonts := MakeGlobalEnchantmentFonts(game.Cache)

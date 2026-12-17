@@ -10,6 +10,7 @@ import (
 
 func init() {
 	probes["globals"] = (*audit).globals
+	probes["apparition"] = (*audit).apparition
 	probes["watch"] = (*audit).watch
 	probes["atlas"] = (*audit).atlas
 	probes["rituals"] = (*audit).rituals
@@ -130,6 +131,17 @@ func (q *audit) rituals() {
 		if count != len(pics) {
 			panic("wrong map duration")
 		}
+	}
+}
+
+// Capture the animated caster and handoff to the emblem separately. A
+// global-spell gallery by itself exercises only the second phase.
+func (q *audit) apparition() {
+	p := q.Model.GetHumanPlayer()
+	for i, tick := range []int{20, 84, 123} {
+		q.inspect(fmt.Sprintf("OV%02d", i+1), tick, func(y coroutine.YieldFunc) {
+			q.doCastGlobalEnchantment(y, p, data.EnchantmentAwareness, func() {})
+		})
 	}
 }
 
