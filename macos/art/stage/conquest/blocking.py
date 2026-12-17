@@ -23,8 +23,8 @@ SETTLE = 14
 LOOK = 42
 BREATH = 84
 LENGTH = {'study': 206, 'defend': 172, 'cast': 198, 'vision': LOOK+BREATH,
-          'vortex': 270}
-FIRST_TICK = {'study': 14, 'defend': 0, 'cast': 53, 'vision': 0, 'vortex': 0}
+          'vortex': 270, 'summon': 201}
+FIRST_TICK = {'study': 14, 'defend': 0, 'cast': 53, 'vision': 0, 'vortex': 0, 'summon': 0}
 HIP = Vector((0., .024, 1.055))
 # The pivot sits between the ears, behind the eyes.
 NECK = Vector((0., -.031, 1.703))
@@ -286,17 +286,57 @@ def invoke(side, t):
     return hand, turn, (side*.38, .46, -.81), .49-.228*height+.062*pulse
 
 
+def emergence(t):
+    # The guest clears the plane of the circle over ticks 0 through 128.
+    # Wind the arm up, draw the guest to eye level and release the spell.
+    risen = 1.-(1.-min(1.,max(0.,t*60./128.)))**2
+    power = ramp(t,.11,1.96)*(1.-ramp(t,3.79,6.44))
+    tail = ramp(t,1.92,3.04)*(1.-ramp(t,5.12,6.46))
+    return risen, power, tail
+
+
+def call(t):
+    risen, power, tail = emergence(t)
+    dip = bell(t,.332,.272)
+    turn = ramp(t,.23,1.63)
+    hip = Vector((.004+.021*power,.027-.038*power,1.037+.022*power-.017*dip))
+    spine = Euler((.042+.057*dip-.124*power,-.011-.018*power,-.023+.125*power-.049*tail))
+    neck = Euler((.314-.337*risen-.116*power+.052*tail+.053*dip,
+                  -.023-.067*power+.043*turn,.417+.083*dip-.16*turn+.103*tail))
+    blink = bell(t,.177,.067)+.91*bell(t,2.741,.064)+.936*bell(t,5.621,.059)
+    breath = .034+.014*sin(3.*t)+.014*power
+    return Position(hip,spine,neck,breath,.313+.32*power-.065*tail,
+                    blink,.096-.221*risen+.033*tail,
+                    .83+2.16*power+.46*risen+.82*tail+.22*sin(5.7*t))
+
+
+def beckon(side, t):
+    risen, power, tail = emergence(t)
+    arc = bell(t,.91,.48)
+    if side > 0:
+        # Palm over a low ember. Turn the wrist over to lift the guest.
+        hand = (.386+.176*power+.021*tail,-.447+.137*power+.074*tail-.038*arc,
+                1.161+.207*risen+.268*power-.041*tail)
+        turn = (1.57+.71*power-.073*tail,.315+.134*power,-2.48+.95*power-.19*tail)
+        return hand,turn,(.164,.423,-.881),.712-.427*power-.087*tail
+    reach = ramp(t,.16,1.71)*(1.-ramp(t,4.03,6.49))
+    hand = (-.487-.212*reach,-.346+.186*reach-.031*tail,
+            1.164+.207*reach-.026*tail)
+    turn = (1.386+.341*reach,-.417+.053*reach,2.03-.583*reach)
+    return hand,turn,(-.36,.179,-.981),.806-.501*reach+.047*tail
+
+
 class Take:
     def __init__(self, role, index):
         self.role = role
         self.index = index
         self.build = BUILD[index]
-        self.ritual = role in ('study', 'vortex')
+        self.ritual = role in ('study', 'vortex', 'summon')
         self.start = SETTLE if role=='vortex' else 0
         self.count = self.start+LENGTH[role]
         self.place, self.reach = {'study': (study, offering), 'cast': (cast, throw),
                                   'defend': (defend, shield), 'vision': (lambda t: vision(t,index), at_rest),
-                                  'vortex': (vortex, invoke)}[role]
+                                  'vortex': (vortex, invoke), 'summon': (call, beckon)}[role]
         if role == 'study' and index == 0:
             self.place = merlin_study
         self.poses = [self.place(i/FPS) for i in range(self.count)]

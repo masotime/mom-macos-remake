@@ -290,7 +290,7 @@ class Skirt:
         toe = np.exp(-((np.abs(np.cos(a))-.591)/.184)**2)*front
         z = .006+(.011+.017*np.sin(10*a+1.)+.096*toe+.011*front**5)*f**6
         z = np.maximum(.001,z)+v*(p.hip.z+.069)
-        if self.role in ('study','vortex'):
+        if self.role in ('study','vortex','summon'):
             z += .005*f**3*front**3
         z += (.018+.023*g)*knee*np.sin(4*a+4*v)*front
         w = np.clip((v-.4)/.6,0.,1.)
@@ -329,6 +329,10 @@ def fall(take,t,side,n):
     depth += .114*np.sin(pi*v)
     if take.index==0 and not short:
         depth += .039*np.sin(pi*v)**2-.052*v**2 if side<0 else .039*np.sin(pi*v)**2+.042*v**2
+    if take.role == 'summon' and side > 0:
+        # The casting palm passes lower than it does above the book.
+        # Cut a shorter bell so the hem clears the paving at rest.
+        depth -= .151*v**1.91
     p = take.place(t)
     m = np.asarray(p.spine.to_matrix())
     return centre@m.T+np.asarray(p.chest()),depth
@@ -340,12 +344,12 @@ class Bell(Sleeve):
 
     def __init__(self,side,library,body,c,take):
         self.take, self.c = take,c
-        self.full_bell = take.role=='study' or (c.index==0 and take.ritual)
+        self.full_bell = take.role in ('study','summon') or (c.index==0 and take.ritual)
         super().__init__(side,library,body,c.outer,c.inner,c.gimp,c.skin)
         self.digits = None
         if c.index == 0 and take.role=='vortex' and side>0:
             self.hand.active_material = surface('Upturned palm',(.284,.073,.034),.76,grain=93,depth=.00073)
-        if c.index not in (6,7) and take.role=='study':
+        if c.index not in (6,7) and take.role in ('study','summon'):
             self.palm(side)
         if c.index==6:
             from ossuary import Bones

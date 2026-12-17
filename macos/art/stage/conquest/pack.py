@@ -14,7 +14,7 @@ import numpy as np
 
 # The runtime draws the actors at 7x in both the studio and the game.
 VIEW = {'study': (672, 672), 'defend': (560, 756), 'cast': (896, 1092), 'vision': (512, 512),
-        'vortex': (672, 672)}
+        'vortex': (672, 672), 'summon': (784, 784)}
 
 
 def frame(folder, spec, n, quality):
@@ -58,6 +58,9 @@ def validate(role, boxes, path):
         raise ValueError(f'Camera cuts into {path} at {bounds}')
     if role != 'cast' and max(base) > height-2:
         raise ValueError(f'Feet clipped in {path}')
+    if role == 'summon':
+        if min(base) < 758 or max(base) > 776 or max(base)-min(base) > 3:
+            raise ValueError(f'Summoning wizard moved off the paving in {path}')
     if role == 'defend':
         if min(base) < 706 or max(base) > 721 or max(base)-min(base) > 3:
             raise ValueError(f'Feet left the floor in {path}')

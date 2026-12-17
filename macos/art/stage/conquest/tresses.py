@@ -572,7 +572,7 @@ class Tresses:
         if not c.pattern.length:
             return
         color = rgb(c.pattern.hair)
-        study = take.role=='study' and c.index==0
+        study = take.role in ('study','summon') and c.index==0
         base = (.456,.355,.343) if study else (.569,.514,.496)
         mat = lustre('Silver',base) if c.index==0 else lustre('Dressed hair',color)
         silver = (.565,.447,.329) if study else (.781,.587,.428) if take.ritual else (.856,.703,.586) if take.role=='vision' else (1.,.82,.69)
@@ -680,6 +680,10 @@ class Tresses:
             if not front and take.role=='study' and self.merlin:
                 out[:,:,0] += exposure*(.231+.272*gust)
                 out[:,:,2] += exposure*(.207+.246*gust)
+            if take.role=='summon':
+                # Lower shoulders and a slower hand guide a small current
+                # across the cheek, falling away after the guest arrives.
+                out *= .766
             if reverse:
                 # A strong updraft catches the free part of the hair.
                 # Once the charge falls the locks settle onto the mantle.

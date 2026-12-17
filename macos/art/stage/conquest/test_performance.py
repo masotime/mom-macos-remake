@@ -34,7 +34,8 @@ class Performance(unittest.TestCase):
         from shoot import setup
 
         scene = setup(argparse.Namespace(device='CPU', samples=1, width=832, preview=True))
-        scene.render.resolution_y = {'cast': 1014, 'defend': 1123, 'study': 832, 'vortex': 832, 'vision': 832}[role]
+        scene.render.resolution_y = {'cast': 1014, 'defend': 1123, 'study': 832, 'vortex': 832,
+                                     'vision': 832, 'summon': 832}[role]
         actor = Actor(role, wizard, self.library)
         self.assertEqual(scene.frame_current, 1)
         view(role, wizard)
@@ -206,6 +207,30 @@ class Performance(unittest.TestCase):
                 x,y = project(arm.wrist)
                 self.assertTrue(.08<x<.92)
                 self.assertTrue(.075<y<.213 if 44<=n<=223 else .273<y<.49, (n,x,y))
+
+    def test_summon(self):
+        import numpy as np
+        from craft import project
+
+        actor = self.stage('summon')
+        self.check_guides(actor)
+        self.check_instep(actor)
+        # The hand starts low, reaches full height when the guest clears
+        # the circle at tick 128, and settles for the short version too.
+        marks = []
+        for n in (0, 15, 40, 64, 100, 150, 175, 200):
+            actor.pose(n)
+            marks.append(project(actor.mark))
+        x,y = np.asarray(marks).T
+        self.assertTrue((.64 < x).all() and (x < .95).all(), x)
+        self.assertLess(y[3], y[0]-.16, y)
+        self.assertAlmostEqual(y[0],y[-1],delta=.127)
+        # Evaluate both sleeve hems against the paving in world space.
+        for n, pose in enumerate(actor.take.poses):
+            up = np.asarray(pose.spine.to_matrix())[2]
+            for arm in actor.arms:
+                bottom = (arm.cloth(n) @ up).min()+pose.chest()[2]
+                self.assertGreater(bottom, .018, (arm.side,n,bottom))
 
     def test_offering(self):
         from craft import project

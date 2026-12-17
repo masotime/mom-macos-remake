@@ -33,6 +33,9 @@ def view(role, index):
     if role == 'study':
         cam = camera((0.,-7.,1.66),(0.,0.,1.014),62.)
         size = 2.186
+    elif role == 'summon':
+        cam = camera((0.,-7.,2.085),(0.,0.,1.027),62.)
+        size = 2.293
     elif role == 'vortex':
         size = 2.32
         cam = camera((0.,-7.,1.54),(0.,0.,1.102),62.)
@@ -151,11 +154,11 @@ class Actor:
     def __init__(self,role,index,library):
         take = self.take = Take(role,index)
         c = self.costume = Silks(index,take.build)
-        if role=='study' and index==0:
+        if role in ('study','summon') and index==0:
             # Keep the silk and bullion distinct under the light of the book.
             c.trim = tuple(t*x for t,x in zip(c.trim,(.623,.572,.502)))
             c.gold = tuple(t*x for t,x in zip(c.gold,(.702,.599,.539)))
-        elif role=='study':
+        elif role in ('study','summon'):
             # Grade the woven thread against its own dye. Reflected light
             # should read as cold silver on blue and warm gold on ivory.
             if index==9:
@@ -172,6 +175,8 @@ class Actor:
         self.body = link('Thorax',parent=root)
         if role=='study':
             root.location.x,root.rotation_euler.z = (-.018 if index==0 else .034),.583
+        elif role=='summon':
+            root.location.x,root.rotation_euler.z = (.013,.624)
         elif role=='vortex':
             root.rotation_euler.z = .53
         elif role=='vision':
@@ -209,6 +214,14 @@ def build(scene, role, index, library):
     cam = view(role,index)
     if role=='study':
         study_light(scene, index, book=True)
+    elif role=='summon':
+        study_light(scene, index, book=True)
+        scene.view_settings.exposure -= .804
+        aim = (.019,-.086,1.417)
+        lamp('Torch',(-.91,.117,1.85),(1.,.359,.067),111.,.35,aim)
+        lamp('Lunette',(.267,.359,2.81),(.144,.488,1.),93.,.88,aim)
+        lamp('Circle',(1.279,-.601,.677),(.111,.596,1.),81.,1.32,aim)
+        spark = lamp('Palm',(.006,.023,-.056),(.174,.597,1.),0.,.115,parent=actor.mark)
     elif role=='vortex':
         study_light(scene, index)
         # The light should pick up the underside of the chin and cuffs
@@ -226,6 +239,10 @@ def build(scene, role, index, library):
 
     def pose(n):
         actor.pose(n+actor.take.start)
+        if role=='summon':
+            from blocking import emergence, FPS
+            _, charge, tail = emergence(n/FPS)
+            spark.data.energy = (.87+charge*4.6+.9*tail)*(.989+.203*cos(n*.36))
         if role=='cast':
             light(discharge(n))
             x,y = project(actor.mark)
