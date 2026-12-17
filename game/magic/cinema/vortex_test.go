@@ -8,7 +8,7 @@ import (
 )
 
 func TestInvocation(t *testing.T) {
-	for wizard := data.WizardMerlin; wizard <= data.WizardRjak; wizard++ {
+	for wizard := data.WizardMerlin; wizard <= data.WizardTauron; wizard++ {
 		verifyInvocation(t, wizard)
 	}
 }
