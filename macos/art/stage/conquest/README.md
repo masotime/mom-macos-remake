@@ -1,32 +1,48 @@
-# Banishment cast
+# The chamber cast
 
-The attacker, defender and guards are original Blender performances. The first row in [wardrobe.py](wardrobe.py) corresponds to `data.WizardMerlin` and the last to `data.WizardKali`. The colour swatches match the project’s [standing wizards](../../../../game/magic/skin/casting.go). [The pose](cast.py) solves the wrist and elbow for a left-facing view from behind. A wider shoulder moves the root back to keep the palm on the same mark. The opening’s [cloth solver](../../../opening/cinema/drape.py) accepts both arm paths.
+[Merlin through Kali](wardrobe.py) follow `data.WizardBase` in order. Each actor has three separate 30 fps Blender performances. The release uses their transparent Cycles renders in the live compositor. The camera and costume are baked, while the wizard pairing, spell, realm, rarity, familiar, audio, skips and effects are chosen by the game.
 
-The [defender](defend.py) faces the intruder, drops the hips, shields the eyes with the near arm and reaches toward the light with the far hand. On impact the arms separate and the head recoils. The shoes stay fixed while [Blender Cloth](weave.py) drapes the robe over a moving knee and hip form. A separate [hair solver](falling.py) pins the roots of the locks and [beard](reaction.py) and moves the tips under gravity with contact against the torso. The dragon folds its wings. Spell discovery uses a different performance.
+| Take | Angle and movement | First and last visible game ticks at 60 Hz | Render | Playback |
+| --- | --- | --- | --- | --- |
+| study | Read the page, open the hands, look into the light and raise the book hand on the crescendo | 14–424 | 896 × 896 | 206 frames at 672 × 672 |
+| defend | Watch, brace, shield the face, recoil, then rise. Raiders stop before the recoil | 0–342 | 720 × 972 | 172 frames at 560 × 756 |
+| cast | Approach from behind the guards, extend the hand, discharge, lower the arm | 53–447 | 1024 × 1248 | 198 frames at 896 × 1092 |
 
-The target cell occupies (75, 65) through (155, 173) in the game’s 320 × 200 composition. Its floor is at y = 167 in the chamber. Keep that point steady through the entire reach. The game introduces vertical translation only during the magical ascent.
+## Making a change
 
-Use the Python 3.11 environment and the CC0 Blender Studio base mesh from [the opening setup](../../../opening/cinema/README.md#reproduce-a-shot-on-apple-silicon). Also put `ffmpeg`, `ffprobe` and `cwebp` on PATH. Rendering needs no game archives. Start with a few poses in a new temporary directory.
+* [blocking.py](blocking.py) defines the movement in metres. [performance3d.py](performance3d.py) places each camera and light. Check the hand at full extension against the discharge at (214.75, 91.7) in the 320 × 200 composition. Keep the feet at y = 167 until the ascent. The studio seeks directly to the requested instant.
+* [player.py](player.py) sculpts the opening rig for each wizard before applying the eye and jaw controls. [tresses.py](tresses.py) attaches beard roots to moving skin and carries the lock shape down the [opening's 120 Hz guides](../../../opening/cinema/hairfall.py). [ossuary.py](ossuary.py) and [drake.py](drake.py) supply the two nonhuman skeletons and hands.
+* [vestments.py](vestments.py) uses the tower's hand and sleeve rig with different cuts. [weave.py](weave.py) settles the skirt with Blender Cloth before the first exposure. The silhouette, underskirt, shoulder and foot constraints guide the drape. The wrists and brooch carry the outer panels. [brocade.py](brocade.py) weaves original dye, bullion and relief patterns in fabric coordinates.
+* [headgear.py](headgear.py) and [plumage.py](plumage.py) fit crowns, hoods, pendants, veils and fans. These use the head pose, gravity and acceleration. The hood and veils share the [opening cloth solver](../../../opening/cinema/drape.py). These are constrained secondary motions. Collisions use approximations to the body and costume.
+* [guard.py](guard.py) renders the guards on the original two 16-cell plates. Keep these independent of the wizard reels. Plate 15 catches the lightning.
+
+## Render and inspect
+
+Follow the [opening setup](../../../opening/cinema/README.md#reproduce-a-shot-on-apple-silicon) to install the pinned Blender Python environment and verify the CC0 Blender Studio Human Base Meshes v1.4.1. Put `cwebp` on PATH. The guard plates also use `ffmpeg` and `ffprobe`. No game data is needed for Blender.
 
 ```sh
 export PYTHONPATH="$PWD/.build/cinema/lib"
+export MOM_CINEMA_BASE="$PWD/.build/cinema/base.blend"
 work=$(mktemp -d)
-script=macos/art/stage/conquest/render.py
-python3.11 "$script" --base .build/cinema/base.blend --out "$work" --actors 00 07 --frames 0 13 29 31
-python3.11 "$script" --base .build/cinema/base.blend --out "$work" --actors axe spear --frames 0 7 14 15
-python3.11 "$script" --base .build/cinema/base.blend --out "$work" --actors def00 def07 def09 --frames 0 18 33 42 47
-MOM_CINEMA_BASE="$PWD/.build/cinema/base.blend" python3.11 macos/art/stage/conquest/test_defend.py
+stage=macos/art/stage/conquest
+python3.11 "$stage/test_performance.py" -v
+python3.11 "$stage/render.py" --base "$MOM_CINEMA_BASE" --out "$work" \
+  --roles study --wizards 0 --frames 0 72 148 193
+python3.11 "$stage/render.py" --base "$MOM_CINEMA_BASE" --out "$work" \
+  --roles defend --wizards 0 --frames 0 87 106 144
+python3.11 "$stage/render.py" --base "$MOM_CINEMA_BASE" --out "$work" \
+  --roles cast --wizards 0 --frames 0 40 103 121 190
 ```
 
-Omit both selection flags to bake the full set. Use `--actors defenders` for all fourteen defenders at the production setting of 32 Cycles samples. Attackers and guards default to 24 samples. Omit just `--frames` to replace a single performance. Each actor is packed separately and the intermediate PNGs live for that actor alone. The 4 × 4 grid stays below 4096 pixels on each side. Lossless WebP retains the cloth detail and alpha at roughly half the PNG size of the first test pose. Fully transparent pixels have no defined RGB. Inspect against a coloured surface.
+For quick iterations, use a separate folder with `--samples 16` or `--width 448`. Inspect against a coloured surface. The discovery pose at tick 400 is the comparison with the painted benchmark. Compare foot to crown at the same scale, including the eye line, shoulder clasp, hand spread, cuff openings, gold lining, waist and train. Check early and late poses and the transition between them.
 
-| Role | Grid cell size | Holds |
-| --- | --- | --- |
-| 00–13 | 832 × 1014 | Reach through pose 29. Poses 30 and 31 hold the same geometry at intermediate and full spell illumination. |
-| def00–def13 | 560 × 756 | Poses 0–33 go from watchful to fully braced. Poses 34–47 cover recoil and follow-through. Raiders stop at pose 33. |
-| axe | 784 × 938 | Enter through pose 14. Pose 15 catches the flash. |
-| spear | 672 × 644 | Same timing as axe. The near rank enters at three different offsets. |
+Use a fresh folder after a source change. Only resume the same settings and source. A JSON record completes each PNG, so an interrupted frame renders again on the next run. For final art omit `--frames` and render one wizard at a time. Omitting `--wizards` renders the whole cast. Only render `--roles axe spear` to rebuild guards.
 
-Check a normal and a lit pose at full size, including gear against the frame edges. Install only the reviewed `banish-*.webp` sheets in [banish/hdart](../../../../game/magic/banish/hdart/). The [live compositor](../../../../game/magic/banish/scene.go) adds the laboratory, coupled light, discharge and disappearance. Run the [studio checks](../../../studios/README.md#development-checks) and refresh the [inventory](../../../coverage/assets.tsv) for changed files. Keep reference frames, sound and previews private.
+```sh
+python3.11 "$stage/render.py" --base "$MOM_CINEMA_BASE" --out "$work" --wizards 0
+python3.11 "$stage/pack.py" --out "$work/reels" "$work/"*-00
+```
 
-[The earlier painted landscape](exile.png) and [its art brief](../../prompts/exile.txt) are kept for reference outside the app. The chamber now uses the laboratory.
+[pack.py](pack.py) checks framing, foot contact and the recoil before publishing a take. Each `.reel` is a seekable ZIP with individually encoded WebP frames and a small `take.json` containing the camera-projected hand for every frame. RGB uses quality 91 with sharp chroma conversion. Alpha is lossless at playback resolution. Keep raw renders, the CC0 source library and reference captures outside Git. Copy only reviewed reels to [cinema](../../../../game/magic/cinema/) and guard plates to [banish/hdart](../../../../game/magic/banish/hdart/). Run the [studio checks](../../../studios/README.md#development-checks) and update the [inventory](../../../coverage/assets.tsv) before release.
+
+The older [painted landscape](exile.png) and [art brief](../../prompts/exile.txt) remain available for comparison. The chamber uses the laboratory.

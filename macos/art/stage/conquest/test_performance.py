@@ -2,7 +2,10 @@
 import argparse
 import os
 from pathlib import Path
+import sys
 import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"opening/cinema"))
 
 
 @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'requires Blender and CC0 mesh bundle')

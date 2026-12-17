@@ -1,5 +1,6 @@
-"""Bake the banishment performance. Each sheet is a 4x4 array of transparent frames."""
+"""Render the studio and game performances in Blender, with a registered light cue."""
 import argparse
+import json
 import os
 from pathlib import Path
 from subprocess import check_output, run
@@ -10,63 +11,61 @@ from time import monotonic
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]/'opening/cinema'))
 
 import bpy
-from cast import Wizard
-from craft import camera, lamp, project, sky
-from defend import POSES, defender
+from blocking import FIRST_TICK, FPS, LENGTH
+from craft import sky
+from performance3d import build
 from shoot import setup
 from wardrobe import CAST
 
 
-CASTERS = [f'{i:02}' for i in range(len(CAST))]
-DEFENDERS = ['def'+name for name in CASTERS]
-GUARDS = ['axe', 'spear']
+# Oversample the 7x game viewport, including the cropped rear angle.
+CAMERA = {'study': (896, 896), 'cast': (1024, 1248), 'defend': (720, 972)}
+GUARDS = ('axe', 'spear')
 
 
-def pose_count(name):
-    if name in DEFENDERS:
-        return POSES
-    return 16 if name in GUARDS else 32
-
-
-def prepare(args, name):
-    width = args.width or (560 if name in DEFENDERS else 832)
-    samples = args.samples or (32 if name in DEFENDERS else 24)
-    scene = setup(argparse.Namespace(device=args.device, samples=samples, width=width, preview=True))
-    scene.render.resolution_y = round(width*156/128)
+def stage(args, width, height, samples):
+    scene = setup(argparse.Namespace(device=args.device, samples=args.samples or samples,
+                                     width=width, preview=True))
+    scene.render.fps = FPS
+    scene.render.resolution_y = height
     scene.render.film_transparent = True
-    scene.render.image_settings.compression = 18
-    sky((.022, .032, .063))
+    scene.render.image_settings.compression = 10
     return scene
 
 
-def caster(scene, index, base):
-    # Plate at (192,44) relative to the 320x200 composition. The original
-    # discharge is registered on the palm, not on the actor's centre.
-    cam = camera((-.075, -6., 2.41), (-.075, 0, 1.43), 62.)
-    cam.data.type = 'ORTHO'
-    cam.data.ortho_scale = 156/81
-    actor = Wizard(index, base)
-    key = lamp('Cold shafts', (-1.5, .88, 2.84), (.18, .27, 1.), 118, .76, (0, 0, 1.41))
-    fire = lamp('Torch', (.82, .32, 2.15), (1., .46, .16), 33, .54, (0, 0, 1.48))
-    fill = lamp('Return', (-.87, -1.52, 2.5), (.57, .68, 1.), 18, .98, (0, 0, 1.49))
-    rim = lamp('Arc', (-.92, .63, 1.54), (.073, .27, 1.), 0., .29, (0, 0, 1.38))
-
-    def pose(n):
-        # At full extension hold the same geometry under three lighting
-        # conditions so the light on the folds can follow the live spell.
-        energy = (0., .48, 1.)[max(0, n-29)]
-        actor.pose(min(30, n+1)/20, energy)
-        key.data.energy = 108+energy*231
-        fire.data.energy = 29+energy*9
-        fill.data.energy = 9-energy*5
-        rim.data.energy = 83*energy
-        bpy.context.view_layer.update()
-        if n >= 29:
-            x, y = project(actor.mark)
-            hit = 192+x*128, 44+y*156
-            if not (212 < hit[0] < 218 and 89 < hit[1] < 95):
-                raise ValueError(f'Casting hand missed the arc: {hit}')
-    return pose
+def render(args, role, index):
+    start = monotonic()
+    stem = f'{role}-{index:02}'
+    folder = args.out/stem
+    folder.mkdir(exist_ok=True)
+    width, height = CAMERA[role]
+    actual = args.width or width
+    scene = stage(args, actual, round(actual*height/width), 64)
+    settings = dict(role=role, wizard=index, name=CAST[index].name, fps=FPS,
+                    width=actual, height=scene.render.resolution_y, samples=scene.cycles.samples,
+                    first_tick=FIRST_TICK[role], count=LENGTH[role])
+    header = folder/'take.json'
+    if header.exists() and json.loads(header.read_text()) != settings:
+        raise ValueError(f'Incompatible settings in {folder}. Choose a fresh output folder.')
+    header.write_text(json.dumps(settings, indent=2)+'\n')
+    frames = args.frames or range(LENGTH[role])
+    remaining = [n for n in frames if args.replace or not (
+        (folder/f'{n:03}.png').is_file() and (folder/f'{n:03}.json').is_file())]
+    if not remaining:
+        return
+    pose = build(scene, role, index, args.base)
+    print(f'Staged {stem} {CAST[index].name} in {monotonic()-start:.1f}s', flush=True)
+    for n in remaining:
+        begin = monotonic()
+        cue = pose(n)
+        # Publish the cue last. An interrupted job can resume on this exposure.
+        marker = folder/f'{n:03}.json'
+        marker.unlink(missing_ok=True)
+        scene.render.filepath = str(folder/f'{n:03}.png')
+        bpy.ops.render.render(write_still=True)
+        marker.write_text(json.dumps(dict(hand=cue), allow_nan=False)+'\n')
+        print(f'Pose {stem} {n:03} {monotonic()-begin:.3f}s', flush=True)
+    print(f'Finished {stem} in {monotonic()-start:.1f}s', flush=True)
 
 
 def pack(folder, sheet, path):
@@ -86,51 +85,48 @@ def pack(folder, sheet, path):
     os.replace(out, path)
 
 
-def render(args, name):
-    scene = prepare(args, name)
-    if name in DEFENDERS:
-        pose = defender(scene, int(name[3:]), args.base)
-    elif name in GUARDS:
-        from guard import guard
-        pose = guard(scene, name == 'axe')
-    else:
-        pose = caster(scene, int(name), args.base)
+def rank(args, role):
+    from guard import guard
+    scene = stage(args, 832, 1014, 24)
+    sky((.022, .032, .063))
+    pose = guard(scene, role == 'axe')
     with TemporaryDirectory(dir=args.out) as scratch:
         folder = Path(scratch)
-        for n in args.frames or range(pose_count(name)):
-            start = monotonic()
+        for n in args.frames or range(16):
             pose(n)
-            dest = folder/f'{n:02}.png' if not args.frames else args.out/f'{name}-{n:02}.png'
+            dest = folder/f'{n:02}.png' if not args.frames else args.out/f'{role}-{n:02}.png'
             scene.render.filepath = str(dest)
             bpy.ops.render.render(write_still=True)
-            print(f'Pose {name}/{n:02} {monotonic()-start:.2f}s', flush=True)
-            if not args.frames and n%16 == 15:
-                sheet = args.out/f'banish-{name}-{n//16}.webp'
-                pack(folder, n//16, sheet)
-                print(f'Packed {sheet.name} {sheet.stat().st_size}', flush=True)
+        if not args.frames:
+            pack(folder, 0, args.out/f'banish-{role}-0.webp')
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--device', default='METAL')
-    parser.add_argument('--samples', type=int, help='default 32 for defenders, 24 otherwise')
-    parser.add_argument('--width', type=int, help='override role-specific cell width')
+    parser.add_argument('--samples', type=int, help='default 64 for wizards, 24 for guards')
+    parser.add_argument('--width', type=int, help='test resolution for a wizard')
     parser.add_argument('--base', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--frames', type=int, nargs='+')
-    parser.add_argument('--actors', nargs='+', default=CASTERS+DEFENDERS+GUARDS,
-                        choices=CASTERS+DEFENDERS+GUARDS+['defenders'])
+    parser.add_argument('--roles', nargs='+', choices=[*CAMERA, *GUARDS], default=list(CAMERA))
+    parser.add_argument('--wizards', type=int, nargs='+', choices=range(len(CAST)),
+                        default=range(len(CAST)))
+    parser.add_argument('--replace', action='store_true', help='render existing frames again')
     args = parser.parse_args()
     if any(n is not None and n <= 0 for n in (args.width, args.samples)):
         parser.error('use positive image dimensions and sample counts')
-    actors = dict.fromkeys(name for role in args.actors
-                           for name in (DEFENDERS if role == 'defenders' else [role]))
-    for actor in actors:
-        if args.frames and any(n not in range(pose_count(actor)) for n in args.frames):
-            parser.error(f'frame out of range for {actor}')
+    for role in args.roles:
+        if args.frames and any(n not in range(LENGTH.get(role, 16)) for n in args.frames):
+            parser.error(f'frame out of range for {role}')
     args.out.mkdir(parents=True, exist_ok=True)
-    for actor in actors:
-        render(args, actor)
+    for wizard in dict.fromkeys(args.wizards):
+        for role in dict.fromkeys(args.roles):
+            if role in CAMERA:
+                render(args, role, wizard)
+    for role in dict.fromkeys(args.roles):
+        if role in GUARDS:
+            rank(args, role)
 
 
 if __name__ == '__main__':
