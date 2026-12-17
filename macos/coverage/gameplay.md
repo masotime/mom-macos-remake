@@ -1,6 +1,6 @@
 # Gameplay controls and empire income
 
-14 December 2026 · Master of Magic HD · macOS · 2560 × 1440
+17 December 2026 · Master of Magic HD · macOS · 2560 × 1440
 
 [Controls](../art/README.md#try-it) · [Local screenshots](../../dist/Gameplay%20UX/index.html) · [Local replay](../../dist/Gameplay%20UX/replays/index.html) · [Campaign replay notes](replays.md) · [Screen guide](guide.md)
 
@@ -11,6 +11,7 @@
 - **Navigate the minimap.** The sidebar fits the entire active plane, including larger maps from older saves. Its origin matches the Cartographer. Unexplored squares stay dark. Click to center on a tile or drag the outlined area to pan. Zoom changes the size of the outline while towns stay in place. Where the view wraps from east to west, either part of the split outline can be dragged. Panning preserves the selected army and its route.
 - **Give an order.** A route that fits the remaining movement allowance takes one click, including several tiles on a road. Only a route extending into a later turn needs confirmation. That includes a single step queued for later. Instant Earth Gate travel and keyboard steps stay immediate. The preview marks this turn's travel in gold, later steps in turquoise and the destination with a ring. The arrival estimate assumes uninterrupted travel and treats unknown terrain provisionally.
 - **Move** or **Enter** commits the order. **Cancel**, right-click or **Esc** leaves the previous route, group and movement allowance intact. A partial selection splits off only when the order is accepted.
+- **March toward a full garrison.** If arrival is on a later turn, the [preview warns about crowding](../../docs/rules/movement.md#marching-to-a-crowded-square). Move troops out of the way before arrival. If entry would put more than nine units on the square, an immediate order flashes red and a marching army stops at the blocked step.
 - **Find the selected army.** A steady gold frame with two traveling highlights follows its portrait on the overhead map, including a garrison beside a city. The marker draws over the route. Sidebar frames still indicate which members of the group are active. See [mapBadge](../../game/magic/game/hd_art.go), [the border shader](../../game/magic/game/hd_selection.kage) and [the map layers](../../game/magic/game/game.go).
 - **Center on unit.** Pan away and use the button above **Capital**, double-click one sidebar portrait or press **Space** with its default binding. The camera returns to the army's plane and centers the tile at the current zoom. Near the north and south edges, the view stops at the edge of the map. A garrison portrait stays offset to keep the city visible.
 - **Change the group.** A single click applies immediately. A second click on the same portrait within the game's double-click interval restores the previous active group and any patrol or work order. Neither action advances a queued route. The button works independently of click timing.
@@ -18,6 +19,8 @@
 - The **Training** button is gone. The development battle is still available with **T** in the optional `-sample` game.
 
 ## Books, traits and Esc
+
+Turn a page in **Spells**, the tactical spellbook or the research book. The [turning sheet](../../game/magic/spellbook/hd_leaf.go) carries the text on each side. Let it settle before selecting an entry.
 
 **Info → Mirror** uses the same shelf and book spines as wizard creation, with counts for each realm. Right-click a known living rival in **Magic** to see their mirror. Hover over a retort such as Warlord to read its effect. This also works in wizard creation, preset previews and retort treasure offers. The wizard editor still offers full help on right-click.
 
@@ -29,11 +32,19 @@ Typing a slot name leaves the current game unsaved. Leaving with **OK** or **Esc
 
 Right-click a unit to inspect its surviving figures. Left-click a stat, rank, ability or spell for details. A spell that you can cancel has its own **Remove** button with confirmation. See the [playtest notes](../../docs/rules/field-notes.md) for the health colors, new scenes, combat rules and test cases.
 
+Click anywhere on a [stat row](../../game/magic/unitview/hd_stat_report.go), including its **+** amount, to see the trained value, equipment and other effects. The attack rows also explain accuracy. **Magic** uses gold, **Mithril** cyan and **Adamantium** violet. A hero's [item contributions](../../docs/rules/units.md#reading-a-modified-stat) name the artifact.
+
+In a siege, [reachable wall sections](../../docs/rules/combat.md#checking-a-phantom-crossing) light up for non-corporeal units. Look for a clear stretch between towers. In a node battle, check a newly summoned creature's attack report for the matching realm bonus. The [mechanics log](../../docs/rules/deviations.md) covers this bonus and Heroism.
+
 ## What the numbers mean
+
+In a town header, click **Population** for the [growth forecast and population limit](../../docs/rules/economy.md#town-population-and-race-reports). Click the **race** for output per citizen and the effects of local buildings. Open a construction notice to watch the [building rise](../../docs/rules/economy.md#seeing-a-building-finish). The Summoning Circle has a bright blue ring to make it easier to spot among other buildings.
 
 Open a city and compare **Made**, **Used**, **Net** and **Empire** in Resources. Net subtracts food eaten by citizens and gold spent on building maintenance from the respective totals. Empire shows the whole realm after upkeep. Click a local figure to see its calculation or either Empire figure for the matching empire report. Change a worker to a farmer to see both balances update.
 
 On the map, click **gold**, **mana** or **food** in the narrow strip below the zoom controls, including with an army selected. With no army selected, the large income rows also open the reports. During a shortage the large food row retains its rebalance action. The narrow strip still opens the report.
+
+In **Magic**, click **Power Base**, or any heading or amount for **Mana**, **Research** or **Skill**. Use **Itemize** on Power to check individual buildings. The [allocation report](../../docs/rules/economy.md#magic-allocation-and-town-power) follows the current sliders. Close it to return to those settings.
 
 | Report | What to look for |
 | --- | --- |
@@ -41,6 +52,8 @@ On the map, click **gold**, **mana** or **food** in the narrow strip below the z
 | Mana | The power allocation, Mana Focusing, unit costs and upkeep for unit, city and global enchantments. This includes spells maintained in foreign cities. In-progress casting is estimated separately from recurring upkeep. |
 | Food | Production by source, citizens and army rations. The footer shows the conversion of the remaining food into gold. |
 | Power | City and node contributions on both planes, volcanoes, event effects, adjustments and rounding before distribution. Mana Short and Time Stop have separate accounting rules. |
+| Research | The allocated share of power, town research, Sages and modifiers for the current research topic. |
+| Skill | Training from allocated power, Archmage bonuses and projected casting skill. |
 
 The summary groups repeated sources and combines long lists of costs. **Itemize** expands the original entries. **Summary** collapses them again. Use **Tab** or left/right arrows to switch resources. Use the wheel, up/down, Page Up/Down, Home/End or **Prev** and **Next** to move through long reports. Totals always cover the whole empire.
 
@@ -67,7 +80,7 @@ All Go links below are under `game/magic`. The existing saved stack path is also
 
 ## Recheck
 
-From the repository root, set `MOM_DATA` to the local Classic DOS directory as in the [build guide](../../README.md). Keep original archives, saved games, captures and packaged apps local.
+For a single screen or action, use the [focused graphics checks](README.md#towns-books-summons-and-conquest). For the full suite, set `MOM_DATA` to the local Classic DOS directory as in the [build guide](../../README.md). Keep original archives, saved games, captures and packaged apps local.
 
 ```sh
 python3 macos/with_go_cache.py sh -ec '

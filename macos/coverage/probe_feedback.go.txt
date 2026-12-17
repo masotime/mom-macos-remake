@@ -30,6 +30,7 @@ func init() {
 	probes["chamber"] = (*audit).chamber
 	probes["victors"] = (*audit).victors
 	probes["phantoms"] = (*audit).phantoms
+	probes["autocast"] = (*audit).autocast
 	// These two need a specific campaign roster. Keep the ordinary
 	// no-argument suite runnable on its historical starting save.
 	if os.Getenv("MOM_PROBES") != "" {
@@ -88,8 +89,8 @@ func (q *audit) buildturn() {
 	for range 14 {
 		q.HudUI.StandardUpdate()
 	}
-	q.modal("BT00", g)
 	q.HudUI.RemoveGroup(g)
+	q.modal("BT00", g)
 	q.Events <- notice
 	depth, ticks := len(q.Drawers), 0
 	advance(q.ProcessEvents, func(t int) bool {
@@ -120,6 +121,78 @@ func (q *audit) buildturn() {
 		}
 		return t >= 29
 	})
+}
+
+// Give the wizard one legal spell and leave targeting, its animation
+// and the following order to a single real auto-combat update.
+func (q *audit) autocast() {
+	defer panelSession()()
+	for _, name := range []string{"Fire Elemental", "Heroism"} {
+		home, away := q.army(true, units.HighMenSpearmen), q.army(false, units.HighMenSpearmen)
+		defer home.Cleanup()
+		defer away.Cleanup()
+		p, u := home.Player.(*player.Player), home.GetUnits()[0]
+		all := q.AllSpells()
+		p.KnownSpells = spellbook.Spells{Spells: []spellbook.Spell{all.FindByName(name)}}
+		p.Mana = 400
+		if name == "Heroism" {
+			p.Wizard.Retorts = []data.Retort{data.RetortWarlord}
+			p.AddEnchantment(data.EnchantmentCrusade)
+			u.Unit.AddExperience(60)
+			if u.GetExperienceLevel() != units.ExperienceUltraElite {
+				panic("expected two promotions before Heroism")
+			}
+		}
+		land, plane, zone := combat.CombatLandscapeGrass, data.PlaneArcanus, combat.ZoneType{Site: &combat.BattleSite{}}
+		m := combat.MakeCombatModel(all, away, home, land, plane, zone, data.MagicNone, 0, 0, make(chan combat.CombatEvent, 1000), nil)
+		c := combat.MakeCombatScreen(q.Cache, away, home, optional.Of[combat.ArmyPlayer](p), land, plane, zone, m)
+		defer c.Cancel()
+		m.Turn, m.SelectedUnit = combat.TeamAttacker, u
+		home.ManaPool, home.Auto = 100, true
+		panelPoint(-1, -1, "")
+		ticks, ready, firstMove := 0, 0, 0
+		x, y := u.X, u.Y
+		c.Update(func() error {
+			ticks++
+			if ticks > 600 {
+				panic("auto-combat stalled")
+			}
+			if ready == 0 {
+				switch name {
+				case "Fire Elemental":
+					if len(home.GetUnits()) == 2 {
+						s := home.GetUnits()[1]
+						if ticks == 27 {
+							q.centered("AU00", c.Draw)
+						}
+						if s.Summoned && s.Height == 0 {
+							ready = ticks
+							q.centered("AU01", c.Draw)
+						}
+					}
+				case "Heroism":
+					if u.HasEnchantment(data.UnitEnchantmentHeroism) && u.GetExperienceLevel() == units.ExperienceChampionNormal && u.GetExperience() == 60 {
+						ready = ticks
+						q.centered("AU03", c.Draw)
+					}
+				}
+			}
+			if firstMove == 0 && (u.Moving || u.X != x || u.Y != y) {
+				firstMove = ticks
+				if ready == 0 || ready >= firstMove || len(m.Projectiles) != 0 {
+					panic(fmt.Sprintf("movement interrupted %s at tick %d", name, ticks))
+				}
+				if name == "Fire Elemental" {
+					q.centered("AU02", c.Draw)
+				}
+			}
+			return nil
+		})
+		fmt.Println("AUTO", name, "ready", ready, "movement", firstMove, "ticks", ticks)
+		if firstMove == 0 || name == "Fire Elemental" && ready < 54 {
+			panic("auto-combat skipped the cast or following movement")
+		}
+	}
 }
 
 func summonWarriors(c *combat.CombatScreen) *combat.ArmyUnit {

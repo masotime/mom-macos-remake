@@ -61,7 +61,7 @@ open "dist/Master of Magic HD.app"
 
 The builder signs four arm64 apps in `dist/`. [**Map Studio**](macos/studios/README.md#map-studio) generates and paints both campaign planes, including nodes, resources, lairs, linked towers and starting cities.
 
-**Cutscene Studio** previews spell discoveries and [outpost founding](macos/studios/README.md#outpost-landscapes). Compare nine terrains across both planes. **Combat Studio** previews units, formations, attacks and [combat effects](macos/studios/README.md#combat-effects). Press **/** to find a spell or **T** to play through the selected list. Open either app directly, pick a scene and drag the timeline. See [studio controls, timing and sources](macos/studios/README.md) for details.
+**Cutscene Studio** previews spell discoveries, [outpost founding](macos/studios/README.md#outpost-landscapes) and [banishment](macos/studios/README.md#banishment). Compare nine terrains across both planes or change the wizards in the throne room. **Combat Studio** previews units, formations, attacks and [combat effects](macos/studios/README.md#combat-effects). Press **/** to find a spell or **T** to play through the selected list. Open either app directly, pick a scene and drag the timeline. See [studio controls, timing and sources](macos/studios/README.md) for details.
 
 The game uses the optional GOG icon if `gog_master_of_magic_2.0.0.3.sh` is next to the DOS directory. All four apps contain licensed files. Keep them private.
 
@@ -86,7 +86,8 @@ Back up `~/Library/Application Support/Master of Magic HD/` separately for perso
 | Task | Reference |
 | --- | --- |
 | Controls, startup and game options | [Mac guide](macos/README.md) · [Startup](macos/opening/README.md) · [Bookshelves](macos/opening/options.md) |
-| Map controls, city budgets and empire income | [Gameplay guide and regression checks](macos/coverage/gameplay.md) |
+| Map controls, town growth, unit stats and magic income | [Gameplay guide](macos/coverage/gameplay.md) · [Focused graphics checks](macos/coverage/README.md#towns-books-summons-and-conquest) |
+| Deliberate rule changes from Classic 1.31 | [Heroism, node summons and crowded destinations](docs/rules/deviations.md) |
 | Generate, edit and save both planes | [Map Studio](macos/studios/README.md#map-studio) |
 | Preview spells, settlers and combat units | [Cutscene Studio and Combat Studio](macos/studios/README.md) |
 | Unit cards, saves, movement and earlier animations | [Playtest changes and checks](docs/rules/field-notes.md) |
