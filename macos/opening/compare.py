@@ -15,9 +15,11 @@ from preview import DEFAULT, PREVIEWS, ROOT
 HERE = Path(__file__).resolve().parent
 # Interesting moments within each shot, in frames since the cut.
 STILLS = (124, 110, 184, 80, 69, 137, 63, 129, 61, 111, 88, 53, 109)
-MARKS = ((3, TITLE_GLINT, 'Title glint'), (4, 0, 'March'), (5, 0, 'Challenge'),
+MARKS = ((1, SHOTS[1].fade[1], 'Simtex'), (2, SHOTS[2].fade[1], 'MicroProse'),
+         (3, TITLE_GLINT, 'Title glint'), (4, 0, 'March'), (5, 0, 'Challenge'),
          (6, 0, 'Balcony'), (7, 0, 'Reply'), (8, 0, 'Threat'),
          (8, STAFF_ARC, 'Staff'), (9, TURRET_HIT, 'Lightning'),
+         (9, TURRET_HIT + FPS, 'Falling masonry'),
          (10, 0, 'Invocation'), (11, WARD_HIT, 'Shield'), (12, 0, 'Reaction'),
          (13, FIRST_PASS, 'First pass'), (13, SECOND_PASS, 'Second pass'), (13, LAST_HIT, 'Last chord'))
 

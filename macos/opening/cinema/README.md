@@ -291,8 +291,11 @@ python3 macos/with_go_cache.py python3 macos/opening/compare.py
 Open [the comparison](../../../dist/Previews/Opening/Compare-opening.html)
 in Safari. The two panels share the HD movie's playback clock. The Classic
 panel uses the original 320 × 200 aspect ratio with narrow black bars.
-The strip jumps to each cut. The musical cue menu starts playback one
-second before the selected beat. Turn on **Loop shot** to study an effect or
+The strip jumps to each cut. **Play from just before…** starts playback one
+second before the chosen moment. **Simtex** and **MicroProse** target the
+first fully lit frame of each logo. **Falling masonry** starts playback
+on the lightning strike so you can watch the pieces settle on the slope.
+Turn on **Loop shot** to study an effect or
 a line of dialogue. Left and right step one HD frame. Hold Shift to step
 one Classic frame at a time.
 
