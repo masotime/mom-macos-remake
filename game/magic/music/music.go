@@ -584,7 +584,10 @@ func startSequence(song *smf.SMF, repeat bool, soundFont *meltysynth.SoundFont, 
 // reverb and sustained notes after the final note-off. Keep the soundfont
 // and song local, just as for live playback.
 func (music *Music) RenderCue(index Song, ticks int) ([]byte, error) {
-    if ticks < 0 || ticks > 60*60 {
+    // The opening runs just over 69 seconds before its release. Bound both
+    // explicit and MIDI-derived buffers without cutting that performance.
+    const maxCueTicks = 90 * 60
+    if ticks < 0 || ticks > maxCueTicks {
         return nil, fmt.Errorf("invalid cue duration %d", ticks)
     }
     song, err := music.LoadSong(index)
@@ -602,7 +605,7 @@ func (music *Music) RenderCue(index Song, ticks int) ([]byte, error) {
     if ticks == 0 {
         const release = 150
         ticks = int(math.Ceil(midi.GetLength().Seconds()*60)) + release
-        if ticks < 1 || ticks > 60*60 {
+        if ticks < 1 || ticks > maxCueTicks {
             return nil, fmt.Errorf("cue %d is too long for a preview", index)
         }
     }

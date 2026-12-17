@@ -5,11 +5,55 @@ import (
 	"encoding/binary"
 	"io"
 	"math"
+	"os"
 	"testing"
 	"time"
 
 	"github.com/kazzmir/master-of-magic/game/magic/audio"
+	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
+
+func TestCueSizeLimit(t *testing.T) {
+	// Reject bad lengths before looking for a song or allocating any audio.
+	for _, ticks := range []int{-1, 90*60 + 1} {
+		if _, err := new(Music).RenderCue(SongIntro, ticks); err == nil {
+			t.Fatalf("unexpectedly accepted %d ticks", ticks)
+		}
+	}
+}
+
+func TestOpeningRelease(t *testing.T) {
+	dir := os.Getenv("MOM_DATA")
+	if dir == "" {
+		t.Skip("set MOM_DATA to render the installed opening score")
+	}
+	m := MakeMusic(lbx.MakeLbxCache(os.DirFS(dir)))
+	defer m.Stop()
+	pcm, err := m.RenderCue(SongIntro, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The last note ends at 8319/120 s. Round up to a game tick, then
+	// allow 150 more ticks for sustained voices and reverb to die away.
+	const end = (8319 + 1) / 2
+	if len(pcm) != (end+150)*bytesPerTick {
+		t.Fatalf("expected 4310 ticks including release, got %d bytes", len(pcm))
+	}
+	energy := func(tick int) float64 {
+		block := pcm[tick*bytesPerTick : (tick+15)*bytesPerTick]
+		var sum float64
+		for len(block) > 0 {
+			v := float64(math.Float32frombits(binary.LittleEndian.Uint32(block)))
+			sum += v * v
+			block = block[4:]
+		}
+		return sum
+	}
+	attack, ring, tail := energy(4116), energy(end), energy(end+135)
+	if !(attack > 0 && ring > 0 && tail < ring && tail < attack/100) {
+		t.Fatalf("incomplete ending, energies %g, %g, %g", attack, ring, tail)
+	}
+}
 
 func TestDiscoverySplice(t *testing.T) {
 	// Two distinct stereo signals, with an asymmetric first read to check
