@@ -76,12 +76,19 @@ when finished.
   `NNN.z.exr` with the colour plate. The plasma builds from the fingertips
   and passes behind the shoulder, with the face occluding the plume.
   The folded and extended poses share arm lengths and articulated undersleeves.
+  The crossed forearms tuck both hands away inside the fabric. The rolled
+  collar ends at the shoulder. The moon rakes the far cheek, leaving the
+  near side in shadow until the light from the spell reaches the face.
+  The elder's lower jaw opens on a hinge. His moustache, cheek and chin
+  locks follow the nearby moving skin at each root. The free ends trail
+  the motion over six samples, computed even when seeking to a single frame.
   [The drape solver](drape.py) locates the elbow from the shoulder and wrist.
   It settles the fabric for a second before frame zero, then advances at
   120 Hz with gravity, drag and a heavier embroidered hem. One shell carries
   the lining and rim. The braid follows the subdivided surface. Supplying
   `MOM_CINEMA_BASE` to the tests checks the two hands, sleeve clearance
-  and trim attachment on all 481 frames, plus the fit of the hood.
+  and trim attachment on all 481 frames, sightlines into the folded
+  cuffs, hair motion and the fit of the hood.
 - [Stonework](stone.py) and the [mountain folds](valley.py) use seeded
   variation. The skyline is defined in the starting frame and stays in
   world space on a camera move.

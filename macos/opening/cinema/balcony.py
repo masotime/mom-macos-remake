@@ -253,26 +253,29 @@ class Sleeve:
         self.forearm.data.update()
 
     def folded(self):
-        # Rest one hand on the opposite forearm, with the other hand
-        # tucked into the far cuff. Both poses use the casting arm lengths
-        # (342 mm and 306 mm), with clearance for the bracelets.
+        # Stack the forearms across the ribs. Wrap each sleeve beyond
+        # the bracelet so the fingers disappear into the opposing folds.
         side = self.side
         shoulder = Vector((side*.184, .035, 1.454))
         if side < 0:
-            elbow = Vector((-.26887, -.18317, 1.20468))
-            wrist = Vector((-.016, -.334, 1.288))
+            elbow = Vector((-.269, -.125, 1.143))
+            target = Vector((.038, -.203, 1.102))
+            turn = (-1.72, -.41, 1.34)
         else:
-            elbow = Vector((.26222, -.10802, 1.15335))
-            wrist = Vector((.02, -.295, 1.155))
+            elbow = Vector((.24, -.25, 1.266))
+            target = Vector((-.056, -.26, 1.345))
+            turn = (-1.59, .41, -1.758)
+        elbow = shoulder+.342*(elbow-shoulder).normalized()
+        wrist = elbow+.306*(target-elbow).normalized()
         self.wrist.location = wrist
-        self.wrist.rotation_euler = (-1.64, .95, -1.22) if side > 0 else (-1.19, -.34, 1.47)
-        self.curl.value = .62
+        self.wrist.rotation_euler = turn
+        self.curl.value = .92
         # Round the elbow in the plane of the bend. A constant radius and
         # a transported frame keep the cloth from folding inside itself on
         # the inside of the joint.
         upper = (elbow-shoulder).normalized()
-        cuff = wrist+self.wrist.rotation_euler.to_matrix() @ Vector((0, -.0035, .054))
-        cuff += .043*(elbow-wrist).normalized()
+        reach = .105 if side > 0 else .246
+        cuff = wrist+reach*(wrist-elbow).normalized()
         lower = (cuff-elbow).normalized()
         axis = upper.cross(lower).normalized()
         normal = axis.cross(upper)
@@ -302,8 +305,15 @@ class Sleeve:
                     centers.append((p+.1*sin(arc)*tangent)[:])
                     rings.append([(.108*cos(arc)*(cos(a)*u+sin(a)*v))[:]
                                   for a in (tau*j/self.cols for j in range(self.cols))])
+            if side < 0:
+                end = ramp(f, .813, 1.)
+                p.y += .122*end**2.4 + .042*ramp(f, .67, .85)
+                p.z += .026*ramp(f, .731, 1.)
+            else:
+                p.y += .043*ramp(f, .746, 1.)
+                p.z -= .024*ramp(f, .727, 1.)
             centers.append(p[:])
-            r = .108-.034*f+.007*sin(f*pi)+.006*f**5
+            r = .108-.033*f+.024*f**5
             ring = []
             for j in range(self.cols):
                 a = j*tau/self.cols
@@ -313,18 +323,13 @@ class Sleeve:
                 depth = r*(.84 if sin(a) < 0 else 1.04)
                 delta = r*folds*cos(a)*u+depth*folds*sin(a)*v
                 delta.z -= .015*f**2.4
-                # Gather the near panel in front of the belt and flare
-                # the far opening over the tucked hand.
-                fall = ramp(f, .41, 1.)*max(0., -delta.z/r)**1.35
-                if side > 0:
-                    layer = ramp(f, .35, .83)*ramp(-delta.z/r, -.16, .93)
-                    delta.y -= .057*layer
-                    delta.z -= .17*fall*f**2
+                fall = ramp(f, .42, .93)*max(0., -delta.z/r)**1.35
+                if side < 0:
+                    delta.y *= 1.+.23*ramp(f, .58, .83)
+                    delta.x *= 1.-ramp(f, .68, .832)
+                    delta.z -= .092*fall*f**2
                 else:
-                    room = ramp(f, .54, .89)*ramp(-delta.z/r, -.28, .8)
-                    delta.y *= 1.+.436*room
-                    delta.x *= 1.+.436*room
-                    delta.z -= .143*fall*f**2
+                    delta.z -= .011*fall*f**2
                 ring.append(delta[:])
             rings.append(ring)
         centers = np.asarray(centers, np.float32)[:, None, :]
@@ -392,48 +397,29 @@ def robe(body):
     coat = lathe('Folds', (0, .053, 0), profile, silk, body, n=128, flutes=18, twist=3.64)
     subdiv(coat)
     for j, side in enumerate((-1, 1)):
-        cord('Stole', [(side*.111, .041, 1.565), (side*.145, -.039, 1.516),
-             (side*.107, -.118, 1.401), (side*.043, -.148, 1.28),
-             (side*.037, -.109, 1.014), (side*.061, -.155, .8),
-             (side*.145, -.239, .22), (side*.183, -.281, .031)],
-             .042, lining if j else deep, body)
-        cord('Trim', [(side*.124, .04, 1.583), (side*.173, -.09, 1.536),
-             (side*.134, -.149, 1.409), (side*.046, -.198, 1.271),
-             (side*.045, -.163, 1.014), (side*.059, -.212, .785),
-             (side*.146, -.29, .21), (side*.18, -.33, .031)],
-             .006, gold, body)
-        for i in (-1, 1):
-            cord('Goldwork', [(side*(.124+i*.016), .04, 1.583),
-                 (side*(.173+i*.012), -.082, 1.53),
-                 (side*(.134+i*.017), -.151, 1.409),
-                 (side*(.046+i*.013), -.193, 1.271),
-                 (side*(.045+i*.013), -.16, 1.014)], .0019, gold, body)
+        # Run the metal threads down the same path as the velvet. A
+        # separate, offset spline can leave a disembodied line of gold.
+        path = [(side*.111, .041, 1.565), (side*.145, -.039, 1.516),
+                (side*.107, -.118, 1.401), (side*.043, -.148, 1.28),
+                (side*.037, -.109, 1.014), (side*.061, -.155, .8),
+                (side*.145, -.239, .22), (side*.183, -.281, .031)]
+        cord('Stole', path, .042, lining if j else deep, body)
+        for i in (-1, 0, 1):
+            cord('Goldwork', [(x+i*.012, y-(.041 if i else .042), z)
+                               for x, y, z in path], .0019 if i else .005, gold, body)
     for z, dz, r, mat in ((1.011, .077, .221, deep), (1.006, .012, .223, gold),
                           (1.078, .016, .224, gold), (1.033, .018, .224, sea)):
         lathe('Girdle', (0, .04, z), [(0, r, .215), (dz, r, .211)], mat, body)
-    # Folded travelling hood. A long cape in the wind from the valley.
+    # The rolled collar finishes the back of the robe at the shoulders.
     for i in range(5):
         lathe('Cowl', (0, .096, 1.416+.018*i),
               [(-.04, .187-.011*i, .171), (0, .227-.008*i, .199-.003*i),
                (.045, .213-.009*i, .18-.002*i), (.057, .16-.012*i, .104)],
               (deep, silk, deep, sea, silk)[i], body, n=72).rotation_euler.x = -.15+i*.05
+    ellipsoid('Placket', (0., -.118, 1.365), (.101, .058, .147), deep, body)
     ellipsoid('Clasp', (.027, -.178, 1.375), (.045, .015, .044), gold, body)
     ellipsoid('Cabochon', (.027, -.192, 1.375), (.024, .014, .024), sea, body)
-    vs, lift = [], []
-    for i in range(28):
-        f = i/27
-        for j in range(41):
-            a = j/40*2-1
-            x = a*(.208+.217*f)
-            z = 1.522-1.31*f+.084*sin(a*pi)*f*f
-            y = .161+.352*f+.271*f*f+.052*sin(18*a+.64*f)+.13*(1-a*a)
-            vs.append((x, y, z))
-            lift.append((x+.11*f*f, y+.31*f**1.8, z+.19*f*f+.069*sin(12*a)*f))
-    cape = grid('Windblown mantle', vs, 41, deep, body)
-    cape.shape_key_add(name='Rest')
-    wind = expression(cape, 'Gust', lift)
-    thicken(subdiv(cape, 1), .005)
-    return silk, lining, gold, wind
+    return silk, lining, gold
 
 
 def diadem(head, gold):
@@ -462,17 +448,25 @@ def build(args):
     sky((.034, .055, .098))
     _, sconce = tower(wide)
     merlin = link('Merlin')
-    silk, lining, trim, gust = robe(merlin)
+    silk, lining, trim = robe(merlin)
     face = Face(args.base, merlin, elder=True)
     diadem(face.head, trim)
     sleeves = [Sleeve(side, args.base, merlin, silk, lining, trim, face.skin)
                for side in (-1, 1)]
     red = lamp('Magic', (0, -.031, .024), (1., .019, .003), 0., .144, parent=sleeves[0].mark)
     halo = lamp('Nimbus', (0, .503, 1.514), (1., .028, .008), 0., .29, parent=merlin)
-    lamp('Moon', (-1.7, -1.434, 4.), (.55, .68, 1.), 173, 2., (0, 0, 1.43))
+    key = lamp('Moon', (-1.7, -1.434, 4.), (.55, .68, 1.), 173, 2., (0, 0, 1.43))
     lamp('Edge', (-.45, .61, 2.4), (.313, .633, 1.), 29, .81, (0, 0, 1.33))
-    lamp('Fire below', (2., -2.36, 1.262), (1., .546, .237), 52, 1.45, (0, 0, 1.06))
-    lamp('Bounce', (.91, -.326, 2.72), (.284, .463, 1.), 21, .94, (0, 0, 1.376))
+    fire = lamp('Fire below', (2., -2.36, 1.262), (1., .546, .237), 52, 1.45, (0, 0, 1.06))
+    fill = lamp('Bounce', (.91, -.326, 2.72), (.284, .463, 1.), 21, .94, (0, 0, 1.376))
+    if not wide:
+        # Let the moon graze the far cheek, leaving the near eye in shade.
+        key.location = (-1.97, -1.33, 3.71)
+        orient(key, (0, 0, 1.48))
+        key.data.size = .87
+        key.data.energy = 136
+        fire.data.energy = 6.5
+        fill.data.energy = 3.2
     if wide:
         lamp('Silver rim', (-6.2, 1.98, 9.8), (.394, .53, 1.), 1740, 5., (0, 0, .5))
         lamp('Sundown', (5.89, -9.6, 1.63), (1., .48, .219), 639, 7., (0, 0, 0))
@@ -502,7 +496,6 @@ def build(args):
         merlin.rotation_euler.y = walk*.028*sin(6.9*t)
         merlin.rotation_euler.z = .184+.068*walk*sin(6.9*t)+.116*cast
         face.perform(number, f)
-        gust.value = (.44+.256*sin(t*3.7)+.13*sin(t*6.07))*stroll
         for sleeve in sleeves:
             sleeve.pose(t, cast)
         power = conjure(f) if active else 0.

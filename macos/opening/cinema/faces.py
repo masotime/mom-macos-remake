@@ -11,6 +11,7 @@ from random import Random
 
 import bpy
 import numpy as np
+from scipy.spatial import cKDTree
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 from mathutils import Euler, Vector
@@ -153,7 +154,15 @@ def sculpt(library, root, elder, hostile):
         moved[:, 2] += dz
         drivers[name] = expression(head, name, moved*.001)
 
-    shape('open', -x*.095*lip, (7.-.05*y)*low-1.7*upper, -(22.-.075*y)*low+3.2*upper)
+    if elder:
+        # Open on an arc about the jaw hinge. The lower lip follows the
+        # jaw while the corner of the mouth stays attached to the cheek.
+        angle = .196
+        retreat = (y-75)*(cos(angle)-1)-(z+19)*sin(angle)
+        drop = (y-75)*sin(angle)+(z+19)*(cos(angle)-1)
+        shape('open', -x*.079*lip, (.54*retreat+2.)*low-1.7*upper, drop*low+2.9*upper)
+    else:
+        shape('open', -x*.095*lip, (7.-.05*y)*low-1.7*upper, -(22.-.075*y)*low+3.2*upper)
     # The subdivided rest pose parts the lips slightly. Bring the two
     # inner rims together on bilabials, tapering to zero at the corners.
     seam = gauss(z, -72.6, 6.9)*gauss(a, 0, 16.)*unit((-y-15)/5)
@@ -331,6 +340,7 @@ class Locks:
 def hair(root, elder, look, jaw, lips, brows, breeze):
     groom = Locks(elder, 401 if elder else 5)
     g, rnd = groom.guide, groom.rng
+    beard = link('Beard', parent=root) if elder else None
     def depth(x, z):
         return float(look(x, z))
 
@@ -402,15 +412,15 @@ def hair(root, elder, look, jaw, lips, brows, breeze):
             y = min(-24., depth(x, z)-2.1)
             if elder:
                 path = [(x, y, z, .67), (x+3*sign, -34, z-6, 1),
-                        (16*sign, -38, -62-6*f, 1.25), (32*sign, -37, -68-11*f, .92),
-                        (41*sign, -39, -97-5*f, .8),
-                        ((44+10*f)*sign, -45, -117-30*f, .04)]
+                        (16*sign, -35, -62-6*f, 1.25), (32*sign, -29+6*f, -68-11*f, 1.14),
+                        (41*sign, -28+9*f, -97-5*f, .95),
+                        ((34+12*f)*sign, -36, -127-30*f, .04)]
             else:
                 path = [(x, y+.6, z-2., .74), (x+3*sign, y-5, z-6, 1.),
                         (sign*(10+9*f), -34+5*f, -62-4*f, .9),
                         (sign*22, -30, -62-6*f, .92), (sign*32, -22, -69-11*f, .75),
                         (sign*(36+6*f), -17, -65-19*f, .04)]
-            g(lips, path, rnd.uniform(1.7, 2.7) if elder else rnd.uniform(.76, 1.36),
+            g(beard if elder else lips, path, rnd.uniform(1.7, 2.7) if elder else rnd.uniform(.76, 1.36),
               width=1.28, density=14, wisp=.44, wave=.95)
         # The beard moves with the chin. Keep the silhouette forked below
         # the central lock and break up the outer contour with stray hairs.
@@ -422,15 +432,15 @@ def hair(root, elder, look, jaw, lips, brows, breeze):
                 z -= 11
             y = depth(x, z)
             if elder:
-                k = rnd.uniform(-13, 13)+f*51
+                k = rnd.uniform(-14, 14)+f*41
                 path = [(x, y+3, z+4, .65), (x*1.15, y-10, z-4, 1.1),
                         (x*.98, y-21, z-25, 1.35),
                         (x*.83+7, y-31, -132+f*17, 1.22),
                         (x*.78, y-50, -170+k, 1.08),
                         (x*.55-7, y-43, -204+k, .8),
                         (x*.28, y-65, -234+k, .58),
-                        (x*.16+6, y-72, -249+k, .01)]
-                g(jaw, path, rnd.uniform(3.4, 6.2), density=17, width=1.6, wave=1.38)
+                        (x*.16+6*sign, y-67, -252+k, .01)]
+                g(beard, path, rnd.uniform(3.6, 6.9), density=17, width=1.6, wave=1.38)
             else:
                 h = rnd.uniform(-5, 5)
                 length = (29+24*bell(f, .07, .18)+21*bell(f, .67, .12))
@@ -444,11 +454,65 @@ def hair(root, elder, look, jaw, lips, brows, breeze):
             x = (39+20*f)*sign
             z = -73+31*f+rnd.uniform(-9, 8)
             y = depth(x, z)
-            g(root, [(x, y+2, z+3, .49), (x, y-5, z-3, 1.),
+            g(beard if elder else root, [(x, y+2, z+3, .49), (x, y-5, z-3, 1.),
                      (x, y-3, z-23, 1.2), (x*.86, y-9, z-46, 1.2),
                      (x*.65, y-6, z-(105 if elder else 66), .07)],
               rnd.uniform(4.6, 7.3), density=10, width=1.5)
+        if elder:
+            # Bridge the lip, jawline and temples with overlapping locks.
+            # Their roots are spread over the cheek rather than suspended
+            # along a single movable seam at the bottom of the chin.
+            for i in range(78):
+                u = i/77
+                x = sign*(24+36*u)
+                z = -69+30*u+rnd.uniform(-19, 1)
+                y = depth(x, z)
+                offset = rnd.uniform(-19, 19)
+                g(beard, [(x, y+1, z, .48), (x+2*sign, y-5, z-4, 1.1),
+                          (x+4*sign, y-12, z-22, 1.24), (x, y-14, z-43, 1.11),
+                          (.94*x, -39+u*35, -143+u*26, 1.16),
+                          (.81*x, -44+u*38, -186+u*32+offset, .96),
+                          (.45*x, -61+u*42, -213+u*27+offset, .03)],
+                  rnd.uniform(3.5, 6.), density=12, width=1.53, wave=1.47)
     groom.bake()
+    return beard
+
+
+def bind_beard(beard, muscles):
+    """Bind each follicle to the animated skin and let free lengths trail it."""
+    def coords(key):
+        xyz = np.empty((len(key.data), 3), np.float32)
+        key.data.foreach_get('co', xyz.ravel())
+        return xyz
+
+    surface = coords(muscles['open'].relative_key)
+    tree = cKDTree(surface)
+    deltas = {k: coords(muscles[k])-surface for k in ('open', 'wide', 'round', 'sneer', 'seal')}
+    poses = []
+    for lock in beard.children:
+        sizes = np.array([len(s.points) for s in lock.data.splines])
+        first = np.cumsum(sizes)-sizes
+        rest = coords(lock.shape_key_add(name='Rest'))
+        roots = rest[first]
+        distance, index = tree.query(roots, 5)
+        weight = 1./(.000006+distance**2)
+        weight /= np.sum(weight, axis=1, keepdims=True)
+        # Falloff over the actual length of each guide, preserving full
+        # skin motion at the root and a softer arc as the hair descends.
+        reach = np.linalg.norm(rest-np.repeat(roots, sizes, axis=0), axis=1)
+        loose = np.clip((reach-.013)/.132, 0., 1.)[:, None]
+        loose = loose*loose*(3.-2.*loose)
+        for name, offsets in deltas.items():
+            anchors = np.sum(weight[:, :, None]*offsets[index], axis=1)
+            motion = np.repeat(anchors, sizes, axis=0)
+            if name == 'open':
+                # A small sweep out from the throat follows the chin.
+                sweep = motion*loose
+                sweep[:, 1] += .54*sweep[:, 2]
+                poses.append((expression(lock, 'Trailing ends', rest+.66*sweep), 'trail'))
+            poses.append((expression(lock, name, rest+motion*(1.-.87*loose)), name))
+    return poses
+
 
 
 def age_lines(head, elder, look, brows):
@@ -524,7 +588,8 @@ class Face:
         self.gaze = irises(self.head, elder, close, hostile)
         self.tongue = teeth(self.head, self.jaw, close, hostile)
         age_lines(self.head, elder, look, self.brows)
-        hair(self.head, elder, look, self.jaw, self.lips, self.brows, self.breeze)
+        beard = hair(self.head, elder, look, self.jaw, self.lips, self.brows, self.breeze)
+        self.beard = bind_beard(beard, self.muscle) if elder else []
         self.frown = knit(self.brows) if hostile else []
 
     def perform(self, shot, frame):
@@ -538,6 +603,8 @@ class Face:
         blink = {5: 1.019, 7: .81, 8: 1.686, 10: 4.975}.get(shot, -2.)
         blink = .80*bell(t, blink, .054)
         alarm = .11*lift
+        if self.beard:
+            o *= .78
         if self.frown:
             press, arch = challenge(shot, frame)
             for inner, outer in self.frown:
@@ -560,7 +627,18 @@ class Face:
                              (o, r, w, s, lift, anger, blink, alarm)):
             self.muscle[name].value = val
         self.muscle['seal'].value = 0. if shot == 12 else 1.-ramp(o+.17*w+.15*s, .03, .16)
-        self.jaw.location = (0, o*.006, -o*.0205)
+        if self.beard:
+            # Compute from the take for arbitrary frame access, including
+            # isolated studies and interrupted renders.
+            trail = sum(weight*.78*mouth(shot, max(0, frame-i))[0]
+                        for i, weight in enumerate((.11, .24, .28, .2, .11, .06)))
+            for key, name in self.beard:
+                key.value = trail if name == 'trail' else self.muscle[name].value
+            self.jaw.rotation_euler.x = .196*o
+            hinge = Vector((0., .075, -.019))
+            self.jaw.location = hinge-self.jaw.rotation_euler.to_matrix() @ hinge
+        else:
+            self.jaw.location = (0, o*.006, -o*.0205)
         self.lips.location = (0, -.0034*r, .0028*o+.0022*s)
         self.brows.location = (0, -.0018*anger, .006*lift-.0022*anger)
         gust = .4*bell(t, .78, .61)+bell(t, 3.2, .81)

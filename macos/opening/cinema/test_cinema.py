@@ -188,6 +188,32 @@ class Collapse(unittest.TestCase):
 
 class Wardrobe(unittest.TestCase):
     @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
+    def test_follicles_follow_the_performance(self):
+        from pathlib import Path
+        import numpy as np
+        from craft import link
+        from faces import Face
+        elder = Face(Path(os.environ['MOM_CINEMA_BASE']), link('Speaker'), elder=True)
+        self.assertTrue(elder.beard)
+        for shot in (6, 7, 10):
+            readings = []
+            for i in SHOTS[shot].frames():
+                elder.perform(shot, i)
+                for key, name in elder.beard:
+                    if name != 'trail':
+                        self.assertAlmostEqual(key.value, elder.muscle[name].value)
+                    else:
+                        tail = key.value
+                readings.append((elder.muscle['open'].value, tail))
+            if shot != 6:
+                jaw, tail = np.array(readings).T
+                self.assertGreater(jaw.max(), .4)
+                self.assertLess(abs(np.diff(tail)).max(), abs(np.diff(jaw)).max())
+                elder.perform(shot, 11)
+                self.assertAlmostEqual(next(key.value for key, name in elder.beard
+                                            if name == 'trail'), tail[11])
+
+    @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
     def test_challenger_expression(self):
         from pathlib import Path
         from craft import link
@@ -344,15 +370,20 @@ class Wardrobe(unittest.TestCase):
                 for arm in arms:
                     sleeve = parts[f'{arm.side}/outer']
                     if shot == 7 and i == 0:
-                        # One hand rests on the other sleeve, one tucks into
-                        # its lining. Both cuffs still hang below the wrists.
+                        # Wrists cross the centre line. Check that the hands
+                        # are enclosed from both camera positions, including
+                        # the low angle during the walk up the stone step.
+                        self.assertLess(arm.wrist.location.x*arm.side, -.02)
                         other = parts[f'{-arm.side}/outer']
                         hand = arm.hand.evaluated_get(bpy.context.evaluated_depsgraph_get())
-                        gap = min(other.find_nearest(hand.matrix_world @ v.co)[3]
-                                  for v in hand.data.vertices)
-                        self.assertTrue(.001 < gap < .004, gap)
-                        hem = arm.outer.data.vertices[-arm.cols:]
-                        self.assertGreater(arm.wrist.location.z - min(v.co.z for v in hem), .2)
+                        for camera in ((4.06, -2.28, 1.43), (10.26, -10.23, -1.85),
+                                       (9.3, -12.6, -2.)):
+                            eye = Vector(camera)
+                            for v in hand.data.vertices:
+                                p = hand.matrix_world @ v.co
+                                if sleeve.ray_cast(p, eye-p)[0] is None:
+                                    self.assertIsNotNone(other.ray_cast(p, eye-p)[0],
+                                                         (arm.side, camera, p))
                     for _, _, braid, _ in arm.bands:
                         points = braid.data.splines[0].points
                         gap = max(sleeve.find_nearest(Vector(p.co[:3]))[3] for p in points)
