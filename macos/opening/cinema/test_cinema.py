@@ -216,6 +216,7 @@ class Wardrobe(unittest.TestCase):
     @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
     def test_hands_clear_the_cloth(self):
         import bpy
+        from mathutils import Vector
         from mathutils.bvhtree import BVHTree
         from balcony import Sleeve
         from craft import link
@@ -236,13 +237,22 @@ class Wardrobe(unittest.TestCase):
                 bpy.context.view_layer.update()
                 parts = {f'{arm.side}/{name}': tree(getattr(arm, name)) for arm in arms
                          for name in ('hand', 'forearm', 'outer')}
-                if shot == 7 and i == 0:
-                    # Leave just enough room for the gold braid under his fingers.
-                    hand = arms[0].hand.evaluated_get(bpy.context.evaluated_depsgraph_get())
-                    sleeve = parts['1/outer']
-                    gap = min(sleeve.find_nearest(hand.matrix_world @ v.co)[3]
-                              for v in hand.data.vertices)
-                    self.assertTrue(.001 < gap < .004, gap)
+                for arm in arms:
+                    sleeve = parts[f'{arm.side}/outer']
+                    if shot == 7 and i == 0:
+                        # One hand rests on the other sleeve, one tucks into
+                        # its lining. Both cuffs still hang below the wrists.
+                        other = parts[f'{-arm.side}/outer']
+                        hand = arm.hand.evaluated_get(bpy.context.evaluated_depsgraph_get())
+                        gap = min(other.find_nearest(hand.matrix_world @ v.co)[3]
+                                  for v in hand.data.vertices)
+                        self.assertTrue(.001 < gap < .004, gap)
+                        hem = arm.outer.data.vertices[-arm.cols:]
+                        self.assertGreater(arm.wrist.location.z - min(v.co.z for v in hem), .2)
+                    for _, _, braid, _ in arm.bands:
+                        points = braid.data.splines[0].points
+                        gap = max(sleeve.find_nearest(Vector(p.co[:3]))[3] for p in points)
+                        self.assertLess(gap, braid.data.bevel_depth, (shot, i, arm.side, gap))
                 for n, (name, surface) in enumerate(parts.items()):
                     if name.endswith('/outer') and surface.overlap(surface):
                         self.fail(f'{name} crosses itself in shot {shot} frame {i}')

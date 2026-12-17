@@ -193,23 +193,25 @@ class Sleeve:
             ellipsoid('Stud', (.038*cos(a), -.0035+.031*sin(a), .025),
                       (.0025, .0025, .004), braid, self.wrist, n=8)
         self.rows, self.cols = 18*self.divisions+1, 72
-        self.layers = []
-        for name, material, a, b, height in (
-                ('Outer sleeve', cloth, -self.cap, 19, 1.), ('Lining', lining, 11, 19, .974),
-                ('Shoulder seam', lining, 1, 3, 1.016),
-                ('Cuff embroidery', lining, 16, 18, 1.013),
-                ('Hem', braid, 18, 19, 1.021)):
-            # The original tailoring stations still locate each gold band.
-            # Sample the cloth more densely between them for the crease detail.
-            first = 0 if a < 0 else self.cap+a*self.divisions
-            stop = self.cap+(b-1)*self.divisions+1
-            count = stop-first if a < 18 else 2
-            tube = grid(name, [(0., 0., 0.)]*(self.cols*count),
-                        self.cols, material, body, closed=True, reverse=name == 'Lining')
-            subdiv(tube, 1)
-            if name == 'Outer sleeve':
-                self.outer = thicken(tube, .001)
-            self.layers.append((tube, slice(first, stop), height))
+        # One tailored shell. The purple bands are woven into the outer
+        # panel, with the lining and narrow golden lip on the same mesh.
+        count = self.cap+self.rows
+        self.outer = grid('Outer sleeve', [(0.,)*3]*(self.cols*count),
+                          self.cols, cloth, body, closed=True)
+        subdiv(self.outer, 1)
+        thicken(self.outer, .001)
+        if cloth is not None:
+            mesh_data = self.outer.data
+            edge = surface('Woven gold', (.58, .271, .061), .54, .55, grain=120, depth=.00032)
+            for mat in (lining, lining, edge):
+                mesh_data.materials.append(mat)
+            shell = self.outer.modifiers['Lining']
+            # Both the blue and the embroidered panels have purple backs.
+            shell.material_offset = 1
+            shell.material_offset_rim = 3
+            stations = (np.arange(count-1)-self.cap)//self.divisions
+            rows = (stations == 1) | (stations == 16)
+            mesh_data.polygons.foreach_set('material_index', np.repeat(rows, self.cols).astype(np.int32))
         # Keep the goldwork in sleeve coordinates. All four threads follow
         # the folds and the delayed motion of the fabric.
         self.bands = []
@@ -219,12 +221,12 @@ class Sleeve:
                 a = np.arange(n+3)*tau/n
                 if braid_index < 2:
                     s = np.full_like(a, .028 if braid_index == 0 else .972)
-                    w = .0024
+                    w = .00176
                 else:
                     s = .5+(.317 if braid_index == 2 else -.317)*np.cos(15*a)
                     w = .00113
                 trim = cord('Brocade', [(0, 0, 0)]*len(a), w, braid, body, res=2, sides=1)
-                self.bands.append((row*self.divisions+self.cap, s, trim.data.splines[0].points))
+                self.bands.append((row*self.divisions+self.cap, s, trim, braid_index < 2))
         self.pose(0., 0.)
 
     def underlayer(self, wrist, elbow, bend=.062):
@@ -251,18 +253,19 @@ class Sleeve:
         self.forearm.data.update()
 
     def folded(self):
-        # Each hand is supported by the opposite sleeve. In this pose the
-        # lower folds are gathered between the forearm and the torso.
+        # Rest one hand on the opposite forearm, with the other hand
+        # tucked into the far cuff. Both poses use the casting arm lengths
+        # (342 mm and 306 mm), with clearance for the bracelets.
         side = self.side
         shoulder = Vector((side*.184, .035, 1.454))
         if side < 0:
-            elbow = Vector((-.283, -.11, 1.189))
-            wrist = Vector((-.023, -.282, 1.31))
+            elbow = Vector((-.26887, -.18317, 1.20468))
+            wrist = Vector((-.016, -.334, 1.288))
         else:
-            elbow = Vector((.251, -.076, 1.143))
-            wrist = Vector((.024, -.262, 1.155))
+            elbow = Vector((.26222, -.10802, 1.15335))
+            wrist = Vector((.02, -.295, 1.155))
         self.wrist.location = wrist
-        self.wrist.rotation_euler = (-1.64, .58, -1.35) if side > 0 else (-1.06, -.34, 1.47)
+        self.wrist.rotation_euler = (-1.64, .95, -1.22) if side > 0 else (-1.19, -.34, 1.47)
         self.curl.value = .62
         # Round the elbow in the plane of the bend. A constant radius and
         # a transported frame keep the cloth from folding inside itself on
@@ -310,6 +313,18 @@ class Sleeve:
                 depth = r*(.84 if sin(a) < 0 else 1.04)
                 delta = r*folds*cos(a)*u+depth*folds*sin(a)*v
                 delta.z -= .015*f**2.4
+                # Gather the near panel in front of the belt and flare
+                # the far opening over the tucked hand.
+                fall = ramp(f, .41, 1.)*max(0., -delta.z/r)**1.35
+                if side > 0:
+                    layer = ramp(f, .35, .83)*ramp(-delta.z/r, -.16, .93)
+                    delta.y -= .057*layer
+                    delta.z -= .17*fall*f**2
+                else:
+                    room = ramp(f, .54, .89)*ramp(-delta.z/r, -.28, .8)
+                    delta.y *= 1.+.436*room
+                    delta.x *= 1.+.436*room
+                    delta.z -= .143*fall*f**2
                 ring.append(delta[:])
             rings.append(ring)
         centers = np.asarray(centers, np.float32)[:, None, :]
@@ -327,28 +342,37 @@ class Sleeve:
         else:
             centers, rings = self.folded()
 
-        for ob, region, k in self.layers:
-            if region.stop-region.start == 1:
-                points = centers[-1:]+rings[-1:]*np.array([1.023, .949])[:, None, None]
-            else:
-                points = centers[region]+rings[region]*k
-            ob.data.vertices.foreach_set('co', points.astype(np.float32).ravel())
-            ob.data.update()
-        for row, s, pts in self.bands:
-            # Cyclic quadratic B-splines interpolate the radial sleeve folds.
-            ii = np.arange(len(s))[:, None]
-            j, d = ii[:, 0]//self.density, ii%self.density/self.density
-            region = slice(row, row+self.divisions+1)
-            panel = centers[region]+rings[region]*1.029
-            edge = (.5*(1-d)**2*panel[:, (j-1)%self.cols]
-                    +(.5+d-d**2)*panel[:, j%self.cols]
-                    +.5*d**2*panel[:, (j+1)%self.cols])
+        cloth = (centers+rings).astype(np.float32)
+        self.outer.data.vertices.foreach_set('co', cloth.ravel())
+        self.outer.data.update()
+        self.stitch(cloth)
+
+    def stitch(self, cloth):
+        # Sample the same Catmull-Clark surface Blender renders. Each
+        # subdivision inserts edge midpoints and rounds the control points.
+        around = np.empty((len(cloth), self.cols*2, 3), np.float32)
+        around[:, 1::2] = .5*(cloth+np.roll(cloth, -1, axis=1))
+        around[:, ::2] = .75*cloth+.125*(np.roll(cloth, 1, axis=1)+np.roll(cloth, -1, axis=1))
+        silk = np.empty((len(cloth)*2-1, self.cols*2, 3), np.float32)
+        silk[0], silk[-1] = around[0], around[-1]
+        silk[1::2] = .5*(around[:-1]+around[1:])
+        silk[2:-1:2] = .75*around[1:-1]+.125*(around[2:]+around[:-2])
+        normal = np.cross(np.roll(silk, -1, axis=1)-np.roll(silk, 1, axis=1), np.gradient(silk, axis=0))
+        normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+        # The wider piping sits a little higher than the fine brocade.
+        piping, brocade = silk+.00093*normal, silk+.00038*normal
+        for row, s, trim, border in self.bands:
+            panel = piping if border else brocade
+            v = 2*(row+s*self.divisions)
+            u = 2*np.arange(len(s))/self.density
+            j, i = v.astype(int), u.astype(int)
+            dv, du = (v-j)[:, None], (u-i)[:, None]
+            a, b = i%silk.shape[1], (i+1)%silk.shape[1]
+            low = panel[j, a]*(1.-du)+panel[j, b]*du
+            high = panel[j+1, a]*(1.-du)+panel[j+1, b]*du
             thread = np.ones((len(s), 4), np.float32)
-            step = s*self.divisions
-            at = step.astype(int)
-            first, last = edge[at, ii[:, 0]], edge[at+1, ii[:, 0]]
-            thread[:, :3] = first+(last-first)*(step-at)[:, None]
-            pts.foreach_set('co', thread.ravel())
+            thread[:, :3] = low*(1.-dv)+high*dv
+            trim.data.splines[0].points.foreach_set('co', thread.ravel())
 
 
 def robe(body):
