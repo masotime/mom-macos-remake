@@ -1,0 +1,101 @@
+"""Numerical checks for the common wizard rig. See README for the CC0 mesh."""
+import argparse
+import os
+from pathlib import Path
+import unittest
+
+
+@unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'requires Blender and CC0 mesh bundle')
+class Performance(unittest.TestCase):
+    def setUp(self):
+        self.library = Path(os.environ['MOM_CINEMA_BASE'])
+
+    def test_reach(self):
+        import numpy as np
+        from blocking import BUILD, FPS, LENGTH, Take
+
+        for role, count in LENGTH.items():
+            for wizard in range(len(BUILD)):
+                take = Take(role, wizard)
+                for side in (-1, 1):
+                    for n in range(count):
+                        h, e, w, turn, curl = take.arm(side, n/FPS)
+                        self.assertAlmostEqual(np.linalg.norm(h-e), .342, places=6)
+                        self.assertAlmostEqual(np.linalg.norm(e-w), .306, places=6)
+                        self.assertTrue(np.isfinite(turn).all())
+                        self.assertTrue(0. <= curl <= 1.)
+
+    def stage(self, role, wizard=0):
+        from performance3d import Actor, view
+        from shoot import setup
+
+        scene = setup(argparse.Namespace(device='CPU', samples=1, width=832, preview=True))
+        scene.render.resolution_y = {'cast': 1014, 'defend': 1123, 'study': 832}[role]
+        actor = Actor(role, wizard, self.library)
+        self.assertEqual(scene.frame_current, 1)
+        view(role, wizard)
+        return actor
+
+    def check_guides(self, actor):
+        import numpy as np
+        self.assertEqual(len(actor.hair.bundles), 2)
+        for ob, positions in actor.hair.bundles:
+            np.testing.assert_array_equal(positions[:, :, :4]-ob.rest[None, :, :4], 0.)
+            delta = np.linalg.norm(np.diff(positions, axis=2), axis=3)
+            length = np.linalg.norm(np.diff(ob.rest, axis=1), axis=2)
+            self.assertLess(np.abs(delta-length).max(), 1.e-6)
+            self.assertGreater(np.abs(positions[:, :, -1]-positions[0, :, -1]).max(), .01)
+            self.assertLess(np.abs(np.diff(positions, axis=0)).max(), .093)
+        for bell in actor.arms:
+            self.assertGreater(np.abs(bell.move[:, -1]).max(), .01)
+            np.testing.assert_allclose(bell.move[:, 0], 0., atol=1.e-7)
+            self.assertTrue(np.isfinite(bell.move).all())
+
+    def test_ground_and_reaction(self):
+        import numpy as np
+        actor = self.stage('defend')
+        hem = actor.skirt.frames[:, 0]
+        self.assertLess(np.abs(hem[:, :, 2]-hem[0, :, 2]).max(), .001)
+        self.assertLess(np.abs(hem[:, :, :2]-hem[0, :, :2]).max(), .015)
+        self.check_guides(actor)
+
+        # The sandbox can seek backwards. Re-evaluating an exposure must
+        # reproduce both the skeleton and the drape without a new solve.
+        def pose(n):
+            actor.pose(n)
+            self.assertTrue(np.isfinite(actor.skirt.frames[n]).all())
+            return actor.head.matrix_world.translation.z, actor.arms[1].cloth(n)
+
+        before, _ = pose(0)
+        shock, _ = pose(106)
+        block, cloth = pose(91)
+        self.assertLess(block, before-.15)
+        self.assertGreater(shock, block+.08)
+        self.assertAlmostEqual(pose(0)[0], before)
+        np.testing.assert_array_equal(cloth, pose(91)[1])
+
+    def test_arc(self):
+        from craft import project
+        actor = self.stage('cast')
+        self.check_guides(actor)
+        for n in (40, 56, 73, 103, 121):
+            actor.pose(n)
+            x, y = project(actor.mark)
+            self.assertAlmostEqual(192+x*128, 214.75, delta=.24)
+            self.assertAlmostEqual(44+y*156, 91.7, delta=.24)
+
+    def test_offering(self):
+        from craft import project
+        actor = self.stage('study')
+        self.check_guides(actor)
+        actor.pose(7)
+        early = project(actor.mark)
+        actor.pose(193)
+        high = project(actor.mark)
+        self.assertGreater(early[1]-high[1], .18)
+        self.assertTrue(.66 < high[0] < .89)
+        self.assertTrue(.05 < high[1] < .18)
+
+
+if __name__ == '__main__':
+    unittest.main()

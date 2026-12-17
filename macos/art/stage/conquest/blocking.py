@@ -1,0 +1,218 @@
+"""Independent 30 fps performances on one skeleton, distances in metres.
+
+World space here includes the wizard's bow and recoil but excludes the
+fixed azimuth of the camera. The camera looks along +Y. The local -Y
+axis of the chest points forward and +Z is up, including during a bow.
+"""
+from dataclasses import dataclass
+from math import cos, pi, sin
+
+from mathutils import Euler, Vector
+import numpy as np
+
+from drape import unit
+from edit import bell, envelope, ramp
+
+
+FPS = 30
+# The last few exposures provide handles to fill the last contact sheet.
+# Indices are in seconds relative to the first visible pose in each take.
+LENGTH = {'study': 208, 'defend': 176, 'cast': 208}
+FIRST_TICK = {'study': 14, 'defend': 0, 'cast': 53}
+HIP = Vector((0., .024, 1.055))
+# The pivot sits between the ears, behind the eyes.
+NECK = Vector((0., -.031, 1.703))
+PIVOT = Vector((0., -.079, .008))
+BUILD = (1., .948, .886, .974, 1.02, 1.09, .903, .984, 1.115, .911, 1.027, .885, 1.056, .885)
+
+
+@dataclass
+class Position:
+    hip: Vector
+    spine: Euler
+    neck: Euler
+    # Inhalation, forehead tension, squint and focus.
+    breath: float
+    frown: float
+    blink: float
+    glance: float
+    gust: float
+
+    def chest(self):
+        return self.hip-self.spine.to_matrix()@HIP
+
+    def eyes(self):
+        return NECK+self.neck.to_matrix()@PIVOT
+
+    def matrices(self):
+        return (np.asarray(self.neck.to_matrix()), np.asarray(self.eyes()),
+                np.asarray(self.spine.to_matrix()), np.asarray(self.chest()))
+
+
+def elbow(anchor, hand, pole):
+    """Solve the same ulna and humerus lengths throughout the three shots."""
+    d = np.linalg.norm(hand-anchor)
+    upper, lower = .342, .306
+    if not abs(upper-lower) < d < upper+lower:
+        raise ValueError(f'Wrist out of reach {hand} from {anchor} ({d})')
+    along = (d*d+upper*upper-lower*lower)/(2*d)
+    axis = (hand-anchor)/d
+    bend = unit(pole-axis*np.dot(pole, axis))
+    return anchor+along*axis+np.sqrt(upper**2-along**2)*bend
+
+
+def revelation(t):
+    # The book draws the gaze. The hand and shoulders follow a few beats later.
+    # 315 and 399 are the climb and the peak on the uninterrupted score.
+    tick = 14+t*60
+    read = ramp(tick, 18, 119)
+    lift = envelope(tick, (0., 0.), (44., .085), (128., .51), (190., .62),
+                    (250., .706), (300., .615), (331., .66), (395., 1.), (432., .95))
+    surge = ramp(tick, 311, 398)
+    return read, lift, surge
+
+
+def study(t):
+    read, lift, surge = revelation(t)
+    lean = .085-.121*lift-.105*surge
+    body = Euler((lean, -.026+.017*lift, -.043+.126*lift))
+    hip = Vector((.012+.023*lift, .031-.036*lift, 1.029+.03*lift))
+    neck = Euler((.258-.335*read-.137*lift-.047*surge,
+                  -.042+.057*read-.042*surge, .31+.151*read-.272*lift))
+    blink = .92*bell(t, .59, .061)+.73*bell(t, 4.77, .064)
+    return Position(hip, body, neck, .013+.031*read+.041*surge,
+                    .41-.284*read+.413*surge, blink, .069-.176*ramp(t,.39,1.22),
+                    .6+1.41*lift+3.52*surge+.31*sin(5.44*t))
+
+
+def offering(side, t):
+    read, lift, surge = revelation(t)
+    if side > 0:
+        # The fingers uncurl as the palm lifts toward the top of the column.
+        hand = (.35+.137*lift, -.409+.151*lift, 1.293+.318*lift+.038*surge)
+        turn = (1.734+.426*lift+.123*surge, .395+.184*lift, -2.719+1.054*lift)
+        pole = (.22, .36, -.94)
+        curl = .76-.412*read-.094*surge
+    else:
+        spread = ramp(t, .42, 3.32)
+        hand = (-.366-.317*spread-.021*surge, -.398+.183*spread,
+                1.106+.128*lift+.024*spread)
+        turn = (1.55+.212*lift, -.578+.246*spread, 2.61-1.12*spread-.096*lift)
+        pole = (-.27, .14, -1.)
+        curl = .9-.575*spread-.137*surge
+    return hand, turn, pole, curl
+
+
+def response(t):
+    tick = t*60
+    watch = ramp(tick, 38., 96.)
+    impact = ramp(tick, 185., 210.)
+    guard = (.53*watch+.47*ramp(tick, 91., 171.))*(1.-impact)
+    recoil = impact*(1.-.134*ramp(tick, 212., 265.))
+    return watch, guard, recoil
+
+
+def defend(t):
+    watch, guard, recoil = response(t)
+    start = bell(t, 3.42, .255)
+    shudder = recoil*bell(t, 3.68, .665)*sin(15*t)
+    bend = .056+.366*guard-.193*recoil-.056*start
+    bow = .034+.145*guard+.114*recoil
+    yaw = -.286+.224*watch-.171*guard+.05*recoil
+    body = Euler((bend, -.089*guard+.035*recoil+.022*shudder, yaw))
+    hip = Vector((-.081*guard, .018+.172*guard+.127*recoil, HIP.z-bow+.06*start))
+    head = Euler((.013+.194*guard-.15*recoil+.033*shudder, -.052-.126*guard,
+                  .217-.165*guard-.066*recoil+.096*shudder))
+    return Position(hip, body, head, .038+.14*watch+.52*recoil+.24*start,
+                    .11+.71*guard+.5*recoil, .88*ramp(guard, .59, .88)+.5*start,
+                    -.046-.18*guard, .49+guard+.62*recoil+10.5*start+4.7*bell(t, 5.13, .4))
+
+
+def shield(side, t):
+    """Shield the eyes with the near forearm and hold out the far palm."""
+    _, guard, recoil = response(t)
+    if side > 0:
+        wait = (.298, -.309, 1.243)
+        block = (.253, -.535, 1.642)
+        shocked = (.476, -.458, 1.422)
+        turn = (-2.16-1.121*guard-.16*recoil, -.21+.49*guard, -.21+.28*guard)
+        pole = (.43, .1, -1.)
+    else:
+        wait = (-.134, -.299, 1.292)
+        block = (-.151, -.341, 1.722)
+        shocked = (-.523, -.273, 1.607)
+        turn = (-2.05-1.149*guard-.369*recoil, -.39+.87*guard+.91*recoil,
+                1.08-1.14*guard-1.08*recoil)
+        pole = (-.78, .17, -1.)
+    f = guard+recoil
+    wrist = np.array(wait)*(1.-f)+np.array(block)*guard+np.array(shocked)*recoil
+    wrist[1] -= .078*sin(pi*f)
+    wrist[2] += .021*sin(t*4.5)*sin(pi*f)+.026*sin(12*t)*recoil*bell(t,3.74,.6)
+    return wrist, turn, pole, .72-.61*guard-.65*recoil
+
+
+def release(t):
+    # Let the hand drop after the last arc. The palm is registered
+    # throughout the discharge from ticks 132 to 297.
+    return ramp(t, 4.07, 5.97)
+
+
+def cast(t):
+    step = 1.-ramp(t,.76,1.36)
+    turn = ramp(t,.4,1.33)
+    free = release(t)
+    bob = step*cos(13.*t)
+    hip = Vector((0., 0., 1.01+.017*bob))
+    body = Euler((.06+.029*step*cos(6.5*t)-.035*free, -.03*step*sin(6.5*t),
+                  -.225+.225*turn+.064*step*cos(6.5*t)-.117*free))
+    head = Euler((.151-.043*turn+.08*free, .019*sin(3.*t), .42-.341*turn+.093*free))
+    return Position(hip+body.to_matrix()@Vector((0., .025, 0.)), body, head,
+                    .06+.13*turn, .78, 0., .02,
+                    .88+1.92*turn+6.83*bell(t,2.34,.36)-1.51*free)
+
+
+def throw(side, t):
+    extend = ramp(t, .26, 1.27)
+    aim = ramp(t, .14, 1.14)
+    drive = ramp(t, 1.06, 1.31)
+    walk = (1.-ramp(t, .68, 1.36))*sin(7.*t-.36)
+    free = release(t)
+    if side > 0:
+        wrist = (.298-.087*extend+.145*free, -.328-.165*extend-.01*drive+.119*free,
+                 1.187+.551*aim+.025*drive-.48*free)
+        turn = (-1.416-.61*aim+.308*free, -.31+.15*aim, .11-.165*extend)
+        pole = (.42, .1, -1.)
+        curl = .99-.35*extend-.19*drive+.36*free
+    else:
+        wrist = (-.316, -.251-.061*walk, 1.027+.027*walk)
+        turn = (-.96-.19*walk, .32, -.17)
+        pole = (-.89, .55, -.28)
+        curl = .92
+    return wrist, turn, pole, curl
+
+
+class Take:
+    def __init__(self, role, index):
+        self.role = role
+        self.build = BUILD[index]
+        self.count = LENGTH[role]
+        self.place, self.reach = {'study': (study, offering), 'cast': (cast, throw),
+                                  'defend': (defend, shield)}[role]
+        self.poses = [self.place(i/FPS) for i in range(self.count)]
+
+    def wrist(self, side, turn):
+        # Roll about the forearm for an offering palm or an outward push.
+        e = Euler(turn)
+        if self.role=='study' and side<0:
+            e.rotate_axis('Z', .429)
+        if self.role=='cast' and side>0:
+            e.rotate_axis('Z', -.956)
+        return e
+
+    def arm(self, side, t):
+        shoulder = np.array([side*.188*self.build, .025, 1.459])
+        hand, turn, pole, curl = self.reach(side, max(0., t))
+        wrist = np.asarray(hand, dtype=float)
+        if self.role != 'cast':
+            wrist[0] += shoulder[0]-side*.188
+        return shoulder, elbow(shoulder, wrist, pole), wrist, turn, curl
