@@ -13,19 +13,19 @@ from vestments import Bell, Drape, Silks, Skirt, bodice
 # Keep the eyes, chin and diadem in the aperture through the entire nod.
 CLOSEUP = (
     (.496, 1.657, .013, .421),    # Merlin
-    (.451, 1.694, .008,-.214),    # Raven
-    (.482, 1.661, .008, .333),    # Sharee
-    (.513, 1.699, .008, .364),    # Lo Pan
-    (.539, 1.711, .014, .554),    # Jafar
-    (.495, 1.703, .021, .474),    # Oberic
+    (.437, 1.688, .015,.425),    # Raven
+    (.428, 1.684, .008, .453),    # Sharee
+    (.48, 1.697, .008, .366),    # Lo Pan
+    (.487, 1.722, .011, .488),    # Jafar
+    (.476, 1.708, .021, .515),    # Oberic
     (.491, 1.650, .008, .416),    # Rjak
     (.698, 1.747,-.002, .842),    # Sss'ra
-    (.524, 1.685, .008, .477),    # Tauron
-    (.474, 1.669, .008, .414),    # Freya
-    (.545, 1.691, .008, .526),    # Horus
-    (.482, 1.663,-.010,-.165),    # Ariel
-    (.576, 1.694, .008, .311),    # Tlaloc
-    (.485, 1.676,-.016,-.249),    # Kali
+    (.455, 1.694, .008, .477),    # Tauron
+    (.425, 1.687, .012, .411),    # Freya
+    (.483, 1.69, .008, .526),    # Horus
+    (.462, 1.673,-.004,.413),    # Ariel
+    (.472, 1.681, .008, .217),    # Tlaloc
+    (.422, 1.683,-.002,.449),    # Kali
 )
 
 
@@ -105,6 +105,9 @@ def vision_light(scene, index):
     lamp('Ice rim',(.99,.771,2.008),(.353,.611,1.),52.,.592,at)
     lamp('Window',(.04,-.614,1.748),(.719,.847,1.),1.41,.086,at)
     # The hand-held light reflected in the eyes reaches under veils.
+    if index not in (0,6,7):
+        lamp('Skylight',(-.18,-.36,2.21),(.686,.844,1.),3.77,.203,at)
+        lamp('Gold flecks',(.286,-.619,2.2),(1.,.733,.454),3.91,.197,at)
     fill = 4.61 if index==0 else 6.9 if index in (1,3) else 11.6 if index in (2,10,13) else 1.6
     lamp('Scroll',(-.37,-.719,1.673),(1.,.72,.47),fill,.482,at)
     if index==0:
@@ -179,7 +182,7 @@ class Actor:
             root.rotation_euler.z = -2.245
             root.location.x = .107
             root.location.z = .0082
-        bodice(self.body,c)
+        bodice(self.body,c,role=='vision')
         self.skirt = Skirt(root,c,take) if role!='vision' else None
         self.arms = [Bell(side,library,self.body,c,take) for side in (-1,1)]
         self.mark = self.arms[1].mark

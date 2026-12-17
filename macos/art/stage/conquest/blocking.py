@@ -216,7 +216,7 @@ def throw(side, t):
 # Sample the same curve for hair, cloth, feathers and the facial rig.
 
 
-def vision(t):
+def vision(t, index=0):
     u = 2.*pi*(t*FPS-LOOK)/BREATH
     engage = ramp(t,.025,(LOOK-SETTLE)/FPS)
     air = .5-.5*cos(u)
@@ -228,7 +228,21 @@ def vision(t):
                   -.034+.018*sin(u-.24),.195-.357*engage+.029*sin(u-.416)))
     blink = .937*bell(t,.327,.059)+.944*bell(t,(LOOK+BREATH*.582)/FPS,.061)
     glance = -.13+.156*ramp(t,.032,.531)-.016*air
-    return Position(hip,body,neck,.008+.021*air,.326-.146*engage+.051*sin(u),
+    frown = .326-.146*engage+.051*sin(u)
+    if index not in (0,6,7):
+        # Turn the jaw to the angle of this wizard's painted likeness.
+        # Aim pupils back at the viewer rather than looking into the sky.
+        pitch = {1:.173,2:-.136,3:-.131,4:-.153,5:-.122,8:-.131,
+                 9:-.125,10:-.114,11:-.123,12:-.155,13:-.097}[index]
+        delta = pitch*(.49+.51*ramp(t,0,(LOOK-SETTLE)/FPS))
+        neck.x += delta
+        glance += (.52 if index==1 else -.19)*delta
+        frown += .42 if index==1 else .341 if index in (4,5,8) else -.02
+        if index in (1,5,8):
+            neck.y -= .073
+        if index in (2,11,13):
+            neck.y += .081
+    return Position(hip,body,neck,.008+.021*air,frown,
                     blink,glance,1.31+.436*sin(u+.842)+.31*sin(2*u-.233))
 
 
@@ -281,7 +295,7 @@ class Take:
         self.start = SETTLE if role=='vortex' else 0
         self.count = self.start+LENGTH[role]
         self.place, self.reach = {'study': (study, offering), 'cast': (cast, throw),
-                                  'defend': (defend, shield), 'vision': (vision, at_rest),
+                                  'defend': (defend, shield), 'vision': (lambda t: vision(t,index), at_rest),
                                   'vortex': (vortex, invoke)}[role]
         if role == 'study' and index == 0:
             self.place = merlin_study

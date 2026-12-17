@@ -141,17 +141,22 @@ class Performance(unittest.TestCase):
 
         # The whole pose, including the eyes and wind load, is periodic
         # during the overlap where the simulation returns to the breath.
-        take = Take('vision',0)
         self.assertEqual(LENGTH['vision'],LOOK+BREATH)
-        for n in range(LOOK-SETTLE, LOOK+1):
-            start, end = [take.place(i/FPS) for i in (n,n+BREATH)]
-            for name in vars(start):
-                a,b = (np.asarray(getattr(p,name)) for p in (start,end))
-                np.testing.assert_allclose(a,b,atol=1.e-6)
-        for wizard in (0,2,12):
+        for wizard in range(14):
+            with self.subTest(wizard=wizard):
+                take = Take('vision',wizard)
+                for n in range(LOOK-SETTLE, LOOK+1):
+                    start = take.place(n/FPS)
+                    end = take.place((n+BREATH)/FPS)
+                    for name in vars(start):
+                        a = np.asarray(getattr(start,name))
+                        for candidate in (end, take.poses[n]):
+                            b = np.asarray(getattr(candidate,name))
+                            np.testing.assert_allclose(a,b,atol=1.e-6)
+        for wizard in (0,2,3,12,13):
             actor = self.stage('vision',wizard)
             take = actor.take
-            if wizard == 0:
+            if wizard in (0,3):
                 self.check_guides(actor)
             motion = [s.move for s in actor.arms]
             motion.extend(m for ob,m in actor.hair.bundles)

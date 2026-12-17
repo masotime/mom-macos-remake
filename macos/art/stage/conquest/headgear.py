@@ -230,7 +230,7 @@ def regent(head,c):
                          (.054*cos(th),-.065,.063+.054*sin(th),.02)],.0021,c.metal,head)
 
 
-def jewels(head,c):
+def jewels(head,c,look):
     """Tiers of stones, swags, and the drop on the forehead."""
     x0,y0,z0 = (.104,.126,.071)
     band(head,c,x0,z0,y0,relief=.0056)
@@ -255,7 +255,20 @@ def jewels(head,c):
                     ellipsoid('Beading',(x,y,z),(.0029,)*3,c.gimp,head,n=10)
             cord('Swag',line,.0016,c.metal,head)
     ellipsoid('Tear',(0.,-.037,.031),(.006,.006,.013),c.gem,head,n=16)
-    if c.index==13:
+    if c.index==13 and look is not None:
+        # Fit the loop to the nostril on the current sculpt. Wrap the
+        # hoop behind it and lead the chain out over the cheek.
+        anchor = (-.013,look(-13.,-40.)*.001,-.04)
+        x,y,z = anchor
+        ring = [(x-.0107+.0111*cos(a),y-.0082+.0086*cos(a),
+                 z-.0041+.0118*sin(a+.359)) for a in np.linspace(0,tau,49)]
+        cord('Nose ring',ring,.00089,c.gimp,head)
+        cord('Chain',[ring[24],(-.063,-.046,-.068),(-.081,-.021,-.063),
+                      (-.092,.016,-.035)],.00059,c.metal,head)
+        for j in range(33,39):
+            ellipsoid('Wire',ring[j],(.00143,)*3,c.gimp,head,n=10)
+        ellipsoid('Inlay',ring[36],(.0023,)*3,c.gem,head,n=14)
+    elif c.index==13:
         ring = [(-.028+.015*cos(a),-.043,-.058+.015*sin(a)) for a in np.linspace(0,tau,49)]
         cord('Nose ring',ring,.00143,c.gimp,head)
         cord('Chain',[ring[22],(-.061,-.042,-.088),(-.093,-.008,-.073),(-.093,.011,-.045)],.00088,c.metal,head)
@@ -285,14 +298,14 @@ def solar(head,c):
 
 class Regalia:
     """Only the upper fitting follows head rotations without a delay."""
-    def __init__(self,head,take,c):
+    def __init__(self,head,take,c,look=None):
         self.pendants = []
         self.hanging = []
         self.index = c.index
         if c.index in (2,3,4,10,13):
             self.hanging.append(Fall(head,take,c))
         if c.index in (2,13):
-            jewels(head,c)
+            jewels(head,c,look)
         if c.index in (9,11):
             regent(head,c)
         if c.index==10:

@@ -196,6 +196,75 @@ def likeness(c, close=False, book=False):
                 v[:,2] -= .28*(z+72.)*lip
                 lips = tuple(a*.68+b*.32 for a,b in zip(lips,color))
                 flush[:] = unit(flush+.18*plane)
+            # Split the jaw from the hollow under the cheek. Leave the
+            # midline free to follow the lips and the eye corners pinned.
+            point = gauss(z,-104.,23.)*gauss(ax,7.,30.)*front
+            ramus = gauss(z,-79.,29.)*gauss(ax,47.,28.)*unit((134.-y)/92.)
+            arch = gauss(z,-35.,19.)*gauss(ax,51.,25.)*front
+            hollow = gauss(z,-51.,23.)*gauss(ax,37.,18.)*front
+            cupid = gauss(z,-66.,11.)*gauss(ax,0.,16.)*front
+            corners = lipline*gauss(ax,24.,14.)
+            mask = gauss(z,-16.,28.)*gauss(ax,28.,28.)*front
+            if soft:
+                chin = gauss(z,-104.,23.)*unit((108.-y)/94.)
+                v[:,0] *= 1.-.136*ramus-.054*chin-.02*arch
+                v[:,1] += 4.46*point+.26*hollow-.21*arch
+                v[:,1] -= 1.35*cupid+1.46*lip
+                v[:,1] -= 1.02*gauss(ax,7.,18.)*gauss(z,-80.,3.)*front
+                v[:,1] += 1.06*gauss(ax,7.,15.)*gauss(z,-85.,4.)*front
+                v[:,2] += 5.94*chin+1.86*ramus+.92*corners+.94*arch
+                v[:,2] += -.99*lipline+1.06*cupid+(.241*(z+70.))*gauss(ax,7.,15.)*lipline-.16*gauss(ax,0.,14.)*gauss(z,-74.,5.)
+                v[:,0] *= 1.+.085*lipline
+                v[:,2] += .85*gauss(z,-39.,17.)*gauss(ax,0.,22.)*front
+                v[:,0] *= 1.-.036*gauss(z,-32.,15.)*gauss(ax,0.,28.)*front
+                t = gauss(ax,2.,17.)*gauss(z,-30.,21.)*front
+                v[:,1] += .55*t
+                stubble[:] = unit(.86*stubble+.139*ramus+.32*eye_shadow(ax,z)-.073*hollow)
+                flush[:] = unit(flush+.065*cupid+.058*lipline+.054*arch)
+                if c.index in (2,13):
+                    color = tuple(k*v for k,v in zip(color,(.726,.912,1.115)))
+                    lips = (.088,.018,.031)
+                    stubble[:] = unit(stubble+.127*mask+.063*ramus)
+                    v[:,1] -= .57*lip+1.02*arch
+                elif c.index==9:
+                    color = tuple(k*v for k,v in zip(color,(1.08,1.037,.988)))
+                    lips = (.277,.06,.078)
+                elif c.index==11:
+                    v[:,1] -= .12*point-2.45*hollow-2.92*arch
+                    v[:,0] *= 1.-.021*ramus
+                    lips = (.278,.077,.074)
+            if c.index==1:
+                v[:,0] *= 1.-.076*ramus-.011*point+.014*arch
+                v[:,1] += 2.6*point-3.88*hollow
+                v[:,2] += 2.87*point+2.26*ramus+1.38*corners
+                stubble[:] = unit(stubble+.074*mask+.18*eye_shadow(ax,z)+.08*ramus-.182*hollow)
+                color = (.306,.167,.145)
+            if c.index==10:
+                v[:,0] *= 1.-.062*ramus-.012*point
+                v[:,1] += 3.84*point-3.7*arch-1.53*lip
+                v[:,2] += 3.76*point+.59*corners
+                color = tuple(k*v for k,v in zip(color,(.891,.96,.972)))
+            if c.index in (4,5,8):
+                # Pepper the cheeks with stubble in front of the curled locks.
+                hairline = unit((ax-31.)/30.)*unit((-z-38.+.46*(ax-36.))/25.)*front
+                stubble[:] = unit(stubble+.71*hairline+.146*mask+.52*eye_shadow(ax,z))
+                if c.index in (5,8):
+                    v[:,1] -= 6.*gauss(ax,2.,10.)*gauss(z,-21.,21.)*front
+                    v[:,2] -= 3.5*gauss(ax,9.,18.)*gauss(z,-27.,14.)*front
+                    stubble[:] = unit(stubble+.089*gauss(z,-24.,14.)*front)
+                # Follow the cheek bone down to the laugh lines.
+                malar = gauss(z,-19.,23.)*gauss(ax,42.,21.)*front
+                trough = gauss(z,-10.,4.)*gauss(ax,31.,16.)*front
+                v[:,1] -= 4.65*malar-2.29*trough
+                stubble[:] = unit(stubble+.128*trough+.105*jawline)
+                flush[:] = unit(flush+.094*malar)
+                if c.index==5:
+                    color = tuple(k*v for k,v in zip(color,(.737,.632,.64)))
+            if c.index==3:
+                v[:,2] -= gauss(z,-12.,21.)*gauss(ax,34.,14.)*front*2.37
+                v[:,1] += 1.86*arch
+                stubble[:] = unit(stubble+.157*mask-.063*ramus)
+                color = tuple(k*v for k,v in zip(color,(1.04,1.064,.991)))
         # End the lower boundary of the head inside a flexible neck.
         # No flattened clavicles turning rigidly inside the collar.
         taper = unit((-z-116)/37.)
@@ -204,7 +273,19 @@ def likeness(c, close=False, book=False):
         v[:,2] += np.maximum(0.,-v[:,2]-130.)*.981
         if book and c.index==0:
             lips = (.233,.113,.063)
-        return flesh(c.index in (0,3),skin=color,lips=lips)
+        finish = flesh(c.index in (0,3),skin=color,lips=lips)
+        if close and c.index != 0:
+            from craft import bsdf, mix, rgb_ramp, shader_node, variation
+            # Separate the small reflections on the vermilion from
+            # fine pores under broad reflected light on the cheeks.
+            vermilion = shader_node(finish,'Attribute',attribute_name='flush').outputs['Fac']
+            moisture = rgb_ramp(finish, vermilion, [(.28,(0.,)*3),(.79,(1.,)*3)])
+            grain = variation(finish,184.,5,distortion=.419)
+            satin = rgb_ramp(finish, grain, [(.24,(.408,)*3),(.853,(.632,)*3)])
+            lacquer = rgb_ramp(finish,grain,[(.218,(.231,)*3),(.779,(.351,)*3)])
+            bsdf(finish, 'Roughness', mix(finish,satin,lacquer,moisture))
+            bsdf(finish, 'Specular IOR Level', .298 if soft else .264)
+        return finish
     return shape
 
 
@@ -212,6 +293,9 @@ def tint_irises(eyes,index):
     """Tint the radial fibres in the eye mesh. Keep the pupil and limbus."""
     pigments = {0:(.454,.605,.72), 1:(1.75,.991,2.18), 9:(.43,1.16,6.88),
                 10:(1.89,.87,.57), 11:(1.75,1.47,2.36)}
+    pigments.update({2:(.984,.433,.31), 3:(.52,.24,.113), 4:(.846,.42,.32),
+                     5:(1.243,1.57,1.18), 9:(.663,.873,4.76), 11:(.78,.951,4.12),
+                     12:(.983,.375,.146), 13:(1.41,.557,.584)})
     dye = pigments.get(index,(1.673,.73,.654))
     for eye in eyes:
         cornea = next(ob for ob in eye.children if ob.name.startswith('Radial filaments'))
@@ -282,6 +366,11 @@ def eyebrows(c, head, look, close=False):
                 if close:
                     z += 1.8+1.34*sin(4.3*t+.2)+1.03*h+.9*sin(i*2.7)*k
                     x += .85*sign*h
+                    if soft:
+                        z -= .753*h+1.03*t+1.32*k*t-.66*sign*(1.-t)
+                        z += .72*sin(6.72*t)
+                    elif c.index==1:
+                        z -= 2.9*(1.-t)+1.08*h+.532*sign
                     if c.index==0:
                         x += sign*1.51*sin(i*3.2)*k
                         z -= 1.14+.74*t-.59*h+1.83*sin(i*4.89+h)*k
@@ -289,7 +378,8 @@ def eyebrows(c, head, look, close=False):
                 path.append((x*.001,(look(x,z)-1.4-.65*k)*.001,z*.001,.7*(1.-k)+.06))
             paths.append(path)
         width = .00091 if soft else (.00153 if c.index==0 else .00184)
-        strands('Brow hair',paths,width*(.664 if close else 1.),fiber,arc,sides=0)
+        strand = .534 if soft else .632 if c.index in (0,3) else .469
+        strands('Brow hair',paths,width*(strand if close else 1.),fiber,arc,sides=0)
         brow.append(arc)
         lid = []
         for j in range(31):
@@ -375,12 +465,17 @@ class Throat:
         elif self.c.index == 7:
             w *= 1.357
         angle = t*np.pi
+        slender = self.take.role == 'vision' and self.c.index in (2,9,11,13)
+        if slender:
+            w *= .925
         width = (.066+.022*(1.-t)**4)*w
         s = np.where(np.sin(a)<0.,1.,0.)
         # Sternocleidomastoid follows from below the ear to the clavicle.
         neck = .0054*np.exp(-((np.abs(np.cos(a))-.36-.527*t)/.15)**2)*s*np.sin(angle)
         x = (width+neck)*np.cos(a)
         y = (.071+.013*(1.-t)**3+neck)*np.sin(a)
+        if slender:
+            y *= .938
         start = np.array((0.,.011,1.499))
         top = np.asarray(p.eyes()+p.neck.to_matrix()@Vector((0.,.071,-.067)))
         if self.c.index==7:
@@ -420,6 +515,15 @@ class Lead:
         self.gaze = irises(head,self.elder,self.closeup,False)
         if self.closeup:
             tint_irises(self.gaze,c.index)
+            from craft import bsdf
+            for eye in self.gaze:
+                for child in eye.children:
+                    if child.name.startswith('Reflection'):
+                        child.scale = (1.15,1.07,1.16)
+                        child.location = (-.00137,-.01333,.00102)
+                    if child.name.startswith('Sclera'):
+                        bsdf(child.active_material, 'Base Color', (.242,.21,.183,1.))
+                        bsdf(child.active_material, 'Roughness', .184)
             if c.index in (2,9,11,13):
                 # The softer, flatter eye sockets sit behind the plane of
                 # the original cornea. Recess it beneath the closed lid.
@@ -446,14 +550,17 @@ class Lead:
             age_lines(head,True,look,self.brows[0])
             grief(head,look,(.476 if c.index==0 else .523) if self.closeup else 1.)
         # Mouth depth is inside the jaw, never pasted on the front lip.
-        ellipsoid('Oral cavity',(0,-.01,-.069),(.018,.006,.009),c.dark,head)
+        if self.closeup:
+            ellipsoid('Oral cavity',(0,-.003,-.067),(.014,.005,.008),c.dark,head)
+        else:
+            ellipsoid('Oral cavity',(0,-.01,-.069),(.018,.006,.009),c.dark,head)
         self.throat = Throat(body,c,take,self.skin)
         head.scale = ((1.216 if take.ritual else 1.168) if c.index==0 else 1.075,)*3
         self.hair = Tresses(head,take,c,look,self.muscles)
         if c.index==0:
             diadem(head,c,look)
         else:
-            self.drape = Regalia(head,take,c)
+            self.drape = Regalia(head,take,c,look if self.closeup else None)
 
     def pose(self,n):
         p = self.take.poses[n]
@@ -475,7 +582,7 @@ class Lead:
         self.muscles['alarm'].value = min(.88,(.019 if self.elder else .109)+1.14*p.breath)
         self.muscles['raise'].value = .64*p.breath
         if self.closeup and self.costume.index in (2,9,11,13):
-            self.muscles['alarm'].value += .236*(1.-p.blink)
+            self.muscles['alarm'].value += .161*(1.-p.blink)
             self.muscles['wide'].value = .123
         if self.costume.index == 0:
             dx = .158 if self.take.role=='study' else .17 if self.take.ritual else .183
@@ -483,7 +590,7 @@ class Lead:
             dx = .109
         if self.closeup:
             # Settle on the lens before the slight turn of the head.
-            dx = -.041-.16*(1.-ramp(n,1,17))+.019*sin(n*tau/BREATH)
+            dx = -.064-.16*(1.-ramp(n,1,17))+.019*sin(n*tau/BREATH)
         glint = .016 if self.take.role=='study' and self.costume.index==0 else 0.
         for eye,brow in zip(self.gaze,self.brows):
             eye.rotation_euler.x = p.glance-glint

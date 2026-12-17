@@ -432,7 +432,7 @@ def pinned(c):
                        (x*1.49,13.,-height)]
 
 
-def whiskers(c,look,ritual=False):
+def whiskers(c,look,ritual=False,close=False):
     rnd = Random(137+c.index)
     thin = c.index == 3
     length = c.pattern.beard*(919. if c.index==0 else 861.)
@@ -460,6 +460,9 @@ def whiskers(c,look,ritual=False):
             h *= {4:.326,8:.426,5:.55}[c.index]
             h += 25.+22.*f
             flow = .69 if c.index!=4 else .38
+            if close:
+                flow *= .624
+                h *= ((.942 if c.index==5 else 1.16)-.34*f)*rnd.uniform(.77,1.21)
             yield [(x*(1.+.108*sin(pi*t)-.23*t*f),
                     y+2.-flow*(22.*sin(3.*t)+t*(44.+extra)),
                     z-t*h) for t in np.linspace(0.,1.,9)]
@@ -475,7 +478,7 @@ def whiskers(c,look,ritual=False):
                (x*1.069*scale,-112.+1.74*extra+22*f,z-h)]
 
 
-def cheeks(c,look):
+def cheeks(c,look,close=False):
     """Curved sideburns meet the chin halfway down each cheek."""
     if c.index not in (4,5,8,0):
         return
@@ -501,6 +504,12 @@ def cheeks(c,look):
                 x += s*.61
             y = look(x,z)
             h = (75.+43.*t) * (1.36 if c.index==0 else 1.)
+            if close and c.index:
+                h *= .707+.16*cos(2.93*i)
+                yield [(x*(1.+.121*sin(4.*p)-.032*p*p),
+                        y+1.-(7.+.248*y)*p-12.*sin(p*2.54),z-h*p)
+                       for p in np.linspace(0.,1.,9)]
+                continue
             yield [(x*(1.+.113*sin(p*pi)-.34*p*p),
                     y+1.-(28.+.47*y)*p-(13.+7.*t)*sin(p*2.54),z-h*p)
                    for p in np.linspace(0.,1.,9)]
@@ -569,7 +578,8 @@ class Tresses:
         silver = (.565,.447,.329) if study else (.781,.587,.428) if take.ritual else (.856,.703,.586) if take.role=='vision' else (1.,.82,.69)
         beard = lustre('Silver',silver) if c.index==0 else mat
         if c.index==3:
-            beard = lustre('Salt and pepper',(.232,.188,.159))
+            tone = (.129,.098,.083) if take.role=='vision' else (.232,.188,.159)
+            beard = lustre('Salt and pepper',tone)
         self.take = take
         self.merlin = c.index == 0
         self.ritual = self.merlin and take.ritual
@@ -580,20 +590,48 @@ class Tresses:
         ellipsoid('Scalp',(0,.081,.043),(.083,.093,.075),scalp,head,n=44)
         groom = pinned if c.index in (2,3,4,12,13) else mane
         close = take.role == 'vision'
-        back = Groom('Waves',head,mat,list(groom(c)),146+c.index,88 if c.index==0 else 56,curl,7.9 if c.index==0 else 8.43,
+        guides = list(groom(c))
+        if close and c.index == 3:
+            # Lo Pan's high hat covers the part. Comb individual wisps
+            # past the ears with the tips tucked into the dark hair.
+            for s in (-1.,1.):
+                for i in range(37):
+                    q = i/36.
+                    h = 67.+33.*cos(4.*q)+14.*sin(36.*q)+114.*q*q
+                    x, y = (71.+6.*q)*s, 5.+53.*q+3.*sin(i*1.69)
+                    guides.append([(x*(.953+.137*sin(pi*p)+.125*p**3),
+                                    y+10.*p+72.*p**3+13.*sin(p*4.+q*pi),
+                                    41.-h*p) for p in np.linspace(0.,1.,9)])
+        back = Groom('Waves',head,mat,guides,146+c.index,88 if c.index==0 else 56,curl,7.9 if c.index==0 else 8.43,
                      .154 if study else .14 if self.ritual else .135 if c.index==0 else .477,
                      29. if self.merlin else 31.9 if curl>12. else 23.,
                      silver=c.index==0,close=close,ritual=self.ritual,study=study,reverse=take.role=='cast')
         self.prepare(back,False)
         if c.pattern.beard:
-            hair = Groom('Beard',head,beard,list(whiskers(c,look,self.ritual)) + list(cheeks(c,look)),91+c.index,112 if c.index==0 else 72,
+            hair = Groom('Beard',head,beard,list(whiskers(c,look,self.ritual,close)) + list(cheeks(c,look,close)),91+c.index,112 if c.index==0 else 72,
                          curl*(.539 if c.index in (5,8) else .826 if c.index==0 else .799),6.42,
-                         .131 if self.ritual else .157 if c.index==0 else .439,
-                         24.78 if self.ritual else 21.41 if c.index==0 else 17.,
+                         .131 if self.ritual else .157 if c.index==0 else .26 if close else .439,
+                         24.78 if self.ritual else 21.41 if c.index==0 else 9.16 if close else 17.,
                          silver=c.index==0,close=close,ritual=self.ritual,study=study)
             self.prepare(hair,True)
             upper = Groom('Moustache',head,beard,list(moustache(look,close,self.merlin)),87,37,2.53,4.77,.273 if close else .434 if self.ritual else .518,9.)
-            self.whiskers = [(ob,root_weights(ob,muscles)) for ob in (hair,upper)]
+            jaw = [hair,upper]
+            if close and c.index in (4,5,8):
+                rng = Random(204+c.index)
+                roots = []
+                for sign in (-1.,1.):
+                    for j in range(64):
+                        u = (j+rng.uniform(-.2,.2))/64.
+                        x = sign*(30.+u*38.)
+                        z = -65.+u*32.+rng.uniform(-18.,9.)
+                        y = look(x,z)
+                        height = (26.+19.*u)*rng.uniform(.62,1.47)
+                        roots.append([(x+sign*(6.*sin(t*pi)-3.*t),y+1.1-7.87*sin(t*2.6)-4.66*t,
+                                        z-t*height) for t in np.linspace(0.,1.,9)])
+                wisps = Groom('Cheek down',head,beard,roots,501+c.index,10,2.68,3.1,.093,4.63,
+                              close=True)
+                jaw.append(wisps)
+            self.whiskers = [(ob,root_weights(ob,muscles)) for ob in jaw]
 
     def prepare(self, groom, front):
         take = self.take

@@ -364,6 +364,13 @@ def patterned(title, part, motif, ground, trim, metal):
                 fabric.ornament(51.+102.4*i,344,36,71,motif,(-1)**i)
             fabric.lace(451,48,13,motif,horizontal=True)
         fabric.lace(503,7,31,motif,horizontal=True)
+    elif part=='yoke':
+        fabric = Loom(1536, 184)
+        fabric.field(56,32,motif,.563)
+        for i in range(34):
+            fabric.ornament((i+.5)*1536/34,101,19,28,motif,(-1)**i)
+        fabric.lace(159,10,43,motif,horizontal=True)
+        fabric.lace(47,9,53,motif,horizontal=True)
     elif part == 'collar':
         fabric = Loom(1024, 256)
         fabric.field(48,35,motif,.83)

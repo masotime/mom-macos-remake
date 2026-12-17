@@ -107,7 +107,7 @@ def shoes(root, c):
                  .0019,c.gimp,foot)
 
 
-def bodice(body, c):
+def bodice(body, c, close=False):
     """Gather the surcoat under the belt. Keep the collar outside the neck."""
     width = c.build
     a = (pi/2+tau*np.arange(160)/160)[None,:]
@@ -146,8 +146,62 @@ def bodice(body, c):
             if k%2==0:
                 ellipsoid('Beading',pos,(.005,)*3,c.metal,body,8)
         cord('Chain',line,.0018,c.gimp,body)
+    if close and c.index not in (6,7):
+        # At the aperture the collar is several hundred pixels wide.
+        # Wrap a high row of embroidered silk, edged with two cords.
+        neckline(body, c)
+        return
     lathe('Collar',(0,-.005,0),[(1.483,.176,.158),(1.54,.116,.107),
           (1.568,.094,.093),(1.565,.078,.083),(1.53,.058,.062),(1.523,.029,.039)],c.outer,body,n=80)
+
+
+def neckline(body,c):
+    length = 172
+    a = (pi/2+tau*np.arange(length)/length)[None,:]
+    front = np.maximum(0.,-np.sin(a))
+    roll = np.linspace(0.,1.,29)[:,None]
+    r = np.interp(roll,[0,.22,.34,.52,.69,.9,1],[.165,.193,.169,.131,.106,.088,.070])
+    d = np.interp(roll,[0,.22,.34,.52,.69,.9,1],[.120,.157,.15,.118,.107,.104,.095])
+    gather = np.cos(a*13 + 9.1*roll)*.0023+.00154*np.sin(31.*a+6.2*roll)
+    x = (r+gather)*np.cos(a)
+    y = -.029+(d+gather)*np.sin(a)
+    z = 1.457+.124*roll**.67-.018*roll**9-.016*front**4-.008*np.cos(3.*a)*np.sin(roll*pi)
+    z += .0024*np.sin(19.*a+roll*2.68)+.0038*np.sin(7.*a)
+    x += .0042*np.exp(-((roll-.745)/.048)**2)*np.cos(a)
+    y += .0032*np.exp(-((roll-.745)/.062)**2)*np.sin(a)
+    if c.index in (2,12,13):
+        # Two stone settings round the throat. A second, lighter row
+        # follows the V of the brocade beneath it.
+        peak = np.maximum(-np.sin(a),0.)**4
+        z -= .014*peak
+        pts = np.stack((x,y,z),axis=2)
+        for j,rx,rz,count in [(23,.0042,.0054,20),(16,.0033,.0027,25)]:
+            strand = pts[j]*[1.019,1.023,1.]
+            cord('Necklet',[tuple(p) for p in list(strand)+[strand[0]]],.00195,
+                 c.metal,body,sides=2)
+            for i in range(count):
+                p = strand[int(len(strand)*(.55+.418*i/(count-1)))]
+                k = 1.49 if c.index==12 else 1.02
+                ellipsoid('Setting',p,(rx*k,.005,rz*k),c.gimp,body,n=20)
+                ellipsoid('Drop',p*[1.02,1.019,1.],(rx*k*.78,.0038,rz*k*.833),c.gem,body,n=20)
+    elif c.index in (3,4,11):
+        fold = np.cos(a)*np.square(np.sin(a))
+        z += roll**1.741*(.022-.029*front**2+.046*fold)
+    elif c.index==9:
+        z += .007*np.sin(8.*a+.51*roll)*roll
+    pts = np.stack((x,y,z),axis=2)
+    fabric_mesh('Revers',pts,c.fabric('yoke'),body,thickness=.002)
+    for j in (11,19,23,25):
+        pts[j,:,0]*=1.014
+        pts[j,:,1]=pts[j,:,1]*1.014+.00038
+        cord('Gilt piping',[tuple(p) for p in list(pts[j])+[pts[j][0]]],
+             .00119 if j in (11,23) else .00062,c.gimp,body,sides=1)
+    for j in range(1,length,3):
+        p = pts[21,j]
+        x,y,z = p
+        if y<-.025:
+            ellipsoid('Drop',(x*1.025,y*1.025+.001,z),(.0021,.0019,.0025),
+                      c.metal if j%2 else c.gem,body,n=12)
 
 
 def shoe_contact(points):

@@ -69,6 +69,7 @@ class Plumes:
         self.response = []
         self.c = c
         self.head = head
+        self.take = take
         if c.index==12:
             self.fan()
         else:
@@ -159,7 +160,10 @@ class Plumes:
                 for i in range(13):
                     a = (.21+i*.218+.043*tier)*s
                     q = abs(sin(a))
-                    origin = (.124*sin(a),.015-.143*cos(a),1.479+.043*tier)
+                    height = 1.479+.043*tier
+                    if self.take.role=='vision':
+                        height -= .037*cos(a)**4
+                    origin = (.124*sin(a),.015-.143*cos(a),height)
                     aim = link('Mantle',parent=body,pos=origin,rot=(0.,0.,a))
                     self.plume(aim,(0.,0.,0.),(2.19-.15*q-.174*tier,s*.383,-.15*s),
                                self.rng.choice(colors),colors[3],
