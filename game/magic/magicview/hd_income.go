@@ -11,7 +11,7 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/font"
 )
 
-// The amounts, headings and power base open the same accounts as the
+// The amounts, headings and totals open the same accounts as the
 // empire sidebar. Read the current split on click, including unsaved drags.
 func (m *MagicScreen) EnableIncome(p *player.Player, world cityview.EmpireEconomy) {
 	if m.UI == nil || world == nil {
@@ -44,5 +44,10 @@ func (m *MagicScreen) EnableIncome(p *player.Player, world cityview.EmpireEconom
 		link(image.Rect(x-21, 65, x+21, 80), target.kind, target.hint)
 		link(image.Rect(x-21, 155, x+21, 170), target.kind, target.hint)
 	}
+	const casting = "Show wizard skill, training and help from heroes at the fortress."
+	link(image.Rect(12, 173, 103, 180), cityview.EmpireSkill, casting)
+	link(image.Rect(12, 180, 103, 187), cityview.EmpireMana, "Show mana production and upkeep.")
 	link(image.Rect(12, 187, 103, 195), cityview.EmpirePower, "Show power from towns, nodes and volcanoes before allocation.")
+	link(image.Rect(107, 180, 230, 187), cityview.EmpireResearch, "Show sources of research and bonuses for the current spell.")
+	link(image.Rect(233, 171, 310, 178), cityview.EmpireSkill, casting)
 }

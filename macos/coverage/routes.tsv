@@ -85,7 +85,8 @@ game/magic/cityview/hd_build_unit.go	addBuildUnitHD	11	HD art 9 / composition 2	
 game/magic/cityview/hd_citizens.go	CityScreen.citizenButtons	1	HD art 1	28e99f5211601fce841f206e
 game/magic/cityview/hd_citizens.go	showCivicReport	12	HD art 12	4fcded328e4c4720623094bd
 game/magic/cityview/hd_empire.go	ShowEmpireReport	11	HD art 10 / composition 1	9deab5b07e30bcb35a4f629a
-game/magic/cityview/hd_empire.go	ledger.draw	17	HD art 17	ab9da8f742bae4be7096d49f
+game/magic/cityview/hd_empire.go	castingSummary.draw	10	HD art 10	c0026159b04419ce2e873947
+game/magic/cityview/hd_empire.go	ledger.draw	19	HD art 18 / composition 1	07d77f9b9f30fd4ea796c62b
 game/magic/cityview/hd_enchantment.go	drawCityEffects	3	HD art 2 / composition 1	e0ad24869e7a71cd33b474f9
 game/magic/cityview/hd_enchantment.go	drawGround	2	HD art 1 / composition 1	fc9f99d3deafd0d1ef2fc948
 game/magic/cityview/hd_enchantment.go	drawHorizon	2	HD art 1 / composition 1	56213f4dd50a467ef049e4b4

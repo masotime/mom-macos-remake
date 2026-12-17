@@ -59,6 +59,19 @@ type account struct {
 	entries          []accountEntry
 	income, expenses float64
 	note             string
+	casting          *castingSummary
+}
+
+// Capacity is a level. Only the training above it is earned per turn.
+type castingSummary struct {
+	wizard, fortress int
+	archmage         bool
+	heroes           []fortressCaster
+}
+
+type fortressCaster struct {
+	name        string
+	skill, help int
 }
 
 func (a *account) net() int { return int(math.Round(a.income - a.expenses)) }
@@ -309,9 +322,15 @@ func (a *account) skill(p *player.Player, power int) {
 	total := p.CastingSkillPerTurn(power)
 	a.earn("Power allocation", fmt.Sprintf("%.1f%% of %d power", p.PowerDistribution.Skill*100, power), allocated)
 	a.earn("Archmage", "+50%, rounded down", total-allocated)
-	a.note = fmt.Sprintf("Casting skill %d     ·     After training %d", p.ComputeCastingSkill(), p.SkillAfterTraining(total))
-	if p.Wizard.RetortEnabled(data.RetortArchmage) {
-		a.note += "     ·     Includes +10 from Archmage"
+	c := &castingSummary{wizard: p.ComputeCastingSkill(), archmage: p.Wizard.RetortEnabled(data.RetortArchmage)}
+	c.fortress = p.FortressSkillSources(func(name string, skill, help int) {
+		c.heroes = append(c.heroes, fortressCaster{name, skill, help})
+	})
+	a.casting = c
+	after := p.SkillAfterTraining(total)
+	a.note = fmt.Sprintf("Skill left %d   ·   After training %d", p.RemainingCastingSkill, after)
+	if c.fortress != 0 {
+		a.note += fmt.Sprintf("   ·   With the same heroes %d", after+c.fortress)
 	}
 }
 

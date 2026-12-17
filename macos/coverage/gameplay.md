@@ -44,7 +44,7 @@ Open a city and compare **Made**, **Used**, **Net** and **Empire** in Resources.
 
 On the map, click **gold**, **mana** or **food** in the narrow strip below the zoom controls, including with an army selected. With no army selected, the large income rows also open the reports. During a shortage the large food row retains its rebalance action. The narrow strip still opens the report.
 
-In **Magic**, click **Power Base**, or any heading or amount for **Mana**, **Research** or **Skill**. Use **Itemize** on Power to check individual buildings. The [allocation report](../../docs/rules/economy.md#magic-allocation-and-town-power) follows the current sliders. Close it to return to those settings.
+In **Magic**, click **Power Base**, or any heading or amount for **Mana**, **Research** or **Skill**. The casting skill, mana reserve, research topic and skill left at the bottom also open the relevant report. Use **Itemize** on Power to check individual buildings. The [allocation report](../../docs/rules/economy.md#magic-allocation-and-town-power) follows the current sliders. Close it to return to those settings.
 
 | Report | What to look for |
 | --- | --- |
@@ -53,7 +53,7 @@ In **Magic**, click **Power Base**, or any heading or amount for **Mana**, **Res
 | Food | Production by source, citizens and army rations. The footer shows the conversion of the remaining food into gold. |
 | Power | City and node contributions on both planes, volcanoes, event effects, adjustments and rounding before distribution. Mana Short and Time Stop have separate accounting rules. |
 | Research | The allocated share of power, town research, Sages and modifiers for the current research topic. |
-| Skill | Training from allocated power, Archmage bonuses and projected casting skill. |
+| Skill | Training from allocated power, Archmage bonuses, each fortress caster’s contribution and projected skill. |
 
 The summary groups repeated sources and combines long lists of costs. **Itemize** expands the original entries. **Summary** collapses them again. Use **Tab** or left/right arrows to switch resources. Use the wheel, up/down, Page Up/Down, Home/End or **Prev** and **Next** to move through long reports. Totals always cover the whole empire.
 

@@ -284,4 +284,22 @@ func TestFortressCasters(t *testing.T) {
 	if got := p.ComputeOverworldCastingSkill() - p.ComputeCastingSkill(); got != 4 {
 		t.Fatalf("two heroes with skill 5 should give 2 each, got %d", got)
 	}
+	p.CastingSkillPower = 21
+	p.Wizard.Retorts = []data.Retort{data.RetortArchmage}
+	p.PowerDistribution = player.PowerDistribution{Mana: 1}
+	a := assertAccount(t, p, budgetWorld{}, EmpireSkill, 0)
+	b := a.casting
+	if b == nil || b.wizard != 15 || !b.archmage || len(b.heroes) != 2 || b.fortress != 4 || b.wizard+b.fortress != p.ComputeOverworldCastingSkill() {
+		t.Fatalf("training, wizard level and hero skill should be independent: %+v", b)
+	}
+	for _, h := range b.heroes {
+		if h.name == "" || h.skill != 5 || h.help != 2 {
+			t.Fatalf("unexpected fortress contribution %+v", h)
+		}
+	}
+	p.UpdateUnitLocation(stack.Units()[0], c.X, c.Y, data.PlaneMyrror)
+	a = assertAccount(t, p, budgetWorld{}, EmpireSkill, 0)
+	if len(a.casting.heroes) != 1 || a.casting.fortress != 2 {
+		t.Fatal("hero on the opposite plane still contributes")
+	}
 }

@@ -511,14 +511,12 @@ func (q *audit) magicIncome() {
 	}
 	update(33, 72, "", 3)
 	q.centered("IN00", s.Draw)
-	for i, x := range []int{35, 82, 129, 38, 35, 82, 129} {
-		y := 72
-		if i == 3 {
-			y = 190
-		}
-		if i > 3 {
-			y = 161
-		}
+	for i, pt := range [][2]int{
+		{35, 72}, {82, 72}, {129, 72}, {38, 190},
+		{35, 161}, {82, 161}, {129, 161},
+		{35, 176}, {35, 183}, {124, 183}, {266, 174},
+	} {
+		x, y := pt[0], pt[1]
 		update(x, y, "left", 1)
 		update(x, y, "up", 1)
 		update(-1, -1, "", 8)

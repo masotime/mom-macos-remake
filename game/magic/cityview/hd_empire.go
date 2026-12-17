@@ -267,7 +267,13 @@ func (l *ledger) draw(dst *ebiten.Image, p *player.Player, a float32) {
 		}
 		skin.Center(dst, label, image.Rect(x, y, x+43, y+h), size, ink, a)
 	}
-	if len(l.rows) == 0 {
+	totalY := 140
+	if l.account.casting != nil {
+		totalY = 83
+		if len(l.rows) == 0 {
+			skin.Center(dst, "No power allocated to training", image.Rect(25, 57, 295, 81), 8, skin.Quiet, a)
+		}
+	} else if len(l.rows) == 0 {
 		skin.Center(dst, "No income or expenses this turn", image.Rect(25, 78, 295, 112), 9, skin.Quiet, a)
 	}
 	step := min(12, 80/min(l.capacity(), max(1, len(l.rows))))
@@ -281,12 +287,48 @@ func (l *ledger) draw(dst *ebiten.Image, p *player.Player, a float32) {
 		skin.Text(dst, row.origin, image.Rect(121, y, 199, y+step), size, skin.Quiet, a)
 		number(row.change, row.expense, y, step, size)
 	}
-	skin.Line(dst, 25, 139, 270, a)
-	skin.Text(dst, "Total per turn", image.Rect(28, 140, 191, 153), 8.5, skin.Gold, a)
-	number(l.account.income, false, 140, 13, 8.5)
-	number(-l.account.expenses, true, 140, 13, 8.5)
+	skin.Line(dst, 25, totalY-1, 270, a)
+	skin.Text(dst, "Total per turn", image.Rect(28, totalY, 191, totalY+13), 8.5, skin.Gold, a)
+	number(l.account.income, false, totalY, 13, 8.5)
+	number(-l.account.expenses, true, totalY, 13, 8.5)
+	if c := l.account.casting; c != nil {
+		c.draw(dst, a)
+	}
 	skin.Center(dst, l.account.note, image.Rect(26, 154, 294, 166), 7.3, skin.Cream, a)
 	if l.pages() > 1 {
 		skin.Center(dst, fmt.Sprintf("%d / %d", l.page+1, l.pages()), image.Rect(137, 171, 183, 185), 8, skin.Quiet, a)
+	}
+}
+
+func (c *castingSummary) draw(dst *ebiten.Image, a float32) {
+	skin.Line(dst, 25, 97, 270, a)
+	skin.Text(dst, "Casting skill", image.Rect(28, 99, 149, 110), 8, skin.Gold, a)
+	wizard := "Wizard"
+	if c.archmage {
+		wizard = "Wizard (Archmage +10)"
+	}
+	for i, row := range []struct{ name, amount string }{
+		{wizard, fmt.Sprint(c.wizard)},
+		{"Fortress heroes", fmt.Sprintf("%+d", c.fortress)},
+		{"Overland", fmt.Sprint(c.wizard + c.fortress)},
+	} {
+		y := 111 + i*13
+		if i == 2 {
+			skin.Fill(dst, image.Rect(25, y, 147, y+13), skin.Selected, .34*a)
+		}
+		skin.Text(dst, row.name, image.Rect(28, y, 118, y+13), 7.7, skin.Cream, a)
+		skin.Center(dst, row.amount, image.Rect(118, y, 147, y+13), 8, skin.Cream, a)
+	}
+	skin.Text(dst, "Fortress aid at turn end", image.Rect(157, 99, 295, 110), 8, skin.Gold, a)
+	if len(c.heroes) == 0 {
+		skin.Text(dst, "No casters at the fortress", image.Rect(157, 111, 295, 124), 7.5, skin.Quiet, a)
+	}
+	step := min(13, 42/max(1, len(c.heroes)))
+	for i, h := range c.heroes {
+		y := 111 + i*step
+		size := min(7.7, float64(step)*.87)
+		skin.Text(dst, h.name, image.Rect(157, y, 222, y+step), size, skin.Cream, a)
+		skin.Center(dst, fmt.Sprintf("%d ÷ 2", h.skill), image.Rect(222, y, 261, y+step), size, skin.Quiet, a)
+		skin.Center(dst, fmt.Sprintf("+%d", h.help), image.Rect(262, y, 295, y+step), size, skin.Positive, a)
 	}
 }

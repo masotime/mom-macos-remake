@@ -1098,11 +1098,21 @@ func (player *Player) ComputeOverworldCastingSkill() int {
 }
 
 func (player *Player) FortressSkill() int {
+    return player.FortressSkillSources(nil)
+}
+
+// FortressSkillSources records each contribution after halving that hero's
+// skill. Fractions from different casters never combine into a point.
+func (player *Player) FortressSkillSources(visit func(name string, skill, contribution int)) int {
     base := 0
     if city := player.FindFortressCity(); city != nil {
         for unit := range player.Units() {
             if unit.IsHero() && unit.GetX() == city.X && unit.GetY() == city.Y && unit.GetPlane() == city.Plane {
-                base += int(unit.GetCastingSkill()) / 2
+                skill := int(unit.GetCastingSkill())
+                base += skill / 2
+                if visit != nil && skill > 0 {
+                    visit(unit.GetName(), skill, skill / 2)
+                }
             }
         }
     }

@@ -112,7 +112,7 @@ The [focused HD checks](probe_feedback.go.txt) drive the same controls as the ga
 | --- | --- |
 | `census` CI | Click population and race at the capital. Capacity, growth and racial yields open separately without reassigning workers. |
 | `raising` RI | Spell window, guild, wall and waterfront in a crowded town. Watch the foundation rise and the ring light up. The extra buildings exist only during this check. |
-| `income` IN | Seven links on Magic cover the three headings and readouts plus power base. Closing the ledger preserves all allocations and locks. |
+| `income` IN | Eleven links on Magic cover the three headings and readouts, casting skill, mana reserve, power base, the research topic and skill left. Closing the ledger preserves all allocations and locks. |
 | `leaves` LW, LF | Turn forward and back in both casting books, try a click during a turn, then close the book mid-turn. The moving sheet should show different text on opposite sides. |
 | `chamber` and `victors` BN, BR, VB | Banishment through the game event, dismissal, the raider variant and each of the fourteen attackers approaching, casting and holding the pose. See [Cutscene Studio](../studios/README.md) for sound and scrubbing. |
 | `phantoms` PH | Summon Phantom Warriors outside a walled capital. The pointer issues six single-square moves on fresh turns. PH05 and PH09 should both offer passage through a straight section. |

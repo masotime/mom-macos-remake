@@ -27,7 +27,7 @@ CHAPTERS = {
         ("IN04", "Power base", "Follow contributions from towns, guilds and nodes before allocation. Use Itemize in the game for individual sources."),
         ("IN01", "Mana", "The Magic screen shows production. The report subtracts upkeep and credits discounts to show the net change."),
         ("IN02", "Research", "Buildings and Sage heroes can produce research even when the slider is at zero. Check the current topic below the total."),
-        ("IN03", "Skill", "The total shows training points per turn. The footer projects their effect on casting skill."),
+        ("IN03", "Skill", "The top shows training points per turn. Below, see what each hero at the fortress contributes to overland casting."),
     ],
     "Longbowmen": [
         ("WE0", "Mithril", "The cyan weapon and shield icons match the metal named on the card. Click a row or its bonus in the game."),
