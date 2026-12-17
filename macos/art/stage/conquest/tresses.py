@@ -85,8 +85,13 @@ class Groom:
             self.crest = (.0185 if ritual else .0196)*np.sin(angle)*np.minimum(1.,t*2.49)**1.437
             if close or study:
                 crown = np.clip((self.rest[self.guides,:1,2:]-.036)/.041,0.,1.)
-                self.crest *= 1.-(.854 if study else .658)*crown
+                self.crest *= 1.-(.854 if study else .86)*crown
                 self.jitter *= 1.-.327*crown
+                if close:
+                    self.crest += .004*np.sin(53.*length_along+.17*phase)*np.minimum(1.,t*2.1)
+                    self.crest += t*.009*np.sin(35.46*t-.163*phase)
+                    self.jitter[:,:,1:2] += .005*t*np.cos(54.3*length_along+.19*phase)
+                    self.jitter += width*(.096*stray+.094*scatter)
                 if study:
                     self.crest += .011*np.sin(49.*length_along+.232*phase)*np.minimum(1.,t*1.7)
                     self.crest *= 1.-.49*crown*(1.-t)
@@ -105,10 +110,15 @@ class Groom:
             twist = .17*phase+.71*np.sin(6.97*t)+29.17*t+2.137*np.sin(self.guides[:,None,None]*.413)
             sway = (.01+.022*t)*(1.-.616*side)
             if close:
-                sway *= .691
+                sway *= .589
                 twist += t*(phase*1.9-4.91)+1.33*np.sin(15.*t+phase)
                 self.jitter *= .842
-                self.jitter += width*(.212*stray+.203*scatter)
+                self.jitter += width*(.181*stray+.219*scatter)
+                helix = self.distance(t)*72.+.136*phase+.37*side+2.91*np.sin(self.guides[:,None,None]*.185)
+                curve = (.006+.011*t)*np.minimum(1.,t*3.4)*(1.-.34*side)
+                self.crest = curve*.49*np.cos(helix-.08)
+                self.jitter[:,:,:1] += curve*.71*np.sin(helix)
+                self.jitter[:,:,1:2] += curve*.78*np.cos(helix)
             if ritual:
                 # Shape smaller, tighter cheek curls and longer ringlets
                 # at the tip under the much brighter grazing light.
@@ -482,22 +492,34 @@ def cheeks(c,look):
                    for p in np.linspace(0.,1.,9)]
 
 
-def moustache(look, close=False):
+def moustache(look, close=False, silver=False):
     for side in (-1.,1.):
         for k in range(19 if close else 12):
             d = k*.595
             if close:
                 # Brush across the upper lip before turning along the fold.
-                shift = 3.*sin(k*2.19)
+                if not silver:
+                    shift = 3.*sin(k*2.19)
+                    yield [(side*1.,look(side,-53.-d),-53.-d),
+                           (side*4.,-37.-d,-56.-d),
+                           (side*11.,-42.-d+shift,-62.-d),
+                           (side*16.,-44.-d+shift,-66.-d),
+                           (side*21.,-45.-d,-68.-d),
+                           (side*28.,-42.-d,-74.-d),
+                           (side*34.,-41.-d+shift,-81.-d),
+                           (side*39.,-38.-d+shift,-94.-d),
+                           (side*45.,-36.-d,-109.-d+shift)]
+                    continue
+                shift = 5.1*sin(k*2.19)+1.7*sin(k*5.91*side)
                 yield [(side*1.,look(side,-53.-d),-53.-d),
                        (side*4.,-37.-d,-56.-d),
                        (side*11.,-42.-d+shift,-62.-d),
-                       (side*16.,-44.-d+shift,-66.-d),
-                       (side*21.,-45.-d,-68.-d),
-                       (side*28.,-42.-d,-74.-d),
-                       (side*34.,-41.-d+shift,-81.-d),
-                       (side*39.,-38.-d+shift,-94.-d),
-                       (side*45.,-36.-d,-109.-d+shift)]
+                       (side*17.,-44.-d+shift,-64.-d+.34*shift),
+                       (side*23.,-45.-d,-67.-d+.67*shift),
+                       (side*31.,-42.-d,-72.-d+.91*shift),
+                       (side*37.,-41.-d+shift,-79.-d+shift),
+                       (side*41.,-38.-d+shift,-88.-d+shift),
+                       (side*46.,-36.-d,-105.-d+shift)]
                 continue
             yield [(side*2.,look(side*2.,-57.-d),-57.-d),
                    (side*8.,-39.-d,-56.-d), (side*17.,-38.-d,-56.-d),
@@ -530,7 +552,7 @@ class Tresses:
         study = take.role=='study' and c.index==0
         base = (.456,.355,.343) if study else (.569,.514,.496)
         mat = lustre('Silver',base) if c.index==0 else lustre('Dressed hair',color)
-        silver = (.565,.447,.329) if study else (.781,.587,.428) if take.ritual else (1.,.82,.69)
+        silver = (.565,.447,.329) if study else (.781,.587,.428) if take.ritual else (.856,.703,.586) if take.role=='vision' else (1.,.82,.69)
         beard = lustre('Silver',silver) if c.index==0 else mat
         if c.index==3:
             beard = lustre('Salt and pepper',(.232,.188,.159))
@@ -556,7 +578,7 @@ class Tresses:
                          24.78 if self.ritual else 21.41 if c.index==0 else 17.,
                          silver=c.index==0,close=close,ritual=self.ritual,study=study)
             self.prepare(hair,True)
-            upper = Groom('Moustache',head,beard,list(moustache(look,close)),87,37,2.53,4.77,.273 if close else .434 if self.ritual else .518,9.)
+            upper = Groom('Moustache',head,beard,list(moustache(look,close,self.merlin)),87,37,2.53,4.77,.273 if close else .434 if self.ritual else .518,9.)
             self.whiskers = [(ob,root_weights(ob,muscles)) for ob in (hair,upper)]
 
     def prepare(self, groom, front):

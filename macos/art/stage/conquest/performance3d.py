@@ -12,7 +12,7 @@ from vestments import Bell, Drape, Silks, Skirt, bodice
 # Width, aim height, lateral offset and turn for the circular portal.
 # Keep the eyes, chin and diadem in the aperture through the entire nod.
 CLOSEUP = (
-    (.496, 1.658, .013, .451),    # Merlin
+    (.496, 1.657, .013, .421),    # Merlin
     (.451, 1.694, .008,-.214),    # Raven
     (.482, 1.661, .008, .333),    # Sharee
     (.513, 1.699, .008, .364),    # Lo Pan
@@ -103,10 +103,10 @@ def vision_light(scene, index):
     lamp('Ice rim',(.99,.771,2.008),(.353,.611,1.),52.,.592,at)
     lamp('Window',(.04,-.614,1.748),(.719,.847,1.),1.41,.086,at)
     # The hand-held light reflected in the eyes reaches under veils.
-    fill = 6.9 if index in (0,1,3) else 11.6 if index in (2,10,13) else 1.6
+    fill = 4.61 if index==0 else 6.9 if index in (1,3) else 11.6 if index in (2,10,13) else 1.6
     lamp('Scroll',(-.37,-.719,1.673),(1.,.72,.47),fill,.482,at)
     if index==0:
-        lamp('Gold lining',(.512,-.191,1.573),(1.,.667,.316),5.73,.137,(.099,-.094,1.66))
+        lamp('Gold lining',(.512,-.191,1.573),(1.,.667,.316),4.8,.139,(.099,-.094,1.66))
     lamp('Flag',(-1.27,.038,1.78),(1.,.631,.437),13.,.51,at)
 
 

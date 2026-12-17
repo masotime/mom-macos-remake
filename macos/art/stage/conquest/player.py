@@ -150,10 +150,14 @@ def likeness(c, close=False, book=False):
             # Fade the stage makeup under its softer, frontal light.
             stubble *= .72 if c.index in (0,3) else .73 if soft else .668
             if c.index == 0:
-                color = (.631,.244,.136)
+                color = (.57,.222,.124)
                 # Pinch the temple over the outer eye, then fill the lid.
                 crow = gauss(ax,49.,9.)*gauss(z,-6.2,10.)*front
-                v[:,1] += 1.31*crow
+                v[:,1] += 2.17*crow
+                v[:,1] -= 3.*cheekbone-1.87*bag-1.31*hollow+.63*lid
+                v[:,2] -= .85*lid
+                v[:,1] += 3.8*gauss(ax,3.,12.)*gauss(z,-29.,7.)*front
+                stubble[:] = unit(stubble+.13*hollow-.092*bag+.124*furrow)
                 v[:,1] -= 1.84*gauss(ax,6.,7.4)*gauss(z,-32.,13.)*front
                 stubble[:] = unit(stubble+.26*crow)
                 # Soften the upturned mouth, deepen the philtrum.
@@ -203,7 +207,7 @@ def likeness(c, close=False, book=False):
 
 def tint_irises(eyes,index):
     """Tint the radial fibres in the eye mesh. Keep the pupil and limbus."""
-    pigments = {0:(.52,.74,.87), 1:(1.75,.991,2.18), 9:(.43,1.16,6.88),
+    pigments = {0:(.454,.605,.72), 1:(1.75,.991,2.18), 9:(.43,1.16,6.88),
                 10:(1.89,.87,.57), 11:(1.75,1.47,2.36)}
     dye = pigments.get(index,(1.673,.73,.654))
     for eye in eyes:
@@ -275,6 +279,9 @@ def eyebrows(c, head, look, close=False):
                 if close:
                     z += 1.8+1.34*sin(4.3*t+.2)+1.03*h+.9*sin(i*2.7)*k
                     x += .85*sign*h
+                    if c.index==0:
+                        x += sign*1.51*sin(i*3.2)*k
+                        z -= 1.14+.74*t-.59*h+1.83*sin(i*4.89+h)*k
                     z -= 2.71 if c.index in (0,3) else 1.74
                 path.append((x*.001,(look(x,z)-1.4-.65*k)*.001,z*.001,.7*(1.-k)+.06))
             paths.append(path)
@@ -310,7 +317,7 @@ def eyebrows(c, head, look, close=False):
     return brow,lines
 
 
-def grief(head,look,close=False):
+def grief(head,look,weight):
     """Broken creases and catchlights on the rim of each cheekbone."""
     fold = surface('Furrow',(.166,.06,.036),.587)
     rim = surface('Lid ridge',(.627,.338,.251),.502)
@@ -322,7 +329,7 @@ def grief(head,look,close=False):
                     x = s*(13.+49*t+3.1*j)
                     z = -4.-6.*sin(pi*t)-j*(2.54+2.*t)+6.*t**3+dz
                     line.append((x*.001,(look(x,z)-depth)*.001,z*.001,.124+.79*sin(pi*t)))
-                cord('Cheek',line,radius*(.523 if close else 1.),mat,head,sides=1)
+                cord('Cheek',line,radius*(weight),mat,head,sides=1)
 
 
 def diadem(head,c,look):
@@ -418,7 +425,7 @@ class Lead:
                     eye.location.z += .00042
         self.brows,lines = eyebrows(c,head,look,self.closeup)
         self.lids = lash_keys(lines,self.muscles) if self.closeup else []
-        if c.index==0 and take.role=='study':
+        if c.index==0 and take.role in ('study','vision'):
             # The grazing source catches the upper edge of the cheek.
             bronze = surface('Smile',(.139,.048,.027),.74)
             blush = surface('Temple',(.807,.461,.265),.531)
@@ -427,12 +434,14 @@ class Lead:
                     path=[]
                     for f in np.linspace(0.,1.,25):
                         x=s*(13.+13.*f+j*2.)
+                        if self.closeup:
+                            x += s*(3.69*sin(pi*f)+.718*sin(7.*f))
                         z=-31.-31.*f+1.7*j
                         path.append((x*.001,(look(x,z)-.42)*.001,z*.001,.055+.82*sin(pi*f)**.632))
-                    cord('Smile crease',path,.00082,bronze if j==0 else blush,head,sides=1)
+                    cord('Smile crease',path,.000128 if self.closeup else .00082,bronze if j==0 else blush,head,sides=1)
         if self.elder:
             age_lines(head,True,look,self.brows[0])
-            grief(head,look,self.closeup)
+            grief(head,look,(.476 if c.index==0 else .523) if self.closeup else 1.)
         # Mouth depth is inside the jaw, never pasted on the front lip.
         ellipsoid('Oral cavity',(0,-.01,-.069),(.018,.006,.009),c.dark,head)
         self.throat = Throat(body,c,take,self.skin)
