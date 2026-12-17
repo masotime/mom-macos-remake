@@ -16,7 +16,7 @@ func TestDeliveredFrames(t *testing.T) {
 		t.Skip("set MOM_CHECK_REELS=1 to decode the entire cast")
 	}
 	for wizard := data.WizardMerlin; wizard <= data.WizardKali; wizard++ {
-		for _, role := range []Role{Study, Cast, Defend, Vision, Vortex} {
+		for _, role := range []Role{Study, Cast, Defend, Vision, Vortex, Summon} {
 			t.Run(fmt.Sprintf("%02d/%s", wizard, role), func(t *testing.T) {
 				t.Parallel()
 				r, err := readReel(files, role, wizard)
@@ -38,6 +38,9 @@ func TestDeliveredFrames(t *testing.T) {
 					b := extent(frame, r.Width, r.Height)
 					if b.Empty() || b.Min.X < 1 || b.Max.X >= r.Width || b.Min.Y < 1 || role != Cast && b.Max.Y >= r.Height {
 						t.Fatalf("bad framing at %d: %v", n, b)
+					}
+					if role == Summon && (b.Max.Y < 758 || b.Max.Y > 776) {
+						t.Fatalf("wizard off the paving at %d: %v", n, b)
 					}
 					if role == Defend && (b.Max.Y < 706 || b.Max.Y > 721) {
 						t.Fatalf("feet off the floor at %d: %v", n, b)

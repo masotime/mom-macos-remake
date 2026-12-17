@@ -1,0 +1,23 @@
+//kage:unit pixels
+package main
+
+var Weight float
+
+// Estimate near occlusion from the lower edge of each shoe and skirt fold.
+// Wider, dimmer samples soften the last pixels on the paving.
+func band(p vec2, height float) float {
+    d := height * .75
+    q := p-vec2(0,height)
+    return .5*imageSrc0At(q).a+.25*(imageSrc0At(q+vec2(d,0)).a+imageSrc0At(q-vec2(d,0)).a)
+}
+
+func Fragment(_ vec4, p vec2, _ vec4) vec4 {
+    size := imageSrc0Size()
+    y := (p.y-imageSrc0Origin().y)/size.y
+    if y<.862 { discard() }
+    a := smoothstep(.862,.948,y)
+    h := size.y/672.
+    mask := .32*band(p,h)+.23*band(p,2.*h)+.17*band(p,3.*h)
+    mask += .132*band(p,5.*h)+.09*band(p,7.*h)+.058*band(p,10.*h)
+    return vec4(.03,.016,.057,1.)*(a*mask*Weight)
+}

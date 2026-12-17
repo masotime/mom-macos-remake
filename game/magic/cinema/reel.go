@@ -25,6 +25,7 @@ const (
 	Defend Role = "defend"
 	Vision Role = "vision"
 	Vortex Role = "vortex"
+	Summon Role = "summon"
 )
 
 // Each take starts on its own music cue, one exposure per two game ticks.
@@ -46,6 +47,8 @@ func (r Role) Timeline() Timeline {
 		return Timeline{0, 126, 512, 512, 84}
 	case Vortex:
 		return Timeline{0, 270, 672, 672, 270}
+	case Summon:
+		return Timeline{0, 201, 784, 784, 0}
 	}
 	return Timeline{}
 }
