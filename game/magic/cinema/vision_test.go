@@ -3,8 +3,9 @@ package cinema
 import (
 	"bytes"
 	"fmt"
-	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 )
 
 func TestVisionTimeline(t *testing.T) {
@@ -38,7 +39,7 @@ func TestVisionScrub(t *testing.T) {
 }
 
 func TestVisions(t *testing.T) {
-	for wizard := data.WizardMerlin; wizard <= data.WizardLoPan; wizard++ {
+	for wizard := data.WizardMerlin; wizard <= data.WizardRjak; wizard++ {
 		t.Run(fmt.Sprintf("%02d", wizard), func(t *testing.T) {
 			r, err := readReel(files, Vision, wizard)
 			if err != nil {
