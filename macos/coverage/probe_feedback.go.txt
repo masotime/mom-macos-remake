@@ -2,12 +2,14 @@ package game
 
 import (
 	"fmt"
+	"math"
+	"os"
+
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
-	"github.com/kazzmir/master-of-magic/lib/coroutine"
-
-	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/magicview"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
@@ -16,16 +18,199 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/game/magic/unitview"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
+	"github.com/kazzmir/master-of-magic/lib/optional"
 )
 
 func init() {
 	probes["income"] = (*audit).magicIncome
 	probes["census"] = (*audit).census
-	probes["metals"] = (*audit).metals
 	probes["raising"] = (*audit).raising
 	probes["leaves"] = (*audit).leaves
 	probes["chamber"] = (*audit).chamber
 	probes["victors"] = (*audit).victors
+	probes["phantoms"] = (*audit).phantoms
+	// These two need a specific campaign roster. Keep the ordinary
+	// no-argument suite runnable on its historical starting save.
+	if os.Getenv("MOM_PROBES") != "" {
+		probes["metals"] = (*audit).metals
+		probes["nodecast"] = (*audit).nodecast
+	}
+}
+
+func summonWarriors(c *combat.CombatScreen) *combat.ArmyUnit {
+	m := c.Model
+	m.Turn, m.SelectedUnit = combat.TeamAttacker, m.AttackingArmy.GetUnits()[0]
+	cast := false
+	m.InvokeSpell(c, m.AttackingArmy, nil, m.AllSpells.FindByName("Phantom Warriors"), func(ok bool) { cast = ok })
+	for len(m.Events) > 0 && !cast {
+		if ev, ok := (<-m.Events).(*combat.CombatEventSelectTile); ok && ev.CanTarget(11, 14) {
+			ev.SelectTile(11, 14)
+		}
+	}
+	u := m.GetUnit(11, 14)
+	if !cast || u == nil || !u.Summoned {
+		panic("expected summoned phantoms on the attacker's front line")
+	}
+	return u
+}
+
+// Use the campaign's own stack and guards, node influence and spell list.
+// This runs on a disposable load. Do not settle the encounter or award loot.
+func (q *audit) nodecast() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	if !p.KnownSpells.FindByName("Phantom Warriors").Valid() {
+		panic("nodecast requires a wizard who knows Phantom Warriors")
+	}
+	for _, stack := range p.Stacks {
+		plane := stack.Plane()
+		world := q.GetMap(plane)
+		for _, pos := range world.GetMagicNodeLocations() {
+			x, y := pos.X, pos.Y
+			if world.TileDistance(x, y, stack.X(), stack.Y()) != 1 {
+				continue
+			}
+			e, node := world.GetEncounter(x, y), world.GetMagicNode(x, y)
+			if e == nil || len(e.Units) == 0 || node == nil || node.Kind.MagicType() != data.SorceryMagic {
+				continue
+			}
+			q.verifyNodeSummon(stack, x, y)
+			return
+		}
+	}
+	panic("nodecast needs a stack beside a guarded Sorcery node")
+}
+
+func (q *audit) verifyNodeSummon(stack *player.UnitStack, x, y int) {
+	p, plane := q.Model.GetHumanPlayer(), stack.Plane()
+	world := q.GetMap(plane)
+	e, node := world.GetEncounter(x, y), world.GetMagicNode(x, y)
+	guards := encounterGuards(e, x, y, plane)
+	wizard := setup.WizardCustom{Name: e.Type.ShortName(), Banner: data.BannerBrown}
+	owner := player.MakePlayer(wizard, false, 1, 1, nil, q.Model)
+	land := q.GetCombatLandscape(x, y, plane)
+	home, away := battleArmy(p, stack, land), battleArmy(owner, guards, land)
+	defer home.Cleanup()
+	defer away.Cleanup()
+	mana := p.Mana
+	defer func() { p.Mana = mana }()
+	zone := combat.ZoneType{Encounter: combat.ZoneSorceryNode, Node: node, Site: combatSite(world, x, y)}
+	m := combat.MakeCombatModel(q.AllSpells(), away, home, land, plane, zone, q.GetInfluenceMagic(x, y, plane), x, y, make(chan combat.CombatEvent, 1000), nil)
+	m.UnitRecords = q.Model.battleUnitRecords(owner, guards)
+	c := combat.MakeCombatScreen(q.Cache, away, home, optional.Of[combat.ArmyPlayer](p), land, plane, zone, m)
+	defer c.Cancel()
+	u := summonWarriors(c)
+	check := func() {
+		raw := units.PhantomWarrior
+		if !u.UnderNodeInfluence() || u.GetMeleeAttackPower() != raw.MeleeAttackPower+2 || u.GetDefense() != raw.Defense+2 || u.GetResistance() != raw.Resistance+2 || u.GetRangedAttackPower() != 0 {
+			panic("missing or duplicated Sorcery node bonus")
+		}
+	}
+	check()
+	ticks := 0
+	step := func() error {
+		ticks++
+		check()
+		if ticks == 28 {
+			q.centered("ND00", c.Draw)
+		}
+		if ticks > 300 {
+			panic("summon took too long")
+		}
+		return nil
+	}
+	round := m.CurrentTurn
+	c.Update(step)
+	if u.Height != 0 || ticks < 54 || m.CurrentTurn != round {
+		panic("incomplete first-round summon")
+	}
+	cam := c.GetCameraMatrix()
+	px, py := cam.Apply(float64(u.X), float64(u.Y))
+	for _, b := range []string{"right", "", "right", ""} {
+		panelPoint(int(math.Round(px)), int(math.Round(py)), b)
+		c.Update(step)
+	}
+	for range 10 {
+		c.Update(step)
+	}
+	if c.UI.GetHighestLayerValue() != 1 {
+		panic("missing tactical inspection")
+	}
+	q.centered("ND01", c.Draw)
+	panelPoint(114, 60, "left")
+	c.Update(step)
+	panelPoint(114, 60, "up")
+	c.Update(step)
+	panelPoint(-5, -5, "")
+	for range 10 {
+		c.Update(step)
+	}
+	if c.UI.GetHighestLayerValue() != 2 {
+		panic("missing melee sources")
+	}
+	q.centered("ND02", c.Draw)
+	m.NextTurn()
+	check()
+}
+
+// Begin on the attacker's legal summoning line and issue real screen clicks.
+// Give each step a fresh turn so this also tests leaving the wall and returning.
+func (q *audit) phantoms() {
+	defer panelSession()()
+	home := q.army(true, units.HighMenSpearmen)
+	away := q.army(false, units.HighMenSpearmen)
+	defer home.Cleanup()
+	defer away.Cleanup()
+	city := *q.Model.GetHumanPlayer().FindFortressCity()
+	city.Buildings = city.Buildings.Clone()
+	city.Buildings.Insert(building.BuildingCityWalls)
+	cfg := combat.ZoneType{City: &city, Site: &combat.BattleSite{}}
+	events := make(chan combat.CombatEvent, 1000)
+	spells := q.AllSpells()
+	m := combat.MakeCombatModel(spells, away, home, combat.CombatLandscapeGrass, data.PlaneArcanus, cfg, data.MagicNone, 0, 0, events, nil)
+	c := combat.MakeCombatScreen(q.Cache, away, home, optional.Of[combat.ArmyPlayer](home.Player), combat.CombatLandscapeGrass, data.PlaneArcanus, cfg, m)
+	defer c.Cancel()
+	u := summonWarriors(c)
+	if !m.ContainsWall(11, 11) || m.IsCityWallGate(11, 11) {
+		panic("expected summoned phantoms outside the south wall")
+	}
+	ticks := 0
+	step := func() error {
+		ticks++
+		if ticks == 27 {
+			q.centered("PH00", c.Draw)
+		}
+		if ticks > 600 {
+			panic("combat stalled while crossing a wall")
+		}
+		return nil
+	}
+	c.Update(step)
+	if u.Height != 0 {
+		panic("summon is still underground")
+	}
+	for i, y := range []int{13, 12, 11, 10, 11, 12} {
+		m.NextTurn()
+		m.Turn, m.SelectedUnit = combat.TeamAttacker, u
+		cam := c.GetCameraMatrix()
+		px, py := cam.Apply(11, float64(y))
+		point := func(button string) {
+			panelPoint(int(math.Round(px)), int(math.Round(py)), button)
+			c.Update(step)
+		}
+		point("")
+		q.centered(fmt.Sprintf("PH%02d", i*2+1), c.Draw)
+		if c.MouseTileX != 11 || c.MouseTileY != y || c.MouseState != combat.CombatMoveOk {
+			panic(fmt.Sprintf("move to (11,%d) at %.1f,%.1f targets (%d,%d) cursor %v moves %v", y, px, py, c.MouseTileX, c.MouseTileY, c.MouseState, u.MovesLeft))
+		}
+		point("left")
+		if m.GetUnit(11, y) != u {
+			panic(fmt.Sprintf("failed wall step to (11,%d)", y))
+		}
+		panelPoint(int(math.Round(px)), int(math.Round(py)), "up")
+		q.centered(fmt.Sprintf("PH%02d", i*2+2), c.Draw)
+	}
 }
 
 func (q *audit) chamber() {
@@ -238,6 +423,9 @@ func (q *audit) raising() {
 	defer panelSession()()
 	p := q.Model.GetHumanPlayer()
 	c := p.FindFortressCity()
+	before := c.Buildings
+	c.Buildings = before.Clone()
+	defer func() { c.Buildings = before }()
 	list := []building.Building{building.BuildingSummoningCircle, building.BuildingWizardsGuild, building.BuildingCityWalls, building.BuildingMaritimeGuild}
 	c.Buildings.InsertMany(list...)
 	for i, b := range list {

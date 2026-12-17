@@ -63,8 +63,8 @@ func MakeUnitView(cache *lbx.LbxCache, ui *uilib.UI, unit *ArmyUnit) *uilib.UIEl
         ui.AddDelay(fadeSpeed, func(){ ui.RemoveGroup(group) })
     }
     if scale.HD {
-        // The ability rows handle clicks themselves. Always leave an exit
-        // between the small hover summary and the battlefield controls.
+        // The ability and stat rows handle clicks themselves. Keep a
+        // separate exit to the right, above the battlefield controls.
         pressed := false
         group.AddElement(&uilib.UIElement{
             Layer: layer,
@@ -77,6 +77,7 @@ func MakeUnitView(cache *lbx.LbxCache, ui *uilib.UI, unit *ArmyUnit) *uilib.UIEl
                 closeCard()
             },
             Draw: func(e *uilib.UIElement, screen *ebiten.Image) {
+                if ui.GetHighestLayerValue() > e.Layer { return }
                 uilib.DrawHDButton(screen, e.Rect, "Close", pressed, getAlpha())
             },
         })

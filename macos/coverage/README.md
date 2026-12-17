@@ -104,6 +104,33 @@ Playable shores follow the movement grid. In the [eight measured cases](../../di
 
 ## Recheck this build
 
+### Towns, books, summons and conquest
+
+The [focused HD checks](probe_feedback.go.txt) drive the same controls as the game with a temporary home directory. Each process loads a fresh copy in memory. Keep campaign files and screen captures private. These checks are separate from the original comparison tables.
+
+| Group and frame prefix | What to look for |
+| --- | --- |
+| `census` CI | Click population and race at the capital. Capacity, growth and racial yields open separately without reassigning workers. |
+| `raising` RI | Spell window, guild, wall and waterfront in a crowded town. Watch the foundation rise and the ring light up. The extra buildings exist only during this check. |
+| `income` IN | Seven links on Magic cover the three headings and readouts plus power base. Closing the ledger preserves all allocations and locks. |
+| `leaves` LW, LF | Turn forward and back in both casting books, try a click during a turn, then close the book mid-turn. The moving sheet should show different text on opposite sides. |
+| `chamber` and `victors` BN, BR, VB | Banishment through the game event, dismissal, the raider variant and each of the fourteen attackers approaching, casting and holding the pose. See [Cutscene Studio](../studios/README.md) for sound and scrubbing. |
+| `phantoms` PH | Summon Phantom Warriors outside a walled capital. The pointer issues six single-square moves on fresh turns. PH05 and PH09 should both offer passage through a straight section. |
+| `nodecast` ND | Requires Phantom Warriors in the wizard's spellbook and room to summon in an army next to a guarded Sorcery node. Use the actual stack and defenders. Check +2 to melee, armor and resistance during the rise and after the following stat refresh. Inspect the summon and open its melee breakdown in the first round. |
+| `metals` WE, HE, WM | Requires mithril Longbowmen and a hero carrying an item. Click each stat in turn. Compare the regular unit with ordinary, magic and adamantium equipment. The hero report should name the item on each stat it changes. |
+
+Set `CHECK_SAVE` to a disposable copy of a native campaign. Use just the rows that match its roster. For example, a node battle and a siege can be checked together after building the HD app.
+
+```sh
+out=$(mktemp -d)
+python3 macos/with_go_cache.py python3 macos/coverage/render.py \
+  --load "$CHECK_SAVE" --out "$out" nodecast phantoms
+```
+
+Inspect `frames` and `logs` in that output directory. ND02 should show the node as a separate source with no battlefield hover box or secondary Close button covering the report. The [rules log](../../docs/rules/deviations.md) distinguishes deliberate mechanics changes from these interface checks.
+
+### Earlier campaign checks
+
 The 1.31 mechanics follow-up adds seven HD batches to the original 39. `ground` exercises six battlefields, `score` covers the results and Hall of Fame, and `targetmirror` checks Spell Blast inspection and the return to targeting. `accounts`, `fieldorders`, `tribute` and `holdout` cover city and empire budgets, map orders, diplomacy and tactical outcomes. The elimination scene also has its own E09 capture. The earlier comparison counts above describe the original audit.
 
 Run from the project root on a Mac with a graphical session. The tested setup used Apple silicon, Go 1.27.5, Python 3.15.3 for the audit scripts and Python 3.11.18 for the figure tool, the local English archives, and a working Metal display. The images and 3D renders are already embedded. No generation service or Blender installation is needed for QA. Chrome is needed only for the optional browser check.

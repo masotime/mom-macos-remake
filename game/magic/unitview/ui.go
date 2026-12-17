@@ -214,6 +214,9 @@ func MakeGenericContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, di
         Layer: 1,
         Order: 0,
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
+            // A stat report would otherwise leave part of the inactive
+            // Dismiss control and its frame sticking out behind it.
+            if scale.HD && ui.GetHighestLayerValue() > element.Layer { return }
             box, _ := imageCache.GetImage("unitview.lbx", 2, 0)
             if scale.HD {
                 uilib.DrawHDPanel(screen, util.ImageRect(248, 139, box), getAlpha())
@@ -257,6 +260,7 @@ func MakeGenericContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, di
         },
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
+                if ui.GetHighestLayerValue() > element.Layer { return }
                 uilib.DrawHDButton(screen, element.Rect, "Dismiss", cancelIndex != 0, getAlpha())
                 return
             }
@@ -291,6 +295,7 @@ func MakeGenericContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, di
         Escape: closeCard,
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
+                if ui.GetHighestLayerValue() > element.Layer { return }
                 uilib.DrawHDButton(screen, element.Rect, "OK", okIndex != 0, getAlpha())
                 return
             }

@@ -4330,7 +4330,10 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
         combat.Fonts.InfoFont.PrintOptions(screen, tx, ty, font.FontOptions{Justify: font.FontJustifyCenter, Scale: scale.ScaleAmount, Options: &options, DropShadow: true}, fmt.Sprintf("%d", indicator.Damage))
     }
 
-    if combat.Model.HighlightedUnit != nil && isVisible(combat.Model.HighlightedUnit) {
+    // Right-clicking a unit opens a card without changing the hovered tile.
+    // Keep battlefield summaries out of the card and its nested stat reports.
+    showHover := !scale.HD || combat.UI.GetHighestLayerValue() == 0
+    if showHover && combat.Model.HighlightedUnit != nil && isVisible(combat.Model.HighlightedUnit) {
         combat.ShowUnitInfo(screen, combat.Model.HighlightedUnit)
     }
 
@@ -4358,7 +4361,7 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
         }
     }
 
-    if combat.ShowInfoLevel > 0 {
+    if showHover && combat.ShowInfoLevel > 0 {
         combat.ShowCombatInfo(screen)
     }
 }
