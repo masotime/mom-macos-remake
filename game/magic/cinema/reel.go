@@ -23,27 +23,36 @@ const (
 	Study  Role = "study"
 	Cast   Role = "cast"
 	Defend Role = "defend"
+	Vision Role = "vision"
 )
 
 // Each take starts on its own music cue, one exposure per two game ticks.
 type Timeline struct {
 	Start, Count, Width, Height int
+	// Number of trailing exposures to repeat once the opening gesture is over.
+	Loop int
 }
 
 func (r Role) Timeline() Timeline {
 	switch r {
 	case Study:
-		return Timeline{14, 206, 672, 672}
+		return Timeline{14, 206, 672, 672, 0}
 	case Cast:
-		return Timeline{53, 198, 896, 1092}
+		return Timeline{53, 198, 896, 1092, 0}
 	case Defend:
-		return Timeline{0, 172, 560, 756}
+		return Timeline{0, 172, 560, 756, 0}
+	case Vision:
+		return Timeline{0, 126, 512, 512, 84}
 	}
 	return Timeline{}
 }
 
 func (t Timeline) Index(tick int) int {
-	return max(0, min(t.Count-1, (tick-t.Start)/2))
+	n := (tick - t.Start) / 2
+	if t.Loop > 0 && n >= t.Count {
+		return t.Count - t.Loop + (n-t.Count)%t.Loop
+	}
+	return max(0, min(t.Count-1, n))
 }
 
 type index struct {
@@ -185,6 +194,7 @@ type Actor struct {
 	image            *ebiten.Image
 	upload           []byte
 	current, pending int
+	lastTick         int
 	ready            chan error
 }
 
@@ -213,8 +223,9 @@ func (a *Actor) prefetch(n int) {
 	go func() { a.ready <- a.reel.read(n, a.upload) }()
 }
 
-// At supplies the image and the projected fingertips in normalized image
-// space. Draw the image before asking this actor for another exposure.
+// At supplies the image and the projected fingertips (head pivot for
+// Vision) in normalized image space. Draw the image before asking this
+// actor for another exposure.
 func (a *Actor) At(tick int) (*ebiten.Image, float64, float64) {
 	n := a.reel.Index(tick)
 	if n != a.current {
@@ -230,13 +241,19 @@ func (a *Actor) At(tick int) (*ebiten.Image, float64, float64) {
 			panic(err)
 		}
 		a.image.WritePixels(a.upload)
-		next := n + 1
-		if n < a.current && n > 0 {
-			next = n - 1
+		// Infer direction from the clock. The exposure number runs
+		// backwards at the end of a forward breathing cycle.
+		step := 2
+		if tick < a.lastTick && n != 0 {
+			step = -2
 		}
 		a.current = n
-		a.prefetch(next)
+		next := a.reel.Index(tick + step)
+		if next != n {
+			a.prefetch(next)
+		}
 	}
+	a.lastTick = tick
 	hand := a.reel.hand[n]
 	return a.image, hand[0], hand[1]
 }
