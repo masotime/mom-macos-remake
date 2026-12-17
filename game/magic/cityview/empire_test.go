@@ -7,6 +7,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/set"
 	"testing"
@@ -51,6 +52,54 @@ func TestGarrisonChangesAndFame(t *testing.T) {
 	if p.UnitCount() != 1 || p.FindStackByUnit(b) == nil {
 		t.Fatal("removed wrong guard on split tile")
 	}
+}
+
+func TestFameAndJustCauseAreIndependent(t *testing.T) {
+	p := budgetPlayer()
+	c := p.FindCity(4, 5, data.PlaneArcanus)
+	c.Buildings.Clear()
+	before := c.ComputeUnrest()
+	p.Fame = 30
+	if before < 1 || c.ComputeUnrest() != before || p.GetFame() != 30 {
+		t.Fatal("ordinary fame changed unrest")
+	}
+	p.GlobalEnchantments.Insert(data.EnchantmentJustCause)
+	if c.ComputeUnrest() != before-1 || p.GetFame() != 40 {
+		t.Fatal("Just Cause must grant both effects")
+	}
+}
+
+func TestAllocationAccounts(t *testing.T) {
+	p := budgetPlayer()
+	p.Wizard.Books = []data.WizardBook{{Magic: data.NatureMagic, Count: 9}}
+	p.Wizard.Retorts = []data.Retort{data.RetortArchmage, data.RetortSageMaster, data.RetortNatureMastery, data.RetortConjurer}
+	p.PowerDistribution = player.PowerDistribution{Mana: .20, Research: .45, Skill: .35}
+	c := p.GetCities()[0]
+	c.Buildings.Insert(building.BuildingLibrary)
+	c.BuildingInfo[c.BuildingInfo.GetBuildingIndex(building.BuildingLibrary)] = building.BuildingInfo{Name: "Library", Research: 2}
+	p.ResearchingSpell = spellbook.Spell{Name: "Sprites", Magic: data.NatureMagic, Section: spellbook.SectionSummoning}
+	w := budgetWorld{}
+	power := w.PowerSources(p, nil)
+	base := p.SpellResearchPerTurn(power)
+	a := empireAccount(p, w, EmpireResearch)
+	if a.net() != p.ComputeEffectiveResearchPerTurn(base, p.ResearchingSpell) || a.net() != 11 {
+		t.Fatalf("expected 6 base and 85%% bonus, got %+v", a)
+	}
+	seen := map[string]bool{}
+	for _, row := range a.entries {
+		seen[row.source] = true
+	}
+	for _, name := range []string{"Library", "Power allocation", "Spellbooks", "Nature Mastery", "Conjurer", "Sage Master", "Rounding"} {
+		if !seen[name] {
+			t.Error("missing", name)
+		}
+	}
+	assertAccount(t, p, w, EmpireSkill, p.CastingSkillPerTurn(power))
+	p.ResearchingSpell = spellbook.Spell{}
+	assertAccount(t, p, w, EmpireResearch, int(base))
+	p.Banished = true
+	assertAccount(t, p, w, EmpireResearch, 0)
+	assertAccount(t, p, w, EmpireSkill, 0)
 }
 
 type budgetWorld struct {

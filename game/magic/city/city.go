@@ -642,19 +642,42 @@ func (city *City) economy() data.EconomicModifiers {
 }
 
 func (city *City) ComputePower() int {
+    return city.PowerSources(nil)
+}
+
+// The town report, empire ledger and turn engine share this calculation.
+// Religious fractions survive until after Dark Rituals. Apply the moon
+// adjustment to that subtotal and scale the city once for difficulty.
+func (city *City) PowerSources(report func(string, buildinglib.Building, float64)) int {
     if city.PowerSuppressed() {
         return 0
     }
-    power := city.PowerFortress()
-    power += city.PowerAlchemistsGuild()
-    power += city.PowerWizardsGuild()
-    power += city.PowerCitizens()
-    power += city.PowerMinerals()
+    add := func(name string, building buildinglib.Building, amount float64) float64 {
+        if report != nil && amount != 0 { report(name, building, amount) }
+        return amount
+    }
 
-    religious := int(city.religiousPower() + city.PowerDarkRituals())
-    power += religious
+    none := buildinglib.BuildingNone
+    base := add("Townsfolk", none, float64(city.PowerCitizens()))
+    base += add("Fortress", buildinglib.BuildingFortress, float64(city.PowerFortress()))
+    faith := add("Shrine", buildinglib.BuildingShrine, city.PowerShrine())
+    faith += add("Temple", buildinglib.BuildingTemple, city.PowerTemple())
+    faith += add("Parthenon", buildinglib.BuildingParthenon, city.PowerParthenon())
+    faith += add("Cathedral", buildinglib.BuildingCathedral, city.PowerCathedral())
+    base += add("Alchemist's Guild", buildinglib.BuildingAlchemistsGuild, float64(city.PowerAlchemistsGuild()))
+    base += add("Wizard's Guild", buildinglib.BuildingWizardsGuild, float64(city.PowerWizardsGuild()))
+    base += add("Minerals", none, float64(city.PowerMinerals()))
+    faith += add("Dark Rituals", none, city.PowerDarkRituals())
+    religious := int(faith)
+    add("Rounding", none, float64(religious)-faith)
+    power := int(base) + religious
     moon := city.moonChange(religious)
-    return city.economy().Production(max(0, power + min(0, moon)) + max(0, moon))
+    add("Moon event", none, float64(moon))
+    subtotal := max(0, power + min(0, moon)) + max(0, moon)
+    add("Minimum power", none, float64(subtotal-power-moon))
+    total := city.economy().Production(subtotal)
+    add("Difficulty", none, float64(total-subtotal))
+    return total
 }
 
 func (city *City) UpdateUnrest() {

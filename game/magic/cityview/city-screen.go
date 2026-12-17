@@ -2174,38 +2174,16 @@ func goldSources(city *citylib.City, hd bool) []ResourceUsage {
 }
 
 func (cityScreen *CityScreen) PowerProducers() []ResourceUsage {
-    if cityScreen.City.PowerSuppressed() {
-        return nil
-    }
     var usage []ResourceUsage
-
-    add := func(count float32, name string, building buildinglib.Building){
-        if count != 0 && (scale.HD || int(count) != 0) {
-            usage = append(usage, ResourceUsage{
-                Count: int(count),
-                fraction: count - float32(int(count)),
-                Name: name,
-                Replaced: wasBuildingReplaced(building, cityScreen.City),
-            })
-        }
-    }
-
-    add(float32(cityScreen.City.PowerCitizens()), "Townsfolk", buildinglib.BuildingNone)
-    add(float32(cityScreen.City.PowerFortress()), "Fortress", buildinglib.BuildingFortress)
-    add(float32(cityScreen.City.PowerShrine()), "Shrine", buildinglib.BuildingShrine)
-    add(float32(cityScreen.City.PowerTemple()), "Temple", buildinglib.BuildingTemple)
-    add(float32(cityScreen.City.PowerParthenon()), "Parthenon", buildinglib.BuildingParthenon)
-    add(float32(cityScreen.City.PowerCathedral()), "Cathedral", buildinglib.BuildingCathedral)
-    add(float32(cityScreen.City.PowerAlchemistsGuild()), "Alchemist's Guild", buildinglib.BuildingAlchemistsGuild)
-    add(float32(cityScreen.City.PowerWizardsGuild()), "Wizard's Guild", buildinglib.BuildingWizardsGuild)
-    add(float32(cityScreen.City.PowerMinerals()), "Minerals", buildinglib.BuildingNone)
-    add(float32(cityScreen.City.PowerDarkRituals()), "Dark Rituals", buildinglib.BuildingNone)
-    add(float32(cityScreen.City.PowerMoonChange()), "Moon event", buildinglib.BuildingNone)
-
-    if scale.HD {
-        usage = balanceReport(usage, cityScreen.City.ComputePower(), "Rounding")
-    }
-
+    cityScreen.City.PowerSources(func(name string, building buildinglib.Building, amount float64) {
+        if !scale.HD && int(amount) == 0 { return }
+        usage = append(usage, ResourceUsage{
+            Count: int(amount),
+            fraction: float32(amount) - float32(int(amount)),
+            Name: name,
+            Replaced: wasBuildingReplaced(building, cityScreen.City),
+        })
+    })
     return usage
 }
 

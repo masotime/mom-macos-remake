@@ -10,6 +10,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	herolib "github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -27,10 +28,13 @@ const (
 	EmpireMana
 	EmpireFood
 	EmpirePower
+	EmpireResearch
+	EmpireSkill
+	empireResourceCount
 )
 
 func (r EmpireResource) String() string {
-	return [...]string{"Gold", "Mana", "Food", "Power"}[r]
+	return [...]string{"Gold", "Mana", "Food", "Power", "Research", "Skill"}[r]
 }
 
 // An entry is a signed change, including rebates against costs and penalties
@@ -259,9 +263,55 @@ func (a *account) power(p *player.Player, world EmpireEconomy) {
 	} else if raw > float64(total) {
 		a.add("Rounding", "Whole power only", float64(total)-raw, false, "")
 	}
-	a.note = fmt.Sprintf("Mana %.1f%%     ·     Research %.1f%%     ·     Casting skill %.1f%%", 100*p.PowerDistribution.Mana, 100*p.PowerDistribution.Research, 100*p.PowerDistribution.Skill)
+	mana, research, skill := p.PowerDistribution.Allocate(total)
+	a.note = fmt.Sprintf("Allocated before bonuses     ·     Mana %d     ·     Research %d     ·     Skill %d", mana, research, skill)
 	if world.ManaShortActive() {
 		a.note = "Mana Short halts power generation."
+	}
+}
+
+func (a *account) research(p *player.Player, power int) {
+	_, allocated, _ := p.PowerDistribution.Allocate(power)
+	a.earn("Power allocation", fmt.Sprintf("%.1f%% of %d power", p.PowerDistribution.Research*100, power), allocated)
+	for _, c := range p.Cities {
+		if c.Outpost {
+			continue
+		}
+		raw := 0
+		for _, b := range c.Buildings.Values() {
+			points := c.BuildingInfo.ResearchProduction(b)
+			raw += points
+			a.earn(c.BuildingInfo.Name(b), c.Name, points)
+		}
+		a.earn("Difficulty", c.Name, c.ResearchProduction()-raw)
+	}
+	for _, h := range p.Heroes {
+		if h != nil && h.Status == herolib.StatusEmployed {
+			a.earn("Sage", h.GetName(), h.GetAbilityResearch())
+		}
+	}
+	base := int(p.SpellResearchPerTurn(power))
+	a.earn("Minimum research", "Cannot fall below zero", base-a.net())
+	spell := p.ResearchingSpell
+	if !spell.Valid() {
+		a.note = "Choose a spell to apply its research bonuses."
+		return
+	}
+	bonus := spellbook.ResearchModifiers(&p.Wizard, spell, func(name string, percent int) {
+		a.add(name, fmt.Sprintf("+%d%% of %d RP", percent, base), float64(base*percent)/100, false, "")
+	})
+	a.add("Rounding", "Whole points only", -float64(base*bonus%100)/100, false, "")
+	a.note = fmt.Sprintf("%s     ·     %d base RP     ·     +%d%% before rounding", spell.DisplayName(), base, bonus)
+}
+
+func (a *account) skill(p *player.Player, power int) {
+	_, _, allocated := p.PowerDistribution.Allocate(power)
+	total := p.CastingSkillPerTurn(power)
+	a.earn("Power allocation", fmt.Sprintf("%.1f%% of %d power", p.PowerDistribution.Skill*100, power), allocated)
+	a.earn("Archmage", "+50%, rounded down", total-allocated)
+	a.note = fmt.Sprintf("Casting skill %d     ·     After training %d", p.ComputeCastingSkill(), p.SkillAfterTraining(total))
+	if p.Wizard.RetortEnabled(data.RetortArchmage) {
+		a.note += "     ·     Includes +10 from Archmage"
 	}
 }
 
@@ -269,8 +319,8 @@ func (a *account) power(p *player.Player, world EmpireEconomy) {
 // to recompute from the same sources as the city reports and the turn engine.
 func empireAccount(p *player.Player, world EmpireEconomy, kind EmpireResource) account {
 	var a account
-	if kind == EmpirePower && p.MagicSuspended() {
-		a.note = "Power generation pauses during Time Stop and banishment."
+	if kind >= EmpirePower && p.MagicSuspended() {
+		a.note = "Power, research and training pause during Time Stop and banishment."
 		return a
 	}
 	if p.HasEnchantment(data.EnchantmentTimeStop) {
@@ -293,6 +343,10 @@ func empireAccount(p *player.Player, world EmpireEconomy, kind EmpireResource) a
 		a.mana(p, world)
 	case EmpirePower:
 		a.power(p, world)
+	case EmpireResearch:
+		a.research(p, world.PowerSources(p, nil))
+	case EmpireSkill:
+		a.skill(p, world.PowerSources(p, nil))
 	}
 	return a
 }

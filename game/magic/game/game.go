@@ -1034,6 +1034,7 @@ func (game *Game) showAudience(yield coroutine.YieldFunc, event *GameEventDiplom
 func (game *Game) doMagicView(yield coroutine.YieldFunc) {
 
     magicScreen := magicview.MakeMagicScreen(game.Cache, game.Model.GetHumanPlayer(), game.Model.GetEnemies(game.Model.GetHumanPlayer()), game.Model.ComputePower(game.Model.GetHumanPlayer()), game)
+    if scale.HD { magicScreen.EnableIncome(game.Model.GetHumanPlayer(), game.Model) }
 
     game.PushDrawer(func (screen *ebiten.Image){
         magicScreen.Draw(screen)

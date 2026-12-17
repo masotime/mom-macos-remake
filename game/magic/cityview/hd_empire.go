@@ -61,8 +61,8 @@ func (l *ledger) visible() []accountEntry {
 }
 
 func ledgerTab(kind EmpireResource) image.Rectangle {
-	x := 25 + int(kind)*69
-	return image.Rect(x, 28, x+63, 43)
+	x := 25 + int(kind)*46
+	return image.Rect(x, 28, x+41, 43)
 }
 
 // Both the city and the wide HUD use this modal on their own UI. Its
@@ -118,9 +118,9 @@ func ShowEmpireReport(ui *uilib.UI, p *player.Player, world EmpireEconomy, kind 
 				if key == ebiten.KeyArrowLeft || (key == ebiten.KeyTab && ebiten.IsKeyPressed(ebiten.KeyShift)) {
 					d = -1
 				}
-				next := (l.kind + EmpireResource(d) + 4) % 4
+				next := (l.kind + EmpireResource(d) + empireResourceCount) % empireResourceCount
 				for !available(next) {
-					next = (next + EmpireResource(d) + 4) % 4
+					next = (next + EmpireResource(d) + empireResourceCount) % empireResourceCount
 				}
 				l.selectAccount(p, world, next)
 			case ebiten.KeyPageDown, ebiten.KeyArrowDown:
@@ -137,7 +137,7 @@ func ShowEmpireReport(ui *uilib.UI, p *player.Player, world EmpireEconomy, kind 
 		}
 	})
 	group.AddElement(sheet)
-	for r := EmpireGold; r <= EmpirePower; r++ {
+	for r := EmpireGold; r < empireResourceCount; r++ {
 		group.AddElement(&uilib.UIElement{
 			Layer: layer, Order: 1, Rect: ledgerTab(r),
 			LeftClick: func(*uilib.UIElement) {
@@ -158,15 +158,21 @@ func ShowEmpireReport(ui *uilib.UI, p *player.Player, world EmpireEconomy, kind 
 					skin.Outline(dst, e.Rect, skin.Gold, a)
 				}
 				var icon *ebiten.Image
-				if r == EmpirePower {
+				switch r {
+				case EmpirePower:
 					icon = skin.School(data.ArcaneMagic)
-				} else {
+				case EmpireResearch:
+					icon = skin.Emblem(1)
+				case EmpireSkill:
+					icon = skin.Badge(skin.Staff)
+				default:
 					icon = skin.Emblem(7 + int(r))
 				}
-				skin.Icon(dst, icon, e.Rect.Min.X+4, 30, 11, a)
+				skin.Icon(dst, icon, e.Rect.Min.X+1, 31, 9, a)
 				text := e.Rect
-				text.Min.X += 12
-				skin.Center(dst, r.String(), text, 9, ink, a)
+				text.Min.X += 10
+				text.Max.X--
+				skin.Center(dst, r.String(), text, 7.2, ink, a)
 			},
 		})
 	}
@@ -228,6 +234,13 @@ func (l *ledger) draw(dst *ebiten.Image, p *player.Player, a float32) {
 		reserve = "After army upkeep"
 	case EmpirePower:
 		reserve = "Before allocation"
+	case EmpireResearch:
+		reserve = "Research points"
+		if !p.ResearchingSpell.Valid() {
+			reserve = "Base research"
+		}
+	case EmpireSkill:
+		reserve = "Training points"
 	}
 	skin.Center(dst, reserve, image.Rect(122, 10, 203, 26), 8, skin.Cream, a)
 	net, ink := balanceText(l.account.net())

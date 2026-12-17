@@ -1,0 +1,55 @@
+package game
+
+import (
+	"fmt"
+
+	"github.com/kazzmir/master-of-magic/game/magic/magicview"
+)
+
+func init() {
+	probes["income"] = (*audit).magicIncome
+}
+
+// Exercise the actual pointer targets on all three staffs and the power
+// base. The report must leave all locks and the allocation unchanged.
+func (q *audit) magicIncome() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	d := p.PowerDistribution
+	s := magicview.MakeMagicScreen(q.Cache, p, q.Model.GetEnemies(p), q.Model.ComputePower(p), q.Game)
+	s.EnableIncome(p, q.Model)
+	update := func(x, y int, button string, n int) {
+		panelPoint(x, y, button)
+		for range n {
+			if s.Update() != magicview.MagicScreenStateRunning || p.PowerDistribution != d || s.ResearchLocked || s.ManaLocked || s.SkillLocked {
+				panic("income link changed the underlying allocation or closed Magic")
+			}
+		}
+	}
+	update(33, 72, "", 3)
+	q.centered("IN00", s.Draw)
+	for i, x := range []int{35, 82, 129, 38, 35, 82, 129} {
+		y := 72
+		if i == 3 {
+			y = 190
+		}
+		if i > 3 {
+			y = 161
+		}
+		update(x, y, "left", 1)
+		update(x, y, "up", 1)
+		update(-1, -1, "", 8)
+		if s.UI.GetHighestLayerValue() == 0 {
+			panic(fmt.Sprintf("missing account at %d,%d", x, y))
+		}
+		if i < 4 {
+			q.centered(fmt.Sprintf("IN%02d", i+1), s.Draw)
+		}
+		update(263, 179, "left", 1)
+		update(263, 179, "up", 1)
+		update(-1, -1, "", 8)
+		if s.UI.GetHighestLayerValue() != 0 {
+			panic("ledger did not close")
+		}
+	}
+}

@@ -371,9 +371,13 @@ func (model *GameModel) powerBase(player *playerlib.Player, report func(name, or
     power := float64(0)
 
     for _, city := range player.Cities {
-        amount := float64(city.ComputePower())
-        power += amount
-        if report != nil { report("City", city.Name, amount) }
+        if report == nil {
+            power += float64(city.ComputePower())
+        } else {
+            power += float64(city.PowerSources(func(name string, _ buildinglib.Building, amount float64) {
+                report(name, city.Name, amount)
+            }))
+        }
     }
 
     magicBonus := float64(1)

@@ -94,7 +94,7 @@ func TestLedgerPagination(t *testing.T) {
 
 func TestLedgerModalControls(t *testing.T) {
 	p := budgetPlayer()
-	for kind := EmpireGold; kind <= EmpirePower; kind++ {
+	for kind := EmpireGold; kind < empireResourceCount; kind++ {
 		root := &ui.UI{}
 		base := &ui.UIElement{Layer: 1}
 		root.SetElementsFromArray([]*ui.UIElement{base})
@@ -120,7 +120,7 @@ func TestLedgerModalControls(t *testing.T) {
 			controls = append(controls, e.Rect)
 			e.LeftClick(e)
 		}
-		if len(controls) != 8 || sheet == nil {
+		if len(controls) != int(empireResourceCount)+4 || sheet == nil {
 			t.Fatal("missing control")
 		}
 		sheet.Escape(sheet)

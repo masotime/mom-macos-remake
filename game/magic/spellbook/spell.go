@@ -247,20 +247,31 @@ type Wizard interface {
 // Book, realm and summoning modifiers add before rounding. Arcane has
 // no books. Sage Master only affects research and Artificer only casting.
 func SpellBonus(wizard Wizard, spell Spell) int {
+    return spellModifiers(wizard, spell, false, nil)
+}
+
+// Report the additive percentages used by research. Only their combined
+// contribution is rounded. Casting gets the same modifiers except Sage Master.
+func ResearchModifiers(wizard Wizard, spell Spell, report func(string, int)) int {
+    return spellModifiers(wizard, spell, true, report)
+}
+
+func spellModifiers(wizard Wizard, spell Spell, research bool, report func(string, int)) int {
     bonus := 0
+    add := func(name string, percent int) {
+        bonus += percent
+        if report != nil && percent > 0 { report(name, percent) }
+    }
     if spell.Magic == data.ArcaneMagic {
-        if wizard.RetortEnabled(data.RetortRunemaster) {
-            bonus += 25
-        }
+        if wizard.RetortEnabled(data.RetortRunemaster) { add("Runemaster", 25) }
     } else {
-        bonus = max(0, wizard.MagicLevel(spell.Magic) - 7) * 10
+        add("Spellbooks", max(0, wizard.MagicLevel(spell.Magic) - 7) * 10)
         if HasMastery(wizard, spell.Magic) {
-            bonus += 15
+            add(spell.Magic.String()+" Mastery", 15)
         }
     }
-    if spell.IsSummoning() && wizard.RetortEnabled(data.RetortConjurer) {
-        bonus += 25
-    }
+    if spell.IsSummoning() && wizard.RetortEnabled(data.RetortConjurer) { add("Conjurer", 25) }
+    if research && wizard.RetortEnabled(data.RetortSageMaster) { add("Sage Master", 25) }
     return bonus
 }
 
@@ -278,10 +289,7 @@ func ComputeSpellCost(wizard Wizard, spell Spell, overland bool, hasEvilOmens bo
 }
 
 func ResearchIncome(wizard Wizard, spell Spell, points int) int {
-    bonus := SpellBonus(wizard, spell)
-    if wizard.RetortEnabled(data.RetortSageMaster) {
-        bonus += 25
-    }
+    bonus := ResearchModifiers(wizard, spell, nil)
     return points + points * bonus / 100
 }
 

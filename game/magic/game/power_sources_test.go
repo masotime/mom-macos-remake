@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 )
@@ -43,4 +44,42 @@ func TestPowerSources(t *testing.T) {
 	check(6) // 8 + 2 - 5 + 1
 	m.RandomEvents = append(m.RandomEvents, &RandomEvent{Type: RandomEventManaShort})
 	check(0)
+}
+
+func TestReligiousAndGuildPowerReachesTreasury(t *testing.T) {
+	m, _, _ := raidWorld()
+	p := m.GetHumanPlayer()
+	c := p.GetCities()[0]
+	c.Buildings.Clear()
+	p.PowerDistribution.Mana = 1
+	p.PowerDistribution.Skill, p.PowerDistribution.Research = 0, 0
+	for _, step := range []struct {
+		building     building.Building
+		source       string
+		delta, total int
+	}{
+		{building.BuildingShrine, "Shrine", 1, 1},
+		{building.BuildingTemple, "Temple", 2, 3},
+		{building.BuildingAlchemistsGuild, "Alchemist's Guild", 3, 6},
+		{building.BuildingWizardsGuild, "Wizard's Guild", -3, 3},
+		{building.BuildingParthenon, "Parthenon", 3, 6},
+		{building.BuildingCathedral, "Cathedral", 4, 10},
+	} {
+		c.Buildings.Insert(step.building)
+		var sum, delta float64
+		actual := m.PowerSources(p, func(name, origin string, value float64) {
+			sum += value
+			if name == step.source && origin == c.Name {
+				delta += value
+			}
+		})
+		if delta != float64(step.delta) || sum != float64(step.total) || actual != step.total || p.ManaFromPower(m.ComputePower(p)) != step.total {
+			t.Errorf("%s credited %v, rows %v, actual %d", step.source, delta, sum, actual)
+		}
+	}
+	p.Wizard.Retorts = []data.Retort{data.RetortDivinePower}
+	var total float64
+	if m.PowerSources(p, func(_, _ string, amount float64) { total += amount }) != 15 || total != 15 {
+		t.Fatal("religious bonuses must combine before rounding", total)
+	}
 }
