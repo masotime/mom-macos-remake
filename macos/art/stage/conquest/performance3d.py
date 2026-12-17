@@ -76,9 +76,10 @@ def study_light(scene, index):
     lamp('Reflected',(.95,.29,1.28),(1.,.74,.383),48,.582,(0.,0.,1.29))
     lamp('Rim on silver',(.58,.018,2.401),(1.,.762,.478),28,.35,(0.,-.07,1.65))
     if index==0:
-        lamp('Warm silver',(.361,-.32,1.752),(1.,.57,.41),1.085,.18,(0,0,1.67))
-        lamp('Curl light',(.39,-.212,1.634),(1.,.531,.164),5.446,.181,(.2,0,1.48))
+        lamp('Warm silver',(.361,-.32,1.752),(1.,.57,.41),1.285,.191,(0,0,1.67))
+        lamp('Curl light',(.272,-.167,1.629),(1.,.516,.228),3.67,.086,(.2,0,1.48))
         lamp('Floor bounce',(-.774,-.7,.641),(.77,.57,.446),12.,.55,(0,0,.71))
+        lamp('Palm edge',(1.41,.31,2.28),(.638,.738,1.),12.,.29,(.7,0,1.95))
     lamp('Book spill',(.811,-.39,.82),(1.,.62,.279),6.,.371,(0.,0.,1.1))
 
 
@@ -139,7 +140,7 @@ class Actor:
         root = self.root = link(c.pattern.name)
         self.body = link('Thorax',parent=root)
         if role=='study':
-            root.location.x,root.rotation_euler.z = .034,.583
+            root.location.x,root.rotation_euler.z = (.017 if index==0 else .034),.583
         elif role=='vision':
             root.rotation_euler.z = CLOSEUP[index][3]
         elif role=='defend':

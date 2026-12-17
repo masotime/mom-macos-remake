@@ -183,7 +183,8 @@ class Skirt:
         self.frames[:,:,:,2] = np.maximum(.001,self.frames[:,:,:,2])
         if take.role=='study' and c.index==0:
             # Lift at the foot in front, draw the deep folds into the train.
-            self.frames[:,:,:,2] += .029*(np.maximum(0.,-self.frames[:,:,:,1])/.515)**2
+            self.frames[:,:,:,2] += .033*(np.maximum(0.,-self.frames[:,:,:,1])/.515)**2
+            self.frames[:,:,:,0] += .127*np.minimum(0.,self.frames[:,:,:,0]-.067)*np.maximum(0.,1.-self.frames[:,:,:,2])
         self.cloth = fabric_mesh('Train',self.frames[0],c.fabric('skirt'),root,inside=c.inner)
         # Two turned front edges above the skirt. Follow the deflection of
         # each pleat of the underskirt and let the shorter leaf show its gold
@@ -272,6 +273,8 @@ def fall(take,t,side,n):
     short = take.role != 'study'
     depth = .33+(.205 if short else .537 if side<0 else .757)*v**1.47
     depth += .114*np.sin(pi*v)
+    if take.index==0 and not short:
+        depth += .039*np.sin(pi*v)**2-.052*v**2 if side<0 else .039*np.sin(pi*v)**2+.042*v**2
     p = take.place(t)
     m = np.asarray(p.spine.to_matrix())
     return centre@m.T+np.asarray(p.chest()),depth
@@ -285,6 +288,8 @@ class Bell(Sleeve):
         self.take, self.c = take,c
         super().__init__(side,library,body,c.outer,c.inner,c.gimp,c.skin)
         self.digits = None
+        if c.index == 0 and take.role=='study' and side>0:
+            self.hand.active_material = surface('Upturned palm',(.284,.073,.034),.76,grain=93,depth=.00073)
         if c.index==6:
             from ossuary import Bones
             self.digits = Bones(self)
@@ -306,11 +311,11 @@ class Bell(Sleeve):
             # folds back towards the wizard as the light grows.
             blow = (.613 if side<0 else .601) if self.take.role=='study' else 1.
             if self.take.role=='study' and self.c.index==0:
-                blow *= .789 if side<0 else .301
+                blow *= .468 if side<0 else .326
             return layers*v*np.array([-.37*gust,.644*gust,.059*gust])*blow
 
         self.move = self.take.settle(suspend(pattern,frames,wind=wind,drag=6.))
-        self.outer = fabric_mesh('Hanging bell', self.cloth(0),self.c.fabric('sleeve'),
+        self.outer = fabric_mesh('Hanging bell', self.cloth(0),self.c.fabric('bell' if self.c.index==0 and self.take.role=='study' else 'sleeve'),
                                  body,inside=self.c.fabric('facing'),thickness=.0039)
 
         self.over = None
@@ -357,9 +362,9 @@ class Bell(Sleeve):
             # Give the two free selvedges opposite curves. The back
             # and front lining share a cage to prevent double motion.
             p += (.05*b-.047*u+.014*u*np.sin(5.27*u))[...,None]*vertical
-            p += (.078*b*d**.78+.199*u*d**1.181-.027*u)[...,None]*across
-            p -= (.091*b+.063*u+.127*d*u+.089*u*cross+.109*b*d**.81)[...,None]*out
-            p -= ((.741+.169*b)*d*u**.875)[...,None]*vertical
+            p += (.016*b*d**.78+.133*u*d**1.181-.027*u)[...,None]*across
+            p -= (.112*b+.063*u+.127*d*u+.089*u*cross+.099*b*d**.81)[...,None]*out
+            p -= ((.735+.151*b)*d*u**.875)[...,None]*vertical
             fold = (d**.91*(29.64+5.97*u)-3.737*np.sin(pi*u)+.77*u)*u**.39
             rib = np.sin(fold)+.33*np.sin(1.91*fold+.865)
             fullness = (.047+.022*d)*u**.415*(1.-.88*u**8)
@@ -450,7 +455,9 @@ class Bell(Sleeve):
         if self.c.index==0 and self.take.role=='study':
             if self.side<0:
                 along += .033*q*v**1.56+.024*v**1.56*loose**.56*np.sin(a)
-                lateral *= 1.-.055*v
+                lateral *= 1.-.251*v
+                along *= 1.-.467*v**2
+                along -= .017*loose*v**1.5
             else:
                 lateral += .047*(1.-v)*np.sin(a)
                 # Ease the turn, leaving a small scallop at the foot of the sleeve.

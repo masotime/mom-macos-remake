@@ -313,10 +313,12 @@ def patterned(title, part, motif, ground, trim, metal):
     elif part == 'cope':
         fabric = Loom(724, 724)
         if motif=='star':
-            fabric.field(76,106,motif,1.16)
-            fabric.lace(635,57,20,motif)
+            fabric.field(69,102,motif,1.39)
+            fabric.lace(634,57,20,motif)
+            fabric.lace(541,10,22,motif)
             fabric.lace(715,6,17,motif)
             fabric.lace(53,48,21,motif,horizontal=True)
+            fabric.lace(695,16,23,motif,horizontal=True)
             fabric.lace(34,25,18,motif)
             fabric.band(698,19,724,724,.19,silk=True)
         else:
@@ -343,11 +345,13 @@ def patterned(title, part, motif, ground, trim, metal):
         fabric.lace(474,27,26,motif,horizontal=True)
         for k in range(16):
             fabric.ornament((k+.5)*64,371,27,58,motif,(-1)**k)
-    elif part == 'sleeve':
+    elif part in ('sleeve', 'bell'):
         fabric = Loom(1024, 512)
         if motif=='star':
             fabric.field(73,62,motif,1.12)
             fabric.lace(419,64,29,motif,horizontal=True)
+            if part == 'bell':
+                fabric.lace(318,23,29,motif,horizontal=True)
         else:
             fabric.field(59,44,motif,.984)
             for i in range(10):
