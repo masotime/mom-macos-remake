@@ -12,14 +12,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]/'opening/cinema'))
 import bpy
 from cast import Wizard
 from craft import camera, lamp, project, sky
+from defend import POSES, defender
 from shoot import setup
 from wardrobe import CAST
 
 
-def prepare(args):
-    scene = setup(argparse.Namespace(device=args.device, samples=args.samples, width=args.width,
-                                     preview=True))
-    scene.render.resolution_y = round(args.width*156/128)
+CASTERS = [f'{i:02}' for i in range(len(CAST))]
+DEFENDERS = ['def'+name for name in CASTERS]
+GUARDS = ['axe', 'spear']
+
+
+def pose_count(name):
+    if name in DEFENDERS:
+        return POSES
+    return 16 if name in GUARDS else 32
+
+
+def prepare(args, name):
+    width = args.width or (560 if name in DEFENDERS else 832)
+    samples = args.samples or (32 if name in DEFENDERS else 24)
+    scene = setup(argparse.Namespace(device=args.device, samples=samples, width=width, preview=True))
+    scene.render.resolution_y = round(width*156/128)
     scene.render.film_transparent = True
     scene.render.image_settings.compression = 18
     sky((.022, .032, .063))
@@ -74,17 +87,17 @@ def pack(folder, sheet, path):
 
 
 def render(args, name):
-    scene = prepare(args)
-    if name in ('axe', 'spear'):
+    scene = prepare(args, name)
+    if name in DEFENDERS:
+        pose = defender(scene, int(name[3:]), args.base)
+    elif name in GUARDS:
         from guard import guard
         pose = guard(scene, name == 'axe')
-        count = 16
     else:
         pose = caster(scene, int(name), args.base)
-        count = 32
     with TemporaryDirectory(dir=args.out) as scratch:
         folder = Path(scratch)
-        for n in (args.frames if args.frames else range(count)):
+        for n in args.frames or range(pose_count(name)):
             start = monotonic()
             pose(n)
             dest = folder/f'{n:02}.png' if not args.frames else args.out/f'{name}-{n:02}.png'
@@ -100,23 +113,23 @@ def render(args, name):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--device', default='METAL')
-    parser.add_argument('--samples', default=24, type=int)
-    parser.add_argument('--width', default=832, type=int)
+    parser.add_argument('--samples', type=int, help='default 32 for defenders, 24 otherwise')
+    parser.add_argument('--width', type=int, help='override role-specific cell width')
     parser.add_argument('--base', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--frames', type=int, nargs='+')
-    parser.add_argument('--actors', nargs='+',
-                        default=[f'{i:02}' for i in range(len(CAST))]+['axe', 'spear'])
+    parser.add_argument('--actors', nargs='+', default=CASTERS+DEFENDERS+GUARDS,
+                        choices=CASTERS+DEFENDERS+GUARDS+['defenders'])
     args = parser.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
-    if args.width <= 0 or args.samples <= 0:
+    if any(n is not None and n <= 0 for n in (args.width, args.samples)):
         parser.error('use positive image dimensions and sample counts')
-    for actor in args.actors:
-        guard = actor in ('axe', 'spear')
-        if not guard and actor not in [f'{i:02}' for i in range(len(CAST))]:
-            parser.error(f'unknown actor {actor!r}')
-        if args.frames and any(n not in range(16 if guard else 32) for n in args.frames):
+    actors = dict.fromkeys(name for role in args.actors
+                           for name in (DEFENDERS if role == 'defenders' else [role]))
+    for actor in actors:
+        if args.frames and any(n not in range(pose_count(actor)) for n in args.frames):
             parser.error(f'frame out of range for {actor}')
+    args.out.mkdir(parents=True, exist_ok=True)
+    for actor in actors:
         render(args, actor)
 
 

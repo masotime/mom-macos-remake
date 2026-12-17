@@ -63,13 +63,15 @@ class Costume:
         self.coats = [surface('Hair', tuple(c*k for c in rgb(d.hair)), .51,
                               grain=292, depth=.00044, sheen=.19) for k in (.42, .75, 1., 1.26)]
 
-    def mantle(self, body):
+    def mantle(self, body, separate=False):
         # A fluted rochet underneath a cut velvet mantle. The latter is
         # trimmed on its own surface, including the folds at the shoulder.
         profile = [(0, .422, .38, .1), (.55, .316, .277, .093),
                    (.907, .198, .189, .078), (1.09, .174, .17, .044),
                    (1.31, .228, .175, .062), (1.465, .249, .158, .047),
                    (1.547, .17, .129, .063), (1.6, .082, .076, .017)]
+        if separate:
+            profile = [(.999, .185, .167, .04)]+profile[3:]
         subdiv(lathe('Robe', (0, .032, 0), profile, self.outer, body, 144, 18, 3.3), 1)
         for z, dz, r, cloth in ((.986, .1, .219, self.inner), (.986, .009, .221, self.gimp),
                                 (1.073, .014, .221, self.gimp), (1.05, .004, .221, self.gimp)):
@@ -123,7 +125,7 @@ class Costume:
             a = tau*i/24
             ellipsoid('Pearl', (.05*cos(a), .279, 1.335+.065*sin(a)), (.006,)*3, self.gimp, body, 10)
 
-    def hair(self, head):
+    def hair(self, head, front=False):
         length = self.pattern.length
         if not length:
             return
@@ -170,7 +172,7 @@ class Costume:
                 paths[rnd.randrange(4)].append(path if j else [(x,y,z,r*4) for x,y,z,r in path])
         for coat, locks in zip(self.coats, paths):
             strands('Locks', locks, .0025, coat, head, sides=1, res=2)
-        if self.pattern.beard:
+        if self.pattern.beard and not front:
             for j in range(2):
                 paths = []
                 for i in range(91):
@@ -191,7 +193,7 @@ class Costume:
                                       (.058*side,-.121,-.148+f,.074)])
                 strands('Beard', paths,.0041, self.coats[1+2*j], head, sides=1)
 
-    def face(self, base, body):
+    def face(self, base, body, front=False):
         head = link('Head', pos=(0., -.048, 1.729), parent=body)
         head.scale = (1.09,)*3
         d = self.pattern
@@ -200,14 +202,18 @@ class Costume:
             return head
         v, faces, _ = template(base, BASE_HEAD)
         v = v-[0., -.044, .308]
-        # Draw the brow and nose of the profile out of the shadow.
-        v[:, 1] -= .008*(v[:, 1] < -.106)
-        subdiv(mesh('Head', v, faces, self.skin, head), 1)
-        for side in (-1,1):
-            ellipsoid('Eye', (.033*side,-.084,.001), (.014,.012,.007), self.dark, head, 16)
-            arc = [(.015,-.107,.011), (.04,-.101,.019),(.066,-.078,.016)]
-            cord('Brow',[(side*x,y,z) for x,y,z in arc], .006,self.coats[0],head)
-        self.hair(head)
+        if front:
+            from reaction import features
+            features(self, head, v, faces)
+        else:
+            # Draw the brow and nose of the profile out of the shadow.
+            v[:, 1] -= .008*(v[:, 1] < -.106)
+            subdiv(mesh('Head', v, faces, self.skin, head), 1)
+            for side in (-1,1):
+                ellipsoid('Eye', (.033*side,-.084,.001), (.014,.012,.007), self.dark, head, 16)
+                arc = [(.015,-.107,.011), (.04,-.101,.019),(.066,-.078,.016)]
+                cord('Brow',[(side*x,y,z) for x,y,z in arc], .006,self.coats[0],head)
+        self.hair(head, front)
         # Keep the gems small enough to catch a highlight in profile.
         lathe('Diadem', (0, .01, .05), [(0,.116,.124),(.028,.121,.126),(.034,.116,.12)],
               self.metal, head, 72)
