@@ -417,10 +417,10 @@ func (music *Music) LoadSoundFont() (*meltysynth.SoundFont, error) {
     return nil, fmt.Errorf("could not open any soundfont")
 }
 
-// A new discovery or founding can lead into a long decision. Let the
-// fanfare end naturally while the player reads or edits the proposed name.
+// Let the opening decay into the menu, even when playing the score live.
+// The discovery and founding fanfares also end while the player decides.
 func (song Song) repeat() bool {
-    return song != SongNewOutpost && song != SongLearnSpell
+    return song != SongIntro && song != SongNewOutpost && song != SongLearnSpell
 }
 
 func (music *Music) PlaySong(index Song, options... PlayOptions){

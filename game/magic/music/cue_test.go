@@ -22,6 +22,12 @@ func TestCueSizeLimit(t *testing.T) {
 	}
 }
 
+func TestOpeningPlaysOnce(t *testing.T) {
+	if SongIntro.repeat() || !SongTitle.repeat() {
+		t.Fatal("the intro must end naturally and only the menu should loop")
+	}
+}
+
 func TestOpeningRelease(t *testing.T) {
 	dir := os.Getenv("MOM_DATA")
 	if dir == "" {
