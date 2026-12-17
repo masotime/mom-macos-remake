@@ -24,15 +24,20 @@ def view(role, index):
     return cam
 
 
-def study_light(scene):
+def study_light(scene, index):
     scene.view_settings.exposure = -.922
     sky((.06,.08,.117))
     lamp('Blue edge',(-1.,.77,2.45),(.561,.68,1.),137,.77,(0.,0.,1.3))
-    lamp('Gold',(.414,-1.035,2.737),(1.,.681,.446),96,.811,(0.,0.,1.26))
+    gold = (1.,.691,.46) if index==0 else (1.,.681,.446)
+    lamp('Gold',(.414,-1.035,2.737),gold,59 if index==0 else 96,.811,(0.,0.,1.26))
     lamp('Bounce',(-1.37,-1.44,1.62),(1.,.733,.547),37,1.15,(0.,0.,1.23))
     lamp('Book',(.49,-.75,1.606),(1.,.673,.466),6.4,.29,(0.,-.051,1.68))
     lamp('Reflected',(.95,.29,1.28),(1.,.74,.383),48,.582,(0.,0.,1.29))
     lamp('Rim on silver',(.58,.018,2.401),(1.,.762,.478),28,.35,(0.,-.07,1.65))
+    if index==0:
+        lamp('Warm silver',(.361,-.32,1.752),(1.,.57,.41),1.085,.18,(0,0,1.67))
+        lamp('Curl light',(.39,-.212,1.634),(1.,.531,.164),5.446,.181,(.2,0,1.48))
+        lamp('Floor bounce',(-.774,-.7,.641),(.77,.57,.446),12.,.55,(0,0,.71))
     lamp('Book spill',(.811,-.39,.82),(1.,.62,.279),6.,.371,(0.,0.,1.1))
 
 
@@ -108,7 +113,7 @@ def build(scene, role, index, library):
     actor = Actor(role,index,library)
     view(role,index)
     if role=='study':
-        study_light(scene)
+        study_light(scene, index)
     elif role=='defend':
         defend_light(scene)
     else:

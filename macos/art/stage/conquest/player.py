@@ -17,7 +17,7 @@ from wardrobe import rgb
 # Jaw breadth, cheek width, nose projection and downward tip, brow relief,
 # eye angle and relative colour of the lower lip. Displacements in mm.
 PROFILES = {
-    0: (1.05, 1.06,  2.,  .2,  2., -.3, .61),
+    0: (1.05, 1.06,  2.,  .2,  2., -.3, .59),
     1: (.92,  1.01,  3.,   2, 3.5,  .5, .62),
     2: (.78,  1.06, -6., -4., -3., 2.4, .34),
     3: (.89,  1.08, -4., -1.,  .3,  3., .62),
@@ -84,21 +84,21 @@ def likeness(c):
         if c.index == 1:
             color = (.347,.171,.139)
         if c.index==0:
-            color = (.702,.352,.216)
+            color = (.633,.274,.172)
             # Sloping planes on the forehead, a hooked nose, compressed
             # upper eyelid and high, russet cheeks under the temples.
             temple = gauss(z,26.,32.)*gauss(ax,52.,25.)*front
             furrow = gauss(z,19.,21.)*gauss(ax,6.,3.7)*front
             lid = gauss(z,-3.,7.)*gauss(ax,32.,14.)*front
             v[:,1] += 3.27*temple+2.98*furrow
-            v[:,1] -= 4.27*gauss(ax,2.,12.)*gauss(z,-28.,19.)*front
+            v[:,1] -= 1.72*gauss(ax,2.,12.)*gauss(z,-28.,19.)*front
             v[:,1] -= 1.74*lid
             v[:,2] += 1.013*lid
             v[:,2] -= 1.427*gauss(ax,4.,19.)*gauss(z,-38.,17.)*front
             stubble[:] = unit(stubble+.168*temple+.491*furrow+.19*lid)
         if c.index in (1,9,11):
             color = tuple(t*s for t,s in zip(color,(.789,.872,.921)))
-        lips = (color[0]*(.635 if soft else .461),color[1]*blush*.584,color[2]*blush*.89)
+        lips = (color[0]*(.635 if soft else (.506 if c.index==0 else .461)),color[1]*blush*.584,color[2]*blush*.89)
         # Reduce the lower third and open the top of the cheeks in the
         # young faces. Retain the eye anchors used by the blink rig.
         midface = gauss(z,-34.,37.)*front
@@ -144,7 +144,7 @@ def likeness(c):
 def eyebrows(c, head, look):
     rng = Random(901+c.index)
     soft = c.index in (2,9,11,13)
-    hue = tuple(max(.015,d*.48) for d in rgb(c.pattern.hair))
+    hue = tuple(max(.015,d*(.278 if c.index==0 else .48)) for d in rgb(c.pattern.hair))
     fiber = surface('Eyebrow',hue,.59)
     brow = []
     for sign in (-1,1):
@@ -163,7 +163,7 @@ def eyebrows(c, head, look):
                     z -= 1.17+1.73*sin(t*pi)+1.75*sin(t*7.4+1.49)
                 path.append((x*.001,(look(x,z)-1.4-.65*k)*.001,z*.001,.7*(1.-k)+.06))
             paths.append(path)
-        strands('Brow hair',paths,.00091 if soft else .00184,fiber,arc,sides=0)
+        strands('Brow hair',paths,.00091 if soft else (.00153 if c.index==0 else .00184),fiber,arc,sides=0)
         brow.append(arc)
         lid = []
         for j in range(31):
@@ -204,19 +204,28 @@ def grief(head,look):
                 cord('Cheek',line,radius,mat,head,sides=1)
 
 
-def diadem(head,c):
-    """A pair of small gold bands meeting at the sapphire on the brow."""
+def diadem(head,c,look):
+    """Set the rails just clear of the brow and ease into the hoop at the temples."""
+    def mount(side,t,delta=0.):
+        x = side*.093*sin(t)
+        z = .032+.012*cos(t)+.003*cos(4*t)+delta
+        y = .076-.105*cos(t)
+        if t < pi*.5:
+            skin = look(x*1000,z*1000)*.001
+            blend = np.clip((t-.69)/.31,0.,1.)
+            y = (1.-blend)*(skin-.0031)+blend*y
+        return x,y,z
     paths = []
-    for i in range(3):
-        paths.append([(.101*cos(a),.076+.108*sin(a),
-                       .04-.013*sin(a)+.0041*i+.004*cos(4*a)) for a in np.linspace(0,tau,121)])
-    strands('Crown',paths,.00176,c.metal,head,sides=2)
-    heraldry(head,(0,-.036,.056),.0147,c,point=1.12,rays=6)
+    for i in (-1,0,1):
+        paths.append([mount(-1 if t<0 else 1,abs(t),.00331*i) for t in np.linspace(-pi,pi,159)])
+    strands('Crown',paths,.00162,c.metal,head,sides=2)
+    _,y,z = mount(1,0)
+    heraldry(head,(0,y-.0034,z),.0134,c,point=1.19,rays=6)
     for sign in (-1.,1.):
         for j in range(6):
-            t = j*.124+.19
-            ellipsoid('Inlay',(sign*.102*sin(t),.076-.114*cos(t),.044+.013*cos(t)+.004*cos(4*t)),
-                      (.0027,)*3,c.gimp if j%2==0 else c.gem,head,n=14)
+            t = j*.118+.191
+            x,y,z = mount(sign,t)
+            ellipsoid('Inlay',(x,y-.0018,z),(.00224,)*3,c.gimp if j%2==0 else c.gem,head,n=14)
 
 
 class Throat:
@@ -284,10 +293,10 @@ class Lead:
         # Mouth depth is inside the jaw, never pasted on the front lip.
         ellipsoid('Oral cavity',(0,-.01,-.069),(.018,.006,.009),c.dark,head)
         self.throat = Throat(body,c,take,self.skin)
-        head.scale = (1.158 if c.index==0 else 1.075,)*3
+        head.scale = (1.168 if c.index==0 else 1.075,)*3
         self.hair = Tresses(head,take,c,look,self.muscles)
         if c.index==0:
-            diadem(head,c)
+            diadem(head,c,look)
         else:
             self.drape = Regalia(head,take,c)
 

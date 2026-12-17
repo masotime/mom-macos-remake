@@ -20,7 +20,7 @@ from wardrobe import rgb
 def lustre(name, color):
     m = surface(name,color,.47)
     hair = shader_node(m,'HairInfo')
-    dark = tuple(max(.002,v*(.136 if name=='Silver' else .081)) for v in color)
+    dark = tuple(max(.002,v*(.134 if name=='Silver' else .081)) for v in color)
     full = tuple(min(1.,v*1.27+.014) for v in color)
     varied = rgb_ramp(m,hair.outputs['Random'],[(.1,dark),(.57,tuple(.59*v for v in color)),(.92,full)])
     dye = mix(m, dark, varied, rgb_ramp(m,hair.outputs['Intercept'],
@@ -46,7 +46,7 @@ class Groom:
         self.comb = name in ('Waves','Beard')
         self.guides = np.repeat(np.arange(len(guides)), count)
         t = np.linspace(0.,1.,self.samples)[None,:,None]
-        length = rng.uniform(.978 if silver and name=='Waves' else .918 if silver else .861,1.,(self.particles,1,1))
+        length = rng.uniform(.977 if silver and name=='Waves' else .958 if silver else .861,1.,(self.particles,1,1))
         # Preserve slower bulk waves and short ringlets when the guide turns.
         phase = rng.uniform(0.,tau,(len(guides),1,1))[self.guides]
         speed = rng.uniform(.81,1.27,(len(guides),1,1))[self.guides]
@@ -61,26 +61,38 @@ class Groom:
         stray = np.sin(pitch*1.7)+.32*np.sin(pitch*3.86)
         width = (.47+.58*np.sin(.91*pi*t))*spread*.001
         self.jitter = (wobble*curl+width*(scatter*.57+.249*stray)*(.73+1.34*loft)).astype(np.float32)
+        self.crest = None
         if silver and name=='Waves':
             # The widest bunched waves start at the temples. Neighbouring
             # hairs retain common curvature all the way to the highlighted tips.
             swell = np.sin(t*21.+phase)+.43*np.sin(t*15.18+phase*.487)
             self.jitter[:,:,0:1] += (.006+.014*t)*swell
-            self.jitter *= .517+.461*t
+            self.jitter *= .314+.238*t
             # Expose soft S-shaped waves along the silhouette. Keep
             # neighbouring hairs close to the same comb path.
             family = np.sin(np.floor(self.guides[:,None,None]/5.)*1.31)
-            curls = 32.2*t+1.92*family+.299*phase
-            self.jitter[:,:,1:2] += (.008+.014*t)*np.cos(curls)
-            self.jitter[:,:,:1] += (.008+.014*t)*np.sin(curls)
+            curls = 29.41*t+.985*family+.329*phase
+            self.jitter[:,:,1:2] += (.007+.01*t)*np.cos(curls)
+            self.jitter[:,:,:1] += (.006+.008*t)*np.sin(curls)
+            # Wave crests follow scalp distance. At the ends the locks
+            # have already met the shoulders and peel into the breeze.
+            arc = np.linalg.norm(np.diff(self.rest,axis=1),axis=2).cumsum(axis=1)
+            arc = np.pad(arc, ((0,0),(1,0)))
+            segment = np.minimum((8*t[0,:,0]).astype(int),7)
+            dist = arc[self.guides[:,None],segment]
+            ds = np.diff(arc,axis=1)[self.guides[:,None],segment]
+            length_along = dist[:,:,None]+ds[:,:,None]*(8*t-segment[None,:,None])
+            shift = .29*phase+self.rest[self.guides,:1,2:]*13.5
+            angle = 58.44*length_along+.565*shift+.39*np.sin(19.46*length_along)
+            self.crest = .0196*np.sin(angle)*np.minimum(1.,t*2.49)**1.437
         if silver and name=='Beard':
             # Vary the pitch by lock rather than imposing the same curls
             # on the short hair of the cheek and the long silver beard.
             root = np.abs(self.rest[self.guides,:1,0:1])
-            side = np.clip((root-.036)/.02,0.,1.)
-            self.jitter *= (.51+.722*t-.253*side)
-            twist = .48*phase+.52*np.sin(6.*t)+25.74*t
-            sway = (.005+.0151*t)*(1.-.444*side)
+            side = np.clip((root-.025)/.031,0.,1.)
+            self.jitter *= (.327+.327*t-.095*side)
+            twist = .17*phase+.71*np.sin(6.97*t)+29.17*t+2.137*np.sin(self.guides[:,None,None]*.413)
+            sway = (.01+.022*t)*(1.-.616*side)
             self.jitter[:,:,:1] += sway*np.cos(twist)
             self.jitter[:,:,1:2] += sway*np.sin(twist)
         if name=='Waves':
@@ -137,6 +149,9 @@ class Groom:
                     +interpolate(axis)*self.jitter[:,:,2:])
         else:
             pos += self.jitter
+        if self.crest is not None:
+            pos[:,:,2:] += self.crest
+            pos[:,:,:1] -= .786*self.crest
         self.curves.position_data.foreach_set('vector', pos.ravel())
         self.curves.update_tag()
 
@@ -153,7 +168,7 @@ def silver():
         # view we see underneath the longer sweeps, behind the diadem.
         for i in range(53):
             a = (i+rnd.random())/53.
-            h = 93.-54.*a**1.91
+            h = 88.-55.*a**1.91
             x = s*79.*a
             yield [(x*.941,-19.+61.*a*a,h-13.),
                    (x,-8.+55.*a*a,h+2.),
@@ -188,7 +203,7 @@ def silver():
             q = rnd.uniform(-1.,1.)
             x = s*(3.+1.81*i)
             yield [(x*.94,-11.,58.+3.*q),(x*.71,-9.+8.*q,87.+9.*q),
-                   (x*1.29,26.,117.+10*q),(x*1.83,116.,124.+12.*q),
+                   (x*1.29,26.,108.+10*q),(x*1.83,116.,112.+12.*q),
                    (x*2.2,182.,41.+8.*q),(x*2.44,233.,-42.),
                    (x*3.51,272.,-128.),(x*3.18,338.,-185.),(x*3.39,392.,-268.+51.*q)]
         for i in range(45):
@@ -197,16 +212,28 @@ def silver():
             f = (i+rnd.random())/45.
             q = rnd.uniform(-1.,1.)
             z = -29.+81.*f+q*6.
-            h = 237.+49.*q+27.*f
+            h = 217.+61.*q+22.*f
             x = s*(92.+6.*q)
             y = 12.+34.*f
             yield [(x*.67,y+4.,z+14.),(x*.854,y+8.,z+13.),
                    (x*1.124,y+42.,z+11.),(x*1.251,y+94.,z+13.),
-                   (x*1.443,y+154.,z+3.1),
+                   (x*1.326,y+154.,z-4.37),
                    (x*1.636,y+205.+q*16.,z-.238*h),
                    (x*1.993,y+219.+13.*q,z-.554*h),
                    (x*2.167,y+286.+13.*q,z-.881*h),
-                   (x*2.33,y+339.+11.*q,z-h)]
+                   (x*2.24,y+371.+11.*q,z-h)]
+        # Soft layers from the sideburn to the nape fill the light gap
+        # under the ear when the head tilts into the column.
+        for j in range(29):
+            f = (j+.5)/29.
+            x = s*(61.+5.*sin(j*.46))
+            y = 43.+49.*f
+            h = 153.+23.*sin(j*2.1)
+            yield [(x*.793,y,12.),(x*.973,y+1.,-1.),
+                   (x*1.08,y+5.,-28.),(x*1.197,y+11.,-48.),
+                   (x*1.254,y+24.,-86.),(x*1.33,y+34.,-95.),
+                   (x*1.414,y+48.,-112.),(x*1.654,y+66.,-131.),
+                   (x*1.76,y+84.,-h)]
         for i in range(13):
             # Fine, relatively still locks under the moving top layer.
             q = rnd.uniform(-1.,1.)
@@ -415,24 +442,26 @@ class Tresses:
         if not c.pattern.length:
             return
         color = rgb(c.pattern.hair)
-        mat = lustre('Dressed hair',color)
-        beard = (lustre('Silver',(1.,.94,.857)) if c.index==0 else mat)
+        mat = lustre('Silver',(.569,.514,.496)) if c.index==0 else lustre('Dressed hair',color)
+        beard = (lustre('Silver',(1.,.82,.69)) if c.index==0 else mat)
         if c.index==3:
             beard = lustre('Salt and pepper',(.232,.188,.159))
         self.take = take
+        self.merlin = c.index == 0
+        self.ritual = self.merlin and take.role == 'study'
         self.scale = head.scale.x
         curl = {0:16.91,1:12.,2:13.,3:4.,4:6.,5:17.,8:16.,9:16.,11:19.,12:6.,13:13.}[c.index]
         # Fill only the inside of the groom, below the moving surface.
         scalp = surface('Scalp',tuple(t*.21 for t in color),.76)
         ellipsoid('Scalp',(0,.081,.043),(.083,.093,.075),scalp,head,n=44)
         groom = pinned if c.index in (2,3,4,12,13) else mane
-        back = Groom('Waves',head,mat,list(groom(c)),146+c.index,76 if c.index==0 else 56,curl,7.9 if c.index==0 else 8.43,
-                     .232 if c.index==0 else .477,31.9 if curl>12. else 23.,silver=c.index==0)
+        back = Groom('Waves',head,mat,list(groom(c)),146+c.index,88 if c.index==0 else 56,curl,7.9 if c.index==0 else 8.43,
+                     .135 if c.index==0 else .477,29. if self.merlin else 31.9 if curl>12. else 23.,silver=c.index==0)
         self.prepare(back,False)
         if c.pattern.beard:
-            hair = Groom('Beard',head,beard,list(whiskers(c,look)) + list(cheeks(c,look)),91+c.index,72,
-                         curl*(.539 if c.index in (5,8) else .911 if c.index==0 else .799),6.42,
-                         .322 if c.index==0 else .439,21.41 if c.index==0 else 17.,silver=c.index==0)
+            hair = Groom('Beard',head,beard,list(whiskers(c,look)) + list(cheeks(c,look)),91+c.index,112 if c.index==0 else 72,
+                         curl*(.539 if c.index in (5,8) else .826 if c.index==0 else .799),6.42,
+                         .157 if c.index==0 else .439,21.41 if c.index==0 else 17.,silver=c.index==0)
             self.prepare(hair,True)
             upper = Groom('Moustache',head,beard,list(moustache(look)),87,37,2.53,4.77,.518,9.)
             self.whiskers = [(ob,root_weights(ob,muscles)) for ob in (hair,upper)]
@@ -463,10 +492,25 @@ class Tresses:
             out[:,:,0] = exposure*(-(1.28 if take.role=='study' else .66)*gust+1.64*np.sin(4.71*t+phase)+.32*cos(1.6*t))
             out[:,:,1] = exposure*((2.45 if take.role=='study' else 1.4)*gust+1.23*np.cos(4.13*t+phase))
             out[:,:,2] = exposure*((1.338 if take.role=='study' else .51)*gust+.58*np.sin(4.37*t+phase))
-            return out*(.254 if front else .901 if take.role=='study' else .704)
+            if self.ritual and front:
+                out[:,:,1] -= exposure*(1.614+2.498*gust)
+                out[:,:,0] += exposure*(1.178+1.817*gust)
+            if self.ritual and not front:
+                out[:,:,0] -= exposure*(.284+.467*gust)
+                out[:,:,1] += exposure*(-.03-.03*gust)
+                out[:,:,2] -= exposure*(1.011+.254*gust)
+            if not front and self.merlin:
+                # Long free locks share the updraft. Give the finest
+                # hairs enough drag to follow their guide through the turn.
+                across = np.sin(phase/2.86)
+                out[:,:,1] -= exposure*(1.11+.41*gust)*np.sin(phase*.373+1.2)
+                out[:,:,2] -= exposure*(.33+.214*gust)*across
+            if front:
+                return out*(.51 if self.ritual else .254)
+            return out*(.901 if take.role=='study' else .704)
         frames = guide_motion(groom.rest*self.scale,take.count,matrices,contacts=collide,
-                               breeze=breeze,stiffness=1.64 if front else .76,
-                               drag_rate=10.54 if front else 8.4)
+                               breeze=breeze,stiffness=1.64 if front else .925 if self.merlin else .76,
+                               drag_rate=10.54 if front else 9.56 if self.merlin else 8.4)
         frames /= self.scale
         frames[:,:,:4] = groom.rest[None,:,:4]
         # At the limit of the bow the collar may be closer than the

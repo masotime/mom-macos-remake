@@ -162,7 +162,7 @@ class Loom:
         if horizontal:
             self.band(0,x-r,w,x+r,.135,silk=True)
         else:
-            self.band(x-r,0,x+r,h,.13,silk=True)
+            self.band(x-r,0,x+r,h,.026 if motif=='star' else .13,silk=True)
         for s in (-1,1):
             for k, t in [(1.,.113),(.78,.044)]:
                 self.stitch(line(x+s*r*k), max(1.,r*t))
@@ -180,7 +180,7 @@ class Loom:
                 self.stitch([p[::-1] if horizontal else p for p in path], .17*r)
             else:
                 arc = [(x+s*r*.49*sin(pi*j/24), c+j*run/24) for j in range(25)]
-                self.stitch([p[::-1] if horizontal else p for p in arc], .097*r)
+                self.stitch([p[::-1] if horizontal else p for p in arc], .049*r if motif=='star' else .097*r)
                 for j in (3,9,15):
                     a,b = arc[j]
                     da, db = -.77*r*s, run*.291
@@ -188,7 +188,7 @@ class Loom:
                         da *= -.56
                     if horizontal:
                         a,b,da,db=b,a,db,da
-                    self.drop(a,b,da,db,.183*r)
+                    self.drop(a,b,da,db,.081*r if motif=='star' else .183*r)
                 if motif in ('star','ice','thorn'):
                     x1,y1=x-.465*r*s,c+run*.655
                     self.flare(y1 if horizontal else x1,x1 if horizontal else y1,r*.263,6)
@@ -207,7 +207,7 @@ class Loom:
                     self.flare(x,y,ystep*(.197 if i%2 else .15),n,strength)
                 self.disc(x+xstep*.48,y,ystep*.019,strength)
 
-    def shader(self, title, ground, trim, metal):
+    def shader(self, title, ground, trim, metal, *, velvet=False):
         # Two 8-bit weaving plans in one linear texture. The third channel
         # holds stable warp and weft variation rather than object-space noise
         # sliding over the moving garment.
@@ -225,29 +225,39 @@ class Loom:
         if light>.27:
             metal = tuple(x*y for x,y in zip(metal,(.743,.414,.163) if metal[2]<.84
                                               else (.31,.451,.737)))
-        m = surface(title, ground, .59, sheen=.126)
+        m = surface(title, ground, .59, sheen=.069 if velvet else .126)
         uv = shader_node(m,'TexCoord').outputs['UV']
         fabric = shader_node(m, 'TexImage', image=tex, extension='EXTEND')
         paint(m, fabric.inputs[0], uv)
         separate = shader_node(m, 'SeparateColor')
         paint(m, separate.inputs[0], fabric.outputs['Color'])
         gold, facing, weft = separate.outputs[:3]
-        glaze = variation(m, 107, 3, uv, distortion=.152)
-        slub = variation(m, 717, 2, uv)
         dye = mix(m, ground, trim, facing)
-        pile = rgb_ramp(m, glaze, [(.29,(.27,)*3),(.72,(1.85,)*3)])
-        dye = mix(m, dye, pile, .79, 'MULTIPLY')
-        glint = rgb_ramp(m, slub, [(.31,(.69,)*3),(.66,(1.34,)*3)])
+        # A finer, less reflective velvet separates the gold stems from the
+        # star field under the warm light on the silver hair.
+        if velvet:
+            glaze = variation(m, 41, 5, uv, distortion=.152)
+            slub = variation(m, 177, 3, uv, distortion=.45)
+            pile = rgb_ramp(m, glaze, [(.29,(.23,)*3),(.72,(1.965,)*3)])
+            dye = mix(m, dye, pile, .82, 'MULTIPLY')
+            glint = rgb_ramp(m, slub, [(.33,(.46,)*3),(.64,(1.48,)*3)])
+        else:
+            glaze = variation(m, 107, 3, uv, distortion=.152)
+            slub = variation(m, 717, 2, uv)
+            pile = rgb_ramp(m, glaze, [(.29,(.27,)*3),(.72,(1.85,)*3)])
+            dye = mix(m, dye, pile, .79, 'MULTIPLY')
+            glint = rgb_ramp(m, slub, [(.31,(.69,)*3),(.66,(1.34,)*3)])
         wire = mix(m, metal, glint, .94, 'MULTIPLY')
         # A narrow dark thread follows the outline of pale brocade.
         if light>.27:
             stitch = rgb_ramp(m,gold,[(0.,(1.,)*3),(.284,(.56,)*3),(.95,(1.,)*3)])
             dye = mix(m,dye,stitch,1.,'MULTIPLY')
         bsdf(m, 'Base Color', mix(m, dye, wire, gold))
-        bsdf(m, 'Roughness', mix(m, (.63,)*3, (.32,)*3, gold))
+        cloth, wire = (.59, .43) if velvet else (.63, .32)
+        bsdf(m, 'Roughness', mix(m, (cloth,)*3, (wire,)*3, gold))
         bsdf(m, 'Metallic', mix(m, (.021,)*3, (.579,)*3, gold))
         bsdf(m, 'Emission Color', mix(m, (0.,0.,0.), metal, gold))
-        bsdf(m, 'Emission Strength', .066)
+        bsdf(m, 'Emission Strength', .047 if velvet else .066)
         low = relief(m, glaze, .0011, .63)
         raised = relief(m, gold, .00165, .88, low)
         relief(m, weft, .00024, .29, raised)
@@ -260,7 +270,7 @@ def patterned(title, part, motif, ground, trim, metal):
         fabric = Loom(1536, 900)
         fabric.field(47,48,motif,.74)
         for sign in (-1,1):
-            fabric.tree(768+sign*165,58,761,103,sign,motif)
+            fabric.tree(768+sign*167,57,749,101,sign,motif)
             fabric.lace(768+sign*67,17,14,motif)
             fabric.lace(768+sign*259,12,29,motif)
             fabric.tree(768+sign*327,63,747,54,sign,motif)
@@ -302,16 +312,20 @@ def patterned(title, part, motif, ground, trim, metal):
         fabric.lace(18,15,5,motif,horizontal=True)
     elif part == 'cope':
         fabric = Loom(724, 724)
-        fabric.field(66,74,motif,.96)
-        fabric.lace(671,44,9,motif)
-        fabric.lace(38,35,16,motif,horizontal=True)
         if motif=='star':
+            fabric.field(76,106,motif,1.16)
+            fabric.lace(635,57,20,motif)
+            fabric.lace(715,6,17,motif)
+            fabric.lace(53,48,21,motif,horizontal=True)
             fabric.lace(34,25,18,motif)
+            fabric.band(698,19,724,724,.19,silk=True)
         else:
+            fabric.field(66,74,motif,.96)
+            fabric.lace(671,44,9,motif)
+            fabric.lace(38,35,16,motif,horizontal=True)
             for i in range(9):
                 fabric.ornament(532+(i%2)*29,93+i*71,39,37,motif,(-1)**i)
-        # A wide border turns from the pin toward the wrist.
-        fabric.band(683,34,724,724,.29,silk=True)
+            fabric.band(683,34,724,724,.29,silk=True)
     elif part in ('mantle','cloak'):
         fabric = Loom(1024, 640)
         fabric.field(54,44,motif,.82)
@@ -332,12 +346,13 @@ def patterned(title, part, motif, ground, trim, metal):
     elif part == 'sleeve':
         fabric = Loom(1024, 512)
         if motif=='star':
-            fabric.field(96,64,motif,1.)
+            fabric.field(73,62,motif,1.12)
+            fabric.lace(419,64,29,motif,horizontal=True)
         else:
             fabric.field(59,44,motif,.984)
             for i in range(10):
                 fabric.ornament(51.+102.4*i,344,36,71,motif,(-1)**i)
-        fabric.lace(451,48,13,motif,horizontal=True)
+            fabric.lace(451,48,13,motif,horizontal=True)
         fabric.lace(503,7,31,motif,horizontal=True)
     elif part == 'collar':
         fabric = Loom(1024, 256)
@@ -375,7 +390,7 @@ def patterned(title, part, motif, ground, trim, metal):
         fabric.field(80,64,motif,.51)
         for s in (-1,1):
             fabric.lace(480+s*59,28,12,motif)
-    return fabric.shader(title, ground, trim, metal)
+    return fabric.shader(title, ground, trim, metal, velvet=motif=='star')
 
 
 def fabric_mesh(name, points, mat, parent, *, inside=None, closed=True, reverse=False,

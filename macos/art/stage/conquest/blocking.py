@@ -84,6 +84,17 @@ def study(t):
                     .6+1.41*lift+3.52*surge+.31*sin(5.44*t))
 
 
+def merlin_study(t):
+    """Turn into the light, counterturn with the head and lift the chin."""
+    p = study(t)
+    p.neck.x -= .053*ramp(t,.51,4.62)
+    p.neck.z -= .132*ramp(t,.52,3.76)
+    p.spine.z += .083*ramp(t,.33,3.52)
+    p.hip.x += .026*ramp(t,.45,3.88)
+    p.hip.y += .011*ramp(t,.45,3.88)
+    return p
+
+
 def offering(side, t):
     read, lift, surge = revelation(t)
     if side > 0:
@@ -193,10 +204,13 @@ def throw(side, t):
 class Take:
     def __init__(self, role, index):
         self.role = role
+        self.index = index
         self.build = BUILD[index]
         self.count = LENGTH[role]
         self.place, self.reach = {'study': (study, offering), 'cast': (cast, throw),
                                   'defend': (defend, shield)}[role]
+        if role == 'study' and index == 0:
+            self.place = merlin_study
         self.poses = [self.place(i/FPS) for i in range(self.count)]
 
     def wrist(self, side, turn):
@@ -212,6 +226,12 @@ class Take:
         shoulder = np.array([side*.188*self.build, .025, 1.459])
         hand, turn, pole, curl = self.reach(side, max(0., t))
         wrist = np.asarray(hand, dtype=float)
+        if self.role=='study' and self.index==0:
+            reach = ramp(t,.51,3.84)
+            if side>0:
+                wrist += reach*np.array([.06,-.023,.004])
+            else:
+                wrist += reach*np.array([-.041,.018,.012])
         if self.role != 'cast':
             wrist[0] += shoulder[0]-side*.188
         return shoulder, elbow(shoulder, wrist, pole), wrist, turn, curl
