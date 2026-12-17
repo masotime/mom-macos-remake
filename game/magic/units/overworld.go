@@ -750,11 +750,11 @@ func (unit *OverworldUnit) GetHeroExperienceLevel() HeroExperienceLevel {
     return ExperienceHero
 }
 
-// RankInputs applies overland Heroism before Warlord and Crusade. A
-// tactical cast only sets a floor on the rank already brought into battle.
+// Apply both forms of Heroism before Warlord and Crusade. Battle-only
+// enchantments are supplied by the army and never change earned XP.
 func (unit *OverworldUnit) RankInputs() (experience int, warlord, crusade bool) {
     experience = unit.Experience
-    if slices.Contains(unit.Enchantments, data.UnitEnchantmentHeroism) {
+    if unit.hasUnitEnchantment(data.UnitEnchantmentHeroism) {
         experience = max(experience, 120)
     }
     if unit.ExperienceInfo != nil {
@@ -769,11 +769,7 @@ func (unit *OverworldUnit) GetExperienceLevel() NormalExperienceLevel {
     if unit.Unit.Race == data.RaceFantastic {
         return ExperienceRecruit
     }
-    level := GetNormalExperienceLevel(unit.RankInputs())
-    if unit.HasEnchantment(data.UnitEnchantmentHeroism) {
-        return max(level, ExperienceElite)
-    }
-    return level
+    return GetNormalExperienceLevel(unit.RankInputs())
 }
 
 func (unit *OverworldUnit) GetMeleeAttackPower() int {

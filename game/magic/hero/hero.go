@@ -885,11 +885,7 @@ func (hero *Hero) GetExperienceLevel() units.NormalExperienceLevel {
 }
 
 func (hero *Hero) GetHeroExperienceLevel() units.HeroExperienceLevel {
-    level := units.GetHeroExperienceLevel(hero.RankInputs())
-    if hero.HasEnchantment(data.UnitEnchantmentHeroism) {
-        return max(level, units.ExperienceCommander)
-    }
-    return level
+    return units.GetHeroExperienceLevel(hero.RankInputs())
 }
 
 func (hero *Hero) ResetOwner() {

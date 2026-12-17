@@ -43,7 +43,7 @@ func (m *CombatModel) refreshBonuses() {
 
 // Begin_Combat_Turn applies special stats before rolling Confusion. A
 // spell that refreshes a target uses its controller at that instant.
-// A fresh summon has only regular stats until one of these refreshes.
+// The node aura is immediate. Other field bonuses wait for a refresh.
 func (u *ArmyUnit) refreshBattleStats() {
 	u.awaitingStats = false
 	u.statsReversed = u.controller() != u.Team
@@ -105,12 +105,12 @@ func (u *ArmyUnit) blackPrayer() bool {
 // The four strengths all respond to nodes, light and Mind Storm.
 // Black Prayer affects resistance twice as much as the other three.
 func (u *ArmyUnit) commonBonus() int {
-	if u.awaitingStats {
-		return 0
-	}
 	n := 0
 	if u.UnderNodeInfluence() {
 		n += 2
+	}
+	if u.awaitingStats {
+		return n
 	}
 	if u.GetRealm() == data.DeathMagic || u.GetRealm() == data.LifeMagic {
 		sign := 1

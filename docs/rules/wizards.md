@@ -108,16 +108,16 @@ The engine randomized every stock wizard's spells as well as unfilled custom slo
 
 ### Warlord, Crusade and Heroism
 
-The combat version of Heroism used to receive the same rank bonuses as the map version. The [1.31 bug notes](https://masterofmagic.fandom.com/wiki/Heroism) agree with the distinct paths in the code.
+HD now applies the same promotions to both versions of Heroism. The [1.31 bug notes](https://masterofmagic.fandom.com/wiki/Heroism) explain why the tactical cast gave lower ranks. See the [mechanics log](deviations.md#heroism-in-battle).
 
 | Source on a new unit | Neither bonus | Warlord or Crusade | Both |
 | --- | --- | --- | --- |
-| Overland Heroism on troops | Elite | Ultra Elite | Champion |
-| Tactical Heroism on troops | Elite | Elite | Elite |
-| Overland Heroism on a hero | Commander | Champion | Lord |
-| Tactical Heroism on a hero | Commander | Commander | Commander |
+| Both HD casts on troops | Elite | Ultra Elite | Champion |
+| DOS tactical cast on troops | Elite | Elite | Elite |
+| Both HD casts on a hero | Commander | Champion | Lord |
+| DOS tactical cast on a hero | Commander | Commander | Commander |
 
-An [overland cast](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/OverSpel.c#L1215-L1221) immediately [recalculates the lasting rank](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/CITYCALC.c#L1248-L1311). Earned experience stays unchanged. At 120 earned points, the enchantment ends, including on a fresh cast. Below that threshold it sets rank three before bonuses. [Battle stats](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/COMBINIT.c#L918-L934) instead set a minimum rank of three after promotions. They never demote an already higher rank. The [additional Crusade hit point calculation](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/COMBINIT.c#L371-L399) remains independent.
+An [overland cast](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/OverSpel.c#L1215-L1221) immediately [recalculates the lasting rank](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/CITYCALC.c#L1248-L1311). Earned experience stays unchanged. At 120 earned points, the enchantment ends, including on a fresh cast. Below that threshold it sets rank three before bonuses. The original [battle stats](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/COMBINIT.c#L918-L934) instead set a minimum rank of three after promotions. They never demote an already higher rank. The [additional Crusade hit point calculation](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/COMBINIT.c#L371-L399) remains independent.
 
 The [rank tests](../../game/magic/combat/health_test.go) cross four bonus combinations, ten experience values and two unit types, checking both casts, dispel, rank retention and spell expiration. See [troop ranks](../../game/magic/units/overworld.go) and [hero ranks](../../game/magic/hero/hero.go).
 

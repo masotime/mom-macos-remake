@@ -102,6 +102,27 @@ func TestLightningCommitsBeforeAnimation(t *testing.T) {
 	}
 }
 
+func TestNodeAuraOnArrival(t *testing.T) {
+	for _, creature := range []units.Unit{units.FireElemental, units.PhantomWarrior, units.EarthElemental} {
+		for _, node := range []data.MagicType{data.MagicNone, data.ChaosMagic, data.NatureMagic, data.SorceryMagic} {
+			m, _ := movementField(units.HighMenBowmen)
+			m.Influence = node
+			u := m.addNewUnit(m.AttackingArmy.Player, 6, 5, creature, units.FacingDown, true)
+			bonus := 0
+			if creature.Realm == node {
+				bonus = 2
+			}
+			for pass := range 2 {
+				if u.UnderNodeInfluence() != (bonus != 0) || u.GetMeleeAttackPower() != creature.MeleeAttackPower+bonus ||
+					u.GetDefense() != creature.Defense+bonus || u.GetResistance() != creature.Resistance+bonus {
+					t.Fatalf("%s in %v on pass %d has melee %d armor %d resist %d", creature.Name, node, pass, u.GetMeleeAttackPower(), u.GetDefense(), u.GetResistance())
+				}
+				u.refreshBattleStats()
+			}
+		}
+	}
+}
+
 func TestSummonFirstRoundStats(t *testing.T) {
 	for _, refresh := range []string{"round", "target", "field", "dispel"} {
 		t.Run(refresh, func(t *testing.T) {
@@ -120,8 +141,9 @@ func TestSummonFirstRoundStats(t *testing.T) {
 				return [4]int{u.GetMeleeAttackPower(), u.GetDefense(), u.GetResistance(), u.ToDefend(DamageModifiers{})}
 			}
 			base := [4]int{u.Unit.GetMeleeAttackPower(), u.Unit.GetDefense(), u.Unit.GetResistance(), u.Unit.GetToDefend()}
-			if stats() != base || u.IsInvisible() || u.UnderNodeInfluence() {
-				t.Fatalf("fresh %v want %v", stats(), base)
+			arrival := [4]int{base[0] + 2, base[1] + 2, base[2] + 2, base[3]}
+			if stats() != arrival || u.IsInvisible() || !u.UnderNodeInfluence() {
+				t.Fatalf("fresh %v want %v", stats(), arrival)
 			}
 			switch refresh {
 			case "round":

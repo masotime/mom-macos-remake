@@ -591,7 +591,7 @@ type ArmyUnit struct {
     ConfusionAction ConfusionAction
     confusionReversed bool // 1.31 controller changes retained across turns
     statsReversed bool // controller when special stats were last applied
-    awaitingStats bool // newly summoned with regular stats only
+    awaitingStats bool // newly summoned, only the local node aura applies
     retained retainedTraits
 
     // number of times this unit was attacked this turn
@@ -915,7 +915,7 @@ func (unit *ArmyUnit) IsMagicImmune(magic data.MagicType) bool {
 // true if this unit has the same realm as the current magic node
 func (unit *ArmyUnit) UnderNodeInfluence() bool {
     realm := unit.GetRealm()
-    return !unit.awaitingStats && realm != data.MagicNone && realm == unit.Model.Influence
+    return realm != data.MagicNone && unit.Model != nil && realm == unit.Model.Influence
 }
 
 type UnitResistance interface {

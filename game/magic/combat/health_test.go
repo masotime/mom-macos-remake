@@ -151,7 +151,7 @@ func TestHeroismRankOrder(t *testing.T) {
 				}
 				start, earned := rank(), base.GetExperience()
 				u.AddEnchantment(data.UnitEnchantmentHeroism)
-				if rank() != max(3, start) {
+				if rank() != max(3+bonus, start) || base.GetExperience() != earned {
 					t.Errorf("tactical %s mask %d XP %d: %d from %d", base.GetName(), mask, xp, rank(), start)
 				}
 				u.dispelEnchantment(data.UnitEnchantmentHeroism)

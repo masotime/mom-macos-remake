@@ -41,7 +41,7 @@ func ruleDescription(e help.HelpEntry) string {
 			text := creationCost(r) + "\x14" + retortEffect(r)
 			switch r {
 			case data.RetortWarlord:
-				text += " Overland Heroism adds this level after promotion. Heroism cast in battle can only raise a unit to Elite or a hero to Commander."
+				text += " Warlord adds one rank after Heroism promotes a unit, including during battle. It stacks with Crusade."
 			case data.RetortFamous:
 				text += " Each point of fame covers one gold of army wages per turn. The discount ends when wages reach zero."
 			case data.RetortConjurer:
@@ -65,7 +65,7 @@ func ruleDescription(e help.HelpEntry) string {
 		body = "Cast on the world map to bypass Weapon Immunity and add 10 percentage points to hit in melee or with ordinary ranged attacks. In 1.31 a cast during combat spends mana but gives neither benefit."
 	case 0x582a05745b11c1dc, 0xd7d72bff0af34eab:
 		title = "HEROISM"
-		body = "Raise a unit to at least Elite or a hero to Commander. Cast on the world map to add Warlord and Crusade after promotion. An in-battle cast gives no further levels. The lasting spell ends at 120 earned experience."
+		body = "Raise a unit to at least Elite or a hero to Commander. Warlord and Crusade each add one rank after promotion, even in battle. Earned experience stays the same. The lasting spell ends at 120 earned experience."
 	case 0xab7d7ac22a4aaf78, 0xbfeb4b4cf8c4d81f:
 		title = "BLACK CHANNELS"
 		body = "Make the unit permanently undead. Add 2 to existing melee, 1 to existing ranged attacks, 1 defense, 1 resistance and 1 hit per figure. Cold, poison and illusion immunity come from the spell. If dispelled in battle, these protections last until the fight ends."

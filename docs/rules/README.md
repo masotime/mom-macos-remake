@@ -6,6 +6,8 @@ The [standard campaign](campaign.md) ended in victory by conquest on turn 609. T
 
 For the follow-up on unit cards, movement, combat help, spell discovery and founding, see the [short playtest and regression checks](field-notes.md).
 
+See the [intentional gameplay changes](deviations.md) for the HD rules that differ from the 1.31 behavior documented below.
+
 ## Reference and method
 
 Use English DOS 1.31 (GOG labels it 1.3.1). Read the installed files locally, keep them outside Git and compare with the [version-pinned ReMoM reconstruction](https://github.com/jbalcomb/ReMoM/tree/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src). References below identify functions or offsets for comparison. The [wiki](https://masterofmagic.fandom.com/wiki/Master_of_Magic_Wiki) is especially useful for version changes and edge cases. The manual, Community Patch, Insecticide, Caster of Magic and the 2022 edition can disagree with the shipped DOS game. A source comparison, a regression test against a constructed example, and an observation in a real campaign are different levels of evidence.
