@@ -112,6 +112,9 @@ def likeness(c, close=False, book=False):
                 v[:,1] -= 2.41*gauss(ax,29.5,12.)*gauss(z,-8.,7.)*front
         if c.index in (1,9,11):
             color = tuple(t*s for t,s in zip(color,(.789,.872,.921)))
+        if book and c.index in (9,11):
+            color = tuple(t*s for t,s in zip(color,(.721,.676,.608)))
+            stubble[:] = unit(stubble + .121*eye_shadow(ax,z))
         lips = (color[0]*(.635 if soft else (.506 if c.index==0 else .461)),color[1]*blush*.584,color[2]*blush*.89)
         # Reduce the lower third and open the top of the cheeks in the
         # young faces. Retain the eye anchors used by the blink rig.

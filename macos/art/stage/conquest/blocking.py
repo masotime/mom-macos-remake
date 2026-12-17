@@ -29,6 +29,9 @@ HIP = Vector((0., .024, 1.055))
 # The pivot sits between the ears, behind the eyes.
 NECK = Vector((0., -.031, 1.703))
 PIVOT = Vector((0., -.079, .008))
+# Reach and tempo are related to build but also to the individual poses
+# in the painted references. Merlin's turn has a separately fitted arc.
+GESTURE = (0.,1.08,.94,.93,1.04,1.19,.859,1.02,1.17,.86,1.,.893,1.,.922)
 BUILD = (1., .948, .886, .974, 1.02, 1.09, .903, .984, 1.115, .911, 1.027, .885, 1.056, .885)
 
 
@@ -316,7 +319,20 @@ class Take:
         shoulder = np.array([side*.188*self.build, .025, 1.459])
         hand, turn, pole, curl = self.reach(side, max(0., t))
         wrist = np.asarray(hand, dtype=float)
-        if self.role=='study' and self.index==0:
+        if self.role=='study' and self.index!=0:
+            # Keep a relaxed crook at the elbow and let each hand open
+            # from the last two knuckles, leading with the index finger.
+            profile = GESTURE[self.index]
+            reach = ramp(t, .51+(profile-1.)*.81,3.53-.53*(profile-1.))
+            if side>0:
+                wrist += reach*np.array([.064*profile,-.026,.018+.261*(1.-profile)])
+                curl += .09*reach
+                turn = (turn[0]-.094*reach,turn[1]+.073*reach,turn[2]-.116*reach)
+            else:
+                wrist += reach*np.array([-.062*profile,.018,.059+.316*(1.-profile)])
+                curl += .068*reach
+                turn = (turn[0]-.094*reach,turn[1]-.227*reach,turn[2]+.131*profile*reach)
+        elif self.role=='study':
             # Turn up the near palm, reaching into the column with
             # the far hand. Both poses open from the same book cue.
             reach = ramp(t,.51,3.84)

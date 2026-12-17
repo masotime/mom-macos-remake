@@ -286,11 +286,12 @@ class Bell(Sleeve):
 
     def __init__(self,side,library,body,c,take):
         self.take, self.c = take,c
+        self.full_bell = take.role=='study' or (c.index==0 and take.ritual)
         super().__init__(side,library,body,c.outer,c.inner,c.gimp,c.skin)
         self.digits = None
         if c.index == 0 and take.role=='vortex' and side>0:
             self.hand.active_material = surface('Upturned palm',(.284,.073,.034),.76,grain=93,depth=.00073)
-        if c.index==0 and take.role=='study':
+        if c.index not in (6,7) and take.role=='study':
             self.palm(side)
         if c.index==6:
             from ossuary import Bones
@@ -322,6 +323,10 @@ class Bell(Sleeve):
         for pt, co in zip(self.curl.data,hand):
             pt.co = co
 
+        if self.c.index != 0:
+            base = rgb(self.c.pattern.skin)
+            self.hand.active_material = surface('Open hand',tuple(x*(.424 if self.c.index in (9,11) else .332) for x in base),.587,grain=57,depth=.00072)
+            return
         # Crease the palms along the knuckles and thumb pad.
         pad = np.clip((y+.006)*46.,0.,1.)
         thenar = np.exp(-((x-.004+.5*(z+.068))/.011)**2-((z+.064)/.036)**2)
@@ -351,7 +356,7 @@ class Bell(Sleeve):
             # A slight updraft catches the outer silk. The free edge
             # folds back towards the wizard as the light grows.
             blow = (.613 if side<0 else .601) if self.take.ritual else 1.
-            if self.take.ritual and self.c.index==0:
+            if self.full_bell:
                 blow *= .468 if side<0 else .326
             return layers*v*np.array([-.37*gust,.644*gust,.059*gust])*blow
 
@@ -390,7 +395,7 @@ class Bell(Sleeve):
         outer[:,:,2] += .046+.024*b
         outer[:,:,0] -= .014*u**2
         wrist = outer[:,-1:,:]
-        if self.c.index==0:
+        if self.full_bell:
             # Bias-cut cope with a scalloped lower edge. Pin one corner
             # beneath the brooch, the opposite beside the bracelet.
             crown = wrist.copy()
@@ -456,7 +461,7 @@ class Bell(Sleeve):
         k = np.minimum(j.astype(int),len(motion)-2)
         # The brooch pins this layer to the body at one end. The other
         # receives greater air pressure than the inner lining.
-        pressure = 1. if self.c.index==0 else 1.163
+        pressure = 1. if self.full_bell else 1.163
         p += (pressure*(motion[k,i]+(j-k)[...,None]*(motion[k+1,i]-motion[k,i]))@rot)*u[...,None]
         return p
 
@@ -510,7 +515,7 @@ class Bell(Sleeve):
             # A gathered wrist lets folds converge without tying the hem
             # to the forearm. Pleats run down the free edge of the facing.
             along += loose**.42*(v**2)*.036*np.sin(26*v-17*q+1.76*np.sin(4*q))
-        if self.c.index==0 and self.take.ritual:
+        if self.full_bell:
             if self.side<0:
                 along += .033*q*v**1.56+.024*v**1.56*loose**.56*np.sin(a)
                 lateral *= 1.-.251*v
@@ -530,7 +535,7 @@ class Bell(Sleeve):
         pleat = (1.-q)**1.93*np.sin(22*v+3*a+1.64*np.cos(a))
         height += .01*pleat+.01*np.sin(a)*np.sin(4*pi*v)
         p = axis[:,None,:]+lateral[...,None]*width+along[...,None]*forward
-        if self.c.index==0 and self.take.ritual and self.side>0:
+        if self.full_bell and self.side>0:
             # A small turn at the bottom of the cuff lets it hang
             # away from the elbow in a continuous length of cloth.
             fold = (.034*np.sin(16.*q+.73)+.029*np.sin(6.32*q-.65)+.019*np.cos(26.*q))
@@ -550,7 +555,7 @@ class Bell(Sleeve):
                 p[:,:,0] -= (.02+.031*s)*wave
                 p[:,:,1] += (.019+.057*s)*wave
                 height -= .051*q**1.1*v**2
-        if self.c.index==0 and self.side<0 and self.take.role=='study':
+        if self.side<0 and self.take.role=='study':
             roll = np.sin(a)
             # Flare below the elbow, taper to the point below the wrist.
             splay = (.044+.063*roll+.029*np.cos(10.51*q))*q**.73*v**2.15

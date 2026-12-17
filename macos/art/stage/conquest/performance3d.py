@@ -69,12 +69,11 @@ def iris(camera):
 
 
 def study_light(scene, index, *, book=False):
-    book = book and index==0
-    scene.view_settings.exposure = -.922
+    scene.view_settings.exposure = -1.09 if book and index in (4,9,11) else -.922
     sky((.06,.08,.117))
     lamp('Blue edge',(-1.,.77,2.45),(.561,.68,1.),71 if book else 137,.77,(0.,0.,1.3))
     gold = (1.,.691,.46) if index==0 else (1.,.681,.446)
-    lamp('Gold',(.414,-1.035,2.737),gold,59 if index==0 else 96,.811,(0.,0.,1.26))
+    lamp('Gold',(.414,-1.035,2.737),gold,59 if index==0 else 76 if book else 96,.811,(0.,0.,1.26))
     lamp('Bounce',(-1.37,-1.44,1.62),(1.,.733,.547),37,1.15,(0.,0.,1.23))
     lamp('Book',(.49,-.75,1.606),(1.,.673,.466),6.4,.29,(0.,-.051,1.68))
     lamp('Reflected',(.95,.29,1.28),(1.,.74,.383),27 if book else 48,.582,(0.,0.,1.29))
@@ -89,6 +88,9 @@ def study_light(scene, index, *, book=False):
             lamp('Edge',(-.623,.54,1.772),(.644,.698,1.),10.9,.18,(-.249,0.,1.594),angle=1.21)
         lamp('Floor bounce',(-.774,-.7,.641),(.77,.57,.446),12.,.55,(0,0,.71))
         lamp('Palm edge',(1.41,.31,2.28),(.638,.738,1.),12.,.29,(.7,0,1.95))
+    if book and index:
+        lamp('Paper bounce',(.428,-.478,1.864),(1.,.69,.46),1.23 if index in (2,3,4,8,10,12,13) else .493,.262,(.087,-.09,1.652),angle=1.13)
+        lamp('Robe rim',(-.9,.274,1.771),(.673,.719,1.),6.26,.341,(-.291,-.15,1.462),angle=1.17)
     lamp('Book spill',(.811,-.39,.82),(1.,.62,.279),6.,.371,(0.,0.,1.1))
 
 
@@ -150,6 +152,19 @@ class Actor:
             # Keep the silk and bullion distinct under the light of the book.
             c.trim = tuple(t*x for t,x in zip(c.trim,(.623,.572,.502)))
             c.gold = tuple(t*x for t,x in zip(c.gold,(.702,.599,.539)))
+        elif role=='study':
+            # Grade the woven thread against its own dye. Reflected light
+            # should read as cold silver on blue and warm gold on ivory.
+            if index==9:
+                c.ground = tuple(k*.793 for k in c.ground)
+                c.trim = tuple(k*.68 for k in c.trim)
+                c.gold = tuple(k*f for k,f in zip(c.gold,(1.23,1.29,1.38)))
+            elif index in (4,11):
+                c.ground = tuple(k*f for k,f in zip(c.ground,(.866,.86,.824)))
+                c.gold = tuple(x*f for x,f in zip(c.gold,(.836,.718,.561)))
+                c.trim = tuple(x*f for x,f in zip(c.trim,(.842,.763,.62)))
+            else:
+                c.gold = tuple(x*f for x,f in zip(c.gold,(.912,.868,.772)))
         root = self.root = link(c.pattern.name)
         self.body = link('Thorax',parent=root)
         if role=='study':
