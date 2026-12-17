@@ -657,30 +657,7 @@ func (hero *Hero) GetKnownSpells() []string {
 }
 
 func (hero *Hero) GetToHitMelee() int {
-    base := 30 + artifact.Accuracy(hero.GetArtifacts(), artifact.Melee)
-
-    level := hero.GetHeroExperienceLevel()
-    switch level {
-        case units.ExperienceHero:
-        case units.ExperienceMyrmidon:
-        case units.ExperienceCaptain: base += 10
-        case units.ExperienceCommander: base += 10
-        case units.ExperienceChampionHero: base += 10
-        case units.ExperienceLord: base += 20
-        case units.ExperienceGrandLord: base += 20
-        case units.ExperienceSuperHero: base += 20
-        case units.ExperienceDemiGod: base += 30
-    }
-
-    if hero.HasAbility(data.AbilityLucky) {
-        base += 10
-    }
-
-    if hero.HasEnchantment(data.UnitEnchantmentHolyWeapon) {
-        base += 10
-    }
-
-    return base + hero.GetAbilityToHit()
+    return hero.MeleeAccuracy(nil)
 }
 
 func (hero *Hero) GetToDefend() int {
@@ -938,23 +915,7 @@ func (hero *Hero) getBaseMeleeAttackPowerProgression(level units.HeroExperienceL
 }
 
 func (hero *Hero) GetMeleeAttackPower() int {
-    base := hero.GetBaseMeleeAttackPower()
-
-    for _, item := range hero.Equipment {
-        if item != nil {
-            base += item.StrengthFor(artifact.Melee)
-        }
-    }
-
-    for _, enchantment := range hero.GetEnchantments() {
-        base += hero.MeleeEnchantmentBonus(enchantment)
-    }
-
-    if hero.GetRealm() == data.ChaosMagic && hero.OverworldUnit.GlobalEnchantments.HasEnchantment(data.EnchantmentChaosSurge) {
-        base += 2
-    }
-
-    return base + hero.GetAbilityMelee()
+    return hero.StatValue(units.Melee, nil)
 }
 
 // returns a number that corresponds to the bonus this ability would apply.
@@ -1003,27 +964,7 @@ func (hero *Hero) getBaseRangedAttackPowerProgression(level units.HeroExperience
 }
 
 func (hero *Hero) GetRangedAttackPower() int {
-    base := hero.GetBaseRangedAttackPower()
-
-    if base == 0 {
-        return 0
-    }
-
-    attack := artifact.Missile
-    bonus := 0
-    if hero.Unit.GetRangedAttackDamageType() == units.DamageRangedMagical {
-        attack = artifact.MagicShot
-        bonus = hero.GetAbilityMagicRangedAttack()
-    }
-    for _, item := range hero.Equipment {
-        base += item.StrengthFor(attack)
-    }
-
-    for _, enchantment := range hero.GetEnchantments() {
-        base += hero.RangedEnchantmentBonus(enchantment)
-    }
-
-    return base + bonus
+    return hero.StatValue(units.Ranged, nil)
 }
 
 func (hero *Hero) GetBaseDefense() int {
@@ -1047,19 +988,7 @@ func (hero *Hero) getBaseDefenseProgression(level units.HeroExperienceLevel) int
 }
 
 func (hero *Hero) GetDefense() int {
-    base := hero.GetBaseDefense()
-
-    for _, item := range hero.Equipment {
-        if item != nil {
-            base += item.DefenseBonus()
-        }
-    }
-
-    for _, enchantment := range hero.GetEnchantments() {
-        base += hero.DefenseEnchantmentBonus(enchantment)
-    }
-
-    return base + hero.GetAbilityDefense()
+    return hero.StatValue(units.Armor, nil)
 }
 
 func (hero *Hero) GetBaseResistance() int {
@@ -1235,19 +1164,7 @@ func (hero *Hero) GetAbilityResearch() int {
 }
 
 func (hero *Hero) GetResistance() int {
-    base := hero.GetBaseResistance()
-
-    for _, item := range hero.Equipment {
-        if item != nil {
-            base += item.ResistanceBonus()
-        }
-    }
-
-    for _, enchantment := range hero.GetEnchantments() {
-        base += hero.ResistanceEnchantmentBonus(enchantment)
-    }
-
-    return base + hero.GetAbilityResistance()
+    return hero.StatValue(units.Resist, nil)
 }
 
 func (hero *Hero) GetFullHitPoints() int {

@@ -49,12 +49,17 @@ func (a *Artifact) StrengthFor(attack Attack) int {
 	return n
 }
 
+func (a *Artifact) AccuracyFor(attack Attack) int {
+	if !a.Supports(attack) {
+		return 0
+	}
+	return 10 * a.ToHitBonus()
+}
+
 func Accuracy(items []*Artifact, attack Attack) int {
 	bonus := 0
 	for _, a := range items {
-		if a.Supports(attack) {
-			bonus += 10 * a.ToHitBonus()
-		}
+		bonus += a.AccuracyFor(attack)
 	}
 	return bonus
 }

@@ -174,7 +174,7 @@ func (u *ArmyUnit) shortRange() (data.AbilityType, int) {
 	for _, ability := range []data.AbilityType{data.AbilityStoningGaze, data.AbilityDeathGaze} {
 		if u.HasAbility(ability) {
 			raw := u.Unit.GetRawUnit()
-			return ability, u.attackPower(raw.BaseGazeStrength() + u.commonBonus() + u.Model.GetLeadershipBonus(u)/2)
+			return ability, u.attackPower(raw.BaseGazeStrength()+u.commonBonus(nil)+u.Model.GetLeadershipBonus(u)/2, nil)
 		}
 	}
 	return data.AbilityNone, 0

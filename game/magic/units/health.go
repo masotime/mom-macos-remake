@@ -27,7 +27,9 @@ func RestoreFigureDamage(u StackUnit, oldHits int) {
 
 // Recompute all figure bonuses together so the battle model and the
 // underlying unit agree on the damage cap, including heroes.
-func (unit *OverworldUnit) GetFullHitPoints() int {
+func (unit *OverworldUnit) GetFullHitPoints() int { return unit.FigureHits(nil) }
+
+func (unit *OverworldUnit) FigureHits(trace *StatTrace) int {
 	var u StackUnit = unit
 	if unit.Parent != nil {
 		u = unit.Parent
@@ -45,10 +47,13 @@ func (unit *OverworldUnit) GetFullHitPoints() int {
 	hits := unit.Unit.GetHitPoints()
 	if u.IsHero() {
 		hits += min(level, 8)
+		if trace != nil {
+			trace.Add("Crusade in battle", hits-u.GetBaseHitPoints())
+		}
 		if u.HasAbility(data.AbilitySuperConstitution) {
-			hits += 3 * (level + 1) / 2
+			hits += trace.Add("Super Constitution", 3*(level+1)/2)
 		} else if u.HasAbility(data.AbilityConstitution) {
-			hits += level + 1
+			hits += trace.Add("Constitution", level+1)
 		}
 	} else {
 		if level >= 3 {
@@ -60,19 +65,22 @@ func (unit *OverworldUnit) GetFullHitPoints() int {
 		if level >= 6 {
 			hits++
 		}
+		if trace != nil {
+			trace.Add("Crusade in battle", hits-u.GetBaseHitPoints())
+		}
 	}
 	if u.HasEnchantment(data.UnitEnchantmentBlackChannels) {
-		hits++
+		hits += trace.Spell(data.UnitEnchantmentBlackChannels, 1)
 	}
 	// 1.31 only includes Lion Heart from an item in battle.
 	if slices.Contains(unit.Enchantments, data.UnitEnchantmentLionHeart) || combat && u.HasEnchantment(data.UnitEnchantmentLionHeart) {
-		hits += 3
+		hits += trace.Spell(data.UnitEnchantmentLionHeart, 3)
 	}
 	if unit.GlobalEnchantments != nil && unit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentCharmOfLife) {
-		hits += max(1, hits/4)
+		hits += trace.Add("Charm of Life", max(1, hits/4))
 	}
 	if combat {
-		hits += unit.ExtraEnchantments.ExtraHitPoints()
+		hits += trace.Add("Life Steal", unit.ExtraEnchantments.ExtraHitPoints())
 	}
 	return hits
 }

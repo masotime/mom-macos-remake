@@ -9,6 +9,7 @@ import (
 )
 
 type StackUnit interface {
+    StatSource
     ResetMoves()
     NaturalHeal(rate float64)
     IsFlying() bool

@@ -104,10 +104,10 @@ func (u *ArmyUnit) blackPrayer() bool {
 
 // The four strengths all respond to nodes, light and Mind Storm.
 // Black Prayer affects resistance twice as much as the other three.
-func (u *ArmyUnit) commonBonus() int {
+func (u *ArmyUnit) commonBonus(t *units.StatTrace) int {
 	n := 0
 	if u.UnderNodeInfluence() {
-		n += 2
+		n += t.Add("Node", 2)
 	}
 	if u.awaitingStats {
 		return n
@@ -118,107 +118,130 @@ func (u *ArmyUnit) commonBonus() int {
 			sign = -1
 		}
 		if u.Model.IsEnchantmentActive(data.CombatEnchantmentTrueLight, TeamEither) {
-			n += sign
+			n += t.Add("True Light", sign)
 		}
 		if u.Model.IsEnchantmentActive(data.CombatEnchantmentDarkness, TeamEither) {
-			n -= sign
+			n += t.Add("Darkness", -sign)
 		}
 	}
 	if u.blackPrayer() {
-		n--
+		n += t.Add("Black Prayer", -1)
 	}
 	if u.HasCurse(data.UnitCurseMindStorm) {
-		n -= 5
+		n += t.Add("Mind Storm", -5)
 	}
 	return n
 }
 
-func (u *ArmyUnit) GetResistance() int {
+func (u *ArmyUnit) GetResistance() int        { return u.StatValue(units.Resist, nil) }
+func (u *ArmyUnit) GetDefense() int           { return u.StatValue(units.Armor, nil) }
+func (u *ArmyUnit) GetMeleeAttackPower() int  { return u.StatValue(units.Melee, nil) }
+func (u *ArmyUnit) GetRangedAttackPower() int { return u.StatValue(units.Ranged, nil) }
+
+// Apply battle effects in their original order. Multipliers and caps record
+// their actual change after rounding, so each column sums to the card.
+func (u *ArmyUnit) StatValue(k units.Stat, t *units.StatTrace) int {
+	n := u.Unit.StatValue(k, t)
+	switch k {
+	case units.Melee:
+		return u.meleePower(n, t)
+	case units.Ranged:
+		return u.rangedPower(n, u.shotType(), t)
+	case units.Armor:
+		return u.armorPower(n, t)
+	case units.Resist:
+		return u.resistPower(n, t)
+	}
+	return n
+}
+
+func (u *ArmyUnit) resistPower(n int, t *units.StatTrace) int {
 	if u.HasCurse(data.UnitCurseWarpCreatureResistance) {
+		t.Add("Warp Creature", -n)
 		return 0
 	}
 	// The hero's own map stat already includes personal Prayermaster.
-	n := u.Unit.GetResistance() + u.commonBonus() + u.bonuses().resistance - prayerMaster(u)
+	n += u.commonBonus(t) + t.Add("Army resistance", u.bonuses().resistance-prayerMaster(u))
 	if u.blackPrayer() {
-		n--
+		n += t.Add("Black Prayer", -1)
 	}
 	if u.highPrayer() {
-		n += 3
+		n += t.Add("High Prayer", 3)
 	} else if u.prayer() {
-		n++
+		n += t.Add("Prayer", 1)
 	}
 	for _, e := range u.Enchantments {
 		if !slices.Contains(u.Unit.GetEnchantments(), e) {
-			n += u.Unit.ResistanceEnchantmentBonus(e)
+			n += t.Spell(e, u.Unit.ResistanceEnchantmentBonus(e))
 		}
 	}
 	// Negative resistance matters for life drain.
 	return n
 }
 
-func (u *ArmyUnit) GetDefense() int {
+func (u *ArmyUnit) armorPower(n int, t *units.StatTrace) int {
 	if u.HasEnchantment(data.UnitEnchantmentBerserk) {
+		t.Add("Berserk", -n)
 		return 0
 	}
-	n := u.Unit.GetDefense() + u.commonBonus() + u.GetHolyBonusModifier()
+	n += u.commonBonus(t) + t.Add("Holy Bonus", u.GetHolyBonusModifier())
 	if u.Unit.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin) {
-		n += 3
+		n += t.Add("Demon Skin", 3)
 	}
 	if u.HasCurse(data.UnitCurseVertigo) {
-		n--
+		n += t.Add("Vertigo", -1)
 	}
 	if u.highPrayer() {
-		n += 2
+		n += t.Add("High Prayer", 2)
 	}
 	for _, e := range u.Enchantments {
 		if !slices.Contains(u.Unit.GetEnchantments(), e) {
-			n += u.Unit.DefenseEnchantmentBonus(e)
+			n += t.Spell(e, u.Unit.DefenseEnchantmentBonus(e))
 		}
 	}
 	if u.HasCurse(data.UnitCurseWarpCreatureDefense) {
-		n /= 2
+		n += t.Add("Warp Creature", n/2-n)
 	}
-	return max(0, n)
+	return n + t.Add("Minimum", max(0, -n))
 }
 
 func (u *ArmyUnit) metalFires() bool {
 	return u.GetRace() != data.RaceFantastic && !u.HasEnchantment(data.UnitEnchantmentFlameBlade) && u.hasBattleBonus(data.CombatEnchantmentMetalFires)
 }
 
-func (u *ArmyUnit) attackPower(n int) int {
+func (u *ArmyUnit) attackPower(n int, t *units.StatTrace) int {
 	if u.HasCurse(data.UnitCurseShatter) {
-		n = min(n, 1)
+		n += t.Add("Shatter", min(n, 1)-n)
 	}
-	return max(0, n)
+	return n + t.Add("Minimum", max(0, -n))
 }
 
-func (u *ArmyUnit) GetMeleeAttackPower() int {
-	n := u.Unit.GetMeleeAttackPower()
+func (u *ArmyUnit) meleePower(n int, t *units.StatTrace) int {
 	if n == 0 && !u.UnderNodeInfluence() {
 		return 0
 	}
-	n += u.commonBonus() + u.GetHolyBonusModifier() + u.Model.GetLeadershipBonus(u)
+	n += u.commonBonus(t) + t.Add("Holy Bonus", u.GetHolyBonusModifier()) + t.Add("Leadership", u.Model.GetLeadershipBonus(u))
 	if u.highPrayer() {
-		n += 2
+		n += t.Add("High Prayer", 2)
 	}
 	if u.metalFires() {
-		n++
+		n += t.Add("Metal Fires", 1)
 	}
 	if u.HasCurse(data.UnitCurseWeakness) {
-		n -= 2
+		n += t.Add("Weakness", -2)
 	}
 	for _, e := range u.Enchantments {
 		if n > 0 && !slices.Contains(u.Unit.GetEnchantments(), e) {
-			n += u.Unit.MeleeEnchantmentBonus(e)
+			n += t.Spell(e, u.Unit.MeleeEnchantmentBonus(e))
 		}
 	}
 	if u.HasEnchantment(data.UnitEnchantmentBerserk) {
-		n *= 2
+		n += t.Add("Berserk", n)
 	}
 	if u.HasCurse(data.UnitCurseWarpCreatureMelee) {
-		n /= 2
+		n += t.Add("Warp Creature", n/2-n)
 	}
-	return u.attackPower(n)
+	return u.attackPower(n, t)
 }
 
 func (u *ArmyUnit) shotType() artifact.Attack {
@@ -231,42 +254,38 @@ func (u *ArmyUnit) shotType() artifact.Attack {
 	return artifact.OtherRanged
 }
 
-func (u *ArmyUnit) rangedPower(n int, kind artifact.Attack) int {
+func (u *ArmyUnit) rangedPower(n int, kind artifact.Attack, t *units.StatTrace) int {
 	if n == 0 {
 		return 0
 	}
-	n += u.commonBonus()
+	n += u.commonBonus(t)
 	if kind != artifact.MagicShot {
-		n += u.Model.GetLeadershipBonus(u) / 2
+		n += t.Add("Leadership", u.Model.GetLeadershipBonus(u)/2)
 	}
 	if (kind == artifact.Missile || kind == artifact.Thrown) && u.metalFires() {
-		n++
+		n += t.Add("Metal Fires", 1)
 	}
 	if kind == artifact.Missile && u.HasCurse(data.UnitCurseWeakness) {
-		n -= 2
+		n += t.Add("Weakness", -2)
 	}
 	for _, e := range u.Enchantments {
 		if slices.Contains(u.Unit.GetEnchantments(), e) {
 			continue
 		}
 		if kind == artifact.Thrown {
-			n += units.ThrownEnchantmentBonus(e)
+			n += t.Spell(e, units.ThrownEnchantmentBonus(e))
 		} else {
-			n += u.Unit.RangedEnchantmentBonus(e)
+			n += t.Spell(e, u.Unit.RangedEnchantmentBonus(e))
 		}
 	}
-	return u.attackPower(n)
-}
-
-func (u *ArmyUnit) GetRangedAttackPower() int {
-	return u.rangedPower(u.Unit.GetRangedAttackPower(), u.shotType())
+	return u.attackPower(n, t)
 }
 
 func (u *ArmyUnit) GetAbilityValue(a data.AbilityType) float32 {
 	v := u.Unit.GetAbilityValue(a)
 	switch a {
 	case data.AbilityThrown:
-		return float32(u.rangedPower(int(v), artifact.Thrown))
+		return float32(u.rangedPower(int(v), artifact.Thrown, nil))
 	case data.AbilityFireBreath, data.AbilityLightningBreath, data.AbilityDoomGaze:
 		// The mutation is reapplied after temporary bonuses and penalties.
 		if a == data.AbilityFireBreath && u.Unit.HasEnchantment(data.UnitEnchantmentChaosChannelsFireBreath) {
@@ -275,7 +294,7 @@ func (u *ArmyUnit) GetAbilityValue(a data.AbilityType) float32 {
 		if v == 0 {
 			return 0
 		}
-		return float32(u.attackPower(int(v) + u.commonBonus() + u.Model.GetLeadershipBonus(u)/2))
+		return float32(u.attackPower(int(v)+u.commonBonus(nil)+u.Model.GetLeadershipBonus(u)/2, nil))
 	}
 	return v
 }

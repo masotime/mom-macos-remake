@@ -222,10 +222,7 @@ func (unit *OverworldUnit) GetAbilityValue(ability data.AbilityType) float32 {
                 value += 2
             }
             if ability == data.AbilityThrown {
-                switch unit.WeaponBonus {
-                    case data.WeaponMythril: value++
-                    case data.WeaponAdamantium: value += 2
-                }
+                value += float32(weaponPower(unit.WeaponBonus))
                 for _, e := range unit.Enchantments {
                     value += float32(ThrownEnchantmentBonus(e))
                 }
@@ -473,33 +470,7 @@ func (unit *OverworldUnit) GetMaxHealth() int {
 }
 
 func (unit *OverworldUnit) GetToHitMelee() int {
-    base := 30 + int(unit.GetAbilityValue(data.AbilityToHit))
-
-    level := unit.GetExperienceLevel()
-    switch level {
-        case ExperienceRecruit:
-        case ExperienceRegular:
-        case ExperienceVeteran:
-        case ExperienceElite: base += 10
-        case ExperienceUltraElite: base += 20
-        case ExperienceChampionNormal: base += 30
-    }
-
-    switch unit.WeaponBonus {
-        case data.WeaponMagic: base += 10
-        case data.WeaponMythril: base += 10
-        case data.WeaponAdamantium: base += 10
-    }
-
-    if unit.HasAbility(data.AbilityLucky) {
-        base += 10
-    }
-
-    if unit.HasEnchantment(data.UnitEnchantmentHolyWeapon) {
-        base += 10
-    }
-
-    return base
+    return unit.MeleeAccuracy(nil)
 }
 
 func (unit *OverworldUnit) GetCastingSkill() float32 {
@@ -773,28 +744,7 @@ func (unit *OverworldUnit) GetExperienceLevel() NormalExperienceLevel {
 }
 
 func (unit *OverworldUnit) GetMeleeAttackPower() int {
-    base := unit.GetBaseMeleeAttackPower()
-
-    if base == 0 {
-        return 0
-    }
-
-    modifier := 0
-
-    switch unit.WeaponBonus {
-        case data.WeaponMythril: modifier += 1
-        case data.WeaponAdamantium: modifier += 2
-    }
-
-    for _, enchantment := range unit.Enchantments {
-        modifier += unit.MeleeEnchantmentBonus(enchantment)
-    }
-
-    if unit.GetRealm() == data.ChaosMagic && unit.GlobalEnchantments.HasEnchantment(data.EnchantmentChaosSurge) {
-        modifier += 2
-    }
-
-    return base + modifier
+    return unit.StatValue(Melee, nil)
 }
 
 func (unit *OverworldUnit) GetBaseRangedAttackPower() int {
@@ -824,28 +774,7 @@ func (unit *OverworldUnit) RangedEnchantmentBonus(enchantment data.UnitEnchantme
 }
 
 func (unit *OverworldUnit) GetRangedAttackPower() int {
-    base := unit.GetBaseRangedAttackPower()
-
-    if base == 0 {
-        return 0
-    }
-
-    if unit.GetRangedAttackDamageType() == DamageRangedPhysical || unit.GetRangedAttackDamageType() == DamageRangedBoulder {
-        switch unit.WeaponBonus {
-            case data.WeaponMythril: base += 1
-            case data.WeaponAdamantium: base += 2
-        }
-    }
-
-    for _, enchantment := range unit.Enchantments {
-        base += unit.RangedEnchantmentBonus(enchantment)
-    }
-
-    if unit.GetRealm() == data.ChaosMagic && unit.GlobalEnchantments.HasEnchantment(data.EnchantmentChaosSurge) {
-        base += 2
-    }
-
-    return base
+    return unit.StatValue(Ranged, nil)
 }
 
 func (unit *OverworldUnit) GetBaseDefense() int {
@@ -865,30 +794,11 @@ func (unit *OverworldUnit) GetBaseDefense() int {
 }
 
 func (unit *OverworldUnit) GetDefense() int {
-    base := unit.GetBaseDefense()
-
-    modifier := 0
-
-    switch unit.WeaponBonus {
-        case data.WeaponMythril: modifier += 1
-        case data.WeaponAdamantium: modifier += 2
-    }
-
-    for _, enchantment := range unit.Enchantments {
-        modifier += unit.DefenseEnchantmentBonus(enchantment)
-    }
-
-    return base + modifier
+    return unit.StatValue(Armor, nil)
 }
 
 func (unit *OverworldUnit) GetResistance() int {
-    base := unit.GetBaseResistance()
-
-    for _, enchantment := range unit.Enchantments {
-        base += unit.ResistanceEnchantmentBonus(enchantment)
-    }
-
-    return base
+    return unit.StatValue(Resist, nil)
 }
 
 func (unit *OverworldUnit) GetBaseResistance() int {

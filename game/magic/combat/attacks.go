@@ -29,41 +29,36 @@ func (u *ArmyUnit) attackAbility(kind artifact.Attack, ability data.AbilityType,
 	return raw.HasAbility(ability)
 }
 
+// Accuracy includes battlefield modifiers that don't depend on a target.
+// Range, counterattacks, concealment and enemy defense are applied next.
+func (u *ArmyUnit) Accuracy(kind artifact.Attack, t *units.StatTrace) int {
+	chance := units.AttackAccuracy(u.Unit, kind, t)
+	if u.highPrayer() {
+		chance += t.Add("High Prayer", 10)
+	} else if u.prayer() {
+		chance += t.Add("Prayer", 10)
+	}
+	if u.HasCurse(data.UnitCurseVertigo) {
+		chance += t.Add("Vertigo", -20)
+	}
+	if !u.awaitingStats && u.Model.IsEnchantmentActive(data.CombatEnchantmentWarpReality, TeamEither) && u.GetRealm() != data.ChaosMagic {
+		chance += t.Add("Warp Reality", -20)
+	}
+
+	return chance
+}
+
 func (u *ArmyUnit) attackChance(d *ArmyUnit, kind artifact.Attack, distance int, counter bool) int {
-	chance := u.Unit.GetToHitMelee()
-	// The sheet includes melee gear and material bonuses. Ranged
-	// weapon accuracy applies to regular shots only.
-	if kind != artifact.Melee {
-		chance -= artifact.Accuracy(u.GetArtifacts(), artifact.Melee)
-	}
-	if kind == artifact.Missile || kind == artifact.OtherRanged || kind == artifact.MagicShot {
-		chance += artifact.Accuracy(u.GetArtifacts(), kind)
-	}
+	chance := u.Accuracy(kind, nil)
 	switch kind {
 	case artifact.Melee:
 		chance -= d.ToDefend(DamageModifiers{}) - 30
-	case artifact.MagicShot, artifact.Thrown, artifact.Breath, artifact.Gaze:
-		if u.Unit.HasEnchantment(data.UnitEnchantmentHolyWeapon) {
-			chance -= 10
-		}
-		if u.Unit.GetWeaponBonus() != data.WeaponNone {
-			chance -= 10
-		}
-	default:
+	case artifact.Missile, artifact.OtherRanged:
 		penalty := distance / 3
 		if u.HasAbility(data.AbilityLongRange) {
 			penalty = min(penalty, 1)
 		}
 		chance -= penalty * 10
-	}
-	if u.prayer() {
-		chance += 10
-	}
-	if u.HasCurse(data.UnitCurseVertigo) {
-		chance -= 20
-	}
-	if !u.awaitingStats && u.Model.IsEnchantmentActive(data.CombatEnchantmentWarpReality, TeamEither) && u.GetRealm() != data.ChaosMagic {
-		chance -= 20
 	}
 	if d.IsInvisible() && !u.HasAbility(data.AbilityIllusionsImmunity) {
 		chance -= 10
