@@ -46,6 +46,8 @@ On the map, click **gold**, **mana** or **food** in the narrow strip below the z
 
 In **Magic**, click **Power Base**, or any heading or amount for **Mana**, **Research** or **Skill**. The casting skill, mana reserve, research topic and skill left at the bottom also open the relevant report. Use **Itemize** on Power to check individual buildings. The [allocation report](../../docs/rules/economy.md#magic-allocation-and-town-power) follows the current sliders. Close it to return to those settings.
 
+Use the `income` probe on a Channeler campaign with at least eleven costs. Compare the summary (`IN01`) to **Itemize** and **Next** (`IN05`, `IN06`). The sources change while the empire subtotal, discount and payment stay together above the total. On Gold (`IN07`), verify the Fame credit against army pay. Local reductions stay with the unit. A second check with four research bonuses exercises the room needed for the rounding row (`IN02`).
+
 | Report | What to look for |
 | --- | --- |
 | Gold | City revenue, trade, minerals, noble heroes and conversion of surplus food. Costs include buildings and army wages. Fame offsets at most the wages due. |

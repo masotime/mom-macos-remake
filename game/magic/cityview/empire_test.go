@@ -1,6 +1,9 @@
 package cityview
 
 import (
+	"slices"
+	"testing"
+
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -10,7 +13,6 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/set"
-	"testing"
 )
 
 func (productionValley) GetAllGlobalEnchantments() map[data.BannerType]*set.Set[data.Enchantment] {
@@ -86,8 +88,11 @@ func TestAllocationAccounts(t *testing.T) {
 		t.Fatalf("expected 6 base and 85%% bonus, got %+v", a)
 	}
 	seen := map[string]bool{}
-	for _, row := range a.entries {
+	for _, row := range slices.Concat(a.entries, a.adjustments) {
 		seen[row.source] = true
+	}
+	if len(a.adjustments) != 5 || a.adjustments[4].source != "Rounding" {
+		t.Fatalf("Apply the four bonuses to the same base before rounding: %v", a.adjustments)
 	}
 	for _, name := range []string{"Library", "Power allocation", "Spellbooks", "Nature Mastery", "Conjurer", "Sage Master", "Rounding"} {
 		if !seen[name] {
@@ -146,7 +151,7 @@ func assertAccount(t *testing.T, p *player.Player, w budgetWorld, r EmpireResour
 	}
 	for _, itemize := range []bool{true, false} {
 		var earned, spent float64
-		for _, row := range a.rows(itemize) {
+		for _, row := range slices.Concat(a.rows(itemize, ledgerCapacity), a.adjustments) {
 			if row.expense {
 				spent -= row.change
 			} else {
@@ -191,7 +196,7 @@ func TestEmpireFoodAndGold(t *testing.T) {
 			check()
 		}
 	}
-	if a := empireAccount(p, w, EmpireGold); len(a.rows(true)) <= len(a.rows(false)) {
+	if a := empireAccount(p, w, EmpireGold); len(a.rows(true, ledgerCapacity)) <= len(a.rows(false, ledgerCapacity)) {
 		t.Fatal("expected summary to combine repeated sources")
 	}
 	p.AddEnchantment(data.EnchantmentTimeStop)
@@ -261,7 +266,16 @@ func TestCombinedManaUpkeep(t *testing.T) {
 		if got := p.ManaPerTurn(9, w); got != expected {
 			t.Fatalf("total %d, got %d want %d", total, got, expected)
 		}
-		assertAccount(t, p, w, EmpireMana, expected)
+		a := assertAccount(t, p, w, EmpireMana, expected)
+		if base, cost := a.subtotals(); base != 9 || cost != float64(total) {
+			t.Fatalf("Expected allocated mana and combined upkeep after local discounts, got %v / %v", base, cost)
+		}
+		if len(a.adjustments) != 2 || a.adjustments[0].source != "Mana Focusing" ||
+			a.adjustments[0].expense || a.adjustments[0].change != 2 ||
+			a.adjustments[1].source != "Channeler discount" || !a.adjustments[1].expense ||
+			a.adjustments[1].change != float64(total-total/2) {
+			t.Fatalf("Incorrect global adjustments for %d MP: %+v", total, a.adjustments)
+		}
 	}
 }
 

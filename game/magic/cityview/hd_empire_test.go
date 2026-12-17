@@ -21,16 +21,16 @@ func TestLedgerSummaryShowsUpkeepOnFirstPage(t *testing.T) {
 	a.upkeep(buildingGroup, "Building · Temple", "Town", 2)
 	a.upkeep(buildingGroup, "Building · Library", "Town", 1)
 	a.upkeep(wagesGroup, "Army · Guard 0", "Town", 1)
-	a.pay("Fame discount", "3 fame", -3)
-	if rows := a.rows(false); len(rows) != 7 || rows[0].source != "Bank" {
+	if rows := a.rows(false, ledgerCapacity); len(rows) != 6 || rows[0].source != "Bank" {
 		t.Fatalf("small empires should see named sources: %v", rows)
 	}
 	for i := 1; i < 14; i++ {
 		a.upkeep(wagesGroup, fmt.Sprintf("Army · Guard %d", i), "Town", 1)
 	}
+	a.adjust("Fame discount", "3 fame", 3, true)
 	original := slices.Clone(a.entries)
-	summary := a.rows(false)
-	want := map[string]float64{"Taxes": 50, tradeGroup: 30, buildingGroup: -3, wagesGroup: -14, "Fame discount": 3}
+	summary := a.rows(false, ledgerCapacity)
+	want := map[string]float64{"Taxes": 50, tradeGroup: 30, buildingGroup: -3, wagesGroup: -14}
 	if len(summary) != len(want) || len(summary) > ledgerCapacity {
 		t.Fatalf("expected all categories on one page: %v", summary)
 	}
@@ -40,8 +40,8 @@ func TestLedgerSummaryShowsUpkeepOnFirstPage(t *testing.T) {
 		}
 		delete(want, e.source)
 	}
-	details := a.rows(true)
-	if len(details) != len(original) || !slices.Equal(a.entries, original) || !slices.Equal(a.rows(false), summary) {
+	details := a.rows(true, ledgerCapacity)
+	if len(details) != len(original) || !slices.Equal(a.entries, original) || !slices.Equal(a.rows(false, ledgerCapacity), summary) {
 		t.Fatal("itemization lost entries or changed the original account")
 	}
 	if details[0].source != "Bank" || a.net() != 66 {
@@ -190,9 +190,9 @@ func TestFameInGoldSummary(t *testing.T) {
 	}
 	a.upkeep(buildingGroup, "Building · Guild", "Town", 150)
 	a.upkeep(buildingGroup, "Building · Shrine", "Town", 1)
-	a.pay("Fame discount", "4 fame", -4)
-	l := ledger{kind: EmpireGold, account: a, rows: a.rows(false), hasDetails: true}
-	if l.pages() != 1 || len(l.visible()) != 11 || l.visible()[10].source != "Fame discount" || a.net() != 67 {
+	a.adjust("Fame discount", "4 fame", 4, true)
+	l := ledger{kind: EmpireGold, account: a, rows: a.rows(false, ledgerCapacity), hasDetails: true}
+	if l.pages() != 1 || len(l.visible()) != 10 || len(a.adjustments) != 1 || a.adjustments[0].source != "Fame discount" || a.net() != 67 {
 		t.Fatal(l.rows)
 	}
 	l.toggle()
@@ -200,12 +200,73 @@ func TestFameInGoldSummary(t *testing.T) {
 		t.Fatal("changed detail spacing")
 	}
 	l.turn(2)
-	if len(l.visible()) != 4 {
+	if len(l.visible()) != 3 {
 		t.Fatal("missing itemized costs")
 	}
 	l.toggle()
-	if l.page != 0 || len(l.visible()) != 11 {
+	if l.page != 0 || len(l.visible()) != 10 {
 		t.Fatal("did not return to complete summary")
+	}
+}
+
+func TestGlobalAdjustmentsStayBelowEveryPage(t *testing.T) {
+	p := budgetPlayer()
+	p.Wizard.Retorts = []data.Retort{data.RetortChanneler}
+	// Ten spirits, Just Cause and three Endurances, as in the field report.
+	for i := range 10 {
+		p.AddUnit(units.MakeOverworldUnit(units.MagicSpirit, i, 9, data.PlaneArcanus))
+	}
+	p.AddEnchantment(data.EnchantmentJustCause)
+	for i := range 3 {
+		u := units.MakeOverworldUnit(units.HighMenSwordsmen, i, 10, data.PlaneArcanus)
+		u.AddEnchantment(data.UnitEnchantmentEndurance)
+		p.AddUnit(u)
+	}
+	var l ledger
+	l.selectAccount(p, budgetWorld{short: true}, EmpireMana)
+	if !l.hasDetails || len(l.rows) != 3 || l.account.net() != -8 {
+		t.Fatalf("missing sources or wrong payment: %+v", l)
+	}
+	for range 2 {
+		seen := 0
+		for page := range l.pages() {
+			if l.page != page {
+				t.Fatal(l.page)
+			}
+			adj := l.account.adjustments
+			if _, expense := l.account.subtotals(); expense != 16 || len(adj) != 1 ||
+				adj[0].source != "Channeler discount" || adj[0].change != 8 ||
+				adj[0].origin != "Pay 8 of 16 MP upkeep" {
+				t.Fatalf("changed adjustment on page %d: %v", page, adj)
+			}
+			for _, row := range l.visible() {
+				if row.change >= 0 {
+					t.Fatal("rebate in ordinary costs", row)
+				}
+				seen++
+			}
+			l.turn(1)
+		}
+		if seen != len(l.rows) || l.itemize && seen != 14 {
+			t.Fatal("missing costs", seen, l.rows)
+		}
+		l.toggle()
+	}
+	// A different account cannot carry the discount across tabs.
+	l.selectAccount(p, budgetWorld{short: true}, EmpirePower)
+	if len(l.account.adjustments) != 0 {
+		t.Fatal(l.account)
+	}
+}
+
+func TestLedgerLayoutReservesAdjustmentRows(t *testing.T) {
+	for n := range 7 {
+		l := ledger{kind: EmpireResearch, rows: make([]accountEntry, 23)}
+		l.account.adjustments = make([]accountEntry, n)
+		top, step, total := l.footer()
+		if top+step*(n+1) != total || top < 60+6*l.capacity() || l.capacity() <= 0 {
+			t.Fatalf("overlapping rows with %d adjustments", n)
+		}
 	}
 }
 

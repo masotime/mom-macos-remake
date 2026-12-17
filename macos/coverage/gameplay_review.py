@@ -25,7 +25,10 @@ CHAPTERS = {
     "Magic": [
         ("IN00", "Distribution", "Click any heading or amount, or Power Base. Closing a report preserves the sliders and locks."),
         ("IN04", "Power base", "Follow contributions from towns, guilds and nodes before allocation. Use Itemize in the game for individual sources."),
-        ("IN01", "Mana", "The Magic screen shows production. The report subtracts upkeep and credits discounts to show the net change."),
+        ("IN01", "Mana", "Unit costs and spells add up before the Channeler discount. The subtotal covers the entire empire."),
+        ("IN05", "Unit costs", "Itemize separates the costs. The empire subtotal and adjustments stay below the list."),
+        ("IN06", "Other costs", "Turn the page to check additional costs against the same subtotal and payment."),
+        ("IN07", "Gold", "Fame reduces army pay up to the full cost of wages. Building costs stay unchanged."),
         ("IN02", "Research", "Buildings and Sage heroes can produce research even when the slider is at zero. Check the current topic below the total."),
         ("IN03", "Skill", "The top shows training points per turn. Below, see what each hero at the fortress contributes to overland casting."),
     ],

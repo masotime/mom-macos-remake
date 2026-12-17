@@ -57,6 +57,7 @@ const (
 
 type account struct {
 	entries          []accountEntry
+	adjustments      []accountEntry
 	income, expenses float64
 	note             string
 	casting          *castingSummary
@@ -76,16 +77,37 @@ type fortressCaster struct {
 
 func (a *account) net() int { return int(math.Round(a.income - a.expenses)) }
 
-func (a *account) add(name, origin string, change float64, expense bool, group string) {
-	if change == 0 {
+func (a *account) record(rows *[]accountEntry, row accountEntry) {
+	if row.change == 0 {
 		return
 	}
-	a.entries = append(a.entries, accountEntry{name, origin, change, expense, group})
-	if expense {
-		a.expenses -= change
+	*rows = append(*rows, row)
+	if row.expense {
+		a.expenses -= row.change
 	} else {
-		a.income += change
+		a.income += row.change
 	}
+}
+
+func (a *account) add(name, origin string, change float64, expense bool, group string) {
+	a.record(&a.entries, accountEntry{name, origin, change, expense, group})
+}
+
+// Modifiers on a combined amount stay in calculation order below the
+// subtotal on every page. Local effects such as Conjurer stay on the unit.
+func (a *account) adjust(name, origin string, change float64, expense bool) {
+	a.record(&a.adjustments, accountEntry{name, origin, change, expense, ""})
+}
+
+func (a *account) subtotals() (income, expenses float64) {
+	for _, row := range a.entries {
+		if row.expense {
+			expenses -= row.change
+		} else {
+			income += row.change
+		}
+	}
+	return
 }
 
 func (a *account) earn(name, origin string, value int) {
@@ -98,10 +120,10 @@ func (a *account) upkeep(group, name, origin string, cost int) {
 
 // Sort independently of map iteration. Itemization is lossless, even for
 // identical units in the same stack. Only the summary combines occurrences.
-func (a *account) rows(itemize bool) []accountEntry {
+func (a *account) rows(itemize bool, capacity int) []accountEntry {
 	rows := slices.Clone(a.entries)
 	rows = groupEntries(rows, itemize)
-	if itemize || len(rows) <= ledgerCapacity {
+	if itemize || len(rows) <= capacity {
 		return rows
 	}
 	// Keep named sources when they fit. For a large empire, show army
@@ -201,7 +223,7 @@ func (a *account) gold(p *player.Player) {
 	}
 	fame := p.GetFame()
 	discount := min(wages, fame)
-	a.pay("Fame discount", fmt.Sprintf("%d fame", fame), -discount)
+	a.adjust("Fame discount", fmt.Sprintf("%d fame · %d GP army pay", fame, wages), float64(discount), true)
 	a.note = goldNote(wages, discount, food)
 }
 
@@ -233,7 +255,7 @@ func (a *account) mana(p *player.Player, world EmpireEconomy) {
 	power := world.PowerSources(p, nil)
 	allocated, _, _ := p.PowerDistribution.Allocate(power)
 	a.earn("Power allocation", fmt.Sprintf("%.1f%% of %d power", p.PowerDistribution.Mana*100, power), allocated)
-	a.earn("Mana Focusing", "25% of allocated mana, rounded down", p.ManaFromPower(power)-allocated)
+	a.adjust("Mana Focusing", fmt.Sprintf("25%% of %d MP allocated", allocated), float64(p.ManaFromPower(power)-allocated), false)
 	for u := range p.Units() {
 		cost := p.UnitManaUpkeep(u)
 		origin := unitOrigin(p, u)
@@ -253,7 +275,8 @@ func (a *account) mana(p *player.Player, world EmpireEconomy) {
 		a.upkeep(globalGroup, spell.String(), "Global enchantment", spell.UpkeepMana())
 	}
 	upkeep := int(a.expenses)
-	a.pay("Channeler discount", "Half the combined upkeep", p.ManaUpkeep(upkeep)-upkeep)
+	due := p.ManaUpkeep(upkeep)
+	a.adjust("Channeler discount", fmt.Sprintf("Pay %d of %d MP upkeep", due, upkeep), float64(upkeep-due), true)
 	a.note = fmt.Sprintf("%.1f%% of %d power goes to mana. Open Power to see its sources.", p.PowerDistribution.Mana*100, power)
 	if world.ManaShortActive() {
 		a.note = "Mana Short halts power generation. Upkeep still applies."
@@ -272,9 +295,9 @@ func (a *account) power(p *player.Player, world EmpireEconomy) {
 	})
 	raw := a.income - a.expenses
 	if raw < 0 {
-		a.add("Minimum power", "Cannot fall below zero", -raw, true, "")
+		a.adjust("Minimum power", "Cannot fall below zero", -raw, true)
 	} else if raw > float64(total) {
-		a.add("Rounding", "Whole power only", float64(total)-raw, false, "")
+		a.adjust("Rounding", "Whole power only", float64(total)-raw, false)
 	}
 	mana, research, skill := p.PowerDistribution.Allocate(total)
 	a.note = fmt.Sprintf("Allocated before bonuses     ·     Mana %d     ·     Research %d     ·     Skill %d", mana, research, skill)
@@ -304,16 +327,16 @@ func (a *account) research(p *player.Player, power int) {
 		}
 	}
 	base := int(p.SpellResearchPerTurn(power))
-	a.earn("Minimum research", "Cannot fall below zero", base-a.net())
+	a.adjust("Minimum research", "Cannot fall below zero", float64(base-a.net()), false)
 	spell := p.ResearchingSpell
 	if !spell.Valid() {
 		a.note = "Choose a spell to apply its research bonuses."
 		return
 	}
 	bonus := spellbook.ResearchModifiers(&p.Wizard, spell, func(name string, percent int) {
-		a.add(name, fmt.Sprintf("+%d%% of %d RP", percent, base), float64(base*percent)/100, false, "")
+		a.adjust(name, fmt.Sprintf("+%d%% of %d RP", percent, base), float64(base*percent)/100, false)
 	})
-	a.add("Rounding", "Whole points only", -float64(base*bonus%100)/100, false, "")
+	a.adjust("Rounding", "Whole points only", -float64(base*bonus%100)/100, false)
 	a.note = fmt.Sprintf("%s     ·     %d base RP     ·     +%d%% before rounding", spell.DisplayName(), base, bonus)
 }
 
@@ -321,7 +344,7 @@ func (a *account) skill(p *player.Player, power int) {
 	_, _, allocated := p.PowerDistribution.Allocate(power)
 	total := p.CastingSkillPerTurn(power)
 	a.earn("Power allocation", fmt.Sprintf("%.1f%% of %d power", p.PowerDistribution.Skill*100, power), allocated)
-	a.earn("Archmage", "+50%, rounded down", total-allocated)
+	a.adjust("Archmage", fmt.Sprintf("+50%% of %d allocated", allocated), float64(total-allocated), false)
 	c := &castingSummary{wizard: p.ComputeCastingSkill(), archmage: p.Wizard.RetortEnabled(data.RetortArchmage)}
 	c.fortress = p.FortressSkillSources(func(name string, skill, help int) {
 		c.heroes = append(c.heroes, fortressCaster{name, skill, help})

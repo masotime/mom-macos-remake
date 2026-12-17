@@ -26,23 +26,37 @@ type ledger struct {
 func (l *ledger) selectAccount(p *player.Player, world EmpireEconomy, kind EmpireResource) {
 	l.kind = kind
 	l.account = empireAccount(p, world, kind)
-	l.rows = l.account.rows(false)
-	l.hasDetails = len(l.rows) < len(l.account.entries)
 	l.itemize = false
+	l.rows = l.account.rows(false, l.capacity())
+	l.hasDetails = len(l.rows) < len(l.account.entries)
 	l.page = 0
-	if kind == EmpirePower && len(l.account.entries) <= ledgerCapacity {
+	if kind == EmpirePower && len(l.account.entries) <= l.capacity() {
 		l.toggle()
 	}
 }
 
-// Keep wages, building maintenance and the Fame credit together when
-// a grouped summary narrowly exceeds one page. Long item lists keep the
-// larger line spacing and page size even when their last page is short.
-func (l *ledger) capacity() int {
-	if !l.itemize && l.kind == EmpireGold {
-		return 13
+// Keep the subtotal and its adjustments directly above the total, even
+// while paging through individual costs. Training has a single source
+// (power allocation) and uses the lower half for the casting breakdown.
+func (l *ledger) footer() (top, step, total int) {
+	n := len(l.account.adjustments)
+	if l.account.casting != nil {
+		return 83 - n*12, 12, 83
 	}
-	return ledgerCapacity
+	if n == 0 {
+		return 140, 0, 140
+	}
+	step = max(7, 11-n)
+	return 140 - (n+1)*step, step, 140
+}
+
+func (l *ledger) capacity() int {
+	top, _, _ := l.footer()
+	limit := ledgerCapacity
+	if !l.itemize && l.kind == EmpireGold {
+		limit = 13
+	}
+	return max(1, min(limit, (top-60)/6))
 }
 func (l *ledger) pages() int { return resourcePageCount(len(l.rows), l.capacity()) }
 func (l *ledger) turn(n int) { l.page = max(0, min(l.pages()-1, l.page+n)) }
@@ -51,7 +65,7 @@ func (l *ledger) toggle() {
 		return
 	}
 	l.itemize = !l.itemize
-	l.rows = l.account.rows(l.itemize)
+	l.rows = l.account.rows(l.itemize, l.capacity())
 	l.page = 0
 }
 func (l *ledger) visible() []accountEntry {
@@ -267,25 +281,45 @@ func (l *ledger) draw(dst *ebiten.Image, p *player.Player, a float32) {
 		}
 		skin.Center(dst, label, image.Rect(x, y, x+43, y+h), size, ink, a)
 	}
-	totalY := 140
+	top, adjustmentStep, totalY := l.footer()
 	if l.account.casting != nil {
-		totalY = 83
 		if len(l.rows) == 0 {
 			skin.Center(dst, "No power allocated to training", image.Rect(25, 57, 295, 81), 8, skin.Quiet, a)
 		}
 	} else if len(l.rows) == 0 {
 		skin.Center(dst, "No income or expenses this turn", image.Rect(25, 78, 295, 112), 9, skin.Quiet, a)
 	}
-	step := min(12, 80/min(l.capacity(), max(1, len(l.rows))))
+	drawEntry := func(row accountEntry, y, height int) {
+		size := min(8.0, float64(height)*.87)
+		skin.Text(dst, row.source, image.Rect(28, y, 118, y+height), size, skin.Cream, a)
+		skin.Text(dst, row.origin, image.Rect(121, y, 199, y+height), size, skin.Quiet, a)
+		number(row.change, row.expense, y, height, size)
+	}
+	step := min(12, (top-60)/min(l.capacity(), max(1, len(l.rows))))
 	for i, row := range l.visible() {
 		y := 57 + i*step
 		if i%2 == 0 {
 			skin.Fill(dst, image.Rect(25, y, 295, y+step), skin.Selected, .34*a)
 		}
-		size := min(8.0, float64(step)*.87)
-		skin.Text(dst, row.source, image.Rect(28, y, 118, y+step), size, skin.Cream, a)
-		skin.Text(dst, row.origin, image.Rect(121, y, 199, y+step), size, skin.Quiet, a)
-		number(row.change, row.expense, y, step, size)
+		drawEntry(row, y, step)
+	}
+	if len(l.account.adjustments) > 0 {
+		skin.Line(dst, 25, top-1, 270, a)
+		y := top
+		if l.account.casting == nil {
+			income, costs := l.account.subtotals()
+			size := min(8., float64(adjustmentStep)*.87)
+			skin.Fill(dst, image.Rect(25, y, 295, y+adjustmentStep), skin.Selected, .52*a)
+			skin.Text(dst, "Empire subtotal", image.Rect(28, y, 118, y+adjustmentStep), size, skin.Gold, a)
+			skin.Text(dst, "Before adjustments", image.Rect(121, y, 199, y+adjustmentStep), size, skin.Quiet, a)
+			number(income, false, y, adjustmentStep, size)
+			number(-costs, true, y, adjustmentStep, size)
+			y += adjustmentStep
+		}
+		for _, row := range l.account.adjustments {
+			drawEntry(row, y, adjustmentStep)
+			y += adjustmentStep
+		}
 	}
 	skin.Line(dst, 25, totalY-1, 270, a)
 	skin.Text(dst, "Total per turn", image.Rect(28, totalY, 191, totalY+13), 8.5, skin.Gold, a)

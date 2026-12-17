@@ -526,6 +526,16 @@ func (q *audit) magicIncome() {
 		if i < 4 {
 			q.centered(fmt.Sprintf("IN%02d", i+1), s.Draw)
 		}
+		if i == 0 {
+			// The same global adjustments should stay below every page
+			// of unit costs. Then check the Fame credit on the Gold tab.
+			for j, point := range [][2]int{{49, 178}, {204, 178}, {45, 35}} {
+				update(point[0], point[1], "left", 1)
+				update(point[0], point[1], "up", 1)
+				update(-1, -1, "", 2)
+				q.centered(fmt.Sprintf("IN%02d", j+5), s.Draw)
+			}
+		}
 		update(263, 179, "left", 1)
 		update(263, 179, "up", 1)
 		update(-1, -1, "", 8)
