@@ -364,7 +364,11 @@ def court(head,c):
         wing = link('Ear',pos=(.14*s,.018,.082),parent=hat,rot=(.48,s*.46,0.))
         block('Wing',(0.,0.,0.),(.06,.176,.044),velvet,wing,radius=.015)
         cord('Braid',[(.03*s,-.072,.0),(.032*s,.0,.02),(.03*s,.068,.0)],.00234,c.metal,wing)
-        hook = link('Tie',pos=(.183*s,-.048,.035),parent=hat)
+        # Tie the tassel to the end of the piping. Its pivot must follow
+        # the wing's local tilt even when the wizard bows out of the light.
+        hook = link('Tie',pos=(.028*s,-.069,.002),parent=wing)
+        ellipsoid('Clasp',(0.,0.,0.),(.008,.009,.008),c.gimp,hook,n=16)
+        hook.rotation_euler = wing.rotation_euler.to_quaternion().inverted().to_euler()
         fringe = link('Tassel',parent=hook)
         cord('Thread',[(0.,0.,0.),(0.,0.,-.057)],.0021,c.metal,fringe)
         for z in (-.023,-.038,-.055):

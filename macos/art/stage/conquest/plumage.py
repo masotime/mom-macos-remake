@@ -100,13 +100,15 @@ class Plumes:
 
     def fan(self):
         c = self.c
-        ellipsoid('Head piece',(0.,.076,.07),(.118,.133,.103),c.inner,self.head,n=40)
+        # The fitted band runs above the eyebrows. Keep its underside
+        # clear of the moving eyelids even when the brow furrows.
+        ellipsoid('Head piece',(0.,.073,.093),(.114,.121,.076),c.inner,self.head,n=58)
         # A jade mask with a lowered brow between two chased side plates.
         head = self.head
         jade = surface('Greenstone',(.017,.201,.137),.32,.124,grain=140,depth=.0024)
         trim = surface('Patina',(.001,.029,.019),.533)
-        mask = link('Storm',parent=head,pos=(0.,-.056,.082),rot=(.236,0.,0.))
-        block('Idol',(0.,0.,0.),(.099,.059,.102),jade,mask,.016)
+        mask = link('Storm',parent=head,pos=(0.,-.064,.109),rot=(.193,0.,0.))
+        block('Idol',(0.,0.,0.),(.092,.051,.086),jade,mask,.016)
         for i in (-1.,1.):
             ellipsoid('Socket',(i*.023,-.029,.009),(.019,.004,.016),trim,mask,n=14)
             ellipsoid('Inlay',(i*.023,-.032,.009),(.012,.006,.011),c.metal,mask,n=14)
@@ -116,9 +118,9 @@ class Plumes:
         block('Bridge',(0.,-.034,0.),(.016,.023,.03),jade,mask,.003)
         for i in range(-8,9):
             a = pi/8*i
-            block('Tablet',(.111*sin(a),.07-.129*cos(a),.076),(.047,.026,.054),
+            block('Tablet',(.111*sin(a),.07-.129*cos(a),.079),(.047,.026,.054),
                   c.metal,head,.005,rot=(0.,0.,a))
-            block('Tile',(.118*sin(a),.07-.145*cos(a),.076),(.03,.007,.029),
+            block('Tile',(.118*sin(a),.07-.145*cos(a),.079),(.03,.007,.029),
                   jade if i%2 else c.inner,head,.003,rot=(0.,0.,a))
         for s in (-1.,1.):
             heraldry(head,(s*.12,.062,.048),.045,c,s*1.57,rays=9)
