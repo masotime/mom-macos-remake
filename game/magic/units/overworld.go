@@ -144,7 +144,7 @@ func (unit *OverworldUnit) SetEnchantmentProvider(provider EnchantmentProvider) 
 func (unit *OverworldUnit) AddEnchantment(enchantment data.UnitEnchantment) {
     // A map cast immediately recalculates rank, cancelling Heroism at
     // earned Elite or Commander even if this spell was just cast.
-    if enchantment == data.UnitEnchantmentHeroism && unit.Experience >= 120 {
+    if enchantment == data.UnitEnchantmentHeroism && unit.Experience >= HeroismExperience {
         return
     }
     unit.Enchantments = append(unit.Enchantments, enchantment)
@@ -407,7 +407,7 @@ func (unit *OverworldUnit) AddExperience(amount int) {
         unit.Experience = min(120, unit.Experience)
     }
 
-    if unit.Experience >= 120 && unit.HasEnchantment(data.UnitEnchantmentHeroism) {
+    if unit.Experience >= HeroismExperience && unit.HasEnchantment(data.UnitEnchantmentHeroism) {
         unit.RemoveEnchantment(data.UnitEnchantmentHeroism)
     }
 }
@@ -721,12 +721,15 @@ func (unit *OverworldUnit) GetHeroExperienceLevel() HeroExperienceLevel {
     return ExperienceHero
 }
 
+// HeroismExperience is the training floor before promotion bonuses.
+const HeroismExperience = 120
+
 // Apply both forms of Heroism before Warlord and Crusade. Battle-only
 // enchantments are supplied by the army and never change earned XP.
 func (unit *OverworldUnit) RankInputs() (experience int, warlord, crusade bool) {
     experience = unit.Experience
     if unit.hasUnitEnchantment(data.UnitEnchantmentHeroism) {
-        experience = max(experience, 120)
+        experience = max(experience, HeroismExperience)
     }
     if unit.ExperienceInfo != nil {
         warlord = unit.ExperienceInfo.HasWarlord()

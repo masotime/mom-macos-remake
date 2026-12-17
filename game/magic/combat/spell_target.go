@@ -77,7 +77,9 @@ func (u *ArmyUnit) targetRating(s spellbook.Spell, friendly bool) int {
 				return -1
 			}
 		case "Heroism":
-			if u.GetExperienceData().ToInt() > 2 {
+			// Elite and Ultra Elite can still benefit if promotions
+			// brought the unit there before it earned 120 XP.
+			if u.GetExperience() >= units.HeroismExperience {
 				return -1
 			}
 		case "Stone Skin":

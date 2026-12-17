@@ -10,6 +10,8 @@ Both HD casts set the experience used for rank calculation to at least 120 befor
 
 The [rank inputs](../../game/magic/units/overworld.go) also supply [hero ranks](../../game/magic/hero/hero.go). The [combat rank tests](../../game/magic/combat/health_test.go) cover both kinds of unit and all combinations of promotions.
 
+[Auto-combat targeting](../../game/magic/combat/spell_target.go) evaluates earned XP for the same reason. A 60 XP unit with both bonuses already displays Ultra Elite, but can reach Champion with Heroism. The [planner tests](../../game/magic/combat/spell_plan_test.go) also check that it skips units with an active cast or at least 120 earned XP.
+
 ## Summons in nodes
 
 The [1.31 combat summon](combat.md) waited for the first special stat refresh. In HD a new creature of the node's realm receives +2 to melee, existing ranged strength, defense and resistance as soon as it arrives. The bonus applies once. Off-realm summons and unrelated delayed effects follow the original refresh schedule.

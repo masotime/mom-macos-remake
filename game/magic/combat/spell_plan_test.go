@@ -208,6 +208,37 @@ func TestRetailBattleSpells(t *testing.T) {
 	t.Logf("%d spells chosen at different skill levels", len(choices))
 }
 
+func TestAutoHeroismPromotions(t *testing.T) {
+	spell := spellbook.Spell{Name: "Heroism", SpellType: 15}
+	for mask := range 4 {
+		m := planningField(spellbook.Spells{})
+		p := m.AttackingArmy.Player.(*playerlib.Player)
+		if mask&1 != 0 {
+			p.Wizard.Retorts = []data.Retort{data.RetortWarlord}
+		}
+		if mask&2 != 0 {
+			p.AddEnchantment(data.EnchantmentCrusade)
+		}
+		for _, u := range []*ArmyUnit{m.AttackingArmy.units[0], m.AttackingArmy.AddUnit(hero.MakeHeroSimple(hero.HeroBrax))} {
+			u.Model, u.Team = m, TeamAttacker
+			u.Unit.SetExperienceInfo(p.MakeExperienceInfo())
+			u.Unit.AddExperience(60)
+			if u.targetRating(spell, true) < 0 {
+				t.Errorf("mask %d rejected %s with 60 XP at rank %d", mask, u.Unit.GetName(), u.GetExperienceData().ToInt())
+			}
+			u.AddEnchantment(data.UnitEnchantmentHeroism)
+			if u.targetRating(spell, true) >= 0 {
+				t.Fatal("AI would cast Heroism twice")
+			}
+			u.dispelEnchantment(data.UnitEnchantmentHeroism)
+			u.Unit.AddExperience(60)
+			if u.targetRating(spell, true) >= 0 {
+				t.Fatal("AI would cast Heroism at 120 earned XP")
+			}
+		}
+	}
+}
+
 func TestCombatBeneficialTargets(t *testing.T) {
 	m := planningField(spellbook.Spells{})
 	a := m.AttackingArmy
