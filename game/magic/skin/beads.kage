@@ -1,0 +1,11 @@
+//kage:unit pixels
+package main
+
+// The local radius is interpolated from the corners of the quad. Both
+// edges are evaluated in output pixels, including during the final dive.
+func Fragment(_ vec4, local vec2, tint vec4, radii vec4) vec4 {
+    d := length(local)
+    outer := clamp(radii.x+.5-d,0,1)
+    inner := clamp(radii.y+.5-d,0,1)
+    return vec4(tint.rgb,1)*(tint.a*(outer-inner))
+}

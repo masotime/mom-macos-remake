@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 var Laboratory = sync.OnceValue(func() *ebiten.Image { return sheet("laboratory") })
@@ -87,7 +86,8 @@ func Motes(dst *ebiten.Image, center image.Point, width, height int, t float64, 
 	if width <= 0 || height <= 0 || a <= 0 {
 		return
 	}
-	for i := range 54 {
+	var lights beads
+	for i := range moteCount {
 		k := float64(i)
 		life := math.Mod(.618034*k+t*(.009+.003*math.Sin(k)), 1)
 		theta := k*2.39996 + t*.045 + life*2.6
@@ -96,8 +96,9 @@ func Motes(dst *ebiten.Image, center image.Point, width, height int, t float64, 
 		y := float32(float64(center.Y) + math.Sin(theta)*rx*.18 - life*float64(height))
 		v := float32(math.Sin(life * math.Pi))
 		size := max(.9, min(4, float32(width)*.008)) * (.6 + .5*v)
-		vector.FillCircle(dst, x, y, 3.7*size, fade(tint, .1*a*v), true)
-		vector.FillCircle(dst, x, y, 1.9*size, fade(tint, .32*a*v), true)
-		vector.FillCircle(dst, x, y, size, fade(Cream, a*v), true)
+		lights.fill(x, y, 3.7*size, fade(tint, .1*a*v))
+		lights.fill(x, y, 1.9*size, fade(tint, .32*a*v))
+		lights.fill(x, y, size, fade(Cream, a*v))
 	}
+	lights.draw(dst)
 }
