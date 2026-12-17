@@ -2057,7 +2057,6 @@ func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, unit *Army
 }
 
 func (model *CombatModel) route(x1, y1 int, unit *ArmyUnit, goal func(image.Point) bool) (pathfinding.Path, bool) {
-    canTraverseWall := unit.CanTraverseWall()
     v := unit.travel()
 
     vortexTiles := make(map[image.Point]bool)
@@ -2099,12 +2098,12 @@ func (model *CombatModel) route(x1, y1 int, unit *ArmyUnit, goal func(image.Poin
                     }
 
                     // if the unit is not flying, then it can't move through a cloud tile
-                    if canMove && !canTraverseWall && model.IsCloudTile(x, y) != model.IsCloudTile(cx, cy) {
+                    if canMove && !v.throughWall && model.IsCloudTile(x, y) != model.IsCloudTile(cx, cy) {
                         canMove = false
                     }
 
                     // can't move through a city wall
-                    if canMove && !canTraverseWall && model.InsideCityWall(cx, cy) != model.InsideCityWall(x, y) && (model.ContainsWall(x, y) || model.ContainsWall(cx, cy)) {
+                    if canMove && !v.throughWall && model.InsideCityWall(cx, cy) != model.InsideCityWall(x, y) && (model.ContainsWall(x, y) || model.ContainsWall(cx, cy)) {
                         // FIXME: handle destroyed walls here
                         if !model.IsCityWallGate(x, y) && !model.IsCityWallGate(cx, cy) {
                             canMove = false

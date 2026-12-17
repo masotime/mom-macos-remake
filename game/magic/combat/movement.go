@@ -11,13 +11,13 @@ import (
 // Movement costs are half-points. Resolve flight, web, and water walking once
 // per search, since a path may be requested on every pointer movement.
 type battleTravel struct {
-	field           *CombatModel
-	air, swim, sail bool
+	field                        *CombatModel
+	air, swim, sail, throughWall bool
 }
 
 func (u *ArmyUnit) travel() battleTravel {
 	return battleTravel{field: u.Model, air: u.IsFlying() || u.CanTeleport(),
-		swim: u.IsSwimmer() || u.HasAbility(data.AbilityNonCorporeal), sail: u.Unit.IsSailing()}
+		throughWall: u.CanTraverseWall(), swim: u.IsSwimmer() || u.HasAbility(data.AbilityNonCorporeal), sail: u.Unit.IsSailing()}
 }
 
 func (v battleTravel) terrain(t *Tile) int {

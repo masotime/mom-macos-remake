@@ -85,6 +85,25 @@ func (s *CombatScreen) advanceCues() {
 	q.active = slices.DeleteFunc(q.active, func(c cue) bool { return c.tick >= c.clip.Frames })
 }
 
+// Both human and automatic casters must finish the cast before issuing
+// another command. A summon queues its rise separately from the circle,
+// and an impact (e.g. a revival) can queue a second animation.
+func (s *CombatScreen) resolveCast(yield coroutine.YieldFunc) CombatUpdates {
+	var updates CombatUpdates
+	for {
+		if s.ProcessEvents(yield).SingleAuto {
+			updates.SingleAuto = true
+		}
+		if len(s.Model.Projectiles) > 0 || s.Model.RemoteProjectiles > 0 {
+			s.doProjectiles(yield)
+		}
+		s.finishCues(yield)
+		if len(s.Events) == 0 {
+			return updates
+		}
+	}
+}
+
 // Animate any remaining cues before victory, defeat or a new command.
 // Cues triggered during an attack also run during its recovery frames.
 func (s *CombatScreen) finishCues(yield coroutine.YieldFunc) {

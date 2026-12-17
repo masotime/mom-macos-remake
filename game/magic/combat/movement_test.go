@@ -4,9 +4,13 @@ import (
 	"image"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
+	"github.com/kazzmir/master-of-magic/lib/set"
 )
 
 func movementField(raw units.Unit) (*CombatModel, *ArmyUnit) {
@@ -16,6 +20,76 @@ func movementField(raw units.Unit) (*CombatModel, *ArmyUnit) {
 	u.X, u.Y, u.MovesLeft = 5, 5, fraction.FromInt(3)
 	m.setTileUnit(5, 5, u)
 	return m, u
+}
+
+func TestNewPhantomsCrossCityWalls(t *testing.T) {
+	for _, raw := range []units.Unit{units.PhantomWarrior, units.PhantomBeast} {
+		sections := 0
+		for y := 8; y <= 11; y++ {
+			for x := 9; x <= 12; x++ {
+				a := strategicFixture(true, units.HighMenSpearmen, units.HighMenSpearmen)
+				zone := ZoneType{Site: &BattleSite{}, City: &city.City{Buildings: set.NewSet(building.BuildingCityWalls), Enchantments: set.MakeSet[city.Enchantment]()}}
+				m := MakeCombatModel(spellbook.Spells{}, a.DefendingArmy, a.AttackingArmy, CombatLandscapeGrass, data.PlaneArcanus, zone, data.MagicNone, 3, 9, make(chan CombatEvent, 100), nil)
+				defer m.DefendingArmy.Cleanup()
+				defer m.AttackingArmy.Cleanup()
+				if !m.ContainsWall(x, y) || m.IsCityWallGate(x, y) || m.ContainsWallTower(x, y) {
+					continue
+				}
+				sections++
+				outside := image.Pt(x, y)
+				switch {
+				case x == 9:
+					outside.X--
+				case x == 12:
+					outside.X++
+				case y == 8:
+					outside.Y--
+				case y == 11:
+					outside.Y++
+				}
+				// A defender on this square must be defeated first.
+				m.setTileUnit(x, y, nil)
+				u := m.addNewUnit(m.AttackingArmy.Player, outside.X, outside.Y, raw, units.FacingDown, true)
+				m.Turn = TeamAttacker
+				for _, goal := range []image.Point{image.Pt(x, y), outside} {
+					u.MovesLeft = fraction.FromInt(1)
+					p, ok := m.FindPath(u, goal.X, goal.Y, false)
+					if !ok || len(p) != 2 || !m.CanMoveTo(u, goal.X, goal.Y, false) {
+						t.Fatalf("%s cannot cross %d,%d to %v via %v", raw.Name, u.X, u.Y, goal, p)
+					}
+					// Exercise the actual left-click dispatch as well as the cursor.
+					m.SelectedUnit = u
+					m.Update(nil, &ProxyActions{Model: m}, true, goal.X, goal.Y)
+					if m.GetUnit(goal.X, goal.Y) != u {
+						t.Fatalf("%s did not reach %v", raw.Name, goal)
+					}
+				}
+				if m.CanMoveTo(u, 9, 8, true) {
+					t.Error("corner tower accepted a unit")
+				}
+			}
+		}
+		if sections != 7 {
+			t.Fatalf("tested %d straight sections", sections)
+		}
+	}
+}
+
+func TestWraithFormInvalidatesSwimmerWallPath(t *testing.T) {
+	m, u := movementField(units.LizardSpearmen)
+	createCityWall(m.Tiles, 5, 3, 4)
+	u.MovesLeft = fraction.FromInt(1)
+	if m.CanMoveTo(u, 5, 4, false) {
+		t.Fatal("ordinary swimming bypassed stone")
+	}
+	u.AddEnchantment(data.UnitEnchantmentWraithForm)
+	if !m.CanMoveTo(u, 5, 4, false) {
+		t.Fatal("Wraith Form retained the detour to the gate")
+	}
+	u.Enchantments = nil
+	if m.CanMoveTo(u, 5, 4, false) {
+		t.Fatal("lost Wraith Form but retained its path")
+	}
 }
 
 func TestBattlePathCosts(t *testing.T) {

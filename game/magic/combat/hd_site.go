@@ -9,6 +9,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 )
@@ -142,11 +143,47 @@ func drawSite(dst *ebiten.Image, camera ebiten.GeoM, m *CombatModel) {
 	vector.StrokePath(dst, &edge, &vector.StrokeOptions{Width: 2.1}, &op)
 }
 
+// The tower occupies the whole corner square even though its artwork
+// stands on one vertex. Mark actual entry squares over the masonry.
+func (c *CombatScreen) wallHint(dst *ebiten.Image, u *ArmyUnit, x, y int) bool {
+	m := c.Model
+	if !m.ContainsWall(x, y) || m.GetUnit(x, y) != nil {
+		return false
+	}
+	ghost := u.HasAbility(data.AbilityNonCorporeal)
+	if ghost {
+		for _, p := range m.WallTiles() {
+			if !m.ContainsWall(p.X, p.Y) || !m.canOccupy(p.X, p.Y) || !m.CanMoveTo(u, p.X, p.Y, c.ExtraControl) {
+				continue
+			}
+			c.drawHDHighlight(dst, c.GetCameraMatrix(), p.X, p.Y, x == p.X && y == p.Y)
+		}
+	}
+	label, ink := "", skin.Gold
+	switch {
+	case m.ContainsWallTower(x, y):
+		label, ink = "Corner tower  ·  Impassable", skin.Negative
+	case m.IsCityWallGate(x, y):
+		label = "City gate"
+	case ghost && c.MouseState == CombatMoveOk:
+		label, ink = "Pass through wall", skin.Positive
+	case ghost && !m.ContainsMagicVortex(x, y):
+		label = "Wall passable  ·  Out of reach"
+	default:
+		return false
+	}
+	r := image.Rect(4, 4, 105, 15)
+	skin.Fill(dst, r, color.NRGBA{1, 23, 24, 225}, 1)
+	skin.Outline(dst, r, skin.Brass, 1)
+	skin.Center(dst, label, r, 6, ink, 1)
+	return true
+}
+
 func (c *CombatScreen) groundHint(dst *ebiten.Image) {
 	m, u := c.Model, c.Model.SelectedUnit
 	x, y := c.MouseTileX, c.MouseTileY
 	t := m.GetTile(x, y)
-	if m.Zone.Site == nil || u == nil || t == nil {
+	if u == nil || t == nil {
 		return
 	}
 	if c.MouseState == CombatMeleeAttackOk || c.MouseState == CombatRangeAttackOk {
@@ -165,7 +202,7 @@ func (c *CombatScreen) groundHint(dst *ebiten.Image) {
 		}
 		return
 	}
-	if !m.canOccupy(x, y) {
+	if c.wallHint(dst, u, x, y) || m.Zone.Site == nil || !m.canOccupy(x, y) {
 		return
 	}
 	label := ""

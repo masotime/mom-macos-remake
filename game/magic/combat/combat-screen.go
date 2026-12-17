@@ -2123,9 +2123,11 @@ func (combat *CombatScreen) doCastEnchantment(yield coroutine.YieldFunc, caster 
 func (combat *CombatScreen) ShowSummon(yield coroutine.YieldFunc, unit *ArmyUnit) {
     tick := 0
     for unit.Height < 0 {
-        // so that the summoning circle displays
+        // Keep the circle underneath the rising unit on the same clock.
         combat.Model.UpdateProjectiles(combat.Counter, combat, combat)
         combat.Counter += 1
+        combat.UpdateDamageIndicators()
+        combat.UpdateAnimations()
 
         tick++
         if scale.HD {
@@ -2758,7 +2760,7 @@ func (actions AIUnitActions) MoveUnit(unit *ArmyUnit, path pathfinding.Path) {
 }
 
 func (actions AIUnitActions) DoProjectiles() {
-    actions.combat.doProjectiles(actions.yield)
+    actions.combat.resolveCast(actions.yield)
 }
 
 type CombatActions struct {
@@ -2962,12 +2964,7 @@ func (combat *CombatScreen) Update(yield coroutine.YieldFunc) CombatState {
 
     combat.ProcessInput()
 
-    updates := combat.ProcessEvents(yield)
-    combat.finishCues(yield)
-
-    if len(combat.Model.Projectiles) > 0 || combat.Model.RemoteProjectiles > 0 {
-        combat.doProjectiles(yield)
-    }
+    updates := combat.resolveCast(yield)
 
     actions := AIUnitActions{
         yield: yield,
