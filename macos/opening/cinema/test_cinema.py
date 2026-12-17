@@ -97,13 +97,13 @@ class Cut(unittest.TestCase):
                 self.assertEqual(min(profile), 1.)
 
     def test_outlines(self):
-        from lettering import contours, GLYPHS, TECH
-        for title, alphabet in (("MasterofMAGIC", GLYPHS), ("SIMTEX", TECH)):
+        from lettering import contours, GLYPHS, TECH, CAPTION
+        for title, alphabet in (("MasterofMAGIC", GLYPHS), ("SIMTEX", TECH), ("SOFTWARE", CAPTION)):
             for letter in title:
                 width, path = alphabet[letter]
                 curves = contours(path)
                 self.assertGreater(width, 0)
-                self.assertEqual(len(curves), 2 if letter in 'Aaoe' else 1)
+                self.assertEqual(len(curves), 2 if letter in 'AaoeOR' else 1)
                 self.assertTrue(all(len(c) >= 3 for c in curves))
         with self.assertRaises(ValueError):
             contours("M2 5 L5 5 L5 15")

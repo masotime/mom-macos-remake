@@ -124,7 +124,14 @@ def grade(rgb, vign, frame, exposure=1., scatter=1., *, cinema=False):
 
 def composite(shot, frame, raw, marks, volume, vign, depth=None, title=None, *, cinema=False):
     if shot.number <= 2:
-        return grade(raw[:, :, :3], vign, shot.start+frame, .716 if shot.number == 1 else .643, .201, cinema=cinema)
+        # Graphic reds lose their hue in the highlight shoulder used for
+        # magic. Preserve their chroma and keep the black lettering crisp.
+        rgb = raw[:, :, :3]
+        power = 1.06 if shot.number == 1 else .88
+        rgb = (rgb+.048*(bloom(rgb)-rgb))*vign*power
+        limit, kind = (65535, np.uint16) if cinema else (255, np.uint8)
+        graded = cv.pow(np.clip(rgb, 0., 1.), 1./2.23)
+        return cv.cvtColor((graded*limit+.5).astype(kind), cv.COLOR_RGB2BGR)
     sky = volume.sky(shot, frame, marks)
     if sky.shape[:2] != raw.shape[:2]:
         sky = cv.resize(sky, (raw.shape[1], raw.shape[0]), interpolation=cv.INTER_CUBIC)

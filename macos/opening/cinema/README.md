@@ -95,6 +95,11 @@ when finished.
   effect in isolation. An empty source folder gives full-size frames.
 - [The opening titles](cards.py) are independent 3D sets. The custom curves
   in [lettering.py](lettering.py) define the raised, bevelled inscriptions.
+  For Simtex, keep the dark inlay above both metal layers and the smaller
+  capitals upright. Check the travelling reflection at frames 95 and 145.
+  The publisher type has receding side walls, with inlays over the first
+  five letters. Both cards use a separate colour transform so the film's
+  highlight compression leaves the orange sun and the red enamel alone.
   For shot 3, render the castle first, then run `shoot.py` again with
   `--shot 3 --inscription --frames 104:` for the separate title pass.
   The compositor combines them using a gradual shadow and light sweep.

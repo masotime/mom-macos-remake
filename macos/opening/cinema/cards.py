@@ -7,7 +7,7 @@ import bpy
 from craft import (camera, link, sky, lamp, surface, emitter, bsdf, paint, rgb_ramp,
                    shader_node, variation, relief, ellipsoid, mesh, block, orient)
 from edit import SHOTS, TITLE_IN, ramp
-from lettering import contours, GLYPHS, TECH
+from lettering import contours, GLYPHS, TECH, CAPTION
 
 SANS = Path(__file__).resolve().parents[3]/'ebitenui/_examples/demo/assets/fonts/notosans-bold.ttf'
 
@@ -41,57 +41,77 @@ def calligraphy(parent, word, center, width, height, metals, font=GLYPHS, lean=0
         left += dx*advance
 
 
-def sans(parent, text, mat, row, size, font, depth=.009, lean=0.):
+def normal_z(mat):
+    xyz = shader_node(mat, 'SeparateXYZ')
+    paint(mat, xyz.inputs[0], shader_node(mat, 'NewGeometry').outputs['Normal'])
+    return xyz.outputs['Z']
+
+
+def publisher_type(parent, text, mat, row, size, font, lean=0.):
+    # The flanks of the cast type recede toward the centre of the card.
+    # Give the front a small roundover without rounding off the counters.
     data = bpy.data.curves.new(text, 'FONT')
     data.body, data.font = text, font
-    data.space_character = .984
+    data.space_character = .976
     data.shear = lean
     data.align_x, data.align_y = 'CENTER', 'CENTER'
-    data.extrude, data.bevel_depth = .053, depth
+    data.extrude, data.bevel_depth = .146, .011
     data.bevel_resolution, data.resolution_u = 4, 18
     data.materials.append(mat)
-    ob = link(text, data, parent=parent)
+    ob = link(text, data)
     bpy.context.view_layer.update()
-    l, b, _ = ob.bound_box[0]
-    r, a, _ = ob.bound_box[6]
+    solid = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    l, b, z = ob.bound_box[0]
+    r, a, front = ob.bound_box[6]
     sx, sy = size[0]/(r-l), size[1]/(a-b)
-    ob.location = (row[0]-sx*.5*(l+r), row[1]-sy*.5*(a+b), .0)
-    ob.scale = (sx, sy, sy)
-    return ob
+    for v in solid.vertices:
+        x, y, d = v.co
+        u = (front-d)/(front-z)
+        x, y = row[0]+sx*(x-(l+r)*.5), row[1]+sy*(y-(a+b)*.5)
+        v.co = (x*(1.-.058*u), y*(1.-.015*u)-.118*u, -.52*u)
+    solid.update()
+    bpy.data.objects.remove(ob, do_unlink=True)
+    return link(text, solid, parent=parent)
 
 
 def studios(root):
-    cobalt = surface('Deep glass', (.001, .002, .011), .669, .903)
-    bsdf(cobalt, 'Specular IOR Level', .039)
-    silver = surface('Polished platinum', (.491, .617, .861), .211, .821, glow=.496)
-    layer = ((silver, .023, .078, 0.), (cobalt, .005, .031, .096))
-    calligraphy(root, 'SIMTEX', (0., .168), 6.893, .963, layer, TECH, spacing=1.07)
-    font = bpy.data.fonts.load(str(SANS))
-    ink = emitter('Ink', (.002, .002, .006), .73)
-    sans(root, 'SOFTWARE', ink, (0., -.644), (3.463, .294), font, depth=.009, lean=.127)
-    solar = surface('Solar furnace', (.54, .135, .012), .96)
-    geometry = shader_node(solar, 'NewGeometry')
-    pos = shader_node(solar, 'SeparateXYZ')
-    paint(solar, pos.inputs[0], geometry.outputs['Normal'])
-    spot = rgb_ramp(solar, pos.outputs['Z'], [
-        (.06, (.216, .003, .0)), (.53, (.723, .011, .001)), (.812, (1., .076, .0)),
-        (.944, (1., .322, .006)), (.99, (1., .811, .201))])
-    bsdf(solar, 'Emission Color', spot)
-    bsdf(solar, 'Emission Strength', 2.541)
-    bsdf(solar, 'Base Color', (.021, .002, 0., 1.))
-    texture = variation(solar, 3.316, 7, rough=.65)
-    relief(solar, texture, .114, .343)
-    orb = ellipsoid('Sun', (0., .137, -2.746), (2.086,)*3, solar, root, n=192)
-    beams = link('Rays', parent=root)
-    gold = emitter('Corona', (1., .21, .009), 2.27)
-    light = emitter('Spine', (1., .461, .021), 3.016)
-    for x, y in ((-5.57, -2.), (-2.92, 2.796), (1.664, 2.589),
-                 (5.423, 2.476), (3.148, -2.882), (-1.769, -2.49)):
+    # Three distinct profiles leave a blue steel shoulder and glints on
+    # the rolled edge between the dark front and the sides of each letter.
+    cobalt = surface('Obsidian', (.00035, .0008, .004), .58, .982)
+    steel = surface('Blued steel', (.096, .122, .358), .245, .76, glow=.486)
+    silver = surface('Rolled silver', (.44, .542, 1.), .235, .805)
+    layer = ((steel, .057, .118, -.061), (silver, .044, .044, .054),
+             (cobalt, .006, .019, .143))
+    calligraphy(root, 'SIMTEX', (-.19, .194), 6.813, .937, layer, TECH, spacing=5.83)
+    ink = surface('Ink', (.0005, .0005, .001), .57, .97)
+    copper = surface('Copper edges', (.7, .116, .004), .452, .88, glow=.386)
+    calligraphy(root, 'SOFTWARE', (-.205, -.594), 4.193, .229,
+                ((copper, .017, .061, 0.), (ink, .005, .023, .066)), CAPTION, spacing=8.)
+    solar = emitter('Solar furnace', (1., 0., 0.), 1.2)
+    spot = rgb_ramp(solar, normal_z(solar), [
+        (.0, (.015, 0., 0.)), (.355, (.414, .0002, .00002)), (.571, (1., .005, .0)),
+        (.798, (1., .068, .0)), (.899, (1., .147, .0)), (.975, (1., .357, .002)),
+        (1., (1., .582, .014))])
+    paint(solar, solar.node_tree.nodes['Emission'].inputs[0], spot)
+    orb = ellipsoid('Sun', (-.183, .274, -2.746), (2.175, 2.133, 2.152), solar, root, n=192)
+    beams = link('Rays', pos=(-.17, .276, -.53), parent=root)
+    corona = emitter('Corona', (1., 0., 0.), 1.514)
+    tex = shader_node(corona, 'TexCoord', object=beams)
+    dist = shader_node(corona, 'VectorMath', operation='LENGTH')
+    paint(corona, dist.inputs[0], tex.outputs['Object'])
+    scale = shader_node(corona, 'Math', operation='MULTIPLY')
+    paint(corona, scale.inputs[0], dist.outputs['Value'])
+    scale.inputs[1].default_value = .17
+    streak = rgb_ramp(corona, scale.outputs[0], [
+        (0., (1., .454, .015)), (.27, (1., .251, 0.)), (.51, (1., .063, 0.)),
+        (.71, (.844, .004, 0.)), (1., (.148, 0., 0.))])
+    paint(corona, corona.node_tree.nodes['Emission'].inputs[0], streak)
+    for x, y in ((-5.43, -2.269), (-2.945, 2.662), (1.619, 2.471),
+                 (5.33, 2.173), (3.016, -2.99), (-1.838, -2.477)):
         r = (x*x+y*y)**.5
-        for k, (w, dye) in enumerate(((.206, gold), (.064, light))):
-            z = -.53+.023*k
-            mesh('Corona ray', [(-w*y/r, w*x/r, z), (w*y/r, -w*x/r, z),
-                 (x*(1-.238*k), y*(1-.238*k), z)], [(0, 1, 2)], dye, beams, False)
+        w = .151
+        mesh('Corona ray', [(-w*y/r, w*x/r, 0.), (w*y/r, -w*x/r, 0.),
+                            (x, y, 0.)], [(0, 1, 2)], corona, beams, False)
 
     def pose(f):
         orb.rotation_euler.y = radians(.186*f)
@@ -100,21 +120,27 @@ def studios(root):
 
 
 def publisher(root):
-    red = surface('Candy apple', (.573, .0016, .00083), .307, .847,
-                  grain=18., depth=.0021, glow=.37)
+    red = surface('Vermilion enamel', (.606, .00014, .0001), .398, .857)
+    normal = normal_z(red)
+    enamel = rgb_ramp(red, normal, [
+        (0., (.109, .00002, .00008)), (.38, (.47, .0001, .0001)),
+        (.92, (1., .009, .002)), (1., (.733, .0001, .00009))])
+    bsdf(red, 'Base Color', enamel)
+    bsdf(red, 'Emission Color', enamel)
+    bsdf(red, 'Emission Strength', .353)
     font = bpy.data.fonts.load(str(SANS))
-    sans(root, 'and', red, (0., 1.713), (3.371, .747), font)
-    sans(root, 'MICRO', red, (-3.739, .116), (6.178, 1.423), font, lean=.147)
-    sans(root, 'PROSE', red, (3.292, .116), (6.988, 1.423), font)
-    sans(root, 'present', red, (0., -1.546), (7.543, .889), font)
-    black = emitter('Speed lines', (0., 0., 0.), 0.)
-    for j in range(6):
-        line = block('Inlay', (-3.763, -.463+.204*j, .173),
-                     (6.622, .051, .039), black, root)
+    publisher_type(root, 'and', red, (0., 1.689), (3.47, .734), font)
+    publisher_type(root, 'MICRO', red, (-3.716, .065), (6.794, 1.412), font, lean=.18)
+    publisher_type(root, 'PROSE', red, (3.601, .065), (6.804, 1.412), font)
+    publisher_type(root, 'present', red, (0., -1.553), (7.516, .83), font)
+    black = emitter('Inlay', (0., 0., 0.), 0.)
+    for j in range(5):
+        line = block('Speed line', (-3.691, -.511+.253*j, .071),
+                     (7.081, .038, .014), black, root)
         line.visible_shadow = False
 
     def pose(f):
-        root.rotation_euler.y = .083*sin((f/SHOTS[2].count-.5)*3.24)
+        root.rotation_euler.y = .061*sin((f/SHOTS[2].count-.5)*3.24)
     return pose
 
 
@@ -140,7 +166,7 @@ def title(root):
 
 
 def build(args):
-    sky((.374, .294, .208))
+    sky((.374, .294, .208) if args.shot == 3 else (.024, .028, .045))
     cam = camera((0., 0., 18.), (0., 0., 0.), 50.)
     cam.data.type = 'ORTHO'
     cam.data.ortho_scale = 16.
@@ -152,8 +178,11 @@ def build(args):
     key = lamp('Softbox', (0., 0., 6.136), (1., .812, .621), 1368., 3.9, (0., 0., 0.))
     key.data.shape = 'RECTANGLE'
     key.data.size_y = 12.7
-    if args.shot == 2:
-        key.data.energy = 497.
+    if args.shot <= 2:
+        for name, power in [('Rim', 791.), ('Top', 294.), ('Foot', 62.)]:
+            bpy.data.lights[name].energy = power
+        key.data.energy = 394. if args.shot == 1 else 216.
+        key.data.size, key.data.size_y = 2.2, 8.37
     if args.shot == 3:
         key.data.energy = 629.
         key.data.size = 2.16
