@@ -2,12 +2,15 @@ package game
 
 import (
 	"fmt"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
 
 	"github.com/kazzmir/master-of-magic/game/magic/magicview"
 )
 
 func init() {
 	probes["income"] = (*audit).magicIncome
+	probes["census"] = (*audit).census
 }
 
 // Exercise the actual pointer targets on all three staffs and the power
@@ -51,5 +54,42 @@ func (q *audit) magicIncome() {
 		if s.UI.GetHighestLayerValue() != 0 {
 			panic("ledger did not close")
 		}
+	}
+}
+
+func (q *audit) census() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	c := p.FindFortressCity()
+	population, farmers, workers := c.Population, c.Farmers, c.Workers
+	advance(func(y coroutine.YieldFunc) { q.doCityScreen(y, c, p, building.BuildingNone) }, func(t int) bool {
+		switch t {
+		case 16:
+			q.window("CI00")
+		case 17:
+			panelPoint(158, 21, "left")
+		case 18:
+			panelPoint(158, 21, "up")
+		case 19, 34, 45, 61:
+			panelPoint(-1, -1, "")
+		case 30:
+			q.window("CI01")
+		case 32, 59:
+			panelPoint(84, 90, "left")
+		case 33, 60:
+			panelPoint(84, 90, "up")
+		case 43:
+			panelPoint(29, 21, "left")
+		case 44:
+			panelPoint(29, 21, "up")
+		case 57:
+			q.window("CI02")
+		case 70:
+			q.window("CI03")
+		}
+		return t >= 71
+	})
+	if population != c.Population || farmers != c.Farmers || workers != c.Workers {
+		panic("population report changed the workforce")
 	}
 }

@@ -484,14 +484,18 @@ func (city *City) ComputeSubsistenceFarmers() int {
     return max(0, city.NonRebels())
 }
 
-func (city *City) PowerCitizens() int {
+func (city *City) PowerPerCitizen() float64 {
     citizenPower := float64(0)
     if city.Race == data.RaceDraconian || city.Race == data.RaceHighElf || city.Race == data.RaceBeastmen {
         citizenPower = 0.5
     } else if city.Race == data.RaceDarkElf {
         citizenPower = 1
     }
-    return int(citizenPower * float64(city.Citizens()))
+    return citizenPower
+}
+
+func (city *City) PowerCitizens() int {
+    return int(city.PowerPerCitizen() * float64(city.Citizens()))
 }
 
 // Bonuses and sharing are rounded independently for each deposit.
@@ -837,7 +841,7 @@ func (city *City) GetGarrison() []units.StackUnit {
 /* returns the maximum number of citizens. population is citizens * 1000
  */
 func (city *City) MaximumCitySize() int {
-    return min(MAX_CITY_CITIZENS, city.foodCapacity())
+    return min(MAX_CITY_CITIZENS, city.capacity().Total())
 }
 
 func (city *City) ResearchProduction() int {
@@ -867,7 +871,7 @@ func (city *City) GetCatchmentArea() map[image.Point]maplib.FullTile {
 
 /* compute amount of available food on tiles in catchment area
  */
-func (city *City) BaseFoodLevel() int {
+func (city *City) terrainFoodQuarters() int {
     // Keep quarter points through shared tiles and Gaia's Blessing.
     quarters := 0
     for _, tile := range city.GetCatchmentArea() {
@@ -875,10 +879,12 @@ func (city *City) BaseFoodLevel() int {
         if tile.IsShared { value /= 2 }
         quarters += value
     }
-    if city.HasEnchantment(data.CityEnchantmentGaiasBlessing) {
-        quarters = quarters * 3 / 2
-    }
-    return quarters / 4
+    return quarters
+}
+
+func (city *City) BaseFoodLevel() int {
+    quarters := city.terrainFoodQuarters()
+    return city.fertileQuarters(quarters) / 4
 }
 
 func (city *City) ComputeWildGame() int {
@@ -891,27 +897,18 @@ func (city *City) ComputeWildGame() int {
     return total
 }
 
-func (city *City) flatFood() int {
-    bonus := city.ComputeWildGame()
-    if city.Buildings.Contains(buildinglib.BuildingGranary) { bonus += 2 }
-    if city.Buildings.Contains(buildinglib.BuildingFarmersMarket) { bonus += 3 }
-    return bonus
-}
-
-func (city *City) foodCapacity() int {
-    capacity := city.BaseFoodLevel()
-    if city.HasEnchantment(data.CityEnchantmentFamine) { capacity /= 2 }
-    return capacity + city.flatFood()
-}
-
 func (city *City) FarmerFoodProduction(farmers int) int {
     if city.Race == data.RaceHalfling { return 3 * farmers }
     return 2 * farmers
 }
 
+func (city *City) FoodPerFarmer() int {
+    if city.Buildings.Contains(buildinglib.BuildingAnimistsGuild) { return 3 }
+    return city.FarmerFoodProduction(1)
+}
+
 func (city *City) crop(farmers, capacity int) int {
-    food := city.FarmerFoodProduction(farmers)
-    if city.Buildings.Contains(buildinglib.BuildingAnimistsGuild) { food = 3 * farmers }
+    food := city.FoodPerFarmer() * farmers
     if city.Buildings.Contains(buildinglib.BuildingForestersGuild) { food += 2 }
     if city.HasEnchantment(data.CityEnchantmentFamine) { food /= 2 }
     if food > capacity { food = capacity + (food-capacity)/2 }
@@ -1046,27 +1043,13 @@ func (city *City) GoldSurplus() int {
     return city.GoldIncome() - city.ComputeUpkeep()
 }
 
+func (city *City) IndustryPerWorker() int {
+    if city.Race == data.RaceDwarf || city.Race == data.RaceKlackon { return 3 }
+    return 2
+}
+
 func (city *City) ProductionWorkers() float32 {
-    workerRate := 2
-
-    switch city.Race {
-        case data.RaceBarbarian: workerRate = 2
-        case data.RaceGnoll: workerRate = 2
-        case data.RaceHalfling: workerRate = 2
-        case data.RaceHighElf: workerRate = 2
-        case data.RaceHighMen: workerRate = 2
-        case data.RaceKlackon: workerRate = 3
-        case data.RaceLizard: workerRate = 2
-        case data.RaceNomad: workerRate = 2
-        case data.RaceOrc: workerRate = 2
-        case data.RaceBeastmen: workerRate = 2
-        case data.RaceDarkElf: workerRate = 2
-        case data.RaceDraconian: workerRate = 2
-        case data.RaceDwarf: workerRate = 3
-        case data.RaceTroll: workerRate = 2
-    }
-
-    return float32(workerRate * city.Workers)
+    return float32(city.IndustryPerWorker() * city.Workers)
 }
 
 func (city *City) ProductionFarmers() float32 {

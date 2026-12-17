@@ -6,82 +6,149 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 )
 
-// All intermediate growth calculations are in tens of people. Capacity
-// above 25 still contributes to the rate, but cannot add a 26th citizen.
-func (c *City) PopulationGrowthRate() int {
-	n := c.Citizens()
-	capacity := c.foodCapacity()
-	switch {
-	case n == 0, n == capacity:
-		return 0
-	case capacity == 0:
-		return -10 * n
-	}
-	if food := c.SurplusFood(); food < 0 {
-		return 50 * food
-	}
-	if n >= MAX_CITY_CITIZENS {
-		return 0
-	}
-	growth := (capacity - n + 1) / 2
-	switch c.Race {
-	case data.RaceBarbarian:
-		growth += 2
-	case data.RaceLizard:
-		growth++
-	case data.RaceGnoll, data.RaceKlackon, data.RaceNomad, data.RaceDraconian:
-		growth--
-	case data.RaceHighElf, data.RaceDarkElf, data.RaceDwarf, data.RaceTroll:
-		growth -= 2
-	}
+// Capacity lists the food sources that determine how many citizens a
+// settlement can support. Shared tiles are already apportioned.
+type Capacity struct {
+	Terrain, Gaia, Famine, WildGame, Granary, Market int
+}
+
+func (f Capacity) Total() int {
+	return f.Terrain + f.Gaia + f.Famine + f.WildGame + f.Granary + f.Market
+}
+
+func (c *City) foodBonuses() Capacity {
+	f := Capacity{WildGame: c.ComputeWildGame()}
 	if c.Buildings.Contains(building.BuildingGranary) {
-		growth += 2
+		f.Granary = 2
 	}
 	if c.Buildings.Contains(building.BuildingFarmersMarket) {
-		growth += 3
+		f.Market = 3
 	}
-	if c.HasEnchantment(data.CityEnchantmentStreamOfLife) {
+	return f
+}
+func (c *City) flatFood() int { return c.foodBonuses().Total() }
+
+func (c *City) fertileQuarters(quarters int) int {
+	if c.HasEnchantment(data.CityEnchantmentGaiasBlessing) {
+		return quarters * 3 / 2
+	}
+	return quarters
+}
+func (c *City) capacity() Capacity {
+	f := c.foodBonuses()
+	quarters := c.terrainFoodQuarters()
+	f.Terrain = quarters / 4
+	fertile := c.fertileQuarters(quarters) / 4
+	f.Gaia = fertile - f.Terrain
+	if c.HasEnchantment(data.CityEnchantmentFamine) {
+		f.Famine = fertile/2 - fertile
+	}
+	return f
+}
+
+// RacialGrowth is the flat monthly adjustment in residents.
+func (c *City) RacialGrowth() int {
+	switch c.Race {
+	case data.RaceBarbarian:
+		return 20
+	case data.RaceLizard:
+		return 10
+	case data.RaceGnoll, data.RaceKlackon, data.RaceNomad, data.RaceDraconian:
+		return -10
+	case data.RaceHighElf, data.RaceDarkElf, data.RaceDwarf, data.RaceTroll:
+		return -20
+	}
+	return 0
+}
+
+// GrowthReport keeps the city inspector and the monthly update on the
+// same integer arithmetic. The raw capacity still affects growth over 25.
+type GrowthReport struct {
+	Capacity                                                Capacity
+	Limit, FoodDeficit, Rate                                int
+	Natural, Race                                           int
+	StreamOfLife, Boom                                      bool
+	Housing, Sawmill, BuildersHall, DarkRituals, Difficulty int
+	AtLimit                                                 bool
+}
+
+func (c *City) Growth() GrowthReport {
+	n := c.Citizens()
+	g := GrowthReport{Capacity: c.capacity()}
+	capacity := g.Capacity.Total()
+	g.Limit = min(MAX_CITY_CITIZENS, capacity)
+	rules := c.economy()
+	if rules.NeutralCap > 0 {
+		g.Limit = min(g.Limit, 8, rules.NeutralCap)
+	}
+	switch {
+	case n == 0, n == capacity:
+		g.AtLimit = n == capacity
+		return g
+	case capacity == 0:
+		g.Rate = -10 * n
+		return g
+	}
+	if food := c.SurplusFood(); food < 0 {
+		g.FoodDeficit = -food
+		g.Rate = 50 * food
+		return g
+	}
+	if n >= MAX_CITY_CITIZENS || (rules.NeutralCap > 0 && n >= min(8, rules.NeutralCap)) {
+		g.AtLimit = true
+		return g
+	}
+	g.Natural = (capacity - n + 1) / 2 * 10
+	g.Race = c.RacialGrowth()
+	growth := (g.Natural+g.Race)/10 + g.Capacity.Granary + g.Capacity.Market
+	g.StreamOfLife = c.HasEnchantment(data.CityEnchantmentStreamOfLife)
+	g.Boom = c.CityServices.PopulationBoomActive(c)
+	if g.StreamOfLife {
 		growth *= 2
 	}
-	if c.CityServices.PopulationBoomActive(c) {
+	if g.Boom {
 		growth *= 2
 	}
-	modifier := 100
 	if c.HasEnchantment(data.CityEnchantmentDarkRituals) {
-		modifier -= 25
+		g.DarkRituals = -25
 	}
 	if c.ProducingBuilding == building.BuildingHousing {
 		if n == 1 {
-			modifier += 50
+			g.Housing = 50
 		} else {
-			modifier += 100 * c.Workers / n
+			g.Housing = 100 * c.Workers / n
 		}
 		if c.Buildings.Contains(building.BuildingSawmill) {
-			modifier += 10
+			g.Sawmill = 10
 		}
 		if c.Buildings.Contains(building.BuildingBuildersHall) {
-			modifier += 15
+			g.BuildersHall = 15
 		}
 	}
-	rules := c.economy()
-	if rules.NeutralCap > 0 && n >= min(8, rules.NeutralCap) {
-		return 0
-	}
-	growth = growth * modifier / 100
-	return 10 * max(0, growth*rules.Growth/100)
+	growth = growth * (100 + g.Housing + g.Sawmill + g.BuildersHall + g.DarkRituals) / 100
+	g.Difficulty = rules.Growth
+	g.Rate = 10 * max(0, growth*g.Difficulty/100)
+	return g
 }
 
+func (c *City) PopulationGrowthRate() int { return c.Growth().Rate }
+
 func (c *City) advancePopulation() {
+	c.Population = c.NextPopulation(c.PopulationGrowthRate())
+}
+
+// NextPopulation applies the DOS headcount limits before other turn events.
+func (c *City) NextPopulation(rate int) int {
 	n := c.Citizens()
-	next := c.Population + c.PopulationGrowthRate()
+	next := c.Population + rate
 	switch {
 	case next >= (n+1)*1000:
 		// The DOS counter resets on growth, dropping the excess.
-		c.Population = (n + 1) * 1000
+		return (n + 1) * 1000
 	case next < 1000:
-		c.Population = 1050
+		return 1050
 	default:
-		c.Population = next
+		return next
 	}
 }
 

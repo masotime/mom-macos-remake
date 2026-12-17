@@ -778,7 +778,10 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
 
     group := uilib.MakeGroup()
     ui.AddGroup(group)
-    if scale.HD { group.AddElement(cityScreen.unrestButton(ui)) }
+    if scale.HD {
+        group.AddElement(cityScreen.unrestButton(ui))
+        group.AddElements(cityScreen.citizenButtons(ui))
+    }
     // var elements []*uilib.UIElement
 
     textSize := cityScreen.Fonts.BigFont.MeasureTextWidth(fmt.Sprintf("%v of %s", cityScreen.City.GetSize(), cityScreen.City.Name), 1)
@@ -2475,20 +2478,9 @@ func (cityScreen *CityScreen) Draw(screen *ebiten.Image, mapView func (screen *e
         cityHeading(screen, title, image.Rect(17, 0, 202, 18), gold, 15)
     } else {
         cityScreen.Fonts.BigFont.PrintOptions(screen, 20, 3, font.FontOptions{DropShadow: true, Scale: scale.ScaleAmount}, title)
+        cityScreen.Fonts.DescriptionFont.PrintOptions(screen, 6, 19, font.FontOptions{Scale: scale.ScaleAmount, DropShadow: true}, cityScreen.City.Race.String())
+        cityScreen.Fonts.DescriptionFont.PrintOptions(screen, 210, 19, font.FontOptions{Justify: font.FontJustifyRight, Scale: scale.ScaleAmount, DropShadow: true}, fmt.Sprintf("Population: %v (%+d)", PopulationText(cityScreen.City.Population), cityScreen.City.PopulationGrowthRate()))
     }
-    cityScreen.Fonts.DescriptionFont.PrintOptions(screen, 6, 19, font.FontOptions{Scale: scale.ScaleAmount, DropShadow: true}, fmt.Sprintf("%v", cityScreen.City.Race))
-
-    deltaNumber := func(n int) string {
-        if n > 0 {
-            return fmt.Sprintf("+%v", n)
-        } else if n == 0 {
-            return "+0"
-        } else {
-            return fmt.Sprintf("%v", n)
-        }
-    }
-
-    cityScreen.Fonts.DescriptionFont.PrintOptions(screen, 210, 19, font.FontOptions{Justify: font.FontJustifyRight, Scale: scale.ScaleAmount, DropShadow: true}, fmt.Sprintf("Population: %v (%v)", PopulationText(cityScreen.City.Population), deltaNumber(cityScreen.City.PopulationGrowthRate())))
 
     showWork := false
     workRequired := 0

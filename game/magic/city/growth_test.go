@@ -224,3 +224,38 @@ func TestGaiaRestoresCorrectLatitude(t *testing.T) {
 		}
 	}
 }
+
+func TestGrowthSourcesAndNextMonth(t *testing.T) {
+	c, _, _ := economyTown()
+	c.AddBuilding(building.BuildingGranary)
+	c.AddBuilding(building.BuildingFarmersMarket)
+	c.AddBuilding(building.BuildingSawmill)
+	c.AddBuilding(building.BuildingBuildersHall)
+	c.ProducingBuilding = building.BuildingHousing
+	c.Race = data.RaceHighElf
+	c.AddEnchantment(data.CityEnchantmentStreamOfLife, data.BannerBlue)
+	c.AddEnchantment(data.CityEnchantmentDarkRituals, data.BannerBlue)
+	c.Population = 4990
+	g := c.Growth()
+	if g.Limit != 17 || g.Limit != c.MaximumCitySize() || g.Capacity.Terrain != 12 || g.Natural != 70 || g.Race != -20 || g.Rate != 300 || g.Housing != 50 || g.DarkRituals != -25 || g.BuildersHall != 15 || g.Sawmill != 10 || c.NextPopulation(g.Rate) != 5000 {
+		t.Fatalf("growth ledger %+v", g)
+	}
+	c.advancePopulation()
+	if c.Population != 5000 || c.PowerPerCitizen() != .5 || c.PowerCitizens() != 2 {
+		t.Fatal("wrong projection or racial power")
+	}
+	c.AddEnchantment(data.CityEnchantmentGaiasBlessing, data.BannerBlue)
+	c.AddEnchantment(data.CityEnchantmentFamine, data.BannerBlue)
+	if f := c.Growth().Capacity; f.Gaia != 6 || f.Famine != -9 || f.Total() != 14 {
+		t.Fatalf("fertility %+v", f)
+	}
+	c.Population = 9000
+	c.Farmers = 0
+	if g = c.Growth(); g.FoodDeficit != 4 || g.Rate != -200 {
+		t.Fatalf("deficit %+v", g)
+	}
+	c.Population = 14000
+	if g = c.Growth(); !g.AtLimit || g.Rate != 0 {
+		t.Fatalf("capacity %+v", g)
+	}
+}
