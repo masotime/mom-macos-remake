@@ -118,6 +118,7 @@ The [focused HD checks](probe_feedback.go.txt) drive the same controls as the ga
 | `phantoms` PH | Summon Phantom Warriors outside a walled capital. The pointer issues six single-square moves on fresh turns. PH05 and PH09 should both offer passage through a straight section. |
 | `nodecast` ND | Requires Phantom Warriors in the wizard's spellbook and room to summon in an army next to a guarded Sorcery node. Use the actual stack and defenders. Check +2 to melee, armor and resistance during the rise and after the following stat refresh. Inspect the summon and open its melee breakdown in the first round. |
 | `metals` WE, HE, WM | Requires mithril Longbowmen and a hero carrying an item. Click each stat in turn. Compare the regular unit with ordinary, magic and adamantium equipment. The hero report should name the item on each stat it changes. |
+| `buildturn` BT | Run this group alone. Load a campaign with a building in production and a mithril town training Longbowmen. Advance up to sixteen city production phases using the existing queues. Inspect the new recruit, click the completion notice, watch construction, close the town and check that returning shows the finished building. No other phase of the campaign runs. |
 
 Set `CHECK_SAVE` to a disposable copy of a native campaign. Use just the rows that match its roster. For example, a node battle and a siege can be checked together after building the HD app.
 

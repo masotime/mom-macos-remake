@@ -36,6 +36,90 @@ func init() {
 		probes["metals"] = (*audit).metals
 		probes["nodecast"] = (*audit).nodecast
 	}
+	if os.Getenv("MOM_PROBES") == "buildturn" {
+		probes["buildturn"] = (*audit).buildturn
+	}
+}
+
+// Advance only the player's city phase on an isolated load, with the
+// original queues, buildings, population, catchments and unit makers.
+// Never run a campaign turn, autosave or resolve unrelated notices.
+func (q *audit) buildturn() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	existing := make(map[units.StackUnit]bool)
+	for u := range p.Units() {
+		existing[u] = true
+	}
+	var archers units.StackUnit
+	var notice *GameEventNewBuilding
+	for phase := 1; phase <= 16 && (notice == nil || archers == nil); phase++ {
+		q.advanceCities(p)
+		for len(q.Events) > 0 {
+			if e, ok := (<-q.Events).(*GameEventNewBuilding); ok && notice == nil {
+				notice = e
+				fmt.Println("BUILD", phase, e.City.Name, q.Model.BuildingInfo.Name(e.Building))
+			}
+		}
+		for u := range p.Units() {
+			if existing[u] || !units.Longbowmen.Equals(u.GetRawUnit()) {
+				continue
+			}
+			existing[u] = true
+			for _, c := range p.Cities {
+				if c.X != u.GetX() || c.Y != u.GetY() || c.Plane != u.GetPlane() || c.GetWeaponBonus() != data.WeaponMythril {
+					continue
+				}
+				if u.GetWeaponBonus() != data.WeaponMythril {
+					panic("fresh Longbowmen lost their mithril")
+				}
+				if archers == nil {
+					archers = u
+					fmt.Println("RECRUIT", phase, c.Name, u.GetExperience(), units.WeaponName(u.GetWeaponBonus()))
+				}
+			}
+		}
+	}
+	if notice == nil || archers == nil {
+		panic("buildturn needs a town constructing a building and a mithril town training Longbowmen")
+	}
+	g := unitview.MakeUnitContextMenu(q.Cache, q.HudUI, archers, func() { panic("unexpected dismissal") })
+	q.HudUI.AddGroup(g)
+	for range 14 {
+		q.HudUI.StandardUpdate()
+	}
+	q.modal("BT00", g)
+	q.HudUI.RemoveGroup(g)
+	q.Events <- notice
+	depth, ticks := len(q.Drawers), 0
+	advance(q.ProcessEvents, func(t int) bool {
+		ticks = t
+		switch t {
+		case 14, 37, 56, 79, 100, 136:
+			q.window(fmt.Sprintf("BT%03d", t))
+		case 19:
+			panelPoint(162, 90, "left")
+		case 20:
+			panelPoint(162, 90, "up")
+		case 21:
+			panelPoint(-1, -1, "")
+		case 140:
+			panelPoint(299, 193, "left")
+		case 141:
+			panelPoint(299, 193, "up")
+		}
+		return t >= 150
+	})
+	if ticks < 140 || ticks >= 150 || len(q.Drawers) != depth {
+		panic("building notice did not open and close the town")
+	}
+	panelPoint(-1, -1, "")
+	advance(func(y coroutine.YieldFunc) { q.doCityScreen(y, notice.City, p, building.BuildingNone) }, func(t int) bool {
+		if t == 28 {
+			q.window("BTback")
+		}
+		return t >= 29
+	})
 }
 
 func summonWarriors(c *combat.CombatScreen) *combat.ArmyUnit {
