@@ -54,9 +54,19 @@ def solve(guides, shot, head_transform, gravity=9.81):
         return (np.asarray(head.to_matrix()), np.asarray(neck),
                 np.asarray(Euler(body).to_matrix()), np.asarray(feet))
 
+    return guide_motion(guides, SHOTS[shot].count, matrices, gravity)
+
+
+def guide_motion(guides, count, matrices, gravity=9.81, *, contacts=None,
+                 breeze=None, stiffness=1., drag_rate=9.5, settle=1.):
+    """Shared world-space hair solver for movie and in-game performances.
+
+    Each cut supplies the moving head and body transforms, plus optional
+    collision volumes and air acceleration expressed in metres per second².
+    """
     substeps = 4
     dt = 1./(FPS*substeps)
-    drag = exp(-9.5*dt)
+    drag = exp(-drag_rate*dt)
     lengths = np.linalg.norm(np.diff(guides, axis=1), axis=2, keepdims=True)
     # Inverse masses keep the first four handles attached to the scalp.
     weight = np.array([0., 0., 0., 0., .8, 1., 1., 1., 1.])[None, :, None]
@@ -74,15 +84,18 @@ def solve(guides, shot, head_transform, gravity=9.81):
     pos = (guides@head.T+neck)@body.T+feet
     previous = pos.copy()
     frames = []
-    for step in range(-substeps*FPS, (SHOTS[shot].count-1)*substeps+1):
+    for step in range(-round(settle*substeps*FPS), (count-1)*substeps+1):
         t = step*dt
         head, neck, body, feet = matrices(max(0., t))
         rest = (guides@head.T+neck)@body.T+feet
         # Weak restoring force towards the combed shape, plus a light breeze.
-        force = bend*(rest-pos)
+        force = (bend*stiffness)*(rest-pos)
         force[..., 2] -= gravity
-        force[..., 1] += exposure*(1.2+1.6*sin(3.2*t)+1.08*np.sin(5.6*t+phase))
-        force[..., 0] += exposure*(1.04*cos(2*t)+.82*np.sin(4.7*t+phase))
+        if breeze:
+            force += breeze(t, exposure, phase)
+        else:
+            force[..., 1] += exposure*(1.2+1.6*sin(3.2*t)+1.08*np.sin(5.6*t+phase))
+            force[..., 0] += exposure*(1.04*cos(2*t)+.82*np.sin(4.7*t+phase))
         pos, previous = pos+drag*(pos-previous)+dt**2*force, pos
         pos[:, :ROOTS] = rest[:, :ROOTS]
         for _ in range(5):
@@ -92,8 +105,11 @@ def solve(guides, shot, head_transform, gravity=9.81):
                 pos[:, i] += delta*left[:, parity::2]
                 pos[:, j] -= delta*right[:, parity::2]
             free = (pos[:, ROOTS:]-feet)@body
-            _outside(free, (0., .094, 1.466), (.215, .193, .098), 4)
-            _outside(free, shoulder, (.105, .123, .109), 2)
+            if contacts:
+                contacts(free, shoulder)
+            else:
+                _outside(free, (0., .094, 1.466), (.215, .193, .098), 4)
+                _outside(free, shoulder, (.105, .123, .109), 2)
             pos[:, ROOTS:] = free@body.T+feet
         if step >= 0 and step % substeps == 0:
             local = ((pos-feet)@body-neck)@head

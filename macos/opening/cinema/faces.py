@@ -51,14 +51,14 @@ def expression(ob, label, points):
     return key
 
 
-def flesh(elder):
+def flesh(elder, *, skin=None, lips=None):
     mat = surface('Porcelain & wind' if elder else 'Burnished umber',
                   (.49, .235, .141) if elder else (.335, .123, .057), .5)
     # Fine pores over a broader, uneven dye.
-    base = (.55, .269, .158) if elder else (.346, .135, .07)
+    base = skin or ((.55, .269, .158) if elder else (.346, .135, .07))
     wash = variation(mat, 85, 5, distortion=.12)
     base = mix(mat, tuple(.72*c for c in base), tuple(1.25*c for c in base), wash)
-    red = (.482, .12, .092) if elder else (.29, .056, .035)
+    red = lips or ((.482, .12, .092) if elder else (.29, .056, .035))
     tint = shader_node(mat, 'Attribute', attribute_name='flush').outputs['Fac']
     shade = shader_node(mat, 'Attribute', attribute_name='stubble').outputs['Fac']
     dye = mix(mat, mix(mat, base, red, tint), (.036, .014, .008), shade)
@@ -84,7 +84,7 @@ def gauss(x, center, width):
     return np.exp(-np.square((x-center)/width))
 
 
-def sculpt(library, root, elder, hostile):
+def sculpt(library, root, elder, hostile, *, portrait=None):
     v, faces, edges = template(library, BASE_HEAD)
     if len(v) != 3242:
         raise ValueError("Expected the animation head from Human Base Meshes v1.4.1")
@@ -126,13 +126,18 @@ def sculpt(library, root, elder, hostile):
         v[:, 1] -= (v[:, 1]-40)*.56*neck
     # Subtle hollows above the orbital ridge and a heavier upper lid.
     v[:, 2] += (1.4-2.7*unit((z+2)/3))*eye
-    mat = flesh(elder)
-    head = subdiv(mesh('Countenance', v*.001, faces, mat, root), 3)
     flush = unit(lip*.98+.42*cheek+.34*ridge+.42*gauss(z, -42, 10)*front+.22*eye)
     stubble = unit((.47*jaw+.22*gauss(z, -59, 24)*front)*(1-unit(lip*1.7))
                    +.24*hollow+.56*eye+.44*folds+.33*frown+.27*nasolabial)
     if hostile:
         stubble = unit(stubble+.42*eye+.36*frown)
+    if portrait:
+        # Fit individual bone structure before binding expressions, hair
+        # roots and lip weights to this particular face.
+        mat = portrait(v, np.column_stack((x, y, z)), flush, stubble)
+    else:
+        mat = flesh(elder)
+    head = subdiv(mesh('Countenance', v*.001, faces, mat, root), 3)
     vertices_to_scalars(head, 'flush', flush)
     vertices_to_scalars(head, 'stubble', stubble)
 

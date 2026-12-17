@@ -202,6 +202,10 @@ class Sleeve:
             a = tau*j/28
             ellipsoid('Stud', (.038*cos(a), -.0035+.031*sin(a), .025),
                       (.0025, .0025, .004), braid, self.wrist, n=8)
+        self.tailor(body, cloth, lining, braid)
+
+    def tailor(self, body, cloth, lining, braid):
+        """Keep the fitted arm, articulation and casting mark independent of the cut."""
         self.rows, self.cols = 18*self.divisions+1, 72
         # One tailored shell. The purple bands are woven into the outer
         # panel, with the lining and narrow golden lip on the same mesh.

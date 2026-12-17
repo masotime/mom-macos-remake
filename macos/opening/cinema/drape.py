@@ -72,14 +72,24 @@ def cloth(side, rows, arm=casting_arm):
     once per take so rendering frame N alone gives the same hem as playback.
     """
     substeps, layers = 4, 6
-    dt = 1./(FPS*substeps)
     height = measure(rows)[1]
     z = np.linspace(0., 1., layers)[:, None, None]
     def pattern(t):
         spine, _, _ = supports(side, t, rows, arm)
         return spine[None, :, :]-z*height*np.array([0., 0., 1.])
 
+    return suspend(pattern, SHOTS[10].count, substeps)
+
+
+def suspend(pattern, count, substeps=4, *, wind=None, contacts=None, drag=3.4):
+    """Settle and integrate a cut of cloth in world coordinates.
+
+    The top edge follows the support. Rows below it are free to lag, even
+    after the driving joints stop. Return displacements at camera times.
+    """
     rest = pattern(0.)
+    layers, rows, _ = rest.shape
+    dt = 1./(FPS*substeps)
     ids = np.arange(layers*rows).reshape(layers, rows)
     # In each set the pairs are disjoint, so each constraint pass can
     # update all its edges together without order-dependent writes.
@@ -103,10 +113,13 @@ def cloth(side, rows, arm=casting_arm):
     prev = x.copy()
     # Settle under its own weight before exposing the first frame.
     frames = []
-    for step in range(-FPS*substeps, (SHOTS[10].count-1)*substeps+1):
-        target = pattern(step*dt).reshape(-1, 3)
-        x, prev = x+(x-prev)*exp(-3.4*dt), x
+    for step in range(-FPS*substeps, (count-1)*substeps+1):
+        t = step*dt
+        target = pattern(t).reshape(-1, 3)
+        x, prev = x+(x-prev)*exp(-drag*dt), x
         x[:, 2] -= 9.81*dt*dt
+        if wind:
+            x += wind(t).reshape(-1, 3)*dt*dt
         x[:rows] = target[:rows]
         # Crosswise distances change slightly where the sleeve rides
         # up over the elbow. The length of each drop stays constant.
@@ -118,6 +131,8 @@ def cloth(side, rows, arm=casting_arm):
                 shift = v*(1.-length/np.linalg.norm(v, axis=1, keepdims=True))
                 x[i] += a*shift
                 x[j] -= b*shift
+            if contacts:
+                contacts(t, x.reshape(rest.shape)[1:])
         if step >= 0 and step % substeps == 0:
             frames.append((x-target).reshape(rest.shape))
     return np.stack(frames)
