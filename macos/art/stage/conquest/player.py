@@ -8,6 +8,7 @@ from mathutils import Vector
 from brocade import fit
 from craft import cord, ellipsoid, grid, link, strands, subdiv, surface
 from faces import age_lines, flesh, gauss, irises, sculpt, unit
+from headgear import Fall, Regalia
 from tresses import Tresses
 from vestments import heraldry
 from wardrobe import rgb
@@ -66,7 +67,12 @@ def likeness(c):
             hollow = gauss(ax,31.,21.)*gauss(z,-11.-.14*(ax-29.),3.)*front
             smile = gauss(ax,19.-(z+47)*.272,3.92)*gauss(z,-53.,18.)*front
             cheekbone = gauss(ax,46.,17.)*gauss(z,-23.,13.)*front
-            v[:,1] += 3.25*hollow+4.*smile-5.1*cheekbone
+            v[:,1] += 5.47*hollow+6.24*smile-6.49*cheekbone
+            plane = gauss(z,-28.+(ax-42.)*.2,10.)*gauss(ax,43.,16.)*front
+            bag = gauss(z,-8.,3.1)*gauss(ax,32.,19.)*front
+            v[:,1] -= bag*4.
+            stubble[:] = unit(stubble+.26*bag+.113*gauss(z,-34.,41.)*front)
+            flush[:] = unit(flush+.271*plane)
             v[:,2] += -2.6*gauss(z,12.,7.)*gauss(ax,26.,24.)*front
             socket = gauss(ax,31.,26.)*gauss(z,1.,12.)*front
             stubble[:] = unit(stubble+.477*hollow+.68*smile+.48*socket+.204*front)
@@ -75,6 +81,21 @@ def likeness(c):
         color = rgb(c.pattern.skin)
         if c.index in (2,3,4,8,10,12,13):
             color = tuple(t*s for t,s in zip(color,(.731,.829,1.136)))
+        if c.index == 1:
+            color = (.347,.171,.139)
+        if c.index==0:
+            color = (.702,.352,.216)
+            # Sloping planes on the forehead, a hooked nose, compressed
+            # upper eyelid and high, russet cheeks under the temples.
+            temple = gauss(z,26.,32.)*gauss(ax,52.,25.)*front
+            furrow = gauss(z,19.,21.)*gauss(ax,6.,3.7)*front
+            lid = gauss(z,-3.,7.)*gauss(ax,32.,14.)*front
+            v[:,1] += 3.27*temple+2.98*furrow
+            v[:,1] -= 4.27*gauss(ax,2.,12.)*gauss(z,-28.,19.)*front
+            v[:,1] -= 1.74*lid
+            v[:,2] += 1.013*lid
+            v[:,2] -= 1.427*gauss(ax,4.,19.)*gauss(z,-38.,17.)*front
+            stubble[:] = unit(stubble+.168*temple+.491*furrow+.19*lid)
         if c.index in (1,9,11):
             color = tuple(t*s for t,s in zip(color,(.789,.872,.921)))
         lips = (color[0]*(.635 if soft else .461),color[1]*blush*.584,color[2]*blush*.89)
@@ -138,7 +159,9 @@ def eyebrows(c, head, look):
                 x = sign*(11.+40*t+8*k)
                 z = 9.+(8.1 if soft else 5.)*sin(pi*t*.85)+h*(2.4 if soft else 3.84)*(1.-.51*t)
                 z += 4.*k*(1.-1.72*t)+(3. if soft else 0.)
-                path.append((x*.001,(look(x,z)-1.6-.75*k)*.001,z*.001,.7*(1.-k)+.06))
+                if c.index==0:
+                    z -= 1.17+1.73*sin(t*pi)+1.75*sin(t*7.4+1.49)
+                path.append((x*.001,(look(x,z)-1.4-.65*k)*.001,z*.001,.7*(1.-k)+.06))
             paths.append(path)
         strands('Brow hair',paths,.00091 if soft else .00184,fiber,arc,sides=0)
         brow.append(arc)
@@ -148,7 +171,7 @@ def eyebrows(c, head, look):
             x = 17.9+29.*t
             z = -1.+4.*sin(t*pi)+PROFILES[c.index][5]*t
             lid.append((x*.001*sign,min(-9.,look(x*sign,z)-1.)*.001,z*.001,.1+.91*sin(pi*t)))
-        cord('Waterline',lid,.00151 if soft or c.index==10 else .00074,c.dark,head,sides=1)
+        cord('Waterline',lid,.00151 if soft or c.index==10 else .00049,c.dark,head,sides=1)
         if soft or c.index in (1,10,12):
             lashes = [(x,y-.002,z+.0006,w) for x,y,z,w in lid]
             for j in range(1,10):
@@ -166,19 +189,34 @@ def eyebrows(c, head, look):
     return brow
 
 
+def grief(head,look):
+    """Broken creases and catchlights on the rim of each cheekbone."""
+    fold = surface('Furrow',(.166,.06,.036),.587)
+    rim = surface('Lid ridge',(.627,.338,.251),.502)
+    for s in (-1.,1.):
+        for j in range(3):
+            for radius,depth,mat,dz in ((.00052,1.65,fold,0.),(.00043,1.84,rim,-1.24)):
+                line = []
+                for t in np.linspace(0.,1.,29):
+                    x = s*(13.+49*t+3.1*j)
+                    z = -4.-6.*sin(pi*t)-j*(2.54+2.*t)+6.*t**3+dz
+                    line.append((x*.001,(look(x,z)-depth)*.001,z*.001,.124+.79*sin(pi*t)))
+                cord('Cheek',line,radius,mat,head,sides=1)
+
+
 def diadem(head,c):
     """A pair of small gold bands meeting at the sapphire on the brow."""
     paths = []
     for i in range(3):
         paths.append([(.101*cos(a),.076+.108*sin(a),
                        .04-.013*sin(a)+.0041*i+.004*cos(4*a)) for a in np.linspace(0,tau,121)])
-    strands('Crown',paths,.00257,c.metal,head,sides=2)
+    strands('Crown',paths,.00176,c.metal,head,sides=2)
     heraldry(head,(0,-.036,.056),.0147,c,point=1.12,rays=6)
     for sign in (-1.,1.):
         for j in range(6):
             t = j*.124+.19
             ellipsoid('Inlay',(sign*.102*sin(t),.076-.114*cos(t),.044+.013*cos(t)+.004*cos(4*t)),
-                      (.0041,)*3,c.gimp if j%2==0 else c.gem,head,n=14)
+                      (.0027,)*3,c.gimp if j%2==0 else c.gem,head,n=14)
 
 
 class Throat:
@@ -194,6 +232,8 @@ class Throat:
         w = self.c.build
         if self.c.index in (2,9,11,13):
             w *= .92
+        elif self.c.index == 7:
+            w *= 1.357
         angle = t*np.pi
         width = (.066+.022*(1.-t)**4)*w
         s = np.where(np.sin(a)<0.,1.,0.)
@@ -203,6 +243,8 @@ class Throat:
         y = (.071+.013*(1.-t)**3+neck)*np.sin(a)
         start = np.array((0.,.011,1.499))
         top = np.asarray(p.eyes()+p.neck.to_matrix()@Vector((0.,.071,-.067)))
+        if self.c.index==7:
+            top[2]+=.065
         center = start+(top-start)*t[...,None]
         offset = np.stack((x,y,np.zeros_like(x)),axis=2)
         offset += (offset@np.asarray(p.neck.to_matrix()).T-offset)*t[...,None]**2
@@ -216,32 +258,60 @@ class Lead:
     def __init__(self,body,take,c,library):
         head = self.head = link(c.pattern.name+' gaze',parent=body)
         self.take, self.costume = take,c
+        self.drape = None
+        self.creature = None
+        self.hair = None
+        if c.index == 7:
+            from drake import Crest
+            self.creature = Crest(head,c,take,Throat)
+            self.throat = self.creature.throat
+            return
+        if c.index == 6:
+            from ossuary import Lich
+            self.creature = Lich(head,library,c)
+            self.drape = Fall(head,take,c)
+            return
         self.elder = c.index in (0,3)
         self.muscles,self.skin,look = sculpt(library,head,self.elder,False,portrait=likeness(c))
+        if c.index==12:
+            from plumage import dye
+            dye(next(o for o in head.children if o.data and o.active_material==self.skin),self.skin)
         self.gaze = irises(head,self.elder,False,False)
         self.brows = eyebrows(c,head,look)
         if self.elder:
             age_lines(head,True,look,self.brows[0])
+            grief(head,look)
         # Mouth depth is inside the jaw, never pasted on the front lip.
         ellipsoid('Oral cavity',(0,-.01,-.069),(.018,.006,.009),c.dark,head)
         self.throat = Throat(body,c,take,self.skin)
-        head.scale = (1.163 if c.index==0 else 1.092,)*3
+        head.scale = (1.158 if c.index==0 else 1.075,)*3
         self.hair = Tresses(head,take,c,look,self.muscles)
-        diadem(head,c)
+        if c.index==0:
+            diadem(head,c)
+        else:
+            self.drape = Regalia(head,take,c)
 
     def pose(self,n):
         p = self.take.poses[n]
         self.head.rotation_euler = p.neck
         self.head.location = p.eyes()
+        if self.drape:
+            self.drape.pose(n)
+        if self.creature:
+            self.creature.pose(p)
+            if self.costume.index==7:
+                self.head.location.z += .065
+                self.throat.pose(n)
+            return
         self.throat.pose(n)
         self.muscles['open'].value = p.breath
         self.muscles['seal'].value = max(0.,1.-p.breath*9.)
         self.muscles['anger'].value = p.frown
-        self.muscles['blink'].value = min(1., p.blink)
-        self.muscles['alarm'].value = min(.88,.109+1.14*p.breath)
+        self.muscles['blink'].value = min(1.,p.blink+(.043 if self.elder else 0.))
+        self.muscles['alarm'].value = min(.88,(.019 if self.elder else .109)+1.14*p.breath)
         self.muscles['raise'].value = .64*p.breath
         for eye,brow in zip(self.gaze,self.brows):
             eye.rotation_euler.x = p.glance
-            eye.rotation_euler.z = .109
-            brow.location.z = -.0031*p.frown+.002*p.breath
+            eye.rotation_euler.z = .183 if self.costume.index==0 else .109
+            brow.location.z = -.0043*p.frown+.002*p.breath
         self.hair.pose(n,self.muscles)

@@ -122,6 +122,37 @@ class Loom:
             sprig(0.,.28,0.,.6,.12)
             self.flare(x,y+.88*height,width*.24)
 
+    def tree(self, x, y, height, width, side, motif):
+        """A winding stem with alternating leaves and chalices of stars.
+
+        The base of the skirt is much wider than the waist. Give each
+        shoot more of the pattern toward the belt to counter the taper.
+        """
+        def branch(t):
+            return (x+side*width*(.253*sin(3.6*t*pi+.2)+.061*t),
+                    y+height*t)
+        def weight(t):
+            return width*(.812+.28*t)
+        self.stitch([branch(t) for t in np.linspace(0.,.99,117)], .051*width)
+        for i in range(15):
+            t = .024+i*.063
+            cx, cy = branch(t)
+            s = (-1)**i*side
+            a = .73+.37*cos(9.4*t)
+            w = weight(t)
+            if i%3:
+                self.drop(cx,cy,s*w*.362*a,w*.57,.074*w)
+                self.drop(cx+s*.073*w,cy+w*.084,s*w*.59*a,w*.371,.084*w)
+                self.disc(cx+s*w*.54*a,cy+w*.315,.032*w)
+            else:
+                self.scroll(cx,cy,.429*w,s,1.31,motif)
+                self.flare(cx+.416*w*s,cy+w*.472,.205*w)
+                self.disc(cx+.681*w*s,cy-.148*w,.044*w)
+        a,b = branch(.983)
+        self.flare(a,b,.287*width)
+        for k in (-1,1):
+            self.drop(a,b-.131*width,.272*k*width,.095*width,.053*width)
+
     def lace(self, x, r, repeats, motif, *, horizontal=False):
         """Metal picot, twin braids and a linked garland."""
         w, h = self.size
@@ -188,7 +219,13 @@ class Loom:
         values[:,:,2] = .5+.175*np.cos(np.arange(w)*1.09)+.25*np.sin(np.arange(h)[:, None]*1.77)
         tex.pixels.foreach_set(values.ravel())
         tex.update()
-        m = surface(title, ground, .59, sheen=.136)
+        # Dull the underside of the bullion to separate pearl and
+        # ivory silks in the same key as the navy robes.
+        light = .25*ground[0]+.68*ground[1]+.07*ground[2]
+        if light>.27:
+            metal = tuple(x*y for x,y in zip(metal,(.743,.414,.163) if metal[2]<.84
+                                              else (.31,.451,.737)))
+        m = surface(title, ground, .59, sheen=.126)
         uv = shader_node(m,'TexCoord').outputs['UV']
         fabric = shader_node(m, 'TexImage', image=tex, extension='EXTEND')
         paint(m, fabric.inputs[0], uv)
@@ -202,9 +239,13 @@ class Loom:
         dye = mix(m, dye, pile, .79, 'MULTIPLY')
         glint = rgb_ramp(m, slub, [(.31,(.69,)*3),(.66,(1.34,)*3)])
         wire = mix(m, metal, glint, .94, 'MULTIPLY')
+        # A narrow dark thread follows the outline of pale brocade.
+        if light>.27:
+            stitch = rgb_ramp(m,gold,[(0.,(1.,)*3),(.284,(.56,)*3),(.95,(1.,)*3)])
+            dye = mix(m,dye,stitch,1.,'MULTIPLY')
         bsdf(m, 'Base Color', mix(m, dye, wire, gold))
         bsdf(m, 'Roughness', mix(m, (.63,)*3, (.32,)*3, gold))
-        bsdf(m, 'Metallic', mix(m, (.016,)*3, (.568,)*3, gold))
+        bsdf(m, 'Metallic', mix(m, (.021,)*3, (.579,)*3, gold))
         bsdf(m, 'Emission Color', mix(m, (0.,0.,0.), metal, gold))
         bsdf(m, 'Emission Strength', .066)
         low = relief(m, glaze, .0011, .63)
@@ -215,7 +256,18 @@ class Loom:
 
 def patterned(title, part, motif, ground, trim, metal):
     # Broad central field, twin leaf sprays and the split front of the robe.
-    if part == 'skirt':
+    if part == 'skirt' and motif=='star':
+        fabric = Loom(1536, 900)
+        fabric.field(47,48,motif,.74)
+        for sign in (-1,1):
+            fabric.tree(768+sign*165,58,761,103,sign,motif)
+            fabric.lace(768+sign*67,17,14,motif)
+            fabric.lace(768+sign*259,12,29,motif)
+            fabric.tree(768+sign*327,63,747,54,sign,motif)
+        fabric.band(720,0,816,900,.939,silk=True)
+        fabric.lace(768,38,12,motif)
+        fabric.lace(27,22,28,motif,horizontal=True)
+    elif part == 'skirt':
         fabric = Loom(1536, 768)
         fabric.field(81,54,motif,.87)
         for sign in (-1,1):
@@ -228,49 +280,96 @@ def patterned(title, part, motif, ground, trim, metal):
                 if j<6:
                     fabric.stitch([(x,y),(x-sign*k*11,y+51),
                                    (768+sign*(137+36*cos((j+1)*.567)),y+96)],3.)
-            fabric.lace(768+sign*69,18,16,motif)
-            fabric.lace(768+sign*246,12,24,motif)
+            fabric.lace(768+sign*64,18,14,motif)
+            fabric.lace(768+sign*245,9,27,motif)
             for j in range(6):
-                fabric.ornament(768+sign*(105+7*cos(2*j)),105+111*j,24,56,motif,sign)
+                fabric.ornament(768+sign*(102+8*cos(2*j)),105+111*j,19,52,motif,sign)
                 fabric.ornament(768+sign*201,115+106*j,19,37,motif,-sign)
-        fabric.band(724,0,812,768,1.,silk=True)
-        fabric.lace(768,37,10,motif)
+        fabric.band(724,0,812,768,.86,silk=True)
+        fabric.lace(768,40,12,motif)
         fabric.lace(28,24,22,motif,horizontal=True)
+    elif part == 'orphrey':
+        fabric = Loom(152, 1024)
+        ground = tuple(.59*v+.012 for v in trim)
+        fabric.field(41,39,motif,.75)
+        for x in (21,131):
+            fabric.lace(x,16,27,motif)
+        for i in range(9):
+            fabric.ornament(76,74+i*111,33,44,motif,(-1)**i)
+        if motif == 'star':
+            fabric.tree(76,21,981,86,1,motif)
+            ground = tuple(c*t for c,t in zip(trim,(.393,.294,.345)))
+        fabric.lace(18,15,5,motif,horizontal=True)
+    elif part == 'cope':
+        fabric = Loom(724, 724)
+        fabric.field(66,74,motif,.96)
+        fabric.lace(671,44,9,motif)
+        fabric.lace(38,35,16,motif,horizontal=True)
+        if motif=='star':
+            fabric.lace(34,25,18,motif)
+        else:
+            for i in range(9):
+                fabric.ornament(532+(i%2)*29,93+i*71,39,37,motif,(-1)**i)
+        # A wide border turns from the pin toward the wrist.
+        fabric.band(683,34,724,724,.29,silk=True)
     elif part in ('mantle','cloak'):
         fabric = Loom(1024, 640)
-        fabric.field(56,45,motif,.87)
+        fabric.field(54,44,motif,.82)
         for side in (-1,1):
             x = 512+side*465
-            fabric.lace(x,32,10,motif)
+            fabric.lace(x,40,10,motif)
             for i in range(6):
                 fabric.ornament(x-side*92,72+i*99,38,49,motif,side)
                 fabric.scroll(x-side*95,83+i*99,27,-side,motif=motif)
         fabric.lace(29,19,26,motif,horizontal=True)
     elif part == 'facing':
         fabric = Loom(1024,512)
-        ground = tuple(.842*x+.011 for x in trim)
-        fabric.field(49,39,motif,.6)
+        ground = tuple(.835*x+.009 for x in trim)
+        fabric.field(49,39,motif,.74)
         fabric.lace(474,27,26,motif,horizontal=True)
         for k in range(16):
             fabric.ornament((k+.5)*64,371,27,58,motif,(-1)**k)
     elif part == 'sleeve':
         fabric = Loom(1024, 512)
-        fabric.field(59,44,motif,.984)
-        for i in range(10):
-            fabric.ornament(51.+102.4*i,344,36,71,motif,(-1)**i)
-        fabric.lace(455,43,22,motif,horizontal=True)
+        if motif=='star':
+            fabric.field(96,64,motif,1.)
+        else:
+            fabric.field(59,44,motif,.984)
+            for i in range(10):
+                fabric.ornament(51.+102.4*i,344,36,71,motif,(-1)**i)
+        fabric.lace(451,48,13,motif,horizontal=True)
         fabric.lace(503,7,31,motif,horizontal=True)
     elif part == 'collar':
         fabric = Loom(1024, 256)
         fabric.field(48,35,motif,.83)
-        for i in range(12):
-            fabric.ornament((i+.5)*1024/12,96,34,65,motif,(-1)**i)
+        if motif=='star':
+            fabric.lace(96,11,31,motif,horizontal=True)
+            fabric.lace(166,7,35,motif,horizontal=True)
+        else:
+            for i in range(12):
+                fabric.ornament((i+.5)*1024/12,96,34,65,motif,(-1)**i)
         for f in (16,221):
             fabric.lace(f,13,32,motif,horizontal=True)
+    elif part in ('veil','nemes'):
+        fabric = Loom(1024, 768)
+        if part=='nemes':
+            for j in range(20):
+                y = 19.+38*j
+                fabric.band(0,y,1024,y+12)
+                fabric.band(0,y+14,1024,y+16,.83)
+        else:
+            fabric.field(49,45,motif,.79)
+            for side in (-1,1):
+                x = 512+side*438
+                for j in range(8):
+                    fabric.ornament(x,45+93*j,27.,43.,motif,side)
+        for x in (24,1000):
+            fabric.lace(x,22,21,motif)
+        fabric.lace(738,20,24,motif,horizontal=True)
     elif part == 'belt':
         fabric = Loom(768,96)
         fabric.band(0,0,768,96,.87,silk=True)
-        fabric.lace(48,39,16,motif,horizontal=True)
+        fabric.lace(48,39,29,motif,horizontal=True)
     else:
         fabric = Loom(960,512)
         fabric.field(80,64,motif,.51)

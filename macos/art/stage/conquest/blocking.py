@@ -15,9 +15,8 @@ from edit import bell, envelope, ramp
 
 
 FPS = 30
-# The last few exposures provide handles to fill the last contact sheet.
-# Indices are in seconds relative to the first visible pose in each take.
-LENGTH = {'study': 208, 'defend': 176, 'cast': 208}
+# One exposure per pair of game ticks, starting on the first visible pose.
+LENGTH = {'study': 206, 'defend': 172, 'cast': 198}
 FIRST_TICK = {'study': 14, 'defend': 0, 'cast': 53}
 HIP = Vector((0., .024, 1.055))
 # The pivot sits between the ears, behind the eyes.
@@ -64,7 +63,7 @@ def elbow(anchor, hand, pole):
 def revelation(t):
     # The book draws the gaze. The hand and shoulders follow a few beats later.
     # 315 and 399 are the climb and the peak on the uninterrupted score.
-    tick = 14+t*60
+    tick = FIRST_TICK['study']+t*60
     read = ramp(tick, 18, 119)
     lift = envelope(tick, (0., 0.), (44., .085), (128., .51), (190., .62),
                     (250., .706), (300., .615), (331., .66), (395., 1.), (432., .95))
@@ -74,11 +73,11 @@ def revelation(t):
 
 def study(t):
     read, lift, surge = revelation(t)
-    lean = .085-.121*lift-.105*surge
-    body = Euler((lean, -.026+.017*lift, -.043+.126*lift))
-    hip = Vector((.012+.023*lift, .031-.036*lift, 1.029+.03*lift))
-    neck = Euler((.258-.335*read-.137*lift-.047*surge,
-                  -.042+.057*read-.042*surge, .31+.151*read-.272*lift))
+    lean = .085-.143*lift-.075*surge
+    body = Euler((lean, -.026+.017*lift, -.043+.071*lift))
+    hip = Vector((.012-.016*lift, .031-.036*lift, 1.029+.03*lift))
+    neck = Euler((.258-.335*read-.137*lift-.081*surge,
+                  -.042+.057*read-.042*surge, .273+.142*read-.259*lift))
     blink = .92*bell(t, .59, .061)+.73*bell(t, 4.77, .064)
     return Position(hip, body, neck, .013+.031*read+.041*surge,
                     .41-.284*read+.413*surge, blink, .069-.176*ramp(t,.39,1.22),
@@ -89,17 +88,17 @@ def offering(side, t):
     read, lift, surge = revelation(t)
     if side > 0:
         # The fingers uncurl as the palm lifts toward the top of the column.
-        hand = (.35+.137*lift, -.409+.151*lift, 1.293+.318*lift+.038*surge)
-        turn = (1.734+.426*lift+.123*surge, .395+.184*lift, -2.719+1.054*lift)
+        hand = (.357+.129*lift, -.409+.132*lift, 1.321+.306*lift+.042*surge)
+        turn = (1.733+.433*lift+.147*surge, .395+.184*lift, -2.719+1.054*lift)
         pole = (.22, .36, -.94)
-        curl = .76-.412*read-.094*surge
+        curl = .803-.331*read-.146*surge
     else:
         spread = ramp(t, .42, 3.32)
-        hand = (-.366-.317*spread-.021*surge, -.398+.183*spread,
-                1.106+.128*lift+.024*spread)
-        turn = (1.55+.212*lift, -.578+.246*spread, 2.61-1.12*spread-.096*lift)
+        hand = (-.49-.183*spread-.014*surge, -.379+.216*spread,
+                1.192+.065*lift+.008*spread)
+        turn = (1.55+.212*lift, -.578+.246*spread, 2.12-.69*spread-.094*lift)
         pole = (-.27, .14, -1.)
-        curl = .9-.575*spread-.137*surge
+        curl = .763-.295*spread-.041*surge
     return hand, turn, pole, curl
 
 
@@ -203,8 +202,8 @@ class Take:
     def wrist(self, side, turn):
         # Roll about the forearm for an offering palm or an outward push.
         e = Euler(turn)
-        if self.role=='study' and side<0:
-            e.rotate_axis('Z', .429)
+        if self.role=='study':
+            e.rotate_axis('Z', .462 if side<0 else -.032)
         if self.role=='cast' and side>0:
             e.rotate_axis('Z', -.956)
         return e

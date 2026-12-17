@@ -51,6 +51,15 @@ class Performance(unittest.TestCase):
             np.testing.assert_allclose(bell.move[:, 0], 0., atol=1.e-7)
             self.assertTrue(np.isfinite(bell.move).all())
 
+    def check_instep(self, actor):
+        import numpy as np
+
+        x,y,z = actor.skirt.frames.transpose(3,0,1,2)
+        r = np.hypot(x,y)
+        arch = (np.abs(x)*.586-y*.81 > r*.964) & (z > .121) & (z < .18)
+        self.assertTrue(arch.any())
+        self.assertGreater((r[arch] + .018-.018*np.sign(x[arch])).min(), .335)
+
     def test_ground_and_reaction(self):
         import numpy as np
         actor = self.stage('defend')
@@ -58,6 +67,7 @@ class Performance(unittest.TestCase):
         self.assertLess(np.abs(hem[:, :, 2]-hem[0, :, 2]).max(), .001)
         self.assertLess(np.abs(hem[:, :, :2]-hem[0, :, :2]).max(), .015)
         self.check_guides(actor)
+        self.check_instep(actor)
 
         # The sandbox can seek backwards. Re-evaluating an exposure must
         # reproduce both the skeleton and the drape without a new solve.
@@ -84,10 +94,47 @@ class Performance(unittest.TestCase):
             self.assertAlmostEqual(192+x*128, 214.75, delta=.24)
             self.assertAlmostEqual(44+y*156, 91.7, delta=.24)
 
+    def test_nonhuman_reactions(self):
+        import numpy as np
+        for wizard in (6, 7):
+            with self.subTest(wizard=wizard):
+                actor = self.stage('defend', wizard)
+                p = actor.player
+                self.assertIsNotNone(p.creature)
+                self.assertTrue(all(b.digits for b in actor.arms))
+                if wizard == 6:
+                    self.assertTrue(np.isfinite(p.drape.moves).all())
+                    self.assertGreater(np.max(abs(p.drape.moves[:, -1])), .003)
+                    opening = lambda: p.creature.jaw.value
+                else:
+                    opening = lambda: p.creature.hinge.rotation_euler.x
+                actor.pose(80)
+                braced = opening()
+                actor.pose(104)
+                self.assertGreater(opening(), braced+.12)
+                actor.pose(80)
+                self.assertAlmostEqual(opening(), braced)
+
+    def test_plumes(self):
+        import numpy as np
+        actor = self.stage('study', 12)
+        fan, = actor.player.drape.hanging
+        self.assertEqual(len(fan.response), actor.take.count)
+        self.assertTrue(np.isfinite(fan.response).all())
+        self.assertGreater(np.ptp(fan.response), .01)
+        actor.pose(193)
+        tip = fan.tips[0][0]
+        high = tip.rotation_euler.copy()
+        actor.pose(5)
+        self.assertNotEqual(tip.rotation_euler, high)
+        actor.pose(193)
+        np.testing.assert_array_equal(tuple(tip.rotation_euler), tuple(high))
+
     def test_offering(self):
         from craft import project
         actor = self.stage('study')
         self.check_guides(actor)
+        self.check_instep(actor)
         actor.pose(7)
         early = project(actor.mark)
         actor.pose(193)
