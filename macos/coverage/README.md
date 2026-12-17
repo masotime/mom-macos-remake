@@ -131,6 +131,14 @@ python3 macos/with_go_cache.py python3 macos/coverage/render.py \
 
 Inspect `frames` and `logs` in that output directory. ND02 should show the node as a separate source with no battlefield hover box or secondary Close button covering the report. The [rules log](../../docs/rules/deviations.md) distinguishes deliberate mechanics changes from these interface checks.
 
+The [local gameplay review](../../dist/Previews/Gameplay/index.html) puts the cards alongside their calculations. Use ← and → to step through the captures. A link ending in `#WE2` opens the Longbowmen’s ranged attack. A link ending in `#ND02` opens the node bonus. The [publisher](gameplay_review.py) accepts one or more output folders with different frame IDs. It leaves the runs intact and archives only the frames used by the guide. The browser can fall back to smaller JPEGs.
+
+```sh
+python3 macos/coverage/gameplay_review.py --out "$out/review" "$out"
+```
+
+Use a fresh destination for each review. Keep the resulting page and images local.
+
 ### Earlier campaign checks
 
 The 1.31 mechanics follow-up adds seven HD batches to the original 39. `ground` exercises six battlefields, `score` covers the results and Hall of Fame, and `targetmirror` checks Spell Blast inspection and the return to targeting. `accounts`, `fieldorders`, `tribute` and `holdout` cover city and empire budgets, map orders, diplomacy and tactical outcomes. The elimination scene also has its own E09 capture. The earlier comparison counts above describe the original audit.

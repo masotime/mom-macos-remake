@@ -1,0 +1,119 @@
+"""Publish selected frames from the focused gameplay checks to a fresh private folder."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+import screenshots
+
+# Use stable probe IDs. A partial run should make a useful report on its own.
+# Names and actual values come from the campaign visible in each capture.
+CHAPTERS = {
+    "Town": [
+        ("CI00", "Town header", "Open a city. The race and population above the citizens each lead to a different report."),
+        ("CI01", "Growth", "Click Population to compare the food limit on the left with next month’s change on the right."),
+        ("CI02", "Race", "Click the race to compare each citizen’s base output with local production after buildings and staffing."),
+        ("BT056", "Construction", "Opening a completion notice reveals the new building from the foundations upward."),
+        ("BTback", "Return visit", "Reopening the same town shows the finished building. The effect plays once."),
+        ("RI0048", "Summoning Circle", "The blue ring and pillars of light mark where the Summoning Circle appears, even behind other buildings."),
+    ],
+    "Magic": [
+        ("IN00", "Distribution", "Click any heading or amount, or Power Base. Closing a report preserves the sliders and locks."),
+        ("IN04", "Power base", "Follow contributions from towns, guilds and nodes before allocation. Use Itemize in the game for individual sources."),
+        ("IN01", "Mana", "The Magic screen shows production. The report subtracts upkeep and credits discounts to show the net change."),
+        ("IN02", "Research", "Buildings and Sage heroes can produce research even when the slider is at zero. Check the current topic below the total."),
+        ("IN03", "Skill", "The total shows training points per turn. The footer projects their effect on casting skill."),
+    ],
+    "Longbowmen": [
+        ("WE0", "Mithril", "The cyan weapon and shield icons match the metal named on the card. Click a row or its bonus in the game."),
+        ("WE2", "Ranged attack", "Read strength and accuracy separately. Mithril adds one point of bow strength and ten percentage points to hit."),
+        ("WE1", "Melee attack", "Compare training, weapon material and innate accuracy with the bow calculation."),
+        ("WE3", "Armor", "The shield row separates rank from equipment. Mithril contributes one point of defense."),
+        ("BT00", "New recruit", "This card was opened after the town completed its queued Longbowmen, using its own guild and deposit."),
+        ("WM10", "Magic weapons", "Comparison recruit with enchanted weapons. Gold indicates the accuracy bonus without extra attack strength or armor."),
+        ("WM20", "Adamantium", "Comparison recruit with adamantium. Violet indicates the stronger material."),
+    ],
+    "Hero": [
+        ("HE0", "Equipment", "Choose an equipped hero and inspect the bonuses at the right of the stat rows."),
+        ("HE2", "Ranged attack", "The breakdown names any item affecting this attack and separates its contribution from rank."),
+        ("HE3", "Armor", "Check the equipped items that contribute defense, including secondary powers on weapons."),
+        ("HE1", "Melee attack", "Compare this with the ranged report. A bow’s attack bonus is specific to ranged attacks."),
+    ],
+    "Phantoms": [
+        ("PH05", "Enter the wall", "The hint and outlines mark reachable sections. Non-Corporeal units can pass through a clear wall square between towers."),
+        ("PH08", "Inside the city", "The summoned Phantom Warriors have crossed the south wall using ordinary movement commands."),
+        ("PH09", "Leave the city", "The same path works in reverse. An occupied square or a corner tower still blocks the route."),
+        ("ND00", "Sorcery node", "In a separate encounter, the attacking wizard summons Phantom Warriors in a matching node."),
+        ("ND01", "First round", "Inspect the summoned unit immediately. Melee, armor and resistance already have their node bonuses."),
+        ("ND02", "Node bonus", "The melee breakdown attributes two points to the node. The bonus applies once."),
+    ],
+    "Auto-combat": [
+        ("AU00", "Arrival", "The wizard chooses Fire Elemental. The rest of the army waits while the creature rises."),
+        ("AU01", "Summon complete", "The elemental has reached the ground. The Spearmen are still in place."),
+        ("AU02", "First move", "The Spearmen begin marching after the circle and rise have both finished."),
+        ("AU03", "Heroism", "In this second fight, Warlord and Crusade have already raised 60 XP Spearmen to Ultra Elite. Heroism promotes them to Champion before movement."),
+    ],
+    "Spellbook": [
+        ("LW15", "Overland", "The paper carries the text around the curl. The reverse side shows the incoming page."),
+        ("LF15", "Combat", "The combat book uses the same turning sheet with the battle’s available spells and costs."),
+    ],
+    "Banishment": [
+        ("BN174", "Charge", "The wizard gathers energy above the guards. The spell illuminates the casting hand."),
+        ("BN193", "Strike", "The discharge crosses the room as the attacker speaks."),
+        ("BN303", "Ascent", "The defender rises and dissolves, leaving sparks behind."),
+        ("BR210", "Raiders", "A neutral army uses the guard sequence without a casting wizard."),
+    ],
+}
+
+
+def publish(folders, out):
+    if out.exists():
+        raise FileExistsError(f"Choose a fresh output folder. {out} already exists.")
+    sources, chapters = {}, {}
+    for title, rows in CHAPTERS.items():
+        for row in rows:
+            key = row[0]
+            files = [screenshots.resolve(p / "frames" / (key + ".png")) for p in folders]
+            found = [p for p in files if p.is_file()]
+            if not found:
+                continue
+            if len(found) != 1 or screenshots.size(found[0]) != (2560, 1440):
+                raise ValueError(f"Expected one 1440p frame for {key}, found {found}")
+            sources[key] = found[0]
+            chapters.setdefault(title, []).append(row)
+    if not sources:
+        raise ValueError("No focused gameplay frames in the supplied runs")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent.resolve()) as tmp:
+        site = Path(tmp) / "review"
+        frames, small = site / "frames", site / "small"
+        site.mkdir(mode=0o700)
+        frames.mkdir()
+        small.mkdir()
+        for key, src in sources.items():
+            dst = frames / src.name
+            if not screenshots.clone(src, dst):
+                shutil.copyfile(src, dst)
+            subprocess.run(["sips", "--resampleWidth", "1440", "-s", "format", "jpeg",
+                            "-s", "formatOptions", "90", src, "--out", small / (key + ".jpg")],
+                           stdout=subprocess.DEVNULL, check=True)
+        screenshots.archive_new([(p, None) for p in screenshots.images(frames)])
+        template = (HERE / "gameplay_review.html").read_text()
+        html = screenshots.viewer(template, site, "frames")
+        payload = json.dumps(chapters, ensure_ascii=False).replace("<", r"\u003c")
+        (site / "index.html").write_text(html.replace("/*CHAPTERS*/{}", payload))
+        site.rename(out)
+    print(f"{len(sources)} frames across {len(chapters)} chapters at {out / 'index.html'}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("runs", type=Path, nargs="+", help="Output folders from render.py")
+    parser.add_argument("--out", type=Path, required=True, help="New local gallery folder")
+    args = parser.parse_args()
+    publish(args.runs, args.out.absolute())

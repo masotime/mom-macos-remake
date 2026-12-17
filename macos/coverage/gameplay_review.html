@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Master of Magic HD · Gameplay review</title>
+<style>
+:root {
+  color-scheme: dark;
+  --gold: #f3c780;
+  --muted: #a7c5c1;
+  --line: #325052;
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  background: #07171b;
+  color: #f9f2df;
+}
+* { box-sizing: border-box }
+body { width: min(94%, 2240px, calc(176vh - 180px)); margin: 2.8vh auto }
+h1, h2 { margin: 0; font: 500 clamp(1.45rem, 2vw, 2.5rem)/1.2 Georgia, serif }
+header, main, nav, #bar, #info { display: flex; align-items: center }
+header, #bar { justify-content: space-between; gap: 1rem }
+small, #count { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums }
+nav { gap: 1.6em; border-bottom: 1px solid var(--line); margin: 1.1em 0; overflow: auto }
+[hidden] { display: none }
+a { text-decoration: none; color: inherit }
+a:focus-visible, button:focus-visible { outline: 2px solid #70ece7; outline-offset: -2px }
+nav a { font-weight: 550; white-space: nowrap; padding: .6em 0; color: var(--muted); border-bottom: 2px solid transparent }
+nav a[aria-current] { color: var(--gold); border-color: currentColor }
+a:hover, button:hover { color: white; background: #123033 }
+main { align-items: flex-start; gap: clamp(1rem, 2vw, 2.5rem) }
+main > div { flex: 0 0 clamp(190px, 15vw, 300px) }
+aside a { display: block; padding: .7em .83em; border-bottom: 1px solid var(--line) }
+aside a[aria-current] { box-shadow: inset 3px 0 var(--gold); color: #ffe4b3; background: #143739 }
+article { flex: 1; min-width: 0 }
+#photo { display: block; cursor: zoom-in; background: #02080a; aspect-ratio: 16/9 }
+img { display: block; width: 100%; height: auto; outline: 1px solid #987b46 }
+#bar { margin: 1.1rem 0 .6rem }
+#info { gap: .7rem; white-space: nowrap }
+#open { font-size: .86rem; color: var(--gold); text-decoration: underline; text-underline-offset: .25em }
+button { padding: .38em .7em; border: 1px solid var(--line); color: #f7d595; background: none; font-size: 1.1rem; cursor: pointer }
+h2 { font-size: clamp(1.3rem,1.45vw,1.9rem); color: var(--gold) }
+p { max-width: 84ch; margin: 0; font-size: clamp(1rem,1vw,1.25rem) }
+#count { margin-top: 1.3em }
+@media (max-width: 850px), (max-height: 610px) {
+  body { width: 94% }
+  header small, #count { display: none }
+  main { display: block }
+  aside { display: flex; overflow-x: auto; white-space: nowrap; margin-bottom: 1em }
+  nav, aside { font-size: .88rem }
+  #bar { flex-wrap: wrap; gap: .5rem }
+}
+</style>
+<header><h1>Master of Magic HD</h1><small>Gameplay review &nbsp; · &nbsp; Use ← and → to step through captures</small></header>
+<nav id="chapters" aria-label="Topics"></nav>
+<main>
+  <div>
+    <aside id="scenes" aria-label="Screens"></aside>
+    <div id="count"></div>
+  </div>
+  <article>
+    <a id="photo" target="_blank" rel="noopener" aria-label="Open image in a new tab"><img id="frame" width="2560" height="1440" alt=""></a>
+    <div id="bar">
+      <h2 id="title"></h2>
+      <div id="info">
+        <a id="open" target="_blank" rel="noopener">Open image</a>
+        <button id="prev" aria-label="Previous capture">←</button><button id="next" aria-label="Next capture">→</button>
+      </div>
+    </div>
+    <p id="caption" aria-live="polite"></p>
+  </article>
+</main>
+<script>
+const chapters = /*CHAPTERS*/{}
+const packed = new Set(/*__JXL__*/[])
+const byId = id => document.getElementById(id)
+const items = Object.values(chapters).flat()
+let active = -1
+function link(box, label, frame) {
+  const a = document.createElement('a')
+  a.href = '#'+frame
+  a.textContent = label
+  byId(box).append(a)
+  return a
+}
+const links = []
+for (const [name, rows] of Object.entries(chapters)) {
+  const tab = link('chapters',name,rows[0][0])
+  for (const [id, title] of rows) links.push({tab, page:link('scenes', title, id)})
+}
+function show() {
+  active = Math.max(0,items.findIndex(([id]) => '#'+id === location.hash))
+  const [id, title, caption] = items[active]
+  const target = links[active]
+  for (const {tab, page} of links) {
+    page.hidden = tab !== target.tab
+    for (const a of [tab, page]) {
+      if (a === target.tab || a === target.page) a.setAttribute('aria-current','page')
+      else a.removeAttribute('aria-current')
+    }
+  }
+  for (const a of [target.tab,target.page]) {
+    const box = a.parentElement
+    if (box.scrollWidth > box.clientWidth) box.scrollLeft = a.offsetLeft - box.offsetLeft - 12
+  }
+  byId('title').textContent = title
+  byId('caption').textContent = caption
+  byId('count').textContent = (active+1)+' of '+items.length+'  ·  '+id
+  const name = 'frames/'+id
+  const original = name+(packed.has(name) ? '.jxl' : '.png')
+  const img = byId('frame')
+  img.alt = target.tab.textContent+' · '+title
+  img.onerror = () => {
+    img.onerror = null
+    img.src = 'small/'+id+'.jpg'
+    byId('photo').href = img.src
+    byId('open').textContent = 'Original '+original.split('.').pop().toUpperCase()
+  }
+  byId('photo').href = byId('open').href = img.src = original
+  byId('open').textContent = 'Full size'
+  document.title = title+' · '+target.tab.textContent+' · Master of Magic HD'
+}
+function step(delta) {
+  location.hash = items[(active + delta + items.length) % items.length][0]
+}
+byId('next').onclick = () => step(1)
+byId('prev').onclick = () => step(-1)
+addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    step(e.key === 'ArrowLeft' ? -1 : 1)
+    e.preventDefault()
+  }
+})
+addEventListener('hashchange', show)
+show()
+</script>
+</html>
