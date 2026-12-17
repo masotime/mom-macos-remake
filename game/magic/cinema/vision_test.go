@@ -39,7 +39,7 @@ func TestVisionScrub(t *testing.T) {
 }
 
 func TestVisions(t *testing.T) {
-	for wizard := data.WizardMerlin; wizard <= data.WizardAriel; wizard++ {
+	for wizard := data.WizardMerlin; wizard <= data.WizardKali; wizard++ {
 		t.Run(fmt.Sprintf("%02d", wizard), func(t *testing.T) {
 			r, err := readReel(files, Vision, wizard)
 			if err != nil {
