@@ -9,6 +9,12 @@ The engine priced a few terrain names and had doubled the Magic Spirit's strateg
 - [Roads](https://masterofmagic.fandom.com/wiki/Roads) cost half a move on foot. Flyers use one whole point. An enchanted road is free except in the combined pathfinding and swimming mode. At `WIZARDS.EXE` file offset `0xCECED` the masked flags must equal **both** road bits. The [reconstructed flying branch](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/UnitMove.c#L1244-L1260) checks either flag. Follow the binary here.
 - [The route planner](../../game/magic/game/movement.go), [order preview](../../game/magic/game/move_order.go) and movement charge the same entry costs including diagonals. The army can still spend its last fraction entering expensive ground. The planner now checks friendly space, boarding capacity, active ships and sailing restrictions. A gate cannot create a stack above nine. Imported stacks no longer deactivate every ready unit.
 
+## Marching to a crowded square
+
+The [delayed arrival rule](deviations.md#orders-to-crowded-destinations) uses the same remaining movement and terrain costs as the confirmation preview. [Order tests](../../game/magic/game/move_order_test.go) cover an immediate refusal across a road, crossing the wrap seam and selecting just enough troops. The [round-trip test](../../game/magic/game/arrival_test.go) orders two units toward eight, saves after the first two steps, reloads and checks the red flash on the final step. It then removes one resident in memory and verifies that the same destination becomes legal.
+
+With `MOM_DATA` set, run `python3 macos/with_go_cache.py go test -mod=readonly -count=1 -v -run 'Crowded' ./game/magic/game`. Repeat with `MOM_MOVEMENT_SAVE` set to a private native save path. Both planes passed on the synthetic map, a newly generated 60×40 world, and copies of 60×40 and 200×150 campaigns. The checks leave player files untouched.
+
 ## Older native maps
 
 The cellular generator could leave a land marker in a finished map. The game shows it as Grasslands on both Arcanus (`0x001`) and Myrror (`0x2fb`). Older movement code charged for grass by terrain type. When movement switched to the Classic table, its entry for that marker blocked walking. A valid adjacent order could trigger a red flash, and longer routes could silently detour.

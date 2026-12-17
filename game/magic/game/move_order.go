@@ -77,16 +77,20 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 		}
 	} else {
 		var ok bool
-		path, ok = game.Model.FindPath(stack.X(), stack.Y(), target.X, target.Y, owner, departingParty{party, plane}, owner.GetFog(plane))
+		path, ok = game.Model.findPath(stack.X(), stack.Y(), target.X, target.Y, owner, departingParty{party, plane}, owner.GetFog(plane), true)
 		if !ok {
 			game.blinkRed(yield)
 			return
 		}
-		if ask && len(path) > 0 {
+		if len(path) > 0 {
 			order := game.Model.travelPlanOn(owner, party, path, now, plane)
+			if order.crowded && order.today == len(path) {
+				game.blinkRed(yield)
+				return
+			}
 			// Use the same estimate as the route display, including roads,
 			// party speed and the movement points left this turn.
-			if order.today < len(path) && !game.confirmRoute(yield, order) {
+			if ask && order.today < len(path) && !game.confirmRoute(yield, order) {
 				return
 			}
 		}
@@ -144,6 +148,7 @@ type travelOrder struct {
 	path         pathfinding.Path
 	today, turns int
 	uncertain    bool
+	crowded      bool
 	destination  string
 	attack       bool
 }
@@ -185,10 +190,6 @@ func (model *GameModel) travelPlanOn(owner *player.Player, party *player.UnitSta
 	}
 	speed := party.TravelSpeed()
 	mode := party.Travel()
-	getStack := func(x, y int) (player.PathStack, bool) {
-		s := owner.ArmyAt(m.WrapX(x), y, plane)
-		return s, s != nil
-	}
 	for i, next := range path {
 		if remaining.LessThanEqual(fraction.Zero()) {
 			order.turns++
@@ -199,6 +200,14 @@ func (model *GameModel) travelPlanOn(owner *player.Player, party *player.UnitSta
 		}
 		// Never reveal the cost of unexplored terrain through an ETA.
 		cost := fraction.FromInt(1)
+		var other player.TravelMode
+		if resident := owner.ArmyAt(m.WrapX(next.X), next.Y, plane); resident != nil {
+			other = resident.Travel()
+			if i == len(path)-1 {
+				order.crowded = !mode.CanMerge(other)
+				other.Count = 0
+			}
+		}
 		if fog.GetFog(next.X, next.Y) == data.FogTypeUnexplored || fog.GetFog(here.X, here.Y) == data.FogTypeUnexplored {
 			// Estimate ordinary passable terrain without looking behind fog.
 			// A newly combined group already has the half-step discount.
@@ -206,7 +215,7 @@ func (model *GameModel) travelPlanOn(owner *player.Player, party *player.UnitSta
 				cost = fraction.Make(1, 2)
 			}
 			order.uncertain = true
-		} else if c, ok := model.ComputeTerrainCost(party, here.X, here.Y, next.X, next.Y, m, getStack); ok {
+		} else if c, ok := stepCost(mode, other, m, m.WrapX(next.X), next.Y); ok {
 			cost = c
 		} else {
 			order.uncertain = true

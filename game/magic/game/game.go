@@ -3605,6 +3605,11 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
 
         } else {
             // can't move, so abort the rest of the path
+            if i == len(stack.CurrentPath)-1 {
+                if other, found := getStack(step.X, step.Y); found && !stack.Travel().CanMerge(other.Travel()) {
+                    game.blinkRed(yield)
+                }
+            }
             stopMoving = true
             break
         }

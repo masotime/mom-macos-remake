@@ -100,7 +100,9 @@ func (v *hdView) drawOrder(screen *ebiten.Image, arrival int) {
 		label(screen, row.name, x-28, y, 29, 154, false, row.tint)
 		label(screen, tileCount(row.value), x+115, y, 27, 120, false, cream)
 	}
-	if order.uncertain {
+	if order.crowded {
+		label(screen, "Full now  ·  Recheck on arrival", x, 1170, 25, 376, false, gold)
+	} else if order.uncertain {
 		label(screen, "Unexplored terrain · Estimate", x, 1170, 25, 376, false, celadon)
 	} else if order.turns == 1 {
 		label(screen, "Expected arrival this turn", x, 1170, 26, 376, false, celadon)

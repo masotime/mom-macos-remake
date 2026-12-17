@@ -250,6 +250,36 @@ func TestSplitGarrisonLimit(t *testing.T) {
 	}
 }
 
+func TestCrowdedArrivalUsesRoadsAndSelectedUnits(t *testing.T) {
+	g, p, s := routeWorld(units.HighMenSpearmen, units.HighMenSwordsmen)
+	for range 8 {
+		p.AddUnit(units.MakeOverworldUnit(units.OrcSpearmen, 1, 5, s.Plane()))
+	}
+	target := image.Pt(1, 5)
+	// The same two squares across the seam take two turns on foot and
+	// one by road. Cancelling the distant preview cannot split the party.
+	asked := false
+	g.orderMove(func() error {
+		asked = g.hd.pending != nil && g.hd.pending.crowded
+		return coroutine.CoroutineCancelled
+	}, p, target, true)
+	if !asked || len(s.CurrentPath) != 0 || s.Size() != 2 {
+		t.Fatal("missing full-destination preview")
+	}
+	g.Model.CurrentMap().SetRoad(0, 5, false)
+	g.Model.CurrentMap().SetRoad(1, 5, false)
+	flashes := 0
+	g.orderMove(func() error { flashes++; return nil }, p, target, false)
+	if flashes == 0 || len(s.CurrentPath) != 0 {
+		t.Fatal("same-turn overflow via roads")
+	}
+	s.SetActive(s.Units()[1], false)
+	g.orderMove(func() error { t.Fatal("legal split refused or delayed"); return nil }, p, target, true)
+	if len(s.CurrentPath) != 2 || s.Size() != 1 {
+		t.Fatal("did not price just the selected unit")
+	}
+}
+
 func TestDepartPort(t *testing.T) {
 	for _, now := range []bool{true, false} {
 		g, p, s := routeWorld(units.HighMenSpearmen, units.Galley, units.Trireme)

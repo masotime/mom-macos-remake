@@ -15,3 +15,9 @@ The [rank inputs](../../game/magic/units/overworld.go) also supply [hero ranks](
 The [1.31 combat summon](combat.md) waited for the first special stat refresh. In HD a new creature of the node's realm receives +2 to melee, existing ranged strength, defense and resistance as soon as it arrives. The bonus applies once. Off-realm summons and unrelated delayed effects follow the original refresh schedule.
 
 See [commonBonus](../../game/magic/combat/battle_stats.go), [UnderNodeInfluence](../../game/magic/combat/model.go) and [TestNodeAuraOnArrival and TestSummonFirstRoundStats](../../game/magic/combat/round_test.go).
+
+## Orders to crowded destinations
+
+The HD player can order a march that will arrive on a later turn even if the destination would be over nine today. The former planner rejected it on the initial click. Treat this as a deliberate change in order acceptance. The nine-unit limit still applies to every actual entry, including at both ends of a route through a tower.
+
+The [order preview](../../game/magic/game/move_order.go) warns about current crowding. If the whole march fits in today's movement, the order flashes red before moving or splitting any units. On a later turn the army stops and flashes at the blocked step if the square is still full. It can enter if the garrison made room. There is no reservation. Intervening stacks, terrain, transport berths, Earth Gates and AI planning keep their existing limits. See the [movement checks](movement.md#marching-to-a-crowded-square).

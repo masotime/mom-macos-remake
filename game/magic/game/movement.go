@@ -13,6 +13,13 @@ import (
 // A nil fog map is the neutral raiders' unrestricted planner. A wizard
 // should not learn the shape of an island or a hidden patrol from a route.
 func (m *GameModel) FindPath(oldX, oldY, newX, newY int, owner *player.Player, stack player.PathStack, fog data.FogMap) (pathfinding.Path, bool) {
+	return m.findPath(oldX, oldY, newX, newY, owner, stack, fog, false)
+}
+
+// The order preview may price a crowded destination for a later turn.
+// Intermediate squares, transport capacity and all executable steps
+// still use the normal movement rules.
+func (m *GameModel) findPath(oldX, oldY, newX, newY int, owner *player.Player, stack player.PathStack, fog data.FogMap, previewArrival bool) (pathfinding.Path, bool) {
 	plane := stack.Plane()
 	world := m.GetMap(plane)
 	if newY < 0 || newY >= world.Height() {
@@ -60,7 +67,9 @@ func (m *GameModel) FindPath(oldX, oldY, newX, newY int, owner *player.Player, s
 		other := friendly[pt]
 		if pt != end {
 			other.Capacity = 0
-		} // boarding ends the march
+		} else if previewArrival {
+			other.Count = 0 // only the nine-unit check is deferred
+		}
 		moves, ok := stepCost(mode, other, world, pt.X, y)
 		if !ok {
 			return pathfinding.Infinity
