@@ -22,7 +22,7 @@ class Performance(unittest.TestCase):
             for wizard in range(len(BUILD)):
                 take = Take(role, wizard)
                 for side in (-1, 1):
-                    for n in range(count):
+                    for n in range(take.start + count):
                         h, e, w, turn, curl = take.arm(side, n/FPS)
                         self.assertAlmostEqual(np.linalg.norm(h-e), .342, places=6)
                         self.assertAlmostEqual(np.linalg.norm(e-w), .306, places=6)
@@ -34,7 +34,7 @@ class Performance(unittest.TestCase):
         from shoot import setup
 
         scene = setup(argparse.Namespace(device='CPU', samples=1, width=832, preview=True))
-        scene.render.resolution_y = {'cast': 1014, 'defend': 1123, 'study': 832, 'vision': 832}[role]
+        scene.render.resolution_y = {'cast': 1014, 'defend': 1123, 'study': 832, 'vortex': 832, 'vision': 832}[role]
         actor = Actor(role, wizard, self.library)
         self.assertEqual(scene.frame_current, 1)
         view(role, wizard)
@@ -175,6 +175,32 @@ class Performance(unittest.TestCase):
             self.assertLess(np.linalg.norm(np.array(project(actor.head))-.5),.182)
             for lash, lid in actor.player.lids:
                 self.assertAlmostEqual(lash.value, lid.value)
+
+    def test_invocation(self):
+        import numpy as np
+        from blocking import FPS, LENGTH, SETTLE
+        from craft import project
+
+        actor = self.stage('vortex')
+        t = actor.take
+        self.assertEqual(LENGTH['vortex']*2,540)
+        self.assertEqual(t.start,SETTLE)
+        for n in range(t.start+1):
+            a,b = [t.place(i/FPS) for i in (n,n+LENGTH['vortex'])]
+            for name in vars(a):
+                np.testing.assert_allclose(np.asarray(getattr(a,name)),np.asarray(getattr(b,name)),atol=1.e-6)
+        # The draped train and loose cuffs should come to the same place
+        # as the last frame of the warm-up before beginning another turn.
+        for frames in [actor.skirt.frames, *(arm.move for arm in actor.arms),
+                       *(guide for _,guide in actor.hair.bundles)]:
+            np.testing.assert_allclose(frames[t.start-1],frames[-1],atol=1.e-6)
+            self.assertLess(np.abs(frames[t.start]-frames[-1]).max(),.035)
+        for n in (0, 44, 161, 223, 269):
+            actor.pose(t.start+n)
+            for arm in actor.arms:
+                x,y = project(arm.wrist)
+                self.assertTrue(.08<x<.92)
+                self.assertTrue(.075<y<.213 if 44<=n<=223 else .273<y<.49, (n,x,y))
 
     def test_offering(self):
         from craft import project

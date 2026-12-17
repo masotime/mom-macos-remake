@@ -13,7 +13,8 @@ import numpy as np
 
 
 # The runtime draws the actors at 7x in both the studio and the game.
-VIEW = {'study': (672, 672), 'defend': (560, 756), 'cast': (896, 1092), 'vision': (512, 512)}
+VIEW = {'study': (672, 672), 'defend': (560, 756), 'cast': (896, 1092), 'vision': (512, 512),
+        'vortex': (672, 672)}
 
 
 def frame(folder, spec, n, quality):
@@ -52,7 +53,7 @@ def validate(role, boxes, path):
                 raise ValueError(f'Head out of frame in {path}')
         return
     # The closer camera deliberately cuts across the foreground wizard
-    # at waist level. The other two see the entire figure including hair.
+    # at waist level. The other wide shots include the hair and feet.
     if min(top) < 2 or min(left) < 2 or max(right) > width-2:
         raise ValueError(f'Camera cuts into {path} at {bounds}')
     if role != 'cast' and max(base) > height-2:

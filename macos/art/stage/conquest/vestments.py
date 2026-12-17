@@ -178,10 +178,10 @@ class Skirt:
         self.role = take.role
         shoes(root,c)
         targets = np.stack([self.form(p,i/FPS) for i,p in enumerate(take.poses)])
-        self.frames = simulate(targets)
+        self.frames = take.settle(simulate(targets))
         shoe_contact(self.frames)
         self.frames[:,:,:,2] = np.maximum(.001,self.frames[:,:,:,2])
-        if take.role=='study' and c.index==0:
+        if take.ritual and c.index==0:
             # Lift at the foot in front, draw the deep folds into the train.
             self.frames[:,:,:,2] += .033*(np.maximum(0.,-self.frames[:,:,:,1])/.515)**2
             self.frames[:,:,:,0] += .127*np.minimum(0.,self.frames[:,:,:,0]-.067)*np.maximum(0.,1.-self.frames[:,:,:,2])
@@ -236,7 +236,7 @@ class Skirt:
         toe = np.exp(-((np.abs(np.cos(a))-.591)/.184)**2)*front
         z = .006+(.011+.017*np.sin(10*a+1.)+.096*toe+.011*front**5)*f**6
         z = np.maximum(.001,z)+v*(p.hip.z+.069)
-        if self.role=='study':
+        if self.role in ('study','vortex'):
             z += .005*f**3*front**3
         z += (.018+.023*g)*knee*np.sin(4*a+4*v)*front
         w = np.clip((v-.4)/.6,0.,1.)
@@ -270,7 +270,7 @@ def fall(take,t,side,n):
     # A bias-cut outer sleeve skims the elbow instead of making a hard
     # angle. The close-fitting inner sleeve always terminates at the cuff.
     centre = (1.-v)**2*shoulder+v*v*cuff+2*v*(1.-v)*(.099*shoulder+.71*elbow+.191*cuff)
-    short = take.role != 'study'
+    short = not take.ritual
     depth = .33+(.205 if short else .537 if side<0 else .757)*v**1.47
     depth += .114*np.sin(pi*v)
     if take.index==0 and not short:
@@ -288,7 +288,7 @@ class Bell(Sleeve):
         self.take, self.c = take,c
         super().__init__(side,library,body,c.outer,c.inner,c.gimp,c.skin)
         self.digits = None
-        if c.index == 0 and take.role=='study' and side>0:
+        if c.index == 0 and take.ritual and side>0:
             self.hand.active_material = surface('Upturned palm',(.284,.073,.034),.76,grain=93,depth=.00073)
         if c.index==6:
             from ossuary import Bones
@@ -309,17 +309,17 @@ class Bell(Sleeve):
             gust = self.take.place(max(0., t)).gust
             # A slight updraft catches the outer silk. The free edge
             # folds back towards the wizard as the light grows.
-            blow = (.613 if side<0 else .601) if self.take.role=='study' else 1.
-            if self.take.role=='study' and self.c.index==0:
+            blow = (.613 if side<0 else .601) if self.take.ritual else 1.
+            if self.take.ritual and self.c.index==0:
                 blow *= .468 if side<0 else .326
             return layers*v*np.array([-.37*gust,.644*gust,.059*gust])*blow
 
         self.move = self.take.settle(suspend(pattern,frames,wind=wind,drag=6.))
-        self.outer = fabric_mesh('Hanging bell', self.cloth(0),self.c.fabric('bell' if self.c.index==0 and self.take.role=='study' else 'sleeve'),
+        self.outer = fabric_mesh('Hanging bell', self.cloth(0),self.c.fabric('bell' if self.c.index==0 and self.take.ritual else 'sleeve'),
                                  body,inside=self.c.fabric('facing'),thickness=.0039)
 
         self.over = None
-        if self.take.role == 'study' and side<0:
+        if self.take.ritual and side<0:
             self.over = fabric_mesh('Hanging tabard', self.tabard(0),self.c.fabric('cope'),
                                     body,inside=self.c.fabric('cope'),closed=False,reverse=side<0,thickness=.003)
 
@@ -422,7 +422,7 @@ class Bell(Sleeve):
         lateral += (.022+.011*v)*loose*ribs+.012*q*np.sin(7*q+4*v)
         along = q*(.051+.023*np.sin(7*q+1.)-.066*q)*v
         along += ((-.057 if self.side>0 else .051)*v-.011)*loose*np.sin(a)+.009*v*np.sin(8*a)
-        if self.take.role=='study':
+        if self.take.ritual:
             # Twist and gather the cutting line around the wrist.
             f = v**2 * loose
             # Hold the near sleeve almost edge-on to the camera. The far
@@ -452,7 +452,7 @@ class Bell(Sleeve):
             # A gathered wrist lets folds converge without tying the hem
             # to the forearm. Pleats run down the free edge of the facing.
             along += loose**.42*(v**2)*.036*np.sin(26*v-17*q+1.76*np.sin(4*q))
-        if self.c.index==0 and self.take.role=='study':
+        if self.c.index==0 and self.take.ritual:
             if self.side<0:
                 along += .033*q*v**1.56+.024*v**1.56*loose**.56*np.sin(a)
                 lateral *= 1.-.251*v
@@ -472,7 +472,7 @@ class Bell(Sleeve):
         pleat = (1.-q)**1.93*np.sin(22*v+3*a+1.64*np.cos(a))
         height += .01*pleat+.01*np.sin(a)*np.sin(4*pi*v)
         p = axis[:,None,:]+lateral[...,None]*width+along[...,None]*forward
-        if self.c.index==0 and self.take.role=='study' and self.side>0:
+        if self.c.index==0 and self.take.ritual and self.side>0:
             # A small turn at the bottom of the cuff lets it hang
             # away from the elbow in a continuous length of cloth.
             fold = (.034*np.sin(16.*q+.73)+.029*np.sin(6.32*q-.65)+.019*np.cos(26.*q))
@@ -488,7 +488,7 @@ class Bell(Sleeve):
             p[:,:,0] -= .146*sweep+.054*sweep*s
             p[:,:,1] += .097*sweep+.029*sweep*np.sin(7.*a+5.62*v)
             height -= .171*q**1.13*np.sin(np.pi*v)**2*v**.44
-        if self.take.role=='study' and self.side>0:
+        if self.take.ritual and self.side>0:
             height += .029*q**1.59*v**2*(.35+.64*np.cos(2.3*a+1.2))
         p[:,:,2] += height
         motion = self.move[index]
@@ -503,7 +503,7 @@ class Bell(Sleeve):
         self.wrist.location = wrist
         self.wrist.rotation_euler = self.take.wrist(self.side,turn)
         hand = 1.138 if self.c.index==0 else 1.085
-        self.wrist.scale = (hand if self.take.role=='study' else 1.066,)*3
+        self.wrist.scale = (hand if self.take.ritual else 1.066,)*3
         self.curl.value = curl
         if self.digits:
             self.digits.pose(curl)
@@ -613,7 +613,10 @@ class Drape:
         loc = shoulder@spin.T+b
         pts = hem+(loc-hem)*weight[...,None]
         pts[:,:,0] += d**2*(p.hip.x-.003*p.gust)
-        pts[:,:,1] += d**2*(.009*p.gust+.015*sin(t*(tau*FPS/BREATH if self.take.role=='vision' else 2.51)))
+        rate = tau*FPS/BREATH if self.take.role=='vision' else 2.51
+        if self.take.role=='vortex':
+            rate = 4.*tau/9.
+        pts[:,:,1] += d**2*(.009*p.gust+.015*sin(t*rate))
         pts[:,:,2] = np.maximum(.002,pts[:,:,2])
         return pts
 

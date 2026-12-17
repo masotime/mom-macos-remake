@@ -33,6 +33,9 @@ def view(role, index):
     if role == 'study':
         cam = camera((0.,-7.,1.66),(0.,0.,1.014),62.)
         size = 2.186
+    elif role == 'vortex':
+        size = 2.32
+        cam = camera((0.,-7.,1.54),(0.,0.,1.102),62.)
     elif role == 'vision':
         size,level,offset,_ = CLOSEUP[index]
         cam = camera((offset,-5.,level-.793),(offset,0.,level),62.)
@@ -141,6 +144,8 @@ class Actor:
         self.body = link('Thorax',parent=root)
         if role=='study':
             root.location.x,root.rotation_euler.z = (.017 if index==0 else .034),.583
+        elif role=='vortex':
+            root.rotation_euler.z = .53
         elif role=='vision':
             root.rotation_euler.z = CLOSEUP[index][3]
         elif role=='defend':
@@ -176,6 +181,13 @@ def build(scene, role, index, library):
     cam = view(role,index)
     if role=='study':
         study_light(scene, index)
+    elif role=='vortex':
+        study_light(scene, index)
+        # The light should pick up the underside of the chin and cuffs
+        # without blowing out the far palm as it rises towards the disc.
+        scene.view_settings.exposure -= .259
+        lamp('Glacial edge',(1.226,-.421,1.87),(.191,.557,1.),42.,.83,(0,0,1.45))
+        lamp('Spiral',(1.092,-1.,.79),(.15,.527,1.),33.,1.12,(.19,0,1.53))
     elif role=='vision':
         iris(cam)
         vision_light(scene, index)
@@ -185,7 +197,7 @@ def build(scene, role, index, library):
         light = cast_light(scene, actor)
 
     def pose(n):
-        actor.pose(n)
+        actor.pose(n+actor.take.start)
         if role=='cast':
             light(discharge(n))
             x,y = project(actor.mark)

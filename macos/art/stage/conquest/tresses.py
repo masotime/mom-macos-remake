@@ -497,13 +497,13 @@ class Tresses:
             return
         color = rgb(c.pattern.hair)
         mat = lustre('Silver',(.569,.514,.496)) if c.index==0 else lustre('Dressed hair',color)
-        silver = (.781,.587,.428) if take.role=='study' else (1.,.82,.69)
+        silver = (.781,.587,.428) if take.ritual else (1.,.82,.69)
         beard = lustre('Silver',silver) if c.index==0 else mat
         if c.index==3:
             beard = lustre('Salt and pepper',(.232,.188,.159))
         self.take = take
         self.merlin = c.index == 0
-        self.ritual = self.merlin and take.role == 'study'
+        self.ritual = self.merlin and take.ritual
         self.scale = head.scale.x
         curl = {0:16.91,1:12.,2:13.,3:4.,4:6.,5:17.,8:16.,9:16.,11:19.,12:6.,13:13.}[c.index]
         # Fill only the inside of the groom, below the moving surface.
@@ -548,9 +548,9 @@ class Tresses:
             raw = take.place(max(0.,t)).gust
             gust = raw/(1.+.069*raw)
             out = np.zeros((len(phase), len(exposure),3))
-            out[:,:,0] = exposure*(-(1.28 if take.role=='study' else .66)*gust+1.64*np.sin(4.71*t+phase)+.32*cos(1.6*t))
-            out[:,:,1] = exposure*((2.45 if take.role=='study' else 1.4)*gust+1.23*np.cos(4.13*t+phase))
-            out[:,:,2] = exposure*((1.338 if take.role=='study' else .51)*gust+.58*np.sin(4.37*t+phase))
+            out[:,:,0] = exposure*(-(1.28 if take.ritual else .66)*gust+1.64*np.sin(4.71*t+phase)+.32*cos(1.6*t))
+            out[:,:,1] = exposure*((2.45 if take.ritual else 1.4)*gust+1.23*np.cos(4.13*t+phase))
+            out[:,:,2] = exposure*((1.338 if take.ritual else .51)*gust+.58*np.sin(4.37*t+phase))
             if self.ritual and front:
                 out[:,:,1] -= exposure*(2.34+3.07*gust+1.89*np.sin(phase))
                 out[:,:,0] += exposure*(1.62+2.14*gust+2.69*np.cos(.33*phase))
@@ -566,7 +566,7 @@ class Tresses:
                 out[:,:,2] -= exposure*(.33+.214*gust)*across
             if front:
                 return out*(.51 if self.ritual else .254)
-            return out*(.901 if take.role=='study' else .704)
+            return out*(.901 if take.ritual else .704)
         frames = guide_motion(groom.rest*self.scale,take.count,matrices,contacts=collide,
                                breeze=breeze,stiffness=1.64 if front else .925 if self.merlin else .76,
                                drag_rate=10.54 if front else 9.56 if self.merlin else 8.4)

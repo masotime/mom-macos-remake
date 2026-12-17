@@ -22,8 +22,9 @@ FPS = 30
 SETTLE = 14
 LOOK = 42
 BREATH = 84
-LENGTH = {'study': 206, 'defend': 172, 'cast': 198, 'vision': LOOK+BREATH}
-FIRST_TICK = {'study': 14, 'defend': 0, 'cast': 53, 'vision': 0}
+LENGTH = {'study': 206, 'defend': 172, 'cast': 198, 'vision': LOOK+BREATH,
+          'vortex': 270}
+FIRST_TICK = {'study': 14, 'defend': 0, 'cast': 53, 'vision': 0, 'vortex': 0}
 HIP = Vector((0., .024, 1.055))
 # The pivot sits between the ears, behind the eyes.
 NECK = Vector((0., -.031, 1.703))
@@ -55,7 +56,7 @@ class Position:
 
 
 def elbow(anchor, hand, pole):
-    """Solve the same ulna and humerus lengths throughout the three shots."""
+    """Solve the same ulna and humerus lengths across the performances."""
     d = np.linalg.norm(hand-anchor)
     upper, lower = .342, .306
     if not abs(upper-lower) < d < upper+lower:
@@ -233,14 +234,51 @@ def at_rest(side,t):
             (side*.81,.57,-.39),.64)
 
 
+def ascent(side, t):
+    # Nine seconds per rival. Keep the hips steady against the weight of
+    # the sleeves and lead with the near hand as the disc forms.
+    t = (t - SETTLE/FPS) % 9.
+    arc = 2*pi*t/9
+    lead = .074*side
+    height = ramp(t, .16+lead, 1.41+lead)*(1.-ramp(t,7.59-lead,8.919-lead))
+    pulse = height*(.46-.5*cos(3.*arc)+.04*cos(7.*arc))
+    return arc, height, pulse
+
+
+def vortex(t):
+    arc, height, pulse = ascent(0, t)
+    hip = Vector((.004-.013*height+.018*pulse, .023-.026*height, 1.034+.022*height+.006*pulse))
+    spine = Euler((.023-.099*height-.043*pulse, -.013+.018*pulse,
+                   -.032+.132*height+.043*height*sin(arc)))
+    neck = Euler((.029-.268*height+.029*pulse, -.051*height+.038*pulse,
+                  .386-.19*height+.12*height*sin(arc-.12)))
+    when = (t - SETTLE/FPS) % 9.
+    blink = .85*bell(when, .656, .065)+.92*bell(when, 4.493, .061)+.81*bell(when, 8.043, .07)
+    return Position(hip, spine, neck, .029+.036*height+.013*pulse, .317+.272*height,
+                    blink, -.063-.096*height, .8+3.14*height+.82*pulse+.58*sin(7.*arc))
+
+
+def invoke(side, t):
+    arc, height, pulse = ascent(side, t)
+    wide = sin(pi*height)
+    hand = (side*(.679-.233*height+.024*pulse+.045*wide),
+            -.184-.027*height-.049*wide-.019*side*sin(2.*arc),
+            1.384+.486*height+.061*side*(1.-height)+.032*pulse)
+    turn = (1.679+.763*height+.034*pulse, side*(.429+.192*height), -side*(1.366+.284*height))
+    return hand, turn, (side*.38, .46, -.81), .49-.228*height+.062*pulse
+
+
 class Take:
     def __init__(self, role, index):
         self.role = role
         self.index = index
         self.build = BUILD[index]
-        self.count = LENGTH[role]
+        self.ritual = role in ('study', 'vortex')
+        self.start = SETTLE if role=='vortex' else 0
+        self.count = self.start+LENGTH[role]
         self.place, self.reach = {'study': (study, offering), 'cast': (cast, throw),
-                                  'defend': (defend, shield), 'vision': (vision, at_rest)}[role]
+                                  'defend': (defend, shield), 'vision': (vision, at_rest),
+                                  'vortex': (vortex, invoke)}[role]
         if role == 'study' and index == 0:
             self.place = merlin_study
         self.poses = [self.place(i/FPS) for i in range(self.count)]
@@ -251,17 +289,18 @@ class Take:
         Driven joints are already periodic here. Ease only the residual
         movement of the secondary guides across the end of the exhale.
         """
-        if self.role == 'vision':
+        if self.role in ('vision', 'vortex'):
+            seam = LOOK if self.role=='vision' else self.start
             for i in range(SETTLE):
                 w = ramp(i,0,SETTLE-1)
                 j = i-SETTLE
-                motion[j] = (1.-w)*motion[j]+w*motion[LOOK+j]
+                motion[j] = (1.-w)*motion[j]+w*motion[seam+j]
         return motion
 
     def wrist(self, side, turn):
         # Roll about the forearm for an offering palm or an outward push.
         e = Euler(turn)
-        if self.role=='study':
+        if self.ritual:
             e.rotate_axis('Z', .462 if side<0 else -.032)
             if self.index==0:
                 e.rotate_axis('Z', .285 if side<0 else -.086)

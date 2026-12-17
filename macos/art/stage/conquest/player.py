@@ -410,7 +410,7 @@ class Lead:
         # Mouth depth is inside the jaw, never pasted on the front lip.
         ellipsoid('Oral cavity',(0,-.01,-.069),(.018,.006,.009),c.dark,head)
         self.throat = Throat(body,c,take,self.skin)
-        head.scale = ((1.216 if take.role=='study' else 1.168) if c.index==0 else 1.075,)*3
+        head.scale = ((1.216 if take.ritual else 1.168) if c.index==0 else 1.075,)*3
         self.hair = Tresses(head,take,c,look,self.muscles)
         if c.index==0:
             diadem(head,c,look)
@@ -440,7 +440,7 @@ class Lead:
             self.muscles['alarm'].value += .236*(1.-p.blink)
             self.muscles['wide'].value = .123
         if self.costume.index == 0:
-            dx = .17 if self.take.role=='study' else .183
+            dx = .17 if self.take.ritual else .183
         else:
             dx = .109
         if self.closeup:
