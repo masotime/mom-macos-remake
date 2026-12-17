@@ -76,7 +76,7 @@ class Fall:
             points[:] = local@spine.T+waist
 
         disp = suspend(lambda t:support(t)[0],take.count,wind=wind,contacts=collide,drag=7.1)
-        cols = CubicSpline(np.arange(0,self.cols,5),disp,axis=2)(np.arange(self.cols))
+        cols = CubicSpline(np.arange(0,self.cols,5),take.settle(disp),axis=2)(np.arange(self.cols))
         self.moves = CubicSpline(self.v[::5,0],cols,axis=1)(self.v[:,0]).astype(np.float32)
         self.drape = fabric_mesh('Falling silk',self.points(0),c.fabric(
             'nemes' if self.index==10 else 'veil'),head,inside=c.outer,closed=False,
@@ -326,6 +326,7 @@ class Regalia:
             tilt += velocity/(4*FPS)
             if j>=0 and j%4==0:
                 self.swing.append(tilt)
+        take.settle(self.swing)
 
     def pose(self,n):
         for layer in self.hanging:

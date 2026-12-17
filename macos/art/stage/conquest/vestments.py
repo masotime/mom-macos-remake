@@ -5,7 +5,7 @@ from mathutils import Vector
 import numpy as np
 
 from balcony import Sleeve
-from blocking import FPS, HIP, response
+from blocking import BREATH, FPS, HIP, response
 from brocade import fabric_mesh, patterned, fit
 from craft import (cord, ellipsoid, grid, lathe, link, strands, subdiv, surface)
 from drape import suspend, unit
@@ -309,7 +309,7 @@ class Bell(Sleeve):
                 blow *= .789 if side<0 else .301
             return layers*v*np.array([-.37*gust,.644*gust,.059*gust])*blow
 
-        self.move = suspend(pattern,frames,wind=wind,drag=6.)
+        self.move = self.take.settle(suspend(pattern,frames,wind=wind,drag=6.))
         self.outer = fabric_mesh('Hanging bell', self.cloth(0),self.c.fabric('sleeve'),
                                  body,inside=self.c.fabric('facing'),thickness=.0039)
 
@@ -606,7 +606,7 @@ class Drape:
         loc = shoulder@spin.T+b
         pts = hem+(loc-hem)*weight[...,None]
         pts[:,:,0] += d**2*(p.hip.x-.003*p.gust)
-        pts[:,:,1] += d**2*(.009*p.gust+.015*sin(t*2.51))
+        pts[:,:,1] += d**2*(.009*p.gust+.015*sin(t*(tau*FPS/BREATH if self.take.role=='vision' else 2.51)))
         pts[:,:,2] = np.maximum(.002,pts[:,:,2])
         return pts
 

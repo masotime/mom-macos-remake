@@ -19,7 +19,8 @@ from wardrobe import CAST
 
 
 # Oversample the 7x game viewport, including the cropped rear angle.
-CAMERA = {'study': (896, 896), 'cast': (1024, 1248), 'defend': (720, 972)}
+CAMERA = {'study': (896, 896), 'cast': (1024, 1248), 'defend': (720, 972),
+          'vision': (752, 752)}
 GUARDS = ('axe', 'spear')
 
 

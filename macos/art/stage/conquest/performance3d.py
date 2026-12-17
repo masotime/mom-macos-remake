@@ -3,25 +3,66 @@ import bpy
 from math import cos
 import numpy as np
 
-from blocking import Take, FIRST_TICK
-from craft import camera, lamp, link, project, sky
+from blocking import FIRST_TICK, Take
+from craft import camera, grid, lamp, link, project, sky
 from player import Lead
 from vestments import Bell, Drape, Silks, Skirt, bodice
+
+
+# Width, aim height, lateral offset and turn for the circular portal.
+# Keep the eyes, chin and diadem in the aperture through the entire nod.
+CLOSEUP = (
+    (.496, 1.658, .013, .451),    # Merlin
+    (.451, 1.694, .008,-.214),    # Raven
+    (.482, 1.661, .008, .333),    # Sharee
+    (.513, 1.699, .008, .364),    # Lo Pan
+    (.539, 1.711, .014, .554),    # Jafar
+    (.495, 1.703, .021, .474),    # Oberic
+    (.491, 1.650, .008, .416),    # Rjak
+    (.698, 1.747,-.002, .842),    # Sss'ra
+    (.524, 1.685, .008, .477),    # Tauron
+    (.474, 1.669, .008, .414),    # Freya
+    (.545, 1.691, .008, .526),    # Horus
+    (.482, 1.663,-.010,-.165),    # Ariel
+    (.576, 1.694, .008, .311),    # Tlaloc
+    (.485, 1.676,-.016,-.249),    # Kali
+)
 
 
 def view(role, index):
     if role == 'study':
         cam = camera((0.,-7.,1.66),(0.,0.,1.014),62.)
         size = 2.186
+    elif role == 'vision':
+        size,level,offset,_ = CLOSEUP[index]
+        cam = camera((offset,-5.,level-.793),(offset,0.,level),62.)
     elif role == 'cast':
         cam = camera((-.075,-6.,2.41),(-.075,0.,1.43),62.)
         size = 156/81
     else:
-        cam = camera((0.,-6.,1.887),(0.,0.,1.039),62.)
+        # On the heaviest figures the leftmost train swings wide of
+        # the shoulder during the recoil. Leave room for that hem.
+        offset = -.051 if index in (5,8,10,12) else 0.
+        cam = camera((offset,-6.,1.887),(offset,0.,1.039),62.)
         size = 2.48
     cam.data.type = 'ORTHO'
     cam.data.ortho_scale = size
     return cam
+
+
+def iris(camera):
+    """Mask the unused corners of the close-up at the film gate.
+
+    The compositor samples the inner disc exactly. Leave a margin of six
+    output pixels for filtering. The matte must never cast onto the face.
+    """
+    a = np.linspace(0.,np.pi*2,256,endpoint=False)
+    size = camera.data.ortho_scale
+    pts = [(np.cos(t)*size*r,np.sin(t)*size*r,-.48) for r in (.512,.76) for t in a]
+    gate = grid('Aperture',pts,len(a),None,camera,closed=True,smooth=False)
+    gate.is_holdout = True
+    gate.visible_shadow = False
+    gate.visible_diffuse = gate.visible_glossy = gate.visible_transmission = False
 
 
 def study_light(scene, index):
@@ -39,6 +80,24 @@ def study_light(scene, index):
         lamp('Curl light',(.39,-.212,1.634),(1.,.531,.164),5.446,.181,(.2,0,1.48))
         lamp('Floor bounce',(-.774,-.7,.641),(.77,.57,.446),12.,.55,(0,0,.71))
     lamp('Book spill',(.811,-.39,.82),(1.,.62,.279),6.,.371,(0.,0.,1.1))
+
+
+def vision_light(scene, index):
+    """Reflections from the portal, with a small light in the eyes."""
+    scene.view_settings.exposure = -1.135 if index in (2,8,10,12,13) else -1.342
+    sky((.043,.066,.108))
+    at = (0.,-.114,1.655)
+    lamp('Sunset',(-.763,.58,2.261),(1.,.502,.224),229.,.347,at)
+    lamp('Candle',(.817,-.577,2.241),(1.,.815,.691),38.,.476,at)
+    lamp('Velvet bounce',(-.784,-.91,1.651),(.461,.694,1.),7.,1.14,at)
+    lamp('Ice rim',(.99,.771,2.008),(.353,.611,1.),52.,.592,at)
+    lamp('Window',(.04,-.614,1.748),(.719,.847,1.),1.41,.086,at)
+    # The hand-held light reflected in the eyes reaches under veils.
+    fill = 6.9 if index in (0,1,3) else 11.6 if index in (2,10,13) else 1.6
+    lamp('Scroll',(-.37,-.719,1.673),(1.,.72,.47),fill,.482,at)
+    if index==0:
+        lamp('Gold lining',(.512,-.191,1.573),(1.,.667,.316),5.73,.137,(.099,-.094,1.66))
+    lamp('Flag',(-1.27,.038,1.78),(1.,.631,.437),13.,.51,at)
 
 
 def defend_light(scene):
@@ -81,6 +140,8 @@ class Actor:
         self.body = link('Thorax',parent=root)
         if role=='study':
             root.location.x,root.rotation_euler.z = .034,.583
+        elif role=='vision':
+            root.rotation_euler.z = CLOSEUP[index][3]
         elif role=='defend':
             root.rotation_euler.z = .88
         else:
@@ -88,7 +149,7 @@ class Actor:
             root.location.x = .107
             root.location.z = .0082
         bodice(self.body,c)
-        self.skirt = Skirt(root,c,take)
+        self.skirt = Skirt(root,c,take) if role!='vision' else None
         self.arms = [Bell(side,library,self.body,c,take) for side in (-1,1)]
         self.mark = self.arms[1].mark
         self.cloak = Drape(root,self.body,take,c,self.arms)
@@ -111,9 +172,12 @@ class Actor:
 
 def build(scene, role, index, library):
     actor = Actor(role,index,library)
-    view(role,index)
+    cam = view(role,index)
     if role=='study':
         study_light(scene, index)
+    elif role=='vision':
+        iris(cam)
+        vision_light(scene, index)
     elif role=='defend':
         defend_light(scene)
     else:
@@ -128,5 +192,5 @@ def build(scene, role, index, library):
                 raise ValueError(f'Casting hand missed discharge (wizard {index}, pose {n})')
         if not all(np.isfinite(project(a.wrist)).all() for a in actor.arms):
             raise ValueError(f'Unreachable wrist on {role} {index} {n}')
-        return tuple(map(float, project(actor.mark)))
+        return tuple(map(float, project(actor.head if role == 'vision' else actor.mark)))
     return pose

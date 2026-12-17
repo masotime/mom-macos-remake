@@ -13,7 +13,7 @@ import numpy as np
 
 
 # The runtime draws the actors at 7x in both the studio and the game.
-VIEW = {'study': (672, 672), 'defend': (560, 756), 'cast': (896, 1092)}
+VIEW = {'study': (672, 672), 'defend': (560, 756), 'cast': (896, 1092), 'vision': (512, 512)}
 
 
 def frame(folder, spec, n, quality):
@@ -25,6 +25,8 @@ def frame(folder, spec, n, quality):
     if art is None or art.shape != (spec['height'], spec['width'], 4):
         raise ValueError(f'Wrong size or missing alpha in {source}')
     width, height = VIEW[spec['role']]
+    if spec['role']=='vision' and art[spec['height']//2,spec['width']//2,3] < 96:
+        raise ValueError(f'Empty portal centre in {source}')
     alpha = cv2.resize(art[:,:,3], (width,height), interpolation=cv2.INTER_AREA)
     x,y,w,h = cv2.boundingRect((alpha >= 96).astype(np.uint8))
     if not w or not h:
@@ -42,6 +44,13 @@ def validate(role, boxes, path):
     left, top, right, base = zip(*boxes)
     bounds = min(left), min(top), max(right), max(base)
     print(f'{path.name} extent {bounds}, foot {min(base)} to {max(base)}', flush=True)
+    if role == 'vision':
+        # The wide embroidered shoulders and feather fans continue
+        # outside the disc. Every pose should fill the centre.
+        for x0, y0, x1, y1 in boxes:
+            if x0 > width*.26 or x1 < width*.74 or y0 > height*.25 or y1 < height*.98:
+                raise ValueError(f'Head out of frame in {path}')
+        return
     # The closer camera deliberately cuts across the foreground wizard
     # at waist level. The other two see the entire figure including hair.
     if min(top) < 2 or min(left) < 2 or max(right) > width-2:
@@ -90,13 +99,14 @@ def main():
     parser.add_argument('folders', type=Path, nargs='+')
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--workers', type=int, default=4)
-    parser.add_argument('--quality', type=int, default=91)
+    parser.add_argument('--quality', type=int, help='default 91 for figures, 89 for portals')
     args = parser.parse_args()
-    if args.workers < 1 or not 1 <= args.quality <= 100:
+    if args.workers < 1 or (args.quality is not None and not 1 <= args.quality <= 100):
         parser.error('positive worker count and quality in 1..100 required')
     cv2.setNumThreads(1)
     for folder in args.folders:
-        pack(folder, args.out, args.quality, args.workers)
+        quality = 89 if folder.name.startswith('vision-') else 91
+        pack(folder, args.out, args.quality or quality, args.workers)
 
 
 if __name__ == '__main__':

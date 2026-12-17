@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"opening/cinema"))
 @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'requires Blender and CC0 mesh bundle')
 class Performance(unittest.TestCase):
     def setUp(self):
+        import bpy  # registers the mathutils extension used in the pose library
         self.library = Path(os.environ['MOM_CINEMA_BASE'])
 
     def test_reach(self):
@@ -33,7 +34,7 @@ class Performance(unittest.TestCase):
         from shoot import setup
 
         scene = setup(argparse.Namespace(device='CPU', samples=1, width=832, preview=True))
-        scene.render.resolution_y = {'cast': 1014, 'defend': 1123, 'study': 832}[role]
+        scene.render.resolution_y = {'cast': 1014, 'defend': 1123, 'study': 832, 'vision': 832}[role]
         actor = Actor(role, wizard, self.library)
         self.assertEqual(scene.frame_current, 1)
         view(role, wizard)
@@ -132,6 +133,48 @@ class Performance(unittest.TestCase):
         self.assertNotEqual(tip.rotation_euler, high)
         actor.pose(193)
         np.testing.assert_array_equal(tuple(tip.rotation_euler), tuple(high))
+
+    def test_loop(self):
+        import numpy as np
+        from blocking import BREATH, FPS, LENGTH, LOOK, SETTLE, Take
+        from craft import project
+
+        # The whole pose, including the eyes and wind load, is periodic
+        # during the overlap where the simulation returns to the breath.
+        take = Take('vision',0)
+        self.assertEqual(LENGTH['vision'],LOOK+BREATH)
+        for n in range(LOOK-SETTLE, LOOK+1):
+            start, end = [take.place(i/FPS) for i in (n,n+BREATH)]
+            for name in vars(start):
+                a,b = (np.asarray(getattr(p,name)) for p in (start,end))
+                np.testing.assert_allclose(a,b,atol=1.e-6)
+        for wizard in (0,2,12):
+            actor = self.stage('vision',wizard)
+            take = actor.take
+            if wizard == 0:
+                self.check_guides(actor)
+            motion = [s.move for s in actor.arms]
+            motion.extend(m for ob,m in actor.hair.bundles)
+            if wizard:
+                hat = actor.player.drape
+                motion.append(hat.swing)
+                for layer in hat.hanging:
+                    motion.append(layer.response if wizard==12 else layer.moves)
+            for track in motion:
+                track = np.asarray(track)
+                self.assertEqual(len(track),take.count)
+                self.assertTrue(np.isfinite(track).all())
+                np.testing.assert_allclose(track[-1],track[LOOK-1],atol=1.e-6)
+                self.assertLess(np.max(abs(track[-1]-track[LOOK])),.017)
+            actor.pose(10)
+            self.assertGreater(actor.player.muscles['blink'].value,.88)
+            for lash, lid in actor.player.lids:
+                self.assertAlmostEqual(lash.value, lid.value)
+            actor.pose(LOOK)
+            self.assertLess(actor.player.muscles['blink'].value,.1)
+            self.assertLess(np.linalg.norm(np.array(project(actor.head))-.5),.182)
+            for lash, lid in actor.player.lids:
+                self.assertAlmostEqual(lash.value, lid.value)
 
     def test_offering(self):
         from craft import project

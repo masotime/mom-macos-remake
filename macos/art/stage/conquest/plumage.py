@@ -92,6 +92,7 @@ class Plumes:
             if j>=0 and j%4==0:
                 self.response.append(turn.copy())
             last = tilt
+        take.settle(self.response)
 
     def plume(self,parent,origin,direction,tone,rib,length,width):
         ob = link('Quill',pos=origin,rot=direction,parent=parent)

@@ -16,8 +16,14 @@ from edit import bell, envelope, ramp
 
 FPS = 30
 # One exposure per pair of game ticks, starting on the first visible pose.
-LENGTH = {'study': 206, 'defend': 172, 'cast': 198}
-FIRST_TICK = {'study': 14, 'defend': 0, 'cast': 53}
+# Turn at the start, then loop one complete breath. The head's initial
+# turn ends fourteen frames before the seam. Use the extra poses for
+# settling the different inertial responses of hair, silk and pendants.
+SETTLE = 14
+LOOK = 42
+BREATH = 84
+LENGTH = {'study': 206, 'defend': 172, 'cast': 198, 'vision': LOOK+BREATH}
+FIRST_TICK = {'study': 14, 'defend': 0, 'cast': 53, 'vision': 0}
 HIP = Vector((0., .024, 1.055))
 # The pivot sits between the ears, behind the eyes.
 NECK = Vector((0., -.031, 1.703))
@@ -201,6 +207,32 @@ def throw(side, t):
     return wrist, turn, pole, curl
 
 
+# A close-up has a short entrance followed by a full breathing cycle.
+# Sample the same curve for hair, cloth, feathers and the facial rig.
+
+
+def vision(t):
+    u = 2.*pi*(t*FPS-LOOK)/BREATH
+    engage = ramp(t,.025,(LOOK-SETTLE)/FPS)
+    air = .5-.5*cos(u)
+    # Look up from below the frame. Eyes anticipate the head. A slight
+    # counter-turn of the shoulders keeps the sternum in the same place.
+    body = Euler((.009-.011*air+.042*(1.-engage),-.013,.024-.016*air))
+    hip = Vector((0.,.024,1.055+.0034*air))
+    neck = Euler((.164-.214*engage-.017*air+.012*sin(u),
+                  -.034+.018*sin(u-.24),.195-.357*engage+.029*sin(u-.416)))
+    blink = .937*bell(t,.327,.059)+.944*bell(t,(LOOK+BREATH*.582)/FPS,.061)
+    glance = -.13+.156*ramp(t,.032,.531)-.016*air
+    return Position(hip,body,neck,.008+.021*air,.326-.146*engage+.051*sin(u),
+                    blink,glance,1.31+.436*sin(u+.842)+.31*sin(2*u-.233))
+
+
+def at_rest(side,t):
+    lift = .008*cos(2.*pi*(t*FPS-LOOK)/BREATH)
+    return ((side*.31,-.264,.963+lift),(-.97,.31*side,.139*side),
+            (side*.81,.57,-.39),.64)
+
+
 class Take:
     def __init__(self, role, index):
         self.role = role
@@ -208,10 +240,23 @@ class Take:
         self.build = BUILD[index]
         self.count = LENGTH[role]
         self.place, self.reach = {'study': (study, offering), 'cast': (cast, throw),
-                                  'defend': (defend, shield)}[role]
+                                  'defend': (defend, shield), 'vision': (vision, at_rest)}[role]
         if role == 'study' and index == 0:
             self.place = merlin_study
         self.poses = [self.place(i/FPS) for i in range(self.count)]
+
+    def settle(self, motion):
+        """Join the simulated free ends in 3D before skinning or shading.
+
+        Driven joints are already periodic here. Ease only the residual
+        movement of the secondary guides across the end of the exhale.
+        """
+        if self.role == 'vision':
+            for i in range(SETTLE):
+                w = ramp(i,0,SETTLE-1)
+                j = i-SETTLE
+                motion[j] = (1.-w)*motion[j]+w*motion[LOOK+j]
+        return motion
 
     def wrist(self, side, turn):
         # Roll about the forearm for an offering palm or an outward push.

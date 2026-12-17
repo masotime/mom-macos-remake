@@ -39,9 +39,12 @@ class Groom:
     samples = 37
 
     def __init__(self, name, parent, mat, guides, seed, count, bend, spread, radius, kink,
-                 *, silver=False):
+                 *, silver=False, close=False):
         rng = np.random.default_rng(seed)
         self.rest = np.asarray(guides)*.001
+        if close and silver and name=='Waves':
+            high = np.maximum(0.,self.rest[:,:,2]-.069)
+            self.rest[:,:,2] -= high*.293
         self.particles = len(guides)*count
         self.comb = name in ('Waves','Beard')
         self.guides = np.repeat(np.arange(len(guides)), count)
@@ -85,6 +88,11 @@ class Groom:
             shift = .29*phase+self.rest[self.guides,:1,2:]*13.5
             angle = 58.44*length_along+.565*shift+.39*np.sin(19.46*length_along)
             self.crest = .0196*np.sin(angle)*np.minimum(1.,t*2.49)**1.437
+            if close:
+                crown = np.clip((self.rest[self.guides,:1,2:]-.036)/.041,0.,1.)
+                self.crest *= 1.-.658*crown
+                self.jitter *= 1.-.327*crown
+                self.jitter += width*(.172*stray+.163*scatter)
         if silver and name=='Beard':
             # Vary the pitch by lock rather than imposing the same curls
             # on the short hair of the cheek and the long silver beard.
@@ -93,6 +101,11 @@ class Groom:
             self.jitter *= (.327+.327*t-.095*side)
             twist = .17*phase+.71*np.sin(6.97*t)+29.17*t+2.137*np.sin(self.guides[:,None,None]*.413)
             sway = (.01+.022*t)*(1.-.616*side)
+            if close:
+                sway *= .691
+                twist += t*(phase*1.9-4.91)+1.33*np.sin(15.*t+phase)
+                self.jitter *= .842
+                self.jitter += width*(.212*stray+.203*scatter)
             self.jitter[:,:,:1] += sway*np.cos(twist)
             self.jitter[:,:,1:2] += sway*np.sin(twist)
         if name=='Waves':
@@ -410,10 +423,23 @@ def cheeks(c,look):
                    for p in np.linspace(0.,1.,9)]
 
 
-def moustache(look):
+def moustache(look, close=False):
     for side in (-1.,1.):
-        for k in range(12):
+        for k in range(19 if close else 12):
             d = k*.595
+            if close:
+                # Brush across the upper lip before turning along the fold.
+                shift = 3.*sin(k*2.19)
+                yield [(side*1.,look(side,-53.-d),-53.-d),
+                       (side*4.,-37.-d,-56.-d),
+                       (side*11.,-42.-d+shift,-62.-d),
+                       (side*16.,-44.-d+shift,-66.-d),
+                       (side*21.,-45.-d,-68.-d),
+                       (side*28.,-42.-d,-74.-d),
+                       (side*34.,-41.-d+shift,-81.-d),
+                       (side*39.,-38.-d+shift,-94.-d),
+                       (side*45.,-36.-d,-109.-d+shift)]
+                continue
             yield [(side*2.,look(side*2.,-57.-d),-57.-d),
                    (side*8.,-39.-d,-56.-d), (side*17.,-38.-d,-56.-d),
                    (side*25.,-35.-d,-59.-d),(side*33.,-33.-d,-62.-d),
@@ -455,15 +481,16 @@ class Tresses:
         scalp = surface('Scalp',tuple(t*.21 for t in color),.76)
         ellipsoid('Scalp',(0,.081,.043),(.083,.093,.075),scalp,head,n=44)
         groom = pinned if c.index in (2,3,4,12,13) else mane
+        close = take.role == 'vision'
         back = Groom('Waves',head,mat,list(groom(c)),146+c.index,88 if c.index==0 else 56,curl,7.9 if c.index==0 else 8.43,
-                     .135 if c.index==0 else .477,29. if self.merlin else 31.9 if curl>12. else 23.,silver=c.index==0)
+                     .135 if c.index==0 else .477,29. if self.merlin else 31.9 if curl>12. else 23.,silver=c.index==0,close=close)
         self.prepare(back,False)
         if c.pattern.beard:
             hair = Groom('Beard',head,beard,list(whiskers(c,look)) + list(cheeks(c,look)),91+c.index,112 if c.index==0 else 72,
                          curl*(.539 if c.index in (5,8) else .826 if c.index==0 else .799),6.42,
-                         .157 if c.index==0 else .439,21.41 if c.index==0 else 17.,silver=c.index==0)
+                         .157 if c.index==0 else .439,21.41 if c.index==0 else 17.,silver=c.index==0,close=close)
             self.prepare(hair,True)
-            upper = Groom('Moustache',head,beard,list(moustache(look)),87,37,2.53,4.77,.518,9.)
+            upper = Groom('Moustache',head,beard,list(moustache(look,close)),87,37,2.53,4.77,.273 if close else .518,9.)
             self.whiskers = [(ob,root_weights(ob,muscles)) for ob in (hair,upper)]
 
     def prepare(self, groom, front):
@@ -511,6 +538,7 @@ class Tresses:
         frames = guide_motion(groom.rest*self.scale,take.count,matrices,contacts=collide,
                                breeze=breeze,stiffness=1.64 if front else .925 if self.merlin else .76,
                                drag_rate=10.54 if front else 9.56 if self.merlin else 8.4)
+        take.settle(frames)
         frames /= self.scale
         frames[:,:,:4] = groom.rest[None,:,:4]
         # At the limit of the bow the collar may be closer than the

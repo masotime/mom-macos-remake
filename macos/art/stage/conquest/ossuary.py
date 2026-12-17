@@ -21,7 +21,7 @@ def ivory():
 
 
 class Lich:
-    def __init__(self,head,library,c):
+    def __init__(self,head,library,c,close=False):
         bone = ivory()
         socket = surface('Orbit',(.005,.001,.006),.87)
         hot = emitter('Violet eyes',(.578,.032,1.),7.6)
@@ -54,11 +54,16 @@ class Lich:
         ellipsoid('Nasal hollow',(0.,.019,-.031),(.011,.003,.022),socket,head)
         ellipsoid('Throat',(0.,.019,-.071),(.021,.009,.024),socket,head)
         self.lights = []
+        self.closeup = close
         for s in (-1.,1.):
             x = s*.032
             ellipsoid('Sable depth',(x,.014,-.003),(.021,.012,.021),socket,head)
-            ellipsoid('Eye',(x,-.002,-.005),(.009,.007,.0058),hot,head,rot=(0,-s*.32,0))
-            ellipsoid('Iris',(x,-.007,-.005),(.003,.003,.005),seed,head)
+            if close:
+                ellipsoid('Eye',(x,.002,-.004),(.008,.004,.0039),hot,head,rot=(0,-s*.274,0))
+                ellipsoid('Iris',(x,-.002,-.004),(.0027,.0011,.0019),seed,head)
+            else:
+                ellipsoid('Eye',(x,-.002,-.005),(.009,.007,.0058),hot,head,rot=(0,-s*.32,0))
+                ellipsoid('Iris',(x,-.007,-.005),(.003,.003,.005),seed,head)
             self.lights.append(lamp('Witchfire',(x,-.007,-.004),(.471,.018,1.),.03,.006,parent=head))
         # A short stack of vertebrae is visible inside the hood.
         for j in range(7):
@@ -69,7 +74,8 @@ class Lich:
     def pose(self,p):
         self.jaw.value = min(.95,.061+p.breath*.94)
         for light in self.lights:
-            light.data.energy = .038+.043*p.breath+.004*p.gust
+            light.data.energy = (.224+p.breath*4.7+.139*p.gust if self.closeup
+                                 else .038+.043*p.breath+.004*p.gust)
 
 
 class Bones:
