@@ -39,7 +39,7 @@ class Groom:
     samples = 37
 
     def __init__(self, name, parent, mat, guides, seed, count, bend, spread, radius, kink,
-                 *, silver=False, close=False, ritual=False, study=False):
+                 *, silver=False, close=False, ritual=False, study=False, reverse=False):
         rng = np.random.default_rng(seed)
         self.rest = np.asarray(guides)*.001
         if close and silver and name=='Waves':
@@ -83,6 +83,20 @@ class Groom:
             shift = .29*phase+self.rest[self.guides,:1,2:]*13.5
             angle = 58.44*length_along+.565*shift+.39*np.sin(19.46*length_along)
             self.crest = (.0185 if ritual else .0196)*np.sin(angle)*np.minimum(1.,t*2.49)**1.437
+            if reverse:
+                # The view over the caster's shoulder is nearly tangent to
+                # the curl. Avoid bands of identical highlights by keeping
+                # phase and diameter per lock, not per horizontal course.
+                arc = self.distance(t)
+                group = self.guides[:,None,None]
+                turning = (42.+5.1*family+6.7*speed)*arc + .422*phase + 1.281*family+1.21*np.sin(group*.185)
+                bend = .017*np.minimum(1., t*2.71)**1.26
+                self.crest = .30*self.crest+.38*bend*np.sin(turning)
+                self.crest *= 1.-.44*np.maximum(0.,1.-3.16*t)
+                self.jitter *= .72
+                self.jitter[:,:,:1] += bend*np.sin(turning+.233*np.sin(group*.213))
+                self.jitter[:,:,1:2] += bend*np.cos(turning)
+                self.jitter += width*(.108*stray+.172*scatter)
             if close or study:
                 crown = np.clip((self.rest[self.guides,:1,2:]-.036)/.041,0.,1.)
                 self.crest *= 1.-(.854 if study else .86)*crown
@@ -569,7 +583,7 @@ class Tresses:
         back = Groom('Waves',head,mat,list(groom(c)),146+c.index,88 if c.index==0 else 56,curl,7.9 if c.index==0 else 8.43,
                      .154 if study else .14 if self.ritual else .135 if c.index==0 else .477,
                      29. if self.merlin else 31.9 if curl>12. else 23.,
-                     silver=c.index==0,close=close,ritual=self.ritual,study=study)
+                     silver=c.index==0,close=close,ritual=self.ritual,study=study,reverse=take.role=='cast')
         self.prepare(back,False)
         if c.pattern.beard:
             hair = Groom('Beard',head,beard,list(whiskers(c,look,self.ritual)) + list(cheeks(c,look)),91+c.index,112 if c.index==0 else 72,
@@ -628,12 +642,19 @@ class Tresses:
             if not front and take.role=='study' and self.merlin:
                 out[:,:,0] += exposure*(.231+.272*gust)
                 out[:,:,2] += exposure*(.207+.246*gust)
+            if reverse:
+                # A strong updraft catches the free part of the hair.
+                # Once the charge falls the locks settle onto the mantle.
+                out[:,:,0] += exposure*gust*(.36+.48*np.sin(phase*.521))
+                out[:,:,1] += exposure*gust*(.37+.48*np.sin(phase*.241))
+                out[:,:,2] += exposure*gust*(.303+.177*np.cos(phase*.502))
             if front:
                 return out*(.51 if self.ritual else .254)
             return out*(.901 if take.ritual else .704)
+        reverse = self.merlin and take.role=='cast' and not front
         frames = guide_motion(groom.rest*self.scale,take.count,matrices,contacts=collide,
-                               breeze=breeze,stiffness=1.64 if front else .925 if self.merlin else .76,
-                               drag_rate=10.54 if front else 9.56 if self.merlin else 8.4)
+                               breeze=breeze,stiffness=1.64 if front else .59 if reverse else .925 if self.merlin else .76,
+                               drag_rate=10.54 if front else 7.39 if reverse else 9.56 if self.merlin else 8.4)
         take.settle(frames)
         frames /= self.scale
         frames[:,:,:4] = groom.rest[None,:,:4]
