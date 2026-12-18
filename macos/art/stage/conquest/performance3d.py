@@ -6,6 +6,7 @@ import numpy as np
 from blocking import FIRST_TICK, Take
 from craft import camera, grid, lamp, link, project, sky
 from player import Lead
+from tailoring import CLOTH
 from vestments import Bell, Drape, Silks, Skirt, bodice
 
 
@@ -154,7 +155,7 @@ def discharge(n):
 
 
 class Actor:
-    def __init__(self,role,index,library):
+    def __init__(self,role,index,library,motion=CLOTH):
         take = self.take = Take(role,index)
         c = self.costume = Silks(index,take.build,take.ritual)
         if take.ritual:
@@ -175,11 +176,12 @@ class Actor:
             root.rotation_euler.z = -2.245
             root.location.x = .107
             root.location.z = .0082
-        bodice(self.body,c,role=='vision')
-        self.skirt = Skirt(root,c,take) if role!='vision' else None
+        self.skirt = Skirt(root,c,take,motion) if role!='vision' else None
+        joined = self.skirt is not None and self.skirt.joined
+        bodice(self.body,c,role=='vision',joined)
         self.arms = [Bell(side,library,self.body,c,take,self.skirt) for side in (-1,1)]
         self.mark = self.arms[1].mark
-        self.cloak = Drape(root,self.body,take,c,self.arms)
+        self.cloak = None if joined else Drape(root,self.body,take,c,self.arms)
         self.player = Lead(self.body,take,c,library)
         self.head = self.player.head
         self.hair = self.player.hair
@@ -191,14 +193,15 @@ class Actor:
         if self.skirt:
             self.skirt.pose(n)
         self.player.pose(n)
-        self.cloak.pose(n)
+        if self.cloak:
+            self.cloak.pose(n)
         for arm in self.arms:
             arm.pose(n)
         bpy.context.view_layer.update()
 
 
-def build(scene, role, index, library):
-    actor = Actor(role,index,library)
+def build(scene, role, index, library, motion=CLOTH):
+    actor = Actor(role,index,library,motion)
     cam = view(role,index)
     if role=='study':
         study_light(scene, index, book=True)

@@ -227,12 +227,17 @@ def palm(take,path,along,side,ring,seam):
     return points,tube(len(rings),len(a))
 
 
-def pattern(take,skirt,sides):
+def pattern(take,skirt,sides,*,joined=False):
     """The raised arms stay apart for a ritual. In the guard pose both
     sleeves must be in one simulation as the arms approach each other.
     """
     from vestments import fall
     body,faces = torso(take,skirt)
+    if joined:
+        import surcoat
+        if tuple(sides)!=SIDES:
+            raise ValueError('A fitted coat needs both arms')
+        body,faces = surcoat.lining(take,skirt,body)
     config = dict(body=body,body_faces=faces,fps=FPS)
     pieces,anchors,rims = [],[],[]
     hands = []
@@ -243,7 +248,7 @@ def pattern(take,skirt,sides):
         u = np.arange(57)
         axis = np.array([[np.interp(q,u,d) for d in p.T] for p in centre]).transpose(0,2,1)
         depth = np.interp(q,u,lines[0][1][:,0])
-        path,along,width = shoulder(axis,side)
+        path,along,width = surcoat.shoulder(take,axis,side) if joined else shoulder(axis,side)
         if not take.ritual:
             depth -= .157*np.sin(np.pi*q/56.)**1.197+.014*q/56.
         cloth,pins,seam = cut(path,along,width,depth)
@@ -274,6 +279,8 @@ def pattern(take,skirt,sides):
         config['body_faces'] = np.vstack((config['body_faces'],tri+offset))
     config.update(cloth=np.vstack(pieces),seam=np.concatenate(rims,axis=1),pins=np.concatenate(anchors),
                   faces=np.vstack([tube(ROWS,RING)+i*ROWS*RING for i in range(len(sides))]))
+    if joined:
+        surcoat.sew(take,config)
     return config
 
 
@@ -289,6 +296,8 @@ def reorder(points,config):
         raise ValueError('Dressing mesh does not match the simulation')
     solved = points[:,ids,:]
     check(solved,config)
+    if len(rest)>len(SIDES)*ROWS*RING:
+        return solved[DRESS:]
     result = solved[DRESS:].reshape(count-DRESS,-1,ROWS,RING,3)
     return result[:,0] if result.shape[1]==1 else result
 
@@ -308,7 +317,7 @@ def path_for(take, folder=CLOTH):
 
 
 def write(path,frames):
-    """Two sleeves, fixed units and topology. Temporal differences compress
+    """One joined coat or two sleeves, fixed units and topology. Temporal differences compress
     well. Quantize positions before differencing so errors cannot drift.
     """
     xyz = np.rint((np.stack(frames).astype(float)-[0.,0.,1.])*SCALE)
@@ -322,12 +331,22 @@ def write(path,frames):
     temp.replace(path)
 
 
-def read(take,folder=CLOTH):
+def read(take,folder=CLOTH,*,full=False):
     path = path_for(take,folder)
     if not path.exists():
         raise FileNotFoundError(f'{path} needs baking. See bake_cloth.py.')
     with np.load(path,allow_pickle=False) as data:
         d2 = data['d2']
-    if d2.shape!=(2,take.count,ROWS,RING,3) or d2.dtype!=np.dtype('<i2'):
+    from surcoat import COUNT
+    joined = d2.shape==(1,take.count,COUNT,3)
+    if (not joined and d2.shape!=(2,take.count,ROWS,RING,3)) or d2.dtype!=np.dtype('<i2'):
         raise ValueError(f'Incompatible cloth bake at {path}')
-    return d2.cumsum(1,dtype=np.int32).cumsum(1,dtype=np.int32)/SCALE+[0.,0.,1.]
+    xyz = d2.cumsum(1,dtype=np.int32).cumsum(1,dtype=np.int32)/SCALE+[0.,0.,1.]
+    if joined:
+        return xyz[0] if full else sleeves(xyz[0])
+    return xyz.swapaxes(0,1) if full else xyz
+
+
+def sleeves(poses):
+    """Expose the cuff rings for the lining, hand and branch checks."""
+    return poses.reshape(len(poses),-1,3)[:,:2*ROWS*RING].reshape(-1,2,ROWS,RING,3).swapaxes(0,1)

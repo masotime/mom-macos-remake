@@ -53,7 +53,25 @@ The stress test was Merlin lifting his hand during discovery. The cuff turns ins
 
 This comparison describes one cut and those settings. PPF kept the lining apart as the arm rose, though the early pattern still swung too far outward. The delivered cut uses a gathered opening, a denser mesh and fitted forearm colliders. The final comparison tested two bending stiffnesses at the raised palm, the throw and the release. The stiffer brocade kept the border facing outward as the wrist lowered. Keep the embroidered edge visible and look for the weight settling into smaller folds under gravity.
 
-Use the arm rig for reach, planted feet and deliberate acting. [PPF’s Blender workflow](https://st-tech.github.io/ppf-contact-solver/) supports driven colliders. Here the worker receives the posed geometry directly so all camera angles can share the same motion and run headlessly. PPF handles the long sleeves. Blender Cloth handles the train. The opening’s strand solver keeps the curls attached to the moving face and scalp.
+Use the arm rig for reach, planted feet and deliberate acting. [PPF’s Blender workflow](https://st-tech.github.io/ppf-contact-solver/) supports driven colliders. Here the worker receives the posed geometry directly so all camera angles can share the same motion and run headlessly. PPF handles the sleeves and, on the joined cut, the upper robe from wrist to wrist. Blender Cloth handles the train. The opening’s strand solver keeps the curls attached to the moving face and scalp.
+
+### The shoulder seam
+
+The early solver compared each sleeve with a smaller body proxy. The rendered bodice and mantle sat outside that surface. The solver could pass while the shoulder visibly crossed the embroidery. Both sleeves crossed the old outer layers on all 15 sampled poses across Lo Pan’s defense and Sharee’s discovery.
+
+In [surcoat.py](surcoat.py) the fronts and backs share the 56 vertices around each armhole with the sleeves. The chest can pull in response to either wrist. The neckline and sash constrain a single 3,916-vertex garment. The rolled neck edge follows the solved collar. The belt is woven into the pinned bottom courses. The upper pleats of the separate train tuck inside it. On the bell sleeves, the two faces of each triangle carry different finishes. Adding thickness after the solve introduced intersections on tight folds, so there is no extra shell, rigid shoulder cover or overlapping cape on these takes.
+
+The two cuts can coexist. A motion archive with one set of positions per frame carries the joined garment. Two sets contain the earlier independent sleeves. The renderer checks the hash of the motion before it resumes an incomplete shot. Use a fresh directory when changing the pattern. Refit both `defend` and `surrender` together since they must match across the branch.
+
+| Wizard | Joined upper robe in this pass | Retained for a later fitting |
+| --- | --- | --- |
+| Lo Pan, Jafar, Oberic, Freya | All six full-body roles | — |
+| Horus, Tlaloc, Kali | Defense, surrender, casting, discovery, Mastery | Summoning |
+| Sharee | Casting, summoning, Mastery | Defense, surrender, discovery |
+| Raven, Rjak, Sss'ra, Tauron, Ariel | Mastery | Defense, surrender, casting, discovery, summoning |
+| Merlin | — | All six full-body roles |
+
+All 14 portal close-ups retain their short shoulder pieces. All seven roles use 3D performances. Keep the still portraits in menus separate from this list. The [play notes](../../../../docs/rules/chamber-feedback.md) track the other cutscene requests.
 
 ### Rebuilding the motion
 
@@ -61,7 +79,7 @@ The motion files in [motion/](motion/) are project-authored 3D vertex positions,
 
 * [tailoring.py](tailoring.py) cuts the lining and outer fabric as one shell. It fits a collision surface to the moving spine, skirt and forearms and constrains the shoulders, upper seams and wrists. The hands have articulated padding where they brush past the sleeve. The feet stay planted during recoil. The torso can bend and turn without leaving its collision surface behind.
 * [contact_worker.py](contact_worker.py) runs the [ZOZO PPF contact solver](https://github.com/st-tech/ppf-contact-solver) in its own Python process. The two Python environments exchange mesh points, topology and anchor positions. Gravity is 9.81 m/s². The nominal 120 Hz solve starts 84 exposures before frame zero. The [Blender interface](https://st-tech.github.io/ppf-contact-solver/) is optional. This workflow calls the solver directly from the batch renderer.
-* [contact.py](contact.py) looks for matching folds over complete repetitions of Mastery. Test the resulting triangles for self-contact, contact with the actor, the other sleeve and the actual pleated train after packing. Blender renders the same diagonals with smooth normals, an inward and outward facing and a narrow lined rim. Changing the triangulation or smoothing the positions can create fresh crossings in a tight fold.
+* [contact.py](contact.py) looks for matching folds over complete repetitions of Mastery. Test the resulting triangles for self-contact, contact with the actor, the other sleeve and the actual pleated train after packing. Blender renders the same diagonals with smooth normals and separate inward and outward finishes. Changing the triangulation or smoothing the positions can create fresh crossings in a tight fold.
 * [bake_cloth.py](bake_cloth.py) isolates the solve in a temporary directory and checks the baked vertices before replacing a motion file. Poses use a resolution of 1/16384 m. The file stores integer second differences. A cast or lighting change does not require bringing game archives into Blender.
 
 For checks only, use the Blender Python setup below and run
@@ -71,21 +89,26 @@ stage=macos/art/stage/conquest
 python3.11 "$stage/bake_cloth.py" --check --roles study defend --wizards 0
 # Check every exposure, including the skin and fingers, with MOM_CINEMA_BASE set.
 python3.11 "$stage/bake_cloth.py" --check --hands
+# Compare the actual Blender surfaces on a joined costume after all modifiers.
+python3.11 "$stage/bake_cloth.py" --check --hands --finish --wizards 3 --roles defend surrender
 ```
 
 The second check caught a problem that was invisible in the forearm test. Merlin’s wrists stayed bent backwards as he bowed, pushing a palm through the lining. During the cast the lowered thumb brushed through the cuff even after a rounded hand collider cleared it. The final animation releases the wrists during the bow. The defensive cuffs are sewn to the forearm side of the bracelet. The contact surface follows the bend of the fingers, with extra space for the thumb on a curled fist.
 
 `--hands` checks the subdivided palm and fingers of each hand against both sleeves and the floor in the moving pose. It uses the phalanges for Rjak. The test stops at the bracelet and omits separate fingernails, claws and decorations. With `--hands` enabled, checks run before publishing a new fit as well. The [wrist test](test_performance.py) also limits the bend of each wrist as the arms descend.
 
+`--finish` adds a second check for the joined cut. It poses the actor in Blender and checks every rendered exposure against the subdivided, lined train and the two embroidered panels. It also checks the rolled neck, individual faces of the garment, and correspondence with the packed motion. The test for Lo Pan’s bow visits the instances of greatest compression and then seeks backwards.
+
 To change the fit on Apple silicon, unpack the [standalone macOS arm64 archive](https://github.com/st-tech/ppf-contact-solver/releases/tag/2026-12-16-19-06) outside the checkout. The tested zip has SHA-256 `5ff531f8e603c35317222367726f73ccbfa461bb9ff2ba6c4744b9aa2c57d1de`. The CPU backend is separate from Cycles rendering on Metal. Set `MOM_PPF` to the unpacked directory containing `python/bin/python`. Run one solver session at a time. For a fit check before publishing, use a fresh output directory.
 
 ```sh
 work=$(mktemp -d)
-python3.11 "$stage/bake_cloth.py" --roles study --wizards 0 --out "$work"
-python3.11 "$stage/bake_cloth.py" --check --roles study --wizards 0 --out "$work"
+python3.11 "$stage/bake_cloth.py" --joined --hands --roles study --wizards 9 --out "$work"
+python3.11 "$stage/bake_cloth.py" --check --finish --hands --roles study --wizards 9 --out "$work"
+python3.11 "$stage/render.py" --base "$MOM_CINEMA_BASE" --roles study --wizards 9 --motion "$work" --out "$work/takes" --frames 0 69 121 193
 ```
 
-Omit `--out` to use the project motion folder. Existing bakes are checked and retained unless `--replace` is given. Always check the pose and its transition in motion after rebaking. These are predominantly kinematic performances with simulated fabric, hair and secondary motion. The skirt uses Blender Cloth. Fine details such as strands, beards, embroidered panels, jewellery and claws have their own guides or follow the rig, so the sleeve checks cannot certify clearance for every detail.
+New fits use the joined pattern by default. Use `--no-joined` only to reproduce an earlier pattern. Omit `--out` from the bake command to use the project motion folder. Existing bakes are checked and retained unless `--replace` is given. Always check the pose and its transition in motion after rebaking. These are predominantly kinematic performances with simulated fabric, hair and secondary motion. The skirt uses Blender Cloth. Fine details such as strands, beards, embroidered panels, jewellery and claws have their own guides or follow the rig, so the sleeve checks cannot certify clearance for every detail.
 
 ## Render and inspect
 

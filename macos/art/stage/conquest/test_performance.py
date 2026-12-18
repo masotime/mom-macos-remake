@@ -52,6 +52,58 @@ class Tailoring(unittest.TestCase):
         self.assertIn('body', inspector.intersection(clear, 1))
         self.assertIn('cloth faces', inspector.intersection(np.vstack((panel, cross)), 0))
 
+    def test_wrist_to_wrist(self):
+        """One orientable surface, four finished edges, no open armhole."""
+        from collections import Counter, defaultdict
+        from surcoat import TRIM_FACES, NECK, WIDTH
+        from tailoring import RING
+        edges = Counter()
+        connected = defaultdict(set)
+        for a,b,c in TRIM_FACES.tolist():
+            for x,y in ((a,b),(b,c),(c,a)):
+                edges[x,y] += 1
+                connected[x].add(y)
+                connected[y].add(x)
+        self.assertEqual(max(edges.values()),1)
+        seen, stack = set(), [0]
+        while stack:
+            i = stack.pop()
+            if i not in seen:
+                seen.add(i)
+                stack.extend(connected[i])
+        self.assertEqual(seen,set(connected))
+        free = {a:b for a,b in edges if (b,a) not in edges}
+        self.assertEqual(len(free),sum((b,a) not in edges for a,b in edges))
+        cuffs = []
+        while free:
+            start = i = next(iter(free))
+            count = 0
+            while True:
+                count += 1
+                i = free.pop(i)
+                if i==start:
+                    break
+            cuffs.append(count)
+        self.assertCountEqual(cuffs,[RING,RING,2*WIDTH,len(NECK)])
+
+    def test_joined_roundtrip(self):
+        import numpy as np
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        from tailoring import path_for,read,write,SCALE,sleeves
+        from surcoat import COUNT
+        take = SimpleNamespace(index=3,role='study',count=7)
+        points = np.zeros((take.count,COUNT,3))
+        points[...,2] = 1.4
+        points[...,1] = np.linspace(-.22,.17,COUNT)
+        points[:,3,2] += np.arange(take.count)*.00012
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write(path_for(take,folder),points[None])
+            full = read(take,folder,full=True)
+            np.testing.assert_allclose(full,points,rtol=0.,atol=.5/SCALE)
+            np.testing.assert_array_equal(read(take,folder),sleeves(full))
+
     def test_motion_roundtrip(self):
         import numpy as np
         from tempfile import TemporaryDirectory
@@ -141,8 +193,10 @@ class Performance(unittest.TestCase):
             self.assertLess(np.abs(np.diff(positions, axis=0)).max(), .093)
         if actor.skirt:
             import tailoring
-            config = tailoring.pattern(actor.take,actor.skirt.frames,tailoring.SIDES)
-            tailoring.check(actor.skirt.sleeves.swapaxes(0,1),config)
+            skirt = actor.skirt
+            config = tailoring.pattern(actor.take,skirt.frames,tailoring.SIDES,joined=skirt.joined)
+            frames = skirt.coat.frames if skirt.joined else skirt.sleeves.swapaxes(0,1)
+            tailoring.check(frames,config)
         for bell in actor.arms:
             self.assertTrue(np.isfinite(bell.move).all())
             if actor.skirt:
@@ -166,6 +220,17 @@ class Performance(unittest.TestCase):
         arch = (np.abs(x)*.586-y*.81 > r*.964) & (z > .121) & (z < .18)
         self.assertTrue(arch.any())
         self.assertGreater((r[arch] + .018-.018*np.sign(x[arch])).min(), .335)
+
+    def test_continuous_robe(self):
+        from contact import check_finish
+        from tailoring import CLOTH
+        if not (CLOTH/'defend-03.npz').exists():
+            self.skipTest('requires Lo Pan’s defense bake')
+        actor = self.stage('defend',3)
+        self.assertTrue(actor.skirt.joined)
+        self.check_guides(actor)
+        # During this bow the back pleats once poked through the sash.
+        check_finish(actor,[0,26,59,78,81,106,130,171,78,0])
 
     def test_ground_and_reaction(self):
         import numpy as np

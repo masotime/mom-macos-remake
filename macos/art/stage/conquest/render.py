@@ -1,5 +1,6 @@
 """Render the studio and game performances in Blender, with a registered light cue."""
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ from time import monotonic
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]/'opening/cinema'))
 
 import bpy
+import tailoring
 from blocking import FIRST_TICK, FPS, LENGTH
 from craft import sky
 from performance3d import build
@@ -48,6 +50,8 @@ def render(args, role, index):
     settings = dict(role=role, wizard=index, name=CAST[index].name, fps=FPS,
                     width=actual, height=scene.render.resolution_y, samples=scene.cycles.samples,
                     first_tick=FIRST_TICK[role], count=LENGTH[role])
+    if role!='vision':
+        settings['motion_sha256'] = sha256((args.motion/f'{stem}.npz').read_bytes()).hexdigest()
     header = folder/'take.json'
     if header.exists() and json.loads(header.read_text()) != settings:
         raise ValueError(f'Incompatible settings in {folder}. Choose a fresh output folder.')
@@ -57,7 +61,7 @@ def render(args, role, index):
         (folder/f'{n:03}.png').is_file() and (folder/f'{n:03}.json').is_file())]
     if not remaining:
         return
-    pose = build(scene, role, index, args.base)
+    pose = build(scene, role, index, args.base, args.motion)
     print(f'Staged {stem} {CAST[index].name} in {monotonic()-start:.1f}s', flush=True)
     for n in remaining:
         begin = monotonic()
@@ -111,6 +115,7 @@ def main():
     parser.add_argument('--samples', type=int, help='default 64 for wizards, 24 for guards')
     parser.add_argument('--width', type=int, help='test resolution for a wizard')
     parser.add_argument('--base', type=Path, required=True)
+    parser.add_argument('--motion', type=Path, default=tailoring.CLOTH, help='directory passed to bake_cloth.py --out')
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--frames', type=int, nargs='+')
     parser.add_argument('--roles', nargs='+', choices=[*CAMERA, *GUARDS], default=list(CAMERA))

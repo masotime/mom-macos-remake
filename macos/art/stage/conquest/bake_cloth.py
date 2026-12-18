@@ -1,4 +1,4 @@
-"""Bake the ceremonial sleeves with the standalone ZOZO contact solver.
+"""Bake ceremonial robes with the standalone ZOZO contact solver.
 
 Use the renderer's Python and pass the unpacked solver root in MOM_PPF
 or --solver. The packaged interpreter runs only contact_worker.py.
@@ -17,8 +17,9 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[3]/'opening/cinema'))
 import bpy  # registers mathutils for headless use
 import numpy as np
 from blocking import Take
-from contact import Contact, check_hands, cycle, repeat, mesh
-from tailoring import CLOTH, SIDES, SCALE, check, path_for, pattern, read, reorder, tube, write
+from contact import Contact, check_finish, check_hands, cycle, repeat, mesh
+from tailoring import CLOTH, SIDES, SCALE, check, path_for, pattern, read, reorder, sleeves, tube, write
+import surcoat
 from vestments import Train
 
 
@@ -45,6 +46,10 @@ def dressed(take,train,base,config):
     if take.role!='vortex':
         # Paired fitting permits contact when cowering or crossing the arms.
         return solve(base,config)
+    if len(config['cloth']) == surcoat.COUNT:
+        # A joined yoke transmits tension from one wrist to the other.
+        # Settle and close the entire garment on the same breath.
+        return cycle(take,solve(base,repeat(take,config,4)),config)
     # The arms remain spread throughout the invocation. Settle and match
     # their folds independently, then check both together on the same body.
     data = []
@@ -73,36 +78,53 @@ def inspect(take,train,config,frames):
         robe = mesh(train.frames[i],skirt)
         hits = robe.overlap(mesh(frames[i],surface.shell))
         if hits:
-            raise ValueError(f'Train intersects sleeve at exposure {i} ({hits[0]})')
+            raise ValueError(f'Train intersects garment at exposure {i} ({hits[0]})')
 
 
-def bake(take,base,out,replace,library=None):
+def bake(take,base,out,replace,library=None,joined=None):
     path = path_for(take,out)
-    train = Train(take)
-    config = pattern(take,train.frames,SIDES)
     if path.exists() and not replace:
-        frames = read(take,out).swapaxes(0,1)
+        frames = read(take,out,full=True)
+        if joined is not None and joined!=(frames.ndim==3):
+            raise ValueError('The cut changed. Use a new output folder or --replace.')
+        train = Train(take,joined=frames.ndim==3)
+        config = pattern(take,train.frames,SIDES,joined=frames.ndim==3)
         inspect(take,train,config,frames)
         if library:
-            check_hands(take,frames.swapaxes(0,1),library)
+            check_hands(take,sleeves(frames),library,frames if frames.ndim==3 else None)
         return
     if not base:
         raise ValueError(f'No motion at {path}. Provide --solver to bake it.')
     print(f'Fitting {path.stem}',flush=True)
+    train = Train(take,joined=joined is not False)
+    config = pattern(take,train.frames,SIDES,joined=joined is not False)
     solved = dressed(take,train,base,config)
     # Inspect the actual quantized vertices before replacing a good bake.
     path.parent.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(dir=path.parent) as scratch:
         folder = Path(scratch)
         temp = path_for(take,folder)
-        write(temp,solved.swapaxes(0,1))
-        data = read(take,folder).swapaxes(0,1)
+        write(temp,solved[None] if solved.ndim==3 else solved.swapaxes(0,1))
+        data = read(take,folder,full=True)
         if np.max(np.abs(data-solved)) > .5/SCALE:
             raise ValueError(f'Unexpected quantization error in {path}')
         inspect(take,train,config,data)
         if library:
-            check_hands(take,data.swapaxes(0,1),library)
+            check_hands(take,sleeves(data),library,data if data.ndim==3 else None)
         temp.replace(path)
+
+
+def finished(take,folder,library):
+    """Check the visible surfaces of a joined garment in the renderer."""
+    from types import SimpleNamespace
+    from performance3d import Actor
+    from shoot import setup
+
+    setup(SimpleNamespace(device='CPU',samples=1,width=832,preview=True))
+    actor = Actor(take.role,take.index,library,folder)
+    if not actor.skirt.joined:
+        raise ValueError('Checking the finished surface requires the joined cut')
+    check_finish(actor,range(take.start,take.count))
 
 
 def handover(index,folder):
@@ -113,10 +135,12 @@ def handover(index,folder):
     """
     second = Take('surrender',index)
     n = second.start
-    shield = read(Take('defend',index),folder)
-    bow = read(second,folder)
-    error = np.linalg.norm(shield[:,:n]-bow[:,:n],axis=-1).max()
-    jump = np.linalg.norm(shield[:,n-1]-bow[:,n],axis=-1).max()
+    shield = read(Take('defend',index),folder,full=True)
+    bow = read(second,folder,full=True)
+    if shield.shape[1:]!=bow.shape[1:]:
+        raise ValueError(f'Different robe cuts at the surrender branch for {index:02}')
+    error = np.linalg.norm(shield[:n]-bow[:n],axis=-1).max()
+    jump = np.linalg.norm(shield[n-1]-bow[n],axis=-1).max()
     if error>.002 or jump>.025:
         raise ValueError(f'Surrender discontinuity for {index:02}, '
                          f'prior motion differs by {error*1000:.1f} mm, '
@@ -128,14 +152,20 @@ def main():
     p.add_argument('--solver',type=Path,default=os.environ.get('MOM_PPF'))
     p.add_argument('--out',type=Path,default=CLOTH)
     p.add_argument('--replace',action='store_true')
+    p.add_argument('--joined',action=argparse.BooleanOptionalAction,default=None,
+                   help='New bakes join both sleeves to the chest. --no-joined reproduces the earlier cut.')
     p.add_argument('--wizards',nargs='+',type=int,choices=range(14),default=range(14))
     p.add_argument('--check',action='store_true',help='verify existing motions without the solver')
     p.add_argument('--hands',action='store_true',help='also test the subdivided fingers against the sleeves')
     roles = ('study','summon','defend','cast','surrender','vortex')
     p.add_argument('--roles',nargs='+',choices=roles,default=roles)
+    p.add_argument('--finish',action='store_true',help='check finished joined robes in Blender with --check')
     args = p.parse_args()
-    if args.hands and not Path(os.environ.get('MOM_CINEMA_BASE','')).is_file():
-        p.error('--hands requires MOM_CINEMA_BASE pointing to the Blender character library')
+    if args.finish and not args.check:
+        p.error('--finish requires --check')
+    library = Path(os.environ.get('MOM_CINEMA_BASE',''))
+    if (args.hands or args.finish) and not library.is_file():
+        p.error('--hands and --finish require MOM_CINEMA_BASE pointing to the Blender character library')
     if args.check and args.replace:
         p.error('--check and --replace are incompatible')
     if not args.check and (not args.solver or not (args.solver/'python/bin/python').is_file()):
@@ -147,8 +177,10 @@ def main():
             name = path_for(take).stem
             start = monotonic()
             try:
-                library = Path(os.environ['MOM_CINEMA_BASE']) if args.hands else None
-                bake(take,None if args.check else args.solver.resolve(),args.out,args.replace,library)
+                bake(take,None if args.check else args.solver.resolve(),args.out,args.replace,
+                     library if args.hands else None,args.joined)
+                if args.finish:
+                    finished(take,args.out,library)
                 print(f'Checked {name} in {monotonic()-start:.2f}s',flush=True)
             except (RuntimeError,ValueError,OSError) as exc:
                 print(f'Failed {name} {exc}',file=sys.stderr,flush=True)

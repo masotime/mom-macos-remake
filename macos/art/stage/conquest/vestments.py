@@ -110,11 +110,17 @@ class Silks:
                 self.ground = tuple(x*y for x,y in zip(self.ground,(.474,.363,.681)))
                 self.trim = (.291,.116,.045) if index==3 else (.143,.024,.026)
 
-    def fabric(self, section):
-        if section not in self.parts:
-            self.parts[section] = patterned(self.pattern.name+' '+section, section,
-                                             self.motif, self.ground, self.trim, self.gold, dress=self.ceremony and self.index!=0)
-        return self.parts[section]
+    def fabric(self, section, *, lined=False):
+        key = (section,lined)
+        if key not in self.parts:
+            facing = None
+            if lined:
+                nodes = self.fabric('facing').node_tree.nodes
+                facing = next(n.image for n in nodes if n.type=='TEX_IMAGE')
+            self.parts[key] = patterned(self.pattern.name+' '+section,section,
+                                        self.motif,self.ground,self.trim,self.gold,
+                                        dress=self.ceremony and self.index!=0,lining=facing)
+        return self.parts[key]
 
 
 def shoes(root, c):
@@ -141,8 +147,11 @@ def shoes(root, c):
                  .0019,c.gimp,foot)
 
 
-def bodice(body, c, close=False):
+def bodice(body, c, close=False, joined=False):
     """Gather the surcoat under the belt. Keep the collar outside the neck."""
+    if joined:
+        heraldry(body,(0.,-.181,1.133),.048,c,point=1.098)
+        return
     width = c.build
     a = (pi/2+tau*np.arange(160)/160)[None,:]
     z = np.linspace(1.02,1.554,51)[:,None]
@@ -262,12 +271,20 @@ class Train:
     """The pleated base garment, also used when fitting sleeves offline."""
     rows, cols = 49, 192
 
-    def __init__(self, take):
+    def __init__(self, take, *, joined=False):
         self.build = take.build
         self.role = take.role
         targets = np.stack([self.form(p,i/FPS) for i,p in enumerate(take.poses)])
         self.frames = take.settle(simulate(targets))
         shoe_contact(self.frames)
+        if joined:
+            # Gather the tops of the pleats under the sash. The pelvis
+            # turns further than the chest during the defensive bow.
+            # Leave the part that collides with the sleeves untouched.
+            fold = self.frames[:,-4:]
+            center = fold.mean(axis=2,keepdims=True)
+            tuck = np.array([.025,.073,.121,.146])[None,:,None,None]
+            fold += (center-fold)*tuck
         self.frames[:,:,:,2] = np.maximum(.001,self.frames[:,:,:,2])
         if take.ritual and take.index==0:
             # Lift at the foot in front, draw the deep folds into the train.
@@ -316,10 +333,15 @@ class Train:
 
 
 class Skirt(Train):
-    def __init__(self, root, c, take):
-        super().__init__(take)
+    def __init__(self, root, c, take, folder=tailoring.CLOTH):
+        motion = tailoring.read(take,folder,full=True)
+        self.joined = motion.ndim==3
+        super().__init__(take,joined=self.joined)
         shoes(root,c)
-        self.sleeves = tailoring.read(take)
+        self.sleeves = tailoring.sleeves(motion)
+        if self.joined:
+            from surcoat import Coat
+            self.coat = Coat(root,c,motion)
         self.cloth = fabric_mesh('Train',self.frames[0],c.fabric('skirt'),root,inside=c.inner)
         # Two turned front edges above the skirt. Follow the deflection of
         # each pleat of the underskirt and let the shorter leaf show its gold
@@ -349,6 +371,8 @@ class Skirt(Train):
         return ribbon
 
     def pose(self,index):
+        if self.joined:
+            self.coat.pose(index)
         fit(self.cloth,self.frames[index])
         for cut,sign in zip(self.front,(-1,1)):
             fit(cut,self.panel(index,sign))
@@ -481,6 +505,9 @@ class Bell(Sleeve):
         c = self.c
         if self.skirt:
             self.move = self.skirt.sleeves[tailoring.SIDES.index(self.side)]
+            if self.skirt.joined:
+                self.outer = None
+                return
             near = c.index==0 and self.take.role=='study' and self.side<0
             section = 'near sleeve' if near else 'bell' if c.index==0 and self.take.ritual else 'sleeve'
             self.outer = tailored_mesh('Hanging bell',self.cloth(0),c.fabric(section),
@@ -574,7 +601,8 @@ class Bell(Sleeve):
         point = .68*cloth[i,0]+.16*(cloth[i,j]+cloth[i,-j])
         tube += (point-p)[None,None,:]*(.68*radii**1.48)[...,None]
         fit(self.forearm,tube)
-        fit(self.outer,cloth)
+        if self.outer is not None:
+            fit(self.outer,cloth)
 
 
 class Drape:

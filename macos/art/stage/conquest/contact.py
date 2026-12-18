@@ -40,7 +40,7 @@ class Contact:
                 raise ValueError(f'Intersection at exposure {i} ({issue})')
 
 
-def check_hands(take,sleeves,library):
+def check_hands(take,sleeves,library,joined=None):
     """Compare the fitted fabric with the Blender skin, independently of
     the solver's collision surfaces. Exclude the forearm under the bracelet.
     """
@@ -56,9 +56,13 @@ def check_hands(take,sleeves,library):
     costume = Silks(take.index,take.build,take.ritual)
     if take.ritual:
         costume.light_needlework(take.role)
-    skirt = SimpleNamespace(sleeves=sleeves)
+    skirt = SimpleNamespace(sleeves=sleeves,joined=joined is not None)
     arms = [Bell(s,library,link('Thorax'),costume,take,skirt) for s in SIDES]
-    cloth = np.vstack((tube(ROWS,RING),tube(ROWS,RING)+ROWS*RING)).tolist()
+    if joined is not None:
+        from surcoat import FACES
+        cloth = FACES.tolist()
+    else:
+        cloth = np.vstack((tube(ROWS,RING),tube(ROWS,RING)+ROWS*RING)).tolist()
 
     def skin(arm,curl):
         arm.curl.value = curl
@@ -87,7 +91,7 @@ def check_hands(take,sleeves,library):
     geometry = [shape(arm) for arm in arms]
     for i in range(take.start,take.count):
         p = take.poses[i]
-        surface = mesh(sleeves[:,i],cloth)
+        surface = mesh(joined[i] if joined is not None else sleeves[:,i],cloth)
         for arm,(rest,shift,faces) in zip(arms,geometry):
             arm.pose(i)
             joint = arm.wrist
@@ -97,6 +101,48 @@ def check_hands(take,sleeves,library):
             points = points@np.array(p.spine.to_matrix()).T+p.chest()
             if points[:,2].min()<0. or surface.overlap(mesh(points,faces)):
                 raise ValueError(f'Hand {arm.side:+} crosses sleeve or floor at exposure {i}')
+
+
+def check_finish(actor,exposures):
+    """Test the actual Blender surfaces after subdivision and lining.
+
+    The robe, skirt and both embroidered strips share a root transform.
+    Checking in root space avoids rounding where two triangles meet. The
+    solver knows nothing about modifiers or the rolled neck binding.
+    """
+    import bpy
+    from surcoat import TRIM_FACES, bind
+
+    skirt = actor.skirt
+    ob = skirt.coat.surface
+    lower = (skirt.cloth,*skirt.front)
+    if actor.cloak or any(arm.outer for arm in actor.arms):
+        raise ValueError('Extra shoulder or sleeve over the joined robe')
+    if len(ob.modifiers) or len(ob.data.polygons)!=len(TRIM_FACES):
+        raise ValueError('Finished coat no longer uses the solved triangles')
+    rows = np.empty(TRIM_FACES.shape,dtype=np.int32)
+    ob.data.loops.foreach_get('vertex_index',rows.ravel())
+    if not np.array_equal(rows,TRIM_FACES):
+        raise ValueError('Finished coat diagonals differ from the solver')
+    faces = rows.tolist()
+    points = np.empty((len(ob.data.vertices),3),dtype=np.float32)
+    for n in exposures:
+        actor.pose(n)
+        graph = bpy.context.evaluated_depsgraph_get()
+        ob.evaluated_get(graph).data.vertices.foreach_get('co',points.ravel())
+        target = bind(skirt.coat.frames[n])
+        if not np.allclose(points,target,atol=1.e-6,rtol=0.):
+            raise ValueError(f'Finished coat differs from bake at exposure {n}')
+        cloth = mesh(points,faces)
+        for a,b in cloth.overlap(cloth):
+            if a<b and set(faces[a]).isdisjoint(faces[b]):
+                raise ValueError(f'Crossed robe faces {a}, {b} at exposure {n}')
+        for panel in lower:
+            if panel.matrix_world!=ob.matrix_world:
+                raise ValueError(f'Different coordinate space for {panel.name}')
+            hits = cloth.overlap(BVHTree.FromObject(panel,graph))
+            if hits:
+                raise ValueError(f'Robe crosses {panel.name} at exposure {n} ({hits[0]})')
 
 
 def repeat(take,config,cycles):
@@ -120,8 +166,9 @@ def matches(take,frames):
         early = frames[base:base+take.count]
         late = frames[base+span:base+span+take.count]
         separation = np.linalg.norm(early-late,axis=-1)
-        worst = separation.max((1,2))
-        mean = separation.mean((1,2))
+        distances = separation.reshape(len(early),-1)
+        worst = distances.max(axis=1)
+        mean = distances.mean(axis=1)
         for width in (26,17,11):
             w = np.linspace(0.,1.,width)
             speed = np.diff(w*w*(3.-2.*w))
@@ -145,7 +192,7 @@ def cycle(take,frames,config):
         early = frames[base:base+take.count]
         late = frames[base+span:base+span+take.count]
         window = slice(i,i+width)
-        t = np.linspace(0.,1.,width)[:,None,None,None]
+        t = np.linspace(0.,1.,width).reshape((width,)+(1,)*(frames.ndim-1))
         blend = late[window]+(early[window]-late[window])*(t*t*(3.-2.*t))
         quantized = np.rint(blend*SCALE)/SCALE
         # Most failures occur halfway through a fold.

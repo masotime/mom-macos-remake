@@ -207,7 +207,7 @@ class Loom:
                     self.flare(x,y,ystep*(.197 if i%2 else .15),n,strength)
                 self.disc(x+xstep*.48,y,ystep*.019,strength)
 
-    def shader(self, title, ground, trim, metal, *, velvet=False, dress=False):
+    def shader(self, title, ground, trim, metal, *, velvet=False, dress=False, lining=None):
         # Two 8-bit weaving plans in one linear texture. The third channel
         # holds stable warp and weft variation rather than object-space noise
         # sliding over the moving garment.
@@ -229,8 +229,17 @@ class Loom:
         uv = shader_node(m,'TexCoord').outputs['UV']
         fabric = shader_node(m, 'TexImage', image=tex, extension='EXTEND')
         paint(m, fabric.inputs[0], uv)
+        thread = fabric.outputs['Color']
+        if lining is not None:
+            # Give each side its own weave on the very same solver triangle.
+            # Offsetting a second copy can cut through the front at a crease.
+            back = shader_node(m,'NewGeometry').outputs['Backfacing']
+            facing = shader_node(m,'TexImage',image=lining,extension='EXTEND')
+            paint(m,facing.inputs[0],uv)
+            thread = mix(m,thread,facing.outputs['Color'],back)
+            ground = mix(m,ground,tuple(.835*x+.009 for x in trim),back)
         separate = shader_node(m, 'SeparateColor')
-        paint(m, separate.inputs[0], fabric.outputs['Color'])
+        paint(m, separate.inputs[0], thread)
         gold, facing, weft = separate.outputs[:3]
         dye = mix(m, ground, trim, facing)
         # A finer, less reflective velvet separates the gold stems from the
@@ -264,7 +273,7 @@ class Loom:
         return m
 
 
-def patterned(title, part, motif, ground, trim, metal, *, dress=False):
+def patterned(title, part, motif, ground, trim, metal, *, dress=False, lining=None):
     # Broad central field, twin leaf sprays and the split front of the robe.
     if part == 'skirt' and motif=='star':
         fabric = Loom(1536, 900)
@@ -364,6 +373,20 @@ def patterned(title, part, motif, ground, trim, metal, *, dress=False):
                 fabric.ornament(51.+102.4*i,344,36,71,motif,(-1)**i)
             fabric.lace(451,48,13,motif,horizontal=True)
         fabric.lace(503,7,31,motif,horizontal=True)
+    elif part=='surcoat':
+        # Make a continuous embroidered chest with a deep, curved yoke.
+        # The two vertical braids run to the girdle under its lower border.
+        fabric = Loom(1280,1024)
+        fabric.field(68,51,motif,.86)
+        for s in (-1,1):
+            fabric.tree(640+s*185,12,506,93,s,motif)
+            fabric.lace(640+s*62,17,24,motif)
+            fabric.lace(640+s*310,14,24,motif)
+        fabric.band(0,585,1280,1024,.072,silk=True)
+        for y,r in ((573,38),(662,14),(897,21),(977,32)):
+            fabric.lace(y,r,28,motif,horizontal=True)
+        for j in range(11):
+            fabric.ornament(1280*(j+.5)/11,775,51,82,motif,(-1)**j)
     elif part=='yoke':
         fabric = Loom(1536, 184)
         fabric.field(56,32,motif,.563)
@@ -412,7 +435,7 @@ def patterned(title, part, motif, ground, trim, metal, *, dress=False):
         fabric.field(80,64,motif,.51)
         for s in (-1,1):
             fabric.lace(480+s*59,28,12,motif)
-    return fabric.shader(title, ground, trim, metal, velvet=motif=='star' or dress, dress=dress)
+    return fabric.shader(title, ground, trim, metal, velvet=motif=='star' or dress, dress=dress, lining=lining)
 
 
 def fabric_mesh(name, points, mat, parent, *, inside=None, closed=True, reverse=False,
