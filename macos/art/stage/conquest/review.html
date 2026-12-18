@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chamber cast · Cutscene Studio</title>
+<style>
+:root {color-scheme:dark; font:16px system-ui,sans-serif; background:#0a161b; color:#ffedc4;
+       --line:#40545a; --gold:#f3c37d; --muted:#a2b8bd; --paper:#ddd5be}
+* {box-sizing:border-box}
+body {margin:0 auto; padding:1rem clamp(.65rem,2.8vw,3rem); max-width:1680px}
+header, .tools, nav, footer {display:flex; flex-wrap:wrap; gap:.5rem; align-items:center}
+header {padding-bottom:1rem; border-bottom:1px solid var(--line); justify-content:space-between}
+h1, figcaption {font-family:Georgia,serif; font-weight:400; margin:0; line-height:1.1}
+h1 {font-size:clamp(1.65rem,2vw,2.15rem)}
+small {font-size:.8rem; letter-spacing:.13em; color:var(--gold); text-transform:uppercase}
+button, select {font:inherit; font-weight:500; cursor:pointer; background:#10252b;
+  color:inherit; border:1px solid var(--line); border-radius:4px; padding:.52em .82em}
+button:hover, select:hover {background:#1b4044; border-color:#b9caca}
+button[aria-pressed=true] {color:#161f24; background:var(--gold); border-color:var(--gold)}
+:focus-visible {outline-offset:3px; outline:2px solid white}
+select {min-width:10rem}
+#roles {margin:1.1rem 0 .8rem}
+#roles button {font-size:.98rem}
+.tools {justify-content:space-between; font-size:.91rem}
+.tools button {border-radius:18px}
+main {display:grid; grid-template-columns:1fr 1fr; gap:1px; margin:1rem auto 0;
+      max-width:min(100%,max(61vw,110vh),1480px); border:1px solid var(--line); background:var(--line)}
+figure {background:#0c1c21; margin:0; min-width:0}
+figcaption {padding:.6em .9em; font-size:clamp(1rem,1.5vw,1.35rem); color:#ffdeb1;
+            display:flex; align-items:center; justify-content:space-between; gap:.35rem}
+aside {font:normal .75rem system-ui; letter-spacing:.07em; text-transform:uppercase; color:var(--muted)}
+.stage {position:relative; width:100%; aspect-ratio:1; overflow:hidden; background:radial-gradient(ellipse at 50% 40%,#35434a,#1c252e)}
+.light .stage {background:radial-gradient(ellipse,var(--paper),#aaa796)}
+.stage > * {position:absolute; width:100%; height:100%; inset:0; object-fit:contain; user-select:none}
+.paint {overflow:hidden; width:91.66667%; height:91.66667%; left:4.16667%; top:7.29167%}
+.paint img {position:absolute; height:200%; width:200%}
+#ghost {opacity:.48}
+.guide .stage:after {content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(#68fff933 1px,transparent 1px),linear-gradient(90deg,#68fff933 1px,transparent 1px);
+    background-size:12.5% 12.5%}
+footer {font-size:.88rem; color:var(--muted); justify-content:space-between; padding:.85rem 0}
+#note {max-width:65ch; line-height:1.5}
+@media(min-aspect-ratio:8/5){ main {max-width:min(100%,max(53vw,126vh),1480px)} }
+@media(max-width:830px){
+  body {font-size:.92rem}
+  header {gap:.75rem}
+  #roles {margin:.7rem auto}
+  #roles button {font-size:.9rem}
+  .tools {font-size:.84rem}
+  figcaption {flex-wrap:wrap}
+  aside {font-size:.68rem}
+  main {max-width:100%}
+}
+@media(max-width:540px){
+  main {grid-template-columns:1fr}
+  header small {font-size:.68rem}
+  .tools, #roles button {font-size:.77rem}
+  nav {gap:.32rem}
+}
+</style>
+<header>
+  <div><small>Cutscene Studio</small><h1>Chamber cast</h1></div>
+  <nav aria-label="Wizard">
+    <button id="prev" title="Previous wizard (Up)" aria-label="Previous wizard">↑</button>
+    <select id="wizard" aria-label="Choose a wizard"></select>
+    <button id="next" title="Next wizard (Down)" aria-label="Next wizard">↓</button>
+    <span id="count"></span>
+  </nav>
+</header>
+<nav id="roles" aria-label="Scene"></nav>
+<section class="tools">
+  <nav id="poses" aria-label="Pose"></nav>
+  <nav aria-label="View">
+    <button id="overlay" aria-pressed="false">Overlay reference</button>
+    <button id="grid" aria-pressed="false">Grid</button>
+    <button id="light" aria-pressed="false">Light ground</button>
+  </nav>
+</section>
+<main aria-live="polite">
+  <figure>
+    <figcaption>Painted study<aside id="name"></aside></figcaption>
+    <div class="stage"><div class="paint"><img id="reference" alt=""></div></div>
+  </figure>
+  <figure>
+    <figcaption id="caption">Blender performance<aside id="index"></aside></figcaption>
+    <div class="stage">
+      <img id="frame" alt="">
+      <div class="paint" id="ghost" hidden><img alt=""></div>
+    </div>
+  </figure>
+</main>
+<footer>
+  <span id="note"></span>
+  <span>↑ ↓ Wizard &nbsp; ← → Pose &nbsp; 1–7 Scene</span>
+</footer>
+<script>
+"use strict";
+const {actors, roles, sheets} = /* CAST */null;
+const el = id => document.getElementById(id);
+let wizard = 0, role = 0, pose = 2;
+function controls(container, labels, choose) {
+  const entries = labels.map((label, i) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.onclick = () => choose(i);
+    return b;
+  });
+  el(container).replaceChildren(...entries);
+  return entries;
+}
+function press(btn, active) {
+  btn.setAttribute("aria-pressed", String(active));
+}
+actors.forEach((a, i) => el("wizard").add(new Option(a.name, i)));
+const scenes = controls("roles", roles.map(r => r[1]), setRole);
+let moments;
+function setRole(r) {
+  role = r;
+  pose = role === 0 ? 2 : 1;
+  moments = controls("poses", roles[r][2].map(p => p[0]), i => {pose = i; show()});
+  show();
+}
+function show() {
+  const a = actors[wizard];
+  const [take, title, phases] = roles[role];
+  const [phase, exposure] = phases[pose];
+  const study = take === "study";
+  el("wizard").value = wizard;
+  el("count").textContent = (wizard + 1) + " / " + actors.length;
+  el("name").textContent = a.name;
+  el("index").textContent = take + " · " + String(exposure).padStart(3, "0");
+  scenes.forEach((b, i) => press(b, i === role));
+  moments.forEach((b, i) => press(b, i === pose));
+  for (const img of document.querySelectorAll(".paint img")) {
+    const sheet = a.id >> 2;
+    if (img.dataset.sheet !== String(sheet)) {
+      img.src = sheets[sheet];
+      img.dataset.sheet = sheet;
+    }
+    img.style.left = -(a.id % 2) * 100 + "%";
+    img.style.top = -((a.id >> 1) % 2) * 100 + "%";
+  }
+  el("reference").alt = "Painted discovery pose for " + a.name;
+  el("frame").src = a.frames[role][pose];
+  el("frame").alt = [a.name, title, phase].join(", ");
+  el("overlay").hidden = !study;
+  el("ghost").hidden = !study || el("overlay").getAttribute("aria-pressed") !== "true";
+  el("note").textContent = study ?
+      "Discovery at game scale. Both figures share the same camera rectangle. Compare the crown, hands and hem at the crescendo." :
+      "This shot has its own camera and pose. The right side shows an exposure from the game before the room, light effects and fades.";
+}
+function move(delta) {
+  wizard = (wizard + delta + actors.length) % actors.length;
+  show();
+}
+el("prev").onclick = () => move(-1);
+el("next").onclick = () => move(1);
+el("wizard").onchange = e => {wizard = Number(e.target.value); show()};
+for (const [name, cls] of [["grid","guide"], ["light","light"]]) {
+  el(name).onclick = e => press(e.target, document.body.classList.toggle(cls));
+}
+el("overlay").onclick = e => {
+  press(e.target, e.target.getAttribute("aria-pressed") !== "true");
+  show();
+};
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "SELECT") return;
+  if (e.key === "ArrowUp") move(-1);
+  else if (e.key === "ArrowDown") move(1);
+  else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    pose = (pose + moments.length + (e.key === "ArrowRight" ? 1 : -1)) % moments.length;
+    show();
+  } else if (/^[1-7]$/.test(e.key)) setRole(Number(e.key)-1);
+  else return;
+  e.preventDefault();
+});
+setRole(0);
+</script>
+</html>

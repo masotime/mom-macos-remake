@@ -109,10 +109,12 @@ func (a *App) buildUI() {
 			add(box(2358, 25, 166, 64), swap, 0, "Swap   X")
 		}
 	} else {
-		add(box(480, 24, 264, 64), scenario, int(Discovery), "Spell discovery")
+		add(box(389, 24, 169, 64), scenario, int(Summoning), "Summoning")
+		add(box(568, 24, 176, 64), scenario, int(Discovery), "Discovery")
 		add(box(754, 24, 270, 64), scenario, int(Outpost), "Outpost founding")
-		add(box(1034, 24, 246, 64), scenario, int(Banishment), "Banishment")
-		add(box(1290, 24, 232, 64), fullMusic, 0, "Full music   C")
+		add(box(1034, 24, 170, 64), scenario, int(Banishment), "Banishment")
+		add(box(1214, 24, 132, 64), scenario, int(Mastery), "Mastery")
+		add(box(1356, 24, 174, 64), fullMusic, 0, "Full music   C")
 		if a.stage.take.Scene == Discovery {
 			add(box(1540, 24, 340, 64), skipBook, 0, "Skip to book   Enter")
 		}
@@ -204,6 +206,10 @@ func (a *App) Draw(dst *ebiten.Image) {
 		group = "Founding party"
 	} else if a.stage.take.Scene == Banishment {
 		group = "Fortress siege"
+	} else if a.stage.take.Scene == Mastery {
+		group = "Spell of Mastery"
+	} else if a.stage.take.Scene == Summoning {
+		group = "Summoning"
 	}
 	if a.stage.take.Scene == Combat {
 		app, group = "Combat Studio", "Combatants"
@@ -211,7 +217,11 @@ func (a *App) Draw(dst *ebiten.Image) {
 			group = fmt.Sprintf("%s  %d / %d", f.label, f.selected+1, len(f.items))
 		}
 	}
-	text(dst, box(40, 8, 438, 92), app, 58, skin.Cream, false)
+	header := box(40, 8, 339, 92)
+	if a.stage.take.Scene == Combat {
+		header = box(40, 8, 438, 92)
+	}
+	text(dst, header, app, 58, skin.Cream, false)
 	if a.menu == nil {
 		text(dst, box(1956, 8, 400, 90), group, 47, skin.Gold, false)
 		fill(dst, box(1956, 100, 568, 2), rule)
@@ -238,6 +248,9 @@ func (a *App) chapterTop() int {
 	if a.stage.take.Scene == Combat && len(a.fields) < 6 {
 		return 956 - (6-len(a.fields))*138
 	}
+	if a.stage.take.Scene == Mastery || a.stage.take.Scene == Summoning {
+		return 540
+	}
 	if a.stage.take.Scene == Outpost || a.stage.take.Scene == Banishment {
 		return 672
 	}
@@ -258,6 +271,18 @@ func (a *App) chamberDetail() (int, image.Rectangle) {
 
 func (a *App) drawDetails(dst *ebiten.Image) {
 	y := a.chapterTop()
+	if a.stage.take.Scene == Mastery || a.stage.take.Scene == Summoning {
+		area := box(1956, 857, 568, 450)
+		inset := image.Rect(5, 63, 111, 147)
+		if a.stage.take.Scene == Summoning {
+			inset = image.Rect(43, 51, 134, 123)
+		} else if a.stage.take.Sequence != Invocation {
+			inset = image.Rect(97, 32, 223, 132)
+		}
+		text(dst, box(1956, 822, 568, 31), "Wizard detail", 29, skin.Gold, false)
+		paint(dst, a.panel.SubImage(scale.ScaleRect(inset)).(*ebiten.Image), area)
+		frame(dst, area.Inset(-2), skin.Brass)
+	}
 	if a.stage.take.Scene == Banishment {
 		_, inset := a.chamberDetail()
 		area := box(1956, 1012, 568, 294)
@@ -390,7 +415,7 @@ func (a *App) drawControl(dst *ebiten.Image, c control) {
 func (a *App) drawItem(dst *ebiten.Image, label string, v item, r image.Rectangle, caret bool) {
 	var pic *ebiten.Image
 	switch label {
-	case "Wizard", "Invader", "Defender":
+	case "Wizard", "Invader", "Defender", "Rival":
 		if v.key < 0 {
 			pic = skin.RaiderCaptain()
 		} else {
@@ -406,6 +431,8 @@ func (a *App) drawItem(dst *ebiten.Image, label string, v item, r image.Rectangl
 		} else {
 			pic = skin.Familiar(realm)
 		}
+	case "Guest":
+		pic = skin.Arrival(v.key)
 	case "Realm":
 		pic = skin.School(data.MagicType(v.key))
 	case "Status":

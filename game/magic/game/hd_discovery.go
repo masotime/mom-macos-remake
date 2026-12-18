@@ -59,7 +59,7 @@ func discoveryClock(cue *music.CuePlayer) spellbook.InscriptionClock {
 	}
 }
 
-func (game *Game) discovery(yield coroutine.YieldFunc, wizard setup.WizardCustom, sp spellbook.Spell, cue *music.CuePlayer) {
+func (game *Game) discovery(yield coroutine.YieldFunc, lab *Laboratory, sp spellbook.Spell, cue *music.CuePlayer) {
 	var skip DiscoverySkip
 	tick := 0
 	previous := game.LastDrawer()
@@ -87,7 +87,7 @@ func (game *Game) discovery(yield coroutine.YieldFunc, wizard setup.WizardCustom
 		return
 	}
 	game.PushDrawer(func(dst *ebiten.Image) {
-		skip.Draw(dst, wizard.Base, wizard.FamiliarRealm(), sp, tick)
+		lab.Draw(dst, skip, sp, tick)
 	})
 	defer game.PopDrawer()
 	for tick < DiscoveryTicks {

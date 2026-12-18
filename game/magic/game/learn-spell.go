@@ -1,6 +1,7 @@
 package game
 
 import (
+    "log"
     "github.com/kazzmir/master-of-magic/lib/coroutine"
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/scale"
@@ -15,24 +16,25 @@ import (
     "github.com/hajimehoshi/ebiten/v2/inpututil"
 )
 
-// Both research and rewards keep the same player through the book.
-func (game *Game) pushLearnSpell(wizard setup.WizardCustom) *music.CuePlayer {
-    if scale.HD {
-        PrepareDiscovery(wizard.Base, wizard.FamiliarRealm())
-        return game.Music.PushDiscovery()
-    }
-    game.Music.PushSong(music.SongLearnSpell)
-    return nil
-}
-
-func (game *Game) wizlabAnimation(yield coroutine.YieldFunc, wizard setup.WizardCustom, learned spellbook.Spell, cue *music.CuePlayer){
+// Both research and rewards keep the same music player through the book.
+// Release the lab before the player starts browsing the research pages.
+func (game *Game) wizlabAnimation(yield coroutine.YieldFunc, wizard setup.WizardCustom, learned spellbook.Spell) *music.CuePlayer {
     mouse.Mouse.Disable()
     defer mouse.Mouse.Enable()
 
     if scale.HD {
-        game.discovery(yield, wizard, learned, cue)
-        return
+        lab, err := PrepareDiscovery(wizard.Base, wizard.FamiliarRealm())
+        if err != nil {
+            log.Printf("Spell discovery: %v", err)
+            game.Music.PushSong(music.SongLearnSpell)
+            return nil
+        }
+        defer lab.Close()
+        cue := game.Music.PushDiscovery()
+        game.discovery(yield, lab, learned, cue)
+        return cue
     }
+    game.Music.PushSong(music.SongLearnSpell)
 
     var fade util.AlphaFadeFunc
 
@@ -122,12 +124,12 @@ func (game *Game) wizlabAnimation(yield coroutine.YieldFunc, wizard setup.Wizard
         }
         yield()
     }
+    return nil
 }
 
 func (game *Game) doLearnSpell(yield coroutine.YieldFunc, player *playerlib.Player, learnedSpell spellbook.Spell){
-    cue := game.pushLearnSpell(player.Wizard)
+    cue := game.wizlabAnimation(yield, player.Wizard, learnedSpell)
     defer game.Music.PopSong()
-    game.wizlabAnimation(yield, player.Wizard, learnedSpell, cue)
 
     newDrawer := func (screen *ebiten.Image){
     }

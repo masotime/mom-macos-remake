@@ -74,16 +74,17 @@ func TestDefenderMotion(t *testing.T) {
 			if !box.In(image.Rect(0, 0, 320, 200)) || box.Size() != image.Pt(85, 44) {
 				t.Fatalf("bad detail view on tick %d: %v", tick, box)
 			}
-			want := tick
-			if raiders {
-				want = min(want, Strike)
+			// The two takes share an absolute clock. Rewind and scrub
+			// across their boundary without replaying the shield pose.
+			line := m.defense.Timeline()
+			n := line.Start/2 + line.Index(int(m.frame))
+			want := min(tick/2, 171)
+			role := cinema.Defend
+			if raiders && tick > Strike {
+				want, role = tick/2, cinema.Surrender
 			}
-			n := cinema.Defend.Timeline().Index(m.defense)
-			if n < last || n > last+1 || n != min(171, want/2) {
-				t.Fatalf("wrong 30 fps defense exposure on tick %d, from %d to %d", tick, last, n)
-			}
-			if tick == Strike && n != 92 || !raiders && tick == Aftermath-1 && n != 171 {
-				t.Fatalf("missed guard or recoil on tick %d: %d", tick, n)
+			if tick != int(m.frame) || m.defense != role || n < last || n > last+1 || n != want {
+				t.Fatalf("defender tick %d raiders %v, got %s frame %d after %d, want %s %d", tick, raiders, m.defense, n, last, role, want)
 			}
 			last = n
 		}

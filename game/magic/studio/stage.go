@@ -13,9 +13,11 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
+	"github.com/kazzmir/master-of-magic/game/magic/mastery"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/summon"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/game/magic/unitview"
@@ -30,6 +32,16 @@ const (
 	Outpost
 	Combat
 	Banishment
+	Mastery
+	Summoning
+)
+
+type Sequence int
+
+const (
+	Invocation Sequence = iota
+	Victory
+	Defeat
 )
 
 // Take is a reproducible set of inputs. The UI and the local frame checker
@@ -42,6 +54,10 @@ type Take struct {
 	Treasure  bool
 	FullMusic bool
 	Duel      banish.Encounter
+	Sequence  Sequence
+	Rival     data.WizardBase
+	Guest     int // skin.Arrival index. Zero selects a Fire Giant.
+	Short     bool
 
 	Race    data.Race
 	Plane   data.Plane
@@ -67,11 +83,15 @@ type Stage struct {
 	wizards      []setup.WizardSlot
 	wizard       setup.WizardCustom
 	familiar     data.MagicType
+	lab          *game.Laboratory
 	book         *spellbook.Inscription
 	images       util.ImageCache
 	town         *city.City
 	battle       *combat.Rehearsal
 	chamber      banish.Scene
+	ceremony     *mastery.Ceremony
+	finale       *mastery.Finale
+	arrival      *summon.Summon
 	marks        []mark
 	length       int
 	sound        score
@@ -105,6 +125,7 @@ func newStage(cache *lbx.LbxCache, scene Scene) (*Stage, error) {
 		}
 		t.Spell = s.spells.FindByName("Summoning Circle")
 		t.Wizard = data.WizardMerlin
+		t.Rival = data.WizardRaven
 		t.Duel = banish.Encounter{Attacker: data.WizardMerlin, Defender: data.WizardFreya}
 		t.Familiar = data.LifeMagic
 	}
@@ -120,6 +141,14 @@ func (s *Stage) Duration() int             { return s.length }
 
 func (s *Stage) closeScene() {
 	s.chamber.Close()
+	s.arrival.Close()
+	s.arrival = nil
+	s.ceremony.Close()
+	s.ceremony = nil
+	s.finale.Close()
+	s.finale = nil
+	s.lab.Close()
+	s.lab = nil
 	if s.book != nil {
 		s.book.Close()
 		s.book = nil
@@ -185,6 +214,13 @@ func (s *Stage) study(t Take) error {
 	if s.book.Turns() > 0 {
 		s.length += 90
 	} // hold the final, normally interactive research spread
+	lab, err := game.PrepareDiscovery(t.Wizard, s.familiar)
+	if err != nil {
+		s.book.Close()
+		s.book = nil
+		return err
+	}
+	s.lab = lab
 	return nil
 }
 
@@ -208,6 +244,41 @@ func (s *Stage) SetTake(t Take) error {
 			s.closeScene()
 		}
 		switch t.Scene {
+		case Summoning:
+			if t.Guest == 0 {
+				t.Guest = units.FireGiant.Index
+			}
+			scene, err := openArrival(t)
+			if err != nil {
+				return err
+			}
+			s.arrival = scene
+			s.length = summon.FinalTick - int(scene.Counter) + 1
+		case Mastery:
+			if t.Sequence == Invocation {
+				stage, err := mastery.NewCeremony(t.Wizard, []data.WizardBase{t.Rival})
+				if err != nil {
+					return err
+				}
+				s.ceremony = stage
+				s.length = stage.Duration()
+			} else {
+				if t.Sequence != Victory && t.Sequence != Defeat {
+					return fmt.Errorf("unknown ending %d", t.Sequence)
+				}
+				r := &mastery.Reign{Human: t.Sequence == Victory}
+				for _, w := range s.wizards {
+					if w.Base == t.Wizard {
+						r.Name = w.Name
+					}
+				}
+				finale, err := mastery.NewFinale(t.Wizard, r)
+				if err != nil {
+					return err
+				}
+				s.finale = finale
+				s.length = mastery.ReignTicks + mastery.FadeTicks
+			}
 		case Banishment:
 			if t.Duel.Raiders {
 				t.Duel.HumanLoss = true
@@ -285,9 +356,26 @@ func (s *Stage) drawFrame(dst *ebiten.Image, tick int, skip game.DiscoverySkip) 
 	switch t.Scene {
 	case Discovery:
 		if tick < game.DiscoveryTicks {
-			skip.Draw(dst, t.Wizard, s.familiar, t.Spell, tick)
+			s.lab.Draw(dst, skip, t.Spell, tick)
 		} else {
 			s.book.Draw(dst, s.bookTick(tick))
+		}
+	case Summoning:
+		if t.Short {
+			tick += summon.ShortStart
+		}
+		s.arrival.Counter = uint64(min(tick, summon.FinalTick))
+		s.arrival.Draw(dst)
+	case Mastery:
+		left := s.length - tick
+		if s.ceremony != nil {
+			end := s.ceremony.Duration()
+			if tick > end-54 {
+				tick = max(end-54, end-left)
+			}
+			s.ceremony.Draw(dst, tick)
+		} else {
+			s.finale.Draw(dst, tick, min(1, float32(left)/mastery.FadeTicks))
 		}
 	case Banishment:
 		// Hold the final title through the coda in full music mode.
@@ -318,9 +406,22 @@ type mark struct {
 
 func (s *Stage) chapters() []mark {
 	switch s.take.Scene {
+	case Summoning:
+		if s.take.Short {
+			return []mark{{0, 0, "Arrival"}, {32, 52, "Release"}, {80, 98, "Rest"}}
+		}
+		return []mark{{0, 14, "Call"}, {26, 58, "Rising"}, {summon.RiseTicks, 145, "Arrival"}, {239, 300, "Release"}, {340, 390, "Rest"}}
+	case Mastery:
+		if s.ceremony != nil {
+			const begin = mastery.FirstRival
+			return []mark{{0, 57, "Vortex"}, {begin, begin + 54, "Reach"}, {begin + 90, begin + 137, "Rival"}, {begin + 200, begin + 302, "Descent"}, {begin + 450, begin + 489, "Release"}, {s.length - 54, s.length - 27, "Close"}}
+		}
+		return []mark{{0, 10, "Arrival"}, {42, 75, "Turn"}, {84, 144, "Reign"}, {s.length - mastery.FadeTicks, s.length - 5, "Fade"}}
 	case Banishment:
 		m := []mark{{0, 28, "Laboratory"}, {banish.Approach, 109, "Guards"}}
-		if !s.take.Duel.Raiders {
+		if s.take.Duel.Raiders {
+			m = append(m, mark{banish.Charge, 172, "Shield"}, mark{banish.Strike + 1, 237, "Look up"}, mark{banish.Strike + 80, 327, "Yield"})
+		} else {
 			m = append(m, mark{banish.Charge, 172, "Charge"}, mark{banish.Strike, 221, "Strike"}, mark{banish.Ascend, 310, "Ascent"})
 		}
 		return append(m, mark{banish.Aftermath, 388, "Outcome"})

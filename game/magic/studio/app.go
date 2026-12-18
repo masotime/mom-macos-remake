@@ -16,6 +16,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/game"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/summon"
 	"github.com/kazzmir/master-of-magic/lib/font"
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
@@ -161,9 +162,6 @@ func (a *App) Layout(int, int) (int, int) { return scale.HDWidth, scale.HDHeight
 
 func (a *App) syncAudio() {
 	active := a.playing && a.audible && a.divisor == 1 && a.menu == nil && !a.scrubbing
-	if active && a.stage.take.Scene == Discovery && a.tick == 0 && scale.HD {
-		game.PrepareDiscovery(a.stage.take.Wizard, a.stage.familiar)
-	}
 	a.sound.sync(a.stage, a.tick, active)
 }
 
@@ -195,6 +193,24 @@ func (a *App) change(t Take) error {
 			tick = 182
 		case Banishment:
 			tick = 221
+		case Mastery:
+			tick = 263
+		case Summoning:
+			tick = 145
+			if t.Short {
+				tick = 0
+			}
+		}
+	case t.Scene == Summoning && t.Short != a.stage.take.Short:
+		if t.Short {
+			tick = max(0, tick-summon.ShortStart)
+		} else {
+			tick += summon.ShortStart
+		}
+	case t.Scene == Mastery && t.Sequence != a.stage.take.Sequence:
+		tick = 144
+		if t.Sequence == Invocation {
+			tick = 263
 		}
 	case t.Scene == Discovery && t.Treasure && !a.stage.take.Treasure && tick > game.DiscoveryTicks+110:
 		tick = game.DiscoveryTicks + 82

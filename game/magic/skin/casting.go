@@ -11,25 +11,6 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 )
 
-// Each quadrant holds one complete silhouette in WizardBase order.
-var castingSheets = []func() *ebiten.Image{
-	sync.OnceValue(func() *ebiten.Image { return sheet("caster0") }),
-	sync.OnceValue(func() *ebiten.Image { return sheet("caster1") }),
-	sync.OnceValue(func() *ebiten.Image { return sheet("caster2") }),
-	sync.OnceValue(func() *ebiten.Image { return sheet("caster3") }),
-}
-
-func CastingWizard(base data.WizardBase) *ebiten.Image {
-	if base < data.WizardMerlin || base > data.WizardKali {
-		base = 14
-	}
-	sheet := castingSheets[base/4]()
-	// The grid has a transparent seam at the exact midpoint of each axis.
-	w, h := sheet.Bounds().Dx()/2, sheet.Bounds().Dy()/2
-	x, y := int(base)%2*w, int(base)%4/2*h
-	return sheet.SubImage(image.Rect(x, y, x+w, y+h)).(*ebiten.Image)
-}
-
 func SpellLight(school data.MagicType) color.NRGBA {
 	switch school {
 	case data.NatureMagic:

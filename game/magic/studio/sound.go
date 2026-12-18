@@ -27,6 +27,20 @@ func (s *Stage) cue() ([]byte, error) {
 	song := music.SongLearnSpell
 	if s.take.Scene == Outpost {
 		song = music.SongNewOutpost
+	} else if s.take.Scene == Summoning {
+		song = music.SongCommonSummoningSpell
+		if s.take.Guest < 0 {
+			song = music.SongVeryRareSummoningSpell
+		}
+	} else if s.take.Scene == Mastery {
+		switch s.take.Sequence {
+		case Invocation:
+			song = music.SongSpellOfMastery
+		case Victory:
+			song = music.SongYouWin
+		case Defeat:
+			song = music.SongYouLose
+		}
 	} else if s.take.Scene == Banishment {
 		song = banish.Score(s.take.Duel.HumanLoss)
 	}
@@ -75,7 +89,7 @@ func (s *Stage) musicClip() ([]byte, error) {
 func (s *Stage) Soundtrack() ([]byte, error) {
 	t := s.take
 	switch t.Scene {
-	case Discovery, Outpost:
+	case Discovery, Outpost, Mastery, Summoning:
 		return s.musicClip()
 	case Banishment:
 		out, err := s.musicClip()

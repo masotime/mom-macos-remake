@@ -9,6 +9,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+	"github.com/kazzmir/master-of-magic/game/magic/cinema"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
@@ -43,13 +44,29 @@ func watcher(realm data.MagicType) *ebiten.Image {
 	return skin.Familiar(realm)
 }
 
-// Decode just the active cast and compile the shader before starting cue 40.
-func PrepareDiscovery(base data.WizardBase, realm data.MagicType) {
+// Laboratory owns the selected take. Its lifetime ends at the book reveal
+// or when the studio changes scenes. Warm the textures before starting cue 40.
+type Laboratory struct {
+	actor    *cinema.Actor
+	familiar data.MagicType
+}
+
+func PrepareDiscovery(base data.WizardBase, realm data.MagicType) (*Laboratory, error) {
 	skin.Laboratory()
-	skin.CastingWizard(base)
 	skin.Lectern()
 	watcher(realm)
 	columnShader()
+	actor, err := cinema.Open(cinema.Study, base)
+	if err != nil {
+		return nil, err
+	}
+	return &Laboratory{actor: actor, familiar: realm}, nil
+}
+
+func (lab *Laboratory) Close() {
+	if lab != nil {
+		lab.actor.Close()
+	}
 }
 
 type invocation struct {
@@ -70,15 +87,10 @@ func discoveryLight(tick int, power float64) float64 {
 	return .08 + .28*build + (.33+.16*build)*beat + .46*rush + (.35+.29*power)*accent
 }
 
-// DrawDiscovery renders a frame on the uninterrupted timeline.
-func DrawDiscovery(dst *ebiten.Image, wizard data.WizardBase, familiar data.MagicType, sp spellbook.Spell, tick int) {
-	DiscoverySkip{}.Draw(dst, wizard, familiar, sp, tick)
-}
-
 // The floor line, figure scale and source of the column are registered
 // in the original 320 by 200 coordinate space. Every effect is a function
 // of the requested frame, including the particles and weather.
-func (s DiscoverySkip) Draw(dst *ebiten.Image, wizard data.WizardBase, familiar data.MagicType, sp spellbook.Spell, tick int) {
+func (lab *Laboratory) Draw(dst *ebiten.Image, s DiscoverySkip, sp spellbook.Spell, tick int) {
 	pose := s.pose(tick)
 	t := float64(pose - DiscoveryFade)
 	stage := image.Rect(0, 0, 320, 200)
@@ -93,11 +105,11 @@ func (s DiscoverySkip) Draw(dst *ebiten.Image, wizard data.WizardBase, familiar 
 	c := invocation{dst, sp.Magic, t, power, rise, flare, skin.SpellLight(sp.Magic)}
 	skin.Fill(dst, stage, color.NRGBA{3, 5, 24, 255}, float32(.32-.08*flare))
 	c.lightRoom()
-	skin.Mist(dst, 109, 175, 49, 7, groundShadow, 1)
+	skin.Mist(dst, 109, 175, 49, 7, groundShadow, .78)
 	skin.Mist(dst, 171, 185, 33, 6, groundShadow, 1)
 	skin.Mist(dst, 210, 182, 15, 3, groundShadow, .82)
 	c.armillary(false)
-	c.cast(wizard)
+	c.cast(lab.actor.At(pose))
 	skin.Image(dst, skin.Lectern(), image.Rect(147, 126, 195, 187), 1)
 	c.charm()
 	c.armillary(true)
@@ -106,7 +118,7 @@ func (s DiscoverySkip) Draw(dst *ebiten.Image, wizard data.WizardBase, familiar 
 	skin.Glow(dst, 171, 163, 6, 6, c.color, .48+.23*flare)
 	c.stars()
 	c.weather()
-	c.companion(familiar)
+	c.companion(lab.familiar)
 	// The blackout stays on the beat even when a click shortened the shot.
 	fade := sceneEase(0, 13, t) * (1 - sceneEase(DiscoveryTicks-10, DiscoveryTicks-1, float64(tick)))
 	skin.Fill(dst, stage, color.NRGBA{A: 255}, float32(1-fade))
@@ -137,9 +149,8 @@ func (c invocation) lightRoom() {
 
 // Trace a second caster on the far side of the book. The reflections
 // phase in from the windows, facing inwards. Only the caster casts a shadow.
-func (c invocation) cast(w data.WizardBase) {
+func (c invocation) cast(figure *ebiten.Image, handX, handY float64) {
 	dst, t := c.dst, c.t
-	portrait := skin.CastingWizard(w)
 	if c.realm == data.SorceryMagic {
 		for i := range 1 + int(math.Round(3*c.power)) {
 			// Three waves, with the last reflections converging on the crest.
@@ -155,19 +166,26 @@ func (c invocation) cast(w data.WizardBase) {
 			alpha := (1.1 - float64(i)*.17) * h * h * (.82 + .18*math.Sin(u*14))
 			skin.Glow(dst, x, y-.49*size, 42, 70, c.color, alpha*.31)
 			op := ebiten.DrawImageOptions{Filter: ebiten.FilterLinear, Blend: ebiten.BlendLighter}
-			op.GeoM.Translate(-float64(portrait.Bounds().Dx())/2, -float64(portrait.Bounds().Dy()))
-			k := size / float64(portrait.Bounds().Dy())
+			op.GeoM.Translate(-float64(figure.Bounds().Dx())/2, -float64(figure.Bounds().Dy()))
+			k := size / float64(figure.Bounds().Dy())
 			op.GeoM.Scale(-dir*k, k)
 			op.GeoM.Translate(x, y)
 			op.GeoM = scale.ScaleGeom(op.GeoM)
 			op.ColorScale.Scale(.36, .86, 1.46, 1)
 			op.ColorScale.ScaleAlpha(float32(alpha))
-			dst.DrawImage(portrait, &op)
+			dst.DrawImage(figure, &op)
 		}
 	}
-	skin.Image(dst, portrait, image.Rect(69, 89, 157, 177), 1)
-	skin.Glow(dst, 141, 124, 21, 61, c.color, c.rise*(.37+.18*c.flare))
-	labStar(dst, 145, 90, 1.4+.84*c.flare, c.color, .51+c.flare*.53)
+	// The 96-unit aperture includes margin for the train and blowing hair.
+	// Follow the projected palm all the way from the open book to the crest.
+	const x, y, side = 65, 82, 96
+	cinema.Contact(dst, figure, x, y, side, side, .67)
+	skin.Image(dst, figure, image.Rect(x, y, x+side, y+side), 1)
+	hx, hy := x+side*handX, y+side*handY
+	skin.Glow(dst, hx, (hy+156)*.5, 21, 61, c.color, c.rise*(.37+.18*c.flare))
+	// Suspend the light just clear of the fingertips. An opaque core at
+	// the projection itself would erase the moving fingers on the accent.
+	labStar(dst, hx+.18, hy-1.64, .83+.39*c.flare, c.color, .46+c.flare*.31)
 }
 
 func (c invocation) companion(familiar data.MagicType) {

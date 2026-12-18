@@ -1696,6 +1696,10 @@ func (game *Game) blinkRed(yield coroutine.YieldFunc) {
 }
 
 func (game *Game) doSummon(yield coroutine.YieldFunc, summonObject *summon.Summon) {
+    if err := summonObject.Prepare(); err != nil {
+        log.Printf("Summoning: %v", err)
+    }
+    defer summonObject.Close()
     drawer := game.LastDrawer()
     game.PushDrawer(func (screen *ebiten.Image){
         drawer(screen)
@@ -5076,9 +5080,8 @@ func (game *Game) ResearchNewSpell(yield coroutine.YieldFunc, player *playerlib.
             game.doLearnSpell(yield, player, learned)
             learned = spellbook.Spell{}
         } else {
-            cue = game.pushLearnSpell(player.Wizard)
+            cue = game.wizlabAnimation(yield, player.Wizard, learned)
             defer game.Music.PopSong()
-            game.wizlabAnimation(yield, player.Wizard, learned, cue)
         }
     }
     newDrawer := func (screen *ebiten.Image){

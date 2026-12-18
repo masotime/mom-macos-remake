@@ -8,9 +8,9 @@ import (
 
     "github.com/kazzmir/master-of-magic/lib/lbx"
     "github.com/kazzmir/master-of-magic/lib/font"
+    "github.com/kazzmir/master-of-magic/game/magic/cinema"
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/scale"
-    "github.com/kazzmir/master-of-magic/game/magic/skin"
     "github.com/kazzmir/master-of-magic/game/magic/units"
     "github.com/kazzmir/master-of-magic/game/magic/util"
 
@@ -36,6 +36,8 @@ type Summon struct {
     CircleFront *util.Animation
     Background *ebiten.Image
     SummonPic *ebiten.Image
+    hd bool
+    caster *cinema.Actor
     visitor *ebiten.Image
     heroPortrait bool
     Subject *ebiten.Image // specific HD portrait or finished item, when available
@@ -219,7 +221,7 @@ func getMonsterIndex(unit units.Unit) int {
 
 func MakeSummonUnit(cache *lbx.LbxCache, unit units.Unit, wizard data.WizardBase, short bool) *Summon {
     if scale.HD {
-        return arrival(unit.Name+" Summoned", wizard, unit.Realm, short, unit.Index)
+        return UnitArrival(unit, wizard, short)
     }
     imageCache := util.MakeImageCache(cache)
 
@@ -234,7 +236,7 @@ func MakeSummonUnit(cache *lbx.LbxCache, unit units.Unit, wizard data.WizardBase
 
 func MakeSummonArtifact(cache *lbx.LbxCache, wizard data.WizardBase, short bool) *Summon {
     if scale.HD {
-        return arrival("Artifact Summoned", wizard, data.ArcaneMagic, short, skin.UnknownArtifact)
+        return ArtifactArrival(wizard, short)
     }
     imageCache := util.MakeImageCache(cache)
 
@@ -249,14 +251,7 @@ func MakeSummonArtifact(cache *lbx.LbxCache, wizard data.WizardBase, short bool)
 
 func MakeSummonHero(cache *lbx.LbxCache, wizard data.WizardBase, champion bool, short bool, female bool) *Summon {
     if scale.HD {
-        title, kind := "Hero Summoned", skin.UnknownHero
-        if female {
-            kind = skin.UnknownHeroine
-        }
-        if champion {
-            title, kind = "Champion Summoned", skin.UnknownChampion
-        }
-        return arrival(title, wizard, data.ArcaneMagic, short, kind)
+        return HeroArrival(wizard, champion, short, female)
     }
     imageCache := util.MakeImageCache(cache)
 
@@ -286,8 +281,8 @@ func MakeSummonHero(cache *lbx.LbxCache, wizard data.WizardBase, champion bool, 
 func (summon *Summon) Update() SummonState {
     summon.Counter += 1
 
-    if scale.HD {
-        if summon.Counter > 400 { return SummonStateDone }
+    if summon.hd {
+        if summon.Counter > FinalTick { return SummonStateDone }
         return summon.State
     }
 
@@ -310,7 +305,7 @@ func (summon *Summon) Update() SummonState {
 }
 
 func (summon *Summon) Draw(screen *ebiten.Image){
-    if scale.HD {
+    if summon.hd {
         summon.drawHD(screen)
         return
     }

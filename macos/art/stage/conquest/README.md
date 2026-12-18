@@ -1,24 +1,91 @@
 # The chamber cast
 
-[Merlin through Kali](wardrobe.py) follow `data.WizardBase` in order. Each actor has five separate 30 fps Blender performances. The release uses their transparent Cycles renders in the live compositor. The camera and costume are baked, while the wizard pairing, spell, realm, rarity, familiar, audio, skips and effects are chosen by the game.
+[Merlin through Kali](wardrobe.py) follow `data.WizardBase` in order. Each actor has seven separate 30 fps Blender performances. The release uses their transparent Cycles renders in the live compositor. The camera and costume are baked, while the wizard pairing, spell, realm, rarity, familiar, audio, skips and effects are chosen by the game.
 
 | Take | Angle and movement | First and last visible game ticks at 60 Hz | Render | Playback |
 | --- | --- | --- | --- | --- |
 | study | Read the page, open the hands, look into the light and raise the book hand on the crescendo | 14–424 | 896 × 896, Merlin at 1280 × 1280 | 206 frames at 672 × 672 |
-| defend | Watch, brace, shield the face, recoil, then rise. Raiders stop before the recoil | 0–342 | 720 × 972 | 172 frames at 560 × 756 |
+| defend | Watch, brace, shield the face, recoil, then rise. Raids branch after tick 185 | 0–342 | 720 × 972 | 172 frames at 560 × 756 |
+| surrender | Face the guards after a raid, lower one hand and then the other, bow and settle. The first 93 poses of the defense drive the simulation before this take | 186–447 | 720 × 972 | 131 frames at 560 × 756 |
 | cast | Approach from behind the guards, extend the hand, discharge, lower the arm | 53–447 | 1024 × 1248 | 198 frames at 896 × 1092 |
 | vision | Raise the gaze into the light inside a circular aperture, then breathe and blink | 0–251, then repeat 84–251 | 752 × 752 | 126 frames at 512 × 512 |
 | vortex | Open both hands, raise them during the first 90 ticks for each rival, sustain the invocation and lower them during the last 90 | 0–539 per rival | 896 × 896 | 270 frames at 672 × 672 |
+| summon | Follow the rising visitor with the eyes and palm, draw the hand back as the sleeve settles | 0–400, or 300–400 in a short report | 896 × 896 | 201 frames at 784 × 784 |
+
+## Review the cast
+
+Use [the paintings](reference/) for likeness and the in-game chamber for composition. The paintings are the former project-authored spell discovery sheets. They stay outside the game. The [comparison viewer](review.py) reads them and the actual packed frames directly, with no game data, Blender or network access.
+
+```sh
+page="$(mktemp -d)/Cutscene-cast.html"
+python3 macos/art/stage/conquest/review.py --out "$page"
+open "$page"
+```
+
+Use ↑ and ↓ for actor, ← and → for pose and 1–7 for shot. **Overlay reference** compares the silhouettes during discovery. **Grid** helps check the crown, face, brooch, cuffs and hem. **Light ground** reveals dark fringes along hair and veils. The page contains three exposures per shot. Check motion, shadows, timing and compositing in [Cutscene Studio](../../../studios/README.md#compare-the-cast). For the other shots the relative scale changes with the camera. The close-up is shown before the circular aperture.
+
+[Merlin in motion](../../../../dist/Previews/Compare-Merlin.html) pairs each original screenshot with the corresponding moving shot. Both Display P3 references were converted to sRGB before comparison with the in-game captures. The review files and audio stay local.
+
+The [discovery comparison on this Mac](../../../../dist/Previews/Merlin-in-engine.jpg) pairs the supplied 1694 × 1204 screenshot with frame 400 of the new performance. The right side is a 1406 × 1000 crop starting at (398, 364) in the 2240 × 1400 stage. The plinth, book and windows are registration marks. Keep these fixed when comparing the hairline, gesture, hands and shoes. The [viewer](review.html) preserves the original 88 × 88 painting at (69, 89) inside the new 96 × 96 camera field at (65, 82). The raised arm follows the painting. More of the near sleeve's gold lining is visible in the moving garment. The altered angle and folds of the near hand make this difference most visible at the peak.
+
+The [banishment comparison](../../../../dist/Previews/Banishment-in-engine.jpg) uses the two Merlins from the second supplied screenshot. The upper frame is the old 1888 × 1026 shot. The lower frame uses tick 141, cropped to 1532 × 833 at (609, 457) on the same stage. Use the window and torch light as anchors. Check the far wizard’s stance and facial profile, the hand of the near wizard, the embroidery across his shoulders and the layers of hair falling over his mantle. In motion, check where each heel lifts and how the sleeve follows the arm.
 
 ## Making a change
 
 * [blocking.py](blocking.py) defines the movement in metres. [performance3d.py](performance3d.py) places each camera and light. Check the hand at full extension against the discharge at (214.75, 91.7) in the 320 × 200 composition. Keep the feet at y = 167 until the ascent. The studio seeks directly to the requested instant.
 * [player.py](player.py) sculpts the opening rig for each wizard before applying the eye and jaw controls. [tresses.py](tresses.py) attaches beard roots to moving skin and carries the lock shape down the [opening's 120 Hz guides](../../../opening/cinema/hairfall.py). [ossuary.py](ossuary.py) and [drake.py](drake.py) supply the two nonhuman skeletons and hands.
-* [vestments.py](vestments.py) uses the tower's hand and sleeve rig with different cuts. [weave.py](weave.py) settles the skirt with Blender Cloth before the first exposure. The silhouette, underskirt, shoulder and foot constraints guide the drape. The wrists and brooch carry the outer panels. [brocade.py](brocade.py) weaves original dye, bullion and relief patterns in fabric coordinates.
+* [vestments.py](vestments.py) uses the tower's hand and sleeve rig with different cuts. [weave.py](weave.py) settles the skirt with Blender Cloth before the first exposure. The silhouette, underskirt, shoulder and foot constraints guide the drape. The wrists and the shoulder seams drive the [contact simulation](#cloth-simulation) for the sleeves. [brocade.py](brocade.py) weaves original dye, bullion and relief patterns in fabric coordinates.
 * [headgear.py](headgear.py) and [plumage.py](plumage.py) fit crowns, hoods, pendants, veils and fans. These use the head pose, gravity and acceleration. The hood and veils share the [opening cloth solver](../../../opening/cinema/drape.py). These are constrained secondary motions. Collisions use approximations to the body and costume.
-* For Mastery, [blocking.py](blocking.py) drives the same rig forward over nine seconds including the return. Fourteen preroll poses join the train, cuffs, hair and headdress across the boundary. Check that neither a hair tip nor a tassel changes direction abruptly when the next rival appears.
+* For Mastery, [blocking.py](blocking.py) drives the same rig forward over nine seconds including the return. Fourteen preroll poses join the train, hair and headdress across the boundary. For the sleeves, run several complete gestures and match the folds in the interior of the take so the last and first visible poses are consecutive in simulation time. Check that neither a hair tip nor a tassel changes direction abruptly when the next rival appears.
 * The portal uses the same head and clothes with finer skin shading, cornea depth, brow fibres and articulated eyelashes. The rig closes a breathing cycle over 84 exposures. Only the free ends of secondary motion blend over the last 14 exposures of the cycle. This happens in 3D space before rendering. The skull has a hinged jaw and independent violet lights. The scaled head has its own lids, jaw and throat.
 * [guard.py](guard.py) renders the guards on the original two 16-cell plates. Keep these independent of the wizard reels. Plate 15 catches the lightning.
+
+## Cloth simulation
+
+### Choosing the solver
+
+The stress test was Merlin lifting his hand during discovery. The cuff turns inside a long gold lining, close to the skirt. The test compared [Blender Cloth](https://docs.blender.org/manual/en/latest/physics/cloth/settings/collisions.html) and [PPF](https://github.com/st-tech/ppf-contact-solver) on the same early 640-vertex sleeve, pins, animated collision mesh and floor. The comparison counted time samples with at least one pair of crossing triangles after excluding shared vertices. These counts include settling before the shot.
+
+| Test | Samples | Sleeve crossing itself | Sleeve crossing the body proxy |
+| --- | ---: | ---: | ---: |
+| Blender Cloth with self-collision, quality 9, collision quality 5 | 256 | 175 | 0 |
+| PPF CPU, nominal 120 Hz | 256 | 0 | 0 |
+
+This comparison describes one cut and those settings. PPF kept the lining apart as the arm rose, though the early pattern still swung too far outward. The delivered cut uses a gathered opening, a denser mesh and fitted forearm colliders. The final comparison tested two bending stiffnesses at the raised palm, the throw and the release. The stiffer brocade kept the border facing outward as the wrist lowered. Keep the embroidered edge visible and look for the weight settling into smaller folds under gravity.
+
+Use the arm rig for reach, planted feet and deliberate acting. [PPF’s Blender workflow](https://st-tech.github.io/ppf-contact-solver/) supports driven colliders. Here the worker receives the posed geometry directly so all camera angles can share the same motion and run headlessly. PPF handles the long sleeves. Blender Cloth handles the train. The opening’s strand solver keeps the curls attached to the moving face and scalp.
+
+### Rebuilding the motion
+
+The motion files in [motion/](motion/) are project-authored 3D vertex positions, in metres. Ordinary playback, game builds, Studio and Blender lighting or materials work can all use the checked-in motion. Refit the sleeves after changing the pose, timing, body proportions, train or sewing pattern.
+
+* [tailoring.py](tailoring.py) cuts the lining and outer fabric as one shell. It fits a collision surface to the moving spine, skirt and forearms and constrains the shoulders, upper seams and wrists. The hands have articulated padding where they brush past the sleeve. The feet stay planted during recoil. The torso can bend and turn without leaving its collision surface behind.
+* [contact_worker.py](contact_worker.py) runs the [ZOZO PPF contact solver](https://github.com/st-tech/ppf-contact-solver) in its own Python process. The two Python environments exchange mesh points, topology and anchor positions. Gravity is 9.81 m/s². The nominal 120 Hz solve starts 84 exposures before frame zero. The [Blender interface](https://st-tech.github.io/ppf-contact-solver/) is optional. This workflow calls the solver directly from the batch renderer.
+* [contact.py](contact.py) looks for matching folds over complete repetitions of Mastery. Test the resulting triangles for self-contact, contact with the actor, the other sleeve and the actual pleated train after packing. Blender renders the same diagonals with smooth normals, an inward and outward facing and a narrow lined rim. Changing the triangulation or smoothing the positions can create fresh crossings in a tight fold.
+* [bake_cloth.py](bake_cloth.py) isolates the solve in a temporary directory and checks the baked vertices before replacing a motion file. Poses use a resolution of 1/16384 m. The file stores integer second differences. A cast or lighting change does not require bringing game archives into Blender.
+
+For checks only, use the Blender Python setup below and run
+
+```sh
+stage=macos/art/stage/conquest
+python3.11 "$stage/bake_cloth.py" --check --roles study defend --wizards 0
+# Check every exposure, including the skin and fingers, with MOM_CINEMA_BASE set.
+python3.11 "$stage/bake_cloth.py" --check --hands
+```
+
+The second check caught a problem that was invisible in the forearm test. Merlin’s wrists stayed bent backwards as he bowed, pushing a palm through the lining. During the cast the lowered thumb brushed through the cuff even after a rounded hand collider cleared it. The final animation releases the wrists during the bow. The defensive cuffs are sewn to the forearm side of the bracelet. The contact surface follows the bend of the fingers, with extra space for the thumb on a curled fist.
+
+`--hands` checks the subdivided palm and fingers of each hand against both sleeves and the floor in the moving pose. It uses the phalanges for Rjak. The test stops at the bracelet and omits separate fingernails, claws and decorations. With `--hands` enabled, checks run before publishing a new fit as well. The [wrist test](test_performance.py) also limits the bend of each wrist as the arms descend.
+
+To change the fit on Apple silicon, unpack the [standalone macOS arm64 archive](https://github.com/st-tech/ppf-contact-solver/releases/tag/2026-12-16-19-06) outside the checkout. The tested zip has SHA-256 `5ff531f8e603c35317222367726f73ccbfa461bb9ff2ba6c4744b9aa2c57d1de`. The CPU backend is separate from Cycles rendering on Metal. Set `MOM_PPF` to the unpacked directory containing `python/bin/python`. Run one solver session at a time. For a fit check before publishing, use a fresh output directory.
+
+```sh
+work=$(mktemp -d)
+python3.11 "$stage/bake_cloth.py" --roles study --wizards 0 --out "$work"
+python3.11 "$stage/bake_cloth.py" --check --roles study --wizards 0 --out "$work"
+```
+
+Omit `--out` to use the project motion folder. Existing bakes are checked and retained unless `--replace` is given. Always check the pose and its transition in motion after rebaking. These are predominantly kinematic performances with simulated fabric, hair and secondary motion. The skirt uses Blender Cloth. Fine details such as strands, beards, embroidered panels, jewellery and claws have their own guides or follow the rig, so the sleeve checks cannot certify clearance for every detail.
 
 ## Render and inspect
 
@@ -33,13 +100,17 @@ python3.11 "$stage/test_performance.py" -v
 python3.11 "$stage/render.py" --base "$MOM_CINEMA_BASE" --out "$work" \
   --roles study --wizards 0 --frames 0 72 148 193
 python3.11 "$stage/render.py" --base "$MOM_CINEMA_BASE" --out "$work" \
-  --roles defend --wizards 0 --frames 0 87 106 144
+  --roles defend --wizards 0 --frames 0 87 92 106 144
+python3.11 "$stage/render.py" --base "$MOM_CINEMA_BASE" --out "$work" \
+  --roles surrender --wizards 0 --frames 0 26 69 120
 python3.11 "$stage/render.py" --base "$MOM_CINEMA_BASE" --out "$work" \
   --roles cast --wizards 0 --frames 0 40 103 121 190
 python3.11 "$stage/render.py" --base "$MOM_CINEMA_BASE" --out "$work" \
   --roles vision --wizards 0 --frames 0 10 42 91 125
 python3.11 "$stage/render.py" --base "$MOM_CINEMA_BASE" --out "$work" \
   --roles vortex --wizards 0 --frames 0 45 161 226 269
+python3.11 "$stage/render.py" --base "$MOM_CINEMA_BASE" --out "$work" \
+  --roles summon --wizards 0 --frames 0 42 64 150 200
 ```
 
 For quick iterations, use a separate folder with `--samples 16` or `--width 448`. Inspect against a coloured surface. The discovery pose at tick 400 is the comparison with the painted benchmark. Compare foot to crown at the same scale, including the eye line, shoulder clasp, hand spread, cuff openings, gold lining, waist and train. Check early and late poses and the transition between them.
@@ -53,10 +124,16 @@ python3.11 "$stage/pack.py" --out "$work/reels" "$work/"*-00
 
 [pack.py](pack.py) checks framing, foot contact and the recoil before publishing a take. Each `.reel` is a seekable ZIP with individually encoded WebP frames and a small `take.json` containing the projected fingertips for each exposure. The close-up stores the head pivot in the same field. RGB uses quality 91 for the figures and 89 for the portal, both with sharp chroma conversion. Alpha is lossless at playback resolution. Keep raw renders, the CC0 source library and reference captures outside Git. Copy only reviewed reels to [cinema](../../../../game/magic/cinema/) and guard plates to [banish/hdart](../../../../game/magic/banish/hdart/). Run the [studio checks](../../../studios/README.md#development-checks) and update the [inventory](../../../coverage/assets.tsv) before release.
 
+For release checks, decode every exposure with the game's own WebP conversion. This also checks the edges of each silhouette after compression, the feet throughout defense, surrender and summoning and the centre of each close-up. The test logs one count per take.
+
+```sh
+MOM_CHECK_REELS=1 python3 macos/with_go_cache.py go test -count=1 -mod=readonly -parallel=4 -run TestDeliveredFrames -v ./game/magic/cinema
+```
+
 The older [painted landscape](exile.png) and [art brief](../../prompts/exile.txt) remain available for comparison. The chamber uses the laboratory.
 
 ## Loading the performances
 
 Ordinary development builds stream the reels from the checkout. The loader first checks the compiled source location. For a build made with `-trimpath`, run inside the checkout or place the executable under it. Use the [bundle builder](../../../build.py) for a self-contained Mac build. The signed game and Cutscene Studio use only their own `Contents/Resources/Art/cinema`. Combat Studio and Map Studio omit these films.
 
-The `embedcinema` tag gives the manifest tools a Go file list without building a game. Leave this tag off game builds. Combining all five takes of every actor and the other HD artwork in a single executable can exceed the Go linker's read-only section limit.
+The `embedcinema` tag gives the manifest tools a Go file list without building a game. Leave this tag off game builds. Combining the seven takes of every actor and the other HD artwork in a single executable can exceed the Go linker's read-only section limit.

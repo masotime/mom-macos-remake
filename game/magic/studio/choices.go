@@ -82,12 +82,18 @@ func (s *Stage) spellsFor(realm data.MagicType, rank spellbook.SpellRarity) []in
 	return ids
 }
 
-func (s *Stage) discoveryFields() []field {
+func (s *Stage) wizardField() field {
 	t := s.take
 	wiz := field{label: "Wizard", set: func(t *Take, k int) { t.Wizard = data.WizardBase(k) }}
 	for _, w := range s.wizards {
 		wiz.add(w.Name, "", int(w.Base), w.Base == t.Wizard)
 	}
+	return wiz
+}
+
+func (s *Stage) discoveryFields() []field {
+	t := s.take
+	wiz := s.wizardField()
 	pet := names("Familiar", companions, int(t.Familiar), func(t *Take, k int) { t.Familiar = data.MagicType(k) })
 	pet.items[0].detail = companions[s.wizard.FamiliarRealm()]
 	for i := 1; i < len(companions); i++ {
@@ -158,6 +164,19 @@ func (s *Stage) fields() []field {
 	switch t.Scene {
 	case Discovery:
 		return s.discoveryFields()
+	case Summoning:
+		return s.arrivalFields()
+	case Mastery:
+		scene := names("Sequence", []string{"Invocation", "Victory", "Defeat"}, int(t.Sequence), func(t *Take, k int) { t.Sequence = Sequence(k) })
+		options := []field{s.wizardField(), scene}
+		if t.Sequence == Invocation {
+			rival := field{label: "Rival", set: func(t *Take, k int) { t.Rival = data.WizardBase(k) }}
+			for _, w := range s.wizards {
+				rival.add(w.Name, "", int(w.Base), w.Base == t.Rival)
+			}
+			options = append(options, rival)
+		}
+		return options
 	case Banishment:
 		attacker := field{label: "Invader", set: func(t *Take, k int) {
 			t.Duel.Raiders = k < 0

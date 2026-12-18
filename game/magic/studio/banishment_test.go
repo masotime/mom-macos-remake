@@ -41,11 +41,17 @@ func TestBanishmentControls(t *testing.T) {
 	}
 	d.pickName(2220, 193, "Raiders")
 	checkLayout(t, d.App)
-	if !s.take.Duel.Raiders || len(s.marks) != 3 || s.take.Duel.Scream() != -1 || len(d.fields[3].items) != 1 {
+	if !s.take.Duel.Raiders || len(s.marks) != 6 || s.take.Duel.Scream() != -1 || len(d.fields[3].items) != 1 {
 		t.Fatal("raider magic")
 	}
 	if view, _ := d.chamberDetail(); view != defenderView {
 		t.Fatal("no casting hand for raiders")
+	}
+	for i, want := range []string{"Shield", "Look up", "Yield", "Outcome"} {
+		d.click(2040+294*(i%2), 838+72*(i/2))
+		if s.phase(d.tick) != want || s.take.Duel.Scream() >= 0 {
+			t.Fatal("wrong guard detail", d.tick, s.phase(d.tick))
+		}
 	}
 	d.click(2350, 979)
 	if view, _ := d.chamberDetail(); view != feetView {
@@ -53,7 +59,7 @@ func TestBanishmentControls(t *testing.T) {
 	}
 	d.click(720, 55)
 	d.click(1140, 57)
-	if !s.take.Duel.Raiders || s.take.Duel.Loser != "Ariel" || s.phase(d.tick) != "Guards" {
+	if !s.take.Duel.Raiders || s.take.Duel.Loser != "Ariel" || s.phase(d.tick) != "Look up" {
 		t.Fatal("lost roles")
 	}
 }

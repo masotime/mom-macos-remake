@@ -38,9 +38,9 @@ var ascent = shader(ascentSource)
 // Scene draws any instant directly. The studio can scrub in either
 // direction without replaying audio, motion, or the particle simulation.
 type Scene struct {
-	encounter        Encounter
-	caster, defender *cinema.Actor
-	axe, spear       *hdart.Plate
+	encounter                   Encounter
+	caster, defender, surrender *cinema.Actor
+	axe, spear                  *hdart.Plate
 }
 
 func (s *Scene) Prepare(e Encounter) error {
@@ -51,6 +51,10 @@ func (s *Scene) Prepare(e Encounter) error {
 	if e.Attacker != s.encounter.Attacker || e.Raiders {
 		s.caster.Close()
 		s.caster = nil
+	}
+	if e.Defender != s.encounter.Defender || !e.Raiders {
+		s.surrender.Close()
+		s.surrender = nil
 	}
 	if e.Defender != s.encounter.Defender {
 		s.defender.Close()
@@ -78,6 +82,11 @@ func (s *Scene) Prepare(e Encounter) error {
 			return err
 		}
 	}
+	if s.surrender == nil && e.Raiders {
+		if s.surrender, err = cinema.Open(cinema.Surrender, e.Defender); err != nil {
+			return err
+		}
+	}
 	// Prime the scenery and shaders before starting the cue.
 	skin.Laboratory()
 	lightning()
@@ -86,6 +95,7 @@ func (s *Scene) Prepare(e Encounter) error {
 }
 
 func (s *Scene) Close() {
+	s.surrender.Close()
 	s.defender.Close()
 	s.caster.Close()
 	s.spear.Close()
@@ -100,7 +110,7 @@ func ease(t float64) float64 {
 
 type moment struct {
 	frame, entry, charge, bolt, impact, lift, light float64
-	defense                                         int
+	defense                                         cinema.Role
 }
 
 // DefenderDetail keeps both palms and the face in the studio close-up.
@@ -111,17 +121,24 @@ func DefenderDetail(tick int, raiders bool) image.Rectangle {
 	if !raiders {
 		bend *= 1 - ease((a.frame-Strike)/27)
 	}
-	top := 77 + int(math.Round(11*bend-39*a.lift))
+	// Follow the glance up at the guards, then the bow.
+	offset := 11*bend - 39*a.lift
+	if a.defense == cinema.Surrender {
+		u := a.frame - Strike
+		offset += 9*ease((u-46)/130) - 4*ease(u/43)*(1-ease((u-52)/55))
+	}
+	top := 77 + int(math.Round(offset))
 	return image.Rect(75, top, 160, top+44)
 }
 
 func at(tick int, raiders bool) moment {
 	t := float64(max(0, min(tick, Duration-1)))
 	a := moment{frame: t, entry: ease((t - Approach) / (Charge - Approach))}
-	a.defense = int(t)
+	a.defense = cinema.Defend
 	if raiders {
-		// Stay braced. Only a magical blow triggers the recoil and ascent.
-		a.defense = min(a.defense, Strike)
+		if t > Strike {
+			a.defense = cinema.Surrender
+		}
 		return a
 	}
 	a.charge = ease((t-Charge)/46) * (1 - ease((t-Ascend+6)/13))
@@ -146,7 +163,17 @@ func (s *Scene) Draw(dst *ebiten.Image, tick int) {
 	skin.Glow(dst, x+95, y+106, 141, 100, cool, .11+.71*a.impact)
 	skin.Glow(dst, x+225, y+98, 108, 94, cool, .86*a.light)
 	if a.lift < 1 && s.defender != nil {
-		pic, _, _ := s.defender.At(a.defense)
+		actor, pose := s.defender, int(a.frame)
+		if a.defense == cinema.Surrender {
+			if s.surrender != nil {
+				actor = s.surrender
+			} else {
+				// A damaged installation may be missing the final take.
+				// Keep the last braced pose and avoid a phantom impact.
+				pose = Strike
+			}
+		}
+		pic, _, _ := actor.At(pose)
 		drawLoser(dst, x, y, pic, a)
 	}
 	if a.entry > 0 {
