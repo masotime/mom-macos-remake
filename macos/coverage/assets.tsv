@@ -13,7 +13,7 @@ game/magic/cinema/cast-04.reel	21543707	896	1092	a25aa50eb43c95e62a3714edb025a59
 game/magic/cinema/cast-05.reel	20946057	896	1092	13864387e7c9464154094660271c44cbb4f4d2d2e6cbd3a15a627b9b40d28835	macos/art/stage/conquest/pack.py	VB05-096,VB05-174,VB05-221,VB05-381	added
 game/magic/cinema/cast-06.reel	16498535	896	1092	4766c745000d008c896c82d8c402c24fbfe459b79b3b9b67f45e953462161c36	macos/art/stage/conquest/pack.py	VB06-096,VB06-174,VB06-221,VB06-381	added
 game/magic/cinema/cast-07.reel	22544441	896	1092	795f447e13f453159dfed01871679c9f3134a18f2451c07afdbbe436d9ebaa65	macos/art/stage/conquest/pack.py	E02-116,E02-188,E02-221,E02-310,E02-388,E03-116,E03-188,E03-221,E03-310,E03-388,VB07-096,VB07-174,VB07-221,VB07-381	added
-game/magic/cinema/cast-08.reel	20989887	896	1092	d4cead1cf273dca57b65e25eef6a0de631b1f53b8ec060719087d9f8d26727ae	macos/art/stage/conquest/pack.py	VB08-096,VB08-174,VB08-221,VB08-381	added
+game/magic/cinema/cast-08.reel	21890967	896	1092	607d5a9f33fef1345f55528642d22d2f0bfbe038f140709699b0812a6a33612c	macos/art/stage/conquest/pack.py	VB08-096,VB08-174,VB08-221,VB08-381	added
 game/magic/cinema/cast-09.reel	24970721	896	1092	fb21da5087514242ed8425b6cff5fd647eb27e7f31c3682e0538bac9a6d4e068	macos/art/stage/conquest/pack.py	VB09-096,VB09-174,VB09-221,VB09-381	added
 game/magic/cinema/cast-10.reel	21321728	896	1092	0260ff03389f016804b15bd1347c790def8c0d2de3769d42ea4ee3a1288d7195	macos/art/stage/conquest/pack.py	VB10-096,VB10-174,VB10-221,VB10-381	added
 game/magic/cinema/cast-11.reel	24967114	896	1092	7adcd033d1da3193d12660a050b989eacee767045ea0cc491ea8bb2d9cd453dd	macos/art/stage/conquest/pack.py	VB11-096,VB11-174,VB11-221,VB11-381	added
@@ -27,7 +27,7 @@ game/magic/cinema/defend-04.reel	10793121	560	756	2fb91a2ca9ecd94d4fac762655ff90
 game/magic/cinema/defend-05.reel	12232606	560	756	27d6739c733d8b4553849f3891087e49cb8656dcdd4b5a346cb9e2bae7d0fda5	macos/art/stage/conquest/pack.py	VB04-096,VB04-174,VB04-221	added
 game/magic/cinema/defend-06.reel	10520442	560	756	a59357d76346a707642cfdb3cc8298666c038af1bc428f4faa11e32a8dbc4208	macos/art/stage/conquest/pack.py	VB05-096,VB05-174,VB05-221	added
 game/magic/cinema/defend-07.reel	12364761	560	756	2ebf3d05ff7f5628844aa229c0239db4b6f58c8f28f86946bf666b35d4c19914	macos/art/stage/conquest/pack.py	E01-049,E01-116,E01-188,E01-221,E01-310,E09-049,E09-116,E09-188,E09-221,E09-310,VB06-096,VB06-174,VB06-221	added
-game/magic/cinema/defend-08.reel	12866966	560	756	7874d2c220432f1883a89fdf06a7a9428741560b301194a64cf8211550bf478f	macos/art/stage/conquest/pack.py	VB07-096,VB07-174,VB07-221	added
+game/magic/cinema/defend-08.reel	12279932	560	756	16b30848e2adf36c87994e52e2892f65ce4c92bc50de6cabd4edcd35b61b0c19	macos/art/stage/conquest/pack.py	VB07-096,VB07-174,VB07-221	added
 game/magic/cinema/defend-09.reel	10613947	560	756	9f5c72d7c9871e41362cff28ac4d14afcb41ff727d57ac05652866c5c8b24fbf	macos/art/stage/conquest/pack.py	BN026,BN065,BN085,BN110,BN132,BN150,BN174,BN186,BN193,BN221,BN268,BN290,BN303,BN310,BN320,BN335,VB08-096,VB08-174,VB08-221	added
 game/magic/cinema/defend-10.reel	11924818	560	756	0c8bcdb9d307626b471959bfe91d0883edac93a1ff0c8e34845690915c8098d1	macos/art/stage/conquest/pack.py	VB09-096,VB09-174,VB09-221	added
 game/magic/cinema/defend-11.reel	11471864	560	756	59097464b82aa73c065de6dfffacd49289a87554f2d72d0a5e9262b429b6149b	macos/art/stage/conquest/pack.py	VB10-096,VB10-174,VB10-221	added
@@ -47,7 +47,7 @@ game/magic/cinema/study-04.reel	16232959	672	672	1b01aa289038d9ce4c5c9c522fa166f
 game/magic/cinema/study-05.reel	18392094	672	672	dca4f7e01e19bdee9b40da7ba83b708f7ba1fb8362c7a977cef7d84588d49292	macos/art/stage/conquest/pack.py	WA05-study	added
 game/magic/cinema/study-06.reel	15975908	672	672	5dfa760bf058184d2f768d5d8931278f895dd3a50c54d2da94ab8c876a578489	macos/art/stage/conquest/pack.py	WA06-study	added
 game/magic/cinema/study-07.reel	18122910	672	672	42c7aeb665e21525a03dc6b68068443ea521e6ae0edd2c0af237f6a31ed2a921	macos/art/stage/conquest/pack.py	WA07-study	added
-game/magic/cinema/study-08.reel	18491791	672	672	15f1b12b97675b994bac4bece8d6308ba9416c9cf4d46412d0e54cdbe4be45ff	macos/art/stage/conquest/pack.py	WA08-study	added
+game/magic/cinema/study-08.reel	18084281	672	672	8228ba5e896539bfaee0624170f8e1153cdb95a3f68e3aee3d7f788f438643ec	macos/art/stage/conquest/pack.py	WA08-study	added
 game/magic/cinema/study-09.reel	16508299	672	672	cba7bc4b5ed3e6716d8e97dc478e1d30e487a6ff923c608615690d0cda4b9d28	macos/art/stage/conquest/pack.py	WA09-study	added
 game/magic/cinema/study-10.reel	17620441	672	672	cb5298c5a58ad72178d3a26681c9bb6b472ba1cc86224d2745663c81d801a7d9	macos/art/stage/conquest/pack.py	WA10-study	added
 game/magic/cinema/study-11.reel	17416794	672	672	cd9aa91b8855e356e0819ff6180506f37ec28e20d727dd1de582b5c4e2b4c47c	macos/art/stage/conquest/pack.py	WA11-study	added
@@ -61,7 +61,7 @@ game/magic/cinema/summon-04.reel	17468620	784	784	4c4aaca98161967225d7c681b384e6
 game/magic/cinema/summon-05.reel	20073282	784	784	f8be19488d2c1ee8a3c3286a2ce8882428c1cbd31226f984fb0571b8509d4b15	macos/art/stage/conquest/pack.py	WA05-summon	added
 game/magic/cinema/summon-06.reel	17059841	784	784	5df4216cd10a71ee2ee3fc0da13c87e52b63c63d06eb212d45d441fbbec5d381	macos/art/stage/conquest/pack.py	WA06-summon	added
 game/magic/cinema/summon-07.reel	19817903	784	784	5c988192e70082a7fab83234bfe29f85ae14acc52c5ef1204d42438e78275551	macos/art/stage/conquest/pack.py	WA07-summon	added
-game/magic/cinema/summon-08.reel	20331336	784	784	1218151abd894041b546936ec5f9dbe6e8ddab9fa0c4bcd27fe88cda6905e721	macos/art/stage/conquest/pack.py	WA08-summon	added
+game/magic/cinema/summon-08.reel	20024738	784	784	7297d81e25ceb3d949d660815af8492d97e65e489d6f4197445720e3d6c1fec2	macos/art/stage/conquest/pack.py	WA08-summon	added
 game/magic/cinema/summon-09.reel	18476370	784	784	cc6ebe378a64ad3da55b9cc446bf8fdcdf1ab029119c771a3b5f47da5d74e78e	macos/art/stage/conquest/pack.py	WA09-summon	added
 game/magic/cinema/summon-10.reel	19804092	784	784	e93d5ab1cb24b2fa1dffef67d0436526053aecd9cf2da83289e0830324865622	macos/art/stage/conquest/pack.py	WA10-summon	added
 game/magic/cinema/summon-11.reel	19281251	784	784	c7d2099724224c24cb095cac27cdacae521a993d932d9ccc10509f4d85aac343	macos/art/stage/conquest/pack.py	WA11-summon	added
@@ -75,7 +75,7 @@ game/magic/cinema/surrender-04.reel	7384645	560	756	4f93cc02e0496aa76e9af95dbfaf
 game/magic/cinema/surrender-05.reel	8453105	560	756	e2b0f8757921ea31ead3ae89422a56628269997b1b26069e35e627f39b436cfe	macos/art/stage/conquest/pack.py	VR05-368	added
 game/magic/cinema/surrender-06.reel	7251683	560	756	e44d745c286ebaab4e6abcbf5aefecce773e21118abeacddffa930eb0663c357	macos/art/stage/conquest/pack.py	VR06-368	added
 game/magic/cinema/surrender-07.reel	8359519	560	756	3293082c57b1b8bee470c5a2611253ea61c604f4f15030bfc1abdde45e2dee6f	macos/art/stage/conquest/pack.py	VR07-368	added
-game/magic/cinema/surrender-08.reel	9034660	560	756	cb25129d8cf7a61dcdc8124cfec99151d8ae613b4f1e28e39bb8b609fc7d3373	macos/art/stage/conquest/pack.py	VR08-368	added
+game/magic/cinema/surrender-08.reel	8585504	560	756	03312a7216779df6c7772be9965440c05a81613bfb717dd22f9288d854175c4b	macos/art/stage/conquest/pack.py	VR08-368	added
 game/magic/cinema/surrender-09.reel	7520423	560	756	fbf44a709d705af85935960a0ad0579e993f26e7db58482f07bdff1b44243b8f	macos/art/stage/conquest/pack.py	VR09-368	added
 game/magic/cinema/surrender-10.reel	8055586	560	756	edb388712898a4e3dc02e824d87cec5682a0951f8cd54f5cf70b488161fff13e	macos/art/stage/conquest/pack.py	VR10-368	added
 game/magic/cinema/surrender-11.reel	8192164	560	756	8cf664508bc28beaeb09463951c5e2702e21f3194c4f7d461c05a5feaf7c999a	macos/art/stage/conquest/pack.py	VR11-368	added
