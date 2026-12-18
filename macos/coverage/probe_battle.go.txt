@@ -26,11 +26,16 @@ type animationCheck interface {
 func init() {
 	probes["battle"] = (*audit).battle
 	probes["fields"] = (*audit).fields
+	probes["idle"] = (*audit).idle
 	probes["pointers"] = (*audit).pointers
 }
 
 func (q *audit) battlefield(terrain combat.CombatLandscape, plane data.Plane, test func(*combat.CombatScreen)) {
-	home := q.army(true, units.Longbowmen, units.Catapult, units.OrcShamans)
+	q.fieldWith(terrain, plane, test, units.Longbowmen, units.Catapult, units.OrcShamans)
+}
+
+func (q *audit) fieldWith(terrain combat.CombatLandscape, plane data.Plane, test func(*combat.CombatScreen), defenders ...units.Unit) {
+	home := q.army(true, defenders...)
 	away := q.army(false, units.OrcSwordsmen)
 	defer home.Cleanup()
 	defer away.Cleanup()
@@ -54,6 +59,17 @@ func (q *audit) battlefield(terrain combat.CombatLandscape, plane data.Plane, te
 	}
 	c.Counter = 41
 	test(c)
+}
+
+func (q *audit) idle() {
+	q.fieldWith(combat.CombatLandscapeGrass, data.PlaneArcanus, func(c *combat.CombatScreen) {
+		// No move, attack or change of selection. Both non-flying
+		// exceptions and the drake should move while the infantry wait.
+		for _, tick := range []int{0, 5, 10, 15, 20, 25, 30, 40, 50, 60} {
+			c.Counter = uint64(tick)
+			q.centered(fmt.Sprintf("XI%02d", tick), c.Draw)
+		}
+	}, units.Longbowmen, units.GreatWyrm, units.FireElemental, units.SkyDrake)
 }
 
 func (q *audit) fields() {
@@ -134,7 +150,9 @@ func (q *audit) battle() {
 			c.Model.Projectiles = []*combat.Projectile{p}
 			if !p.Exploding {
 				p.X, p.Y = p.TargetX-math.Cos(p.Angle)*30, p.TargetY-math.Sin(p.Angle)*30
-				if p.Animation != nil {p.Animation.CurrentFrame = len(p.Animation.Frames) / 2}
+				if p.Animation != nil {
+					p.Animation.CurrentFrame = len(p.Animation.Frames) / 2
+				}
 				if seek, ok := any(c).(effectSeeker); ok {
 					seek.CoverageSeek(p, false)
 				}
@@ -142,7 +160,9 @@ func (q *audit) battle() {
 			}
 			p.Exploding = true
 			p.X, p.Y = p.TargetX, p.TargetY
-			if p.Explode != nil {p.Explode.CurrentFrame = len(p.Explode.Frames) / 2}
+			if p.Explode != nil {
+				p.Explode.CurrentFrame = len(p.Explode.Frames) / 2
+			}
 			if seek, ok := any(c).(effectSeeker); ok {
 				seek.CoverageSeek(p, true)
 			}

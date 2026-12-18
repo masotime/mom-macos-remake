@@ -74,3 +74,8 @@ Two details matter for that test.
 
 * [Roster display names](../../game/magic/units/display_name.go) include the original race when multiple races share a troop name. This covers 12 names in the current roster. A High Elf Swordsmen company keeps its origin after reanimation. Unique names such as Longbowmen, personal names, stored identifiers and recruitment sort order stay unchanged.
 * The `names` graphics probe shows recruitment (`TN01`), a mixed army with Orc and High Elf Swordsmen in adjacent slots (`TN02`) and a battle with Orc Shamans and Orc Swordsmen (`TN03`). Compare `D01` and `D04` in `cards`. [Tests](../../game/magic/units/display_name_test.go) cover card and roster keys. Battle logs, upkeep lines, spell targeting, movement and scouting reports use the same naming rule.
+
+### Idle combat figures
+
+* [Classic’s animation flags](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L7515-L7536) include Great Wyrms and Fire Elementals alongside naturally airborne flyers. The [pose selector](../../game/magic/combat/hd_figure.go) now keeps these motions running through changes of selection and movement. The Wyrm moves through all six coil poses once a second. A grounded drake folds its wings. The existing hover and ship cycles, sleep, web and combat reactions still apply.
+* In Combat Studio choose **Great Wyrm** and **Idle**, then scrub ticks 0–60. [The test](../../game/magic/combat/hd_figure_test.go) runs two full seconds with someone else selected. The `idle` battlefield probe (`XI00` through `XI60`) places a Wyrm, a Fire Elemental and a Sky Drake alongside stationary Longbowmen.

@@ -4019,15 +4019,16 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
 
         banner := unit.Unit.GetBanner()
         combatImages, _ := combat.ImageCache.GetImagesTransform(unit.Unit.GetCombatLbxFile(), unit.Unit.GetCombatIndex(unit.Facing), banner.String(), units.MakeUpdateUnitColorsFunc(banner))
-        if combatImages != nil {
+        if len(combatImages) > 0 {
             index := uint64(0)
-            // sort of a hack here, but we use unit.Unit.IsFlying() to bypass a webbed unit so that the unit
-            // still animates if it was originally flying
-            if unit.Unit.IsFlying() || unit.Moving {
-                index = animationIndex % (uint64(len(combatImages)) - 1)
+            if len(combatImages) > 1 {
+                index = 1
+                if unit.continuousPoseTicks() > 0 || unit.Moving {
+                    index = animationIndex % (uint64(len(combatImages)) - 1)
+                }
             }
 
-            if unit.Attacking || unit.Defending {
+            if (unit.Attacking || unit.Defending) && len(combatImages) >= 4 {
                 index = 2 + animationIndex % 2
             }
 

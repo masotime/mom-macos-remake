@@ -30,6 +30,38 @@ func TestGuardAnimation(t *testing.T) {
 	}
 }
 
+func TestContinuousIdlePoses(t *testing.T) {
+	for _, raw := range []units.Unit{units.GreatWyrm, units.FireElemental, units.SkyDrake} {
+		r := NewRehearsal(raw, units.OrcSwordsmen, data.BannerBlue, data.BannerGreen)
+		view := RehearsalView{Motion: Rest, Facing: units.FacingDownLeft, Figures: 1}
+		seen := map[int]bool{}
+		r.screen.Model.SelectedUnit = r.target
+		for tick := range Rest.Ticks() {
+			frame, _ := r.Pose(view, tick)
+			seen[frame] = true
+			r.actor.Moving = true
+			r.screen.moveStart = uint64(tick)
+			if got := r.screen.guardPose(r.actor); got != frame {
+				t.Fatalf("%s restarts motion on takeoff at %d: got %d, want %d", raw.Name, tick, got, frame)
+			}
+		}
+		if len(seen) != 6 || seen[0] {
+			t.Fatalf("%s idle cycle %v", raw.Name, seen)
+		}
+		view.Motion = Strike
+		if frame, _ := r.Pose(view, 30); frame != 9 {
+			t.Fatalf("%s lost its strike pose", raw.Name)
+		}
+		r.Close()
+	}
+	u := units.MakeOverworldUnit(units.HighElfSwordsmen, 0, 0, data.PlaneArcanus)
+	u.AddEnchantment(data.UnitEnchantmentFlight)
+	c := CombatScreen{Counter: 21}
+	if c.guardPose(&ArmyUnit{Unit: u}) != 0 {
+		t.Fatal("Flight made ground troops march in place")
+	}
+}
+
 func TestRestingFlyers(t *testing.T) {
 	c := CombatScreen{Counter: 15}
 	for _, u := range units.AllUnits {
@@ -48,6 +80,11 @@ func TestRestingFlyers(t *testing.T) {
 		unit.Curses = []data.UnitEnchantment{data.UnitCurseBlackSleep}
 		if c.guardPose(&unit) != 0 {
 			t.Errorf("%s still flies asleep", u.Name)
+		}
+		unit.Curses = nil
+		unit.ground(data.UnitCurseWeb)
+		if c.guardPose(&unit) != 0 {
+			t.Errorf("%s still flaps after grounding", u.Name)
 		}
 	}
 }

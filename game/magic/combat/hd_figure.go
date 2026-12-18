@@ -6,8 +6,26 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/game/magic/unitview"
 )
+
+// Classic's Battle_Unit_Set_Animation_Flags keeps three types of motion
+// running between orders. Only native flyers have wing poses. Casting
+// Flight on ordinary infantry mustn't make them march on the spot.
+func (u *ArmyUnit) continuousPoseTicks() uint64 {
+	if u.Unit == nil || u.IsAsleep() || u.IsWebbed() {
+		return 0
+	}
+	raw := u.Unit.GetRawUnit()
+	switch {
+	case raw.Equals(units.GreatWyrm):
+		return 10 // a full coil and release each second
+	case raw.Equals(units.FireElemental), raw.Flying && u.IsFlying():
+		return 5
+	}
+	return 0
+}
 
 // Animation timing is relative to each movement or exchange. The middle of
 // the forward pose coincides with the combat model applying damage at tick 21.
@@ -24,16 +42,18 @@ func (combat *CombatScreen) guardPose(u *ArmyUnit) int {
 		if combat.Counter-combat.meleeStart < 36 {
 			return 11
 		}
-	case u.Moving:
+	}
+	// Keep the same phase across a move and between attacks, including
+	// while another unit has the turn. The Studio uses this clock too.
+	if ticks := u.continuousPoseTicks(); ticks > 0 {
+		return 1 + int(combat.Counter/ticks%6)
+	}
+	if u.Moving {
 		return 1 + int((combat.Counter-combat.moveStart)/4%6)
-	case u.Unit != nil:
-		// A rooted or sleeping flier holds the rest pose. Active actions
-		// above still take precedence (a webbed unit may defend).
-		if u.IsAsleep() || u.IsWebbed() {
-			return 0
-		}
+	}
+	if u.Unit != nil && !u.IsAsleep() && !u.IsWebbed() {
 		switch unitview.FormationCycle(u.Unit) {
-		case "air", "hover":
+		case "hover":
 			return 1 + int(combat.Counter/5%6)
 		case "sea":
 			return 1 + int(combat.Counter/8%6)
