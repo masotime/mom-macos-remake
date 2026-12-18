@@ -75,6 +75,52 @@ CHAPTERS = {
         ("BS01", "Defender detail", "In Cutscene Studio choose Defender below the timeline shortcuts to follow the head and hands."),
         ("BS02", "Feet detail", "Switch to Feet on the same frame to check the hem against the floor."),
     ],
+    "Artifacts": [
+        ("VT01", "Three finds", "Black Asp is on the cursor. The vault shows that two prizes are waiting. The heading opens the item description."),
+        ("VT02", "Next prize", "Putting down the sword immediately picks up the shield. The vault stays open."),
+        ("VT03", "Swap gear", "The shield replaced a staff. The staff stays on the cursor, and the final prize waits."),
+        ("VT04", "Last prize", "Putting down the staff picks up the final prize without leaving the screen."),
+        ("VT05", "Ready to leave", "All four items are in the vault. OK can now close this screen."),
+    ],
+    "Scouting": [
+        ("CO0-hover", "Map owner", "Inspect the town in the lower left. The owner shares the survey panel with terrain and resources."),
+        ("CO0-town", "Rival town", "The banner and owner appear in the top row. Your diplomatic relationship appears below."),
+        ("CO1-hover", "Neutral on the map", "Compare the same plot under independent rule."),
+        ("CO1-town", "Neutral town", "The title identifies the owner as Neutral."),
+        ("CO2-town", "Out of sight", "The town is on the explored map, but the owner and garrison are hidden from the scout."),
+    ],
+    "Troops": [
+        ("TN01", "Recruitment", "The production list and selected unit name both identify the High Elf Swordsmen."),
+        ("TN02", "Mixed army", "Compare the first two units in the sidebar. The Orc and High Elf Swordsmen keep their own names. Longbowmen already have a unique name."),
+        ("TN03", "Battlefield", "The selected company is named at the bottom and the highlighted enemy at the upper right."),
+    ],
+    "Combat Info": [
+        ("BH01", "Active spells", "Open Info in battle. Each entry names the battlefield effect and its source."),
+        ("BH02", "True Light", "Choose True Light. Life creatures on either side receive bonuses, including Torin. Escape returns to the list."),
+        ("XI00", "Battlefield idle", "The Longbowmen have the turn. Watch the Great Wyrm as you step through one second in thirds."),
+        ("XI20", "One third", "The Great Wyrm, Fire Elemental and Sky Drake move even with another unit selected."),
+        ("XI40", "Two thirds", "Compare the Wyrm’s head and coils. To watch the full loop, choose Great Wyrm and Idle in Combat Studio."),
+    ],
+    "Return": [
+        ("RT0011", "Capital", "The Spell of Return opens on the town receiving the wizard."),
+        ("RT0056", "Fortress rising", "Follow the rising ring as it reveals the tower on its actual building plot."),
+        ("RT0115", "Restored tower", "The tower stays visible after the light fades. Click or press Escape to leave."),
+        ("RT1056", "Unseen rival", "When the rival capital is out of sight, the report shows just the tower and withholds the location."),
+    ],
+    "Detect Magic": [
+        ("CM04-065", "Artifact", "The report names the caster and the type of spell. The artifact’s private name stays hidden."),
+        ("CM05-065", "Champion", "The wizard is still visible when the visitor changes."),
+        ("CM08-018", "Sky Drake", "The short report opens with the summon already in the chamber. The caster stands on the left."),
+        ("CM08-600", "After ten seconds", "The report is still open. Click, press Escape, Space or Return to acknowledge it."),
+    ],
+    "Familiars": [
+        ("WF01-190", "Dove", "Watch the folded wings rise as the bird turns toward the book."),
+        ("WF02-036", "Scarab at rest", "All six feet touch the stone. Step forward to compare the same position with open wings."),
+        ("WF02-100", "Wings open", "The scarab raises its covers for a short wingbeat."),
+        ("WF03-100", "Snake", "The head tracks the light over a stationary coil."),
+        ("WF04-268", "Cat", "The tip of the tail lifts beside the paws."),
+        ("WF05-190", "Imp", "The wings and tail move around planted feet. Compare all five in Discovery using the Familiar selector."),
+    ],
 }
 
 

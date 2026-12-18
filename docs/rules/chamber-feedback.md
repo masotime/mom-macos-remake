@@ -2,6 +2,8 @@
 
 Tracked from the player's campaign. The tables preserve the original reproduction steps. Results and references follow below. See also the [rules log](README.md).
 
+Open the [local visual review](../../dist/Previews/Chamber-feedback/index.html) and use the arrow keys to compare adjacent captures. Here are the [instructions to regenerate it](../../macos/coverage/README.md#campaign-reports-and-chamber-scenes).
+
 ## Campaign reports
 
 | Area | Reproduce | Expected behavior or question |

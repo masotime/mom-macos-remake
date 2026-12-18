@@ -141,6 +141,19 @@ python3 macos/coverage/gameplay_review.py --out "$out/review" "$out"
 
 Use a fresh destination for each review. Keep the resulting page and images local.
 
+### Campaign reports and chamber scenes
+
+The [follow-up review](../../dist/Previews/Chamber-feedback/index.html) covers [the December play notes](../../docs/rules/chamber-feedback.md). The first five frames follow one vault visit. Jump to [True Light](../../dist/Previews/Chamber-feedback/index.html#BH02), [the tower](../../dist/Previews/Chamber-feedback/index.html#RT0056) or [Detect Magic after ten seconds](../../dist/Previews/Chamber-feedback/index.html#CM08-600). For motion, see the [Studio previews](../studios/README.md).
+
+To rebuild this set, use a local campaign with an active human capital. The probes stage their own events in memory. The publisher selects the matching captions from the available frame IDs.
+
+```sh
+out=$(mktemp -d)
+python3 macos/with_go_cache.py python3 macos/coverage/render.py \
+  --load "$CHECK_SAVE" --out "$out" finds owners names battlehelp idle returning ceremonies familiars
+python3 macos/coverage/gameplay_review.py --out "$out/review" "$out"
+```
+
 ### Earlier campaign checks
 
 The 1.31 mechanics follow-up adds seven HD batches to the original 39. `ground` exercises six battlefields, `score` covers the results and Hall of Fame, and `targetmirror` checks Spell Blast inspection and the return to targeting. `accounts`, `fieldorders`, `tribute` and `holdout` cover city and empire budgets, map orders, diplomacy and tactical outcomes. The elimination scene also has its own E09 capture. The earlier comparison counts above describe the original audit.
