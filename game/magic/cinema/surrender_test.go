@@ -12,7 +12,7 @@ import (
 // the actual delivered silhouettes as well, to catch a shifted camera, a
 // different actor or a restart of the cloth solve at the cut.
 func TestSurrender(t *testing.T) {
-	for wizard := data.WizardMerlin; wizard <= data.WizardMerlin; wizard++ {
+	for wizard := data.WizardMerlin; wizard <= data.WizardLoPan; wizard++ {
 		t.Run(fmt.Sprintf("%02d", wizard), func(t *testing.T) {
 			g, err := readReel(files, Defend, wizard)
 			if err != nil {
@@ -32,7 +32,7 @@ func TestSurrender(t *testing.T) {
 				t.Fatal(err)
 			}
 			feet := extent(shield, r.Width, r.Height).Max.Y
-			tops := make(map[int]int)
+			shoulders := make(map[int]int)
 			frame := make([]byte, len(shield))
 			for _, n := range []int{0, 26, 57, 94, 120, 130} {
 				if err := r.read(n, frame); err != nil {
@@ -42,7 +42,29 @@ func TestSurrender(t *testing.T) {
 				if b.Empty() || b.Min.X < 1 || b.Min.Y < 1 || b.Max.X >= r.Width || math.Abs(float64(b.Max.Y-feet)) > 3 {
 					t.Fatal("lost contact or clipped at", n, b)
 				}
-				tops[n] = b.Min.Y
+				// Raven's loose hair rises above his head in the bow.
+				// Follow the upper fifth of the opaque silhouette, which
+				// includes the guard, head and shoulders. Blender also
+				// checks the head pivot and both wrists before delivery.
+				rows := make([]int, r.Height)
+				area := 0
+				for j := 3; j < len(frame); j += 4 {
+					if frame[j] >= 96 {
+						rows[j/(4*r.Width)]++
+						area++
+					}
+				}
+				if area == 0 {
+					t.Fatal("empty actor", n)
+				}
+				total := 0
+				for y, row := range rows {
+					total += row
+					if total*5 >= area {
+						shoulders[n] = y
+						break
+					}
+				}
 				if n == 0 {
 					union, change := 0, 0
 					for j := 3; j < len(frame); j += 4 {
@@ -59,8 +81,8 @@ func TestSurrender(t *testing.T) {
 					}
 				}
 			}
-			if tops[120]-tops[26] < 24 || r.hand[120][1]-r.hand[0][1] < .13 {
-				t.Fatalf("missing bow or hand drop: %v, %v to %v", tops, r.hand[0], r.hand[120])
+			if shoulders[120]-shoulders[26] < 24 || r.hand[120][1]-r.hand[0][1] < .13 {
+				t.Fatalf("missing bow or hand drop: %v, %v to %v", shoulders, r.hand[0], r.hand[120])
 			}
 		})
 	}
