@@ -1,10 +1,11 @@
 package mastery
 
 import (
-	"github.com/hajimehoshi/ebiten/v2"
-	"image"
 	"math"
 	"testing"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/cinema"
 )
 
 func TestFinaleShaders(t *testing.T) {
@@ -21,18 +22,70 @@ func TestFinaleShaders(t *testing.T) {
 
 func TestRivalsClearCasterAndViewport(t *testing.T) {
 	const rim = 4
-	for rival := range 4 {
-		for i := 0; i <= 1000; i++ {
-			center, radius := orbit(rival, float64(i)/1000)
-			if radius < 3 {
-				continue
+	for _, width := range []int{320, 365, 366} {
+		for rival := range 4 {
+			for i := 0; i <= 1000; i++ {
+				x, y, radius := orbit(width, rival, float64(i)/1000)
+				if radius <= 2 {
+					continue
+				}
+				margin := radius + rim + 7
+				if x < margin || y < margin || x > float64(width)-margin || y > 200-margin {
+					t.Fatalf("rival %d grazes the viewport at %d: %f, %f", rival, i, x, y)
+				}
+				dx := x - max(float64(standing.Min.X), min(float64(standing.Max.X), x))
+				dy := y - max(float64(standing.Min.Y), min(float64(standing.Max.Y), y))
+				if math.Hypot(dx, dy) < radius+rim+5 {
+					t.Fatalf("rival %d crosses the caster at %d: %f, %f", rival, i, x, y)
+				}
 			}
-			if !center.In(image.Rect(0, 0, 365, 205).Inset(radius + rim + 7)) {
-				t.Fatalf("rival %d grazes the viewport at %d: %v", rival, i, center)
+		}
+	}
+}
+
+func TestCeremonyGestures(t *testing.T) {
+	for n := 0; n <= 4; n++ {
+		s := Ceremony{rivals: make([]*cinema.Actor, n)}
+		previous := 0
+		for i := 0; i <= s.Duration(); i++ {
+			now := s.handClock(i)
+			if now < previous || now > previous+1 || (i >= 2 && now == s.handClock(i-2)) {
+				t.Fatalf("hand clock skipped or froze at %d of %d: %d -> %d", i, s.Duration(), previous, now)
 			}
-			d := center.Sub(casterCenter)
-			if math.Hypot(float64(d.X), float64(d.Y)) < float64(radius+casterRadius+2*rim+8) {
-				t.Fatalf("rival %d crosses the caster at %d: %v", rival, i, center)
+			if i >= FirstRival && i < s.Duration()-form && (i-FirstRival)/RivalTicks != now/RivalTicks {
+				t.Fatalf("gesture and rival out of phase at %d: %d", i, now)
+			}
+			previous = now
+		}
+		if n > 0 && previous != n*RivalTicks {
+			t.Fatal(n, previous)
+		}
+	}
+}
+
+func TestCeremonyTiming(t *testing.T) {
+	if tl := cinema.Vortex.Timeline(); tl.Count*2 != RivalTicks || tl.Loop != tl.Count {
+		t.Fatal("the return no longer meets the opening pose")
+	}
+	for n := 0; n <= 4; n++ {
+		s := Ceremony{rivals: make([]*cinema.Actor, n)}
+		if s.Duration() != 180+540*n {
+			t.Fatal(s.Duration(), n)
+		}
+		for i := 0; i <= s.Duration(); i++ {
+			rival, elapsed, energy := s.at(i)
+			if i < 126 || i >= s.Duration()-54 {
+				if rival != -1 || elapsed != 0 {
+					t.Fatal(i, rival, elapsed)
+				}
+				if (i == 0 || i == s.Duration()) && energy != 0 {
+					t.Fatal("glow did not fade out", i)
+				}
+				if i >= 54 && i <= 126 && energy != 1 {
+					t.Fatal("glow did not reach full strength", i)
+				}
+			} else if rival != (i-126)/540 || elapsed != (i-126)%540 || energy != 1 {
+				t.Fatal(i, rival, elapsed, energy)
 			}
 		}
 	}

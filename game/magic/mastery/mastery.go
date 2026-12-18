@@ -96,6 +96,9 @@ func ShowSpellOfMasteryScreen(cache *lbx.LbxCache, wizard string) (coroutine.Acc
 // shows a vortex in the wizard lab with the main caster raising and lowering their arms, while orbs of the other wizards fly around the vortex,
 // break up, and get absorbed into the vortex
 func LabVortexScreen(cache *lbx.LbxCache, caster data.WizardBase, losers []data.WizardBase) (coroutine.AcceptYieldFunc, func (*ebiten.Image)) {
+    if scale.HD {
+        return runCeremony(caster, losers)
+    }
 
     imageCache := util.MakeImageCache(cache)
 
@@ -122,8 +125,6 @@ func LabVortexScreen(cache *lbx.LbxCache, caster data.WizardBase, losers []data.
     var counter uint64 = 0
 
     vortexMode := 0
-    var stageStart uint64
-    frames := len(vortexOpenImages)
 
     logic := func (yield coroutine.YieldFunc) error {
         // open animation
@@ -155,9 +156,7 @@ func LabVortexScreen(cache *lbx.LbxCache, caster data.WizardBase, losers []data.
                 if loserAnimation.Done() {
                     if loserIndex < len(losers) - 1 {
                         loserIndex += 1
-                        stageStart = counter
                         images, _ := imageCache.GetImages("splmastr.lbx", int(losers[loserIndex]))
-                        frames = max(len(images), len(sparkleImages))
                         loserAnimation = util.MakeAnimation(images, false)
                         sparkleAnimation = util.MakeAnimation(sparkleImages, false)
                     } else {
@@ -180,8 +179,6 @@ func LabVortexScreen(cache *lbx.LbxCache, caster data.WizardBase, losers []data.
         }
 
         vortexMode = 2
-        stageStart = counter
-        frames = len(vortexCloseImages)
 
         // close animation
         for !vortexCloseAnimation.Done() {
@@ -204,11 +201,6 @@ func LabVortexScreen(cache *lbx.LbxCache, caster data.WizardBase, losers []data.
     }
 
     draw := func (screen *ebiten.Image) {
-        if scale.HD {
-            progress := min(1, float64(counter-stageStart)/float64(max(1, frames*9)))
-            drawVortex(screen, caster, losers, loserIndex, vortexMode, counter, progress)
-            return
-        }
         wizlab, _ := imageCache.GetImage("wizlab.lbx", 19, 0)
         var options ebiten.DrawImageOptions
         scale.DrawScaled(screen, wizlab, &options)
@@ -248,6 +240,9 @@ func SpellOfMasteryEndScreen(cache *lbx.LbxCache, wizard data.WizardBase) (corou
 
 // EndScreen keeps the original click, fade and animation timeline in both modes.
 func EndScreen(cache *lbx.LbxCache, wizard data.WizardBase, reign *Reign) (coroutine.AcceptYieldFunc, func (*ebiten.Image)) {
+    if scale.HD {
+        return runFinale(wizard, reign)
+    }
     // show wizlab with wizard standing there, vortex animation (splmastr.lbx 29-31) with wizard faces flying around (spelllose.lbx 0-13)
 
     // then show wizard from win.lbx 3-16, background win.lbx 0, hands 17-22, world animation 2, and some text about being the master of magic. then show score screen
@@ -280,14 +275,7 @@ func EndScreen(cache *lbx.LbxCache, wizard data.WizardBase, reign *Reign) (corou
         case data.WizardKali: handIndex = 19
     }
 
-    var hands *ebiten.Image
-    if scale.HD {
-        if reign == nil {
-            reign = previewReign(wizard)
-        }
-    } else {
-        hands, _ = imageCache.GetImage("win.lbx", handIndex, 0)
-    }
+    hands, _ := imageCache.GetImage("win.lbx", handIndex, 0)
 
     worldImages, _ := imageCache.GetImages("win.lbx", 2)
     worldAnimation := util.MakeAnimation(worldImages, false)
@@ -339,10 +327,6 @@ func EndScreen(cache *lbx.LbxCache, wizard data.WizardBase, reign *Reign) (corou
     }
 
     draw := func (screen *ebiten.Image) {
-        if scale.HD {
-            reign.draw(screen, wizard, counter, fadeScale)
-            return
-        }
         backgrounds, _ := imageCache.GetImages("win.lbx", 0)
         var options ebiten.DrawImageOptions
         options.ColorScale.ScaleAlpha(fadeScale)

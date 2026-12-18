@@ -97,46 +97,6 @@ func drawWarning(dst *ebiten.Image, name string, ticks uint64) {
 	caption(dst, image.Rect(12, 161, 354, 191), "Spell of Mastery", 21, skin.Gold, a)
 }
 
-// The orbit follows the existing opening, rival and closing animation
-// boundaries. Individual frames interpolate at simulation tick frequency.
-func drawVortex(dst *ebiten.Image, caster data.WizardBase, losers []data.WizardBase, index, mode int, tick uint64, progress float64) {
-	cover(dst, skin.Chamber())
-	w, h := float32(dst.Bounds().Dx()), float32(dst.Bounds().Dy())
-	energy := float32(1)
-	if mode == 0 {
-		energy = float32(smooth(progress))
-	}
-	if mode == 2 {
-		energy = float32(1 - smooth(progress))
-	}
-	current(dst, tick, [2]float32{.56 * w, .39 * h}, [2]float32{h * (.085 + .424*energy), h * (.054 + .325*energy)},
-		[3]float32{.22, .69, 1.15}, 1.18*energy, 0)
-	skin.Motes(dst, image.Pt(int(w*.56), int(h*.807)), int(w*.52), int(h*.619), float64(tick), color.NRGBA{60, 215, 255, 255}, energy)
-	skin.Orb(dst, skin.Wizard(int(caster)), casterCenter, casterRadius, tick, 1)
-	if mode != 1 || index < 0 || index >= len(losers) {
-		return
-	}
-	center, size := orbit(index, progress)
-	if size >= 3 {
-		skin.Orb(dst, skin.Wizard(int(losers[index])), center, size, tick, 1)
-	}
-	skin.Motes(dst, image.Pt(scale.Scale(center.X), scale.Scale(center.Y+size)), scale.Scale(size*3+13), scale.Scale(size*2+32), float64(tick)*1.94, skin.Gold, float32(math.Sin(progress*math.Pi)))
-}
-
-// Leave the caster and the room's upper arches clear even when a rival
-// approaches from the reverse side of the ellipse.
-var casterCenter = image.Pt(52, 140)
-
-const casterRadius = 32
-
-func orbit(index int, progress float64) (image.Point, int) {
-	t := smooth(progress)
-	angle := t*math.Pi*2.12 - 1.15 + float64(index)*math.Pi
-	center := image.Pt(205+int(99*(1-t)*math.Cos(angle)), 81+int(43*(1-t)*math.Sin(angle)))
-	radius := int(math.Round(29 * (1 - smooth((progress-.36)/.64))))
-	return center, radius
-}
-
 // Reign is populated only for a campaign ending. The textures hold this
 // game's terrain on both planes, with no fog, city labels or army markers.
 type Reign struct {
@@ -159,7 +119,7 @@ func previewReign(base data.WizardBase) *Reign {
 	return s
 }
 
-func (s *Reign) draw(dst *ebiten.Image, wizard data.WizardBase, tick uint64, opacity float32) {
+func (s *Reign) draw(dst, winner *ebiten.Image, tick uint64, opacity float32) {
 	cover(dst, skin.Firmament())
 	w, h := float64(dst.Bounds().Dx()), float64(dst.Bounds().Dy())
 	time := float64(tick)
@@ -192,20 +152,21 @@ func (s *Reign) draw(dst *ebiten.Image, wizard data.WizardBase, tick uint64, opa
 		lx := int(x / scale.ScaleAmount)
 		caption(dst, image.Rect(lx-42, 132, lx+42, 146), []string{"Arcanus", "Myrror"}[i], 9, skin.Cream, k)
 	}
-	skin.Orb(dst, skin.Wizard(int(wizard)), image.Pt(183, 82), 40, tick, 1)
-	caption(dst, image.Rect(127, 128, 239, 146), s.Name, 12, skin.Gold, 1)
+	cx := scale.Unscale(dst.Bounds().Dx()) / 2
+	skin.Orb(dst, winner, image.Pt(cx, 82), 40, tick, 1)
+	caption(dst, image.Rect(cx-56, 128, cx+56, 146), s.Name, 12, skin.Gold, 1)
 	result := "Defeat"
 	if s.Human {
 		result = "Victory"
 	}
 	nightfall(dst, int(h*.694), int(h), .94)
 	a := float32(smooth((time - 42) / 55))
-	caption(dst, image.Rect(97, 7, 269, 32), result, 15, skin.Cream, a)
+	caption(dst, image.Rect(cx-86, 7, cx+86, 32), result, 15, skin.Cream, a)
 	title := s.Title
 	if title == "" {
 		title = "Master of Magic"
 	}
-	caption(dst, image.Rect(16, 155, 350, 190), title, 21, skin.Gold, a)
+	caption(dst, image.Rect(12, 155, 2*cx-12, 190), title, 21, skin.Gold, a)
 	if opacity < 1 {
 		dstFill := color.NRGBA{0, 0, 0, uint8((1 - max(0, opacity)) * 255)}
 		vector.FillRect(dst, 0, 0, float32(w), float32(h), dstFill, false)
