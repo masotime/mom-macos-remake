@@ -3,6 +3,7 @@ package cityview
 import (
 	"fmt"
 	"image"
+	"image/color"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
@@ -24,30 +25,44 @@ func scoutRelation(viewer, owner *player.Player, visible bool) *player.Relations
 	return r
 }
 
-func scoutRuler(viewer, owner *player.Player, visible bool) string {
-	if !visible {
+// ScoutOwner is shared by the read-only city, the tile inspector and
+// Surveyor. A remembered town does not reveal a subsequent change of hands.
+func ScoutOwner(viewer, owner *player.Player, visible bool) string {
+	if !visible || owner == nil {
 		return ""
 	}
 	if owner.IsNeutral() {
+		return "Neutral"
+	}
+	if owner == viewer {
+		return "You"
+	}
+	if scoutRelation(viewer, owner, true) == nil || owner.Wizard.Name == "" {
+		return "Unknown wizard"
+	}
+	return owner.Wizard.Name
+}
+
+func scoutTreaty(viewer, owner *player.Player, visible bool) string {
+	if visible && owner.IsNeutral() {
 		return "Independent"
 	}
 	r := scoutRelation(viewer, owner, visible)
 	if r == nil {
-		return "Unknown wizard"
+		return ""
 	}
-	name := owner.Wizard.Name
 	switch r.Treaty {
 	case data.TreatyPact:
-		return name + " · Pact"
+		return "Pact"
 	case data.TreatyAlliance:
-		return name + " · Alliance"
+		return "Alliance"
 	case data.TreatyWar:
-		return name + " · At war"
+		return "At war"
 	}
 	if r.PeaceCounter > 0 {
-		return fmt.Sprintf("%s · Peace (%d)", name, r.PeaceCounter)
+		return fmt.Sprintf("Peace (%d)", r.PeaceCounter)
 	}
-	return name + " · No treaty"
+	return "No treaty"
 }
 
 // Do not fill a new outpost with a mature town's random houses. Keep the
@@ -106,13 +121,24 @@ func scoutTitle(c *citylib.City, visible bool) string {
 
 // Rival towns use a separate, read-only layout. Leave the garrison and
 // enchantment hit areas in their model positions, including during faders.
-func drawScoutTown(dst *ebiten.Image, city *citylib.City, box image.Rectangle, unit, ruler string, visible, guarded bool, a float32) {
+func drawScoutTown(dst *ebiten.Image, city *citylib.City, box image.Rectangle, unit string, viewer, owner *player.Player, visible, guarded bool, a float32) {
 	uilib.DrawHDPanel(dst, box, a)
 	at := func(l, t, r, b int) image.Rectangle { return image.Rect(l, t, r, b).Add(box.Min) }
 	w := box.Dx() - 6
-	skin.Center(dst, scoutTitle(city, visible), at(9, 2, w-4, 17), 11, skin.Gold, a)
+	skin.Center(dst, scoutTitle(city, visible), at(6, 2, 137, 17), 11, skin.Gold, a)
+	badge := at(141, 4, w, 16)
+	skin.Inset(dst, badge, false, a)
+	if name := ScoutOwner(viewer, owner, visible); name != "" {
+		if owner.IsNeutral() || scoutRelation(viewer, owner, visible) != nil {
+			banner := owner.GetBanner().Color()
+			skin.Fill(dst, at(142, 5, 146, 15), color.NRGBA(banner), a)
+		}
+		skin.Center(dst, "Owner  ·  "+name, at(147, 4, w-1, 16), 7.6, skin.Gold, a)
+	} else {
+		skin.Center(dst, "Owner out of sight", badge.Inset(1), 6.7, skin.Quiet, a)
+	}
 	skin.Text(dst, fmt.Sprintf("%v", city.Race), at(7, 16, 54, 26), 7.3, skin.Cream, a)
-	skin.Center(dst, ruler, at(55, 16, 139, 26), 6.7, skin.Gold, a)
+	skin.Center(dst, scoutTreaty(viewer, owner, visible), at(55, 16, 139, 26), 6.7, skin.Cream, a)
 	skin.Text(dst, scoutPopulation(city, visible), at(141, 16, w, 26), 6.4, skin.Quiet, a)
 	skin.Inset(dst, at(5, 26, w, 42), false, a)
 	if city.Outpost {

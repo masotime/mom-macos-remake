@@ -149,6 +149,45 @@ func TestAtlasExploration(t *testing.T) {
 	}
 }
 
+func TestHoverCityOwner(t *testing.T) {
+	g, w := navigationWorld()
+	p, r, n := g.Model.GetHumanPlayer(), new(playerlib.Player), new(playerlib.Player)
+	p.Wizard.Banner = data.BannerBlue
+	r.Wizard.Name, r.Wizard.Banner = "Soraya", data.BannerPurple
+	n.Wizard.Banner = data.BannerBrown
+	g.Model.Players = append(g.Model.Players, r, n)
+	town := &citylib.City{X: 2, Y: 8, Plane: g.Model.Plane, Name: "Peak", Population: 5000, ReignProvider: r}
+	w.Cities = []*citylib.City{town}
+	pos := image.Pt(town.X, town.Y)
+	check := func(fog data.FogType, expected string) {
+		t.Helper()
+		w.Fog[pos.X][pos.Y] = fog
+		d := g.describeTile(w, pos)
+		if expected == "" {
+			if len(d.details) != 0 {
+				t.Fatalf("disclosed ruler: %+v", d)
+			}
+		} else if len(d.details) != 1 || d.details[0].text != "Owner  ·  "+expected || !d.details[0].heading {
+			t.Fatalf("expected %q, got %+v", expected, d)
+		}
+	}
+	check(data.FogTypeUnexplored, "")
+	check(data.FogTypeVisible, "Unknown wizard")
+	if p.IsAwareOf(r) {
+		t.Fatal("inspection made diplomatic contact")
+	}
+	p.PlayerRelations = map[*playerlib.Player]*playerlib.Relationship{r: {}}
+	check(data.FogTypeVisible, "Soraya")
+	check(data.FogTypeExplored, "")
+	town.ReignProvider = n
+	check(data.FogTypeExplored, "")
+	check(data.FogTypeVisible, "Neutral")
+	town.ReignProvider = p
+	check(data.FogTypeVisible, "You")
+	town.Plane = data.PlaneMyrror
+	check(data.FogTypeVisible, "")
+}
+
 func TestHoverSurvey(t *testing.T) {
 	g, w := navigationWorld()
 	p := image.Pt(2, 8)

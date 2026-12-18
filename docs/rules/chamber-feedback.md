@@ -64,3 +64,8 @@ Two details matter for that test.
 
 * The [summoning](../../game/magic/summon/hd.go) and [Mastery](../../game/magic/mastery/ceremony.go) scenes share one [room transform](../../game/magic/skin/brazier.go) for the background and both braziers. [The flame shader](../../game/magic/skin/brazier.kage) suppresses the original hot tips and draws moving cores, branching flames and rising embers above the rims. The stonework, brass and floor catch light from each side independently. Actors and the portal composite afterwards.
 * The `firelight` graphics probe compares both framings at ticks 0, 9, 17, 52, 719, 720 and 721. Inspect `FS` for the arrival panel and `FM` for the wider invocation. The painted floor stays fixed as the highlights move. The `ceremonies` probe also checks that the correct rival reel actually reaches the screen throughout each report.
+
+### City ownership
+
+* The [scouting view](../../game/magic/cityview/hd_scout.go) gives the owner a separate label and banner swatch. Treaty status stays on the population line. The [map hover and Surveyor](../../game/magic/game/hd_surveyor.go) share the name and visibility rule, including Neutral for independent settlements. A visible wizard before contact stays unknown. A previously explored city outside current sight supplies no owner, banner or treaty.
+* The `owners` and `scout` graphics probes check the same plot under rival and neutral control and out of view. The probe also works after the first opponent has lost their fortress. [Map tests](../../game/magic/game/hd_navigation_test.go) cover seeing a capture, missing it under fog, keeping contact unchanged and matching the plane.

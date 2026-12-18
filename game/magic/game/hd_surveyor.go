@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/cityview"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
@@ -233,8 +234,14 @@ func (game *Game) describeTile(world *Overworld, pos image.Point) tileDescriptio
 		}
 	}
 	for _, city := range world.Cities {
-		if city.X == x && city.Y == y {
+		if city.X == x && city.Y == y && city.Plane == m.Plane {
 			cityName = city.String()
+			if world.Fog.GetFog(x, y) == data.FogTypeVisible && city.ReignProvider != nil {
+				owner := game.GetPlayerByBanner(city.GetBanner())
+				if name := cityview.ScoutOwner(game.Model.GetHumanPlayer(), owner, true); name != "" {
+					feature("Owner  ·  " + name)
+				}
+			}
 			break
 		}
 	}

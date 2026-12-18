@@ -14,12 +14,12 @@ import (
 func TestScoutRuler(t *testing.T) {
 	viewer, owner := new(player.Player), new(player.Player)
 	owner.Wizard.Banner = data.BannerBrown
-	if scoutRuler(viewer, owner, true) != "Independent" || scoutRuler(viewer, owner, false) != "" {
+	if ScoutOwner(viewer, owner, true) != "Neutral" || scoutTreaty(viewer, owner, true) != "Independent" || ScoutOwner(viewer, owner, false) != "" {
 		t.Fatal("unseen town or neutral")
 	}
 	owner.Wizard.Banner = data.BannerRed
 	owner.Wizard.Name = "Sera"
-	if scoutRuler(viewer, owner, true) != "Unknown wizard" || scoutRelation(viewer, owner, true) != nil || len(viewer.PlayerRelations) != 0 {
+	if ScoutOwner(viewer, owner, true) != "Unknown wizard" || scoutRelation(viewer, owner, true) != nil || len(viewer.PlayerRelations) != 0 {
 		t.Fatal("premature introduction")
 	}
 	r := new(player.Relationship)
@@ -32,10 +32,10 @@ func TestScoutRuler(t *testing.T) {
 		{data.TreatyNone, 0, "Sera · No treaty"}, {data.TreatyPact, 0, "Sera · Pact"}, {data.TreatyWar, 0, "Sera · At war"}, {data.TreatyAlliance, 5, "Sera · Alliance"}, {data.TreatyNone, 7, "Sera · Peace (7)"},
 	} {
 		r.Treaty, r.PeaceCounter = tc.treaty, tc.peace
-		if got := scoutRuler(viewer, owner, true); got != tc.want {
+		if got := ScoutOwner(viewer, owner, true) + " · " + scoutTreaty(viewer, owner, true); got != tc.want {
 			t.Errorf("got %q, want %q", got, tc.want)
 		}
-		if scoutRelation(viewer, owner, true) != r || scoutRelation(viewer, owner, false) != nil || scoutRuler(viewer, owner, false) != "" {
+		if scoutRelation(viewer, owner, true) != r || scoutRelation(viewer, owner, false) != nil || ScoutOwner(viewer, owner, false) != "" || scoutTreaty(viewer, owner, false) != "" {
 			t.Fatal("revealed owner outside sight")
 		}
 	}

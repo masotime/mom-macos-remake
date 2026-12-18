@@ -9,6 +9,7 @@ import (
 	citylib "github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/cityview"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 	"github.com/kazzmir/master-of-magic/lib/set"
@@ -17,6 +18,7 @@ import (
 func init() {
 	probes["civic"] = (*audit).civic
 	probes["scout"] = (*audit).scout
+	probes["owners"] = (*audit).owners
 	probes["construction"] = (*audit).construction
 }
 
@@ -182,11 +184,52 @@ func (q *audit) civic() {
 	q.inspect("CC11", 17, func(y coroutine.YieldFunc) { q.doInput(y, "Set Name", "Étoile", 80, 100) })
 }
 
+func (q *audit) owners() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	town := testTown(p.FindFortressCity(), true)
+	fog := p.GetFog(town.Plane)
+	rival, neutral := q.army(false).Player.(*player.Player), q.army(false).Player.(*player.Player)
+	rival.Wizard.Name, rival.Wizard.Banner = "Soraya", data.BannerPurple
+	if p.GetBanner() == data.BannerPurple {
+		rival.Wizard.Banner = data.BannerGreen
+	}
+	neutral.Wizard.Banner = data.BannerBrown
+	world := &Overworld{Map: q.GetMap(town.Plane), Cities: []*citylib.City{town}, Fog: fog}
+	players, relations, old := q.Model.Players, p.PlayerRelations, fog[town.X][town.Y]
+	defer func() { q.Model.Players, p.PlayerRelations, fog[town.X][town.Y] = players, relations, old }()
+	// Use a separate roster for two owner changes at the same map square.
+	p.PlayerRelations = map[*player.Player]*player.Relationship{rival: {Treaty: data.TreatyWar}}
+	for i, owner := range []*player.Player{rival, neutral, rival} {
+		town.ReignProvider = owner
+		fog[town.X][town.Y] = data.FogTypeVisible
+		if i == 2 {
+			fog[town.X][town.Y] = data.FogTypeExplored
+		}
+		q.inspect(fmt.Sprintf("CO%d-town", i), 22, func(y coroutine.YieldFunc) { q.doEnemyCityView(y, town, p, owner) })
+		q.wide(fmt.Sprintf("CO%d-hover", i), func(dst *ebiten.Image) {
+			q.Draw(dst)
+			q.Model.Players = []*player.Player{p, rival, neutral}
+			q.drawTileSummary(dst, world, image.Pt(town.X, town.Y), image.Rect(1150, 460, 1230, 540))
+			q.Model.Players = players
+		})
+	}
+}
+
 func (q *audit) scout() {
 	defer panelSession()()
 	p := q.Model.GetHumanPlayer()
-	other := q.Model.Players[1]
-	c := testTown(other.FindFortressCity(), true)
+	// The first rival may already have lost their fortress in a loaded campaign.
+	other := q.army(false).Player.(*player.Player)
+	base := p.FindFortressCity()
+	for _, candidate := range q.Model.Players {
+		if candidate != p && candidate.FindFortressCity() != nil {
+			other, base = candidate, candidate.FindFortressCity()
+			break
+		}
+	}
+	c := testTown(base, true)
+	c.ReignProvider = other
 	fog := p.GetFog(c.Plane)
 	old := fog[c.X][c.Y]
 	defer func() { fog[c.X][c.Y] = old }()

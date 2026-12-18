@@ -2716,7 +2716,7 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
             useOptions.ColorScale.ScaleAlpha(getAlpha())
 
             if scale.HD {
-                drawScoutTown(screen, city, panel, currentUnitName, scoutRuler(player, otherPlayer, visible), visible, stack != nil, getAlpha())
+                drawScoutTown(screen, city, panel, currentUnitName, player, otherPlayer, visible, stack != nil, getAlpha())
                 ui.StandardDraw(screen)
                 return
             }
