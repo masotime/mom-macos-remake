@@ -3,6 +3,7 @@ package combat
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"slices"
 	"testing"
@@ -85,9 +86,24 @@ func TestBattleRealmStats(t *testing.T) {
 }
 
 func TestTorinFightsAsLife(t *testing.T) {
+	fresh := hero.MakeHeroSimple(hero.HeroTorin)
+	// The save contains a roster ID. Loading an existing campaign
+	// must pick up the corrected affinity without changing the save.
+	stored := hero.SerializeHero(fresh)
+	restored := hero.ReconstructHero(&stored, spellbook.Spells{}, &units.NoEnchantments{}, &units.NoExperienceInfo{})
+	t.Run("fresh against enemy spell", func(t *testing.T) { checkTorinLight(t, fresh, false) })
+	t.Run("restored with own spell", func(t *testing.T) { checkTorinLight(t, restored, true) })
+}
+
+func checkTorinLight(t *testing.T, torin *hero.Hero, friendly bool) {
+	t.Helper()
 	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSpearmen)
-	u := m.AttackingArmy.AddUnit(hero.MakeHeroSimple(hero.HeroTorin))
+	u := m.AttackingArmy.AddUnit(torin)
 	u.Model, u.Team = m, TeamAttacker
+	caster := m.DefendingArmy
+	if friendly {
+		caster = m.AttackingArmy
+	}
 	if !u.Unit.IsHero() || u.GetRealm() != data.LifeMagic {
 		t.Fatal("Torin needs both hero equipment and Life affinity")
 	}
@@ -96,7 +112,7 @@ func TestTorinFightsAsLife(t *testing.T) {
 		spell data.CombatEnchantment
 		delta int
 	}{{data.CombatEnchantmentTrueLight, 1}, {data.CombatEnchantmentDarkness, -1}} {
-		m.DefendingArmy.AddEnchantment(test.spell)
+		caster.AddEnchantment(test.spell)
 		for i, k := range []units.Stat{units.Melee, units.Armor, units.Resist} {
 			var changes units.StatTrace
 			got := u.StatValue(k, &changes)
@@ -108,6 +124,6 @@ func TestTorinFightsAsLife(t *testing.T) {
 		if u.GetRangedAttackPower() != 0 {
 			t.Fatal("a realm modifier granted a ranged attack")
 		}
-		m.DefendingArmy.RemoveEnchantment(test.spell)
+		caster.RemoveEnchantment(test.spell)
 	}
 }
