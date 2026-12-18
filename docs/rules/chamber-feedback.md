@@ -24,3 +24,12 @@ These are player reports and requested checks. Verify rules and music against Cl
 | Summoning music | Trace Classic’s music selection by summon rarity, including the starting cue and length. Compare four rarities in Studio. |
 | Detect Magic | Watch a rival summon with Detect Magic active. Check the rival’s identity and visibility on both a cold and a warm start. Hold the report until the player acknowledges it by click, Escape or another explicit input. |
 | Firelight | Animate the flames and reflected light in the wall sconces during summoning and Spell of Mastery. Check loop boundaries and both pillar positions. |
+
+### Detect Magic playback check
+
+On 18 December the short Fire Giant report in Cutscene Studio showed all 14 casters at ticks 1, 52 and 100, and Merlin again after cycling through the cast. This covered the shared summoning renderer. A live rival cast through the campaign event queue still needs a check.
+
+Two details matter for that test.
+
+* [The HD shot](../../game/magic/summon/hd.go) starts the short report at tick 300. [Update](../../game/magic/summon/summon.go) advances it through tick 400 and ends it automatically, giving the player about 1.7 seconds to identify the caster.
+* In [doSummon](../../game/magic/game/game.go), a failed `Prepare` logs a summoning error and continues. If the caster is missing, the HD shot can still show the chamber and guest. Check the application log and bundled `summon-NN.reel` for the rival before attributing a missing wizard to timing.
