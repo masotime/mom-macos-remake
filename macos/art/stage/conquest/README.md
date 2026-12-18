@@ -24,6 +24,16 @@ open "$page"
 
 Use ↑ and ↓ for actor, ← and → for pose and 1–7 for shot. **Overlay reference** compares the silhouettes during discovery. **Grid** helps check the crown, face, brooch, cuffs and hem. **Light ground** reveals dark fringes along hair and veils. The page contains three exposures per shot. Check motion, shadows, timing and compositing in [Cutscene Studio](../../../studios/README.md#compare-the-cast). For the other shots the relative scale changes with the camera. The close-up is shown before the circular aperture.
 
+The [4K motion comparison](../../../../dist/Previews/Chamber-cast.mp4) plays all 14 wizards together at 30 fps. Gold diamonds mark the costumes fitted from wrist to wrist. Watch the folds under the extended arm in Discovery and across the chest in Defense. Surrender starts at the raised guard and follows the other outcome. The silent comparison isolates each performance from the game effects. Use the chapter menu to switch shots.
+
+Rebuild the comparison after packing the takes. [The exporter](review_motion.py) reads the matching `motion/` files to identify the robe cut. It uses NumPy, FFmpeg with libx264 and `rsvg-convert` from librsvg. No game installation is needed. Omit `--roles` for all seven chapters.
+
+```sh
+reel="$(mktemp -d)/Chamber-cast.mp4"
+python3.11 macos/art/stage/conquest/review_motion.py --out "$reel" --roles study defend surrender
+open "$reel"
+```
+
 [Merlin in motion](../../../../dist/Previews/Compare-Merlin.html) pairs each original screenshot with the corresponding moving shot. Both Display P3 references were converted to sRGB before comparison with the in-game captures. The review files and audio stay local.
 
 The [discovery comparison on this Mac](../../../../dist/Previews/Merlin-in-engine.jpg) pairs the supplied 1694 × 1204 screenshot with frame 400 of the new performance. The right side is a 1406 × 1000 crop starting at (398, 364) in the 2240 × 1400 stage. The plinth, book and windows are registration marks. Keep these fixed when comparing the hairline, gesture, hands and shoes. The [viewer](review.html) preserves the original 88 × 88 painting at (69, 89) inside the new 96 × 96 camera field at (65, 82). The raised arm follows the painting. More of the near sleeve's gold lining is visible in the moving garment. The altered angle and folds of the near hand make this difference most visible at the peak.
@@ -62,6 +72,8 @@ The early solver compared each sleeve with a smaller body proxy. The rendered bo
 In [surcoat.py](surcoat.py) the fronts and backs share the 56 vertices around each armhole with the sleeves. The chest can pull in response to either wrist. The neckline and sash constrain a single 3,916-vertex garment. The rolled neck edge follows the solved collar. The belt is woven into the pinned bottom courses. The upper pleats of the separate train tuck inside it. On the bell sleeves, the two faces of each triangle carry different finishes. Adding thickness after the solve introduced intersections on tight folds, so there is no extra shell, rigid shoulder cover or overlapping cape on these takes.
 
 The two cuts can coexist. A motion archive with one set of positions per frame carries the joined garment. Two sets contain the earlier independent sleeves. The renderer checks the hash of the motion before it resumes an incomplete shot. Use a fresh directory when changing the pattern. Refit both `defend` and `surrender` together since they must match across the branch.
+
+Tlaloc’s discovery camera keeps the floor edge fixed and adds 28 mm of headroom. With the larger head proportions, the crest brushed the top of the shot during the opening nod. Exposure 2 now clears the top by eight pixels on the 672-pixel reel. `test_plumes` checks the curved feather surfaces at four poses. The packer checks all 206 silhouettes.
 
 | Wizard | Joined upper robe in this pass | Retained for a later fitting |
 | --- | --- | --- |
