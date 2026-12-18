@@ -7,6 +7,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 // Spell targeting and other stack pickers use the same list. The full
@@ -51,7 +52,7 @@ func hdUnitChoices(ui *uilib.UI, stack []UnitView, title string, clicked func(Un
 				if len(u.GetEnchantments()) > 0 {
 					skin.Outline(dst, image.Rect(35, y+1, 35+h-2, y+h-1), skin.Gold, alpha)
 				}
-				skin.Text(dst, u.GetName(), image.Rect(59, y, 132, y+h), 9.2, skin.Cream, alpha)
+				skin.Text(dst, units.DisplayName(u), image.Rect(59, y, 132, y+h), 9.2, skin.Cream, alpha)
 				for col, index := range []int{0, 1, 2, 4, 5} {
 					x := 133 + col*31
 					var icon *ebiten.Image

@@ -219,7 +219,7 @@ func (city *City) ProducingString() string {
     }
 
     if !city.ProducingUnit.Equals(units.UnitNone) {
-        return city.ProducingUnit.Name
+        return city.ProducingUnit.DisplayName()
     }
 
     return ""

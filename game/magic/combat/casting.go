@@ -6,6 +6,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 func initialSkill(p ArmyPlayer) int {
@@ -112,9 +113,9 @@ func (model *CombatModel) finishCounter(army *Army, caster *ArmyUnit, spell spel
 		charges, skill := caster.SpellCharges[base], caster.CastingSkill
 		pay(false)
 		if caster.SpellCharges[base] < charges {
-			cost = fmt.Sprintf("%s spent one charge.", caster.Unit.GetName())
+			cost = fmt.Sprintf("%s spent one charge.", units.DisplayName(caster.Unit))
 		} else {
-			cost = fmt.Sprintf("%s spent %g casting skill.", caster.Unit.GetName(), skill-caster.CastingSkill)
+			cost = fmt.Sprintf("%s spent %g casting skill.", units.DisplayName(caster.Unit), skill-caster.CastingSkill)
 		}
 	}
 	source := "Counter Magic"

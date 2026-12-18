@@ -2628,7 +2628,7 @@ func (model *CombatModel) ApplyImmolationDamage(defender *ArmyUnit, immolationDa
     if immolationDamage > 0 {
         hurt, _ := ApplyAreaDamage(defender, immolationDamage, units.DamageImmolation, 0)
         model.RemoteDamage(defender, DamageNormal, hurt)
-        model.AddLogEvent(fmt.Sprintf("%v is immolated for %v damage. HP now %v", defender.Unit.GetName(), hurt, defender.GetHealth()))
+        model.AddLogEvent(fmt.Sprintf("%v is immolated for %v damage. HP now %v", units.DisplayName(defender.Unit), hurt, defender.GetHealth()))
         return hurt
     }
 

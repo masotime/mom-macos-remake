@@ -225,9 +225,9 @@ func (e *ExtraEncounter) GuardReport(w Wizard) []string {
 	if e.FoughtBy != nil && e.FoughtBy.Contains(w) {
 		for _, u := range e.Units[1:] {
 			if !first.Equals(u) {
-				return []string{first.Name, u.Name}
+				return []string{first.DisplayName(), u.DisplayName()}
 			}
 		}
 	}
-	return []string{first.Name}
+	return []string{first.DisplayName()}
 }

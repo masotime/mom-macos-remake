@@ -104,9 +104,9 @@ func recruitmentList(p *player.Player) []units.StackUnit {
 func upkeepUnit(p *player.Player, u units.StackUnit) string {
 	x, y, plane := u.GetX(), u.GetY(), u.GetPlane()
 	if c := p.FindCity(x, y, plane); c != nil {
-		return u.GetName() + " in " + c.Name
+		return units.DisplayName(u) + " in " + c.Name
 	}
-	return fmt.Sprintf("%s on %s (%d, %d)", u.GetName(), plane, x, y)
+	return fmt.Sprintf("%s on %s (%d, %d)", units.DisplayName(u), plane, x, y)
 }
 
 // Freeze production and food sales before removing anything. The two

@@ -1594,7 +1594,7 @@ func (game *Game) showOutpost(yield coroutine.YieldFunc, city *citylib.City, sta
                     quit = true
                 },
                 Tooltip: func(element *uilib.UIElement) (string, *font.Font) {
-                    return unit.GetName(), fonts.SmallFont
+                    return units.DisplayName(unit), fonts.SmallFont
                 },
                 Draw: func(element *uilib.UIElement, screen *ebiten.Image){
                     if scale.HD {
@@ -3525,7 +3525,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
             for _, unit := range stack.ActiveUnits() {
                 if !city.CanEnter(unit) {
                     stopMoving = true
-                    game.Events <- &GameEventNotice{Message: fmt.Sprintf("%v can not enter the city of %v", unit.GetRawUnit().Name, city.Name)}
+                    game.Events <- &GameEventNotice{Message: fmt.Sprintf("%v can not enter the city of %v", units.DisplayName(unit), city.Name)}
                     break quitMoving
                 }
             }
@@ -4338,7 +4338,7 @@ func (game *Game) confirmLairEncounter(yield coroutine.YieldFunc, encounter *map
 
     guardianName := ""
     if len(encounter.Units) > 0 {
-        guardianName = encounter.Units[0].Name
+        guardianName = encounter.Units[0].DisplayName()
     }
 
     var animation *util.Animation
@@ -5468,7 +5468,7 @@ func (game *Game) DumpInfo(x int, y int) {
             log.Printf("Stack owned by %v", stackOwner.Wizard.Name)
             for _, unit := range stack.Units() {
                 if unit.GetBusy() == units.BusyStatusBuildRoad {
-                    log.Printf(" Road work remaining for %v: %d", unit.GetRawUnit().Name, unit.WorkTurns())
+                    log.Printf(" Road work remaining for %v: %d", units.DisplayName(unit), unit.WorkTurns())
                 }
             }
         }

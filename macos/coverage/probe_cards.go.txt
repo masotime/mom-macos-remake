@@ -4,14 +4,49 @@ import (
 	"fmt"
 	"image"
 
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/cityview"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/game/magic/unitview"
 )
 
-func init() { probes["cards"] = (*audit).cards }
+func init() {
+	probes["cards"] = (*audit).cards
+	probes["names"] = (*audit).names
+}
+
+func (q *audit) names() {
+	p := q.Model.GetHumanPlayer()
+	c := testTown(p.FindFortressCity(), true)
+	c.Race = data.RaceHighElf
+	c.ProducingBuilding, c.ProducingUnit = building.BuildingNone, units.HighElfSwordsmen
+	build := cityview.MakeBuildScreen(q.Cache, c)
+	for range 20 {
+		build.Update()
+	}
+	q.centered("TN01", build.Draw)
+	stack, stacks := p.SelectedStack, p.Stacks
+	defer func() { p.SelectedStack, p.Stacks = stack, stacks }()
+	var troops []units.StackUnit
+	for _, raw := range []units.Unit{units.OrcSwordsmen, units.HighElfSwordsmen, units.Longbowmen, units.HighMenMagician, units.OrcHalberdiers, units.HighElfSpearmen} {
+		u := units.MakeOverworldUnitFromUnit(raw, c.X, c.Y, c.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
+		u.AddExperience(60)
+		troops = append(troops, u)
+	}
+	p.SelectedStack = player.MakeUnitStackFromUnits(troops)
+	p.Stacks = []*player.UnitStack{p.SelectedStack}
+	q.window("TN02")
+	q.battlefield(combat.CombatLandscapeGrass, data.PlaneArcanus, func(c *combat.CombatScreen) {
+		c.Model.SelectedUnit = c.Model.DefendingArmy.GetUnits()[2]
+		c.Model.HighlightedUnit = c.Model.AttackingArmy.GetUnits()[0]
+		q.centered("TN03", c.Draw)
+	})
+}
 
 func (q *audit) cards() {
 	before := q.HudUI.Counter

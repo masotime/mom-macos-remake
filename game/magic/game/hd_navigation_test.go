@@ -229,7 +229,7 @@ func TestHoverSurvey(t *testing.T) {
 	m.ExtraMap[p][maplib.ExtraKindEncounter] = enc
 	for _, known := range []bool{false, true} {
 		d := g.describeTile(w, p).details
-		if (d[len(d)-1].text == enc.Units[0].Name) != known {
+		if (d[len(d)-1].text == "High Men Swordsmen") != known {
 			t.Fatal("incorrect scouting details", d)
 		}
 		enc.ExploredBy.Insert(g.Model.Players[0])
@@ -237,7 +237,7 @@ func TestHoverSurvey(t *testing.T) {
 	enc.Units = append(enc.Units, units.Ghoul)
 	enc.Scout(g.Model.Players[0], true)
 	d := g.describeTile(w, p).details
-	if d[len(d)-2].text != enc.Units[0].Name || d[len(d)-1].text != enc.Units[1].Name {
+	if d[len(d)-2].text != "High Men Swordsmen" || d[len(d)-1].text != enc.Units[1].Name {
 		t.Fatal("second surviving guard missing from surveyed tile", d)
 	}
 	for _, tile := range []image.Rectangle{image.Rect(0, 1335, 150, 1440), image.Rect(1960, 1320, 2100, 1440)} {

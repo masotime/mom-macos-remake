@@ -941,7 +941,7 @@ func (combat *CombatScreen) AddSelectTargetsElements(targets []*ArmyUnit, title 
 
     for _, target := range targets {
         selections = append(selections, uilib.Selection{
-            Name: target.Unit.GetName(),
+            Name: units.DisplayName(target.Unit),
             Action: func(){
                 selected(target)
             },
@@ -1293,7 +1293,7 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
                 options.GeoM.Translate(85, 170)
                 scale.DrawScaled(screen, rightImage, &options)
 
-                combat.Fonts.HudFont.PrintOptions(screen, 96, 166, font.FontOptions{Scale: scale.ScaleAmount}, combat.Model.SelectedUnit.Unit.GetName())
+                combat.Fonts.HudFont.PrintOptions(screen, 96, 166, font.FontOptions{Scale: scale.ScaleAmount}, units.DisplayName(combat.Model.SelectedUnit.Unit))
 
                 plainAttack, _ := combat.ImageCache.GetImage("compix.lbx", 29, 0)
                 options.GeoM.Reset()
@@ -1443,7 +1443,7 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
                     combat.Model.RemoteUnitCastSpell(caster, spell)
 
                     if success {
-                        combat.Model.AddLogEvent(fmt.Sprintf("%v casts %v", caster.Unit.GetName(), spell.Name))
+                        combat.Model.AddLogEvent(fmt.Sprintf("%v casts %v", units.DisplayName(caster.Unit), spell.Name))
                         combat.PlaySound(spell)
                     } else {
                         combat.Model.RemoteSpellFailed(spell)
@@ -1474,7 +1474,7 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
 
         selections := []uilib.Selection{
             {Name: player.GetWizard().Name, Action: doPlayerSpell},
-            {Name: caster.Unit.GetName(), Action: doUnitSpell},
+            {Name: units.DisplayName(caster.Unit), Action: doUnitSpell},
             {Name: "Cancel", Action: func(){}},
         }
         if scale.HD {
@@ -2423,7 +2423,7 @@ func (combat *CombatScreen) doMoveUnit(yield coroutine.YieldFunc, mover *ArmyUni
         mover.CurrentPath = path
         targetX, targetY := path[0].X, path[0].Y
 
-        combat.Model.AddLogEvent(fmt.Sprintf("Moving %v %v,%v -> %v,%v", mover.Unit.GetName(), mover.X, mover.Y, targetX, targetY))
+        combat.Model.AddLogEvent(fmt.Sprintf("Moving %v %v,%v -> %v,%v", units.DisplayName(mover.Unit), mover.X, mover.Y, targetX, targetY))
 
         angle := math.Atan2(float64(targetY) - mover.MoveY, float64(targetX) - mover.MoveX)
 
@@ -2559,7 +2559,7 @@ func (combat *CombatScreen) doMelee(yield coroutine.YieldFunc, attacker *ArmyUni
         sound.Play()
     }
 
-    combat.Model.AddLogEvent(fmt.Sprintf("%v attacks %v", attacker.Unit.GetName(), defender.Unit.GetName()))
+    combat.Model.AddLogEvent(fmt.Sprintf("%v attacks %v", units.DisplayName(attacker.Unit), units.DisplayName(defender.Unit)))
 
     if combat.Model.Remote != nil && combat.Model.IsRemoteUnit(attacker) {
         done := false
@@ -3144,7 +3144,7 @@ func (combat *CombatScreen) ShowUnitInfo(screen *ebiten.Image, unit *ArmyUnit){
     height := 45
     vector.FillRect(screen, float32(scale.Scale(x1)), float32(scale.Scale(y1)), float32(scale.Scale(width)), float32(scale.Scale(height)), color.NRGBA{R: 0, G: 0, B: 0, A: 100}, false)
     vector.StrokeRect(screen, float32(scale.Scale(x1)), float32(scale.Scale(y1)), float32(scale.Scale(width)), float32(scale.Scale(height)), float32(scale.Scale(1)), color.NRGBA{R: 0x27, G: 0x4e, B: 0xdc, A: 100}, false)
-    combat.Fonts.InfoFont.PrintOptions(screen, float64(x1 + 35), float64(y1 + 2), font.FontOptions{Justify: font.FontJustifyCenter, DropShadow: true, Scale: scale.ScaleAmount}, fmt.Sprintf("%v", unit.Unit.GetName()))
+    combat.Fonts.InfoFont.PrintOptions(screen, float64(x1 + 35), float64(y1 + 2), font.FontOptions{Justify: font.FontJustifyCenter, DropShadow: true, Scale: scale.ScaleAmount}, fmt.Sprintf("%v", units.DisplayName(unit.Unit)))
 
     meleeImage, _ := combat.ImageCache.GetImage("compix.lbx", 61, 0)
     var options ebiten.DrawImageOptions
@@ -3703,7 +3703,7 @@ func (combat *CombatScreen) ShowCombatInfo(screen *ebiten.Image) {
             unitX := startX + (i % 3) * 49
             unitY := startY + (i / 3) * unitFont.Height() * 5
 
-            unitFont.PrintOptions(subScreen, float64(unitX), float64(unitY), font.FontOptions{Scale: scale.ScaleAmount, Options: &fontOptions}, unit.Unit.GetName())
+            unitFont.PrintOptions(subScreen, float64(unitX), float64(unitY), font.FontOptions{Scale: scale.ScaleAmount, Options: &fontOptions}, units.DisplayName(unit.Unit))
             unitY += unitFont.Height()
             unitFont.PrintOptions(subScreen, float64(unitX), float64(unitY), font.FontOptions{Scale: scale.ScaleAmount, Options: &fontOptions}, fmt.Sprintf("%v/%v HP", unit.GetHealth(), unit.GetMaxHealth()))
             unitY += unitFont.Height()

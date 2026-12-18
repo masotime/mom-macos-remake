@@ -879,7 +879,7 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
             if cityScreen.City.ProducingBuilding != buildinglib.BuildingNone {
                 name = cityScreen.City.BuildingInfo.Name(cityScreen.City.ProducingBuilding)
             } else {
-                name = cityScreen.City.ProducingUnit.Name
+                name = cityScreen.City.ProducingUnit.DisplayName()
             }
             if scale.HD {
                 message := rushQuote(name, cityScreen.City.Name, buyAmount, cityScreen.Player.Gold)
@@ -2548,7 +2548,7 @@ func (cityScreen *CityScreen) Draw(screen *ebiten.Image, mapView func (screen *e
     } else if !cityScreen.City.ProducingUnit.IsNone() {
         if scale.HD {
             drawRecruit(screen, cityScreen.City.ProducingUnit)
-            cityScreen.Fonts.ProducingFont.PrintOptions(screen, 237, 179, font.FontOptions{Justify: font.FontJustifyCenter, DropShadow: true, Scale: scale.ScaleAmount}, cityScreen.City.ProducingUnit.Name)
+            cityScreen.Fonts.ProducingFont.PrintOptions(screen, 237, 179, font.FontOptions{Justify: font.FontJustifyCenter, DropShadow: true, Scale: scale.ScaleAmount}, cityScreen.City.ProducingUnit.DisplayName())
         } else if images, err := cityScreen.ImageCache.GetImages(cityScreen.City.ProducingUnit.CombatLbxFile, cityScreen.City.ProducingUnit.GetCombatIndex(units.FacingRight)); err == nil {
             var options ebiten.DrawImageOptions
             use := images[2]
@@ -2556,7 +2556,7 @@ func (cityScreen *CityScreen) Draw(screen *ebiten.Image, mapView func (screen *e
             options.GeoM.Translate(238, 168)
             unitview.RenderCombatTile(screen, &cityScreen.ImageCache, options)
             unitview.RenderCombatUnit(screen, use, options, cityScreen.City.ProducingUnit.Count, 0, nil, data.UnitEnchantmentNone, 0, nil)
-            cityScreen.Fonts.ProducingFont.PrintOptions(screen, 237, 179, font.FontOptions{Justify: font.FontJustifyCenter, DropShadow: true, Scale: scale.ScaleAmount}, cityScreen.City.ProducingUnit.Name)
+            cityScreen.Fonts.ProducingFont.PrintOptions(screen, 237, 179, font.FontOptions{Justify: font.FontJustifyCenter, DropShadow: true, Scale: scale.ScaleAmount}, cityScreen.City.ProducingUnit.DisplayName())
         }
 
         showWork = true
@@ -2809,7 +2809,7 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
                 group.AddElement(&uilib.UIElement{
                     Rect: rect,
                     Inside: func(element *uilib.UIElement, x int, y int){
-                        currentUnitName = unit.GetName()
+                        currentUnitName = units.DisplayName(unit)
                         inside = i
                     },
                     NotInside: func(element *uilib.UIElement){

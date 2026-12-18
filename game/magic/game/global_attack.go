@@ -46,14 +46,14 @@ func (g *Game) globalAttack(caster *player.Player, s spellbook.Spell, blocked fu
 			for _, u := range slices.Clone(stack.Units()) {
 				if globalVictim(u, wish, roll) {
 					if p.IsHuman() {
-						lost = append(lost, u.GetName()+" was lost.")
+						lost = append(lost, units.DisplayName(u)+" was lost.")
 					}
 					g.Model.spellCasualty(p, u)
 				}
 			}
 			for _, u := range g.Model.drown(p, x, y, z) {
 				if p.IsHuman() {
-					lost = append(lost, u.GetName()+" was stranded at sea.")
+					lost = append(lost, units.DisplayName(u)+" was stranded at sea.")
 				}
 			}
 		}
@@ -69,7 +69,7 @@ func (m *GameModel) shakeGarrison(p *player.Player, c *city.City, faces, hits in
 		if u.IsFlying() || u.HasAbility(data.AbilityNonCorporeal) || roll(faces) >= hits {
 			continue
 		}
-		lost = append(lost, fmt.Sprintf("%s fell at %s.", u.GetName(), c.Name))
+		lost = append(lost, fmt.Sprintf("%s fell at %s.", units.DisplayName(u), c.Name))
 		m.spellCasualty(p, u)
 	}
 	return lost

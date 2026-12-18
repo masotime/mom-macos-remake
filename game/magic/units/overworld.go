@@ -548,7 +548,7 @@ func (unit *OverworldUnit) GetName() string {
 }
 
 func (unit *OverworldUnit) GetFullName() string {
-    return unit.GetName()
+    return unit.Unit.DisplayName()
 }
 
 func (unit *OverworldUnit) GetCombatLbxFile() string {

@@ -219,7 +219,7 @@ func (a *account) gold(p *player.Player) {
 	for u := range p.Units() {
 		cost := u.GetUpkeepGold()
 		wages += cost
-		a.upkeep(wagesGroup, "Army · "+u.GetName(), unitOrigin(p, u), cost)
+		a.upkeep(wagesGroup, "Army · "+units.DisplayName(u), unitOrigin(p, u), cost)
 	}
 	fame := p.GetFame()
 	discount := min(wages, fame)
@@ -246,7 +246,7 @@ func (a *account) food(p *player.Player) {
 		}
 	}
 	for u := range p.Units() {
-		a.upkeep(wagesGroup, "Army · "+u.GetName(), unitOrigin(p, u), u.GetUpkeepFood())
+		a.upkeep(wagesGroup, "Army · "+units.DisplayName(u), unitOrigin(p, u), u.GetUpkeepFood())
 	}
 	a.note = foodConversion(a.net())
 }
@@ -262,9 +262,9 @@ func (a *account) mana(p *player.Player, world EmpireEconomy) {
 		if cost < u.GetUpkeepMana() {
 			origin += fmt.Sprintf(" · Conjurer saves %d", u.GetUpkeepMana()-cost)
 		}
-		a.upkeep(wagesGroup, "Army · "+u.GetName(), origin, cost)
+		a.upkeep(wagesGroup, "Army · "+units.DisplayName(u), origin, cost)
 		for _, spell := range u.GetUpkeepEnchantments() {
-			a.upkeep(unitGroup, "Unit · "+spell.Name(), u.GetName()+" · "+unitOrigin(p, u), spell.UpkeepMana())
+			a.upkeep(unitGroup, "Unit · "+spell.Name(), units.DisplayName(u)+" · "+unitOrigin(p, u), spell.UpkeepMana())
 		}
 	}
 	for _, spell := range world.GetCityEnchantmentsByBanner(p.GetBanner()) {

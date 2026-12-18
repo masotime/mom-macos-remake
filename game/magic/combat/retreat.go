@@ -6,6 +6,7 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 func (m *CombatModel) protectedRetreat(army *Army) bool {
@@ -44,7 +45,7 @@ func (m *CombatModel) retreatPrompt(army *Army) string {
 			continue
 		case 1:
 			trapped++
-			name = u.Unit.GetName()
+			name = units.DisplayName(u.Unit)
 		default:
 			if u.Unit.IsHero() {
 				heroes = 100 / die
@@ -57,7 +58,7 @@ func (m *CombatModel) retreatPrompt(army *Army) string {
 	for _, u := range army.deployed {
 		if u.uninvolved {
 			trapped++
-			name = u.Unit.GetName()
+			name = units.DisplayName(u.Unit)
 		}
 	}
 	if trapped == 1 {

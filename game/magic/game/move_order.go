@@ -7,6 +7,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
@@ -71,7 +72,7 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 		}
 		for _, unit := range party.ActiveUnits() {
 			if !to.CanEnter(unit) {
-				game.Events <- &GameEventNotice{Message: fmt.Sprintf("%v can not enter the city of %v", unit.GetRawUnit().Name, to.Name)}
+				game.Events <- &GameEventNotice{Message: fmt.Sprintf("%v can not enter the city of %v", units.DisplayName(unit), to.Name)}
 				return
 			}
 		}

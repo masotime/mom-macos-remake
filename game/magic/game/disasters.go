@@ -13,6 +13,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 func (g *Game) worldEnchantments() {
@@ -120,7 +121,7 @@ func (g *Game) chaosRifts(p *player.Player, roll func(int) int) {
 			strikeUnit(u, "Chaos Rift", roll)
 			if u.GetHealth() <= 0 {
 				if p.IsHuman() {
-					lost = append(lost, fmt.Sprintf("%s fell at %s.", u.GetName(), c.Name))
+					lost = append(lost, fmt.Sprintf("%s fell at %s.", units.DisplayName(u), c.Name))
 				}
 				g.Model.spellCasualty(p, u)
 			}
@@ -181,7 +182,7 @@ func (g *Game) meteorStorm(caster *player.Player, roll func(int) int) {
 			if p.IsHuman() {
 				for _, u := range before {
 					if u.GetHealth() <= 0 {
-						lost = append(lost, u.GetName()+" perished in the storm.")
+						lost = append(lost, units.DisplayName(u)+" perished in the storm.")
 					}
 				}
 			}

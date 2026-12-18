@@ -10,6 +10,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
@@ -73,7 +74,7 @@ func (v *hdView) drawOrder(screen *ebiten.Image, arrival int) {
 		badge(screen, bounds(left+(i%3)*size+3, top+row*size+3, size-6, size-6), unitPortrait(u), u.GetBanner().Color(), true)
 		i++
 	}
-	group := leader.GetName()
+	group := units.DisplayName(leader)
 	if n > 1 {
 		group = fmt.Sprintf("%d units", n)
 	}

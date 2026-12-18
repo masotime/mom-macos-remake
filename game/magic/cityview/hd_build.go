@@ -57,7 +57,7 @@ func (b *BuildScreen) options() ([]productionOption, []productionOption) {
 	choices := c.ComputePossibleUnits()
 	slices.SortFunc(choices, func(a, d units.Unit) int { return cmp.Compare(a.Name, d.Name) })
 	for _, u := range choices {
-		recruits = append(recruits, productionOption{u.Name, building.BuildingNone, u, recruitArt(u)})
+		recruits = append(recruits, productionOption{u.DisplayName(), building.BuildingNone, u, recruitArt(u)})
 	}
 	return buildings, recruits
 }
@@ -345,7 +345,7 @@ func (b *BuildScreen) addBuildProjectHD(group *uilib.UIElementGroup, opt product
 		allows = append(allows, c.BuildingInfo.Name(id))
 	}
 	for _, u := range c.AllowedUnits(v) {
-		allows = append(allows, u.Name)
+		allows = append(allows, u.DisplayName())
 	}
 	cost := c.BuildingInfo.ProductionCost(v)
 	upkeep := c.BuildingInfo.UpkeepCost(v)

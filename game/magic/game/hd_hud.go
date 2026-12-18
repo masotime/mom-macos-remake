@@ -13,6 +13,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/game/magic/unitview"
 )
 
@@ -257,7 +258,13 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 				}
 				r := v.slot(i)
 				badge(screen, r, unitPortrait(u), u.GetBanner().Color(), s == stack && s.IsActive(u))
-				skin.DrawRank(screen, r.Min.X+7, r.Max.Y-55, 19, u.GetExperienceData().ToInt(), 1)
+				fullName := units.DisplayName(u)
+				raceLine := fullName != u.GetName()
+				top, medal := r.Max.Y-32, 19
+				if raceLine {
+					top, medal = r.Max.Y-48, 15
+				}
+				skin.DrawRank(screen, r.Min.X+7, top-medal-3, medal, u.GetExperienceData().ToInt(), 1)
 				if hp, total := u.GetHealth(), u.GetMaxHealth(); hp < total {
 					track := bounds(r.Min.X+5, r.Min.Y+5, r.Dx()-10, 11)
 					fill(screen, track.Inset(-2), color.RGBA{3, 11, 15, 255})
@@ -272,13 +279,19 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 				if point.In(r) {
 					frame(screen, r.Inset(-3), cream, 3)
 					hovered = fmt.Sprintf("%s  ·  %s", u.GetRace(), u.GetName())
+					if raceLine {
+						hovered = fullName
+					}
 					if aboard {
-						hovered = u.GetName() + "  ·  Aboard"
+						hovered = fullName + "  ·  Aboard"
 					} else if action := orderLabel(u.GetBusy()); action != "" {
-						hovered = u.GetName() + "  ·  " + action
+						hovered = fullName + "  ·  " + action
 					}
 				}
-				fill(screen, bounds(r.Min.X+4, r.Max.Y-32, r.Dx()-8, 28), color.RGBA{3, 12, 15, 218})
+				fill(screen, bounds(r.Min.X+4, top, r.Dx()-8, r.Max.Y-4-top), color.RGBA{3, 12, 15, 218})
+				if raceLine {
+					label(screen, u.GetRawUnit().Race.String(), r.Min.X+r.Dx()/2, top+10, 17, r.Dx()-12, false, gold)
+				}
 				label(screen, u.GetName(), r.Min.X+r.Dx()/2, r.Max.Y-18, 22, r.Dx()-12, false, cream)
 				i++
 			}

@@ -193,7 +193,7 @@ func (combat *CombatScreen) drawHDSelected(dst *ebiten.Image, u *ArmyUnit) {
 	}
 	hudBorder(dst, box, unitview.BannerCloth(u.Unit.GetBanner()), 5)
 	hudBorder(dst, box.Inset(-2), hudBrass, 2)
-	hudLabel(dst, u.Unit.GetName(), 865, 1198, 41, 235, hudGold)
+	hudLabel(dst, units.DisplayName(u.Unit), 865, 1198, 41, 235, hudGold)
 	ranged, supply := hudRanged(u)
 	attackY, moveY := 1252, 1307
 	if supply != "" {
@@ -375,9 +375,9 @@ func drawHDUnitInfo(dst *ebiten.Image, u *ArmyUnit) {
 	rank := u.GetExperienceData().ToInt()
 	if rank > 0 {
 		skin.DrawRank(dst, 1791, 42, 27, rank, 1)
-		hudLabel(dst, u.Unit.GetName(), 2033, 56, 42, 300, hudGold)
+		hudLabel(dst, units.DisplayName(u.Unit), 2033, 56, 42, 300, hudGold)
 	} else {
-		hudLabel(dst, u.Unit.GetName(), 1990, 56, 42, 405, hudGold)
+		hudLabel(dst, units.DisplayName(u.Unit), 1990, 56, 42, 405, hudGold)
 	}
 	if status := statusLine(u, 1); status != "" {
 		hudLabel(dst, status, 1990, 99, 32, 396, hudGold)
@@ -533,7 +533,7 @@ func (combat *CombatScreen) drawHDTarget(dst *ebiten.Image, x int, spell string,
 		if tile {
 			message, ink = "Invalid location", skin.Negative
 		} else if u := combat.Model.HighlightedUnit; u != nil && combat.IsUnitVisible(u) {
-			message, ink = "Cannot target "+u.Unit.GetName(), skin.Negative
+			message, ink = "Cannot target "+units.DisplayName(u.Unit), skin.Negative
 		}
 	} else if u := combat.Model.HighlightedUnit; !tile && combat.MouseState == CombatCast && u != nil && combat.IsUnitVisible(u) {
 		if warning := spellDefenseHint(spell, u); warning != "" {
@@ -590,7 +590,7 @@ func (combat *CombatScreen) drawHDOverview(dst *ebiten.Image) {
 			hp, maximum := u.GetHealth(), max(1, u.GetMaxHealth())
 			w := min(35, (x1-left)*3/10)
 			size := min(7., float64(step)*.62)
-			skin.Text(dst, u.Unit.GetName(), image.Rect(left, y, x1-w-3, y+step-3), size, skin.Cream, alpha)
+			skin.Text(dst, units.DisplayName(u.Unit), image.Rect(left, y, x1-w-3, y+step-3), size, skin.Cream, alpha)
 			skin.Center(dst, fmt.Sprintf("%d / %d", hp, maximum), image.Rect(x1-w-2, y, x1-2, y+step-3), size*.93, skin.Quiet, alpha)
 			c := skin.HealthColor(hp, maximum)
 			skin.Fill(dst, image.Rect(left, y+step-3, x1-2, y+step-2), skin.Ink, alpha)

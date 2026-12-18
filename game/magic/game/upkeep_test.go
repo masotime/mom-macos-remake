@@ -94,8 +94,8 @@ func TestUpkeepLocations(t *testing.T) {
 	// Simulate the loss of the empire's food supply after allocating jobs.
 	c.Farmers, c.Workers = 1, 2
 	want := []string{
-		"Spearmen in Supply disbanded for lack of food.",
-		"Spearmen on Arcanus (1, 1) disbanded for lack of food.",
+		"High Men Spearmen in Supply disbanded for lack of food.",
+		"High Men Spearmen on Arcanus (1, 1) disbanded for lack of food.",
 	}
 	if msg := g.upkeepWarning(p); !strings.Contains(msg, "2 food") || strings.Contains(msg, "gold") || strings.Contains(msg, "mana") {
 		t.Fatal(msg)

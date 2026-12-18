@@ -188,7 +188,7 @@ func TestArmyReportUsesOnlyObservedHits(t *testing.T) {
 	m.spellCasualty(owner, a)
 	m.spellCasualty(owner, c)
 	b.AdjustHealth(-2)
-	if got := seen.result("Ice Storm"); got != "3 HP damage · 1 unit lost\n"+a.GetName() {
+	if got := seen.result("Ice Storm"); got != "3 HP damage · 1 unit lost\nHigh Men Spearmen" {
 		t.Fatal(got)
 	}
 	if got := ours.result("Ice Storm"); !strings.Contains(got, "2 units lost") || !strings.Contains(got, c.GetName()) {

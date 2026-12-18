@@ -133,7 +133,7 @@ func (a armyObservation) result(name string) string {
 	var fallen []string
 	for _, u := range a.units {
 		if u.GetHealth() <= 0 {
-			fallen = append(fallen, u.GetName())
+			fallen = append(fallen, units.DisplayName(u))
 		} else {
 			hits += u.GetHealth()
 		}

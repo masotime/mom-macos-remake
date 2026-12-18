@@ -93,7 +93,7 @@ type PortraitUnit interface {
 }
 
 func UnitDisbandMessage(unit UnitView) string {
-    return fmt.Sprintf("Do you wish to disband the unit of %v?", unit.GetName())
+    return fmt.Sprintf("Do you wish to disband the unit of %v?", units.DisplayName(unit))
 }
 
 func MakeUnitContextMenu(cache *lbx.LbxCache, ui *uilib.UI, unit UnitView, doDisband func(), checks ...CardSafety) *uilib.UIElementGroup {
@@ -496,7 +496,7 @@ func MakeSmallListView(cache *lbx.LbxCache, ui *uilib.UI, stack []UnitView, titl
                 }
 
                 x, y = unitOptions.GeoM.Apply(float64(unitBack.Bounds().Dx() + 2), 5)
-                fonts.Medium.PrintOptions(screen, x, y, font.FontOptions{Options: &options, Scale: scale.ScaleAmount}, unit.GetName())
+                fonts.Medium.PrintOptions(screen, x, y, font.FontOptions{Options: &options, Scale: scale.ScaleAmount}, units.DisplayName(unit))
 
                 rightOptions := font.FontOptions{Justify: font.FontJustifyRight, Options: &options, Scale: scale.ScaleAmount}
 

@@ -220,7 +220,7 @@ func TestCounterNoticeUsesActualPayment(t *testing.T) {
 	u.CastingSkill = 24
 	for _, cost := range []string{"one charge", "20 casting skill"} {
 		m.finishCounter(a, u, boosted, counteredByArmy, func(ok bool) { m.doUnitCast(u, boosted) })
-		check("Counter Magic stopped Fireball.\nMagicians spent " + cost + ".")
+		check("Counter Magic stopped Fireball.\nOrc Magicians spent " + cost + ".")
 	}
 	if p.Mana != 9 || u.CastingSkill != 4 {
 		t.Fatal("unit used wrong resources")

@@ -12,6 +12,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
@@ -64,7 +65,7 @@ func (game *Game) raisedCompany(yield coroutine.YieldFunc, raised []*combat.Army
 				skin.Image(dst, skin.UnitPortrait(u.Unit), box, glow)
 				skin.Outline(dst, box, skin.Brass, glow)
 				skin.Motes(dst, image.Pt(scale.Scale(x), scale.Scale(baseline)), scale.Scale(step), scale.Scale(size), float64(group.Counter), color.NRGBA{74, 241, 176, 255}, glow)
-				skin.Center(dst, u.Unit.GetName(), image.Rect(x-step/2+1, baseline, x+step/2-1, baseline+10), 7.1, skin.Cream, glow)
+				skin.Center(dst, units.DisplayName(u.Unit), image.Rect(x-step/2+1, baseline, x+step/2-1, baseline+10), 7.1, skin.Cream, glow)
 			}
 			skin.Center(dst, caption, image.Rect(48, 129, 272, 144), 8.5, skin.Cream, a)
 			skin.Center(dst, "Click or Esc to continue", image.Rect(65, 151, 255, 164), 7.5, skin.Quiet, a)

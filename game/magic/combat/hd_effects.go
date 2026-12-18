@@ -370,7 +370,7 @@ func drawCasualties(dst *ebiten.Image, fallen []units.StackUnit, top int, a floa
 		}
 		skin.Image(dst, skin.UnitPortrait(u), box, a)
 		skin.Outline(dst, box, skin.Brass, a)
-		label(dst, u.GetName(), name, 6.75, skin.Cream, a)
+		label(dst, units.DisplayName(u), name, 6.75, skin.Cream, a)
 	}
 }
 

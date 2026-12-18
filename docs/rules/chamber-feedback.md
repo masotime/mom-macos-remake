@@ -69,3 +69,8 @@ Two details matter for that test.
 
 * The [scouting view](../../game/magic/cityview/hd_scout.go) gives the owner a separate label and banner swatch. Treaty status stays on the population line. The [map hover and Surveyor](../../game/magic/game/hd_surveyor.go) share the name and visibility rule, including Neutral for independent settlements. A visible wizard before contact stays unknown. A previously explored city outside current sight supplies no owner, banner or treaty.
 * The `owners` and `scout` graphics probes check the same plot under rival and neutral control and out of view. The probe also works after the first opponent has lost their fortress. [Map tests](../../game/magic/game/hd_navigation_test.go) cover seeing a capture, missing it under fog, keeping contact unchanged and matching the plane.
+
+### Troop names
+
+* [Roster display names](../../game/magic/units/display_name.go) include the original race when multiple races share a troop name. This covers 12 names in the current roster. A High Elf Swordsmen company keeps its origin after reanimation. Unique names such as Longbowmen, personal names, stored identifiers and recruitment sort order stay unchanged.
+* The `names` graphics probe shows recruitment (`TN01`), a mixed army with Orc and High Elf Swordsmen in adjacent slots (`TN02`) and a battle with Orc Shamans and Orc Swordsmen (`TN03`). Compare `D01` and `D04` in `cards`. [Tests](../../game/magic/units/display_name_test.go) cover card and roster keys. Battle logs, upkeep lines, spell targeting, movement and scouting reports use the same naming rule.

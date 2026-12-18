@@ -1146,7 +1146,7 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
         }
 
         if !units.AcceptsOverlandSpell(unit, spell) {
-            game.Events <- &GameEventNotice{Message: fmt.Sprintf("%s cannot receive %s.", unit.GetName(), spell.DisplayName())}
+            game.Events <- &GameEventNotice{Message: fmt.Sprintf("%s cannot receive %s.", units.DisplayName(unit), spell.DisplayName())}
             game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeFriendlyUnit, SelectedFunc: selected}
             return
         }
