@@ -23,11 +23,11 @@ select {min-width:10rem}
 #roles button {font-size:.98rem}
 .tools {justify-content:space-between; font-size:.91rem}
 .tools button {border-radius:18px}
-main {display:grid; grid-template-columns:1fr 1fr; gap:1px; margin:1rem auto 0;
+main {display:grid; grid-template-columns:1fr 1fr; column-gap:1px; margin:1rem auto 0;
       max-width:min(100%,max(61vw,110vh),1480px); border:1px solid var(--line); background:var(--line)}
-figure {background:#0c1c21; margin:0; min-width:0}
+figure {background:#0c1c21; margin:0; min-width:0; display:grid; grid-row:span 2; grid-template-rows:subgrid}
 figcaption {padding:.6em .9em; font-size:clamp(1rem,1.5vw,1.35rem); color:#ffdeb1;
-            display:flex; align-items:center; justify-content:space-between; gap:.35rem}
+            display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.35rem}
 aside {font:normal .75rem system-ui; letter-spacing:.07em; text-transform:uppercase; color:var(--muted)}
 .stage {position:relative; width:100%; aspect-ratio:1; overflow:hidden; background:radial-gradient(ellipse at 50% 40%,#35434a,#1c252e)}
 .light .stage {background:radial-gradient(ellipse,var(--paper),#aaa796)}
@@ -40,6 +40,8 @@ aside {font:normal .75rem system-ui; letter-spacing:.07em; text-transform:upperc
     background-size:12.5% 12.5%}
 footer {font-size:.88rem; color:var(--muted); justify-content:space-between; padding:.85rem 0}
 #note {max-width:65ch; line-height:1.5}
+#cut[data-sewn] {color:var(--gold)}
+#cut[data-sewn]:after {content:" ◆"; font-size:.75em}
 @media(min-aspect-ratio:8/5){ main {max-width:min(100%,max(53vw,126vh),1480px)} }
 @media(max-width:830px){
   body {font-size:.92rem}
@@ -47,7 +49,6 @@ footer {font-size:.88rem; color:var(--muted); justify-content:space-between; pad
   #roles {margin:.7rem auto}
   #roles button {font-size:.9rem}
   .tools {font-size:.84rem}
-  figcaption {flex-wrap:wrap}
   aside {font-size:.68rem}
   main {max-width:100%}
 }
@@ -82,7 +83,7 @@ footer {font-size:.88rem; color:var(--muted); justify-content:space-between; pad
     <div class="stage"><div class="paint"><img id="reference" alt=""></div></div>
   </figure>
   <figure>
-    <figcaption id="caption">Blender performance<aside id="index"></aside></figcaption>
+    <figcaption id="caption"><span>Blender · <span id="cut"></span></span><aside id="index"></aside></figcaption>
     <div class="stage">
       <img id="frame" alt="">
       <div class="paint" id="ghost" hidden><img alt=""></div>
@@ -128,6 +129,9 @@ function show() {
   el("wizard").value = wizard;
   el("count").textContent = (wizard + 1) + " / " + actors.length;
   el("name").textContent = a.name;
+  const sewn = a.joined[role];
+  el("cut").toggleAttribute("data-sewn", sewn);
+  el("cut").textContent = take === "vision" ? "Close-up" : sewn ? "Joined robe" : "Separate sleeves";
   el("index").textContent = take + " · " + String(exposure).padStart(3, "0");
   scenes.forEach((b, i) => press(b, i === role));
   moments.forEach((b, i) => press(b, i === pose));

@@ -1,6 +1,7 @@
 """Export matched poses from the project paintings and the playable takes."""
 
 import argparse
+from ast import literal_eval
 import base64
 import json
 from pathlib import Path
@@ -27,12 +28,34 @@ def uri(data, mime):
     return f"data:image/{mime};base64," + base64.b64encode(data).decode("ascii")
 
 
+def joined(stem, poses):
+    """Identify the robe in both previews without loading a simulation or requiring NumPy."""
+    if stem.startswith("vision-"):
+        return False
+    # tailoring.py writes a little-endian NPY 1.0 array. Only read its short shape header.
+    with ZipFile(ROOT / "motion" / f"{stem}.npz") as archive, archive.open("d2.npy") as data:
+        if data.read(8) != b"\x93NUMPY\x01\x00":
+            raise ValueError(f"Unexpected motion format for {stem}")
+        size = int.from_bytes(data.read(2), "little")
+        if not 0 < size <= 4096:
+            raise ValueError(f"Unexpected motion header size for {stem}")
+        shape = literal_eval(data.read(size).decode("ascii").strip())["shape"]
+    if len(shape) >= 3 and shape[1] >= poses and shape[-1] == 3:
+        if len(shape) == 4 and shape[0] == 1:
+            return True
+        if len(shape) == 5 and shape[0] == 2:
+            return False
+    raise ValueError(f"Unexpected motion layout for {stem} bound to {poses} poses, got {shape}")
+
+
 def read_reel(folder, wizard, role, poses):
-    with ZipFile(folder / f"{role}-{wizard:02}.reel") as reel:
+    stem = f"{role}-{wizard:02}"
+    with ZipFile(folder / f"{stem}.reel") as reel:
         spec = json.loads(reel.read("take.json"))
         if spec["role"] != role or spec["wizard"] != wizard:
             raise ValueError(reel.filename)
-        return [uri(reel.read(f"{n:03}.webp"), "webp") for _, n in poses]
+        frames = [uri(reel.read(f"{n:03}.webp"), "webp") for _, n in poses]
+        return frames, joined(stem, len(spec["hand"]))
 
 
 def review(wizards, folder=REELS):
@@ -43,8 +66,9 @@ def review(wizards, folder=REELS):
         if sheet not in sheets:
             png = ROOT / "reference" / f"caster{sheet}.png"
             sheets[sheet] = uri(png.read_bytes(), "png")
-        frames = [read_reel(folder, wizard, role, poses) for role, _, poses in ROLES]
-        actors.append(dict(id=wizard, name=CAST[wizard].name, frames=frames))
+        takes = [read_reel(folder, wizard, role, poses) for role, _, poses in ROLES]
+        frames, cuts = zip(*takes)
+        actors.append(dict(id=wizard, name=CAST[wizard].name, frames=frames, joined=cuts))
     layout = (ROOT / "review.html").read_text(encoding="utf-8")
     content = json.dumps(dict(roles=ROLES, actors=actors, sheets=sheets), separators=(",", ":"))
     return layout.replace("/* CAST */null", content.replace("<", r"\u003c"))

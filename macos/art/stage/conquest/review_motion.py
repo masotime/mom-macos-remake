@@ -8,9 +8,7 @@ from subprocess import run
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-import numpy as np
-
-from review import REELS, ROOT
+from review import REELS, joined
 from wardrobe import CAST
 
 
@@ -21,20 +19,6 @@ SHOTS = {
 }
 FFMPEG = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-xerror", "-n"]
 FPS = 30
-
-
-def joined(stem, poses):
-    """Read the actual motion layout. A new fitting needs no edit to this list."""
-    if stem.startswith("vision-"):
-        return False
-    with np.load(ROOT/"motion"/f"{stem}.npz", allow_pickle=False) as archive:
-        shape = archive["d2"].shape
-    if shape[1] >= poses and shape[-1] == 3:
-        if len(shape) == 4 and shape[0] == 1:
-            return True
-        if len(shape) == 5 and shape[0] == 2:
-            return False
-    raise ValueError(f"Unexpected motion layout for {stem} bound to {poses} poses, got {shape}")
 
 
 def backdrop(role, cuts, chapter, directory):

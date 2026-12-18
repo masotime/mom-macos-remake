@@ -26,7 +26,7 @@ Use ↑ and ↓ for actor, ← and → for pose and 1–7 for shot. **Overlay re
 
 The [4K motion comparison](../../../../dist/Previews/Chamber-cast.mp4) plays all 14 wizards together at 30 fps. Gold diamonds mark the costumes fitted from wrist to wrist. Watch the folds under the extended arm in Discovery and across the chest in Defense. Surrender starts at the raised guard and follows the other outcome. The silent comparison isolates each performance from the game effects. Use the chapter menu to switch shots.
 
-Rebuild the comparison after packing the takes. [The exporter](review_motion.py) reads the matching `motion/` files to identify the robe cut. It uses NumPy, FFmpeg with libx264 and `rsvg-convert` from librsvg. No game installation is needed. Omit `--roles` for all seven chapters.
+Rebuild both comparisons after packing the takes. The heading above the Blender figure in the still viewer identifies the robe cut for the current scene. It uses the same gold diamond as the movie. Both tools read the matching `motion/` files, so keep them together with the corresponding reels. [The movie exporter](review_motion.py) uses FFmpeg with libx264 and `rsvg-convert` from librsvg. No game installation is needed. Omit `--roles` for all seven chapters.
 
 ```sh
 reel="$(mktemp -d)/Chamber-cast.mp4"
