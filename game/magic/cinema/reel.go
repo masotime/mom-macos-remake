@@ -1,5 +1,5 @@
-// Package cinema plays the independently lit wizard performances exported
-// by macos/art/stage/conquest. The game clock, effect layers and music stay
+// Package cinema plays the independently lit wizards and companions exported
+// by macos/art/stage. The game clock, effect layers and music stay
 // live. The studio can address any exposure directly, including in reverse.
 package cinema
 
@@ -27,6 +27,7 @@ const (
 	Vision    Role = "vision"
 	Vortex    Role = "vortex"
 	Summon    Role = "summon"
+	familiar  Role = "familiar"
 )
 
 // Each take starts on its own music cue, one exposure per two game ticks.
@@ -40,6 +41,10 @@ func (r Role) Timeline() Timeline {
 	switch r {
 	case Study:
 		return Timeline{14, 206, 672, 672, 0}
+	case familiar:
+		t := Study.Timeline()
+		t.Width, t.Height = 224, 224
+		return t
 	case Cast:
 		return Timeline{53, 198, 896, 1092, 0}
 	case Defend:
@@ -65,8 +70,10 @@ func (t Timeline) Index(tick int) int {
 }
 
 type index struct {
-	Role               Role
-	Wizard             data.WizardBase
+	Role Role
+	// Reels use numeric IDs for both subjects. Campaign MagicType JSON uses names.
+	Wizard, Realm      *int
+	Count              int
 	FPS, Width, Height int
 	Start              int `json:"first_tick"`
 	Hand               [][2]float64
@@ -80,24 +87,34 @@ type reel struct {
 }
 
 func readReel(art fs.FS, role Role, wizard data.WizardBase) (*reel, error) {
-	t := role.Timeline()
-	if t.Count == 0 || wizard < data.WizardMerlin || wizard > data.WizardKali {
+	if role == familiar || role.Timeline().Count == 0 || wizard < data.WizardMerlin || wizard > data.WizardKali {
 		return nil, fmt.Errorf("invalid performance %q %d", role, wizard)
 	}
-	name := fmt.Sprintf("%s-%02d.reel", role, wizard)
+	return readTake(art, role, int(wizard))
+}
+
+func readFamiliar(art fs.FS, realm data.MagicType) (*reel, error) {
+	if realm < data.LifeMagic || realm > data.ChaosMagic {
+		return nil, fmt.Errorf("invalid familiar realm %d", realm)
+	}
+	return readTake(art, familiar, int(realm))
+}
+
+func readTake(art fs.FS, role Role, number int) (*reel, error) {
+	name := fmt.Sprintf("%s-%02d.reel", role, number)
 	f, err := art.Open(name)
 	if err != nil {
 		return nil, err
 	}
-	r := &reel{Timeline: t, src: f}
-	if err := r.parse(role, wizard); err != nil {
+	r := &reel{Timeline: role.Timeline(), src: f}
+	if err := r.parse(role, number); err != nil {
 		f.Close()
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	return r, nil
 }
 
-func (r *reel) parse(role Role, wizard data.WizardBase) error {
+func (r *reel) parse(role Role, number int) error {
 	info, err := r.src.Stat()
 	if err != nil {
 		return err
@@ -122,9 +139,15 @@ func (r *reel) parse(role Role, wizard data.WizardBase) error {
 	if err := json.NewDecoder(io.LimitReader(file, 64<<10)).Decode(&m); err != nil {
 		return err
 	}
-	if m.Role != role || m.Wizard != wizard || m.FPS != 30 || m.Start != r.Start ||
-		m.Width != r.Width || m.Height != r.Height || len(m.Hand) != r.Count {
-		return fmt.Errorf("wrong wizard, cue timing or dimensions")
+	if m.Role != role || m.FPS != 30 || m.Start != r.Start || m.Width != r.Width || m.Height != r.Height {
+		return fmt.Errorf("wrong role, cue timing or dimensions")
+	}
+	if role == familiar {
+		if m.Realm == nil || *m.Realm != number || m.Wizard != nil || m.Count != r.Count || len(m.Hand) != 0 {
+			return fmt.Errorf("wrong familiar or exposure count")
+		}
+	} else if m.Wizard == nil || *m.Wizard != number || m.Realm != nil || len(m.Hand) != r.Count {
+		return fmt.Errorf("wrong wizard or hand track")
 	}
 	r.hand = m.Hand
 	r.frames = z.File[:r.Count]
@@ -133,7 +156,9 @@ func (r *reel) parse(role Role, wizard data.WizardBase) error {
 			f.UncompressedSize64 == 0 || f.UncompressedSize64 > 4<<20 {
 			return fmt.Errorf("invalid frame %d", i)
 		}
-		for _, a := range r.hand[i] {
+	}
+	for i, hand := range r.hand {
+		for _, a := range hand {
 			if math.Abs(a) > 2 {
 				return fmt.Errorf("invalid hand position at %d", i)
 			}
@@ -208,7 +233,16 @@ type Actor struct {
 }
 
 func Open(role Role, wizard data.WizardBase) (*Actor, error) {
-	r, err := readReel(files, role, wizard)
+	return openActor(readReel(files, role, wizard))
+}
+
+// OpenFamiliar uses the dominant realm of the wizard's books. It has
+// its own texture so every performance can share the same five animals.
+func OpenFamiliar(realm data.MagicType) (*Actor, error) {
+	return openActor(readFamiliar(files, realm))
+}
+
+func openActor(r *reel, err error) (*Actor, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -233,8 +267,8 @@ func (a *Actor) prefetch(n int) {
 }
 
 // At supplies the image and the projected fingertips (head pivot for
-// Vision) in normalized image space. Draw the image before asking this
-// actor for another exposure.
+// Vision, zero for companions) in normalized image space. Draw the image
+// before asking this actor for another exposure.
 func (a *Actor) At(tick int) (*ebiten.Image, float64, float64) {
 	n := a.reel.Index(tick)
 	if n != a.current {
@@ -263,6 +297,9 @@ func (a *Actor) At(tick int) (*ebiten.Image, float64, float64) {
 		}
 	}
 	a.lastTick = tick
+	if len(a.reel.hand) == 0 {
+		return a.image, 0, 0
+	}
 	hand := a.reel.hand[n]
 	return a.image, hand[0], hand[1]
 }

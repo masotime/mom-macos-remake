@@ -2,7 +2,7 @@
 
 Tracked from the player's campaign. The tables preserve the original reproduction steps. Results and references follow below. See also the [rules log](README.md).
 
-## Next play checks
+## Campaign reports
 
 | Area | Reproduce | Expected behavior or question |
 | --- | --- | --- |
@@ -25,14 +25,9 @@ Tracked from the player's campaign. The tables preserve the original reproductio
 | Detect Magic | Watch a rival summon with Detect Magic active. Check the rival’s identity and visibility on both a cold and a warm start. Hold the report until the player acknowledges it by click, Escape or another explicit input. |
 | Firelight | Animate the flames and reflected light in the wall sconces during summoning and Spell of Mastery. Check loop boundaries and both pillar positions. |
 
-### Detect Magic playback check
+### Detect Magic before the change
 
-On 18 December the short Fire Giant report in Cutscene Studio showed all 14 casters at ticks 1, 52 and 100, and Merlin again after cycling through the cast. This covered the shared summoning renderer. A live rival cast through the campaign event queue still needs a check.
-
-Two details matter for that test.
-
-* [The HD shot](../../game/magic/summon/hd.go) starts the short report at tick 300. [Update](../../game/magic/summon/summon.go) advances it through tick 400 and ends it automatically, giving the player about 1.7 seconds to identify the caster.
-* In [doSummon](../../game/magic/game/game.go), a failed `Prepare` logs a summoning error and continues. If the caster is missing, the HD shot can still show the chamber and guest. Check the application log and bundled `summon-NN.reel` for the rival before attributing a missing wizard to timing.
+The short Fire Giant report in Cutscene Studio showed all 14 casters at ticks 1, 52 and 100, and Merlin again after cycling through the cast. The campaign previously dismissed the report after about 1.7 seconds. This made the caster easy to miss. A failed `Prepare` could also leave the chamber and guest visible. The earlier report alone cannot distinguish the two causes. See the [campaign checks](#summoning-music-and-detect-magic) below. If the figure is absent in a held report, check the application log for a summoning error and check the rival’s bundled `summon-NN.reel`.
 
 ## Results from 18 December
 
@@ -79,3 +74,9 @@ Two details matter for that test.
 
 * [Classic’s animation flags](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L7515-L7536) include Great Wyrms and Fire Elementals alongside naturally airborne flyers. The [pose selector](../../game/magic/combat/hd_figure.go) now keeps these motions running through changes of selection and movement. The Wyrm moves through all six coil poses once a second. A grounded drake folds its wings. The existing hover and ship cycles, sleep, web and combat reactions still apply.
 * In Combat Studio choose **Great Wyrm** and **Idle**, then scrub ticks 0–60. [The test](../../game/magic/combat/hd_figure_test.go) runs two full seconds with someone else selected. The `idle` battlefield probe (`XI00` through `XI60`) places a Wyrm, a Fire Elemental and a Sky Drake alongside stationary Longbowmen.
+
+### Study companions
+
+* [Five Blender rigs](../../macos/art/stage/familiars/README.md) each supply a separate 206-frame performance. The scarab opens its covers for two short wingbeats. The snake turns its head and tests the air. The cat curls its tail, blinks and turns its ears. The dove settles its wings. The imp glances around and flexes its wingtips.
+* [The laboratory](../../game/magic/game/hd_laboratory.go) draws the animal and its contact shadow together at the wizard's current pose. The campaign selects by spellbooks. **Familiar** in Studio overrides that choice. The spell's realm controls lighting separately. Roster portraits and menu thumbnails keep their painted artwork.
+* Check **Discovery** at frame 100, then 374, then 100 again. The `familiars` probe checks the animal and wizard actually drawn. [The decoder tests](../../game/magic/cinema/familiar_test.go) check every silhouette for motion, clear edges and a planted base.

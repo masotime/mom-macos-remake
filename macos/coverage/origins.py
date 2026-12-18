@@ -43,7 +43,7 @@ def label_paintings(inject, game):
         inject(game / path, edits)
     # All exposures share one texture with successive WritePixels uploads.
     inject(game/"cinema/reel.go", [
-        ("a.current = 0", 'ebiten.CoverageTag(a.image, fmt.Sprintf("cinema/%s-%02d.reel", role, wizard))\n\ta.current = 0')
+        ("a.current = 0", 'info, err := r.src.Stat()\n\tif err != nil { panic(err) }\n\tebiten.CoverageTag(a.image, "cinema/"+info.Name())\n\ta.current = 0')
     ])
     # This badge is itself a texture composed from two images and vector work.
     inject(game/"skin/honors.go", [('return image\n', 'return ebiten.CoverageTag(image, "skin/honors.go")\n')])

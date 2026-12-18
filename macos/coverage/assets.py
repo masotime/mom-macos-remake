@@ -20,7 +20,7 @@ POSE = re.compile(r"^(.+)-(\d\d)\.png$")
 
 
 def embeds(project=ROOT, *, tags=""):
-    # Include the separately streamed wizard reels in the source manifest.
+    # Include the separately streamed wizard and familiar reels in the source manifest.
     # macbundle alone describes resources inside the actual executable.
     flags = ["-tags=" + (tags or "embedcinema")]
     files = subprocess.check_output(
@@ -33,7 +33,13 @@ def size(path):
     if path.suffix == ".reel":
         with ZipFile(path) as z:
             m = json.loads(z.read("take.json"))
-            if path.stem != f"{m['role']}-{m['wizard']:02}" or len(z.filelist) != len(m["hand"]) + 1:
+            if m['role'] == 'familiar':
+                subject, count = m['realm'], m['count']
+                if not 1 <= subject <= 5 or count != 206 or 'wizard' in m or 'hand' in m:
+                    raise ValueError(path)
+            else:
+                subject, count = m['wizard'], len(m['hand'])
+            if path.stem != f"{m['role']}-{subject:02}" or len(z.filelist) != count + 1:
                 raise ValueError(path)
             return m["width"], m["height"]
     if path.suffix == ".webp":
@@ -67,6 +73,8 @@ def size(path):
 
 def recipe(path, models):
     if path.parent == GAME / "cinema" and path.suffix == ".reel":
+        if path.stem.startswith("familiar-"):
+            return SOURCE / "stage/familiars/pack.py"
         return SOURCE / "stage/conquest/pack.py"
     if path.parent == GAME / "banish/hdart" and path.suffix == ".webp":
         return SOURCE / "stage/conquest/render.py"

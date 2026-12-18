@@ -80,7 +80,9 @@ The short loops favor quick comparisons. Full music leaves the action at normal 
 
 Use [quill18's recording around 56 seconds](https://www.youtube.com/watch?v=DWim5X1-qHw&t=56s) for the composition and page motion. The fade starts around 57.1 seconds and the book appears around 59.4. That short interval could include a skip. Commentary obscures the musical attack. The [1.31 reconstruction of the learning sequence](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Spellbook.c#L2182-L2580) places the one-shot music before the first fade. The uninterrupted HD sequence follows the locally synthesized discovery music, cue 40. Its ascending harp run ends at XMI tick 850, or 7.08 seconds at 120 ticks per second.
 
-The 2240 × 1400 stage uses 320 × 200 logical coordinates at 7×. The center of the caster is near x=113 with the feet near y=175. The light emerges from the pages at (171, 136). The familiar stands near (211, 183). The viewer starts the fade over an unlit chamber. In a campaign it covers the actual preceding view.
+The 2240 × 1400 stage uses 320 × 200 logical coordinates at 7×. The center of the caster is near x=113 with the feet near y=175. The light emerges from the pages at (171, 136). The familiar stands near (211, 182). The viewer starts the fade over an unlit chamber. In a campaign it covers the actual preceding view.
+
+Pause at frame 100 and change **Familiar** to compare all five [animated companions](../art/stage/familiars/README.md) in the same lighting. The scarab has its wing covers open. Drag back to frame 36 to see them closed. **From books** uses the same selection as the campaign. [Compare all five in motion](../../dist/Previews/Familiars.mp4).
 
 | Frame at 60 Hz | Time from cue | Opening example |
 | --- | --- | --- |

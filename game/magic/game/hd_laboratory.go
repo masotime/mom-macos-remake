@@ -37,35 +37,32 @@ func labStar(dst *ebiten.Image, x, y, r float64, tint color.NRGBA, strength floa
 	skin.Glow(dst, x, y, r*.34, r*5.1, skin.Cream, strength)
 }
 
-func watcher(realm data.MagicType) *ebiten.Image {
-	if realm == data.LifeMagic {
-		return skin.Watcher()
-	}
-	return skin.Familiar(realm)
-}
-
-// Laboratory owns the selected take. Its lifetime ends at the book reveal
+// Laboratory owns the two takes. Its lifetime ends at the book reveal
 // or when the studio changes scenes. Warm the textures before starting cue 40.
 type Laboratory struct {
-	actor    *cinema.Actor
-	familiar data.MagicType
+	actor, familiar *cinema.Actor
 }
 
 func PrepareDiscovery(base data.WizardBase, realm data.MagicType) (*Laboratory, error) {
 	skin.Laboratory()
 	skin.Lectern()
-	watcher(realm)
 	columnShader()
 	actor, err := cinema.Open(cinema.Study, base)
 	if err != nil {
 		return nil, err
 	}
-	return &Laboratory{actor: actor, familiar: realm}, nil
+	familiar, err := cinema.OpenFamiliar(realm)
+	if err != nil {
+		actor.Close()
+		return nil, err
+	}
+	return &Laboratory{actor: actor, familiar: familiar}, nil
 }
 
 func (lab *Laboratory) Close() {
 	if lab != nil {
 		lab.actor.Close()
+		lab.familiar.Close()
 	}
 }
 
@@ -107,7 +104,6 @@ func (lab *Laboratory) Draw(dst *ebiten.Image, s DiscoverySkip, sp spellbook.Spe
 	c.lightRoom()
 	skin.Mist(dst, 109, 175, 49, 7, groundShadow, .78)
 	skin.Mist(dst, 171, 185, 33, 6, groundShadow, 1)
-	skin.Mist(dst, 210, 182, 15, 3, groundShadow, .82)
 	c.armillary(false)
 	c.cast(lab.actor.At(pose))
 	skin.Image(dst, skin.Lectern(), image.Rect(147, 126, 195, 187), 1)
@@ -118,7 +114,12 @@ func (lab *Laboratory) Draw(dst *ebiten.Image, s DiscoverySkip, sp spellbook.Spe
 	skin.Glow(dst, 171, 163, 6, 6, c.color, .48+.23*flare)
 	c.stars()
 	c.weather()
-	c.companion(lab.familiar)
+	// Both takes follow the same pose even when the player skips forward.
+	// The shadow catcher in the familiar's take puts its feet at y=182.
+	companion, _, _ := lab.familiar.At(pose)
+	skin.Glow(dst, 210, 173, 23, 17, c.color, .32)
+	skin.Image(dst, companion, image.Rect(197, 160, 225, 188), 1)
+	skin.Glow(dst, 204, 173, 14, 12, c.color, .23+.22*c.flare)
 	// The blackout stays on the beat even when a click shortened the shot.
 	fade := sceneEase(0, 13, t) * (1 - sceneEase(DiscoveryTicks-10, DiscoveryTicks-1, float64(tick)))
 	skin.Fill(dst, stage, color.NRGBA{A: 255}, float32(1-fade))
@@ -186,28 +187,6 @@ func (c invocation) cast(figure *ebiten.Image, handX, handY float64) {
 	// Suspend the light just clear of the fingertips. An opaque core at
 	// the projection itself would erase the moving fingers on the accent.
 	labStar(dst, hx+.18, hy-1.64, .83+.39*c.flare, c.color, .46+c.flare*.31)
-}
-
-func (c invocation) companion(familiar data.MagicType) {
-	dst, t := c.dst, c.t
-	skin.Glow(dst, 210, 173, 23, 17, c.color, .32)
-	src := watcher(familiar)
-	wid, h := float64(src.Bounds().Dx()), float64(src.Bounds().Dy())
-	y := 183.
-	if familiar == data.SorceryMagic {
-		y -= 4 + 2*math.Sin(t*.107)
-	}
-	op := ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
-	op.GeoM.Translate(-wid/2, -h)
-	if familiar != data.LifeMagic && familiar != data.SorceryMagic {
-		op.GeoM.Scale(-1, 1)
-	}
-	k := 19 / max(wid, h)
-	op.GeoM.Scale(k, k)
-	op.GeoM.Translate(211, y)
-	op.GeoM = scale.ScaleGeom(op.GeoM)
-	dst.DrawImage(src, &op)
-	skin.Glow(dst, 204, y-10, 14, 12, c.color, .23+.22*c.flare)
 }
 
 func (c invocation) charm() {

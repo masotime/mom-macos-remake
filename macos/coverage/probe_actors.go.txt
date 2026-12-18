@@ -16,6 +16,7 @@ import (
 func init() {
 	probes["actors"] = (*audit).actors
 	probes["firelight"] = (*audit).firelight
+	probes["familiars"] = (*audit).familiars
 }
 
 // Compare both crops during the same gust and across a period boundary.
@@ -60,7 +61,7 @@ func castSlots() []setup.WizardSlot {
 
 // Check the textures submitted to Ebitengine. A successful Open alone can
 // miss a stale actor, a cut to a portrait or an absent layer.
-func (q *audit) expectActors(id string, draw view, expected map[cinema.Role]data.WizardBase) view {
+func (q *audit) expectActors(id string, draw view, expected map[cinema.Role]data.WizardBase, companions ...data.MagicType) view {
 	return func(dst *ebiten.Image) {
 		clear(q.seen)
 		draw(dst)
@@ -68,6 +69,9 @@ func (q *audit) expectActors(id string, draw view, expected map[cinema.Role]data
 		want := map[string]bool{}
 		for role, wizard := range expected {
 			want[fmt.Sprintf("%s%s-%02d.reel", prefix, role, wizard)] = true
+		}
+		for _, realm := range companions {
+			want[fmt.Sprintf("%sfamiliar-%02d.reel", prefix, realm)] = true
 		}
 		for name := range q.seen {
 			if strings.HasPrefix(name, prefix) {
@@ -80,6 +84,38 @@ func (q *audit) expectActors(id string, draw view, expected map[cinema.Role]data
 		if len(want) != 0 {
 			panic(fmt.Sprintf("%s missing %v", id, want))
 		}
+	}
+}
+
+// The same Arcane spell and caster let us compare the five companions
+// without changing the lighting. Rewind through the wingbeat, then skip
+// mid-gesture. At the start of the fade the image should still match.
+func (q *audit) familiars() {
+	spells := q.AllSpells()
+	spell := spells.FindByName("Summoning Circle")
+	if !spell.Valid() {
+		panic("missing study spell")
+	}
+	const wizard = data.WizardMerlin
+	want := map[cinema.Role]data.WizardBase{cinema.Study: wizard}
+	for realm := data.LifeMagic; realm <= data.ChaosMagic; realm++ {
+		lab, err := PrepareDiscovery(wizard, realm)
+		if err != nil {
+			panic(err)
+		}
+		var skip DiscoverySkip
+		show := func(name string, tick int) {
+			id := fmt.Sprintf("WF%02d-%s", realm, name)
+			q.centered(id, q.expectActors(id, func(dst *ebiten.Image) {
+				lab.Draw(dst, skip, spell, tick)
+			}, want, realm))
+		}
+		for _, tick := range []int{36, 100, 144, 190, 268, 374} {
+			show(fmt.Sprintf("%03d", tick), tick)
+		}
+		show("rewind", 100)
+		show("skip", skip.Advance(nil, 100, true))
+		lab.Close()
 	}
 }
 
@@ -101,7 +137,7 @@ func (q *audit) actors() {
 		}
 		q.centered(id+"-study", q.expectActors(id+"-study", func(dst *ebiten.Image) {
 			lab.Draw(dst, DiscoverySkip{}, spell, DiscoveryPeak)
-		}, map[cinema.Role]data.WizardBase{cinema.Study: slot.Base}))
+		}, map[cinema.Role]data.WizardBase{cinema.Study: slot.Base}, w.FamiliarRealm()))
 		lab.Close()
 
 		s := summon.MakeSummonUnit(q.Cache, units.FireGiant, slot.Base, false)
