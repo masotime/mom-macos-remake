@@ -95,3 +95,17 @@ The short Fire Giant report in Cutscene Studio showed all 14 casters at ticks 1,
 * All 37 performances listed for the [second fitting](../../macos/art/stage/conquest/README.md#the-shoulder-seam) have new motion archives and matching Blender renders. The sleeves share the armhole vertices with the chest and back. The sash hides the join to the separately draped skirt. The old overlap between the sleeve cap and a rigid upper mantle is gone. The collar and shoulder decoration now move on the cloth.
 * The full cast uses that pattern for 84 performances. All 16,492 visible garment frames passed the surface and hand tests. The 14 portal close-ups stop above the moving arms and keep their original 3D shoulder pieces. The checks do not measure every fingernail, ornament or hair strand. [The fitting notes](../../macos/art/stage/conquest/README.md#rebuilding-the-motion) describe the checks and the solver.
 * Start with [Merlin and Raven in motion](../../dist/Previews/Sleeves.mp4), or use the [cast viewer](../../dist/Previews/Cutscene-cast.html). **B** shows the previous take. **[** and **]** visit all 37 changed performances. The comparison uses revision `c1701af`, three exposures per role and the actual packed frames. [The full-cast movie](../../dist/Previews/Chamber-cast.mp4) keeps the 30 fps timing and includes the unchanged 3D close-ups.
+
+### Release verification
+
+On 18 December 2026 the [campaign graphics probe](../../macos/coverage/render.py) produced 361 captures from a private copy of a campaign. The draw log covered all 98 wizard and five familiar performances. To repeat the check, set `MOM_DATA` to the local Classic directory and `save` to a private test save, then run from the checkout.
+
+```sh
+out=$(mktemp -d)
+python3 macos/with_go_cache.py python3 macos/coverage/render.py --out "$out" --load "$save" \
+  familiars actors chamber victors ending apparition market arrivals crown detected ceremonies
+```
+
+The [ten-second comparison](../../dist/Previews/Detect-Magic.jpg) pairs each rival and the name from the same `DMxx-600` capture. Compare the [five companions](../../dist/Previews/Familiars.mp4) and [four summoning cues](../../dist/Previews/Summoning-music.mp4) separately. The previews use local campaign or game material and stay out of Git.
+
+The signed game and Cutscene Studio contained the same 103 performances as the checkout. All four app signatures passed. The packaged game launched on Metal, played the 13 opening scenes in 72.01 seconds, reached the main menu and loaded test campaigns from turns 0 and 1,354.
