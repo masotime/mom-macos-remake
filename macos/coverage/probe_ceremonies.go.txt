@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/cinema"
@@ -13,24 +14,52 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
-func init() { probes["ceremonies"] = (*audit).ceremonies }
+func init() {
+	probes["ceremonies"] = (*audit).ceremonies
+	probes["detected"] = (*audit).detected
+}
 
-// Exercise event dispatch as well as drawing. The visible short version of
-// another wizard's spell must not announce a private hero or equipment name.
-func (q *audit) ceremonies() {
-	defer panelSession()()
+func (q *audit) knownRival() (*player.Player, func()) {
 	p := q.Model.GetHumanPlayer()
 	events, relations, global := q.Events, p.PlayerRelations, p.GlobalEnchantments
-	defer func() { q.Events, p.PlayerRelations, p.GlobalEnchantments = events, relations, global }()
 	q.Events = make(chan GameEvent, 50)
 	p.PlayerRelations = maps.Clone(p.PlayerRelations)
 	p.GlobalEnchantments = p.GlobalEnchantments.Clone()
 	enemy := q.army(false).Player.(*player.Player)
 	enemy.Wizard.Base, enemy.Wizard.Name, enemy.Wizard.Banner = data.WizardFreya, "Freya", data.BannerGreen
-	neutral := q.army(false).Player.(*player.Player)
-	neutral.Wizard.Banner = data.BannerBrown
 	p.AwarePlayer(enemy)
 	p.AddEnchantment(data.EnchantmentDetectMagic)
+	return enemy, func() { q.Events, p.PlayerRelations, p.GlobalEnchantments = events, relations, global }
+}
+
+// Cycle the actual foreign spell event through the entire cast, then repeat
+// Merlin. Check the first draw, a moving pose and the ten-second hold.
+func (q *audit) detected() {
+	defer panelSession()()
+	enemy, restore := q.knownRival()
+	defer restore()
+	spells := q.AllSpells()
+	spell := spells.FindByName(units.FireGiant.Name)
+	if !spell.Valid() {
+		panic("missing Fire Giant spell")
+	}
+	slots := castSlots()
+	for i, slot := range append(slots, slots[0]) {
+		enemy.Wizard.Base, enemy.Wizard.Name = slot.Base, slot.Name
+		ev := &GameEventSummonUnit{Unit: units.FireGiant, Rarity: spell.Rarity, Player: enemy}
+		q.watchCeremony(fmt.Sprintf("DM%02d", i), ev, enemy, 1, 52, 600)
+	}
+}
+
+// Exercise event dispatch as well as drawing. The visible short version of
+// another wizard's spell must not announce a private hero or equipment name.
+func (q *audit) ceremonies() {
+	defer panelSession()()
+	enemy, restore := q.knownRival()
+	defer restore()
+	p := q.Model.GetHumanPlayer()
+	neutral := q.army(false).Player.(*player.Player)
+	neutral.Wizard.Banner = data.BannerBrown
 	item := artifact.CloneArtifact(q.Model.ArtifactPool.Slots[75])
 	item.Name = "Alderkeep’s Promise"
 	champion := hero.MakeHeroSimple(hero.HeroElana)
@@ -44,39 +73,48 @@ func (q *audit) ceremonies() {
 		&GameEventShowBanish{Attacker: neutral, Defender: p},
 		&GameEventSummonUnit{Unit: units.SkyDrake, Rarity: spellbook.SpellRarityVeryRare, Player: enemy, Location: "Hidden circle"},
 	} {
-		report := i == 3 || i == 4 || i == 7
-		if report {
-			panelPoint(50, 50, "left") // input left over from a previous event
-		}
-		q.Events <- ev
-		t := 0
-		q.ProcessEvents(func() error {
-			t++
-			switch {
-			case report && t == 605:
-				panelPoint(160, 120, "left")
-			case report && t == 606:
-				panelPoint(160, 120, "up")
-			default:
-				panelPoint(-1, -1, "")
-			}
-			if t == 18 || t == 65 || t == 129 || t == 188 || report && t == 600 {
-				id := fmt.Sprintf("CM%02d-%03d", i+1, t)
-				if report {
-					q.centered(id, q.expectActors(id, q.LastDrawer(), map[cinema.Role]data.WizardBase{cinema.Summon: enemy.Wizard.Base}))
-				} else {
-					q.window(id)
-				}
-			}
-			if t > 620 {
-				panic("ceremony failed to finish")
-			}
-			return nil
-		})
-		fmt.Println("CEREMONY", i+1, t)
-		if t < 65 || report && (t < 606 || t > 608) {
-			panic("missing ceremony")
+		prefix := fmt.Sprintf("CM%02d", i+1)
+		if i == 3 || i == 4 || i == 7 {
+			q.watchCeremony(prefix, ev, enemy, 18, 65, 129, 188, 600)
+		} else {
+			q.watchCeremony(prefix, ev, nil, 18, 65, 129, 188)
 		}
 	}
 	q.window("CM08")
+}
+
+func (q *audit) watchCeremony(prefix string, ev GameEvent, enemy *player.Player, frames ...int) {
+	report := enemy != nil
+	if report {
+		panelPoint(50, 50, "left") // input left over from a previous event
+	}
+	q.Events <- ev
+	t := 0
+	q.ProcessEvents(func() error {
+		t++
+		switch {
+		case report && t == 605:
+			panelPoint(160, 120, "left")
+		case report && t == 606:
+			panelPoint(160, 120, "up")
+		default:
+			panelPoint(-1, -1, "")
+		}
+		if slices.Contains(frames, t) {
+			id := fmt.Sprintf("%s-%03d", prefix, t)
+			if report {
+				q.centered(id, q.expectActors(id, q.LastDrawer(), map[cinema.Role]data.WizardBase{cinema.Summon: enemy.Wizard.Base}))
+			} else {
+				q.window(id)
+			}
+		}
+		if t > 620 {
+			panic("ceremony failed to finish")
+		}
+		return nil
+	})
+	fmt.Println("CEREMONY", prefix, t)
+	if t < 65 || report && (t < 606 || t > 608) {
+		panic("missing ceremony")
+	}
 }
