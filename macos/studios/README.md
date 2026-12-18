@@ -116,6 +116,8 @@ Pause at **Crescendo**. Step once to frame 400 to see Merlin at the same point a
 
 [Compare the paintings with the delivered frames](../../dist/Previews/Cutscene-cast.html) on this Mac. To generate that page from the checkout, see [Review the cast](../art/stage/conquest/README.md#review-the-cast). It works without game data.
 
+The [4K cast movie](../../dist/Previews/Chamber-cast.mp4) shows the same action for all 14 wizards at once. A gold diamond marks a robe whose sleeves and chest move as one garment. The mark can change between scenes for the same wizard. The [fitting list](../art/stage/conquest/README.md#the-shoulder-seam) identifies the shots that still use separate sleeves.
+
 ## Banishment
 
 The [game and viewer share one scene](../../game/magic/banish/scene.go). At 60 updates per second, guards enter from frame 53 and the raised hand starts gathering light at 132. The discharge and voice meet at 185. The defender rises at 290. The outcome appears after 343. The regular scene lasts 448 frames, about 7.47 seconds. **Full music** holds the result through the end of the selected score. [Rebuild the actors](../art/stage/conquest/README.md) from their editable 3D rigs.

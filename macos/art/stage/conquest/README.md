@@ -85,6 +85,19 @@ Tlaloc’s discovery camera keeps the floor edge fixed and adds 28 mm of headroo
 
 All 14 portal close-ups retain their short shoulder pieces. All seven roles use 3D performances. Keep the still portraits in menus separate from this list. The [play notes](../../../../docs/rules/chamber-feedback.md) track the other cutscene requests.
 
+### Fitting checks on 18 December 2026
+
+Of the 18,256 displayed frames, 9,662 use the joined garment (47 takes), 6,830 retain separate sleeves (37 takes), and 1,764 are close-ups (14 takes). The finished-surface test passed on every joined frame. All 14 defense-to-surrender handovers and all 14 Mastery loops passed the motion checks. These counts exclude the hidden settling poses the solver needs before playback.
+
+To check the result on this Mac, start with [Lo Pan’s sleeves](../../../../dist/Previews/Lo-Pan-sleeves.mp4). Watch the near shoulder at half speed as the forearm crosses the chest. Compare the same cut during [banishment](../../../../dist/Previews/Lo-Pan-banishes-Jafar.mp4) and the [surrender branch](../../../../dist/Previews/Jafar-surrenders.mp4). In [Freya’s Mastery scene](../../../../dist/Previews/Freya-Mastery.mp4), watch the cuffs as the second and third rivals arrive.
+
+The [delivery test](../../../../game/magic/cinema/delivery_test.go) decodes every frame. The release check below recorded all 98 performances across 240 captures. Set `save` to the path of a private native save to confirm which performances the game draws. [Actors](../../../coverage/probe_actors.go.txt) checks discovery, summoning and both Mastery roles. [Victors](../../../coverage/probe_feedback.go.txt) checks the caster, defender and surrender. Look for all 14 wizard IDs for each role in the `PAINT` lines in the output log.
+
+```sh
+out=$(mktemp -d)
+python3 macos/with_go_cache.py python3 macos/coverage/render.py --out "$out" --load "$save" actors chamber victors ending apparition market arrivals crown
+```
+
 ### Rebuilding the motion
 
 The motion files in [motion/](motion/) are project-authored 3D vertex positions, in metres. Ordinary playback, game builds, Studio and Blender lighting or materials work can all use the checked-in motion. Refit the sleeves after changing the pose, timing, body proportions, train or sewing pattern.
