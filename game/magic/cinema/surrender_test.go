@@ -12,7 +12,7 @@ import (
 // the actual delivered silhouettes as well, to catch a shifted camera, a
 // different actor or a restart of the cloth solve at the cut.
 func TestSurrender(t *testing.T) {
-	for wizard := data.WizardMerlin; wizard <= data.WizardLoPan; wizard++ {
+	for wizard := data.WizardMerlin; wizard <= data.WizardRjak; wizard++ {
 		t.Run(fmt.Sprintf("%02d", wizard), func(t *testing.T) {
 			g, err := readReel(files, Defend, wizard)
 			if err != nil {
