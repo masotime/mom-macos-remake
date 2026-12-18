@@ -9,6 +9,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/cinema"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/magicview"
@@ -401,26 +402,46 @@ func (q *audit) chamber() {
 	if err := scene.Prepare(banish.Encounter{Loser: "Merlin", Defender: data.WizardMerlin, Raiders: true, HumanLoss: true, Result: banish.FinalCity}); err != nil {
 		panic(err)
 	}
-	for _, t := range []int{210, 382} {
-		q.centered(fmt.Sprintf("BR%03d", t), func(dst *ebiten.Image) { scene.Draw(dst, t) })
+	for _, t := range []int{184, 186, 210, 382} {
+		id := fmt.Sprintf("BR%03d", t)
+		// Raiders have no wizard to throw the bolt. After the shield
+		// pose the defender should lower their hands and bow.
+		role := cinema.Defend
+		if t > banish.Strike {
+			role = cinema.Surrender
+		}
+		want := map[cinema.Role]data.WizardBase{role: data.WizardMerlin}
+		q.centered(id, q.expectActors(id, func(dst *ebiten.Image) { scene.Draw(dst, t) }, want))
 	}
 }
 
 func (q *audit) victors() {
 	var scene banish.Scene
 	defer scene.Close()
-	slots := setup.DefaultWizardSlots()
+	slots := castSlots()
 	for i, slot := range slots {
-		if len(slot.Books) == 0 {
-			continue
-		}
-		other := slots[(i+1)%14]
+		other := slots[(i+1)%len(slots)]
 		if err := scene.Prepare(banish.Encounter{Winner: slot.Name, Attacker: slot.Base, Loser: other.Name, Defender: other.Base, Result: banish.Exiled}); err != nil {
 			panic(err)
 		}
 		for _, t := range []int{96, 174, 221, 381} {
-			q.centered(fmt.Sprintf("VB%02d-%03d", i, t), func(dst *ebiten.Image) { scene.Draw(dst, t) })
+			id := fmt.Sprintf("VB%02d-%03d", i, t)
+			draw := func(dst *ebiten.Image) { scene.Draw(dst, t) }
+			if t == 174 || t == 221 || t == 381 {
+				want := map[cinema.Role]data.WizardBase{cinema.Cast: slot.Base}
+				if t < banish.Aftermath {
+					want[cinema.Defend] = other.Base
+				}
+				draw = q.expectActors(id, draw, want)
+			}
+			q.centered(id, draw)
 		}
+		if err := scene.Prepare(banish.Encounter{Loser: other.Name, Defender: other.Base, Raiders: true, HumanLoss: true, Result: banish.FinalCity}); err != nil {
+			panic(err)
+		}
+		id := fmt.Sprintf("VR%02d-368", other.Base)
+		want := map[cinema.Role]data.WizardBase{cinema.Surrender: other.Base}
+		q.centered(id, q.expectActors(id, func(dst *ebiten.Image) { scene.Draw(dst, 368) }, want))
 	}
 }
 

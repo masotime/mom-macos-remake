@@ -145,7 +145,7 @@ func coverageObserve(i *Image){
         replace[str(game/"game/coverage.go")]=str(here/"coverage.go.txt")
         replace[str(game/"maplib/coverage_coast.go")]=str(here/"coast.go.txt")
         for snippet in here.glob("probe_*.go.txt"):
-            if opt.before and snippet.name in ("probe_variants.go.txt", "probe_opening.go.txt", "probe_site.go.txt", "probe_score.go.txt", "probe_targetmirror.go.txt", "probe_classic.go.txt", "probe_founding.go.txt", "probe_feedback.go.txt"):
+            if opt.before and snippet.name in ("probe_variants.go.txt", "probe_opening.go.txt", "probe_site.go.txt", "probe_score.go.txt", "probe_targetmirror.go.txt", "probe_classic.go.txt", "probe_founding.go.txt", "probe_feedback.go.txt", "probe_actors.go.txt"):
                 continue
             replace[str(game/"game"/snippet.stem)]=str(snippet)
     # Supply deterministic press/release samples through normal pointer
@@ -206,6 +206,8 @@ func DrawClosing(screen *ebiten.Image) {
             start = source.index(first)
             inject(game/f"game/probe_{name}.go", [(source[start:source.index(after, start)], body)])
 
+        # Original summons use static UI artwork and own no cinema stream.
+        adapt_probe("forces", "if err := s.Prepare()", "q.centered(id, s.Draw)", "")
         # The baseline has no seekable HD inscription to time.
         adapt_probe("study", "spreads := spellbook.StudyPages", "advance(func(y coroutine.YieldFunc)", "}\n\t\t")
         adapt_probe("forces", "for _, scene := range []struct", "run, draw := q.masteryEnd(rival)", """

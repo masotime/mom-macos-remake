@@ -90,18 +90,25 @@ func (q *audit) ending() {
 }
 
 func (q *audit) arrivals() {
+	check := func(id string, s *summon.Summon) {
+		if err := s.Prepare(); err != nil {
+			panic(err)
+		}
+		defer s.Close()
+		q.centered(id, s.Draw)
+	}
 	for _, u := range units.AllUnits {
 		if u.LbxFile != "units2.lbx" || u.Index < 34 || u.Index > 77 {
 			continue
 		}
 		s := summon.MakeSummonUnit(q.Cache, u, data.WizardMerlin, true)
-		q.centered(fmt.Sprintf("S%02d", u.Index), s.Draw)
+		check(fmt.Sprintf("S%02d", u.Index), s)
 	}
 	for i := range 3 {
 		s := summon.MakeSummonHero(q.Cache, data.WizardMerlin, i == 2, true, i == 1)
-		q.centered(fmt.Sprintf("S%02d", 78+i), s.Draw)
+		check(fmt.Sprintf("S%02d", 78+i), s)
 	}
-	q.centered("S81", summon.MakeSummonArtifact(q.Cache, data.WizardMerlin, true).Draw)
+	check("S81", summon.MakeSummonArtifact(q.Cache, data.WizardMerlin, true))
 }
 
 func (q *audit) crown() {
@@ -109,7 +116,8 @@ func (q *audit) crown() {
 	run, draw := mastery.ShowSpellOfMasteryScreen(q.Cache, p.Wizard.Name)
 	q.movie("E05", true, run, draw, 60, 240, 541)
 	run, draw = mastery.LabVortexScreen(q.Cache, p.Wizard.Base, []data.WizardBase{data.WizardTauron, data.WizardAriel, data.WizardJafar})
-	q.movie("E06", true, run, draw, 60, 175, 239, 317, 442, 568, 672)
+	// Straddle both changes of rival and follow the last gesture into the fade.
+	q.movie("E06", true, run, draw, 60, 175, 239, 317, 442, 568, 664, 666, 672, 790, 1204, 1206, 1330, 1740, 1798)
 	run, draw = mastery.SpellOfMasteryEndScreen(q.Cache, p.Wizard.Base)
 	q.movie("E07", true, run, draw, 140)
 	run, draw = q.masteryEnd(p)

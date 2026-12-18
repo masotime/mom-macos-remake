@@ -1,0 +1,104 @@
+package game
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/cinema"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/mastery"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/summon"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+func init() {
+	probes["actors"] = (*audit).actors
+}
+
+// Keep both actor audits exhaustive even if the menu acquires new
+// entries or a wizard loses their default book allocation.
+func castSlots() []setup.WizardSlot {
+	slots := make([]setup.WizardSlot, int(data.WizardKali)+1)
+	for _, slot := range setup.DefaultWizardSlots() {
+		if len(slot.Books) == 0 {
+			continue
+		}
+		if slot.Base < data.WizardMerlin || slot.Base > data.WizardKali || len(slots[slot.Base].Books) != 0 {
+			panic(fmt.Sprintf("unexpected wizard in cast: %v", slot.Base))
+		}
+		slots[slot.Base] = slot
+	}
+	for i, slot := range slots {
+		if len(slot.Books) == 0 {
+			panic(fmt.Sprintf("missing wizard %d in cast", i))
+		}
+	}
+	return slots
+}
+
+// Check the textures submitted to Ebitengine. A successful Open alone can
+// miss a stale actor, a cut to a portrait or an absent layer.
+func (q *audit) expectActors(id string, draw view, expected map[cinema.Role]data.WizardBase) view {
+	return func(dst *ebiten.Image) {
+		clear(q.seen)
+		draw(dst)
+		const prefix = "@game/magic/cinema/"
+		want := map[string]bool{}
+		for role, wizard := range expected {
+			want[fmt.Sprintf("%s%s-%02d.reel", prefix, role, wizard)] = true
+		}
+		for name := range q.seen {
+			if strings.HasPrefix(name, prefix) {
+				if !want[name] {
+					panic(fmt.Sprintf("%s drew unexpected reel %s", id, name))
+				}
+				delete(want, name)
+			}
+		}
+		if len(want) != 0 {
+			panic(fmt.Sprintf("%s missing %v", id, want))
+		}
+	}
+}
+
+// One study, summoning, invocation and moving close-up per wizard.
+// The victors test covers both sides of banishment.
+func (q *audit) actors() {
+	spells := q.AllSpells()
+	spell := spells.FindByName("Summoning Circle")
+	if !spell.Valid() {
+		panic("missing study spell")
+	}
+	for _, slot := range castSlots() {
+		w := setup.WizardCustom{Base: slot.Base, Books: slot.Books}
+		other := (slot.Base + 1) % (data.WizardKali + 1)
+		id := fmt.Sprintf("WA%02d", slot.Base)
+		lab, err := PrepareDiscovery(slot.Base, w.FamiliarRealm())
+		if err != nil {
+			panic(err)
+		}
+		q.centered(id+"-study", q.expectActors(id+"-study", func(dst *ebiten.Image) {
+			lab.Draw(dst, DiscoverySkip{}, spell, DiscoveryPeak)
+		}, map[cinema.Role]data.WizardBase{cinema.Study: slot.Base}))
+		lab.Close()
+
+		s := summon.MakeSummonUnit(q.Cache, units.FireGiant, slot.Base, false)
+		if err := s.Prepare(); err != nil {
+			panic(err)
+		}
+		s.Counter = summon.RiseTicks
+		q.centered(id+"-summon", q.expectActors(id+"-summon", s.Draw, map[cinema.Role]data.WizardBase{cinema.Summon: slot.Base}))
+		s.Close()
+
+		portal, err := mastery.NewCeremony(slot.Base, []data.WizardBase{other})
+		if err != nil {
+			panic(err)
+		}
+		q.wide(id+"-mastery", q.expectActors(id+"-mastery", func(dst *ebiten.Image) {
+			portal.Draw(dst, mastery.FirstRival+120)
+		}, map[cinema.Role]data.WizardBase{cinema.Vortex: slot.Base, cinema.Vision: other}))
+		portal.Close()
+	}
+}

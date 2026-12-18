@@ -43,7 +43,7 @@ game/hd_founding\.go	DrawFounding	region	native	notices	Clip the crew to the far
 game/hd_founding\.go	buildDwelling	*	native	notices	Reveal the painted OutpostDwelling in bands, then draw the full house with linear filtering.
 game/hd_founding\.go	(drawCaravan|plantStandard)	draw	native	notices	Draw the local FormationImage wagon and FounderFrame traveler with the town's banner.
 game/hd_hud.go	Game\.drawHD	*	native	works,watch,terrain	The map uses the HD world renderer and a cropped section of the painted leather for its controls.
-game/hd_laboratory\.go	invocation\.(cast|companion)	draw	native	market	The mirrored caster and companion sample the HD casting sheet and familiar art with linear filtering.
+game/hd_laboratory\.go	invocation\.(cast|companion)	draw	native	market	The moving caster and reflections share a streamed 3D performance. The companion uses linear filtering.
 game/hd_laboratory\.go	invocation\.charm	draw	native	market	The procedural column shader emits light at the scaled stage resolution.
 game/hd_hud.go	hdView\.drawThinking	*	native	handoff	The wait notice draws a measured label and hourglass on a fresh 408 by 80 canvas, then fades that image in place.
 game/hd_minimap.go	.*	*	native	roster,works,watch	HD landscape is rendered at the resolution of the inset.
@@ -123,8 +123,10 @@ lib/font/font.go	.*	*	upstream	preferences,help	The HD entry point calls font.En
 lib/lbx/lbx.go	.*	source	bridge		Generic archive loader. Decode and layout do not themselves display an image.
 lib/mouse/mouse.go	.*	source	upstream	pointers	The Mac pointer is visible in HD. Game initialization, combat and vault only attach or display the archive cursors in Classic.
 armyview/view.go	ArmyScreen.MakeUI	region	native	roster	The army inset crops the destination to the live map.
-banish/hdart/sheets\.go	(Load|Reel\.Frame)	*	native	chamber,victors	Decode locally rendered lossless WebP sheets and crop one HD pose from a 4 by 4 grid.
-banish/scene\.go	(plate|drawLoser|drawArc)	*	native	chamber,victors,ending	Blend the attacker's lit poses, play the defender's bracing and recoil sheets, then lift the figure. Generate lightning and the shell procedurally.
+banish/hdart/sheets\.go	(Load|Plate\.Frame)	*	native	chamber,victors	Crop a guard pose or its lightning exposure from a 4 by 4 Blender plate.
+banish/scene\.go	(Scene\.Draw|plate|drawLoser|drawArc)	*	native	chamber,victors,ending	Anchor the bolt to the moving caster’s hand and dissolve the rising defender. In a raid, continue the defensive pose into a bow when the guards arrive.
+cinema/reel\.go	(Open|Actor\.At)	draw	native	actors,victors,apparition	Upload the initial exposure and each new pose from an indexed Blender take. The draw trace checks actor and camera for all seven roles, including surrender.
+cinema/floor\.go	Contact	draw	native	actors,chamber,victors	Shade the paving immediately below the animated shoes and hem from the alpha of the current exposure.
 cityview/(city-screen|enchantment)\.go	.*	region	native	towns,notices,construction	City building and map insets, building and earthquake notices crop the screen to their HD viewport.
 combat/combat-screen.go	CombatScreen\.(Create|create).*	animation	timing	battle,orders	Frame timing for the simulation. The render queue uses the HD impact or volley keyed by the combat effect.
 combat/hd_.*	.*	region	native	fields,siege,orders,muster	The figure cells, ground, rail, wall faces and clip regions use the local HD sheets or the display target.
@@ -134,7 +136,7 @@ game/hd_(ritual|watch)\.go	.*	region	native	rituals,watch	Overland clip region o
 mastery/mastery.go	.*	animation	timing	crown,ending	Timeline lengths for the spell and end sequences. The HD screens select the mastery renderer before entering the Classic draw.
 spellbook/spell.go	MakeSpellBookCastUI	region	upstream	books,study,grimoire,library	Noise bands belong to the Classic paper renderer. The HD book returns before composing them.
 spellbook/spell.go	ShowSpellBook	animation	timing	study,grimoire,library	Discovery frames for the Classic half-page renderer. HD shows its own discovery in the study book.
-summon/hd.go	.*	region	native	arrivals	Clip the summoning to the portal.
+summon/hd.go	.*	region	native	arrivals	Clip the arriving guest to the magic circle and the wizard to the chamber frame.
 ui/hd_help.go	.*	region	native	manual,help	Clip help art and text to the scrollable area.
 util/animation.go	.*	animation	bridge	battle,crown,ending	Frame sequence construction does not paint. Sampling those frames is audited separately.
 util/graphics.go	MakePaletteRotateAnimation	animation	bridge		Provides a sequence of tagged palette frames.

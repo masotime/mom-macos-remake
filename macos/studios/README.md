@@ -50,8 +50,10 @@ For implementation and tests see [brushes](../../game/magic/maplib/paint.go), [l
 ## Compare scenes
 
 * **Discovery** opens with Merlin, a dove and Summoning Circle. Listen through the ascent at 1×. Press **R** to replay, then **Return** partway through the climb to hear the shortcut. Pause at **Crescendo** and change **Rarity** to compare the effects at their peak. Try **Revelation** and the two page turns. Switch **Source** to **Lair treasure** to see the shorter ending.
+* **Summoning** places the caster beside the circle. Choose a visitor, then compare the long and short announcements. [See timing and controls](#summoning).
 * **Outpost founding** lets you choose the settlers, plane, banner and terrain. Pause at **Plant flag**, then cycle **Terrain** or **Plane** to compare [all 18 landscapes](#outpost-landscapes) at the same moment. Use **Arrival** for a clear view before construction starts. The enlarged wagon detail is only in the studio.
 * **Banishment** follows a fortress capture. Pause at **Strike** to compare the casting hand of each invader. Choose **Defender** under **Player** to switch music and see the message the defeated player receives. Change **Outcome** to compare exile, loss of the last city and dissolution of the remaining realm. **Raiders** bring only the guards. Select them to inspect the scene without the discharge, scream or ascent.
+* **Mastery** lets you cast the final spell, watch a rival fall into the vortex and preview the victory or defeat announcement. Choose **Rival** in the jump controls to compare both faces. [Shot list and timing](#mastery-and-apparitions).
 * **Combat Studio** opens on [Warp Creature](#combat-effects) over High Elf Longbowmen. Press **1** to return to the duel with a Guardian Spirit. Choose either combatant from the 196 entries. **Duel** includes both sides, **Formation** shows the selected survivors, and **One figure** isolates a single model. Choose a heading, terrain, banner and zoom limit. In a duel the camera can pull back to fit both sides. At 5× the source sprites can look softer than at game scale.
 
 Click a field to open its list. Type a name or several words such as `high elf long`. Use the wheel or scrollbar, or select with ↑ ↓ and Return. Escape cancels. The arrows beside a field cycle the current choice. The spell arrows stay in the selected realm and rarity. Searching the full spell list can change both together. **From books** follows the selected wizard's books. The five overrides are dove, scarab, snake, black cat and imp.
@@ -78,7 +80,7 @@ The short loops favor quick comparisons. Full music leaves the action at normal 
 
 Use [quill18's recording around 56 seconds](https://www.youtube.com/watch?v=DWim5X1-qHw&t=56s) for the composition and page motion. The fade starts around 57.1 seconds and the book appears around 59.4. That short interval could include a skip. Commentary obscures the musical attack. The [1.31 reconstruction of the learning sequence](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Spellbook.c#L2182-L2580) places the one-shot music before the first fade. The uninterrupted HD sequence follows the locally synthesized discovery music, cue 40. Its ascending harp run ends at XMI tick 850, or 7.08 seconds at 120 ticks per second.
 
-The 2240 × 1400 stage uses 320 × 200 logical coordinates at 7×. The center of the caster is near x=113 with the feet at y=177. The light emerges from the pages at (171, 136). The familiar stands near (211, 183). The viewer starts the fade over an unlit chamber. In a campaign it covers the actual preceding view.
+The 2240 × 1400 stage uses 320 × 200 logical coordinates at 7×. The center of the caster is near x=113 with the feet near y=175. The light emerges from the pages at (171, 136). The familiar stands near (211, 183). The viewer starts the fade over an unlit chamber. In a campaign it covers the actual preceding view.
 
 | Frame at 60 Hz | Time from cue | Opening example |
 | --- | --- | --- |
@@ -99,18 +101,26 @@ The studio supplies a small, consistent set of neighboring spells to make compar
 | Surface | Implementation |
 | --- | --- |
 | Cue and event routing | [ResearchNewSpell and showOutpost](../../game/magic/game/game.go), [doLearnSpell](../../game/magic/game/learn-spell.go), [cue renderer](../../game/magic/music/music.go) |
-| Cast and staging | [Chamber](../../game/magic/game/hd_laboratory.go), [painted cast sheets](../../game/magic/skin/casting.go), [art prompts](../art/prompts/), [Blender lectern](../art/stage/lectern.py) |
+| Cast and staging | [Chamber](../../game/magic/game/hd_laboratory.go), [Blender performances](../art/stage/conquest/README.md), [playback](../../game/magic/cinema/reel.go), [art prompts](../art/prompts/), [Blender lectern](../art/stage/lectern.py) |
 | Realm and rarity | [Column shader](../../game/magic/game/hd_column.kage) and [effects](../../game/magic/game/hd_elements.go). Arcane uses orbiting stars, Nature weather, Chaos flame and embers, Death mist and eclipse, Life feathered light, Sorcery reflected casters. Rarity changes the intensity and layers while keeping the cue points fixed. |
 | Book | [Study layout](../../game/magic/spellbook/hd.go), [runes](../../game/magic/spellbook/hd_runes.go), [ink and two-sided page geometry](../../game/magic/spellbook/hd_inscription.go). Each leaf bends in 72 strips using the real facing pages as textures. |
 | Founding | [Arrival and standard](../../game/magic/game/hd_founding.go), [crew atlas](../../game/magic/unitview/hd_founder.go), [Blender travel poses](../art/stage/founders.py) |
 | Unit rehearsal | [Pose, camera and movement](../../game/magic/combat/rehearsal.go), [shared projectile art](../../game/magic/combat/hd_volley.go), [unit scenes](../art/figure/README.md) |
 | Controls and transport | [Input](../../game/magic/studio/app.go), [fields](../../game/magic/studio/choices.go), [layout](../../game/magic/studio/view.go), [timeline](../../game/magic/studio/stage.go), [audio](../../game/magic/studio/sound.go) |
 
+### Compare the cast
+
+Pause at **Crescendo**. Step once to frame 400 to see Merlin at the same point as the [reference comparison](../../dist/Previews/Merlin-in-engine.jpg). Watch the fingertips track the star and the shoulder and sleeve respond as the arm rises. Select **Sorcery** to see the moving reflections. The discovery and summoning wizards, the two sides of a banishment, the Mastery performance and the apparition all use the [same character rig](../art/stage/conquest/README.md). Portrait buttons, wizard selection, the Mirror and other interface portraits still use the painted art.
+
+[Merlin in motion](../../dist/Previews/Compare-Merlin.html) opens at the two matched camera angles. Choose **Wipe** and drag across the chamber to compare proportions. Play at 1×, ½× or ¼×, and use **Match pose** to return to the screenshot. The page reads local files in the same preview folder.
+
+[Compare the paintings with the delivered frames](../../dist/Previews/Cutscene-cast.html) on this Mac. To generate that page from the checkout, see [Review the cast](../art/stage/conquest/README.md#review-the-cast). It works without game data.
+
 ## Banishment
 
 The [game and viewer share one scene](../../game/magic/banish/scene.go). At 60 updates per second, guards enter from frame 53 and the raised hand starts gathering light at 132. The discharge and voice meet at 185. The defender rises at 290. The outcome appears after 343. The regular scene lasts 448 frames, about 7.47 seconds. **Full music** holds the result through the end of the selected score. [Rebuild the actors](../art/stage/conquest/README.md) from their editable 3D rigs.
 
-Choose **Charge** (172) and **Defender** beneath the jump buttons to see the wizard shielding their eyes. Step to 185 for the hit, or choose **Strike** (221) to see the recoil through the fading flash. Switch to **Feet** to watch the robe meet the floor until **Ascent**. **Hand** shows the attacker's palm at full extension. These three controls change only the close-up. Use the **Player** field above for the musical perspective. Raiders have two close-ups and keep the defender in the guard pose.
+Choose **Charge** (172) and **Defender** beneath the jump buttons to see the wizard shielding their eyes. Step to 185 for the hit, or choose **Strike** (221) to see the recoil through the fading flash. Switch to **Feet** to watch the robe meet the floor until **Ascent**. **Hand** shows the attacker's palm at full extension. These three controls change only the close-up. Use the **Player** field above for the musical perspective. Choose **Raiders** for a different ending. Use **Shield** (172), **Look up** (237), **Yield** (327) and **Outcome** (388) to inspect the glance toward the guards and the lowering of both hands. The wizard stays on the floor. The **Defender** and **Feet** close-ups remain available.
 
 The [local pose comparison](../../dist/Previews/Banishment-poses.html) pairs six HD moments with the defender artwork in your Classic installation. Use ← and → to change phases and ↑ and ↓ to change wizards. The Classic column isolates the room and defender. In 1.31 the figure holds the same stance during Arrival and Guard. The four later images blur and stretch that figure upward. The labels and times follow the HD performance.
 
@@ -128,6 +138,24 @@ Use a private native save as the environment for the graphics check. The check c
 out=$(mktemp -d)
 python3 macos/with_go_cache.py python3 macos/coverage/render.py --out "$out" --load "$save" chamber victors ending
 ```
+
+## Summoning
+
+Choose **Summoning** and try the Fire Giant with Merlin. The [wizard's performance](../art/stage/conquest/blocking.py) starts with one hand out, following the circle with the eyes. The fingertips rise with the guest, reaching full height as the visitor clears the circle on tick 128. The sleeve and outer silk continue to settle as the hand comes down. The [game and studio](../../game/magic/summon/hd.go) both composite the same caster, light, visitor and caption.
+
+**Guest** lets you search 44 creatures, two hero illustrations, a champion and an artifact. The visitor artwork stays independent of the wizard. During play the offer can supply a particular hero's portrait or an item's artwork and name. **Full arrival** runs from tick 0 through 400. **Short report** starts at 300 with the guest already present, as when detecting another wizard's spell. Pause during the last 100 ticks and switch between them to check that the wizard keeps the same pose.
+
+## Mastery and apparitions
+
+Under **Sequence**, select **Invocation**. The wizard on the left has their own casting performance. The face on the right follows the rival through the portal. The viewer rehearses one rival in 720 ticks (12 seconds). The game [adds a nine-second orbit per additional rival](../../game/magic/mastery/ceremony.go). The hands open as the portal forms and settle with the closing light. The hair and fabric also move across orbit boundaries.
+
+| Jump | Frame | What to check |
+| --- | --- | --- |
+| Vortex, Reach | 57, 180 | The hands open toward the vortex. Follow the light at the extended palm. |
+| Rival, Descent | 263, 428 | The portrait is a moving close shot with independent eyes and jaw. |
+| Release, Close | 615, 693 | The rival departs, the hands lower and the glow fades. |
+
+Switch to **Victory** or **Defeat** and compare **Arrival**, **Turn**, **Reign** and **Fade**. The same [close-up](../../game/magic/skin/portal.go) appears when a wizard casts a [world enchantment](../../game/magic/game/hd_discovery.go). To see the transition into the spell emblem, add `apparition` to the [private game checks](#banishment).
 
 ## Outposts and combat
 
@@ -189,12 +217,12 @@ The [packager](../build.py) signs each app with a separate identity. Cutscene St
 
 For repeated captures, use `studio.New`, copy `app.Stage().Take()`, change the inputs and call `app.Inspect(take, frame)`. In the Metal draw loop call `app.Draw` for a 2560 × 1440 view with controls, or `stage.DrawFrame` on a 2240 × 1400 target for the scene alone. Valid frame numbers run from zero through `stage.Duration()-1`. `stage.Soundtrack()` supplies stereo float32 at 44.1 kHz, 735 sample pairs per frame, or nil for a silent take. Close the app when done.
 
-Render the two Blender scenes with `bpy` 4.5.9 and Python 3.11. With the [figure environment](../art/figure/README.md) installed under `.build/bpy`, use `PYTHONPATH="$PWD/.build/bpy" python3.11 macos/art/stage/lectern.py` and repeat with `founders.py`. Running them overwrites the project PNGs. Use a separate working copy to compare new renders. Recheck [the asset hashes](../coverage/assets.tsv) whenever the art changes.
+Render the lectern and founders with `bpy` 4.5.9 and Python 3.11. With the [figure environment](../art/figure/README.md) installed under `.build/bpy`, use `PYTHONPATH="$PWD/.build/bpy" python3.11 macos/art/stage/lectern.py` and repeat with `founders.py`. Running them overwrites the project PNGs. Use a separate working copy to compare new renders. Recheck [the asset hashes](../coverage/assets.tsv) whenever the art changes.
 
 ```sh
 # From the repository root with MOM_DATA exported
 python3 macos/with_go_cache.py sh -ec '
-  go test -count=1 -mod=readonly ./game/magic/music ./game/magic/studio ./game/magic/banish/... ./game/magic/spellbook ./game/magic/game ./game/magic/unitview ./game/magic/combat
+  go test -count=1 -mod=readonly ./game/magic/music ./game/magic/studio ./game/magic/cinema ./game/magic/mastery ./game/magic/banish/... ./game/magic/spellbook ./game/magic/game ./game/magic/unitview ./game/magic/combat
   # This additional check requires a bundled, restored opening.
   python3 macos/verify_assets.py --app "dist/Master of Magic HD.app" --studios
 '
@@ -204,4 +232,4 @@ On 15 December 2026, tests covered both spell sources for all 214 spells, all 24
 
 Run `python3 macos/with_go_cache.py python3 macos/coverage/render.py study market --out "$(mktemp -d)"` to exercise the [page turns and handoff](../coverage/probe_study.go.txt) and [reward path](../coverage/probe_market.go.txt). These probes use silent playback. For the audio check, six live Studio runs placed the opening book between 7.079 and 7.094 seconds on the local AudioQueue clock, including interrupted takes mapped back to the full score. The game also passed seven loaded-campaign cases covering research, rewards, the last spell, mute and early and late clicks. A background window can draw the book a frame later. These measurements exclude any delay added by external speakers.
 
-The [local gallery](../../dist/Previews/Animation-studio/index.html) contains 14 movies and eight full-size JPEG XL captures. Compare [the full cue](../../dist/Previews/Animation-studio/movies/score.mp4) with [a skip at 2.30 s](../../dist/Previews/Animation-studio/movies/skip.mp4). The exported skip has no device queue, so the book opens at 2.53 s. The gallery is a private build result and is absent from fresh clones.
+The [local gallery](../../dist/Previews/Animation-studio/index.html) contains 22 movies and 13 full-size JPEG XL captures. Choose **Wizards** for eight clips of discovery, summoning, banishment, surrender and Mastery. On **The challenge**, step to tick 141 to compare the [before and after](../../dist/Previews/Banishment-in-engine.jpg) or **Crescendo** on Holy Weapon to check Merlin’s face and cuffs. Compare [the full cue](../../dist/Previews/Animation-studio/movies/score.mp4) with [a skip at 2.30 s](../../dist/Previews/Animation-studio/movies/skip.mp4). The exported skip has no device queue, so the book opens at 2.53 s. The gallery is a private build result and is absent from fresh clones.

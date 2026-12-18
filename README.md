@@ -61,7 +61,7 @@ open "dist/Master of Magic HD.app"
 
 The builder signs four arm64 apps in `dist/`. [**Map Studio**](macos/studios/README.md#map-studio) generates and paints both campaign planes, including nodes, resources, lairs, linked towers and starting cities.
 
-**Cutscene Studio** previews spell discoveries, [outpost founding](macos/studios/README.md#outpost-landscapes) and [banishment](macos/studios/README.md#banishment). Compare nine terrains across both planes or change the wizards in the throne room. **Combat Studio** previews units, formations, attacks and [combat effects](macos/studios/README.md#combat-effects). Press **/** to find a spell or **T** to play through the selected list. Open either app directly, pick a scene and drag the timeline. See [studio controls, timing and sources](macos/studios/README.md) for details.
+**Cutscene Studio** previews spell discoveries, [summoning](macos/studios/README.md#summoning), [outpost founding](macos/studios/README.md#outpost-landscapes), [banishment](macos/studios/README.md#banishment) and [the Spell of Mastery](macos/studios/README.md#mastery-and-apparitions). Pause a scene to compare the fourteen wizards in motion, inspect a close-up or change the landscape. **Combat Studio** previews units, formations, attacks and [combat effects](macos/studios/README.md#combat-effects). Press **/** to find a spell or **T** to play through the selected list. Open either app directly, pick a scene and drag the timeline. See [studio controls, timing and sources](macos/studios/README.md) for details.
 
 The game uses the optional GOG icon if `gog_master_of_magic_2.0.0.3.sh` is next to the DOS directory. All four apps contain licensed files. Keep them private.
 
@@ -93,6 +93,7 @@ Back up `~/Library/Application Support/Master of Magic HD/` separately for perso
 | Unit cards, saves, movement and earlier animations | [Playtest changes and checks](docs/rules/field-notes.md) |
 | Wizard presets and research | [Presets](macos/opening/presets.md) · [Classic spellbook rules](macos/opening/spellbooks.md) |
 | Find or change artwork | [Art guide](macos/art/README.md) · [Runtime asset inventory](macos/coverage/assets.tsv) |
+| Compare the fourteen wizards or rebuild a scene | [Cast, camera angles and animation](macos/art/stage/conquest/README.md) |
 | Review or change the opening | [Shots, lighting, audio and playback](macos/opening/cinema/README.md) |
 | Edit unit models and animations | [Blender guide](macos/art/figure/README.md) · [Scene inventory](macos/art/figure/scenes.tsv) · [Unit roster](game/magic/combat/hdart/roster.tsv) |
 | Run repeated builds and tests | [Temporary Go build cache](macos/coverage/README.md#keeping-the-go-build-cache-small) |
