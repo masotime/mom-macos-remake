@@ -34,6 +34,7 @@ func init() {
 	probes["autocast"] = (*audit).autocast
 	probes["battlehelp"] = (*audit).battleHelp
 	probes["finds"] = (*audit).finds
+	probes["returning"] = (*audit).returning
 	// These two need a specific campaign roster. Keep the ordinary
 	// no-argument suite runnable on its historical starting save.
 	if os.Getenv("MOM_PROBES") != "" {
@@ -42,6 +43,43 @@ func init() {
 	}
 	if os.Getenv("MOM_PROBES") == "buildturn" {
 		probes["buildturn"] = (*audit).buildturn
+	}
+}
+
+func (q *audit) returning() {
+	defer panelSession()()
+	old := q.Events
+	defer func() { q.Events = old }()
+	q.Events = make(chan GameEvent, 1)
+	p := q.Model.GetHumanPlayer()
+	spells := q.AllSpells()
+	sound := spells.FindByName("Spell of Return").Sound
+	for i, e := range []*returnEvent{
+		returnReport(p, p, p.FindFortressCity(), sound),
+		{wizard: "Raven", sound: sound},
+	} {
+		depth, ticks := len(q.Drawers), 0
+		q.Events <- e
+		q.ProcessEvents(func() error {
+			ticks++
+			switch ticks {
+			case 11, 35, 56, 82, 115:
+				q.window(fmt.Sprintf("RT%d%03d", i, ticks))
+			case 118:
+				panelPoint(150, 99, "left")
+			case 119:
+				panelPoint(150, 99, "up")
+			default:
+				panelPoint(-1, -1, "")
+			}
+			if ticks > 145 {
+				panic("return did not dismiss")
+			}
+			return nil
+		})
+		if len(q.Drawers) != depth || ticks < 119 {
+			panic("return did not play cleanly")
+		}
 	}
 }
 

@@ -346,7 +346,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                     returnCapital(player, home)
                     human := game.Model.GetHumanPlayer()
                     if human.IsHuman() && human.IsAwareOf(player) {
-                        game.Events <- &GameEventNotice{Message: returnNotice(human, player, home)}
+                        game.Events <- returnReport(human, player, home, spell.Sound)
                     }
                 }
                 return
@@ -354,10 +354,10 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             selected := func (yield coroutine.YieldFunc, tileX int, tileY int){
                 city := player.FindCity(tileX, tileY, game.Model.Plane)
                 if city != nil {
-                    // FIXME: verify animation
-                    game.doCastOnMap(yield, tileX, tileY, 44, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
+                    game.doMoveCamera(yield, tileX, tileY)
                     returnCapital(player, city)
                     game.RefreshUI()
+                    game.showReturn(yield, returnReport(player, player, city, spell.Sound))
                 }
             }
 
@@ -1302,13 +1302,38 @@ func (game *Game) showCityEarthquake(yield coroutine.YieldFunc, city *citylib.Ci
 
 }
 
+func (game *Game) showReturn(yield coroutine.YieldFunc, e *returnEvent) {
+    if game.WatchMode { return }
+    title, caption := e.caption()
+    if !scale.HD && e.home == nil {
+        game.doNotice(yield, game.HudUI, title)
+        return
+    }
+    ui, quit, err := cityview.MakeReturnView(game.Cache, e.home, title, caption)
+    if err != nil {
+        game.doNotice(yield, game.HudUI, title + "\n" + caption)
+        return
+    }
+    if game.Music != nil {
+        game.Music.PushSong(music.SongSummoningCircle)
+        defer game.Music.PopSong()
+    }
+    if sound, err := audio.LoadSound(game.Cache, e.sound); err == nil {
+        ui.AddDelay(56, sound.Play)
+    }
+    game.runBuildingView(yield, ui, quit)
+}
+
 func (game *Game) showCastNewBuilding(yield coroutine.YieldFunc, city *citylib.City, player *playerlib.Player, newBuilding building.Building, name string) {
     ui, quit, err := cityview.MakeNewBuildingView(game.Cache, city, player, newBuilding, name)
     if err != nil {
         log.Printf("Error making new building view: %v", err)
         return
     }
+    game.runBuildingView(yield, ui, quit)
+}
 
+func (game *Game) runBuildingView(yield coroutine.YieldFunc, ui *uilib.UI, quit context.Context) {
     oldDrawer := game.LastDrawer()
 
     game.PushDrawer(func(screen *ebiten.Image){

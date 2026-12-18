@@ -2573,6 +2573,8 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                     case *conquestEvent:
                         game.finishConquest(yield, event.(*conquestEvent))
                         if game.State == GameStateQuit { return }
+                    case *returnEvent:
+                        game.showReturn(yield, event.(*returnEvent))
                     case *GameEventShowBanish:
                         banishEvent := event.(*GameEventShowBanish)
                         game.doBanish(yield, banishEvent)

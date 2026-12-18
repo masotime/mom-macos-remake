@@ -417,12 +417,28 @@ func returnCapital(w *player.Player, town *city.City) {
 	w.UpdateUnrest()
 }
 
-func returnNotice(viewer, wizard *player.Player, home *city.City) string {
-	msg := wizard.Wizard.Name + " has returned from banishment."
-	if viewer.IsVisible(home.X, home.Y, home.Plane) {
-		msg += fmt.Sprintf("\nNew fortress at %s on %s (%d, %d).", home.Name, home.Plane, home.X, home.Y)
+// The return is public to known rivals. A town behind fog must not supply
+// even a silhouette of its buildings, race or surroundings to the report.
+type returnEvent struct {
+	wizard string
+	home   *city.City
+	sound  int
+}
+
+func returnReport(viewer, wizard *player.Player, home *city.City, sound int) *returnEvent {
+	e := &returnEvent{wizard: wizard.Wizard.Name, sound: sound}
+	if viewer == wizard || viewer.IsVisible(home.X, home.Y, home.Plane) {
+		e.home = home
 	}
-	return msg
+	return e
+}
+
+func (e *returnEvent) caption() (string, string) {
+	destination := "The new fortress is beyond your sight"
+	if e.home != nil {
+		destination = fmt.Sprintf("%s  ·  %s (%d, %d)", e.home.String(), e.home.Plane, e.home.X, e.home.Y)
+	}
+	return e.wizard + " returns from banishment", destination
 }
 
 func fallenHeroFame(army *player.UnitStack) int {

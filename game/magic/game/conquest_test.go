@@ -291,9 +291,16 @@ func TestReturnFortressScouting(t *testing.T) {
 		if p.Banished || p.FindFortressCity() != dest || p.FindSummoningCity() != dest || len(g.Events) != 1 {
 			t.Fatal("wrong strongest town or return event", visible, len(g.Events))
 		}
-		n, ok := (<-g.Events).(*GameEventNotice)
-		if !ok || !strings.Contains(n.Message, "Lia") || strings.Contains(n.Message, "Cairn") != visible || strings.Contains(n.Message, "(3, 1)") != visible {
-			t.Fatal("fortress information", visible, n)
+		n, ok := (<-g.Events).(*returnEvent)
+		if !ok || (n.home != nil) != visible || visible && n.home != dest {
+			t.Fatal("return scene exposed the wrong town", visible, n)
+		}
+		title, caption := n.caption()
+		if !strings.Contains(title, "Lia") || strings.Contains(caption, "Cairn") != visible || strings.Contains(caption, "(3, 1)") != visible {
+			t.Fatal("fortress information", visible, title, caption)
+		}
+		if returnReport(p, p, dest, 0).home != dest {
+			t.Fatal("the returning wizard cannot see the capital")
 		}
 	}
 }

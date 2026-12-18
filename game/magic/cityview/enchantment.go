@@ -1,7 +1,6 @@
 package cityview
 
 import (
-    "fmt"
     "context"
     "image"
     "math/rand/v2"
@@ -22,10 +21,20 @@ import (
 )
 
 func MakeNewBuildingView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.Player, newBuilding buildinglib.Building, name string) (*uilib.UI, context.Context, error) {
+    return makeBuildingView(cache, city, player, newBuilding, city.String(), "You cast " + name)
+}
+
+// A nil city signifies an announced return in unexplored territory.
+func MakeReturnView(cache *lbx.LbxCache, city *citylib.City, title, caption string) (*uilib.UI, context.Context, error) {
+    return makeBuildingView(cache, city, nil, buildinglib.BuildingFortress, title, caption)
+}
+
+func makeBuildingView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.Player, newBuilding buildinglib.Building, title, caption string) (*uilib.UI, context.Context, error) {
     imageCache := util.MakeImageCache(cache)
 
     background, _ := imageCache.GetImage("spellscr.lbx", 73, 0)
-    buildingSlots := makeBuildingSlots(city)
+    var buildingSlots []BuildingSlot
+    if city != nil { buildingSlots = makeBuildingSlots(city) }
     fonts, err := fontslib.MakeCityViewFonts(cache)
     if err != nil {
         return nil, context.Background(), err
@@ -41,8 +50,11 @@ func MakeNewBuildingView(cache *lbx.LbxCache, city *citylib.City, player *player
 
     var ui *uilib.UI
 
+    closing := false
     ui = &uilib.UI{
         LeftClick: func() {
+            if closing { return }
+            closing = true
             getAlpha = ui.MakeFadeOut(fadeSpeed)
             ui.AddDelay(fadeSpeed, func(){
                 cancel()
@@ -50,7 +62,7 @@ func MakeNewBuildingView(cache *lbx.LbxCache, city *citylib.City, player *player
         },
         Draw: func(ui *uilib.UI, screen *ebiten.Image) {
             if scale.HD {
-                cityCastingFrame(screen, city.String(), "You cast " + name, getAlpha())
+                cityCastingFrame(screen, title, caption, getAlpha())
             } else {
                 var options ebiten.DrawImageOptions
 
@@ -61,10 +73,10 @@ func MakeNewBuildingView(cache *lbx.LbxCache, city *citylib.City, player *player
 
                 titleX, titleY := options.GeoM.Apply(float64(background.Bounds().Dx()) / 2, float64(7))
 
-                fonts.BigFont.PrintOptions(screen, titleX, titleY, font.FontOptions{Justify: font.FontJustifyCenter, Options: &options, Scale: scale.ScaleAmount}, city.String())
+                fonts.BigFont.PrintOptions(screen, titleX, titleY, font.FontOptions{Justify: font.FontJustifyCenter, Options: &options, Scale: scale.ScaleAmount}, title)
 
                 descriptionX, descriptionY := options.GeoM.Apply(float64(background.Bounds().Dx()) / 2, float64(background.Bounds().Dy() - fonts.CastFont.Height() - 2))
-                fonts.CastFont.PrintOptions(screen, descriptionX, descriptionY, font.FontOptions{Justify: font.FontJustifyCenter, Scale: scale.ScaleAmount, Options: &options}, fmt.Sprintf("You cast %v", name))
+                fonts.CastFont.PrintOptions(screen, descriptionX, descriptionY, font.FontOptions{Justify: font.FontJustifyCenter, Scale: scale.ScaleAmount, Options: &options}, caption)
             }
 
             geom2 := geom
@@ -75,13 +87,17 @@ func MakeNewBuildingView(cache *lbx.LbxCache, city *citylib.City, player *player
             x2, y2 := geom2.Apply(206, 96)
 
             cityScapeScreen := screen.SubImage(scale.ScaleRect(image.Rect(int(x1), int(y1), int(x2), int(y2)))).(*ebiten.Image)
+            if city == nil {
+                drawDistantFortress(cityScapeScreen, geom2, ui.Counter, getAlpha())
+                return
+            }
             drawCityScape(cityScapeScreen, city, buildingSlots, buildinglib.BuildingNone, 0, newBuilding, ui.Counter, &imageCache, fonts, player, geom2, getAlpha())
         },
     }
 
     getAlpha = ui.MakeFadeIn(fadeSpeed)
 
-    ui.SetElementsFromArray(nil)
+    ui.SetElementsFromArray([]*uilib.UIElement{{Escape: func(*uilib.UIElement) { ui.LeftClick() }}})
 
     return ui, quit, nil
 }

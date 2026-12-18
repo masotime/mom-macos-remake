@@ -47,7 +47,7 @@ func (s *raisingSite) uniforms(pass float32) map[string]any {
 // to the normal drawing path brings back moving details like forge sparks.
 func (s *citySprite) raise(dst *ebiten.Image, opts ebiten.DrawImageOptions, tick uint64, b building.Building, x, y float64) *raisingSite {
 	w, h := float64(s.Size.X), float64(s.Size.Y)
-	site := &raisingSite{x, y, w, h, b == building.BuildingSummoningCircle, tick}
+	site := &raisingSite{x, y, w, h, b == building.BuildingSummoningCircle || b == building.BuildingFortress, tick}
 	if tick >= 78 {
 		s.draw(dst, opts, tick)
 		return site
@@ -78,4 +78,25 @@ func (s *raisingSite) light(dst *ebiten.Image, base ebiten.GeoM, a float32) {
 	op.Uniforms = s.uniforms(1)
 	op.ColorScale.ScaleAlpha(a)
 	dst.DrawRectShader(206, 96, raisingShader(), &op)
+}
+
+// The same tower for every unseen return, with no town layout or map data.
+func drawDistantFortress(dst *ebiten.Image, base ebiten.GeoM, tick uint64, alpha float32) {
+	var field ebiten.DrawImageOptions
+	field.GeoM = base
+	field.ColorScale.Scale(.16*alpha, .29*alpha, .5*alpha, alpha)
+	drawArt(dst, cityArt().meadow, field, 0, 0, 206, 96)
+	tower := *replacement(building.BuildingFortress.Index())
+	tower.Size = tower.Size.Mul(2)
+	x, y := float64(103-tower.Size.X/2), 93.
+	var op ebiten.DrawImageOptions
+	op.GeoM.Translate(x, y)
+	op.GeoM.Concat(base)
+	op.ColorScale.ScaleAlpha(alpha)
+	if tick < settledTick {
+		site := tower.raise(dst, op, tick, building.BuildingFortress, x, y)
+		site.light(dst, base, alpha)
+	} else {
+		tower.draw(dst, op, tick)
+	}
 }
