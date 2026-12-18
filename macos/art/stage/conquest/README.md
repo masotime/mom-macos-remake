@@ -40,9 +40,9 @@ open "$reel"
 
 [Merlin in motion](../../../../dist/Previews/Compare-Merlin.html) pairs each original screenshot with the corresponding moving shot. Both Display P3 references were converted to sRGB before comparison with the in-game captures. The review files and audio stay local.
 
-The [discovery comparison on this Mac](../../../../dist/Previews/Merlin-in-engine.jpg) pairs the supplied 1694 × 1204 screenshot with frame 400 of the new performance. The right side is a 1406 × 1000 crop starting at (398, 364) in the 2240 × 1400 stage. The plinth, book and windows are registration marks. Keep these fixed when comparing the hairline, gesture, hands and shoes. The [viewer](review.html) preserves the original 88 × 88 painting at (69, 89) inside the new 96 × 96 camera field at (65, 82). The raised arm follows the painting. More of the near sleeve's gold lining is visible in the moving garment. The altered angle and folds of the near hand make this difference most visible at the peak.
+The [discovery comparison on this Mac](../../../../dist/Previews/Merlin-joined.jpg) pairs the supplied 1694 × 1204 screenshot with frame 400 of the new performance. The right side is a 1406 × 1000 crop starting at (398, 364) in the 2240 × 1400 stage. The plinth, book and windows are registration marks. Keep these fixed when comparing the hairline, gesture, hands and shoes. The [viewer](review.html) preserves the original 88 × 88 painting at (69, 89) inside the new 96 × 96 camera field at (65, 82). The raised arm follows the painting. More of the near sleeve's gold lining is visible in the moving garment. The altered angle and folds of the near hand make this difference most visible at the peak.
 
-The [banishment comparison](../../../../dist/Previews/Banishment-in-engine.jpg) uses the two Merlins from the second supplied screenshot. The upper frame is the old 1888 × 1026 shot. The lower frame uses tick 141, cropped to 1532 × 833 at (609, 457) on the same stage. Use the window and torch light as anchors. Check the far wizard’s stance and facial profile, the hand of the near wizard, the embroidery across his shoulders and the layers of hair falling over his mantle. In motion, check where each heel lifts and how the sleeve follows the arm.
+The [banishment comparison](../../../../dist/Previews/Banishment-joined.jpg) uses the two Merlins from the second supplied screenshot. The upper frame is the old 1888 × 1026 shot. The lower frame uses tick 141, cropped to 1532 × 833 at (609, 457) on the same stage. Use the window and torch light as anchors. Check the far wizard’s stance and facial profile, the hand of the near wizard, the embroidery across his shoulders and the layers of hair falling over his mantle. In motion, check where each heel lifts and how the sleeve follows the arm.
 
 ## Making a change
 
@@ -79,7 +79,7 @@ The two cuts can coexist. A motion archive with one set of positions per frame c
 
 Tlaloc’s discovery camera keeps the floor edge fixed and adds 28 mm of headroom. With the larger head proportions, the crest brushed the top of the shot during the opening nod. Exposure 2 now clears the top by eight pixels on the 672-pixel reel. `test_plumes` checks the curved feather surfaces at four poses. The packer checks all 206 silhouettes.
 
-| Wizard | Joined upper robe in this pass | Retained for a later fitting |
+| Wizard | First fitting, 47 performances | Second fitting, 37 performances |
 | --- | --- | --- |
 | Lo Pan, Jafar, Oberic, Freya | All six full-body roles | — |
 | Horus, Tlaloc, Kali | Defense, surrender, casting, discovery, Mastery | Summoning |
@@ -91,11 +91,15 @@ All 14 portal close-ups retain their short shoulder pieces. All seven roles use 
 
 ### Fitting checks on 18 December 2026
 
-Of the 18,256 displayed frames, 9,662 use the joined garment (47 takes), 6,830 retain separate sleeves (37 takes), and 1,764 are close-ups (14 takes). The finished-surface test passed on every joined frame. All 14 defense-to-surrender handovers and all 14 Mastery loops passed the motion checks. These counts exclude the hidden settling poses the solver needs before playback.
+All 84 full-body performances now use one upper garment from wrist to wrist. The earlier 47 cover 9,662 visible frames. The second fitting covers the other 6,830. We checked both sets against the moving hands, floor, lined train and embroidered panels. The 14 portal close-ups add another 1,764 frames for a total of 18,256 wizard frames. Counts exclude settling before playback and the lead-in to the surrender branch.
+
+All 14 defense-to-surrender handovers and 14 Mastery loops passed the motion checks. The [delivery check](test_performance.py) reads the actual reel and motion headers for every wizard and role. Run `python3 macos/art/stage/conquest/test_performance.py Delivery` without Blender to catch a return to independent sleeves.
+
+The [before and after movie](../../../../dist/Previews/Sleeves.mp4) follows Merlin through discovery and casting, then Raven through surrender. The [cast viewer](../../../../dist/Previews/Cutscene-cast.html) pairs the earlier and current renders for all 37 changes in the second fitting. Compare the embroidered shoulder as Merlin casts, Rjak’s hands as he lowers his guard and the gold edging on Ariel’s raised sleeve.
 
 To check the result on this Mac, start with [Lo Pan’s sleeves](../../../../dist/Previews/Lo-Pan-sleeves.mp4). Watch the near shoulder at half speed as the forearm crosses the chest. Compare the same cut during [banishment](../../../../dist/Previews/Lo-Pan-banishes-Jafar.mp4) and the [surrender branch](../../../../dist/Previews/Jafar-surrenders.mp4). In [Freya’s Mastery scene](../../../../dist/Previews/Freya-Mastery.mp4), watch the cuffs as the second and third rivals arrive.
 
-The [delivery test](../../../../game/magic/cinema/delivery_test.go) decodes every frame. The release check below recorded all 98 performances across 240 captures. Set `save` to the path of a private native save to confirm which performances the game draws. [Actors](../../../coverage/probe_actors.go.txt) checks discovery, summoning and both Mastery roles. [Victors](../../../coverage/probe_feedback.go.txt) checks the caster, defender and surrender. Look for all 14 wizard IDs for each role in the `PAINT` lines in the output log.
+The [delivery test](../../../../game/magic/cinema/delivery_test.go) decodes every frame. Run the release check below to trace all 98 wizard performances. Add the `familiars` group to require every companion and `detected` to cover foreign summon reports. Set `save` to the path of a private native save to confirm which performances the game draws. [Actors](../../../coverage/probe_actors.go.txt) checks discovery, summoning and both Mastery roles. [Victors](../../../coverage/probe_feedback.go.txt) checks the caster, defender and surrender. Look for all 14 wizard IDs for each role in the `PAINT` lines in the output log.
 
 ```sh
 out=$(mktemp -d)

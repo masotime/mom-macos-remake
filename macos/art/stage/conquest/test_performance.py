@@ -8,6 +8,23 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"opening/cinema"))
 
 
+class Delivery(unittest.TestCase):
+    """Check the same garment classification as the cast viewers, without Blender."""
+
+    def test_full_body_costumes(self):
+        from review import CAST, REELS, ROLES, read_reel
+
+        # The close-up ends above the elbows. All six moving-arm shots
+        # must use the common chest, including both branches of the siege.
+        full_body = {'study', 'summon', 'cast', 'defend', 'surrender', 'vortex'}
+        self.assertEqual({role for role, _, _ in ROLES}, full_body | {'vision'})
+        for wizard, dress in enumerate(CAST):
+            for role, _, poses in ROLES:
+                with self.subTest(wizard=dress.name, role=role):
+                    _, one_piece = read_reel(REELS, wizard, role, poses)
+                    self.assertEqual(one_piece, role in full_body)
+
+
 class Tailoring(unittest.TestCase):
     """The contact checks must reject bad poses even without the external solver."""
     @classmethod
