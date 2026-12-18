@@ -1,6 +1,6 @@
 # Play notes from 17 December 2026
 
-These are player reports and requested checks. Verify rules and music against Classic 1.31 before changing gameplay. Record any intentional rule differences in the [rules log](README.md). The current art pass covers the shoulder seam on upcoming shots. Leave the rest for the next pass.
+Tracked from the player's campaign. The tables preserve the original reproduction steps. Results and references follow below. See also the [rules log](README.md).
 
 ## Next play checks
 
@@ -33,3 +33,11 @@ Two details matter for that test.
 
 * [The HD shot](../../game/magic/summon/hd.go) starts the short report at tick 300. [Update](../../game/magic/summon/summon.go) advances it through tick 400 and ends it automatically, giving the player about 1.7 seconds to identify the caster.
 * In [doSummon](../../game/magic/game/game.go), a failed `Prepare` logs a summoning error and continues. If the caster is missing, the HD shot can still show the chamber and guest. Check the application log and bundled `summon-NN.reel` for the rival before attributing a missing wizard to timing.
+
+## Results from 18 December
+
+### Travel and combat
+
+* **Enchanted roads** — Classic counts Water Walking as swimming. [The travel modes](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/UnitMove.c#L276-L301) and [path costs](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/UnitMove.c#L1275-L1317) explain the reported half point. The installed 1.31 executable tests for both terrain skills and branches on water movement at file offset `0xCED4F`. Kept that cost. Hover the Pathfinding badge to check the exception. [Two-step test on both planes](../../game/magic/game/movement_test.go) covers plain infantry, each spell alone, both together and a Magic Spirit.
+* **Torin** — The [retail comparison](../../game/magic/load/retail_test.go) now checks the Life byte at roster record 34, field 13. The HD definition had left his realm empty. He keeps his hero class and equipment. [Battle modifiers](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/COMBINIT.c#L1335-L1365) now reach both the [live totals and their breakdowns](../../game/magic/combat/battle_stats_test.go). True Light adds one melee, armor and resistance. Darkness subtracts one. Neither gives him a ranged attack.
+* **Info** — [Battlefield effects](../../game/magic/combat/hd_effects.go) lists the caster separately and opens details on either mouse button. Escape returns one level. The [topic test](../../game/magic/combat/hd_effects_test.go) checks all 15 battle spells, eight other enchantments and two node effects, plus paging. Run the `combatui battlehelp` groups with [the graphics probe](../../macos/coverage/render.py) to see the list, the True Light card and empty and populated layouts.

@@ -32,6 +32,7 @@ func init() {
 	probes["victors"] = (*audit).victors
 	probes["phantoms"] = (*audit).phantoms
 	probes["autocast"] = (*audit).autocast
+	probes["battlehelp"] = (*audit).battleHelp
 	// These two need a specific campaign roster. Keep the ordinary
 	// no-argument suite runnable on its historical starting save.
 	if os.Getenv("MOM_PROBES") != "" {
@@ -41,6 +42,41 @@ func init() {
 	if os.Getenv("MOM_PROBES") == "buildturn" {
 		probes["buildturn"] = (*audit).buildturn
 	}
+}
+
+func (q *audit) battleHelp() {
+	defer panelSession()()
+	q.battlefield(combat.CombatLandscapeGrass, data.PlaneArcanus, func(c *combat.CombatScreen) {
+		c.Model.AttackingArmy.AddEnchantment(data.CombatEnchantmentTrueLight)
+		c.Model.DefendingArmy.AddEnchantment(data.CombatEnchantmentPrayer)
+		g := c.MakeInfoUI(func() { panic("reading spell help dismissed the battle report") })
+		c.UI.AddGroup(g)
+		defer c.UI.RemoveGroup(g)
+		g.Counter = 20
+		e := g.Elements[1][1]
+		x, y := e.Rect.Min.X+6, e.Rect.Min.Y+6
+		panelPoint(x, y, "")
+		c.UI.StandardUpdate()
+		q.centered("BH01", c.Draw)
+		for _, button := range []string{"left", "up"} {
+			panelPoint(x, y, button)
+			c.UI.StandardUpdate()
+		}
+		g.Counter += 10
+		if len(g.Elements[2]) != 1 {
+			panic("True Light did not open its spell description")
+		}
+		q.centered("BH02", c.Draw)
+		detail := g.Elements[2][0]
+		detail.Escape(detail)
+		panelPoint(-1, -1, "")
+		for range 10 {
+			c.UI.StandardUpdate()
+		}
+		if c.UI.GetHighestLayerValue() != 1 {
+			panic("Escape did not return to Info")
+		}
+	})
 }
 
 // Advance only the player's city phase on an isolated load, with the

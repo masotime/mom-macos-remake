@@ -444,8 +444,10 @@ func travelBadge(m player.TravelMode) (label, symbol, hint string) {
 	case m.Flying, m.Sailing:
 		return "", "", ""
 	case m.Pathfinding:
-		hint = "Half a move per passable tile"
-		if m.Forester && m.Mountaineer {
+		hint = "½ move · enchanted roads free"
+		if m.Swimming {
+			hint = "½ move even on enchanted roads"
+		} else if m.Forester && m.Mountaineer {
 			hint = "Forester + Mountaineer  ·  ½ move"
 		}
 		return "Pathfinding", "Path Finding", hint

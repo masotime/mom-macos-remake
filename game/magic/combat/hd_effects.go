@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/help"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
@@ -81,11 +83,65 @@ func (combat *CombatScreen) drawHDLandmark(dst *ebiten.Image, x, y int, extra Ti
 	return true
 }
 
-func (combat *CombatScreen) addHDEffects(group *uilib.UIElementGroup, effects []string, remove func()) {
-	for _, army := range []*Army{combat.Model.AttackingArmy, combat.Model.DefendingArmy} {
+// Keep the spell key separate from the label. Names can contain punctuation,
+// and the two wizards can maintain independent copies of the same spell.
+type battleEffect struct {
+	name, source, detail string
+}
+
+func (m *CombatModel) battleEffects(effects []battleEffect) []battleEffect {
+	if m.InsideMagicNode() {
+		realm := m.Zone.GetMagic()
+		effects = append(effects, battleEffect{
+			name:   fmt.Sprintf("Dispels non-%v", realm),
+			detail: fmt.Sprintf("This node tries to dispel spells from outside the %v realm at strength 50. Node Mastery protects the caster from the node.", realm),
+		})
+	}
+	if m.Influence != data.MagicNone {
+		effects = append(effects, battleEffect{
+			name:   fmt.Sprintf("%v node aura", m.Influence),
+			detail: fmt.Sprintf("%v creatures on either side gain 2 melee, defense and resistance, plus 2 ranged strength if they have a ranged attack.", m.Influence),
+		})
+	}
+	for _, army := range []*Army{m.AttackingArmy, m.DefendingArmy} {
 		for _, e := range army.Enchantments {
-			effects = append(effects, fmt.Sprintf("%s  ·  %s", army.Player.GetWizard().Name, e.Name()))
+			x := battleEffect{name: e.Name(), source: army.Player.GetWizard().Name}
+			switch e {
+			case data.CombatEnchantmentTrueLight:
+				x.detail = "On both sides, Life creatures (including Torin) gain 1 melee, defense and resistance. Death creatures lose 1 of each. Existing ranged attacks also gain or lose 1 strength."
+			case data.CombatEnchantmentDarkness:
+				x.detail = "On both sides, Death creatures gain 1 melee, defense and resistance. Life creatures (including Torin) lose 1 of each. Existing ranged attacks also gain or lose 1 strength."
+			case data.CombatEnchantmentCounterMagic:
+				x.detail = fmt.Sprintf("%s can counter opposing spells at a current dispel strength of %d.", x.source, army.CounterMagic)
+			}
+			effects = append(effects, x)
 		}
+	}
+	return effects
+}
+
+func (x battleEffect) entries(m *CombatModel, book *help.Help) []help.HelpEntry {
+	sp := m.AllSpells.FindByName(x.name)
+	var entries []help.HelpEntry
+	if sp.Valid() {
+		entries = sp.HelpEntries(book)
+	} else {
+		entries = book.GetEntriesByName(x.name)
+	}
+	if len(entries) == 0 {
+		entries = []help.HelpEntry{{Headline: x.name, Text: "No description is available in this spellbook."}}
+	}
+	if x.detail != "" {
+		entries[0].Text = x.detail
+	}
+	return entries
+}
+
+func (combat *CombatScreen) addHDEffects(group *uilib.UIElementGroup, effects []battleEffect, remove func()) {
+	effects = combat.Model.battleEffects(effects)
+	var book help.Help
+	if combat.Cache != nil {
+		book, _ = help.ReadHelpFromCache(combat.Cache)
 	}
 	a := group.MakeFadeIn(7)
 	closing := false
@@ -97,38 +153,80 @@ func (combat *CombatScreen) addHDEffects(group *uilib.UIElementGroup, effects []
 		a = group.MakeFadeOut(7)
 		group.AddDelay(7, remove)
 	}
+	const perPage = 12
+	page, last := 0, max(0, len(effects)-1)/perPage
+	count := min(perPage, len(effects))
+	height := 52 + 20*max(1, (count+1)/2)
+	y := (200 - height) / 2
 	group.AddElement(&uilib.UIElement{
 		Layer: 1, Rect: image.Rect(0, 0, 320, 200),
 		LeftClick: dismiss, Escape: dismiss,
 		Draw: func(_ *uilib.UIElement, dst *ebiten.Image) {
 			alpha := a()
-			height := max(69, min(156, 44+((len(effects)+1)/2)*15))
-			y := 87 - height/2
 			skin.Fill(dst, image.Rect(0, 0, 320, 200), color.NRGBA{0, 6, 12, 94}, alpha)
-			uilib.DrawHDPanel(dst, image.Rect(31, y, 289, y+height), alpha)
-			skin.Center(dst, "Battlefield effects", image.Rect(40, y+4, 280, y+23), 10.8, skin.Gold, alpha)
-			skin.Line(dst, 49, y+24, 222, alpha)
-			if len(effects) == 0 {
-				skin.Center(dst, "No active battlefield effects", image.Rect(44, y+28, 276, y+46), 8, skin.Cream, alpha)
+			uilib.DrawHDPanel(dst, image.Rect(27, y, 293, y+height), alpha)
+			skin.Center(dst, "Battlefield effects", image.Rect(40, y+4, 280, y+22), 11, skin.Gold, alpha)
+			skin.Line(dst, 43, y+23, 234, alpha)
+			hint := "Select an effect for details  ·  Esc to return"
+			if count == 0 {
+				skin.Center(dst, "No active battlefield effects", image.Rect(40, y+27, 280, y+46), 8, skin.Cream, alpha)
+				hint = "Click or Esc to return"
+			} else if last > 0 {
+				hint = fmt.Sprintf("Page %d of %d  ·  Esc to return", page+1, last+1)
 			}
-			rows := max(1, (len(effects)+1)/2)
-			for i, effect := range effects {
-				xx := 43 + i%2*119
-				if len(effects) == 1 {
-					xx = 103
-				}
-				dy := min(15, (height-44)/rows)
-				yy := y + 27 + i/2*dy
-				name := effect
-				if _, enchantment, ok := strings.Cut(effect, "  ·  "); ok {
-					name = enchantment
-				}
-				skin.Icon(dst, skin.Symbol(name), xx, yy, dy-1, alpha)
-				skin.Text(dst, effect, image.Rect(xx+dy+2, yy, xx+116, yy+dy), min(8, float64(dy)), skin.Cream, alpha)
-			}
-			skin.Center(dst, "Click or Esc to return", image.Rect(45, y+height-16, 275, y+height-4), 6, skin.Quiet, alpha)
+			skin.Center(dst, hint, image.Rect(47, y+height-21, 273, y+height-5), 6.5, skin.Quiet, alpha)
 		},
 	})
+	for i := range count {
+		left, top := 37+i%2*125, y+27+i/2*20
+		if count == 1 {
+			left = 100
+		}
+		box := image.Rect(left, top, left+121, top+17)
+		hover := false
+		show := func(*uilib.UIElement) {
+			j := page*perPage + i
+			if closing || j >= len(effects) {
+				return
+			}
+			x := effects[j]
+			entries := x.entries(combat.Model, &book)
+			group.AddElement(uilib.MakeHelpWithArt(group, combat.Cache, &combat.ImageCache, 2, skin.Symbol(x.name), entries[0], entries[1:]...))
+		}
+		group.AddElement(&uilib.UIElement{
+			Layer: 1, Rect: box, LeftClick: show, RightClick: show,
+			Inside:    func(*uilib.UIElement, int, int) { hover = true },
+			NotInside: func(*uilib.UIElement) { hover = false },
+			Draw: func(_ *uilib.UIElement, dst *ebiten.Image) {
+				j := page*perPage + i
+				if j >= len(effects) {
+					return
+				}
+				x := effects[j]
+				alpha := a()
+				skin.Inset(dst, box, hover, alpha)
+				skin.Icon(dst, skin.Symbol(x.name), left+2, top+1, 15, alpha)
+				label := image.Rect(left+20, top+1, left+118, top+16)
+				if x.source != "" {
+					label.Max.Y = top + 10
+					skin.Text(dst, x.source, image.Rect(left+20, top+10, left+118, top+16), 5.5, skin.Gold, alpha)
+				}
+				skin.Text(dst, x.name, label, 8, skin.Cream, alpha)
+			},
+		})
+	}
+	if last > 0 {
+		for i, label := range []string{"Previous", "Next"} {
+			step := []int{-1, 1}[i]
+			pages := last + 1
+			x, top := 38+194*i, y+height-20
+			box := image.Rect(x, top, x+50, top+14)
+			group.AddElement(&uilib.UIElement{Layer: 1, Rect: box,
+				LeftClick: func(*uilib.UIElement) { page = (page + step + pages) % pages },
+				Draw:      func(_ *uilib.UIElement, dst *ebiten.Image) { uilib.DrawHDButton(dst, box, label, false, a()) },
+			})
+		}
+	}
 }
 
 type companyReport struct {

@@ -4,6 +4,7 @@ import (
 	"image"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -113,6 +114,47 @@ func TestLegacyGrassAfterLoad(t *testing.T) {
 		s = m.GetHumanPlayer().FindStack(3, 5, plane)
 		if s == nil || !s.OutOfMoves() || m.GetMap(plane).Map.Terrain[3][5] != terrain.TileLand.Index(plane) {
 			t.Fatalf("%v: lost move, charge or original terrain on reload", plane)
+		}
+	}
+}
+
+func TestWaterWalkingOnEnchantedRoads(t *testing.T) {
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		for _, tt := range []struct {
+			template     units.Unit
+			enchantments []data.UnitEnchantment
+			cost         float64
+		}{
+			{units.HighMenSpearmen, nil, 0},
+			{units.HighMenSpearmen, []data.UnitEnchantment{data.UnitEnchantmentWaterWalking}, 0},
+			{units.HighMenSpearmen, []data.UnitEnchantment{data.UnitEnchantmentPathFinding}, 0},
+			{units.HighMenSpearmen, []data.UnitEnchantment{data.UnitEnchantmentPathFinding, data.UnitEnchantmentWaterWalking}, .5},
+			{units.MagicSpirit, nil, .5},
+		} {
+			m, _, _ := raidWorld()
+			m.Plane = plane
+			p := m.GetHumanPlayer()
+			u := units.MakeOverworldUnit(tt.template, 4, 5, plane)
+			for _, e := range tt.enchantments {
+				u.AddEnchantment(e)
+			}
+			p.AddUnit(u)
+			w := m.GetMap(plane)
+			for x := 4; x >= 2; x-- {
+				w.SetRoad(x, 5, plane == data.PlaneArcanus)
+			}
+			s := p.FindStack(4, 5, plane)
+			for x := 3; x >= 2; x-- {
+				cost, ok := m.ComputeTerrainCost(s, x+1, 5, x, 5, w, nil)
+				if !ok || cost.ToFloat() != tt.cost {
+					t.Fatalf("%v %v %v cost %v, allowed %v", plane, tt.template.Name, tt.enchantments, cost, ok)
+				}
+				s.Move(-1, 0, cost, m.GetNormalizeCoordinateFunc())
+			}
+			_, _, hint := travelBadge(s.Travel())
+			if strings.Contains(hint, "even on enchanted roads") != (tt.cost != 0) {
+				t.Fatalf("cost %v and tooltip %q disagree", tt.cost, hint)
+			}
 		}
 	}
 }

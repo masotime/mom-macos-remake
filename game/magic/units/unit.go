@@ -3215,6 +3215,7 @@ var HeroWarrax Unit = Unit{
 }
 
 var HeroTorin Unit = Unit{
+    Realm: data.LifeMagic,
     LbxFile: "units1.lbx",
     Index: 34,
     CombatLbxFile: "figures3.lbx",

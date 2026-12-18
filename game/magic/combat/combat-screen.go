@@ -1042,13 +1042,9 @@ func (combat *CombatScreen) MakeInfoUI(remove func()) *uilib.UIElementGroup {
     }
 
     if scale.HD {
-        var effects []string
-        if combat.Model.InsideMagicNode() {
-            magic := combat.Model.Zone.GetMagic()
-            effects = append(effects, fmt.Sprintf("Dispels non-%v", magic), fmt.Sprintf("%v node aura", magic))
-        }
+        var effects []battleEffect
         for _, check := range checks {
-            if check.Exists() { effects = append(effects, check.Text) }
+            if check.Exists() { effects = append(effects, battleEffect{name: check.Text}) }
         }
         combat.addHDEffects(group, effects, remove)
         return group

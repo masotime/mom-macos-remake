@@ -4,6 +4,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"slices"
 	"testing"
 )
 
@@ -80,5 +81,33 @@ func TestBattleRealmStats(t *testing.T) {
 	}
 	if u.GetRangedAttackPower() != 0 {
 		t.Fatal("created a shot")
+	}
+}
+
+func TestTorinFightsAsLife(t *testing.T) {
+	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSpearmen)
+	u := m.AttackingArmy.AddUnit(hero.MakeHeroSimple(hero.HeroTorin))
+	u.Model, u.Team = m, TeamAttacker
+	if !u.Unit.IsHero() || u.GetRealm() != data.LifeMagic {
+		t.Fatal("Torin needs both hero equipment and Life affinity")
+	}
+	start := [3]int{u.GetMeleeAttackPower(), u.GetDefense(), u.GetResistance()}
+	for _, test := range []struct {
+		spell data.CombatEnchantment
+		delta int
+	}{{data.CombatEnchantmentTrueLight, 1}, {data.CombatEnchantmentDarkness, -1}} {
+		m.DefendingArmy.AddEnchantment(test.spell)
+		for i, k := range []units.Stat{units.Melee, units.Armor, units.Resist} {
+			var changes units.StatTrace
+			got := u.StatValue(k, &changes)
+			if got != start[i]+test.delta || got != u.StatValue(k, nil) ||
+				!slices.Contains(changes, units.Change{Source: test.spell.Name(), Amount: test.delta}) {
+				t.Fatalf("%v stat %v was %d, now %d (%v)", test.spell, k, start[i], got, changes)
+			}
+		}
+		if u.GetRangedAttackPower() != 0 {
+			t.Fatal("a realm modifier granted a ranged attack")
+		}
+		m.DefendingArmy.RemoveEnchantment(test.spell)
 	}
 }

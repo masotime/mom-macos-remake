@@ -120,7 +120,12 @@ func TestRetailUnits(t *testing.T) {
 		cost := int(binary.LittleEndian.Uint16(r[10:]))
 		if i < 35 {
 			check("race", u.Race, data.RaceHero)
-			if i != 34 {
+			if i == 34 {
+				// Torin remains a hero. His retail race byte also supplies
+				// the realm used by battle-wide light and darkness.
+				check("Life unit", r[13], byte(19))
+				check("realm", u.Realm, data.LifeMagic)
+			} else {
 				h, ok := heroes[id]
 				if !ok {
 					t.Errorf("missing hero %s", u.Name)
