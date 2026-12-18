@@ -1,0 +1,28 @@
+//kage:unit pixels
+
+package main
+
+var Light vec3
+
+func Fragment(dst vec4, src vec2, tint vec4) vec4 {
+    // Bilinear sample preserving the transparent edges of the fur.
+    cell := floor(src - .5) + .5
+    t := src - cell
+    top := mix(imageSrc0At(cell), imageSrc0At(cell+vec2(1,0)), t.x)
+    bottom := mix(imageSrc0At(cell+vec2(0,1)), imageSrc0At(cell+vec2(1,1)), t.x)
+    base := mix(top, bottom, t.y)
+    if base.a < .10 {return base}
+
+    // Look toward the book at three distances. The brighter light
+    // catches exposed edges and leaves the contact shadow on the paving.
+    size := imageSrc0Size()
+    uv := (src-imageSrc0Origin())/size
+    toBook := vec2(-.011,-.007)*size
+    edge := 1 - .48*imageSrc0At(src+toBook).a
+    edge -= .34*imageSrc0At(src+toBook*2.4).a
+    edge -= .18*imageSrc0At(src+toBook*4.5).a
+    facing := 1-smoothstep(.14,.82,uv.x+.35*(uv.y-.5))
+    bounce := (.08*facing+.23*edge)*smoothstep(.45,.96,base.a)
+    base.rgb += (vec3(base.a)-base.rgb)*Light*bounce
+    return base
+}

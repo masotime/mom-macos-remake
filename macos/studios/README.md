@@ -151,6 +151,8 @@ Choose **Summoning** and try the Fire Giant with Merlin. The [wizard's performan
 
 Try War Bears, Giant Spiders, Stone Giant and Great Wyrm to hear each tier of summoning music. Selecting a guest shows the spell's rarity where applicable. The three extra creatures without summoning spells use the Common preview. Heroes, champions and artifacts use the strongest cue. **Short report** has a finite timeline for scrubbing. In game, Detect Magic reports name the caster and wait for a click, Escape, Return or Space.
 
+The [four-tier music comparison](../../dist/Previews/Summoning-music.mp4) plays the first 401 ticks of each of those summons with Merlin. The chapter markers switch at each arrival. Choose **Full music** in Studio to hear an entire cue.
+
 ## Mastery and apparitions
 
 Under **Sequence**, select **Invocation**. The wizard on the left has their own casting performance. The face on the right follows the rival through the portal. The viewer rehearses one rival in 720 ticks (12 seconds). The game [adds a nine-second orbit per additional rival](../../game/magic/mastery/ceremony.go). The hands open as the portal forms and settle with the closing light. The hair and fabric also move across orbit boundaries.

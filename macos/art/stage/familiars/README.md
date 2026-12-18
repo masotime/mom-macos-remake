@@ -2,6 +2,8 @@
 
 A familiar has its own Blender performance. The [laboratory](../../../../game/magic/game/hd_laboratory.go) requests the same pose time for both performers, even during the short crossfade to the book. This keeps the 14 wizards and five animals interchangeable. The painted menu choices remain separate.
 
+The [reflected light](../../../../game/magic/game/hd_familiar.kage) samples each silhouette toward the book. A fixed light in front of the figure used to bleach the dove’s breast and hang above the resting scarab. At the crescendo, look for the light on the beak and wing covers. The dove’s blue pendant, the cat’s dark coat and the shadows under their feet should remain visible.
+
 The [realm order](roster.py) follows the numerical values in `data.MagicType`. [WizardCustom.FamiliarRealm](../../../../game/magic/setup/new-wizard.go) chooses the animal from the wizard's books. In Cutscene Studio, choose **Discovery** and override **Familiar** to compare them with the same spell. Times below are 60 Hz Studio ticks. [Compare the five together on this Mac](../../../../dist/Previews/Familiars.mp4).
 
 | Number | Realm | Rig | Where to look |

@@ -18,13 +18,22 @@ import (
 
 //go:embed hd_column.kage
 var columnSource []byte
-var columnShader = sync.OnceValue(func() *ebiten.Shader {
-	p, err := ebiten.NewShader(columnSource)
-	if err != nil {
-		panic(err)
-	}
-	return p
-})
+
+//go:embed hd_familiar.kage
+var familiarSource []byte
+
+var columnShader = laboratoryShader(columnSource)
+var familiarShader = laboratoryShader(familiarSource)
+
+func laboratoryShader(source []byte) func() *ebiten.Shader {
+	return sync.OnceValue(func() *ebiten.Shader {
+		p, err := ebiten.NewShader(source)
+		if err != nil {
+			panic(err)
+		}
+		return p
+	})
+}
 
 func sceneEase(start, end, tick float64) float64 {
 	t := min(1, max(0, (tick-start)/(end-start)))
@@ -47,6 +56,7 @@ func PrepareDiscovery(base data.WizardBase, realm data.MagicType) (*Laboratory, 
 	skin.Laboratory()
 	skin.Lectern()
 	columnShader()
+	familiarShader()
 	actor, err := cinema.Open(cinema.Study, base)
 	if err != nil {
 		return nil, err
@@ -117,12 +127,26 @@ func (lab *Laboratory) Draw(dst *ebiten.Image, s DiscoverySkip, sp spellbook.Spe
 	// Both takes follow the same pose even when the player skips forward.
 	// The shadow catcher in the familiar's take puts its feet at y=182.
 	companion, _, _ := lab.familiar.At(pose)
-	skin.Glow(dst, 210, 173, 23, 17, c.color, .32)
-	skin.Image(dst, companion, image.Rect(197, 160, 225, 188), 1)
-	skin.Glow(dst, 204, 173, 14, 12, c.color, .23+.22*c.flare)
+	c.lightFamiliar(companion)
 	// The blackout stays on the beat even when a click shortened the shot.
 	fade := sceneEase(0, 13, t) * (1 - sceneEase(DiscoveryTicks-10, DiscoveryTicks-1, float64(tick)))
 	skin.Fill(dst, stage, color.NRGBA{A: 255}, float32(1-fade))
+}
+
+// The floor catches a broad reflection. Only the moving silhouette can
+// catch the brighter light from the book, even when the animal ducks.
+func (c invocation) lightFamiliar(companion *ebiten.Image) {
+	skin.Glow(c.dst, 207, 176, 27, 18, c.color, c.rise*(.24+.27*c.flare))
+	box := scale.ScaleRect(image.Rect(197, 160, 225, 188))
+	w, h := companion.Bounds().Dx(), companion.Bounds().Dy()
+	k := float32(c.rise * (.25 + .69*c.flare) / 255)
+	op := ebiten.DrawRectShaderOptions{Uniforms: map[string]any{
+		"Light": []float32{float32(c.color.R) * k, float32(c.color.G) * k, float32(c.color.B) * k},
+	}}
+	op.Images[0] = companion
+	op.GeoM.Scale(float64(box.Dx())/float64(w), float64(box.Dy())/float64(h))
+	op.GeoM.Translate(float64(box.Min.X), float64(box.Min.Y))
+	c.dst.DrawRectShader(w, h, familiarShader(), &op)
 }
 
 func (c invocation) lightRoom() {
