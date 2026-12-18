@@ -11,6 +11,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
+	"github.com/kazzmir/master-of-magic/game/magic/summon"
 )
 
 const frameBytes = 8 * audio.SampleRate / 60
@@ -28,10 +29,8 @@ func (s *Stage) cue() ([]byte, error) {
 	if s.take.Scene == Outpost {
 		song = music.SongNewOutpost
 	} else if s.take.Scene == Summoning {
-		song = music.SongCommonSummoningSpell
-		if s.take.Guest < 0 {
-			song = music.SongVeryRareSummoningSpell
-		}
+		tier, _ := s.summoningTier(s.take.Guest)
+		song = summon.Score(tier)
 	} else if s.take.Scene == Mastery {
 		switch s.take.Sequence {
 		case Invocation:

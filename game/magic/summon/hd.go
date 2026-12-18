@@ -8,8 +8,10 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/cinema"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/music"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -18,6 +20,12 @@ const (
 	ShortStart = 300
 	FinalTick  = 400
 )
+
+// Classic selects one of four consecutive cues by the spell's book tier.
+// Hero, champion and artifact arrivals always request the strongest one.
+func Score(tier spellbook.SpellRarity) music.Song {
+	return music.SongCommonSummoningSpell + music.Song(max(spellbook.SpellRarityCommon, min(tier, spellbook.SpellRarityVeryRare)))
+}
 
 // Prepare opens the same shot in play, during a foreign spell report
 // and when the viewer scrubs an arrival in the studio.
@@ -125,7 +133,10 @@ func (s *Summon) drawHD(dst *ebiten.Image) {
 		s.drawWizard(dst.SubImage(scale.ScaleRect(rect.Inset(1))).(*ebiten.Image), t)
 	}
 	skin.Inset(dst, image.Rect(38, 169, 282, 194), false, 1)
-	if s.Location == "" {
+	if s.ReportedBy != "" {
+		skin.Center(dst, "Detect Magic  ·  "+s.ReportedBy, image.Rect(44, 170, 276, 183), 10.5, skin.Gold, 1)
+		skin.Center(dst, s.Title, image.Rect(44, 183, 276, 193), 8, skin.Cream, 1)
+	} else if s.Location == "" {
 		skin.Center(dst, s.Title, image.Rect(48, 169, 272, 193), 12.5, skin.Gold, 1)
 	} else {
 		skin.Center(dst, s.Title, image.Rect(48, 170, 272, 183), 11, skin.Gold, 1)

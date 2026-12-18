@@ -418,9 +418,14 @@ func (music *Music) LoadSoundFont() (*meltysynth.SoundFont, error) {
 }
 
 // Let the opening decay into the menu, even when playing the score live.
-// The discovery and founding fanfares also end while the player decides.
+// Celebration and summoning fanfares end while the player reads the report.
 func (song Song) repeat() bool {
-    return song != SongIntro && song != SongNewOutpost && song != SongLearnSpell
+    switch song {
+        case SongIntro, SongNewOutpost, SongLearnSpell, SongSummoningCircle,
+            SongCommonSummoningSpell, SongUncommonSummoningSpell, SongRareSummoningSpell, SongVeryRareSummoningSpell:
+            return false
+    }
+    return true
 }
 
 func (music *Music) PlaySong(index Song, options... PlayOptions){

@@ -786,6 +786,7 @@ func createScenario9(cache *lbx.LbxCache) *gamelib.Game {
     game.Events <- &gamelib.GameEventSummonUnit{
         Unit: units.FireGiant,
         Player: player,
+        Rarity: spellbook.SpellRarityUncommon,
     }
 
     player.LiftFog(stack.X(), stack.Y(), 2, data.PlaneArcanus)

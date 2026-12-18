@@ -29,6 +29,7 @@ type Summon struct {
     ImageCache util.ImageCache
     Title string
     Location string
+    ReportedBy string // Detect Magic reports hold until acknowledged.
     Wizard data.WizardBase
     State SummonState
     Font *font.Font
@@ -282,7 +283,7 @@ func (summon *Summon) Update() SummonState {
     summon.Counter += 1
 
     if summon.hd {
-        if summon.Counter > FinalTick { return SummonStateDone }
+        if summon.Counter > FinalTick && summon.ReportedBy == "" { return SummonStateDone }
         return summon.State
     }
 
@@ -297,7 +298,7 @@ func (summon *Summon) Update() SummonState {
         }
     }
 
-    if summon.Counter > 400 {
+    if summon.Counter > FinalTick && summon.ReportedBy == "" {
         return SummonStateDone
     }
 

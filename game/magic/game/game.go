@@ -235,6 +235,7 @@ type GameEventCastSpell struct {
 type GameEventSummonUnit struct {
     Player *playerlib.Player
     Unit units.Unit
+    Rarity spellbook.SpellRarity
     Location string
 }
 
@@ -1696,11 +1697,23 @@ func (game *Game) blinkRed(yield coroutine.YieldFunc) {
     }
 }
 
-func (game *Game) doSummon(yield coroutine.YieldFunc, summonObject *summon.Summon) {
+func (game *Game) doSummon(yield coroutine.YieldFunc, summonObject *summon.Summon, caster *playerlib.Player, tier spellbook.SpellRarity) {
+    if summonObject == nil {
+        log.Printf("Could not create summoning scene for %s", caster.Wizard.Name)
+        return
+    }
+    if !caster.IsHuman() {
+        summonObject.ReportedBy = caster.Wizard.Name
+        if summonObject.ReportedBy == "" { summonObject.ReportedBy = "Unknown wizard" }
+    }
     if err := summonObject.Prepare(); err != nil {
         log.Printf("Summoning: %v", err)
     }
     defer summonObject.Close()
+    if game.Music != nil {
+        game.Music.PushSong(summon.Score(tier))
+        defer game.Music.PopSong()
+    }
     drawer := game.LastDrawer()
     game.PushDrawer(func (screen *ebiten.Image){
         drawer(screen)
@@ -1708,12 +1721,10 @@ func (game *Game) doSummon(yield coroutine.YieldFunc, summonObject *summon.Summo
     })
     defer game.PopDrawer()
 
-    for summonObject.Update() == summon.SummonStateRunning {
-        if inputmanager.DismissNotice() {
-            break
-        }
-
-        yield()
+    // The click that advanced the previous event cannot dismiss this one.
+    for {
+        if yield() != nil { return }
+        if inputmanager.DismissNotice() || summonObject.Update() == summon.SummonStateDone { break }
     }
 
     // absorb left click
@@ -2669,34 +2680,29 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         player := summonUnit.Player
 
                         if player.IsHuman() || game.CastingDetectableByHuman(player) {
-                            game.Music.PushSong(musiclib.SongCommonSummoningSpell)
                             scene := summon.MakeSummonUnit(game.Cache, summonUnit.Unit, player.Wizard.Base, !player.IsHuman())
                             if scale.HD && scene != nil && player.IsHuman() {
                                 scene.Location = summonUnit.Location
                             }
-                            game.doSummon(yield, scene)
-                            game.Music.PopSong()
+                            game.doSummon(yield, scene, player, summonUnit.Rarity)
                         }
                     case *GameEventSummonArtifact:
                         summonArtifact := event.(*GameEventSummonArtifact)
                         player := summonArtifact.Player
 
                         if player.IsHuman() || game.CastingDetectableByHuman(player) {
-                            game.Music.PushSong(musiclib.SongVeryRareSummoningSpell)
                             scene := summon.MakeSummonArtifact(game.Cache, player.Wizard.Base, !player.IsHuman())
                             if scale.HD && scene != nil && summonArtifact.Item != nil && player.IsHuman() {
                                 scene.Subject = artifact.Artwork(*summonArtifact.Item)
                                 scene.Title = summonArtifact.Item.Name
                             }
-                            game.doSummon(yield, scene)
-                            game.Music.PopSong()
+                            game.doSummon(yield, scene, player, spellbook.SpellRarityVeryRare)
                         }
                     case *GameEventSummonHero:
                         summonHero := event.(*GameEventSummonHero)
                         player := summonHero.Player
 
                         if player.IsHuman() || game.CastingDetectableByHuman(player) {
-                            game.Music.PushSong(musiclib.SongVeryRareSummoningSpell)
                             scene := summon.MakeSummonHero(game.Cache, player.Wizard.Base, summonHero.Champion, !player.IsHuman(), summonHero.Female)
                             if scale.HD && scene != nil && summonHero.Hero != nil && player.IsHuman() {
                                 scene.ShowHero(summonHero.Hero)
@@ -2704,8 +2710,7 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                                     scene.Location = arrivalLocation(player, town.GetPlanePoint())
                                 }
                             }
-                            game.doSummon(yield, scene)
-                            game.Music.PopSong()
+                            game.doSummon(yield, scene, player, spellbook.SpellRarityVeryRare)
                         }
                     case *GameEventGameMenu:
                         game.doGameMenu(yield)

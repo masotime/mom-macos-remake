@@ -4,12 +4,28 @@ import (
 	"fmt"
 
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/summon"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 func arrivalUnit(u units.Unit) bool {
 	return u.LbxFile == "units2.lbx" && u.Index >= 34 && u.Index <= 77
+}
+
+// Resolve the spell by the unit record used in the game, independent of
+// the label in the picker. The second unit sheet starts at record 120.
+func (s *Stage) summoningTier(guest int) (spellbook.SpellRarity, bool) {
+	if guest < 0 {
+		return spellbook.SpellRarityVeryRare, true
+	}
+	for _, sp := range s.spells.Spells {
+		if sp.IsSummoning() && sp.Summoned == 120+guest {
+			return sp.Rarity, true
+		}
+	}
+	// Three extra gallery creatures have no associated summoning spell.
+	return spellbook.SpellRarityCommon, false
 }
 
 func openArrival(t Take) (*summon.Summon, error) {
@@ -41,7 +57,11 @@ func (s *Stage) arrivalFields() []field {
 	f := field{label: "Guest", set: func(t *Take, k int) { t.Guest = k }}
 	for _, u := range units.AllUnits {
 		if arrivalUnit(u) {
-			f.add(u.Name, u.Realm.String(), u.Index, t.Guest == u.Index)
+			detail := u.Realm.String()
+			if tier, ok := s.summoningTier(u.Index); ok {
+				detail += " · " + tier.String()
+			}
+			f.add(u.Name, detail, u.Index, t.Guest == u.Index)
 		}
 	}
 	for _, guest := range []item{

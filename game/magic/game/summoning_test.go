@@ -174,7 +174,9 @@ func TestSummonArrivalPlacement(t *testing.T) {
 	} {
 		g, p, q, _ := turnWorld()
 		c := p.GetCities()[0]
-		g.doSummonUnit(p, units.GetUnitByName("War Bears"), spellbook.Spell{})
+		// The cue follows the cast's tier, even for a customized spell.
+		sp := spellbook.Spell{Rarity: spellbook.SpellRarityRare}
+		g.doSummonUnit(p, units.GetUnitByName("War Bears"), sp)
 		if len(g.Events) != 1 {
 			t.Fatal("missing circle")
 		}
@@ -194,11 +196,14 @@ func TestSummonArrivalPlacement(t *testing.T) {
 				}
 			}
 		}
-		g.doSummonUnit(p, units.GetUnitByName("War Bears"), spellbook.Spell{})
+		g.doSummonUnit(p, units.GetUnitByName("War Bears"), sp)
 		seen := 0
 		for len(g.Events) > 0 {
 			if e, ok := (<-g.Events).(*GameEventSummonUnit); ok {
 				seen++
+				if e.Rarity != spellbook.SpellRarityRare {
+					t.Fatal("lost the spell's tier", e.Rarity)
+				}
 				if e.Location != tc.want {
 					t.Fatalf("got %q, want %q", e.Location, tc.want)
 				}

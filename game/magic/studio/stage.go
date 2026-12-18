@@ -252,6 +252,14 @@ func (s *Stage) SetTake(t Take) error {
 			if err != nil {
 				return err
 			}
+			if t.Short {
+				for _, w := range s.wizards {
+					if w.Base == t.Wizard {
+						scene.ReportedBy = w.Name
+						break
+					}
+				}
+			}
 			s.arrival = scene
 			s.length = summon.FinalTick - int(scene.Counter) + 1
 		case Mastery:
@@ -364,7 +372,7 @@ func (s *Stage) drawFrame(dst *ebiten.Image, tick int, skip game.DiscoverySkip) 
 		if t.Short {
 			tick += summon.ShortStart
 		}
-		s.arrival.Counter = uint64(min(tick, summon.FinalTick))
+		s.arrival.Counter = uint64(tick)
 		s.arrival.Draw(dst)
 	case Mastery:
 		left := s.length - tick

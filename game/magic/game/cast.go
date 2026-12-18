@@ -1246,7 +1246,7 @@ func (game *Game) doSummonUnit(player *playerlib.Player, unit units.Unit, spell 
     // The new unit can move or be dismissed when the garrison is full.
     if stack := player.FindStackByUnit(arrival); stack != nil {
         select {
-            case game.Events <- &GameEventSummonUnit{Player: player, Unit: unit, Location: arrivalLocation(player, arrival.GetPlanePoint())}:
+            case game.Events <- &GameEventSummonUnit{Player: player, Unit: unit, Rarity: spell.Rarity, Location: arrivalLocation(player, arrival.GetPlanePoint())}:
             default:
         }
         if player.SelectedStack == nil {

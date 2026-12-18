@@ -147,6 +147,8 @@ Choose **Summoning** and try the Fire Giant with Merlin. The [wizard's performan
 
 **Guest** lets you search 44 creatures, two hero illustrations, a champion and an artifact. The visitor artwork stays independent of the wizard. During play the offer can supply a particular hero's portrait or an item's artwork and name. **Full arrival** runs from tick 0 through 400. **Short report** starts at 300 with the guest already present, as when detecting another wizard's spell. Pause during the last 100 ticks and switch between them to check that the wizard keeps the same pose.
 
+Try War Bears, Giant Spiders, Stone Giant and Great Wyrm to hear each tier of summoning music. Selecting a guest shows the spell's rarity where applicable. The three extra creatures without summoning spells use the Common preview. Heroes, champions and artifacts use the strongest cue. **Short report** has a finite timeline for scrubbing. In game, Detect Magic reports name the caster and wait for a click, Escape, Return or Space.
+
 ## Mastery and apparitions
 
 Under **Sequence**, select **Invocation**. The wizard on the left has their own casting performance. The face on the right follows the rival through the portal. The viewer rehearses one rival in 720 ticks (12 seconds). The game [adds a nine-second orbit per additional rival](../../game/magic/mastery/ceremony.go). The hands open as the portal forms and settle with the closing light. The hair and fabric also move across orbit boundaries.

@@ -12,12 +12,15 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/meltysynth"
 )
 
+var fanfares = []Song{SongNewOutpost, SongLearnSpell, SongSummoningCircle,
+	SongCommonSummoningSpell, SongUncommonSummoningSpell, SongRareSummoningSpell, SongVeryRareSummoningSpell}
+
 func TestFanfareQueue(t *testing.T) {
 	m := MakeMusic(nil)
 	m.SetMusicEnabled(false)
 	defer m.Stop()
 	m.PushSong(SongTitle)
-	for _, cue := range []Song{SongNewOutpost, SongLearnSpell} {
+	for _, cue := range fanfares {
 		m.PushSong(cue)
 		if len(m.songQueue) != 2 || m.songQueue[1].Choose() != cue || cue.repeat() {
 			t.Fatalf("wrong one-shot cue %v", cue)
@@ -45,7 +48,7 @@ func TestLocalCelebrationMusic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, cue := range []Song{SongNewOutpost, SongLearnSpell} {
+	for _, cue := range fanfares {
 		song, err := m.LoadSong(cue)
 		if err != nil {
 			t.Fatal(err)

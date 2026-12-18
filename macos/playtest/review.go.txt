@@ -9,6 +9,7 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/mastery"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/summon"
 	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
@@ -280,7 +281,7 @@ func (game *Game) review(yield coroutine.YieldFunc) {
 					price = 0
 					scene := summon.MakeSummonHero(game.Cache, p.Wizard.Base, h.IsChampion(), false, h.IsFemale())
 					scene.ShowHero(h)
-					game.doSummon(yield, scene)
+					game.doSummon(yield, scene, p, spellbook.SpellRarityVeryRare)
 				}
 				group = MakeHireHeroScreenUI(game.Cache, game.HudUI, h, price, preview, func() { done = true })
 			}
