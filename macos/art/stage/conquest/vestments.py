@@ -11,6 +11,7 @@ from craft import (cord, ellipsoid, grid, lathe, link, strands, subdiv, surface)
 from drape import suspend, unit
 from wardrobe import CAST, rgb
 from weave import simulate
+import tailoring
 
 
 # Base, reverse, embroidery style, inset stone. Each name refers to a cut
@@ -57,7 +58,8 @@ def heraldry(parent, pos, radius, c, angle=0., point=1., rays=8):
 
 
 class Silks:
-    def __init__(self, index, build):
+    def __init__(self, index, build, ceremony=False):
+        self.ceremony = ceremony
         d = self.pattern = CAST[index]
         self.index, self.build = index, build
         dye, facing, self.motif, stone = SILKS[index]
@@ -76,10 +78,42 @@ class Silks:
         self.dark = surface('Patina',(.035,.013,.007),.63)
         self.parts = {}
 
+    def light_needlework(self, role):
+        """Balance dyed cloth, thread and the lining under light from the book.
+
+        Only the patterned outer layer changes. Keep the fold highlights
+        of the plain silk and the metalwork on the belt independent.
+        """
+        book = role in ('study','summon')
+        index = self.index
+        if index==0:
+            if book:
+                self.trim = tuple(t*x for t,x in zip(self.trim,(.606,.549,.477)))
+                self.gold = tuple(t*x for t,x in zip(self.gold,(.701,.568,.412)))
+        elif index==1:
+            self.gold = (.315,.236,.231)
+            self.ground = (.016,.008,.026)
+            self.trim = (.104,.028,.131)
+        elif index in (4,11):
+            self.ground = (.604,.408,.276) if index==4 else (.734,.614,.469)
+            self.gold = (.34,.132,.016) if index==4 else (.391,.181,.029)
+            self.trim = (.237,.038,.025) if index==4 else (.276,.126,.022)
+        elif index==9:
+            self.ground = (.067,.099,.219)
+            self.gold = (.923,.859,.616)
+            self.trim = (.57,.554,.493)
+        else:
+            if book:
+                self.gold = tuple(x*f for x,f in zip(self.gold,(.912,.868,.772)))
+            self.gold = tuple(x*y for x,y in zip(self.gold,(.664,.622,.617)))
+            if index in (3,8,13):
+                self.ground = tuple(x*y for x,y in zip(self.ground,(.474,.363,.681)))
+                self.trim = (.291,.116,.045) if index==3 else (.143,.024,.026)
+
     def fabric(self, section):
         if section not in self.parts:
             self.parts[section] = patterned(self.pattern.name+' '+section, section,
-                                             self.motif, self.ground, self.trim, self.gold)
+                                             self.motif, self.ground, self.trim, self.gold, dress=self.ceremony and self.index!=0)
         return self.parts[section]
 
 
@@ -224,48 +258,21 @@ def shoe_contact(points):
     points[:,:,:,:2] *= (1.+normal*d/r)[...,None]
 
 
-class Skirt:
+class Train:
+    """The pleated base garment, also used when fitting sleeves offline."""
     rows, cols = 49, 192
 
-    def __init__(self, root, c, take):
-        self.build = c.build
+    def __init__(self, take):
+        self.build = take.build
         self.role = take.role
-        shoes(root,c)
         targets = np.stack([self.form(p,i/FPS) for i,p in enumerate(take.poses)])
         self.frames = take.settle(simulate(targets))
         shoe_contact(self.frames)
         self.frames[:,:,:,2] = np.maximum(.001,self.frames[:,:,:,2])
-        if take.ritual and c.index==0:
+        if take.ritual and take.index==0:
             # Lift at the foot in front, draw the deep folds into the train.
             self.frames[:,:,:,2] += .033*(np.maximum(0.,-self.frames[:,:,:,1])/.515)**2
             self.frames[:,:,:,0] += .127*np.minimum(0.,self.frames[:,:,:,0]-.067)*np.maximum(0.,1.-self.frames[:,:,:,2])
-        self.cloth = fabric_mesh('Train',self.frames[0],c.fabric('skirt'),root,inside=c.inner)
-        # Two turned front edges above the skirt. Follow the deflection of
-        # each pleat of the underskirt and let the shorter leaf show its gold
-        # lining as the long one rolls over it at the bottom.
-        self.front = [fabric_mesh('Orphrey',self.panel(0,s),c.fabric('orphrey'),
-                                   root,inside=c.inner,closed=False,reverse=s<0,thickness=.003)
-                      for s in (-1,1)]
-
-    def panel(self,n,sign):
-        f = np.linspace(0.,1.,61)[:,None]
-        x = np.linspace(0.,1.,22)[None,:]
-        angle = .004+.206*x-.032*(1.-f)**3
-        height = (.112 if sign<0 else .038)+.037*np.cos(x*4.-2.)+.011*np.sin(x*11.+.8)
-        v = (f+(1.-f)*height)*(self.rows-1)
-        u = (self.cols/2.+sign*angle*(self.cols/tau))
-        row = np.minimum(v.astype(int),self.rows-2)
-        col = u.astype(int)
-        frame = self.frames[n]
-        def line(i):
-            return frame[i,col]+(frame[i,col+1]-frame[i,col])*(u-col)[...,None]
-        ribbon = line(row)+(line(row+1)-line(row))*(v-row)[...,None]
-        bend = np.sin(x*6.21+.97*f+sign*1.04)
-        margin = (.024+.022*(1-f)*bend+.026*(1.-f)**3)
-        ribbon[:,:,1] -= margin*(.23+.77*np.sin(f*pi*.79+.701))
-        ribbon[:,:,1] -= (.018 if sign<0 else .006)*(1.-f**2)
-        ribbon[:,:,1] += .022*f**9
-        return ribbon
 
     def form(self,p,t):
         a = (pi/2+np.arange(self.cols)*tau/self.cols)[None,:]
@@ -307,6 +314,40 @@ class Skirt:
         y = y-.039*np.cos(a)*f**2-.044*front**3*knee
         return (crossing+np.stack((x+0*a,y,z),axis=2)).astype(np.float32)
 
+
+class Skirt(Train):
+    def __init__(self, root, c, take):
+        super().__init__(take)
+        shoes(root,c)
+        self.sleeves = tailoring.read(take)
+        self.cloth = fabric_mesh('Train',self.frames[0],c.fabric('skirt'),root,inside=c.inner)
+        # Two turned front edges above the skirt. Follow the deflection of
+        # each pleat of the underskirt and let the shorter leaf show its gold
+        # lining as the long one rolls over it at the bottom.
+        self.front = [fabric_mesh('Orphrey',self.panel(0,s),c.fabric('orphrey'),
+                                   root,inside=c.inner,closed=False,reverse=s<0,thickness=.003)
+                      for s in (-1,1)]
+
+    def panel(self,n,sign):
+        f = np.linspace(0.,1.,61)[:,None]
+        x = np.linspace(0.,1.,22)[None,:]
+        angle = .004+.206*x-.032*(1.-f)**3
+        height = (.112 if sign<0 else .038)+.037*np.cos(x*4.-2.)+.011*np.sin(x*11.+.8)
+        v = (f+(1.-f)*height)*(self.rows-1)
+        u = (self.cols/2.+sign*angle*(self.cols/tau))
+        row = np.minimum(v.astype(int),self.rows-2)
+        col = u.astype(int)
+        frame = self.frames[n]
+        def line(i):
+            return frame[i,col]+(frame[i,col+1]-frame[i,col])*(u-col)[...,None]
+        ribbon = line(row)+(line(row+1)-line(row))*(v-row)[...,None]
+        bend = np.sin(x*6.21+.97*f+sign*1.04)
+        margin = (.024+.022*(1-f)*bend+.026*(1.-f)**3)
+        ribbon[:,:,1] -= margin*(.23+.77*np.sin(f*pi*.79+.701))
+        ribbon[:,:,1] -= (.018 if sign<0 else .006)*(1.-f**2)
+        ribbon[:,:,1] += .022*f**9
+        return ribbon
+
     def pose(self,index):
         fit(self.cloth,self.frames[index])
         for cut,sign in zip(self.front,(-1,1)):
@@ -340,14 +381,47 @@ def fall(take,t,side,n):
     return centre@m.T+np.asarray(p.chest()),depth
 
 
+def tailored_mesh(name,points,mat,parent,inside):
+    """Keep the exact simulated diagonals, including at a sharp fold.
+
+    The high-resolution weave and the smooth normals are continuous
+    across the seam. Geometry and UVs use exactly the same triangles.
+    """
+    from craft import mesh, thicken
+    rows,cols = points.shape[:2]
+    faces = tailoring.tube(rows,cols)
+    ob = mesh(name,points.reshape(-1,3),faces.tolist(),mat,parent)
+    # Around a tapered sleeve equal angles cover very different distances.
+    # Measure before the first exposure and let the lace follow that cut.
+    closed = np.concatenate((points,points[:,:1]),axis=1)
+    width = np.linalg.norm(np.diff(closed,axis=1),axis=-1).mean(axis=0)
+    u = np.r_[0.,np.cumsum(width)/width.sum()]
+    v = np.linspace(0.,1.,rows)
+    row,col = divmod(faces,cols)
+    wrap = (col==cols-1).any(axis=1,keepdims=True)
+    uv = np.stack((u[np.where(wrap & (col==0),cols,col)],v[row]),axis=-1)
+    ob.data.uv_layers.new(name='Cut').data.foreach_set('uv',uv.astype(np.float32).ravel())
+    thicken(ob,.0014)
+    lining = ob.modifiers[-1]
+    lining.offset = 0.
+    ob.data.materials.append(inside)
+    lining.material_offset = lining.material_offset_rim = 1
+    return ob
+
+
 class Bell(Sleeve):
     """The same hand, fingers and inner sleeve as the tower performance."""
     rows, cols = 57, 104
 
-    def __init__(self,side,library,body,c,take):
+    def __init__(self,side,library,body,c,take,skirt):
+        self.skirt = skirt
         self.take, self.c = take,c
-        self.full_bell = take.role in ('study','summon') or (c.index==0 and take.ritual)
-        super().__init__(side,library,body,c.outer,c.inner,c.gimp,c.skin)
+        braid = c.gimp
+        lining = c.inner
+        if c.index==0 and take.role=='study':
+            braid = surface('Old gold',(.365,.126,.017),.42,.83,grain=135,depth=.00038)
+            lining = c.outer
+        super().__init__(side,library,body,c.outer,lining,braid,c.skin)
         self.digits = None
         if c.index == 0 and take.role=='vortex' and side>0:
             self.hand.active_material = surface('Upturned palm',(.284,.073,.034),.76,grain=93,depth=.00073)
@@ -404,6 +478,21 @@ class Bell(Sleeve):
         self.hand.active_material = skin
 
     def tailor(self,body,cloth,lining,braid):
+        c = self.c
+        if self.skirt:
+            self.move = self.skirt.sleeves[tailoring.SIDES.index(self.side)]
+            near = c.index==0 and self.take.role=='study' and self.side<0
+            section = 'near sleeve' if near else 'bell' if c.index==0 and self.take.ritual else 'sleeve'
+            self.outer = tailored_mesh('Hanging bell',self.cloth(0),c.fabric(section),
+                                       body,c.fabric('facing'))
+        else:
+            # Only the head and shoulder line appear in the vision aperture.
+            self.move = self.short_sleeve()
+            self.outer = fabric_mesh('Shoulder',self.cloth(0),c.fabric('sleeve'),
+                                     body,inside=c.fabric('facing'),thickness=.0039)
+
+    def short_sleeve(self):
+        """Gathered defensive and court sleeves use the tower's drape guides."""
         side = self.side
         frames = self.take.count
         layers = np.linspace(0.,1.,9)[:,None,None]
@@ -415,118 +504,14 @@ class Bell(Sleeve):
             gust = self.take.place(max(0., t)).gust
             # A slight updraft catches the outer silk. The free edge
             # folds back towards the wizard as the light grows.
-            blow = (.613 if side<0 else .601) if self.take.ritual else 1.
-            if self.full_bell:
-                blow *= .468 if side<0 else .326
-            return layers*v*np.array([-.37*gust,.644*gust,.059*gust])*blow
-
-        self.move = self.take.settle(suspend(pattern,frames,wind=wind,drag=6.))
-        near = self.c.index==0 and self.take.role=='study' and side<0
-        section = 'near sleeve' if near else 'bell' if self.c.index==0 and self.take.ritual else 'sleeve'
-        self.outer = fabric_mesh('Hanging bell', self.cloth(0),self.c.fabric(section),
-                                 body,inside=self.c.fabric('facing'),thickness=.0039)
-
-        self.over = None
-        if self.take.ritual and side<0:
-            silk = self.c.fabric('star cope' if near else 'cope')
-            self.over = fabric_mesh('Hanging tabard',self.tabard(0),silk,
-                                    body,inside=silk,closed=False,reverse=True,thickness=.003)
-
-    def tabard(self,index):
-        """Silk cope caught at the left shoulder and around the cuff.
-
-        The upper seam follows the outside of the arm. Extra cloth on
-        the bias makes it fall into diagonal folds below the forearm.
-        Carry motion from the very same simulated sleeve as the lining.
-        """
-        pose = self.take.poses[index]
-        rot = np.asarray(pose.spine.to_matrix())
-        axis, depth = fall(self.take,index/FPS,self.side,self.rows)
-        u = np.linspace(0.,1.,77)[None,:]
-        f = np.linspace(0.,1.,88)[:,None]
-        d = 1.-f
-        pin = np.array([-.163*self.c.build,-.24,1.432])
-        path = (axis-np.asarray(pose.chest()))@rot
-        t = (.046+.906*u**.854)*(len(axis)-1)
-        i = np.minimum(t.astype(int),self.rows-2)
-        outer = path[i]+(path[i+1]-path[i])*(t-i)[...,None]
-        b = np.sin(np.pi*u)
-        outer[:,:,1] -= .124-.111*u**2
-        outer[:,:,2] += .046+.024*b
-        outer[:,:,0] -= .014*u**2
-        wrist = outer[:,-1:,:]
-        if self.full_bell:
-            # Bias-cut cope with a scalloped lower edge. Pin one corner
-            # beneath the brooch, the opposite beside the bracelet.
-            crown = wrist.copy()
-            crown[:,:,0] -= .012
-            crown[:,:,1] -= .032
-            crown[:,:,2] += .009
-            cross = np.sin(np.pi*d)
-            root = pin+(crown-pin)*u[...,None]
-            p = np.broadcast_to(root,(len(d),len(i[0]),3)).copy()
-            vertical = rot[2,:]
-            out = np.array([.53,.848,0.])
-            across = np.array([.848,-.53,0.])
-            # Give the two free selvedges opposite curves. The back
-            # and front lining share a cage to prevent double motion.
-            p += (.05*b-.047*u+.014*u*np.sin(5.27*u))[...,None]*vertical
-            p += (.016*b*d**.78+.133*u*d**1.181-.027*u)[...,None]*across
-            p -= (.112*b+.063*u+.127*d*u+.089*u*cross+.099*b*d**.81)[...,None]*out
-            p -= (((.76 if self.take.role=='study' else .735)+.151*b)*d*u**.875)[...,None]*vertical
-            fold = (d**.91*(29.64+5.97*u)-3.737*np.sin(pi*u)+.77*u)*u**.39
-            rib = np.sin(fold)+.33*np.sin(1.91*fold+.865)
-            fullness = (.047+.022*d)*u**.415*(1.-.88*u**8)
-            if self.take.role=='study':
-                # Pleat from the clasp toward the open cuff. Both ends
-                # are sewn, so let the fullness fall between them.
-                flutes = np.sin(20.*u+7.*d*b-3.*cross)
-                p += (.007*flutes*b*(1.-d)**2+.047*b*(1.-d)**1.12)[...,None]*vertical
-                p += (.011*flutes*b*(1.-d)**2-.042*b*(1.-d)**1.7)[...,None]*out
-                stitch = (1.-d)**1.7
-                roll = np.sin((34.*u+16.*d)*u**.73)
-                p -= ((.017+.007*roll)*b**.79*stitch)[...,None]*vertical
-                p -= (.009*roll*b*stitch)[...,None]*out
-                p += (.042*b**2*d+.032*cross*u**2)[...,None]*across
-                roll = np.sin(29.*d+1.83*u-3.54*b)*b*(1.-d)**2
-                p -= (.016*roll)[...,None]*out
-                p -= (.009*roll)[...,None]*vertical
-            p -= (rib*fullness)[...,None]*out
-            p += ((.005+.011*d)*rib*u+.02*d*u*np.sin(11.*u-6.*d))[...,None]*vertical
-            p += (.018*np.sin(26.*u+.84*d)*u*b)[...,None]*out
-            p += (.013*np.sin(17.*u+1.7*d)*u*b)[...,None]*across
-            p -= (.009*np.cos(6.*d+18.*u)*b*cross)[...,None]*vertical
-        else:
-            seam = pin+(wrist-pin)*u[...,None]
-            seam += b[...,None]*(outer-seam)*.179
-            seam[:,:,2] += .044*b
-            # Rotate the arm seam away from the book. Leave enough cloth
-            # at the shoulder and forearm for the embossed lining below it.
-            seam[:,:,1] -= .059*b
-            cut = d*(.723+.068*b)*u**.693
-            pleat = (22.*d+2.8*u)*u**.36+3.34*np.sin(u*2.951)+.43*d**2
-            ridge = np.sin(pleat)+.427*np.cos(2.11*pleat+.71*d)
-            p = seam-cut[...,None]*rot[2,:]
-            pleated = ridge*(.038+.013*d)*u**.617*(1.-.84*u**7)
-            p[:,:,0] += (.206-.106*b)*d*u+.025*u**5-.45*pleated
-            p[:,:,1] -= .044*u+.173*d**.613*u+.123*b+1.094*pleated
-            # Draw the upper band from the wrist to the clasp in a fan.
-            # Run the inner layer right beneath the scalloped outer opening.
-            p[:,:,1] -= .155*u**1.31*d**.47*b
-            p[:,:,0] -= .042*u**1.94*d**1.24
-            p[:,:,2] += .029*np.cos(10*u-9.*d)*u*d+.013*ridge*u
-            p[:,:,2] += (.001-.047*d)*u**3+.012*np.sin(9*u)*d
-        motion = self.move[index]
-        j = d*(len(motion)-1)
-        k = np.minimum(j.astype(int),len(motion)-2)
-        # The brooch pins this layer to the body at one end. The other
-        # receives greater air pressure than the inner lining.
-        pressure = 1. if self.full_bell else 1.163
-        p += (pressure*(motion[k,i]+(j-k)[...,None]*(motion[k+1,i]-motion[k,i]))@rot)*u[...,None]
-        return p
+            return layers*v*np.array([-.37*gust,.644*gust,.059*gust])
+        return self.take.settle(suspend(pattern,frames,wind=wind,drag=6.))
 
     def cloth(self, index):
         pose = self.take.poses[index]
+        if self.skirt:
+            points = self.move[index]
+            return (points-np.asarray(pose.chest()))@np.asarray(pose.spine.to_matrix())
         axis, depth = fall(self.take,index/FPS,self.side,self.rows)
         edge = unit(axis[-1]-axis[0])
         width = unit(np.cross(edge,(0.,0.,1.)))
@@ -545,48 +530,6 @@ class Bell(Sleeve):
         lateral += (.022+.011*v)*loose*ribs+.012*q*np.sin(7*q+4*v)
         along = q*(.051+.023*np.sin(7*q+1.)-.066*q)*v
         along += ((-.057 if self.side>0 else .051)*v-.011)*loose*np.sin(a)+.009*v*np.sin(8*a)
-        if self.take.ritual:
-            # Twist and gather the cutting line around the wrist.
-            f = v**2 * loose
-            # Hold the near sleeve almost edge-on to the camera. The far
-            # one opens so the reflected light can reach the gold lining.
-            pull = -.048 if self.side<0 else -.023
-            along += f*(pull-.084*np.sin(4*a+5.1*v)-self.side*.047*np.sin(a))
-            along += .039*f*np.cos(6*a+.3)*np.sin(a)
-            lateral += f*(.031*np.sin(5*a+.81)+.026*np.cos(7*a-3.))
-            lateral += (-.034 if self.side<0 else -.006)*f
-            if self.side<0:
-                # Bias-cut opening turns the inner edge toward the elbow.
-                # Ease the excess further down into a fold at the point.
-                along -= .072*v**2.8*loose**.39*np.sin(a)
-                along += .027*loose**.76*np.sin(5.3*pi*v+a)*v
-                lateral *= 1.-.221*loose*v**2
-                along += v**3*loose**.741*.077*np.sin(a+1.26)
-                along -= .057*loose**.73*v**2.42*np.sin(1.71*a-1.)
-            else:
-                lateral *= 1.-.231*loose*v**1.6
-                along -= .029*np.sin(a)*v**2*loose**.34
-                along += .014*np.sin(pi*v*.89)*v*loose
-                lateral += .016*f
-            along -= f*(.036 if self.side>0 else .015)
-            if self.side>0:
-                along += (.062*np.sin(a)-.017)*loose**.62*v**2-.109*q**1.68*v**2.7
-                lateral += (.044*q-.052*np.sin(3.71*a-1.6))*loose**.6*v**2
-            # A gathered wrist lets folds converge without tying the hem
-            # to the forearm. Pleats run down the free edge of the facing.
-            along += loose**.42*(v**2)*.036*np.sin(26*v-17*q+1.76*np.sin(4*q))
-        if self.full_bell:
-            if self.side<0:
-                along += .033*q*v**1.56+.024*v**1.56*loose**.56*np.sin(a)
-                lateral *= 1.-.251*v
-                along *= 1.-.467*v**2
-                along -= .017*loose*v**1.5
-            else:
-                lateral += .047*(1.-v)*np.sin(a)
-                # Ease the turn, leaving a small scallop at the foot of the sleeve.
-                along *= 1.-.489*loose**1.24
-                along += (.012+.026*np.sin(a))*v**1.8*loose**.71
-                lateral -= .047*v**1.56*loose**.52
         along += .028*v**3*(1.-q)
         height = crown-q*(crown+depth)
         height += .007*pleats*(1.-q)+loose*(.029*np.sin(5*a+1.1)+.014*ribs)*v
@@ -595,35 +538,6 @@ class Bell(Sleeve):
         pleat = (1.-q)**1.93*np.sin(22*v+3*a+1.64*np.cos(a))
         height += .01*pleat+.01*np.sin(a)*np.sin(4*pi*v)
         p = axis[:,None,:]+lateral[...,None]*width+along[...,None]*forward
-        if self.full_bell and self.side>0:
-            # A small turn at the bottom of the cuff lets it hang
-            # away from the elbow in a continuous length of cloth.
-            fold = (.034*np.sin(16.*q+.73)+.029*np.sin(6.32*q-.65)+.019*np.cos(26.*q))
-            weight = v**1.6
-            wave = weight*q**.821
-            s = np.sin(a)
-            rib = np.sin(31.*v+5.*q)
-            p[:,:,0] += wave*(.009+fold)-.02*weight*s
-            p[:,:,1] -= wave*(.026+.046*s)+.013*weight*s
-            height += wave*(.043*s-.047*q+.015*rib)
-            # Carry the inside of the bell across the high elbow to the body.
-            sweep = q**1.37*v**1.85
-            p[:,:,0] -= .146*sweep+.054*sweep*s
-            p[:,:,1] += .097*sweep+.029*sweep*np.sin(7.*a+5.62*v)
-            height -= .171*q**1.13*np.sin(np.pi*v)**2*v**.44
-            if self.take.role=='study':
-                p[:,:,0] -= (.02+.031*s)*wave
-                p[:,:,1] += (.019+.057*s)*wave
-                height -= .051*q**1.1*v**2
-        if self.side<0 and self.take.role=='study':
-            roll = np.sin(a)
-            # Flare below the elbow, taper to the point below the wrist.
-            splay = (.044+.063*roll+.029*np.cos(10.51*q))*q**.73*v**2.15
-            p -= splay[...,None]*np.array([.951,-.316,0.])
-            p[:,:,1] += .022*np.sin(17.*q+1.35*roll)*v**2.31*q**.73
-            height += .019*np.sin(14.*q+1.53*roll)*v**1.78*q**.62
-        if self.take.ritual and self.side>0:
-            height += .029*q**1.59*v**2*(.35+.64*np.cos(2.3*a+1.2))
         p[:,:,2] += height
         motion = self.move[index]
         k = np.clip(-height/depth,0.,1.)*(len(motion)-1)
@@ -636,7 +550,7 @@ class Bell(Sleeve):
         _, _, wrist, turn, curl = self.take.arm(self.side,index/FPS)
         self.wrist.location = wrist
         self.wrist.rotation_euler = self.take.wrist(self.side,turn)
-        hand = 1.138 if self.c.index==0 else 1.085
+        hand = 1.138 if self.c.index==0 else 1.151
         self.wrist.scale = (hand if self.take.ritual else 1.066,)*3
         self.curl.value = curl
         if self.digits:
@@ -655,12 +569,12 @@ class Bell(Sleeve):
         tube = (p+rim*cap[...,None]+(.026*radii)[...,None]*np.asarray(basis.col[2]))
         # Follow the fabric centre back away from the wrist. Reduce the
         # profile gradually as the fitted sleeve disappears into shadow.
-        point = .68*cloth[-10,0]+.16*(cloth[-10,14]+cloth[-10,-14])
+        i = int(.84*(len(cloth)-1))
+        j = round(cloth.shape[1]*.135)
+        point = .68*cloth[i,0]+.16*(cloth[i,j]+cloth[i,-j])
         tube += (point-p)[None,None,:]*(.68*radii**1.48)[...,None]
         fit(self.forearm,tube)
         fit(self.outer,cloth)
-        if self.over:
-            fit(self.over,self.tabard(index))
 
 
 class Drape:
@@ -675,14 +589,16 @@ class Drape:
     def __init__(self, root, body, take, c, arms):
         self.c, self.take, self.arms = c,take,arms
         self.pins = []
+        if take.ritual and c.index:
+            heraldry(body,(-.202,-.312,1.427),.043,c,-.13,point=1.16)
         for s in (-1.,1.):
             pos = (s*.163*c.build,-.236,1.432)
             self.pins.append(heraldry(body,pos,.042 if s<0 else .022,c,s*.237))
-        self.cape = fabric_mesh('Shoulder cloak',self.tippet(0),c.fabric('collar'),body,
+        self.cape = fabric_mesh('Shoulder cloak',self.tippet(0),c.fabric('brooch collar' if c.index==0 and take.role=='study' else 'collar'),body,
                                 inside=c.inner,thickness=.004)
         self.train = fabric_mesh('Mantle',self.gores(0),c.fabric('mantle'),root,
                                  inside=c.inner,closed=False,reverse=True,thickness=.0046)
-        for i in (range(2) if c.index not in (0,9,11) else ()):
+        for i in (range(2) if c.index not in (0,9,11) and not take.ritual else ()):
             cord('Swag',[((.156*c.build)*cos(a),-.23-.015*sin(a),1.437-(.117+i*.023)*sin(a))
                          for a in np.linspace(0,pi,51)], .0036-i*.0011,c.gimp,body)
 
@@ -716,6 +632,12 @@ class Drape:
         z -= .021*front**5*np.sin(drape*pi*.6)
         x = x*side*(.68+.32*self.c.build)
         y = .02+y*np.sin(a)-.026*front*drape-.023*front**2
+        if self.c.index==0 and self.take.role=='study':
+            # Let the folds spring out over the sleeve head and fall below the pin.
+            mantle = shoulder*np.sin(pi*drape)**.441
+            x -= mantle*.031
+            y -= mantle*.037
+            z += .017*mantle-.043*front*drape*(side+.41)**2
         return np.stack((x,y,z),axis=2)
 
     def gores(self,n):

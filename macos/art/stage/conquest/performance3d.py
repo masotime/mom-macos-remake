@@ -74,26 +74,29 @@ def iris(camera):
 def study_light(scene, index, *, book=False):
     scene.view_settings.exposure = -1.09 if book and index in (4,9,11) else -.922
     sky((.06,.08,.117))
-    lamp('Blue edge',(-1.,.77,2.45),(.561,.68,1.),71 if book else 137,.77,(0.,0.,1.3))
+    lamp('Blue edge',(-1.,.77,2.45),(.561,.68,1.),(49 if index==0 else 71) if book else 137,.67,(0.,0.,1.3))
     gold = (1.,.691,.46) if index==0 else (1.,.681,.446)
     lamp('Gold',(.414,-1.035,2.737),gold,59 if index==0 else 76 if book else 96,.811,(0.,0.,1.26))
-    lamp('Bounce',(-1.37,-1.44,1.62),(1.,.733,.547),37,1.15,(0.,0.,1.23))
+    lamp('Bounce',(-1.37,-1.44,1.62),(1.,.733,.547),21 if index==0 else 28,1.13,(0.,0.,1.23))
     lamp('Book',(.49,-.75,1.606),(1.,.673,.466),6.4,.29,(0.,-.051,1.68))
     lamp('Reflected',(.95,.29,1.28),(1.,.74,.383),27 if book else 48,.582,(0.,0.,1.29))
     lamp('Rim on silver',(.58,.018,2.401),(1.,.762,.478),15 if book else 28,.35,(0.,-.07,1.65))
     if index==0:
         lamp('Warm silver',(.361,-.32,1.752),(1.,.57,.41),1.285,.191,(0,0,1.67))
         key = (.328,-.159,1.615) if book else (.272,-.167,1.629)
-        lamp('Curl light',key,(1.,.516,.228),4.28 if book else 3.67,.086,(.2,0,1.48))
+        lamp('Curl light',key,(1.,.546,.242),5.78 if book else 3.67,.072,(.2,0,1.48))
         if book:
             scene.cycles.adaptive_threshold = .017
-            lamp('Sleeve',(-.51,-1.21,1.51),(1.,.676,.441),3.18,.212,(-.46,-.51,1.29),angle=1.65)
-            lamp('Edge',(-.623,.54,1.772),(.644,.698,1.),10.9,.18,(-.249,0.,1.594),angle=1.21)
+            lamp('Sleeve',(-.51,-1.21,1.51),(1.,.617,.399),4.8,.153,(-.46,-.51,1.29),angle=1.65)
+            lamp('Edge',(-.623,.54,1.772),(.644,.698,1.),5.91,.129,(-.249,0.,1.594),angle=1.21)
         lamp('Floor bounce',(-.774,-.7,.641),(.77,.57,.446),12.,.55,(0,0,.71))
         lamp('Palm edge',(1.41,.31,2.28),(.638,.738,1.),12.,.29,(.7,0,1.95))
     if book and index:
         lamp('Paper bounce',(.428,-.478,1.864),(1.,.69,.46),1.23 if index in (2,3,4,8,10,12,13) else .493,.262,(.087,-.09,1.652),angle=1.13)
         lamp('Robe rim',(-.9,.274,1.771),(.673,.719,1.),6.26,.341,(-.291,-.15,1.462),angle=1.17)
+    if index:
+        lamp('Filigree',(-.755,-1.09,.669),(.886,.764,1.),6.1,.41,(0.,-.29,.51),angle=.94)
+        lamp('Silver rim',(-.793,.04,1.817),(.642,.743,1.),2.1,.18,(-.195,0.,1.56),angle=1.39)
     lamp('Book spill',(.811,-.39,.82),(1.,.62,.279),6.,.371,(0.,0.,1.1))
 
 
@@ -153,24 +156,9 @@ def discharge(n):
 class Actor:
     def __init__(self,role,index,library):
         take = self.take = Take(role,index)
-        c = self.costume = Silks(index,take.build)
-        if role in ('study','summon') and index==0:
-            # Keep the silk and bullion distinct under the light of the book.
-            c.trim = tuple(t*x for t,x in zip(c.trim,(.623,.572,.502)))
-            c.gold = tuple(t*x for t,x in zip(c.gold,(.702,.599,.539)))
-        elif role in ('study','summon'):
-            # Grade the woven thread against its own dye. Reflected light
-            # should read as cold silver on blue and warm gold on ivory.
-            if index==9:
-                c.ground = tuple(k*.793 for k in c.ground)
-                c.trim = tuple(k*.68 for k in c.trim)
-                c.gold = tuple(k*f for k,f in zip(c.gold,(1.23,1.29,1.38)))
-            elif index in (4,11):
-                c.ground = tuple(k*f for k,f in zip(c.ground,(.866,.86,.824)))
-                c.gold = tuple(x*f for x,f in zip(c.gold,(.836,.718,.561)))
-                c.trim = tuple(x*f for x,f in zip(c.trim,(.842,.763,.62)))
-            else:
-                c.gold = tuple(x*f for x,f in zip(c.gold,(.912,.868,.772)))
+        c = self.costume = Silks(index,take.build,take.ritual)
+        if take.ritual:
+            c.light_needlework(role)
         root = self.root = link(c.pattern.name)
         self.body = link('Thorax',parent=root)
         if role=='study':
@@ -189,7 +177,7 @@ class Actor:
             root.location.z = .0082
         bodice(self.body,c,role=='vision')
         self.skirt = Skirt(root,c,take) if role!='vision' else None
-        self.arms = [Bell(side,library,self.body,c,take) for side in (-1,1)]
+        self.arms = [Bell(side,library,self.body,c,take,self.skirt) for side in (-1,1)]
         self.mark = self.arms[1].mark
         self.cloak = Drape(root,self.body,take,c,self.arms)
         self.player = Lead(self.body,take,c,library)
@@ -214,6 +202,16 @@ def build(scene, role, index, library):
     cam = view(role,index)
     if role=='study':
         study_light(scene, index, book=True)
+        if index:
+            scene.view_settings.exposure -= .204
+            lamp('Face',(.652,-.422,1.802),(1.,.769,.604),1.79,.161,(.079,-.081,1.663),angle=.88)
+        if index==0:
+            # The centre of the beard catches the leading edge of the column.
+            lamp('Narrow book light',(.425,-.504,1.599),(1.,.668,.417),1.55,.147,(.21,-.156,1.49),angle=.83)
+            lamp('Beard rim',(.122,.231,1.816),(1.,.772,.613),2.78,.119,(.144,-.023,1.577),angle=.94)
+            lamp('Blue catch',(-.421,.179,1.83),(.507,.687,1.),5.77,.091,(-.151,.09,1.558),angle=.92)
+            lamp('Diadem',(.302,.073,1.876),(1.,.76,.56),1.48,.07,(.05,-.1,1.78),angle=.74)
+            lamp('Cuff gold',(-.86,-.273,1.695),(1.,.687,.394),6.6,.092,(-.47,-.416,1.438),angle=.88)
     elif role=='summon':
         study_light(scene, index, book=True)
         scene.view_settings.exposure -= .804

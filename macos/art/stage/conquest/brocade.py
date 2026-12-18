@@ -207,7 +207,7 @@ class Loom:
                     self.flare(x,y,ystep*(.197 if i%2 else .15),n,strength)
                 self.disc(x+xstep*.48,y,ystep*.019,strength)
 
-    def shader(self, title, ground, trim, metal, *, velvet=False):
+    def shader(self, title, ground, trim, metal, *, velvet=False, dress=False):
         # Two 8-bit weaving plans in one linear texture. The third channel
         # holds stable warp and weft variation rather than object-space noise
         # sliding over the moving garment.
@@ -222,7 +222,7 @@ class Loom:
         # Dull the underside of the bullion to separate pearl and
         # ivory silks in the same key as the navy robes.
         light = .25*ground[0]+.68*ground[1]+.07*ground[2]
-        if light>.27:
+        if light>.27 and not dress:
             metal = tuple(x*y for x,y in zip(metal,(.743,.414,.163) if metal[2]<.84
                                               else (.31,.451,.737)))
         m = surface(title, ground, .59, sheen=.069 if velvet else .126)
@@ -250,7 +250,7 @@ class Loom:
         wire = mix(m, metal, glint, .94, 'MULTIPLY')
         # A narrow dark thread follows the outline of pale brocade.
         if light>.27:
-            stitch = rgb_ramp(m,gold,[(0.,(1.,)*3),(.284,(.56,)*3),(.95,(1.,)*3)])
+            stitch = rgb_ramp(m,gold,[(0.,(1.,)*3),(.284,(.23 if dress else .56,)*3),(.95,(1.,)*3)])
             dye = mix(m,dye,stitch,1.,'MULTIPLY')
         bsdf(m, 'Base Color', mix(m, dye, wire, gold))
         cloth, wire = (.59, .43) if velvet else (.63, .32)
@@ -264,7 +264,7 @@ class Loom:
         return m
 
 
-def patterned(title, part, motif, ground, trim, metal):
+def patterned(title, part, motif, ground, trim, metal, *, dress=False):
     # Broad central field, twin leaf sprays and the split front of the robe.
     if part == 'skirt' and motif=='star':
         fabric = Loom(1536, 900)
@@ -277,6 +277,17 @@ def patterned(title, part, motif, ground, trim, metal):
         fabric.band(720,0,816,900,.939,silk=True)
         fabric.lace(768,38,12,motif)
         fabric.lace(27,22,28,motif,horizontal=True)
+    elif part == 'skirt' and dress:
+        fabric = Loom(1536,900)
+        fabric.field(49,56,motif,.91)
+        for s in (-1,1):
+            fabric.tree(768+s*171,57,732,105,s,motif)
+            fabric.lace(768+s*78,17,25,motif)
+            fabric.lace(768+s*267,18,21,motif)
+            fabric.tree(768+s*342,64,731,72,s,motif)
+        fabric.band(720,0,816,900,.937,silk=True)
+        fabric.lace(768,36,25,motif)
+        fabric.lace(24,19,31,motif,horizontal=True)
     elif part == 'skirt':
         fabric = Loom(1536, 768)
         fabric.field(81,54,motif,.87)
@@ -306,34 +317,17 @@ def patterned(title, part, motif, ground, trim, metal):
             fabric.lace(x,16,27,motif)
         for i in range(9):
             fabric.ornament(76,74+i*111,33,44,motif,(-1)**i)
-        if motif == 'star':
+        if motif == 'star' or dress:
             fabric.tree(76,21,981,86,1,motif)
             ground = tuple(c*t for c,t in zip(trim,(.393,.294,.345)))
         fabric.lace(18,15,5,motif,horizontal=True)
     elif part=='near sleeve':
         fabric = Loom(1024,512)
-        fabric.field(56,56,motif,1.09)
-        fabric.lace(454,35,28,motif,horizontal=True)
-        fabric.lace(505,7,31,motif,horizontal=True)
-    elif part in ('cope','star cope'):
-        fabric = Loom(724, 724)
-        if motif=='star':
-            fabric.field(69,102,motif,1.39)
-            fabric.lace(634,60 if part=='star cope' else 57,20,motif)
-            fabric.lace(541,10,22,motif)
-            fabric.lace(715,6,17,motif)
-            fabric.lace(53,48,21,motif,horizontal=True)
-            if part == 'cope':
-                fabric.lace(695,16,23,motif,horizontal=True)
-            fabric.lace(34,25,18,motif)
-            fabric.band(698,19,724,724,.19,silk=True)
-        else:
-            fabric.field(66,74,motif,.96)
-            fabric.lace(671,44,9,motif)
-            fabric.lace(38,35,16,motif,horizontal=True)
-            for i in range(9):
-                fabric.ornament(532+(i%2)*29,93+i*71,39,37,motif,(-1)**i)
-            fabric.band(683,34,724,724,.29,silk=True)
+        fabric.field(47,49,motif,1.06)
+        for y,r,count in ((64,18,24),(103,8,30),(386,8,29),(446,37,20),(502,8,31)):
+            fabric.lace(y,r,count,motif,horizontal=True)
+        for x in (240,768):
+            fabric.tree(x,64,276,41,1,motif)
     elif part in ('mantle','cloak'):
         fabric = Loom(1024, 640)
         fabric.field(54,44,motif,.82)
@@ -357,8 +351,14 @@ def patterned(title, part, motif, ground, trim, metal):
             fabric.field(73,62,motif,1.12)
             fabric.lace(419,64,29,motif,horizontal=True)
             if part == 'bell':
-                fabric.lace(318,23,29,motif,horizontal=True)
+                fabric.lace(318,19,29,motif,horizontal=True)
+                fabric.lace(109,21,27,motif,horizontal=True)
+                fabric.lace(67,6,21,motif,horizontal=True)
         else:
+            if dress:
+                fabric.lace(74,16,29,motif,horizontal=True)
+                fabric.lace(302,22,31,motif,horizontal=True)
+                fabric.lace(427,24,31,motif,horizontal=True)
             fabric.field(59,44,motif,.984)
             for i in range(10):
                 fabric.ornament(51.+102.4*i,344,36,71,motif,(-1)**i)
@@ -371,6 +371,11 @@ def patterned(title, part, motif, ground, trim, metal):
             fabric.ornament((i+.5)*1536/34,101,19,28,motif,(-1)**i)
         fabric.lace(159,10,43,motif,horizontal=True)
         fabric.lace(47,9,53,motif,horizontal=True)
+    elif part == 'brooch collar':
+        fabric = Loom(1536,384)
+        fabric.field(46,55,motif,1.15)
+        for y in (15,102,193,285,370):
+            fabric.lace(y,17,29,motif,horizontal=True)
     elif part == 'collar':
         fabric = Loom(1024, 256)
         fabric.field(48,35,motif,.83)
@@ -407,7 +412,7 @@ def patterned(title, part, motif, ground, trim, metal):
         fabric.field(80,64,motif,.51)
         for s in (-1,1):
             fabric.lace(480+s*59,28,12,motif)
-    return fabric.shader(title, ground, trim, metal, velvet=motif=='star')
+    return fabric.shader(title, ground, trim, metal, velvet=motif=='star' or dress, dress=dress)
 
 
 def fabric_mesh(name, points, mat, parent, *, inside=None, closed=True, reverse=False,

@@ -122,6 +122,7 @@ class Bones:
         scale = np.array([side,1.,1.])*.001
         bone = ivory()
         obj = subdiv(mesh('Phalanges',np.array(v)*scale,f,bone,arm.wrist),1)
+        self.hand = obj
         obj.shape_key_add(name='Rest')
         self.curl = expression(obj,'Gather',np.array(shifted)*scale)
         ellipsoid('Carpus',(0,0,-.003),(.029,.021,.019),bone,arm.wrist)

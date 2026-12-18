@@ -97,8 +97,8 @@ def study(t):
 def merlin_study(t):
     """Turn into the light, counterturn with the head and lift the chin."""
     p = study(t)
-    p.neck.x += .029*ramp(t,.51,4.62)
-    p.neck.z -= .049*ramp(t,.52,3.76)
+    p.neck.x += .013*ramp(t,.51,4.62)
+    p.neck.z -= .107*ramp(t,.52,3.76)
     p.spine.z += .083*ramp(t,.33,3.52)
     p.hip.x += .026*ramp(t,.45,3.88)
     p.hip.y += .011*ramp(t,.45,3.88)
@@ -209,19 +209,21 @@ def lower_guard(side,t):
     a, look, fall, settle, breathe = retreat(t)
     if a<=0.:
         return wrist,turn,pole,curl
+    # As the elbows fall, release the backward bend of the wrists. Let
+    # the fingers point forward and curl down at the end of the bow.
     tilt = np.array(turn)
     if side>0:
         # The forward palm stays open as the other hand falls first.
         s = ramp(a,1.14,3.53)
         wrist += np.array([.09*look+.13*s,-.019*look+.096*s,
                            -.033*look-.389*s-.017*settle+.006*breathe])
-        tilt += s*np.array([-.475,.18,.14])
+        tilt += s*np.array([1.021,-.15,.11])
         curl += .46*s
     else:
         s = ramp(a,.23,2.47)
         wrist += np.array([-.105*s-.035*look,-.091*look-.054*sin(pi*s)-.018*s,
                            -.378*s-.018*settle+.007*breathe])
-        tilt += s*np.array([-.63,-.36,.14])
+        tilt += s*np.array([.86,-.156,.015])
         curl += .44*s
     return wrist,tuple(tilt),pole,curl
 
@@ -446,11 +448,11 @@ class Take:
             # the far hand. Both poses open from the same book cue.
             reach = ramp(t,.51,3.84)
             if side>0:
-                wrist += reach*np.array([.081,-.029,.016])
+                wrist += reach*np.array([.092,-.016,.015])
                 curl += .072*reach
                 turn = (turn[0]-.19*reach,turn[1]+.073*reach,turn[2]-.06*reach)
             else:
-                wrist += reach*np.array([-.066,.01,.044])
+                wrist += reach*np.array([-.084,.022,.027])
                 curl += .051*reach
                 turn = (turn[0]-.058*reach,turn[1]-.133*reach,turn[2]+.108*reach)
         if self.role != 'cast':

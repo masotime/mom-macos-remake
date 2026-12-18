@@ -163,11 +163,13 @@ class Plumes:
                     height = 1.479+.043*tier
                     if self.take.role=='vision':
                         height -= .037*cos(a)**4
+                    if self.take.ritual:
+                        height -= .03*cos(a)**6
                     origin = (.124*sin(a),.015-.143*cos(a),height)
                     aim = link('Mantle',parent=body,pos=origin,rot=(0.,0.,a))
                     self.plume(aim,(0.,0.,0.),(2.19-.15*q-.174*tier,s*.383,-.15*s),
                                self.rng.choice(colors),colors[3],
-                               (.063-.009*tier+.224*q)*self.rng.uniform(.9,1.12),.043+.013*q)
+                               (.063-.009*tier+.224*q+(.039+.031*q if self.take.ritual else 0.))*self.rng.uniform(.9,1.12),.043+.013*q)
 
     def pose(self,n):
         bends = self.response[n]

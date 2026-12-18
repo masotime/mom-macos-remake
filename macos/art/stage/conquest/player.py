@@ -555,7 +555,7 @@ class Lead:
         else:
             ellipsoid('Oral cavity',(0,-.01,-.069),(.018,.006,.009),c.dark,head)
         self.throat = Throat(body,c,take,self.skin)
-        head.scale = ((1.216 if take.ritual else 1.168) if c.index==0 else 1.075,)*3
+        head.scale = ((1.216 if take.ritual else 1.168) if c.index==0 else 1.162 if take.ritual else 1.075,)*3
         self.hair = Tresses(head,take,c,look,self.muscles)
         if c.index==0:
             diadem(head,c,look)

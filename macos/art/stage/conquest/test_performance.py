@@ -8,6 +8,75 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]/"opening/cinema"))
 
 
+class Tailoring(unittest.TestCase):
+    """The contact checks must reject bad poses even without the external solver."""
+    @classmethod
+    def setUpClass(cls):
+        try:
+            import bpy  # registers mathutils
+        except ModuleNotFoundError:
+            raise unittest.SkipTest('requires headless Blender')
+
+    def test_anchors_and_floor(self):
+        import numpy as np
+        from tailoring import check
+
+        points = np.array([[[0., 0., .6], [.1, 0., .11]],
+                           [[.1, 0., .8], [.2, 0., .09]]])
+        pattern = dict(pins=[0], seam=points[:, :1].copy())
+        check(points, pattern)
+        points[1, 1, 2] = -.001
+        with self.assertRaisesRegex(ValueError, 'floor'):
+            check(points, pattern)
+        points[1, 1, 2] = .09
+        points[1, 0, 2] += .01
+        with self.assertRaisesRegex(ValueError, 'moving seam'):
+            check(points, pattern)
+
+    def test_contact(self):
+        import numpy as np
+        from contact import Contact
+        from tailoring import DRESS
+
+        # Two adjacent triangles make a horizontal square. Slide another
+        # piece of cloth, then a solid obstacle, across the square.
+        panel = np.array([[0., 0., .2], [0., 1., .2], [1., 1., .2], [1., 0., .2]])
+        cross = np.array([[.25, .2, .4], [.25, .8, .1], [.25, .3, .05]])
+        away = cross + [2., 0., 0.]
+        config = dict(faces=np.array([[0, 1, 2], [0, 2, 3], [4, 5, 6]]),
+                      body_faces=np.array([[0, 1, 2]]),
+                      body=np.array([away]*(DRESS+1)+[cross]))
+        inspector = Contact(config)
+        clear = np.vstack((panel, away+[1., 0., 0.]))
+        self.assertIsNone(inspector.intersection(clear, 0))
+        self.assertIn('body', inspector.intersection(clear, 1))
+        self.assertIn('cloth faces', inspector.intersection(np.vstack((panel, cross)), 0))
+
+    def test_motion_roundtrip(self):
+        import numpy as np
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        from tailoring import path_for, read, write, RING, ROWS, SCALE
+
+        take = SimpleNamespace(index=3, role='study', count=206)
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = path_for(take, folder)
+            points = np.zeros((2, take.count, ROWS, RING, 3))
+            points[..., 2] = 1.
+            points[:, :, :, :, 1] = np.linspace(-.8, .8, take.count)[None, :, None, None]
+            points[1, :, :, :, 0] = -.34
+            write(path, points)
+            # Second differences must not accumulate rounding error.
+            np.testing.assert_allclose(read(take, folder), points, rtol=0., atol=.5/SCALE)
+            take.count += 1
+            with self.assertRaisesRegex(ValueError, 'Incompatible'):
+                read(take, folder)
+            points[0, 0, 1, 1, 0] = 6.
+            with self.assertRaisesRegex(ValueError, 'volume'):
+                write(path, points)
+
+
 @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'requires Blender and CC0 mesh bundle')
 class Performance(unittest.TestCase):
     def setUp(self):
@@ -21,13 +90,32 @@ class Performance(unittest.TestCase):
         for role, count in LENGTH.items():
             for wizard in range(len(BUILD)):
                 take = Take(role, wizard)
+                self.assertEqual(len(take.poses), take.start + count)
                 for side in (-1, 1):
-                    for n in range(take.start + count):
+                    previous = None
+                    for n, pose in enumerate(take.poses):
                         h, e, w, turn, curl = take.arm(side, n/FPS)
                         self.assertAlmostEqual(np.linalg.norm(h-e), .342, places=6)
                         self.assertAlmostEqual(np.linalg.norm(e-w), .306, places=6)
                         self.assertTrue(np.isfinite(turn).all())
                         self.assertTrue(0. <= curl <= 1.)
+                        # A pole flipping sides can preserve both lengths.
+                        # Check the elbow in world space including the bow.
+                        arm = np.array([h, e, w]) @ np.asarray(pose.spine.to_matrix()).T + pose.chest()
+                        where = (role, wizard, side, n)
+                        self.assertGreater(arm[:, 2].min(), .306, where)
+                        self.assertGreater(np.linalg.norm(w - pose.eyes()), .153, where)
+                        if role in ('defend','surrender','cast'):
+                            # Resting fingers should relax with the forearm.
+                            # A credible elbow can still leave a wrist folded
+                            # backwards through the silk during a surrender.
+                            fingers = -np.array(take.wrist(side, turn).to_matrix())[:, 2]
+                            cosine = np.dot(fingers, (w-e)/np.linalg.norm(w-e))
+                            self.assertGreater(cosine, np.cos(np.deg2rad(72.)), where)
+                        if previous is not None:
+                            step = np.linalg.norm(arm - previous, axis=1)
+                            self.assertLess(step.max(), .306/3, where)
+                        previous = arm
 
     def stage(self, role, wizard=0):
         from performance3d import Actor, view
@@ -51,10 +139,24 @@ class Performance(unittest.TestCase):
             self.assertLess(np.abs(delta-length).max(), 1.e-6)
             self.assertGreater(np.abs(positions[:, :, -1]-positions[0, :, -1]).max(), .01)
             self.assertLess(np.abs(np.diff(positions, axis=0)).max(), .093)
+        if actor.skirt:
+            import tailoring
+            config = tailoring.pattern(actor.take,actor.skirt.frames,tailoring.SIDES)
+            tailoring.check(actor.skirt.sleeves.swapaxes(0,1),config)
         for bell in actor.arms:
-            self.assertGreater(np.abs(bell.move[:, -1]).max(), .01)
-            np.testing.assert_allclose(bell.move[:, 0], 0., atol=1.e-7)
             self.assertTrue(np.isfinite(bell.move).all())
+            if actor.skirt:
+                opening = bell.move[:,-1]
+                free = opening[:,tailoring.RING//2]-opening[:,0]
+                self.assertGreater(np.ptp(free,axis=0).max(),.01)
+                # A moving cuff must agree with the actual mesh in the shot.
+                for n in (0,actor.take.count//2,actor.take.count-1):
+                    p = actor.take.poses[n]
+                    world = bell.cloth(n)@np.asarray(p.spine.to_matrix()).T+np.asarray(p.chest())
+                    np.testing.assert_allclose(world,bell.move[n],atol=1.e-6)
+            else:
+                self.assertGreater(np.abs(bell.move[:, -1]).max(), .01)
+                np.testing.assert_allclose(bell.move[:, 0], 0., atol=1.e-7)
 
     def check_instep(self, actor):
         import numpy as np
@@ -109,6 +211,15 @@ class Performance(unittest.TestCase):
             for side in (-1,1):
                 for a,b in zip(take.arm(side,n/FPS),guard.arm(side,n/FPS)):
                     np.testing.assert_array_equal(np.asarray(a),np.asarray(b))
+        # The branch should inherit the same folds. Compare actual baked
+        # vertices to the preceding action, including the moving wrist.
+        import tailoring
+        first = tailoring.read(guard)
+        second = actor.skirt.sleeves
+        n = take.start
+        self.assertLess(np.linalg.norm(first[:,n-1]-second[:,n-1],axis=-1).max(),.012)
+        self.assertLess(np.linalg.norm(first[:,n-1]-second[:,n],axis=-1).max(),.025)
+
         def body(n):
             actor.pose(take.start+n)
             return np.array([project(x)[1] for x in (actor.head, *(a.wrist for a in actor.arms))])
@@ -269,10 +380,22 @@ class Performance(unittest.TestCase):
                 self.assertGreater(bottom, .018, (arm.side,n,bottom))
 
     def test_offering(self):
+        import numpy as np
         from craft import project
         actor = self.stage('study')
         self.check_guides(actor)
         self.check_instep(actor)
+        # The long moving curls rest over an extra layer of short,
+        # jaw-rooted guides. Both layers must pass the constraint tests.
+        beard = actor.hair.bundles[1][0].rest
+        lengths = np.linalg.norm(np.diff(beard,axis=1),axis=2).sum(axis=1)
+        self.assertGreater((lengths<.26).sum(),30)
+        self.assertGreater((lengths>.28).sum(),14)
+        for n, pose in enumerate(actor.take.poses):
+            up = np.asarray(pose.spine.to_matrix())[2]
+            for arm in actor.arms:
+                bottom = (arm.cloth(n) @ up).min()+pose.chest()[2]
+                self.assertGreater(bottom, .018, (arm.side,n,bottom))
         actor.pose(7)
         early = project(actor.mark)
         actor.pose(193)
