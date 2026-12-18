@@ -22,6 +22,10 @@ python3 macos/art/stage/conquest/review.py --out "$page"
 open "$page"
 ```
 
+To check a costume change, add `--compare c1701af` to the export command, or give another local Git revision. The viewer includes the earlier poses only for performances that changed. The exporter checks identity, dimensions, frame count and timing before pairing them. It leaves the working files alone.
+
+Use **Previous take** or **B** to switch the left side between the painting and the earlier render. **Overlay reference** superimposes the left figure on the right. Press **[** and **]** to step through changed performances. The address records the wizard, shot and exposure. For example, append `#cast-0-66-compare` to the file URL for Merlin’s casting shoulder at the strike.
+
 Use ↑ and ↓ for actor, ← and → for pose and 1–7 for shot. **Overlay reference** compares the silhouettes during discovery. **Grid** helps check the crown, face, brooch, cuffs and hem. **Light ground** reveals dark fringes along hair and veils. The page contains three exposures per shot. Check motion, shadows, timing and compositing in [Cutscene Studio](../../../studios/README.md#compare-the-cast). For the other shots the relative scale changes with the camera. The close-up is shown before the circular aperture.
 
 The [4K motion comparison](../../../../dist/Previews/Chamber-cast.mp4) plays all 14 wizards together at 30 fps. Gold diamonds mark the costumes fitted from wrist to wrist. Watch the folds under the extended arm in Discovery and across the chest in Defense. Surrender starts at the raised guard and follows the other outcome. The silent comparison isolates each performance from the game effects. Use the chapter menu to switch shots.

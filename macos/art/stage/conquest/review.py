@@ -3,8 +3,10 @@
 import argparse
 from ast import literal_eval
 import base64
+from io import BytesIO
 import json
 from pathlib import Path
+from subprocess import check_output
 from zipfile import ZipFile
 
 from wardrobe import CAST
@@ -58,9 +60,33 @@ def read_reel(folder, wizard, role, poses):
         return frames, joined(stem, len(spec["hand"]))
 
 
-def review(wizards, folder=REELS):
+def comparison(revision, folder):
+    """Only extract the requested poses from changed films. Keep Git optional."""
+    repo = ROOT.parents[3]
+    location = folder.relative_to(repo).as_posix()
+    commit = check_output(["git", "rev-parse", "--verify", "--end-of-options",
+                           revision + "^{commit}"], cwd=repo, text=True).strip()
+    names = check_output(["git", "diff", "--name-only", "--no-renames", "--diff-filter=M",
+                          commit, "--", location], cwd=repo, text=True).splitlines()
+    return commit, {Path(n).name for n in names if n.endswith(".reel")}
+
+
+def earlier_poses(commit, path, poses):
+    repo = ROOT.parents[3]
+    blob = check_output(["git", "cat-file", "blob", f"{commit}:{path.relative_to(repo).as_posix()}"], cwd=repo)
+    with ZipFile(BytesIO(blob)) as old, ZipFile(path) as new:
+        a, b = (json.loads(z.read("take.json")) for z in (old, new))
+        # Identical exposure numbers are meaningful only with the same timing and framing.
+        keys = ("role", "wizard", "width", "height", "fps", "first_tick")
+        if any(a[k] != b[k] for k in keys) or len(a["hand"]) != len(b["hand"]):
+            raise ValueError(f"{path.stem} changed identity, scale or timing since {commit[:7]}")
+        return [uri(old.read(f"{n:03}.webp"), "webp") for _, n in poses]
+
+
+def review(wizards, folder=REELS, compare=None):
     sheets = {}
     actors = []
+    revision, changed = comparison(compare, folder) if compare else ("", set())
     for wizard in wizards:
         sheet = wizard // 4
         if sheet not in sheets:
@@ -68,19 +94,25 @@ def review(wizards, folder=REELS):
             sheets[sheet] = uri(png.read_bytes(), "png")
         takes = [read_reel(folder, wizard, role, poses) for role, _, poses in ROLES]
         frames, cuts = zip(*takes)
-        actors.append(dict(id=wizard, name=CAST[wizard].name, frames=frames, joined=cuts))
+        earlier = {}
+        for role, _, poses in ROLES:
+            path = folder / f"{role}-{wizard:02}.reel"
+            if path.name in changed:
+                earlier[role] = earlier_poses(revision, path, poses)
+        actors.append(dict(id=wizard, name=CAST[wizard].name, frames=frames, joined=cuts, earlier=earlier))
     layout = (ROOT / "review.html").read_text(encoding="utf-8")
-    content = json.dumps(dict(roles=ROLES, actors=actors, sheets=sheets), separators=(",", ":"))
+    content = json.dumps(dict(roles=ROLES, actors=actors, sheets=sheets, revision=revision[:7]), separators=(",", ":"))
     return layout.replace("/* CAST */null", content.replace("<", r"\u003c"))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path, help="New HTML file")
+    parser.add_argument("--compare", help="Include matching poses of changed performances from this Git revision")
     parser.add_argument("--wizards", type=int, nargs="+", choices=range(len(CAST)),
                         default=range(len(CAST)), help="WizardBase IDs, default to the entire cast")
     args = parser.parse_args()
-    page = review(dict.fromkeys(args.wizards))
+    page = review(dict.fromkeys(args.wizards), compare=args.compare)
     with args.out.open("x", encoding="utf-8") as out:
         out.write(page)
     print(args.out, len(page) // 1024, "KiB")
