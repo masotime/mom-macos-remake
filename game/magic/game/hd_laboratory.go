@@ -91,7 +91,7 @@ func (lab *Laboratory) Draw(dst *ebiten.Image, s DiscoverySkip, sp spellbook.Spe
 	pose := s.pose(tick)
 	t := float64(pose - DiscoveryFade)
 	stage := image.Rect(0, 0, 320, 200)
-	skin.Image(dst, skin.Laboratory(), stage, 1)
+	skin.DrawLaboratory(dst, scale.ScaleRect(stage), pose, 1)
 	if pose < DiscoveryFade || s.fromMap {
 		DiscoveryBlackout(dst, pose)
 		return
@@ -127,10 +127,6 @@ func (lab *Laboratory) Draw(dst *ebiten.Image, s DiscoverySkip, sp spellbook.Spe
 
 func (c invocation) lightRoom() {
 	dst, t, hue := c.dst, c.t, c.color
-	warm := color.NRGBA{255, 153, 50, 255}
-	for i, p := range []image.Point{{43, 90}, {286, 77}, {300, 72}, {312, 71}} {
-		skin.Glow(dst, float64(p.X), float64(p.Y), 22, 26, warm, .21+.045*math.Cos(t*.27+float64(i)*13))
-	}
 	lit := c.rise * (.78 + .08*math.Cos(t*.16) + .23*c.flare)
 	if c.realm == data.DeathMagic {
 		skin.Mist(dst, 172, 98, 268, 194, color.NRGBA{6, 1, 15, 255}, .91)

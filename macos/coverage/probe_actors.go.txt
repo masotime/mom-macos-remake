@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"image/color"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -9,6 +10,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/mastery"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	"github.com/kazzmir/master-of-magic/game/magic/summon"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
@@ -35,6 +37,15 @@ func (q *audit) firelight() {
 		s.Counter = uint64(tick)
 		q.centered(fmt.Sprintf("FS%03d", tick), s.Draw)
 		q.wide(fmt.Sprintf("FM%03d", tick), func(dst *ebiten.Image) { c.Draw(dst, tick) })
+		// Isolate the two candle framings so actors and magical highlights
+		// cannot disguise a moving wick or a jump at the loop boundary.
+		q.centered(fmt.Sprintf("FL%03d", tick), func(dst *ebiten.Image) {
+			skin.DrawLaboratory(dst, dst.Bounds(), tick, 1)
+		})
+		q.wide(fmt.Sprintf("FW%03d", tick), func(dst *ebiten.Image) {
+			dst.Fill(color.Black)
+			skin.DrawLaboratory(dst, dst.Bounds(), tick, .61)
+		})
 	}
 }
 

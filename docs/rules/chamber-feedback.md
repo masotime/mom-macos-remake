@@ -55,10 +55,14 @@ The short Fire Giant report in Cutscene Studio showed all 14 casters at ticks 1,
 * The [rival report](../../game/magic/summon/hd.go) used to disappear after 100 ticks. It now holds the last pose with the caster's name and the summoned subject until the next click, Escape, Return or Space. No rival town, private hero or item name is exposed. The existing contact, Detect Magic and Enemy Spells checks still apply.
 * [The ceremonies probe](../../macos/coverage/probe_ceremonies.go.txt) checks a fresh and repeated opening, a click carried over from the previous scene and a new click after ten seconds. `CM04`, `CM05` and `CM08-600` show the rival with an artifact, champion and Sky Drake. [The audio checks](../../game/magic/studio/summoning_test.go) compare four rendered soundtracks. The one-minute [hold test](../../game/magic/summon/hd_test.go) checks that personal summons still advance.
 
+* In a separate copy of a campaign, I gave Sss’ra two paid orders. With contact and Detect Magic active, the Magic Spirit appeared with the correct caster on the first tick, at 110 ticks and after 12 seconds. A fresh click closed the report. After removing Detect Magic, the War Bears arrived without a report. This check started at [order resolution](../../game/magic/game/turn.go) and verified the new units in the rival army.
+
 ### Chamber firelight
 
 * The [summoning](../../game/magic/summon/hd.go) and [Mastery](../../game/magic/mastery/ceremony.go) scenes share one [room transform](../../game/magic/skin/brazier.go) for the background and both braziers. [The flame shader](../../game/magic/skin/brazier.kage) suppresses the original hot tips and draws moving cores, branching flames and rising embers above the rims. The stonework, brass and floor catch light from each side independently. Actors and the portal composite afterwards.
 * The `firelight` graphics probe compares both framings at ticks 0, 9, 17, 52, 719, 720 and 721. Inspect `FS` for the arrival panel and `FM` for the wider invocation. The painted floor stays fixed as the highlights move. The `ceremonies` probe also checks that the correct rival reel actually reaches the screen throughout each report.
+
+* [The laboratory candles](../../game/magic/skin/candles.kage) use smaller flames with fixed wicks and no flying embers. During a skip to the book, these follow the wizard’s pose clock. The pair on the bookshelf responds to a shared draft. The same flames appear in the darker banishment shot. Compare the three wicks in the `FL` and `FW` captures of `firelight`, including frames 719, 720 and 721 across the 12-second loop.
 
 ### City ownership
 

@@ -157,7 +157,7 @@ func (s *Scene) Draw(dst *ebiten.Image, tick int) {
 	w, h := scale.Unscale(dst.Bounds().Dx()), scale.Unscale(dst.Bounds().Dy())
 	x, y := float64(w-320)*.5, float64(h-200)
 	dst.Fill(color.Black)
-	skin.CoverPixels(dst, skin.Laboratory(), dst.Bounds(), .61)
+	skin.DrawLaboratory(dst, dst.Bounds(), tick, .61)
 	cool := color.NRGBA{92, 130, 255, 255}
 	skin.Glow(dst, x+154, y+175, 117, 24, cool, .46+a.light*.44)
 	skin.Glow(dst, x+95, y+106, 141, 100, cool, .11+.71*a.impact)

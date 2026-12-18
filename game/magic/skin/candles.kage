@@ -1,0 +1,51 @@
+//kage:unit pixels
+
+package main
+
+var Cycle float
+
+// Diffusion flames stay attached at the wick. The two on the bookcase
+// share the draught, with independent changes in height and inclination.
+func candle(p, base vec2, size, phase, t float) vec4 {
+    d := p-base
+    field := d/vec2(94,115)
+    if dot(field,field) >= 1 {return vec4(0)}
+
+    breeze := sin(t*8+.37*sin(t*3)+base.x*.004)
+    pulse := .48*cos(t*17+phase)+.32*sin(t*37-2*phase)+.2*sin(t*63+.7*phase)
+    height := size*(1+.18*pulse-.11*breeze*breeze)
+    h := max(-d.y/height,0)
+    light := .11+.105*pulse+.035*breeze
+    out := vec4(vec3(1,.54,.12)*max(0,light),abs(light)*.36)
+    out *= 1-smoothstep(0,1,dot(field,field))
+    if abs(d.x)>15 || d.y>3 || d.y < -38 {return out}
+
+    // Remove the bright core above the painted wick. Keep the wick,
+    // melted wax and the darker pool of light around the candle.
+    root := 1-smoothstep(.2,1.8,d.y)
+    old := root*(1-smoothstep(3.2,6.5,abs(d.x)))*smoothstep(-30,-17,d.y)
+    out = mix(out,vec4(.94,.50,.057,1),old)
+
+    wind := 4.2*breeze+2.3*sin(19*t+phase-2*h)+1.25*sin(32*t+phase-3*h)
+    x := abs(d.x-wind*h*h)
+    radius := (.32+.81*sin(3.141593*pow(min(1,h),.63)))*(1-.73*h)
+    rim := 3.95*radius-x
+    hot := smoothstep(-1.1,1.4,rim)*root*(1-smoothstep(.91,1.08,h))
+    glow := vec3(.19,.13,.031)*exp(-.039*x*x-5*(h-.45)*(h-.45))*root
+    out.rgb += glow
+    core := smoothstep(-.46,1.75,rim)*(1-smoothstep(.50,1,h))
+    gas := mix(vec3(1,.57,.025),vec3(1,1,.965),core)
+    gas = mix(gas,vec3(.52,.24,.083),.60*(1-smoothstep(0,.22,h))*(1-smoothstep(.22,1.6,x)))
+    return mix(out,vec4(gas,1),hot)
+}
+
+func Fragment(dst vec4, src vec2, col vec4) vec4 {
+    p := src-imageSrc0Origin()
+    t := 6.2831853*Cycle
+    if p.x < 768 {
+        return col*candle(p,vec2(221.3,446.5),23,1.2,t)
+    }
+    a := candle(p,vec2(1518.4,360),24,2.4,t)
+    b := candle(p,vec2(1551,344.5),27,5.9,t)
+    return col*(b+(1-b.a)*a)
+}
