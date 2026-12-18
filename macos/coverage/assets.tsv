@@ -63,10 +63,10 @@ game/magic/cinema/summon-06.reel	17059841	784	784	5df4216cd10a71ee2ee3fc0da13c87
 game/magic/cinema/summon-07.reel	19817903	784	784	5c988192e70082a7fab83234bfe29f85ae14acc52c5ef1204d42438e78275551	macos/art/stage/conquest/pack.py	WA07-summon	added
 game/magic/cinema/summon-08.reel	20024738	784	784	7297d81e25ceb3d949d660815af8492d97e65e489d6f4197445720e3d6c1fec2	macos/art/stage/conquest/pack.py	WA08-summon	added
 game/magic/cinema/summon-09.reel	18476370	784	784	cc6ebe378a64ad3da55b9cc446bf8fdcdf1ab029119c771a3b5f47da5d74e78e	macos/art/stage/conquest/pack.py	WA09-summon	added
-game/magic/cinema/summon-10.reel	19804092	784	784	e93d5ab1cb24b2fa1dffef67d0436526053aecd9cf2da83289e0830324865622	macos/art/stage/conquest/pack.py	WA10-summon	added
+game/magic/cinema/summon-10.reel	19212362	784	784	c8faa451db3b5b6037f2ccb0d64ffd5e3b446a3ef30bf45a48550f8e438fee86	macos/art/stage/conquest/pack.py	WA10-summon	added
 game/magic/cinema/summon-11.reel	18510751	784	784	d3b2cc92a7880c6b65d7e02a3fbf6ef33058e666aa998104cd1c140f9afe81d1	macos/art/stage/conquest/pack.py	WA11-summon	added
-game/magic/cinema/summon-12.reel	21166796	784	784	d19e5dc1d39d12f8338cf0e7c1894c89f4d5ad7f85758342d872269bec04a294	macos/art/stage/conquest/pack.py	WA12-summon	added
-game/magic/cinema/summon-13.reel	18804767	784	784	d22356637310752d46977589eb4e3225186e0b774c79c6d12b667c76e4c1555f	macos/art/stage/conquest/pack.py	WA13-summon	added
+game/magic/cinema/summon-12.reel	20833458	784	784	8eb90f59f7a2d8f6153a5f4b726b9c1e7fc1618f3e658bb31cf2025a4c4c9fa0	macos/art/stage/conquest/pack.py	WA12-summon	added
+game/magic/cinema/summon-13.reel	18277093	784	784	28c79a99254e857c7b6e963e7aea6e2e3c529587b8ac043173a3d0ac04edde2e	macos/art/stage/conquest/pack.py	WA13-summon	added
 game/magic/cinema/surrender-00.reel	8386717	560	756	d4bbfd40dd8bdbf52be1b8048c78f8e6dee52df14b22a6cd9dad69c4824aec11	macos/art/stage/conquest/pack.py	BR186,BR210,BR382,VR00-368	added
 game/magic/cinema/surrender-01.reel	7431899	560	756	1e626eae79ca2330f25c0bbc56bce3f7b9f71188301095c6faa0137dcfcec4ef	macos/art/stage/conquest/pack.py	VR01-368	added
 game/magic/cinema/surrender-02.reel	7960086	560	756	0e3e377ab65a74689513130897ee194093a4f1403bbef9f01d493fbae66bca7f	macos/art/stage/conquest/pack.py	VR02-368	added
