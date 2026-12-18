@@ -4,6 +4,8 @@ The rig is in Blender. The standalone solver needs just the two meshes and
 their prescribed seam / collider positions. No game or character data files
 are loaded by this process.
 """
+from contextlib import contextmanager
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -53,6 +55,22 @@ def run(app, source):
     return np.stack(out)
 
 
+@contextmanager
+def solver_slot(package):
+    """The standalone Mac backend accepts only one session at a time.
+
+    Lock the shared solver directory, leaving unrelated Blender and render
+    work free to proceed. The OS drops the lock even on a failed worker.
+    """
+    from fcntl import flock, LOCK_EX
+    fd = os.open(package,os.O_RDONLY)
+    try:
+        flock(fd,LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
 def main(exchange):
     # Never clear an artist's solver project. Isolate the session including
     # the solver's own per-step checkpoint files in a fresh directory.
@@ -67,4 +85,6 @@ def main(exchange):
 
 
 if __name__=='__main__':
-    main(Path(sys.argv[1]))
+    exchange = Path(sys.argv[1])
+    with solver_slot(exchange.parent):
+        main(exchange)

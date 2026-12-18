@@ -168,7 +168,7 @@ def padding(path,width):
     return arm[:,2:].reshape(len(path),-1,3),tube(ROWS-2,len(a))[:,::-1],up
 
 
-def palm(take,path,along,side,ring,seam):
+def palm(take,path,along,side,ring,seam,*,joined=False):
     """Protect the sleeve where a lowering hand can press into a fold.
 
     Wrist and forearm turn independently. Sew the cuff on the forearm side
@@ -222,6 +222,16 @@ def palm(take,path,along,side,ring,seam):
         u,v = (np.sign(f)*np.abs(f)**.55 for f in (u,v))
     d,x,y,rx,ry = np.moveaxis(rings+grip*folded,-1,0)[:,:,:,None]
     shell = np.stack((side*(x+rx*u),y+ry*v+3.5,0.*a-d-42.),axis=-1)
+    if joined and take.role=='surrender' and side<0:
+        # As the near arm drops the broad side of the thumb meets the silk.
+        # Its pad sits up to 13 mm outside an ellipse fitted to the palm.
+        # Keep the common shield pose and ease into the wider section as
+        # the hand curls. Coordinates are still in the hand's local axes.
+        s = np.clip((np.arange(len(path))-DRESS-take.start)/FPS,0.,1.)
+        w = (s*s*(3.-2.*s))[:,None,None]
+        width = np.array([0.,.18,.32,.59,1.,.82,0.,0.,0.,0.])[None,:,None]
+        shell[:,:,4:7,0] += w*width*[1.5,5.5,3.]
+        shell[:,:,4:7,1] += w*width*[6.,18.,5.]
     points = path[:,-1:,:]+.001*shell.reshape(len(path),-1,3)@basis.transpose(0,2,1)
     points[:DRESS] += (.175*(1.-ease))[:,None,None]*along[:DRESS,None,:]
     return points,tube(len(rings),len(a))
@@ -266,7 +276,7 @@ def pattern(take,skirt,sides,*,joined=False):
         # During the rituals the palms extend upward, away from the cuff.
         # The caster's free hand and both defensive hands brush the silk.
         elif take.role in ('defend','surrender') or (take.role=='cast' and side<0):
-            hands.append(palm(take,path,along,side,ring,seam))
+            hands.append(palm(take,path,along,side,ring,seam,joined=joined))
         anchors.append(pins+len(pieces)*len(cloth))
         pieces.append(cloth)
         rims.append(seam)

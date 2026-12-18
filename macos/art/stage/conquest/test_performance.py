@@ -232,6 +232,19 @@ class Performance(unittest.TestCase):
         # During this bow the back pleats once poked through the sash.
         check_finish(actor,[0,26,59,78,81,106,130,171,78,0])
 
+    def test_curling_thumb(self):
+        """Jafar's near thumb used to touch the silk as he dropped his guard."""
+        from bake_cloth import handover
+        from contact import check_finish,check_hands
+        from tailoring import CLOTH
+        if not (CLOTH/'surrender-04.npz').exists():
+            self.skipTest('requires Jafar’s bow')
+        handover(4,CLOTH)
+        actor = self.stage('surrender',4)
+        self.assertTrue(actor.skirt.joined)
+        check_finish(actor,[actor.take.start,145,155,158,180,223])
+        check_hands(actor.take,actor.skirt.sleeves,self.library,actor.skirt.coat.frames)
+
     def test_ground_and_reaction(self):
         import numpy as np
         actor = self.stage('defend')
