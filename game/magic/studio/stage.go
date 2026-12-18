@@ -312,6 +312,7 @@ func (s *Stage) SetTake(t Take) error {
 				t.Terrain = terrain.Grass
 			}
 			s.town = &city.City{Population: 300, Race: t.Race, Plane: t.Plane, ReignProvider: &player.Player{Wizard: setup.WizardCustom{Banner: t.Banner}}}
+			game.PrepareFounding(&s.images, s.town)
 			s.length = game.FoundingTicks
 		case Combat:
 			s.battle = combat.NewRehearsal(t.Actor, t.Target, t.Banner, t.Other)

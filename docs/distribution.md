@@ -1,12 +1,84 @@
 # Distributing the HD game across desktop, mobile and the web
 
-Research snapshot for 18 December 2026 · Source revision `456b34d76e93` · macOS arm64 HD build
+## macOS HD build
 
-**Keep the existing combat sheets and use lossless WebP for delivery. Prototype HEVC with alpha on Apple devices and AV1 with a separate opacity channel for portable playback.** Put both behind the same frame and timing interface. Deliver one compatible version of each performance to a player.
+The [Mac packager](../macos/build.py) now builds a **1,312,059,956-byte** local game with the full-resolution artwork, opening movie, soundtrack and Classic data. The previous installed game was 3,093,670,791 bytes. That saves **1,781,610,835 bytes (57.59%)**. These totals sum the file lengths in one signed app. They exclude the standalone studios, developer files, any installer compression and APFS block sharing.
+
+For a controlled comparison, I also built `--hd --original-art` from the same source in a separate directory. This version externalizes three more images than the old build did. Both columns below use the same 44 MB executable. Sizes are decimal MB.
+
+| Component | Development build | Compact build |
+|---|---:|---:|
+| 98 wizard performances including cues | 1,474.25 | 564.77 |
+| 5 familiar performances including cues | 14.17 | 4.21 |
+| 2,352 combat pose sheets | 737.88 | 327.60 |
+| All other HD images | 413.98 | 188.11 |
+| Opening movie | 131.05 | 131.05 |
+| Restored opening frames and index | 226.65 | 0 |
+| Executable | 44.00 | 44.00 |
+| Private audio, archives, starting picks and icon | 50.86 | 50.86 |
+| Signature, indexes, notices and plist | 0.84 | 1.46 |
+| **Whole game** | **3,093.68** | **1,312.06** |
+
+The compact build keeps the verified 2,155-frame HEVC opening. When that movie is present, it leaves the optional restored frames in the local development cache. Live scaling of the original intro remains available. **Keep the local game and studios private.** They still contain licensed material. The package contains everything it needs for offline play on this Mac.
+
+### How the assets work
+
+- **Images.** [ImageIO](../game/magic/internal/hdresources/image_darwin.go) returns straight RGBA to the game before team recoloring. Lossless JPEG XL keeps the existing sheet layout, all alpha values and the color of every visible pixel. Hidden color under zero alpha may change. Opaque RGB paintings in the interface and city art, plus the JPEG battlefields, use distance 1. The lossless encoder uses effort 5 and `--faster_decoding=2`. That cost about 49 MB across the app and cut median sprite decoding from 10.6 to 4.1 ms.
+- **Animation.** The [encoder](../macos/media/encode.m) takes the original WebP luma, chroma and alpha planes straight to HEVC with alpha at 30 fps. Color quality is 0.72, alpha quality 1, with no B-frames and at most 30 frames between keyframes. The [reader](../game/magic/cinema/movie_darwin.m) checks dimensions, transparency, duration and presentation timestamps. It feeds the same color conversion as the WebP reader. This avoided the tint shift and softened embroidery seen in the intermediate BGRA version. Each actor retains its original cue sheet. The engine still drives the spell light, hand positions, music, looping, skipping and scrubbing. Combat figures remain independently recolorable and addressable by pose and facing.
+- **Development.** The [converter](../macos/compact.py) writes only into a new app. It reuses files from the previous build when the master, recipe and output digests match. Studio bundles receive their own subsets. The source images, WebP reels and Blender files remain editable. Source runs and `--hd --original-art` still use the masters. Only the Apple silicon Mac path has changed.
+
+### Results on this Mac
+
+I used an Apple M5 Max running macOS 27.2.1. The compact app declares macOS 14 as its minimum. Earlier Apple silicon and earlier OS versions remain untested. Apple documents [JPEG XL support on Sonoma](https://developer.apple.com/documentation/safari-technology-preview-release-notes/stp-release-173). The native decoder tests below measure the actual pixel layouts on this Mac.
+
+All **2,442 lossless images** matched at every visible RGB value and every alpha value. The 69 paintings averaged 2.59 levels of absolute RGB difference out of 255. All **19,286 frames** across 103 performances decoded at their expected times. Backward seeks reproduced the same frame on all 103 clips. The 651 frame comparisons with the WebP masters had identical alpha and mean absolute premultiplied RGB error of 3.22 over pixels visible in either frame. In matched Metal renders I could see slight smoothing in fine embroidery and skin texture at native size. Hair, hands, glow and shadow edges composited cleanly.
+
+| Timed operation | Original median | Compact median | Compact 95th percentile |
+|---|---:|---:|---:|
+| Read and decode one uncached combat pose | 5.83 ms | 4.11 ms | 5.88 ms |
+| Decode a sampled sequential wizard frame | 8.53 ms | 0.53 ms | 1.11 ms |
+| Seek backward to the middle of a movie | — | 12.83 ms | 18.93 ms |
+
+I rendered two passes through six Studio scenarios using the game's 2240 × 1400 scene panel with Metal. Each pass covered 1,934 ticks. The temporary timing harness drew each tick and read the pixels back synchronously. The first pass had these 95th percentile times, excluding setup and the first five ticks per scene.
+
+| Scenario | Ticks | Original | Compact |
+|---|---:|---:|---:|
+| Spell discovery | 412 | 9.08 ms | 8.08 ms |
+| Banishment | 410 | 10.27 ms | 7.39 ms |
+| Summoning | 350 | 6.80 ms | 6.03 ms |
+| Spell of Mastery | 450 | 7.56 ms | 7.39 ms |
+| Founding | 252 | 7.36 ms | 7.24 ms |
+| Combat | 60 | 18.24 ms | 16.18 ms |
+
+The timing includes GPU readback. Actual screen presentation and an entire campaign were outside this benchmark. Some combat ticks and random seeks exceeded the 16.67 ms budget for 60 Hz. Initial setup also costs time. The first combat image took 94 ms. Founding initially stalled for 200 ms at tick 51 and 79 ms at tick 122. Moving house and crew preparation ahead of the music took about 249 ms on the first visit and 6 ms on the second. The slowest subsequent founding frame after warmup was 14.6 ms.
+
+The final signed app played the 13 opening scenes to the main menu in 71.93 seconds. In isolated launches it also restored the two test campaigns at turns 0 and 1,354. All three compact studios passed the signature and asset inventory checks. A separate original-art build of all four apps passed those checks with the original image and reel hashes.
+
+### Repeating the Mac checks
+
+After [building the game](../README.md#package-and-launch), run the following from the repository root. Use the absolute path to the main game so the tests see the full roster. The tests use the original working tree as their reference and write no new artwork.
+
+```sh
+export MOM_RELEASE_ART="$PWD/dist/Master of Magic HD.app/Contents/Resources/Art"
+python3 macos/with_go_cache.py sh -ec '
+  python3 macos/verify_assets.py --app "dist/Master of Magic HD.app" --studios
+  go test -mod=readonly -count=1 -timeout 8m -p 1 -v -run TestPackaged \
+    ./game/magic/internal/hdresources ./game/magic/cinema
+'
+python3 -B -m unittest macos.test_compact macos.test_storage macos.test_screenshots
+```
+
+For visual comparison, [Studio inspection](../macos/studios/README.md) accepts the same take and tick in either format. The local check used the default takes at discovery tick 178, banishment 140, summoning 194, mastery 196, founding 130 and combat 9. Inspect the wizard's cuffs, Freya's translucent sleeves, the fine strands against the light and the blue banner dye on the longbowmen.
+
+## Original distribution study
+
+The remainder records the earlier cross-platform investigation at revision `456b34d76e93` on 18 December 2026. Its cost estimates and codec recommendations predate the Mac implementation above. The Windows, iOS, Android and web options remain proposals.
+
+The initial shortlist was lossless WebP for portable combat sheets, HEVC with alpha on Apple devices and AV1 with a separate opacity channel elsewhere. A common frame and timing interface would let each player download one compatible version of each performance.
 
 The priority is a smaller download that still preserves the painted figures, accurate team colors, hair and sleeve edges, synchronized spell effects, instant skips and offline play. The largest confirmed saving is **445.04 MB** across the entire combat roster. A complete package around **1.2–1.3 GB** looks plausible with compressed wizard performances and the current HD opening. That is a planning estimate before device testing and any further work on backgrounds.
 
-This is an investigation only. The tests counted encoded bytes through pipes and discarded the results. The sources, assets, executables, distribution packages and build settings are unchanged. No new software was installed.
+The initial tests counted encoded bytes through pipes and discarded the results.
 
 [Bundle and private files](#what-is-in-the-app) · [Combat](#combat-sprites) · [Wizard tests](#transparent-wizard-performances) · [Other artwork](#backgrounds-and-other-artwork) · [Platform plan](#platform-plan) · [Size estimates](#what-a-download-might-weigh) · [Test details](#measurement-notes)
 

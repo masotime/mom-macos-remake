@@ -1444,12 +1444,12 @@ func MakeOutpostFonts(cache *lbx.LbxCache) *OutpostFonts {
 
 func (game *Game) showOutpost(yield coroutine.YieldFunc, city *citylib.City, stack *playerlib.UnitStack, player *playerlib.Player, rename bool){
     if rename && player.IsHuman() {
-        game.Music.PushSong(musiclib.SongNewOutpost)
-        defer game.Music.PopSong()
         if scale.HD {
             game.foundSettlement(yield, city)
             return
         }
+        game.Music.PushSong(musiclib.SongNewOutpost)
+        defer game.Music.PopSong()
     }
     fonts := MakeOutpostFonts(game.Cache)
 

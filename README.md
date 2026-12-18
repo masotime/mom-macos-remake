@@ -12,7 +12,7 @@ See the [Classic 1.31 rules audit](docs/rules/README.md) for gameplay comparison
 
 The repository includes the code, HD artwork, fonts, shaders, all 2,352 unit animation sheets, 196 editable unit scenes, the ramparts scene, Blender scripts, the new silent 3D shots and the original opening restoration tools. Ordinary Git retrieves them all. The commercial archives, installers, extracted frames, recordings, mixed movie, packaged apps, player profiles, saves and local screenshot galleries stay outside Git. The text placeholder `data/data/data.zip` contains no game data.
 
-For the HD build, use an Apple silicon Mac, Apple command line tools, Go 1.27 or later and Python 3.11 or later. You can build and play with the checked-in renders without installing Blender. Keep the original data outside the repository.
+For the compact HD build, use an Apple silicon Mac running macOS 14 or later, Apple command line tools, Go 1.27 or later and Python 3.11 or later. The packager uses `cjxl`, `dwebp`, libwebp and `pkg-config`. Install the build tools with `brew install jpeg-xl webp pkgconf`. The signed apps use macOS ImageIO and AVFoundation for playback. They run without Homebrew or Blender. Keep the original data outside the repository.
 
 ## Build the latest version
 
@@ -36,7 +36,7 @@ The HD build for the tested Classic 1.31 edition includes a 71.83-second opening
 <details>
 <summary>Optional restoration of the original opening frames</summary>
 
-To also include restored original frames for fallback playback, run this once before packaging. The [restoration tool](macos/opening/bake.py) uses your own `INTRO.LBX`. It checks the model digest and writes 330 frames as 206 distinct images under the ignored `.build/opening/` directory. These commands use [uv](https://docs.astral.sh/uv/) and the [Real-ESRGAN x4plus model](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.1.0). Python and the model are only needed at build time.
+The compact build omits the extra restoration when it includes the verified 3D opening. To include both, run this once and then package with `--hd --original-art`. The [restoration tool](macos/opening/bake.py) uses your own `INTRO.LBX`. It checks the model digest and writes 330 frames as 206 distinct images under the ignored `.build/opening/` directory. These commands use [uv](https://docs.astral.sh/uv/) and the [Real-ESRGAN x4plus model](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.1.0). Python and the model are only needed at build time.
 
 ```sh
 mkdir -p .build/opening
@@ -59,6 +59,10 @@ python3 macos/with_go_cache.py python3 macos/build.py --hd --data "$MOM_DATA"
 open "dist/Master of Magic HD.app"
 ```
 
+The default HD build converts the checked-in artwork to [JPEG XL and HEVC with alpha](docs/distribution.md#macos-hd-build). It reuses unchanged, hash-checked files from the last compact game bundle. Keep the original images, Blender projects and WebP reels in the checkout for development. Source runs still use those files directly.
+
+To package the original artwork for development, run `python3 macos/with_go_cache.py python3 macos/build.py --hd --original-art --data "$MOM_DATA"`. This option keeps the macOS 13 deployment target and skips the codec tools. Both modes publish to the same app names. Switching back to compact mode after an original-art build re-encodes the assets.
+
 The builder signs four arm64 apps in `dist/`. [**Map Studio**](macos/studios/README.md#map-studio) generates and paints both campaign planes, including nodes, resources, lairs, linked towers and starting cities.
 
 **Cutscene Studio** previews spell discoveries, [summoning](macos/studios/README.md#summoning), [outpost founding](macos/studios/README.md#outpost-landscapes), [banishment](macos/studios/README.md#banishment) and [the Spell of Mastery](macos/studios/README.md#mastery-and-apparitions). Pause a scene to compare the fourteen wizards in motion, inspect a close-up or change the landscape. **Combat Studio** previews units, formations, attacks and [combat effects](macos/studios/README.md#combat-effects). Press **/** to find a spell or **T** to play through the selected list. Open either app directly, pick a scene and drag the timeline. See [studio controls, timing and sources](macos/studios/README.md) for details.
@@ -70,10 +74,12 @@ To verify the HD build, run the following checks. They compare the artwork, asse
 ```sh
 python3 macos/with_go_cache.py sh -ec '
   python3 macos/verify_assets.py --app "dist/Master of Magic HD.app" --studios
-  python3 macos/coverage/check_bundle.py --data "$MOM_DATA" --background --menu-only
+  python3 macos/coverage/check_bundle.py --data "$MOM_DATA" --background --menu-only --out "$(mktemp -d)"
   go test -mod=readonly ./game/magic/... ./lib/... ./macos/...
 '
 ```
+
+For the compact build, [check the native decoders against the development assets](docs/distribution.md#repeating-the-mac-checks) to verify colors, alpha, timing and random access.
 
 ## Playing and developing
 

@@ -12,6 +12,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/cityview"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/music"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
@@ -37,6 +38,15 @@ func (g *Game) foundingTerrain(town *city.City) terrain.TerrainType {
 	return world.GetTile(town.X, town.Y).Tile.TerrainType()
 }
 
+// PrepareFounding loads the house and the crew before the music starts.
+// Otherwise their first appearances at ticks 51 and 122 block the draw loop.
+func PrepareFounding(cache *util.ImageCache, town *city.City) {
+	if town.GetOutpostHouses() > 0 {
+		cityview.OutpostDwelling(town.Race, 0)
+	}
+	unitview.FounderFrame(cache, town.Race, town.GetBanner(), 0)
+}
+
 func (g *Game) foundSettlement(yield coroutine.YieldFunc, town *city.City) {
 	tick := 0
 	naming := false
@@ -44,6 +54,9 @@ func (g *Game) foundSettlement(yield coroutine.YieldFunc, town *city.City) {
 	// Keep the landscape, wagon and crew local to this ceremony.
 	images := util.MakeImageCache(g.Cache)
 	ground := g.foundingTerrain(town)
+	PrepareFounding(&images, town)
+	g.Music.PushSong(music.SongNewOutpost)
+	defer g.Music.PopSong()
 	g.PushDrawer(func(dst *ebiten.Image) {
 		t := tick
 		if naming {
