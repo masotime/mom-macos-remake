@@ -34,6 +34,12 @@ def view(role, index):
     if role == 'study':
         cam = camera((0.,-7.,1.66),(0.,0.,1.014),62.)
         size = 2.186
+        if index == 12:
+            # Tlaloc's highest feather swings through the upper edge as
+            # he bows over the page. Open the top and keep the floor fixed.
+            extra = .028
+            size += extra
+            cam.data.shift_y = extra/(2*size)
     elif role == 'summon':
         cam = camera((0.,-7.,2.085),(0.,0.,1.027),62.)
         size = 2.293

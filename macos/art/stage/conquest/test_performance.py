@@ -346,6 +346,7 @@ class Performance(unittest.TestCase):
                 self.assertAlmostEqual(opening(), braced)
 
     def test_plumes(self):
+        import bpy
         import numpy as np
         actor = self.stage('study', 12)
         fan, = actor.player.drape.hanging
@@ -359,6 +360,21 @@ class Performance(unittest.TestCase):
         self.assertNotEqual(tip.rotation_euler, high)
         actor.pose(193)
         np.testing.assert_array_equal(tuple(tip.rotation_euler), tuple(high))
+
+        # The centre plume comes closest to the edge during the opening
+        # nod. Check the curved vanes, not just the quill attachment points.
+        scene = bpy.context.scene
+        cam = scene.camera
+        top = max(v.y for v in cam.data.view_frame(scene=scene))
+        to_camera = cam.matrix_world.inverted()
+        vanes = [obj for root, *_ in fan.tips for obj in root.children if obj.type == 'MESH']
+        self.assertTrue(vanes)
+        for n in (0, 2, 5, 193):
+            actor.pose(n)
+            highest = max((to_camera @ obj.matrix_world @ vertex.co).y
+                          for obj in vanes for vertex in obj.data.vertices)
+            margin = (top - highest) / cam.data.ortho_scale
+            self.assertGreater(margin, .008, f'Feathers cropped at exposure {n}')
 
     def test_loop(self):
         import numpy as np
