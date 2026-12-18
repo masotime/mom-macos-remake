@@ -33,6 +33,7 @@ func init() {
 	probes["phantoms"] = (*audit).phantoms
 	probes["autocast"] = (*audit).autocast
 	probes["battlehelp"] = (*audit).battleHelp
+	probes["finds"] = (*audit).finds
 	// These two need a specific campaign roster. Keep the ordinary
 	// no-argument suite runnable on its historical starting save.
 	if os.Getenv("MOM_PROBES") != "" {
@@ -41,6 +42,70 @@ func init() {
 	}
 	if os.Getenv("MOM_PROBES") == "buildturn" {
 		probes["buildturn"] = (*audit).buildturn
+	}
+}
+
+func (q *audit) finds() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	stash, pool := p.VaultEquipment, q.Model.ArtifactPool
+	defer func() { p.VaultEquipment, q.Model.ArtifactPool = stash, pool }()
+	q.Model.ArtifactPool = artifact.MakeCatalog(nil)
+	one, two, three, old := artifact.CloneArtifact(pool.Slots[0]), artifact.CloneArtifact(pool.Slots[75]), artifact.CloneArtifact(pool.Slots[28]), artifact.CloneArtifact(pool.Slots[48])
+	p.VaultEquipment = [4]*artifact.Artifact{nil, old}
+	loot := Treasure{Treasures: []TreasureItem{&TreasureMagicalItem{one}, &TreasureMagicalItem{two}, &TreasureMagicalItem{three}}}
+	t := 0
+	q.ApplyTreasure(func() error {
+		t++
+		switch t {
+		case 12:
+			panelPoint(144, 75, "left") // dismiss the first inspection
+		case 13:
+			panelPoint(144, 75, "up")
+		case 24:
+			q.window("VT01")
+		case 25:
+			panelPoint(81, 180, "left")
+		case 26:
+			panelPoint(81, 180, "up")
+		case 30:
+			q.window("VT02")
+		case 32:
+			panelPoint(247, 182, "left") // cannot leave with a prize
+		case 33:
+			panelPoint(247, 182, "up")
+		case 35:
+			panelPoint(99, 180, "left") // swap with an occupied slot
+		case 36:
+			panelPoint(99, 180, "up")
+		case 38:
+			q.window("VT03")
+		case 40:
+			panelPoint(119, 180, "left")
+		case 41:
+			panelPoint(119, 180, "up")
+		case 44:
+			q.window("VT04")
+		case 45:
+			panelPoint(139, 180, "left")
+		case 46:
+			panelPoint(139, 180, "up")
+		case 48:
+			q.window("VT05")
+		case 50:
+			panelPoint(247, 182, "left")
+		case 51:
+			panelPoint(247, 182, "up")
+		default:
+			panelPoint(-1, -1, "")
+		}
+		if t > 57 {
+			panic("another vault visit was required")
+		}
+		return nil
+	}, p, loot)
+	if t < 51 || p.VaultEquipment != ([4]*artifact.Artifact{one, two, old, three}) {
+		panic("lost or reordered loot")
 	}
 }
 

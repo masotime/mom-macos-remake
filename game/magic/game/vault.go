@@ -95,7 +95,7 @@ func (game *Game) vaultWithItem(selectedItem carriedItem, player *playerlib.Play
         Cache: game.Cache,
         Draw: func(ui *uilib.UI, screen *ebiten.Image){
             if scale.HD {
-                drawVault(screen, player, selectedItem.Item)
+                drawVault(screen, player, selectedItem.Item, len(selectedItem.waiting))
                 ui.StandardDraw(screen)
                 if selectedItem.Item != nil && ui.GetHighestLayerValue() == 0 {
                     drawCarriedItem(screen, selectedItem.Item)
@@ -136,6 +136,15 @@ func (game *Game) vaultWithItem(selectedItem carriedItem, player *playerlib.Play
     */
 
     showItem := make(chan *artifact.Artifact, 10)
+
+    if scale.HD {
+        inspect := func(*uilib.UIElement) {
+            if selectedItem.Item != nil { showItem <- selectedItem.Item }
+        }
+        ui.AddElement(&uilib.UIElement{
+            Rect: image.Rect(28, 2, 292, 15), LeftClick: inspect, RightClick: inspect,
+        })
+    }
 
     // the 4 equipment slots
     makeEquipmentSlot := func(index int) *uilib.UIElement{
@@ -201,6 +210,7 @@ func (game *Game) vaultWithItem(selectedItem carriedItem, player *playerlib.Play
                     yes := func(){
                         player.AddMana(gainedMana)
                         selectedItem.Item = nil
+                        selectedItem.advance()
                         updateMouse()
                         ui.RemoveGroup(group)
                     }

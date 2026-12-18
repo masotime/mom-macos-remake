@@ -14,6 +14,8 @@ const itemTransferCost = 20
 type carriedItem struct {
 	Item     *artifact.Artifact
 	Location data.PlanePoint
+	origin   data.PlanePoint
+	waiting  []*artifact.Artifact
 }
 
 func fortressPoint(p *player.Player) data.PlanePoint {
@@ -23,12 +25,21 @@ func fortressPoint(p *player.Player) data.PlanePoint {
 	return data.PlanePoint{X: -1, Y: -1}
 }
 
-func pickup(p *player.Player, item *artifact.Artifact, award *data.PlanePoint) carriedItem {
+func pickup(p *player.Player, item *artifact.Artifact, award *data.PlanePoint, more ...*artifact.Artifact) carriedItem {
 	point := fortressPoint(p)
 	if award != nil {
 		point = *award
 	}
-	return carriedItem{item, point}
+	return carriedItem{Item: item, Location: point, origin: point, waiting: more}
+}
+
+// Swapping with a full slot puts the displaced piece on the cursor first.
+// Each new trophy still starts at the award site, even after a vault swap.
+func (c *carriedItem) advance() {
+	if c.Item == nil && len(c.waiting) > 0 {
+		c.Item, c.waiting = c.waiting[0], c.waiting[1:]
+		c.Location = c.origin
+	}
 }
 
 func (c carriedItem) transferCost(h *hero.Hero) int {
@@ -41,6 +52,7 @@ func (c carriedItem) transferCost(h *hero.Hero) int {
 func (c *carriedItem) store(p *player.Player, index int) {
 	c.Item, p.VaultEquipment[index] = p.VaultEquipment[index], c.Item
 	c.Location = fortressPoint(p)
+	c.advance()
 }
 
 // Evaluate the equipment after the swap on a copy. Enchantments can come
@@ -77,5 +89,6 @@ func (c *carriedItem) equip(m *GameModel, p *player.Player, h *hero.Hero, slot i
 	p.Mana -= price
 	c.Item, h.Equipment[slot] = h.Equipment[slot], c.Item
 	c.Location = h.GetPlanePoint()
+	c.advance()
 	return true
 }

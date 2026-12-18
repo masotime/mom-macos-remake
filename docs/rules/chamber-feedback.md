@@ -36,6 +36,12 @@ Two details matter for that test.
 
 ## Results from 18 December
 
+### Treasure handoff
+
+* [Classic's item screen](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/ItemScrn.c#L222-L245) takes a prize when the cursor empties. [The HD cursor](../../game/magic/game/item_transfer.go) now does this for lair rewards, battle trophies and equipment from a fallen hero. Swapping puts the displaced item first. The next trophy still starts at the award site. A failed transfer leaves the queue intact. Closing waits until everything is placed or dissolved.
+* The header opens item details on demand. The vault shows how many items are still waiting. The `finds` graphics probe runs [ApplyTreasure](../../game/magic/game/game.go) with three artifacts, an early OK and an occupied slot. [Transfer tests](../../game/magic/game/item_transfer_test.go) exercise full storage and field pickup.
+* The HD game continues to honor all prizes in the existing battle pool of up to 18. [Classic's second limit of six](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/ItemScrn.c#L1176-L1191) could strand the rest. This presentation change keeps the existing HD limit.
+
 ### Travel and combat
 
 * **Enchanted roads** — Classic counts Water Walking as swimming. [The travel modes](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/UnitMove.c#L276-L301) and [path costs](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/UnitMove.c#L1275-L1317) explain the reported half point. The installed 1.31 executable tests for both terrain skills and branches on water movement at file offset `0xCED4F`. Kept that cost. Hover the Pathfinding badge to check the exception. [Two-step test on both planes](../../game/magic/game/movement_test.go) covers plain infantry, each spell alone, both together and a Magic Spirit.

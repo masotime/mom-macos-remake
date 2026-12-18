@@ -24,6 +24,8 @@
 
 ## Equipment and fame
 
+See [treasure handoff](chamber-feedback.md#treasure-handoff) for the one-visit vault and the existing difference between the HD trophy cap and Classic's six-item screen.
+
 - Previously the original owner received gear even after a lost battle. The [1.31 battle caller](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L3335-L3439) sends the [recovered gear](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L16430-L16483) of both sides to the tactical winner, discarding the pool in strategic combat. Neutral victors keep nothing. The [HD report](../../game/magic/combat/hd_effects.go) displays the number of artifacts recovered or lost. Ordinary overland spell deaths still return equipment to the owner.
 - Charge the hero rank fame penalty only on defeat. Restore the employed status of heroes who revived during combat. Report losses to computer controllers before the slot is forgotten.
 - [Computer item processing](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Items.c#L105-L575) now pools recovered items and current gear, visits heroes in descending unit type order, prioritizes bows in archer slots and reserves axes and casting bonuses for appropriate bearers on the first pass. Fill empty compatible slots on a second pass and convert unused items to half cost in mana. This replaces parking them indefinitely in a computer vault.

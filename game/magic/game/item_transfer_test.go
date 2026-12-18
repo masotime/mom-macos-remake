@@ -72,3 +72,46 @@ func TestWaterGearSwap(t *testing.T) {
 		t.Fatal("waiting transport")
 	}
 }
+
+func TestLootCursorPreservesDisplacedGearAndAwardSite(t *testing.T) {
+	m, _, _ := raidWorld()
+	p := m.GetHumanPlayer()
+	p.GetCities()[0].AddBuilding(building.BuildingFortress)
+	h := hero.MakeHeroSimple(hero.HeroBrax)
+	p.AddHero(h, 6, 3, data.PlaneArcanus)
+	p.Mana = 0
+	site := h.GetPlanePoint()
+	sword := func() *artifact.Artifact { return &artifact.Artifact{Type: artifact.ArtifactTypeSword} }
+	first, second, third, old := sword(), sword(), sword(), sword()
+	p.VaultEquipment = [4]*artifact.Artifact{old, sword(), sword(), sword()}
+	c := pickup(p, first, &site, second, third)
+	c.store(p, 0)
+	if p.VaultEquipment[0] != first || c.Item != old || len(c.waiting) != 2 || c.equip(m, p, h, 0) {
+		t.Fatal("a swap or unaffordable transfer skipped an item")
+	}
+	c.Item = nil // confirm Dissolve with a full vault
+	c.advance()
+	if c.Item != second || c.transferCost(h) != 0 || !c.equip(m, p, h, 0) || h.Equipment[0] != second || c.Item != third {
+		t.Fatal("field prize did not advance after dissolve and equip")
+	}
+	if !c.equip(m, p, h, 0) || h.Equipment[0] != third || c.Item != second {
+		t.Fatal("displaced hero equipment was lost")
+	}
+	p.VaultEquipment[1] = nil
+	c.store(p, 1)
+	if p.VaultEquipment[1] != second || c.Item != nil || len(c.waiting) != 0 {
+		t.Fatal("queue did not drain")
+	}
+}
+
+func TestGearAtOneSiteSharesOneVaultVisit(t *testing.T) {
+	m, _, _ := raidWorld()
+	p := m.GetHumanPlayer()
+	h := hero.MakeHeroSimple(hero.HeroBrax)
+	a, b := &artifact.Artifact{Name: "One"}, &artifact.Artifact{Name: "Two"}
+	h.Equipment[0], h.Equipment[2] = a, b
+	visits := m.distributeEquipment(p, h)
+	if len(visits) != 1 || visits[0].CreatedArtifact != a || len(visits[0].Additional) != 1 || visits[0].Additional[0] != b || h.Equipment[0] != nil || h.Equipment[2] != nil {
+		t.Fatal("hero's items should transfer together in order")
+	}
+}

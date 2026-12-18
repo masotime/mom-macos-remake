@@ -600,14 +600,18 @@ func (model *GameModel) RefreshUI() {
     }
 }
 
-// create a vault event for all items the hero owned, and return vault events for each item
+// Keep the human's equipment together in one vault visit. The AI handles items individually.
 func (model *GameModel) distributeEquipment(player *playerlib.Player, hero *herolib.Hero) []*GameEventVault {
     var events []*GameEventVault
     point := hero.GetPlanePoint()
 
     for index, item := range hero.Equipment {
         if item != nil {
-            events = append(events, &GameEventVault{CreatedArtifact: item, Player: player, Award: &point})
+            if player.IsHuman() && len(events) > 0 {
+                events[0].Additional = append(events[0].Additional, item)
+            } else {
+                events = append(events, &GameEventVault{CreatedArtifact: item, Player: player, Award: &point})
+            }
         }
 
         // no matter what the hero loses the item

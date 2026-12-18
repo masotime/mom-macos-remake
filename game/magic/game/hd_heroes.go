@@ -84,13 +84,13 @@ func drawCarriedItem(dst *ebiten.Image, item *artifact.Artifact) {
 	skin.Pointer(dst, artifact.Artwork(*item), image.Pt(inputmanager.MousePosition()), image.Rect(0, 0, 320, 200), 13, skin.Gold)
 }
 
-func drawVault(dst *ebiten.Image, p *playerlib.Player, held *artifact.Artifact) {
+func drawVault(dst *ebiten.Image, p *playerlib.Player, held *artifact.Artifact, waiting int) {
 	skin.Fill(dst, image.Rect(0, 0, 320, 200), skin.Ink, .67)
 	uilib.DrawHDPanel(dst, image.Rect(18, 1, 303, 199), 1)
 	title := "Hero equipment"
 	if held != nil {
 		skin.Icon(dst, artifact.Artwork(*held), 29, 3, 11, 1)
-		title = "Holding " + held.Name + "  ·  Select a highlighted slot"
+		title = "Holding " + held.Name + "  ·  Click here for details"
 	}
 	skin.Center(dst, title, image.Rect(43, 3, 289, 15), 8.4, skin.Gold, 1)
 	for i := range 6 {
@@ -104,7 +104,11 @@ func drawVault(dst *ebiten.Image, p *playerlib.Player, held *artifact.Artifact) 
 	skin.Inset(dst, image.Rect(26, 158, 65, 190), held != nil, 1)
 	skin.Icon(dst, skin.Heirloom(10), 34, 159, 22, 1)
 	skin.Center(dst, "Dissolve", image.Rect(27, 180, 64, 189), 6, skin.Cream, 1)
-	skin.Text(dst, "Vault", image.Rect(72, 158, 151, 172), 8, skin.Gold, 1)
+	vault := "Vault"
+	if waiting > 0 {
+		vault += fmt.Sprintf("  ·  %d waiting", waiting)
+	}
+	skin.Text(dst, vault, image.Rect(72, 158, 151, 172), 8, skin.Gold, 1)
 	skin.Icon(dst, skin.Emblem(7), 161, 161, 12, 1)
 	skin.Text(dst, fmt.Sprint(p.Gold), image.Rect(177, 161, 233, 173), 7.5, skin.Cream, 1)
 	skin.Icon(dst, skin.Emblem(8), 161, 177, 12, 1)

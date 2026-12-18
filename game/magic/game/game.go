@@ -178,6 +178,7 @@ type GameEventMerchant struct {
 type GameEventVault struct {
     Award *data.PlanePoint
     CreatedArtifact *artifact.Artifact
+    Additional []*artifact.Artifact
     Player *playerlib.Player
 }
 
@@ -1823,9 +1824,9 @@ func (game *Game) doVault(yield coroutine.YieldFunc, newArtifact *artifact.Artif
     game.vaultAt(yield, newArtifact, nil)
 }
 
-func (game *Game) vaultAt(yield coroutine.YieldFunc, newArtifact *artifact.Artifact, award *data.PlanePoint) {
+func (game *Game) vaultAt(yield coroutine.YieldFunc, newArtifact *artifact.Artifact, award *data.PlanePoint, more ...*artifact.Artifact) {
     p := game.Model.GetHumanPlayer()
-    vaultLogic, vaultDrawer := game.vaultWithItem(pickup(p, newArtifact, award), p)
+    vaultLogic, vaultDrawer := game.vaultWithItem(pickup(p, newArtifact, award, more...), p)
 
     drawer := game.LastDrawer()
 
@@ -2590,9 +2591,10 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                     case *GameEventVault:
                         vaultEvent := event.(*GameEventVault)
                         if vaultEvent.Player.IsHuman() {
-                            game.vaultAt(yield, vaultEvent.CreatedArtifact, vaultEvent.Award)
+                            game.vaultAt(yield, vaultEvent.CreatedArtifact, vaultEvent.Award, vaultEvent.Additional...)
                         } else if p := vaultEvent.Player; p.AIBehavior != nil && vaultEvent.CreatedArtifact != nil {
                             p.AIBehavior.HandleMerchantItem(p, vaultEvent.CreatedArtifact, 0)
+                            for _, item := range vaultEvent.Additional { p.AIBehavior.HandleMerchantItem(p, item, 0) }
                         }
                     case *GameEventShowRandomEvent:
                         randomEvent := event.(*GameEventShowRandomEvent)
@@ -4511,14 +4513,15 @@ func (game *Game) doTreasurePopup(yield coroutine.YieldFunc, player *playerlib.P
 
 func (game *Game) ApplyTreasure(yield coroutine.YieldFunc, player *playerlib.Player, treasure Treasure) {
     // apply gold/mana first (#758)
+    var finds []*artifact.Artifact
     for _, item := range treasure.Treasures {
-        switch item.(type) {
+        switch prize := item.(type) {
             case *TreasureGold:
-                gold := item.(*TreasureGold)
-                player.AddGold(gold.Amount)
+                player.AddGold(prize.Amount)
             case *TreasureMana:
-                mana := item.(*TreasureMana)
-                player.AddMana(mana.Amount)
+                player.AddMana(prize.Amount)
+            case *TreasureMagicalItem:
+                if player.IsHuman() { finds = append(finds, prize.Artifact) }
         }
     }
 
@@ -4531,8 +4534,10 @@ func (game *Game) ApplyTreasure(yield coroutine.YieldFunc, player *playerlib.Pla
                     game.doHireHero(yield, 0, prize.Hero, player, rescueOffer, treasure.Point)
                 }
             case *TreasureMagicalItem:
-                if player.IsHuman() {
-                    game.vaultAt(yield, prize.Artifact, &treasure.Point)
+                // Open once, after any rescued hero has joined the party.
+                if len(finds) > 0 {
+                    game.vaultAt(yield, finds[0], &treasure.Point, finds[1:]...)
+                    finds = nil
                 }
                 game.Model.ArtifactPool.Award(prize.Artifact)
             case *TreasureSpell:
@@ -4840,7 +4845,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
             // the battlefield. Defender trophies start at the vault.
             var award *data.PlanePoint
             if items.recipient == attacker { award = &data.PlanePoint{X: x, Y: y, Plane: plane} }
-            for _, item := range items.pool { game.vaultAt(yield, item, award) }
+            game.vaultAt(yield, items.pool[0], award, items.pool[1:]...)
         } else {
             ai.DistributeItems(items.recipient, items.pool...)
         }
