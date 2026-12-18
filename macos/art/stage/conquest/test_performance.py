@@ -34,7 +34,7 @@ class Performance(unittest.TestCase):
         from shoot import setup
 
         scene = setup(argparse.Namespace(device='CPU', samples=1, width=832, preview=True))
-        scene.render.resolution_y = {'cast': 1014, 'defend': 1123, 'study': 832, 'vortex': 832,
+        scene.render.resolution_y = {'cast': 1014, 'defend': 1123, 'surrender': 1123, 'study': 832, 'vortex': 832,
                                      'vision': 832, 'summon': 832}[role]
         actor = Actor(role, wizard, self.library)
         self.assertEqual(scene.frame_current, 1)
@@ -88,6 +88,42 @@ class Performance(unittest.TestCase):
         self.assertGreater(shock, block+.08)
         self.assertAlmostEqual(pose(0)[0], before)
         np.testing.assert_array_equal(cloth, pose(91)[1])
+
+    def test_surrender(self):
+        import numpy as np
+        from blocking import FPS, LENGTH, Take
+        from craft import project
+        actor = self.stage('surrender')
+        self.check_guides(actor)
+        self.check_instep(actor)
+        # The raiders branch shares its run-up with the shield pose.
+        # Start both simulations before the hands rise so that the
+        # sleeves, beard, cloak and train have the same momentum.
+        take = actor.take
+        guard = Take('defend', 0)
+        self.assertEqual(take.start, 93)
+        self.assertEqual(take.count, take.start+LENGTH['surrender'])
+        for n in range(take.start):
+            for name, value in vars(guard.poses[n]).items():
+                np.testing.assert_array_equal(np.asarray(getattr(take.poses[n],name)),np.asarray(value))
+            for side in (-1,1):
+                for a,b in zip(take.arm(side,n/FPS),guard.arm(side,n/FPS)):
+                    np.testing.assert_array_equal(np.asarray(a),np.asarray(b))
+        def body(n):
+            actor.pose(take.start+n)
+            return np.array([project(x)[1] for x in (actor.head, *(a.wrist for a in actor.arms))])
+
+        shield, look, bow = body(0), body(26), body(120)
+        self.assertLess(look[0], shield[0])
+        self.assertGreater(bow[0], look[0]+.035)
+        self.assertGreater(bow[1], shield[1]+.13)
+        self.assertGreater(bow[2], shield[2]+.13)
+        hem = actor.skirt.frames[take.start:,0]
+        self.assertLess(np.ptp(hem[:,:,2], axis=0).max(), .001)
+        for n, pose in enumerate(take.poses):
+            up = np.asarray(pose.spine.to_matrix())[2]
+            for arm in actor.arms:
+                self.assertGreater((arm.cloth(n) @ up).min()+pose.chest()[2],.018)
 
     def test_arc(self):
         from craft import project

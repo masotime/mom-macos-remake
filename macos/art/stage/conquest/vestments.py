@@ -272,6 +272,8 @@ class Skirt:
         v = np.linspace(0.,1.,self.rows)[:,None]
         knee = np.exp(-((v-.42)*4.9)**2)
         g = response(t)[1] if self.role=='defend' else 0.
+        if self.role=='surrender':
+            g = response(min(t,185./60.))[1]
         flare = (1.-v)**1.38
         front, back = np.maximum(0.,-np.sin(a)),np.maximum(0.,np.sin(a))
         f = (1-v)

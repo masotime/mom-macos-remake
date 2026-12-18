@@ -23,8 +23,8 @@ SETTLE = 14
 LOOK = 42
 BREATH = 84
 LENGTH = {'study': 206, 'defend': 172, 'cast': 198, 'vision': LOOK+BREATH,
-          'vortex': 270, 'summon': 201}
-FIRST_TICK = {'study': 14, 'defend': 0, 'cast': 53, 'vision': 0, 'vortex': 0, 'summon': 0}
+          'vortex': 270, 'summon': 201, 'surrender': 131}
+FIRST_TICK = {'study': 14, 'defend': 0, 'cast': 53, 'vision': 0, 'vortex': 0, 'summon': 0, 'surrender': 186}
 HIP = Vector((0., .024, 1.055))
 # The pivot sits between the ears, behind the eyes.
 NECK = Vector((0., -.031, 1.703))
@@ -170,6 +170,60 @@ def shield(side, t):
     wrist[1] -= .078*sin(pi*f)
     wrist[2] += .021*sin(t*4.5)*sin(pi*f)+.026*sin(12*t)*recoil*bell(t,3.74,.6)
     return wrist, turn, pole, .72-.61*guard-.65*recoil
+
+
+# When the city falls to guards there is no attacker to cast the beam.
+# Continue from the actual last shield pose, including the velocity of its
+# loose cloth. The head turns towards the spears before the arms give way.
+def retreat(t):
+    a = t-185./60.
+    look = bell(a, .87, .44)*ramp(a, 0., .53)
+    fall = ramp(a, .77, 2.94)
+    settle = bell(a, 2.89, .28)
+    breathe = sin(3.02*a-.35)*ramp(a, 0., .69)
+    return a, look, fall, settle, breathe
+
+
+def surrender(t):
+    a, look, fall, settle, breathe = retreat(t)
+    p = defend(min(t, 185./60.))
+    if a<=0.:
+        return p
+    p.hip += Vector((-.016*fall, .014*fall, -.049*fall-.012*settle+.006*breathe))
+    p.spine.x += -.057*look+.059*fall+.023*settle-.013*breathe
+    p.spine.y += .053*fall-.024*look
+    p.spine.z += -.075*look-.033*fall
+    p.neck.x += -.19*look+.10*fall+.05*settle-.017*breathe
+    p.neck.y += -.056*fall
+    p.neck.z -= .158*look-.109*fall
+    p.frown += .062*look-.39*fall
+    p.blink += -.766*look-.18*fall+.23*bell(a,2.56,.14)
+    p.breath += .071*look+.047*breathe-.064*fall
+    p.glance += .153*look-.047*fall
+    p.gust += .27*look-.45*fall+.19*breathe
+    return p
+
+
+def lower_guard(side,t):
+    wrist, turn, pole, curl = shield(side,min(t,185./60.))
+    a, look, fall, settle, breathe = retreat(t)
+    if a<=0.:
+        return wrist,turn,pole,curl
+    tilt = np.array(turn)
+    if side>0:
+        # The forward palm stays open as the other hand falls first.
+        s = ramp(a,1.14,3.53)
+        wrist += np.array([.09*look+.13*s,-.019*look+.096*s,
+                           -.033*look-.389*s-.017*settle+.006*breathe])
+        tilt += s*np.array([-.475,.18,.14])
+        curl += .46*s
+    else:
+        s = ramp(a,.23,2.47)
+        wrist += np.array([-.105*s-.035*look,-.091*look-.054*sin(pi*s)-.018*s,
+                           -.378*s-.018*settle+.007*breathe])
+        tilt += s*np.array([-.63,-.36,.14])
+        curl += .44*s
+    return wrist,tuple(tilt),pole,curl
 
 
 def release(t):
@@ -332,11 +386,12 @@ class Take:
         self.index = index
         self.build = BUILD[index]
         self.ritual = role in ('study', 'vortex', 'summon')
-        self.start = SETTLE if role=='vortex' else 0
+        self.start = SETTLE if role=='vortex' else FIRST_TICK[role]//2 if role=='surrender' else 0
         self.count = self.start+LENGTH[role]
         self.place, self.reach = {'study': (study, offering), 'cast': (cast, throw),
                                   'defend': (defend, shield), 'vision': (lambda t: vision(t,index), at_rest),
-                                  'vortex': (vortex, invoke), 'summon': (call, beckon)}[role]
+                                  'vortex': (vortex, invoke), 'summon': (call, beckon),
+                                  'surrender': (surrender, lower_guard)}[role]
         if role == 'study' and index == 0:
             self.place = merlin_study
         self.poses = [self.place(i/FPS) for i in range(self.count)]

@@ -14,7 +14,7 @@ import numpy as np
 
 # The runtime draws the actors at 7x in both the studio and the game.
 VIEW = {'study': (672, 672), 'defend': (560, 756), 'cast': (896, 1092), 'vision': (512, 512),
-        'vortex': (672, 672), 'summon': (784, 784)}
+        'vortex': (672, 672), 'summon': (784, 784), 'surrender': (560, 756)}
 
 
 def frame(folder, spec, n, quality):
@@ -61,10 +61,10 @@ def validate(role, boxes, path):
     if role == 'summon':
         if min(base) < 758 or max(base) > 776 or max(base)-min(base) > 3:
             raise ValueError(f'Summoning wizard moved off the paving in {path}')
-    if role == 'defend':
+    if role in ('defend','surrender'):
         if min(base) < 706 or max(base) > 721 or max(base)-min(base) > 3:
             raise ValueError(f'Feet left the floor in {path}')
-        if top[87] < top[0]+30 or top[87] < top[106]+18:
+        if role == 'defend' and (top[87] < top[0]+30 or top[87] < top[106]+18):
             raise ValueError(f'Crouch or recoil missing in {path}')
 
 

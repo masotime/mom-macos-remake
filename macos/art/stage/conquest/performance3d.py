@@ -181,7 +181,7 @@ class Actor:
             root.rotation_euler.z = .53
         elif role=='vision':
             root.rotation_euler.z = CLOSEUP[index][3]
-        elif role=='defend':
+        elif role in ('defend', 'surrender'):
             root.rotation_euler.z = .88
         else:
             root.rotation_euler.z = -2.245
@@ -232,7 +232,7 @@ def build(scene, role, index, library):
     elif role=='vision':
         iris(cam)
         vision_light(scene, index)
-    elif role=='defend':
+    elif role in ('defend', 'surrender'):
         defend_light(scene)
     else:
         light = cast_light(scene, actor)
