@@ -6,11 +6,13 @@ package cinema
 import (
 	"archive/zip"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"io"
 	"io/fs"
 	"math"
+	"os"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -79,9 +81,18 @@ type index struct {
 	Hand               [][2]float64
 }
 
+// A take owns either a seekable development archive or a native movie.
+// They share the same timeline, cue validation and prefetch contract.
+type movie interface {
+	io.Closer
+	read(int, []byte) error
+}
+
+var openMovie func(path string, timeline Timeline) (movie, error)
+
 type reel struct {
 	Timeline
-	src    fs.File
+	src    io.Closer
 	frames []*zip.File
 	hand   [][2]float64
 }
@@ -101,25 +112,50 @@ func readFamiliar(art fs.FS, realm data.MagicType) (*reel, error) {
 }
 
 func readTake(art fs.FS, role Role, number int) (*reel, error) {
-	name := fmt.Sprintf("%s-%02d.reel", role, number)
-	f, err := art.Open(name)
+	name := fmt.Sprintf("%s-%02d", role, number)
+	r := &reel{Timeline: role.Timeline()}
+	f, err := art.Open(name + ".reel")
+	if errors.Is(err, fs.ErrNotExist) && openMovie != nil {
+		meta, err := art.Open(name + ".json")
+		if err != nil {
+			return nil, err
+		}
+		defer meta.Close()
+		if err := r.cues(meta, role, number); err != nil {
+			return nil, err
+		}
+		file, err := art.Open(name + ".mov")
+		if err != nil {
+			return nil, err
+		}
+		defer file.Close()
+		disk, ok := file.(*os.File)
+		if !ok {
+			return nil, fmt.Errorf("%s needs a local movie", name)
+		}
+		r.src, err = openMovie(disk.Name(), r.Timeline)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		return r, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	r := &reel{Timeline: role.Timeline(), src: f}
-	if err := r.parse(role, number); err != nil {
+	r.src = f
+	if err := r.parse(f, role, number); err != nil {
 		f.Close()
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	return r, nil
 }
 
-func (r *reel) parse(role Role, number int) error {
-	info, err := r.src.Stat()
+func (r *reel) parse(src fs.File, role Role, number int) error {
+	info, err := src.Stat()
 	if err != nil {
 		return err
 	}
-	reader, ok := r.src.(io.ReaderAt)
+	reader, ok := src.(io.ReaderAt)
 	if !ok {
 		return fmt.Errorf("performance needs a seekable file")
 	}
@@ -130,12 +166,23 @@ func (r *reel) parse(role Role, number int) error {
 	if len(z.File) != r.Count+1 {
 		return fmt.Errorf("expected %d frames and a cue sheet", r.Count)
 	}
-	var m index
 	file, err := z.Open("take.json")
 	if err != nil {
 		return err
 	}
 	defer file.Close()
+	r.frames = z.File[:r.Count]
+	for i, f := range r.frames {
+		if f.Name != fmt.Sprintf("%03d.webp", i) || f.Method != zip.Store ||
+			f.UncompressedSize64 == 0 || f.UncompressedSize64 > 4<<20 {
+			return fmt.Errorf("invalid frame %d", i)
+		}
+	}
+	return r.cues(file, role, number)
+}
+
+func (r *reel) cues(file io.Reader, role Role, number int) error {
+	var m index
 	if err := json.NewDecoder(io.LimitReader(file, 64<<10)).Decode(&m); err != nil {
 		return err
 	}
@@ -150,13 +197,6 @@ func (r *reel) parse(role Role, number int) error {
 		return fmt.Errorf("wrong wizard or hand track")
 	}
 	r.hand = m.Hand
-	r.frames = z.File[:r.Count]
-	for i, f := range r.frames {
-		if f.Name != fmt.Sprintf("%03d.webp", i) || f.Method != zip.Store ||
-			f.UncompressedSize64 == 0 || f.UncompressedSize64 > 4<<20 {
-			return fmt.Errorf("invalid frame %d", i)
-		}
-	}
 	for i, hand := range r.hand {
 		for _, a := range hand {
 			if math.Abs(a) > 2 {
@@ -168,6 +208,12 @@ func (r *reel) parse(role Role, number int) error {
 }
 
 func (r *reel) read(n int, dst []byte) error {
+	if n < 0 || n >= r.Count || len(dst) != r.Width*r.Height*4 {
+		return fmt.Errorf("invalid image buffer or exposure %d", n)
+	}
+	if decoder, ok := r.src.(movie); ok {
+		return decoder.read(n, dst)
+	}
 	file, err := r.frames[n].Open()
 	if err != nil {
 		return err
@@ -189,6 +235,10 @@ func (r *reel) read(n int, dst []byte) error {
 // turns navy into grey and dulls the highlights. Write premultiplied bytes
 // straight into the next upload buffer, skipping fully transparent pixels.
 func premultiply(src *image.NYCbCrA, dst []byte) {
+	premultiply420(src, dst, 1)
+}
+
+func premultiply420(src *image.NYCbCrA, dst []byte, step int) {
 	w, h := src.Rect.Dx(), src.Rect.Dy()
 	for y := 0; y < h; y++ {
 		ast := y * src.AStride
@@ -203,8 +253,8 @@ func premultiply(src *image.NYCbCrA, dst []byte) {
 				continue
 			}
 			yy := 298 * (int(ys[x]) - 16)
-			u := int(src.Cb[at+x/2]) - 128
-			v := int(src.Cr[at+x/2]) - 128
+			u := int(src.Cb[at+x/2*step]) - 128
+			v := int(src.Cr[at+x/2*step]) - 128
 			r, g, b := clip(yy+409*v), clip(yy-100*u-208*v), clip(yy+516*u)
 			if a < 255 {
 				r = byte((uint16(r)*uint16(a) + 127) / 255)

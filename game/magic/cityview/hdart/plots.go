@@ -3,16 +3,14 @@
 package hdart
 
 import (
-	"bytes"
 	"image"
 	"image/draw"
-	"image/png"
-	"io/fs"
 	"log"
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/internal/hdresources"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 )
 
@@ -28,13 +26,9 @@ type Plot struct {
 }
 
 func Read(name string) image.Image {
-	buf, err := fs.ReadFile(paintings, name+".png")
+	im, err := hdresources.Image(paintings, name+".png")
 	if err == nil {
-		var im image.Image
-		im, err = png.Decode(bytes.NewReader(buf))
-		if err == nil {
-			return im
-		}
+		return im
 	}
 	log.Printf("Cannot decode city art %q: %v", name, err)
 	return nil

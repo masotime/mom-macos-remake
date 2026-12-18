@@ -11,9 +11,11 @@ import tempfile
 import zipfile
 
 if __package__:
+    from . import compact
     from .screenshots import clone
     from .opening import picture
 else:
+    import compact
     from screenshots import clone
     from opening import picture
 
@@ -48,7 +50,7 @@ def encode_icon(resources, png):
     return {'CFBundleIconFile': 'Game.icns'}
 
 
-def include_opening(data):
+def include_opening(data, packed=False):
     source = hashlib.sha256((data / 'INTRO.LBX').read_bytes()).hexdigest()
     # The new picture is built entirely from the project rigs. Only a local
     # app gets its accompanying recording, mixed from the user's archives.
@@ -59,6 +61,11 @@ def include_opening(data):
              data/'Opening.f32'], cwd=ROOT, check=True)
         picture.verify(data)
         print(f"3D opening with a private {picture.TOTAL/picture.FPS:.3f}-second soundtrack", flush=True)
+        # Keep the independent restoration for development. When a packed
+        # game has its verified movie, it can already live-scale INTRO.LBX
+        # in the event of a decoder failure.
+        if packed:
+            return
     cache = BUILD / 'opening' / source
     if not cache.is_dir():
         if not (data/'Opening.mp4').exists():
@@ -88,7 +95,7 @@ def sign(path):
     run(['codesign', '--force', '--sign', '-', '--timestamp=none', path], check=True)
 
 
-ART_GROUPS = ('skin', 'cinema', 'banish/hdart', 'combat/hdart', 'cityview/hdart', 'maplib/hdart')
+ART_GROUPS = ('skin', 'cinema', 'banish/hdart', 'combat/hdart', 'cityview/hdart', 'maplib/hdart', 'unitview')
 
 
 def bundle_art():
@@ -124,7 +131,7 @@ def licenses(resources):
         shutil.copyfile(path, resources/path.name)
 
 
-def package(binary, source, classic=False, hd=False, images=()):
+def package(binary, source, classic=False, hd=False, images=(), packed=False):
     name = 'ReMoM Classic' if classic else 'Master of Magic'
     identifier = 'local.masotime.' + ('remomclassic' if classic else 'masterofmagic')
     if hd:
@@ -160,8 +167,11 @@ def package(binary, source, classic=False, hd=False, images=()):
                 if hashlib.sha256(order).hexdigest() == 'fa1f97d68d8fb9fc4f60511624e709661173ee937c3e8a37a3767b27e2eb21f6':
                     (data / 'START131.DAT').write_bytes(order)
         if hd:
-            include_opening(data)
-            include_art(resources, images)
+            include_opening(data, packed)
+            if packed:
+                compact.prepare(resources, images, target/'Contents/Resources', store)
+            else:
+                include_art(resources, images)
         executable = mac/name
         shutil.copy2(binary, executable)
         run(['lipo', '-verify_arch', 'arm64', executable], check=True)
@@ -180,7 +190,7 @@ def package(binary, source, classic=False, hd=False, images=()):
                     CFBundleDisplayName=name, CFBundlePackageType='APPL', CFBundleVersion='1',
                     CFBundleShortVersionString='1.0', NSHighResolutionCapable=True,
                     LSApplicationCategoryType='public.app-category.strategy-games',
-                    LSMinimumSystemVersion='13.0', **copy_icon(resources, source))
+                    LSMinimumSystemVersion='14.0' if packed else '13.0', **copy_icon(resources, source))
         publish(app, info)
 
 
@@ -220,7 +230,7 @@ def compile_game(binary, hd, mode=None):
              'CGO_LDFLAGS':'-O2 -g -mmacosx-version-min=13.0'}, check=True)
 
 
-def studios(images):
+def studios(images, packed):
     # Each bundle has its own Mach-O entry point and identity. Unsigned
     # artwork inputs can share APFS blocks after the executables are signed.
     src = ROOT/'macos/studios'
@@ -250,14 +260,17 @@ def studios(images):
                 if mode == 'map':
                     art_files = [f for f in images if f.parent == Path('maplib/hdart')
                                  or str(f) in ('skin/advisors.png', 'skin/regalia.png', 'skin/leather.png')]
-                include_art(resources, art_files)
+                if packed:
+                    compact.subset(resources, art_files, game.parent, store)
+                else:
+                    include_art(resources, art_files)
                 png = tools/(mode+'.png')
                 run([tools/'icon', mode, ROOT/'game/magic/skin'/(art+'.png'), png], check=True)
                 publish(app, dict(CFBundleIdentifier='local.masotime.masterofmagic.hd.'+mode,
                                   CFBundleExecutable=name, CFBundleName=name, CFBundleDisplayName=name,
                                   CFBundlePackageType='APPL', CFBundleVersion='1',
                                   CFBundleShortVersionString='1.0', NSHighResolutionCapable=True,
-                                  LSMinimumSystemVersion='13.0',
+                                  LSMinimumSystemVersion='14.0' if packed else '13.0',
                                   LSApplicationCategoryType='public.app-category.developer-tools',
                                   **encode_icon(resources, png)))
 
@@ -267,7 +280,10 @@ def main():
     parser.add_argument('--data', type=Path, default=DEFAULT_DATA)
     parser.add_argument('--reference', action='store_true', help='Also build the ReMoM comparison app')
     parser.add_argument('--hd', action='store_true', help='Build the 1440p game and all three standalone studios')
+    parser.add_argument('--original-art', action='store_true',
+                        help='keep source formats and the optional restored opening for HD development')
     args = parser.parse_args()
+    packed = args.hd and not args.original_art
     source = args.data.resolve()
     BUILD.mkdir(exist_ok=True)
     # The signed app is the deliverable. Release the large unsigned staging
@@ -276,9 +292,9 @@ def main():
         binary = Path(temp)/('magic-hd' if args.hd else 'magic-game')
         images = bundle_art() if args.hd else ()
         compile_game(binary, args.hd)
-        package(binary, source, hd=args.hd, images=images)
+        package(binary, source, hd=args.hd, images=images, packed=packed)
     if args.hd:
-        studios(images)
+        studios(images, packed)
     if args.reference:
         import reference
         package(reference.build(), source, classic=True)

@@ -1,8 +1,8 @@
 //go:build macbundle
 
 // Package hdresources locates art in an independently signed macOS app.
-// A build with this tag has an exact copy of the default embed inputs at
-// Contents/Resources/Art. Never depend on the checkout or working directory.
+// Both compressed and development builds use Contents/Resources/Art.
+// Never depend on the checkout or working directory.
 package hdresources
 
 import (

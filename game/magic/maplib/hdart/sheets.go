@@ -1,14 +1,12 @@
 package hdart
 
 import (
-	"bytes"
 	"image"
-	"image/png"
-	"io/fs"
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/internal/hdresources"
 )
 
 // Cut through the transparent gutters. Some sheets have an uneven skyline.
@@ -41,12 +39,13 @@ func (p plate) box(n int, b image.Rectangle) image.Rectangle {
 	xs[cols] = b.Dx()
 	return image.Rect(xs[col], ys[row], xs[col+1], ys[row+1]).Inset(1)
 }
+
+func BaseTexture(name string) (image.Image, error) {
+	return hdresources.Image(plates, name+".png")
+}
+
 func (p plate) read() image.Image {
-	raw, err := fs.ReadFile(plates, p.file+".png")
-	if err != nil {
-		panic(err)
-	}
-	im, err := png.Decode(bytes.NewReader(raw))
+	im, err := BaseTexture(p.file)
 	if err != nil {
 		panic(err)
 	}

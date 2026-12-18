@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/png"
 	"log"
 	"math"
 	"strconv"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/combat/hdart"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/internal/hdresources"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
@@ -66,12 +66,7 @@ func readGuardSheet(pose int, banner data.BannerType) (*image.NRGBA, error) {
 }
 
 func readFormation(role string, pose int, banner data.BannerType) (*image.NRGBA, error) {
-	f, err := hdart.Formations.Open(fmt.Sprintf("%s-%02d.png", role, pose))
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	raw, err := png.Decode(f)
+	raw, err := hdresources.Image(hdart.Formations, fmt.Sprintf("%s-%02d.png", role, pose))
 	if err != nil {
 		return nil, err
 	}

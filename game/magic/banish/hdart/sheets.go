@@ -6,7 +6,7 @@ import (
 	"image"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"golang.org/x/image/webp"
+	"github.com/kazzmir/master-of-magic/game/magic/internal/hdresources"
 )
 
 // Each guard has fifteen approach poses and one lightning exposure.
@@ -22,12 +22,7 @@ func Load(role string) (*Plate, error) {
 }
 
 func decode(name string) (image.Image, error) {
-	src, err := files.Open(name)
-	if err != nil {
-		return nil, err
-	}
-	defer src.Close()
-	im, err := webp.Decode(src)
+	im, err := hdresources.Image(files, name)
 	if err == nil && (im.Bounds().Dx()%4 != 0 || im.Bounds().Dy()%4 != 0) {
 		return nil, fmt.Errorf("invalid frame grid %v", im.Bounds())
 	}

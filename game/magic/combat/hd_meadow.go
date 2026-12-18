@@ -4,7 +4,6 @@ import (
 	_ "embed"
 	"image"
 	"image/color"
-	_ "image/jpeg"
 	"log"
 	"math"
 	"math/rand/v2"
@@ -14,6 +13,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/kazzmir/master-of-magic/game/magic/combat/hdart"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/internal/hdresources"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 )
@@ -24,13 +24,7 @@ type meadowArt struct {
 }
 
 func readMeadow(name string) (image.Image, error) {
-	f, err := hdart.Fields.Open(name)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	img, _, err := image.Decode(f)
-	return img, err
+	return hdresources.Image(hdart.Fields, name)
 }
 
 // Lazily decode one landscape at a time. All five boards use the exact

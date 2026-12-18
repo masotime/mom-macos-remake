@@ -8,14 +8,17 @@ import plistlib
 import subprocess
 from pathlib import Path
 import sys
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE / "coverage"))
 from assets import embeds
 if __package__:
+    from . import compact
     from .opening import picture
 else:
+    import compact
     from opening import picture
 
 
@@ -72,13 +75,31 @@ def check_bundle_art(app, expected):
     # Compare independently to the reviewed inventory, even when the
     # apps share APFS blocks with the working tree.
     root = app / "Contents/Resources/Art"
+    if (root.parent / compact.INDEX).exists():
+        index = compact.load_index(root.parent)
+        if index.get("version") != compact.fingerprint() or set(index["assets"]) != set(map(str, expected)):
+            raise ValueError(f"Unexpected packed source inventory in {app}")
+        packed = {}
+        for path, source_sha in expected.items():
+            item = index["assets"][str(path)]
+            names = compact.outputs(path)
+            if (item["source"] != source_sha or item["recipe"] != compact.recipe(path)
+                    or set(item["files"]) != set(map(str, names))):
+                raise ValueError(f"Stale packed asset {path}")
+            if path.suffix == ".reel":
+                with zipfile.ZipFile(compact.GAME/path) as z:
+                    if (root/names[1]).read_bytes() != z.read("take.json"):
+                        raise ValueError(f"Changed timing/cue sheet {path}")
+            for name in names:
+                packed[name] = item["files"][str(name)]
+        expected = packed
     actual = {f.relative_to(root) for f in root.rglob("*") if f.is_file()}
     if not expected or actual != expected.keys():
         raise ValueError(f"{app.name} art differs from inventory {sorted(actual ^ expected.keys())}")
     for file, sha in expected.items():
         if (root / file).is_symlink() or digest(root / file) != sha:
             raise ValueError(f"Changed or linked image in {app.name} {file}")
-    print(f"Verified {len(expected):,} packaged images in {app.name}.")
+    print(f"Verified {len(expected):,} packaged art files in {app.name}.")
 
 
 def check_studios(game, expected):

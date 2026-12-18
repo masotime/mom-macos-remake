@@ -2,21 +2,15 @@
 package skin
 
 import (
-	"bytes"
 	"image"
-	"image/png"
-	"io/fs"
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/internal/hdresources"
 )
 
 func painting(name string) image.Image {
-	data, err := fs.ReadFile(files, name+".png")
-	if err != nil {
-		panic(err)
-	}
-	im, err := png.Decode(bytes.NewReader(data))
+	im, err := hdresources.Image(files, name+".png")
 	if err != nil {
 		panic(err)
 	}

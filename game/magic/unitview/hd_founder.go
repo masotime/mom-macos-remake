@@ -1,22 +1,17 @@
 package unitview
 
 import (
-	"bytes"
-	_ "embed"
 	"fmt"
 	"image"
 	"image/draw"
-	"image/png"
 	"slices"
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/internal/hdresources"
 	"github.com/kazzmir/master-of-magic/game/magic/util"
 )
-
-//go:embed founders.png
-var founderPNG []byte
 
 // macos/art/stage/founders.py uses the order of the crew in companies.CLOTH.
 var founders = []data.Race{
@@ -30,7 +25,7 @@ const founderCell = 176
 const founderPoses = 16
 
 var founderAtlas = sync.OnceValue(func() image.Image {
-	im, err := png.Decode(bytes.NewReader(founderPNG))
+	im, err := hdresources.Image(founderArt, "founders.png")
 	if err != nil {
 		panic(err)
 	}

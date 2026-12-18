@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/png"
 	"math"
 	"math/rand/v2"
 	"sync"
@@ -18,7 +17,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 )
 
-//go:embed hdart/meadow.png hdart/ocean.png hdart/*.kage
+//go:embed hdart/*.kage
 var landscapeAssets embed.FS
 
 type landscapeArt struct {
@@ -51,12 +50,7 @@ func loadLandscape() (*landscapeArt, error) {
 	art := &landscapeArt{surface: shader}
 	images := map[string]*ebiten.Image{}
 	for _, name := range []string{"meadow", "ocean"} {
-		f, err := landscapeAssets.Open("hdart/" + name + ".png")
-		if err != nil {
-			return nil, err
-		}
-		img, err := png.Decode(f)
-		f.Close()
+		img, err := hdart.BaseTexture(name)
 		if err != nil {
 			return nil, fmt.Errorf("decode %s: %w", name, err)
 		}
