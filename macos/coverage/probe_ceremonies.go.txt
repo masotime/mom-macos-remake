@@ -5,6 +5,7 @@ import (
 	"maps"
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/cinema"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
@@ -60,7 +61,12 @@ func (q *audit) ceremonies() {
 				panelPoint(-1, -1, "")
 			}
 			if t == 18 || t == 65 || t == 129 || t == 188 || report && t == 600 {
-				q.window(fmt.Sprintf("CM%02d-%03d", i+1, t))
+				id := fmt.Sprintf("CM%02d-%03d", i+1, t)
+				if report {
+					q.centered(id, q.expectActors(id, q.LastDrawer(), map[cinema.Role]data.WizardBase{cinema.Summon: enemy.Wizard.Base}))
+				} else {
+					q.window(id)
+				}
 			}
 			if t > 620 {
 				panic("ceremony failed to finish")

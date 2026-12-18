@@ -103,7 +103,7 @@ func (s *Summon) drawHD(dst *ebiten.Image) {
 	// The short announcement starts with the guest in place.
 	skin.Fill(dst, image.Rect(0, 0, 320, 200), skin.Field, .62)
 	rect := image.Rect(38, 6, 282, 169)
-	skin.Image(dst, skin.Chamber(), rect, 1)
+	skin.DrawChamber(dst, scale.ScaleRect(rect), int(s.Counter))
 	skin.Outline(dst, rect, skin.Gold, 1)
 	cx, cy := scale.Scale(176), scale.Scale(121)
 	radius := scale.Scale(68.0)

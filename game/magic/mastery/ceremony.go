@@ -94,7 +94,7 @@ var standing = image.Rect(1, 70, 113, 182)
 
 func (s *Ceremony) Draw(dst *ebiten.Image, tick int) {
 	index, elapsed, energy := s.at(tick)
-	cover(dst, skin.Chamber())
+	skin.DrawChamber(dst, dst.Bounds(), tick)
 	w, h := float32(dst.Bounds().Dx()), float32(dst.Bounds().Dy())
 	width := scale.Unscale(dst.Bounds().Dx())
 	x := focus(width)

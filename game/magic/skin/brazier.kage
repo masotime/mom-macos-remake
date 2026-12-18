@@ -1,0 +1,84 @@
+//kage:unit pixels
+
+package main
+
+// One cycle covers twelve seconds. Integer turns, periodic lattice noise
+// and fading sparks keep both flames continuous through scrubbing and holds.
+var Cycle float
+
+func hash(p vec2) float {
+    p.y = mod(p.y,32)
+    q := fract(p.xyx*vec3(.1031,.1030,.0973))
+    q += dot(q,q.yzx+33.33)
+    return fract((q.x+q.y)*q.z)
+}
+
+func noise(p vec2) float {
+    i := floor(p)
+    f := fract(p)
+    f *= f*(3-2*f)
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1),f.x),f.y)
+}
+
+func Fragment(dst vec4, src vec2, col vec4) vec4 {
+    p := src-imageSrc0Origin()
+    right := step(768,p.x)
+    // Centre of the lip, wick width and plume height on the painted plate.
+    base := mix(vec2(166,475),vec2(1480,479),right)
+    d := p-base
+    t := 6.2831853*Cycle
+    a := 19.7*right
+    flicker := .45*sin(a+t*(13+4*right))+.33*sin(t*31+2*a)+.22*sin(t*49+a+1.3)
+    wall := (1-smoothstep(.12,1,length(d/vec2(187,260))))
+    mirror := (1-smoothstep(.1,1,length((d-vec2(20-right*26,337))/vec2(139,241))))
+    if wall+mirror < .001 {return vec4(0)}
+    plate := imageSrc0At(src).rgb
+    // The warm specular flecks on the stone brighten more than the mortar.
+    bronze := smoothstep(.04,.57,plate.r-plate.b)
+    mask := wall*(.29+.71*bronze) + mirror*(.16+.84*bronze)
+    // A tall plume throws its reflection further down the flagstones.
+    // Follow its lateral sway, keeping the stone texture stationary.
+    refl := (d.x-20+26*right-15*sin(t*15+a-4)-8*sin(t*23+a))/50
+    light := flicker*mask
+    light += mirror*bronze*(exp(-refl*refl)*.43-.17)
+    out := vec4(vec3(1,.56,.17)*max(0,light)*.40,abs(light)*.27)
+
+    q := vec2(d.x,-d.y)/mix(vec2(40,102),vec2(30,76),right)
+    if q.y < -.02 || q.y > 2 || abs(q.x)>1.7 {return out}
+    // Suppress only the painted hot tongues above each rim. The new
+    // silhouette is generated from the fuel bed and rising turbulent gas.
+    h := max(0,q.y)
+    rim := smoothstep(-.02,.012,q.y)
+    wick := 1-smoothstep(.77,1.02,abs(q.x)+h*h*.63)
+    old := rim*wick*smoothstep(.58,.97,plate.r)*smoothstep(.22,.52,plate.g)
+    out = mix(out,vec4(.405,.193,.07,1),old*.96)
+
+    u := q.x + h*(.16*sin(t*15+a-5*h)+.125*sin(t*23-8*h+a))
+    r := vec2(u+a, h)
+    broad := noise(r*vec2(3.3,2.9)-vec2(0,Cycle*64))-.5
+    fine := noise(r*vec2(8,4.4)+vec2(7,-128*Cycle))-.5
+    lace := noise(r*vec2(16,10)-vec2(19,192*Cycle))-.5
+    gas := broad*.53+fine*.47+lace*.26
+    radius := abs(u+(.12+.31*h)*gas)
+    heat := .90+.105*flicker-h*.84-radius*(.86-.09*h)+gas*(.66+.31*h)
+    // Branches vary independently, widening where a flame breaks away.
+    heat += .15*cos(14*u+7*broad-9*h) * (1-smoothstep(.2,1.1,h))
+    heat = max(heat, .55-h*1.28-abs(radius-.53)*1.79+.41*fine+.32*lace)
+    opacity := smoothstep(-.049,.16,heat)*rim
+    flame := mix(vec3(.98,.215,.014),vec3(1,.67,.025),smoothstep(.01,.32,heat))
+    flame = mix(flame,vec3(1,.975,.48),smoothstep(.25,.57,heat))
+    flame = mix(flame,vec3(1,1,.96),smoothstep(.56,.92,heat+.06*lace))
+    out = mix(out,vec4(flame,1),opacity)
+    glow := exp(-6*abs(heat-.015))*smoothstep(-.34,.02,heat)*rim*(1-opacity)*.17
+    out.rgb += vec3(1,.42,.024)*glow
+    // Narrow, short-lived embers following separate rising drafts.
+    for i:=0;i<5;i++ {
+        v := float(i)
+        age := fract(Cycle*(11+v)+.612*v+.064*a)
+        spark := vec2(.64*sin(v*7.1+a)+age*(.17*cos(age*8+v)+.34*sin(v+a)),.36+age*(1.19+.31*sin(v*33.2)))
+        off := (q-spark)*vec2(53,38)
+        e := max(0,1-dot(off,off))*sin(age*3.141593)
+        out.rgb += e*vec3(1,.73,.33)
+    }
+    return out
+}

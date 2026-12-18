@@ -15,6 +15,26 @@ import (
 
 func init() {
 	probes["actors"] = (*audit).actors
+	probes["firelight"] = (*audit).firelight
+}
+
+// Compare both crops during the same gust and across a period boundary.
+func (q *audit) firelight() {
+	s := summon.UnitArrival(units.FireGiant, data.WizardMerlin, true)
+	if err := s.Prepare(); err != nil {
+		panic(err)
+	}
+	defer s.Close()
+	c, err := mastery.NewCeremony(data.WizardMerlin, []data.WizardBase{data.WizardFreya})
+	if err != nil {
+		panic(err)
+	}
+	defer c.Close()
+	for _, tick := range []int{0, 9, 17, 52, 719, 720, 721} {
+		s.Counter = uint64(tick)
+		q.centered(fmt.Sprintf("FS%03d", tick), s.Draw)
+		q.wide(fmt.Sprintf("FM%03d", tick), func(dst *ebiten.Image) { c.Draw(dst, tick) })
+	}
 }
 
 // Keep both actor audits exhaustive even if the menu acquires new
