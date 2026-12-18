@@ -8,7 +8,7 @@ import (
 )
 
 func TestSummoning(t *testing.T) {
-	for wizard := data.WizardMerlin; wizard <= data.WizardMerlin; wizard++ {
+	for wizard := data.WizardMerlin; wizard <= data.WizardLoPan; wizard++ {
 		checkSummoner(t, wizard)
 	}
 }
