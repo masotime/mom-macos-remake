@@ -10,9 +10,9 @@ import (
 )
 
 func TestExposure(t *testing.T) {
-	for _, role := range []Role{Study, Cast, Defend, Summon} {
+	for _, role := range []Role{Study, Cast, Defend, Surrender, Summon} {
 		tl := role.Timeline()
-		end := map[Role]int{Study: 424, Cast: 447, Defend: 342, Summon: 400}[role]
+		end := map[Role]int{Study: 424, Cast: 447, Defend: 342, Surrender: 446, Summon: 400}[role]
 		if tl.Index(-1) != 0 || tl.Index(tl.Start) != 0 || tl.Index(end) != tl.Count-1 || tl.Index(500) != tl.Count-1 {
 			t.Fatalf("%v: wrong exposure range %+v", role, tl)
 		}

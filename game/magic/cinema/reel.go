@@ -20,12 +20,13 @@ import (
 type Role string
 
 const (
-	Study  Role = "study"
-	Cast   Role = "cast"
-	Defend Role = "defend"
-	Vision Role = "vision"
-	Vortex Role = "vortex"
-	Summon Role = "summon"
+	Study     Role = "study"
+	Cast      Role = "cast"
+	Defend    Role = "defend"
+	Surrender Role = "surrender"
+	Vision    Role = "vision"
+	Vortex    Role = "vortex"
+	Summon    Role = "summon"
 )
 
 // Each take starts on its own music cue, one exposure per two game ticks.
@@ -43,6 +44,8 @@ func (r Role) Timeline() Timeline {
 		return Timeline{53, 198, 896, 1092, 0}
 	case Defend:
 		return Timeline{0, 172, 560, 756, 0}
+	case Surrender:
+		return Timeline{186, 131, 560, 756, 0}
 	case Vision:
 		return Timeline{0, 126, 512, 512, 84}
 	case Vortex:
