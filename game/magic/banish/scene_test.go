@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/cinema"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
 )
@@ -30,7 +31,7 @@ func TestConquestCues(t *testing.T) {
 		if b.entry != a.entry || b.charge+b.bolt+b.impact+b.lift+b.light != 0 {
 			t.Fatalf("raider at %d: %+v", tick, b)
 		}
-		if tick <= Approach && a.entry != 0 || tick >= Charge && a.entry != 1 || tick >= Charge+8 && a.reach != 1 {
+		if tick <= Approach && a.entry != 0 || tick >= Charge && a.entry != 1 {
 			t.Fatalf("approach at %d: %+v", tick, a)
 		}
 		if tick == Strike && (a.bolt != 1 || a.charge < .98 || a.impact == 0) {
@@ -73,22 +74,18 @@ func TestDefenderMotion(t *testing.T) {
 			if !box.In(image.Rect(0, 0, 320, 200)) || box.Size() != image.Pt(85, 44) {
 				t.Fatalf("bad detail view on tick %d: %v", tick, box)
 			}
-			if m.defense < last || m.defense > last+1 {
-				t.Fatalf("skipped pose on tick %d, from %d to %d", tick, last, m.defense)
+			want := tick
+			if raiders {
+				want = min(want, Strike)
 			}
-			if tick <= Approach && m.defense != 0 || tick == Charge && (m.defense < 16 || m.defense >= 30) {
-				t.Fatalf("defender missed approach at %d: %+v", tick, m)
+			n := cinema.Defend.Timeline().Index(m.defense)
+			if n < last || n > last+1 || n != min(171, want/2) {
+				t.Fatalf("wrong 30 fps defense exposure on tick %d, from %d to %d", tick, last, n)
 			}
-			if tick <= Strike && m.defense > 33 || tick == Strike && m.defense != 33 {
-				t.Fatalf("early or missing guard at %d: %+v", tick, m)
+			if tick == Strike && n != 92 || !raiders && tick == Aftermath-1 && n != 171 {
+				t.Fatalf("missed guard or recoil on tick %d: %d", tick, n)
 			}
-			if raiders && tick >= Strike && m.defense != 33 {
-				t.Fatalf("raiders should leave the defender cowering at %d", tick)
-			}
-			if !raiders && tick >= Strike+42 && m.defense != 47 {
-				t.Fatalf("expected recoil before the ascent at %d: %+v", tick, m)
-			}
-			last = m.defense
+			last = n
 		}
 	}
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/banish/hdart"
+	"github.com/kazzmir/master-of-magic/game/magic/cinema"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
@@ -38,8 +39,8 @@ var ascent = shader(ascentSource)
 // direction without replaying audio, motion, or the particle simulation.
 type Scene struct {
 	encounter        Encounter
-	caster, defender hdart.Reel
-	axe, spear       hdart.Reel
+	caster, defender *cinema.Actor
+	axe, spear       *hdart.Plate
 }
 
 func (s *Scene) Prepare(e Encounter) error {
@@ -58,22 +59,22 @@ func (s *Scene) Prepare(e Encounter) error {
 	s.encounter = e
 	var err error
 	if s.defender == nil {
-		if s.defender, err = hdart.Load(fmt.Sprintf("def%02d", e.Defender), 3); err != nil {
+		if s.defender, err = cinema.Open(cinema.Defend, e.Defender); err != nil {
 			return err
 		}
 	}
 	if s.axe == nil {
-		if s.axe, err = hdart.Load("axe", 1); err != nil {
+		if s.axe, err = hdart.Load("axe"); err != nil {
 			return err
 		}
 	}
 	if s.spear == nil {
-		if s.spear, err = hdart.Load("spear", 1); err != nil {
+		if s.spear, err = hdart.Load("spear"); err != nil {
 			return err
 		}
 	}
 	if s.caster == nil && !e.Raiders {
-		if s.caster, err = hdart.Load(fmt.Sprintf("%02d", e.Attacker), 2); err != nil {
+		if s.caster, err = cinema.Open(cinema.Cast, e.Attacker); err != nil {
 			return err
 		}
 	}
@@ -98,18 +99,8 @@ func ease(t float64) float64 {
 }
 
 type moment struct {
-	frame, entry, reach, charge, bolt, impact, lift, light float64
-	defense                                                int
-}
-
-// Bend away from the approach and shield the face. Only a magical blow
-// breaks the guard. The recoil is faster than the approach and settles
-// before the ascent. The raiders never deliver that blow.
-func defensePose(tick int, raiders bool) int {
-	if tick <= Strike || raiders {
-		return min(33, max(0, tick-Approach)*33/(Strike-Approach))
-	}
-	return min(47, 33+(tick-Strike)/3)
+	frame, entry, charge, bolt, impact, lift, light float64
+	defense                                         int
 }
 
 // DefenderDetail keeps both palms and the face in the studio close-up.
@@ -126,9 +117,11 @@ func DefenderDetail(tick int, raiders bool) image.Rectangle {
 
 func at(tick int, raiders bool) moment {
 	t := float64(max(0, min(tick, Duration-1)))
-	a := moment{frame: t, entry: ease((t - Approach) / (Charge - Approach)), reach: max(0, min(1, (t-Approach)/(Charge+8-Approach)))}
-	a.defense = defensePose(int(t), raiders)
+	a := moment{frame: t, entry: ease((t - Approach) / (Charge - Approach))}
+	a.defense = int(t)
 	if raiders {
+		// Stay braced. Only a magical blow triggers the recoil and ascent.
+		a.defense = min(a.defense, Strike)
 		return a
 	}
 	a.charge = ease((t-Charge)/46) * (1 - ease((t-Ascend+6)/13))
@@ -152,8 +145,9 @@ func (s *Scene) Draw(dst *ebiten.Image, tick int) {
 	skin.Glow(dst, x+154, y+175, 117, 24, cool, .46+a.light*.44)
 	skin.Glow(dst, x+95, y+106, 141, 100, cool, .11+.71*a.impact)
 	skin.Glow(dst, x+225, y+98, 108, 94, cool, .86*a.light)
-	if a.lift < 1 && len(s.defender) > 0 {
-		drawLoser(dst, x, y, s.defender.Frame(a.defense), a)
+	if a.lift < 1 && s.defender != nil {
+		pic, _, _ := s.defender.At(a.defense)
+		drawLoser(dst, x, y, pic, a)
 	}
 	if a.entry > 0 {
 		step := int(math.Round(14 * a.entry))
@@ -167,18 +161,22 @@ func (s *Scene) Draw(dst *ebiten.Image, tick int) {
 			station += 11
 		}
 		plate(dst, s.axe, step, 15, station+104*arrive, y+77+64*arrive, 112, 134, a.light)
-		if a.charge > 0 || a.impact > 0 {
-			drawArc(dst, x, y, a)
-		}
-		if !e.Raiders {
-			pose := int(math.Round(29 * a.reach))
-			lit, mix := 30, a.light*2
-			if mix >= 1 {
-				pose, lit, mix = 30, 31, mix-1
+		if !e.Raiders && s.caster != nil {
+			frame, px, py := s.caster.At(int(a.frame))
+			left, top := 192+104*arrive, 44+89*arrive
+			hx, hy := left+128*px, top+156*py
+			if a.charge > 0 || a.impact > 0 {
+				drawArc(dst, x, y, hx, hy, a)
 			}
-			plate(dst, s.caster, pose, lit, x+192+104*arrive, y+44+89*arrive, 128, 156, mix)
+			// Each exposure already includes the light on the hair, hand
+			// and sleeve. Keep the arc behind the fingers and bloom in front.
+			op := ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+			op.GeoM.Scale(128/float64(frame.Bounds().Dx()), 156/float64(frame.Bounds().Dy()))
+			op.GeoM.Translate(x+left, y+top)
+			op.GeoM = scale.ScaleGeom(op.GeoM)
+			dst.DrawImage(frame, &op)
 			if a.charge > 0 {
-				skin.Glow(dst, x+214.75, y+91.7, 11, 10, color.NRGBA{175, 221, 255, 255}, a.charge*.83)
+				skin.Glow(dst, x+hx, y+hy, 11, 10, color.NRGBA{175, 221, 255, 255}, a.charge*.83)
 			}
 		}
 		// Keep the left spear on the outside of the crouching figure.
@@ -208,10 +206,9 @@ func (s *Scene) Draw(dst *ebiten.Image, tick int) {
 	}
 }
 
-// Mix alternate illumination only on the final, stationary pose. Each
-// previous pose has its own animated skeleton, hands and simulated robe.
-func plate(dst *ebiten.Image, r hdart.Reel, n, lit int, x, y, w, h, strength float64) {
-	if len(r) == 0 {
+// The light catches each guard after he reaches his mark.
+func plate(dst *ebiten.Image, r *hdart.Plate, n, lit int, x, y, w, h, strength float64) {
+	if r == nil {
 		return
 	}
 	frame := r.Frame(n)
@@ -235,6 +232,7 @@ func drawLoser(dst *ebiten.Image, x, y float64, pic *ebiten.Image, a moment) {
 	if a.lift > 0 {
 		skin.Glow(dst, x+115, y+168, 50, 9, color.NRGBA{81, 128, 255, 255}, .63*a.lift*(1-a.lift))
 	}
+	cinema.Contact(dst, pic, x+75, y+65, 80, 108, .61*(1-ease(a.lift*21)))
 	w, h := pic.Bounds().Dx(), pic.Bounds().Dy()
 	op := ebiten.DrawRectShaderOptions{}
 	op.Images[0] = pic
@@ -258,11 +256,12 @@ func drawLoser(dst *ebiten.Image, x, y float64, pic *ebiten.Image, a moment) {
 	}
 }
 
-func drawArc(dst *ebiten.Image, x, y float64, a moment) {
+func drawArc(dst *ebiten.Image, x, y, hx, hy float64, a moment) {
 	op := ebiten.DrawRectShaderOptions{}
 	op.GeoM.Translate(x+48, y+34)
 	op.GeoM = scale.ScaleGeom(op.GeoM)
 	op.Uniforms = map[string]any{
+		"Hand": [2]float32{float32(hx), float32(hy)},
 		"Tick": float32(a.frame), "Charge": float32(a.charge), "Bolt": float32(a.bolt),
 		"Strike": float32(a.impact), "Shell": float32(ease((a.frame - Strike - 8) / 11)),
 	}

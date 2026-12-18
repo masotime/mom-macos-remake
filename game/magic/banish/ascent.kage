@@ -11,6 +11,16 @@ func hash(p vec2) float {
     return fract((a.x+a.y)*a.z)
 }
 
+// An unbroken rising veil. Interpolating the field avoids stair steps
+// across the small fingers and the edges of the embroidery.
+func mist(p vec2) float {
+    a := floor(p)
+    t := fract(p)
+    t = t*t*(3.-2.*t)
+    return mix(mix(hash(a),hash(a+vec2(1,0)),t.x),
+               mix(hash(a+vec2(0,1)),hash(a+vec2(1,1)),t.x),t.y)
+}
+
 func filtered(p vec2) vec4 {
     a := floor(p-.5)+.5
     t := p-a
@@ -31,11 +41,17 @@ func Fragment(_ vec4,p vec2,_ vec4) vec4 {
         for i:=1;i<=8;i++ {
             blur+=filtered(p-vec2(0,Rise*float(i)*6.))
         }
-        col = mix(col,blur/8.,Rise)
-        threshold := uv.y-.13+Rise*1.24+.19*(hash(floor(uv*224.))-.5)
-        edge := 1.-smoothstep(.79,1.11,threshold)
-        col.rgb = mix(col.rgb,vec3(.48,.71,1.)*col.a,Rise)
-        col.rgb += vec3(.48,.71,1.)*(1.-edge)*col.a
+        q := uv*vec2(29.,8.)+vec2(0.,Rise*2.6)
+        veil := mist(q)*.57+mist(2.21*q+vec2(2.,0.))*.31+mist(6.9*q)*.12
+        height := uv.y-1.103+Rise*1.33+.34*(veil-.5)
+        grain := hash(floor(p-imageSrc0Origin()))-.5
+        edge := 1.-smoothstep(-.118,.147,height+.071*grain)
+        rimLight := 4.*edge*(1.-edge)
+        col = mix(col,blur/8.,min(1.,.66*Rise*Rise+.31*rimLight))
+        light := vec3(.371,.684,1.)
+        shine := .32*Rise+.54*rimLight
+        col.rgb = mix(col.rgb,light*col.a,shine)
+        col.rgb += vec3(.74,.89,1.)*rimLight*(.147+max(0.,grain)*grain)*col.a
         col *= edge*(1.-Rise*Rise)
     }
     return vec4(min(col.rgb,vec3(col.a)),col.a)

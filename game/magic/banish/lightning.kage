@@ -3,6 +3,7 @@
 package main
 
 var Tick float
+var Hand vec2
 var Charge float
 var Strike float
 var Shell float
@@ -71,7 +72,7 @@ func filament(p,hit,hand vec2,clock float) vec3 {
 func Fragment(_ vec4,src vec2,_ vec4) vec4 {
     p := src-imageSrc0Origin()+vec2(48,34)
     clock := Tick*.044
-    hand,hit := vec2(214.75,91.7),vec2(115,109)
+    hand,hit := Hand,vec2(115,109)
     c := Charge*plasma(p-hand, (.66+.34*Charge)*(26.+sin(clock*7.)),clock)
     if Strike>0 {
         // Let the initial white flare open out into a transparent shell.

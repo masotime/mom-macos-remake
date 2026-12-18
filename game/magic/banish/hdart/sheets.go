@@ -1,4 +1,4 @@
-// Package hdart supplies the reverse-angle actors of the conquest scene.
+// Package hdart supplies the foreground guards of the conquest scene.
 package hdart
 
 import (
@@ -9,22 +9,16 @@ import (
 	"golang.org/x/image/webp"
 )
 
-// Each plate is a 4 by 4 grid. Keep the GPU textures local to the
-// performance, so switching wizards never decodes the entire cast.
-type Reel []*ebiten.Image
+// Each guard has fifteen approach poses and one lightning exposure.
+type Plate struct{ image *ebiten.Image }
 
-func Load(role string, count int) (Reel, error) {
-	var r Reel
-	for i := range count {
-		name := fmt.Sprintf("banish-%s-%d.webp", role, i)
-		art, err := decode(name)
-		if err != nil {
-			r.Close()
-			return nil, fmt.Errorf("banishment actor %s: %w", name, err)
-		}
-		r = append(r, ebiten.NewImageFromImage(art))
+func Load(role string) (*Plate, error) {
+	name := fmt.Sprintf("banish-%s-0.webp", role)
+	art, err := decode(name)
+	if err != nil {
+		return nil, fmt.Errorf("guard %s: %w", name, err)
 	}
-	return r, nil
+	return &Plate{ebiten.NewImageFromImage(art)}, nil
 }
 
 func decode(name string) (image.Image, error) {
@@ -40,15 +34,16 @@ func decode(name string) (image.Image, error) {
 	return im, err
 }
 
-func (r Reel) Frame(n int) *ebiten.Image {
-	img := r[n/16]
+func (p *Plate) Frame(n int) *ebiten.Image {
+	img := p.image
 	w, h := img.Bounds().Dx()/4, img.Bounds().Dy()/4
-	bounds := image.Rect(0, 0, w, h).Add(image.Pt((n%4)*w, (n/4%4)*h))
+	bounds := image.Rect(0, 0, w, h).Add(image.Pt((n%4)*w, (n/4)*h))
 	return img.SubImage(bounds).(*ebiten.Image)
 }
 
-func (r Reel) Close() {
-	for _, img := range r {
-		img.Deallocate()
+func (p *Plate) Close() {
+	if p != nil && p.image != nil {
+		p.image.Deallocate()
+		p.image = nil
 	}
 }
