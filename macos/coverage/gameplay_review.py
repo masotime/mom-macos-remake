@@ -87,7 +87,10 @@ CHAPTERS = {
         ("CO0-town", "Rival town", "The banner and owner appear in the top row. Your diplomatic relationship appears below."),
         ("CO1-hover", "Neutral on the map", "Compare the same plot under independent rule."),
         ("CO1-town", "Neutral town", "The title identifies the owner as Neutral."),
-        ("CO2-town", "Out of sight", "The town is on the explored map, but the owner and garrison are hidden from the scout."),
+        ("CO2-town", "Out of sight", "With no scout or Awareness, both the ruler and garrison are hidden."),
+        ("CO3-hover", "Awareness on the map", "The lower corner identifies Soraya even outside scouting range."),
+        ("CO3-town", "Awareness in town", "The banner and owner return. Troops still require local sight."),
+        ("CO4-town", "Change of hands", "Awareness shows the new ruler as soon as the town becomes independent."),
     ],
     "Troops": [
         ("TN01", "Recruitment", "The production list and selected unit name both identify the High Elf Swordsmen."),
@@ -110,7 +113,8 @@ CHAPTERS = {
     "Detect Magic": [
         ("CM04-065", "Artifact", "The report names the caster and the type of spell. The artifact’s private name stays hidden."),
         ("CM05-065", "Champion", "The wizard is still visible when the visitor changes."),
-        ("CM08-018", "Sky Drake", "The short report opens with the summon already in the chamber. The caster stands on the left."),
+        ("CM08-018", "The circle opens", "As Freya starts casting, the Sky Drake’s horns appear just above the circle."),
+        ("CM08-188", "Sky Drake", "The drake has risen into full view and Freya has raised her hand."),
         ("CM08-600", "After ten seconds", "The report is still open. Click, press Escape, Space or Return to acknowledge it."),
     ],
     "Familiars": [

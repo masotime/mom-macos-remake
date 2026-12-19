@@ -79,17 +79,19 @@ func (q *audit) expectActors(id string, draw view, expected map[cinema.Role]data
 		const prefix = "@game/magic/cinema/"
 		want := map[string]bool{}
 		for role, wizard := range expected {
-			want[fmt.Sprintf("%s%s-%02d.reel", prefix, role, wizard)] = true
+			want[fmt.Sprintf("%s%s-%02d", prefix, role, wizard)] = true
 		}
 		for _, realm := range companions {
-			want[fmt.Sprintf("%sfamiliar-%02d.reel", prefix, realm)] = true
+			want[fmt.Sprintf("%sfamiliar-%02d", prefix, realm)] = true
 		}
 		for name := range q.seen {
 			if strings.HasPrefix(name, prefix) {
-				if !want[name] {
-					panic(fmt.Sprintf("%s drew unexpected reel %s", id, name))
+				// The same take ships as a movie and is authored as a reel.
+				take := strings.TrimSuffix(strings.TrimSuffix(name, ".mov"), ".reel")
+				if !want[take] {
+					panic(fmt.Sprintf("%s drew unexpected take %s", id, name))
 				}
-				delete(want, name)
+				delete(want, take)
 			}
 		}
 		if len(want) != 0 {

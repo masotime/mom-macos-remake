@@ -51,8 +51,8 @@ func (q *audit) detected() {
 	}
 }
 
-// Exercise event dispatch as well as drawing. The visible short version of
-// another wizard's spell must not announce a private hero or equipment name.
+// Check event dispatch as well as drawing. A full rival arrival must
+// still keep the opponent's private hero or equipment name hidden.
 func (q *audit) ceremonies() {
 	defer panelSession()()
 	enemy, restore := q.knownRival()

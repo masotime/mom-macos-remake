@@ -8,9 +8,13 @@ These checks use the English Classic 1.31 installation and the [pinned reconstru
 
 The [town panel](../../game/magic/cityview/hd_scout.go), [pointer summary and Surveyor](../../game/magic/game/hd_surveyor.go) now identify the current ruler under Awareness, including after capture. Previously the label depended on a nearby scout. Turning off Awareness leaves the explored terrain, and the name again requires local sight. No new army vision, outpost growth data or diplomatic contact comes from inspecting the UI. Check `TestHoverCityOwner`, `TestAwarenessBannerDoesNotGrantScouting` and `TestSettlementOrders`.
 
+In an isolated copy of Freya’s tenth turn, the cast revealed all 16 previously unknown towns. I hovered over Rivendale and right-clicked through the map. The panel named Oberic, and Posen showed Neutral. Both garrisons stayed out of scouting range. The [owners probe](../../macos/coverage/probe_civic.go.txt) compares the same town with and without Awareness and after a change of owner.
+
 ## Detect Magic
 
 Rival [unit, hero, champion and item arrivals](../../game/magic/game/game.go) now play the same 0–400 sequence as a personal summon. They used to skip to tick 300. Reporting still requires Detect Magic, contact and Enemy Spells. The visitor starts below the circle, the caster raises a hand, and the report waits for acknowledgement. No rival coordinates or private item or hero details are added. The [Studio](../../macos/studios/README.md#summoning) can preview this full report or jump to the release for development. Check `TestSummoningControls` and `TestReportHold`.
+
+The [campaign checks](../../macos/coverage/probe_ceremonies.go.txt) assert a start at tick zero. With the packaged Mac movies, all 14 wizards plus a repeat of Merlin rendered at ticks 1, 52 and 600. A new click at 605 closed each report on release at 606. Compare the Sky Drake just emerging at `CM08-018` with its full arrival at `CM08-188` and the held report at `CM08-600`.
 
 ## Idle music
 

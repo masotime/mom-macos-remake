@@ -139,6 +139,12 @@ func coverageObserve(i *Image){
 """)])
         from origins import label_paintings
         label_paintings(inject, game)
+        if not replay:
+            # A held short report has the same final frame as a full arrival.
+            start = "defer summonObject.Close()"
+            inject(game/"game/game.go", [(start, start+"""
+    if summonObject.Counter != 0 { panic("skipped the start of a summoning") }
+""")])
     if not replay:
         hook="func (game *Game) Update(yield coroutine.YieldFunc) GameState {"
         inject(game/"game/game.go",[(hook,hook+"\n    game.coverage(yield)")])

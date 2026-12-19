@@ -200,11 +200,22 @@ func (q *audit) owners() {
 	defer func() { q.Model.Players, p.PlayerRelations, fog[town.X][town.Y] = players, relations, old }()
 	// Use a separate roster for two owner changes at the same map square.
 	p.PlayerRelations = map[*player.Player]*player.Relationship{rival: {Treaty: data.TreatyWar}}
-	for i, owner := range []*player.Player{rival, neutral, rival} {
+	owners := []*player.Player{rival, neutral, rival}
+	if afterAudit() {
+		global := p.GlobalEnchantments
+		defer func() { p.GlobalEnchantments = global }()
+		p.GlobalEnchantments = global.Clone()
+		p.GlobalEnchantments.Remove(data.EnchantmentAwareness)
+		owners = append(owners, rival, neutral)
+	}
+	for i, owner := range owners {
 		town.ReignProvider = owner
 		fog[town.X][town.Y] = data.FogTypeVisible
-		if i == 2 {
+		if i >= 2 {
 			fog[town.X][town.Y] = data.FogTypeExplored
+		}
+		if i == 3 {
+			p.AddEnchantment(data.EnchantmentAwareness)
 		}
 		q.inspect(fmt.Sprintf("CO%d-town", i), 22, func(y coroutine.YieldFunc) { q.doEnemyCityView(y, town, p, owner) })
 		q.wide(fmt.Sprintf("CO%d-hover", i), func(dst *ebiten.Image) {
