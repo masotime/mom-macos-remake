@@ -1,0 +1,56 @@
+commit	turn	frame	inspection
+e015c51	75	newquote	Spellbook warning on Holy Weapon
+e015c51	75	fixed	Holy Weapon on a unit card
+e015c51	75	blessfix	Where Bless changes armor
+d7624bb	114	fixed-meld	Next army can continue to the tower after a meld
+49394d1	150	picker-new	Choose a target for Heroism
+49394d1	150	selected-new	Target selection and existing enchantments
+49394d1	150	nine-new	Stone Skin in a nine-unit army
+61520ad	202	no-normal	Shatter has no ordinary target
+61520ad	202	no-valid	Warp Wood target feedback
+61520ad	216	resist-attempt	Resistance check
+61520ad	216	second	Second curse attempt
+4a6dd9d	263	place-priests	Raise Dead placement draft
+4a6dd9d	263	returned	Raised priests in the draft
+4a6dd9d	263	place-priests-final	Raise Dead preview with figures and life
+4a6dd9d	263	returned-final	Raised priests on the battlefield
+9aa51c8	280	offer-fixed	Roland with the hiring wizard’s bonuses
+9aa51c8	280	hired-fixed	Roland after joining
+13ab3a7	288	water-shift	Plane Shift failed over water
+9a37428	303	wand-target	Charged wand against halberdiers
+9a37428	333	wand-saved	Disintegrate resisted
+8f98de6	371	overflight	Cracks Call over a flyer
+8f98de6	371	safe	Cracks Call after the roll
+8f98de6	371	gained	Early recovery label with overlap
+8f98de6	371	separated	Recovery and damage labels separated
+ef829e2	429	just-previous	Just Cause before the fix
+ef829e2	429	skip-previous	Skip click reached the underlying map
+ef829e2	429	just-updated	Just Cause after the fix
+ef829e2	429	skip-updated	Skip click consumed
+ef829e2	429	next-updated	Following map input
+8e53d40	432	actual-growth	Population above food capacity
+8e53d40	432	project-elven	Elven Lords on the production card
+6ffa709	0	invisible	Controlled test with concealed Nightblades
+6ffa709	0	detected	Same roster with detection
+b752860	452	plague-risk	Plague forecast at high population
+b752860	469	plague-forecast	Plague as the population shrinks
+b752860	469	plague-tally	Read outbreak status in the town
+5ed35e9	576	curse-before	Confusion on the unit header
+5ed35e9	576	curse-explained	Left click explains Confusion
+5ed35e9	576	right-alert	Right click explains the same curse
+5ed35e9	576	back-on-card	Closing the explanation retains the card
+d4baa36	597	hire-alone	Controlled single recruit offer
+d4baa36	597	hire-three	Controlled group offer with two moves
+d4baa36	597	hire-full	Controlled offer with full garrison
+ee484f4	615	shamansave	Shaman resistance on the target card
+ee484f4	615	gaze1	Early gaze caption
+ee484f4	615	gaze2	Early gaze and damage overlap
+ee484f4	615	gaze-new	Gaze save and melee hit separated
+ee484f4	615	gaze-newer	Gaze save and second exchange
+7d4cd22	675	rival-warn	Rival begins casting Mastery in a replay
+7d4cd22	675	rival-held	Warning still up after thirty seconds
+7d4cd22	675	rival-ack	Back on the map after acknowledgement
+7d4cd22	717	absorbed	Mastery takes effect
+7d4cd22	717	reign	Mastery sequence
+7d4cd22	717	reign-final	Sss’ra named during the ending
+7d4cd22	717	winner-retained	Caster and cause retained on the scorecard

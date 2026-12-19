@@ -30,6 +30,15 @@ On the recording Mac, run `python3 macos/playtest/merlin_record.py` after the ga
 
 The [audit](merlin_record.py) checks the launcher and input history, options, starting economy, troops and visibility. It compares the selected preset with the human wizard, then reconciles the opening site inventory with both planes at clearance and in the late autosave. A guardian win needs a treasure screen. Walk-ins need an exploration prompt and a matching group arriving at the site. Book counts, retorts and currency change on acceptance. The check follows the queue for artifacts, learned spells and prisoners. Run the synthetic tests without any player data via `python3 -m unittest discover -s macos/playtest -p 'test_*.py'`.
 
+To rebuild the local [atlas](../../dist/Merlin%20131/index.html), keep the `checks/captures` follow-up screenshots and `effects` Studio gallery beside `atlas`. The publisher uses `cwebp` and `djxl` for missing preview images. The [check index](merlin_checks.tsv) identifies each follow-up by the relevant turn or controlled fixture and the fix commit. The three CSVs beside the atlas expose all opening sites, resolved battles and recorded tactical casts. They stay local.
+
+```sh
+python3 macos/playtest/merlin_atlas.py
+python3 macos/playtest/check_merlin_atlas.py --out "$(mktemp -d)"
+```
+
+To compare against newer effects, render a separate gallery using the [Studio instructions](../../docs/rules/combat-effects.md) and pass its directory as `--studio` to the publisher. Keep the original results for reference.
+
 ### Verify the Freya run
 
 For the [unassisted campaign](../../docs/rules/campaign.md), record a checkpoint on the first January map before issuing orders. Save a frame of the final score. Check the original recorder binary, launch arguments, options, fog, garrison, treasury, town, contiguous commands, tick counts and capture dimensions with Python 3.11 or later.

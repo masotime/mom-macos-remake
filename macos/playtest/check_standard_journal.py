@@ -74,17 +74,16 @@ try {
 """
 
 
-def main():
-    src = (DEST/"index.html").read_text()
+def check_pages(dest, start, checks, cases, output):
+    src = (dest/"index.html").read_text()
     with tempfile.TemporaryDirectory(dir=root/".build") as profile:
-        for size, finish in (("1512,982", "#verifyBattle131/timeout"),
-                             ("420,920", "#solstice131/s09716")):
+        for size, finish in cases:
             # Some headless builds clamp the layout viewport at 500px
             # and crop their screenshot. Size the actual page in an iframe.
             width, height = size.split(",")
-            with (tempfile.NamedTemporaryFile(dir=DEST, suffix=".html", mode="w") as page,
-                  tempfile.NamedTemporaryFile(dir=DEST, suffix=".html", mode="w") as file):
-                script = SCRIPT.replace("__FINISH__", finish).replace("__WIDTH__", width)
+            with (tempfile.NamedTemporaryFile(dir=dest, suffix=".html", mode="w") as page,
+                  tempfile.NamedTemporaryFile(dir=dest, suffix=".html", mode="w") as file):
+                script = checks.replace("__FINISH__", finish).replace("__WIDTH__", width)
                 page.write(src.replace("</html>", script+"</html>"))
                 page.flush()
                 file.write(f"""<!doctype html><body style="margin:0">
@@ -92,9 +91,9 @@ def main():
                       if (e.source === frames[0]) document.body.dataset.check = e.data;
                     }}</script>
                     <iframe style="border:0;display:block" width="{width}" height="{height}"
-                      src="{Path(page.name).name}#solstice131/s09744"></iframe>""")
+                      src="{Path(page.name).name}{start}"></iframe>""")
                 file.flush()
-                path = root/".build"/f"journal-{size}.png"
+                path = output/f"journal-{size}.png"
                 cmd = [CHROME, "--headless=new", "--no-first-run", "--no-default-browser-check",
                        "--user-data-dir="+profile, "--disable-background-networking", "--disable-sync",
                        "--disable-extensions", "--no-pings", "--hide-scrollbars", "--window-size="+size,
@@ -105,6 +104,12 @@ def main():
                 if not match or match[1] != "passed":
                     raise ValueError(f"{size} failed at {match[1] if match else status.stderr[-300:]}")
                 print(f"{size} passed. Inspect {path}")
+
+
+def main():
+    check_pages(DEST, "#solstice131/s09744", SCRIPT,
+                [("1512,982", "#verifyBattle131/timeout"), ("420,920", "#solstice131/s09716")],
+                root/".build")
 
 
 if __name__ == "__main__":

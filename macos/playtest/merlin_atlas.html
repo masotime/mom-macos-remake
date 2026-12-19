@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merlin · Campaign atlas</title>
+<style>
+:root{color-scheme:dark;--ink:#f7eed6;--muted:#b3c6c6;--mint:#94ead2;--gold:#ffcf83;--line:#32434b}
+*{box-sizing:border-box}
+body{margin:0;background:#0d181f;color:var(--ink);font:15px/1.52 system-ui,sans-serif}
+header,nav,main,footer{max-width:1500px;margin:auto;padding:0 3%}
+header,nav,footer,.spread,.switch{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+header{padding-top:1.3rem;padding-bottom:1rem}
+h1,h2{font:2.2rem/1.14 Georgia,serif;margin:0}
+h2{font-size:1.85rem;margin:.28rem 0 .65rem}
+h3{font:1.2rem Georgia,serif;margin:1.2rem 0 .5rem;color:var(--gold)}
+.eyebrow{font:600 11px/1.8 system-ui;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+p{margin:.3rem 0 .6rem}
+p,small,footer{color:var(--muted)}
+small{font-size:13px;display:block;line-height:1.5}
+nav{justify-content:start;gap:.3rem}
+button,a,input,select,summary{font:inherit;color:inherit;cursor:pointer}
+button,input,select{border:1px solid var(--line);background:#162731;border-radius:6px;padding:.45rem .72rem}
+input{cursor:text;width:100%}
+button:hover,nav a:hover,.item:hover{background:#213d47}
+a,summary{color:var(--mint);text-underline-offset:3px}
+a:is(:hover,:focus-visible){color:white}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--gold)}
+nav a,.item{display:block;padding:.65rem .85rem;text-decoration:none;color:var(--ink);border-radius:6px}
+nav a[aria-current],.item[aria-current]{background:#17403f;color:var(--mint);box-shadow:inset 0 -2px var(--mint)}
+.item{border-radius:0;border-top:1px solid var(--line);line-height:1.4;overflow-wrap:anywhere}
+.item[aria-current]{box-shadow:inset 3px 0 var(--mint)}
+.item small{margin-top:.12rem}
+main{margin-top:1rem;display:grid;grid-template-columns:minmax(250px,27%) minmax(0,1fr);gap:2%}
+aside,article{border:1px solid var(--line);background:#111f28;border-radius:10px;min-width:0}
+aside{position:sticky;top:.5rem;align-self:start;display:flex;flex-direction:column;max-height:min(92vh,950px)}
+#tools{padding:.9rem;display:grid;gap:.55rem}
+#list{overflow:auto;overscroll-behavior:contain}
+#count{font-size:13px;color:var(--muted);min-width:4rem;text-align:center}
+article{padding:clamp(12px,2.2vw,32px);overflow-wrap:anywhere}
+article hr{border:0;border-top:1px solid var(--line);margin:1.2rem 0}
+.tag{display:inline-block;padding:.26rem .55rem;border:1px solid var(--line);border-radius:4px;background:#172c35;color:var(--ink);font-size:14px;line-height:1.5;margin:.15rem .25rem .14rem 0;text-decoration:none}
+a.tag:hover{background:#21454c}
+.reward{color:var(--gold);border-color:#695237}
+.won{color:var(--mint)} .lost{color:#ffaf97}
+.map{position:relative;aspect-ratio:3/2;max-width:780px;margin:.7rem auto;background:#0a1b2b;border:1px solid #44606b;border-radius:6px}
+.map svg{width:100%;height:100%;display:block}
+.marker{position:absolute;transform:translate(-50%,-50%);width:2.25%;aspect-ratio:1;min-width:8px;display:grid;place-items:center}
+.marker i{width:76%;aspect-ratio:1;border:2px solid currentColor;background:#09212b;box-shadow:0 0 0 1.2px #05111f,0 1px 5px #0008;border-radius:50%}
+.marker.node i{width:100%;transform:rotate(45deg);border-radius:1px}
+.marker.tower i{border-radius:1px;width:100%}
+.marker.mine i{background:currentColor}
+.marker:hover,.marker:focus,.marker[aria-current]{z-index:2}
+.marker:hover i,.marker:focus i,.marker[aria-current] i{outline:2px solid white;outline-offset:3px}
+.legend{display:flex;gap:.4rem 1.1rem;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.grid,.photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:.7rem;margin-top:.6rem}
+.grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.photos a{text-decoration:none;display:block}
+img{display:block;width:100%;height:auto;border-radius:5px;margin:.35rem 0}
+.photos img{max-height:240px;object-fit:contain;background:#091419}
+.grid img{max-width:384px}
+.log div{display:flex;gap:1rem;border-top:1px solid var(--line);padding:.35rem .1rem}
+.log b{color:var(--gold);font-weight:500;min-width:2.6rem;font-variant-numeric:tabular-nums}
+details{margin:.8rem 0} summary{padding:.4rem 0}
+footer{padding-top:1.2rem;padding-bottom:2rem;font-size:13px}
+footer a{margin-left:.8rem}
+@media(max-width:760px){
+ header{padding-top:.9rem}h1{font-size:1.8rem}h2{font-size:1.5rem}
+ main{display:block}aside{position:static;margin-bottom:.75rem;max-height:305px}
+ #tools{display:flex;flex-wrap:wrap;gap:.4rem;padding:.55rem}#tools select{flex:1;min-width:8rem}#list{max-height:144px}
+ #tools .switch{flex:1}.switch button{padding:.38rem .55rem}
+ nav a{font-size:14px;padding:.45rem} .item{padding:.45rem .8rem}
+ .marker i{border-width:1px}
+}
+</style>
+<header>
+ <div><div class="eyebrow">High Elves · 1400–1459</div><h1>Merlin’s campaign atlas</h1></div>
+ <div><strong>720 turns · 265 points</strong><small>Defeat by Sss’ra’s Spell of Mastery</small></div>
+</header>
+<nav aria-label="Collections" id="tabs"></nav>
+<main>
+ <aside>
+  <div id="tools">
+   <input type="search" id="search" aria-label="Search this collection" placeholder="Search this collection">
+   <select id="filter" aria-label="Filter this collection"></select>
+   <div class="switch"><button id="prev" aria-label="Previous">←</button><span aria-live="polite" id="count"></span><button id="next" aria-label="Next">→</button></div>
+  </div>
+  <div id="list"></div>
+ </aside>
+ <article id="page"></article>
+</main>
+<footer><span>Private campaign record · Coordinates start at zero · T denotes campaign turn</span>
+ <div>Download CSV <a href="sites.csv">Sites</a><a href="battles.csv">Battles</a><a href="spells.csv">Casts</a></div></footer>
+<script>
+"use strict";
+const data=__DATA__;
+const $=id=>document.getElementById(id), esc=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+const byPlace=loc=>loc.join("-"), loc=([z,x,y])=>(z==="Both"?"Both planes":z)+" · "+x+", "+y;
+const tag=(text,cls="")=>'<span class="tag '+cls+'">'+esc(text)+'</span>';
+const link=(obj,text,css="tag")=>'<a class="'+css+'" href="#'+obj.key+'">'+esc(text)+'</a>';
+const turns=f=>f.turn?"T"+f.turn:"Setup";
+function grouped(items){
+ const groups=new Map();
+ for(const name of items)groups.set(name,1+(groups.get(name)||0));
+ return [...groups].map(([name,n])=>(n>1?n+" × ":"")+name).join(", ");
+}
+function key(item,section,slug){
+ item.key=section+"/"+slug;
+ return item;
+}
+const sites=data.sites.sort((a,b)=>(b.turn||0)-(a.turn||0)||a.kind.localeCompare(b.kind));
+const {battles,frames,checks}=data;
+const spells=Object.keys(data.studio).sort().map(name=>key({name,casts:[],fights:[]},"spell",name.replaceAll(" ","-")));
+const spellByName=Object.fromEntries(spells.map(s=>[s.name,s]));
+const siteByPlace=Object.fromEntries(sites.map(s=>[byPlace(s.location),s]));
+for(const s of sites){
+ key(s,"site",byPlace(s.location));
+ s.fights=battles.filter(b=>b.site&&byPlace(b.location)===byPlace(s.location));
+ s.title=s.kind+" · "+s.location.slice(1).join(", ");
+ s.desc=(s.turn?turns(s)+" · Merlin": "Other forces")+" · "+(s.location[0]==="Both"?"Both planes":s.location[0]);
+ s.search=[...s.guards,...(s.items||[]),...s.fights.flatMap(b=>b.spells.flat())];
+}
+for(const b of battles){
+ key(b,"battle",b.step);
+ b.title=turns(b)+" · "+(b.site||(b.attacking?"Attack":"Defense"));
+ b.desc=b.result+" · "+loc([b.plane,...b.location.slice(1)]);
+ b.search=["#"+b.step,...b.sides.flat(),...b.log.map(e=>e[1])];
+ for(const [caster,spell] of b.spells){
+   const s=spellByName[spell];s.casts.push(caster);
+   if(s.fights.at(-1)!==b)s.fights.push(b);
+ }
+}
+for(const s of spells){
+ s.title=s.name;s.merlin=s.casts.filter(c=>c==="Merlin").length;
+ s.desc=s.casts.length+" total · "+s.merlin+" by Merlin";
+ s.search=[...s.casts,...s.fights.map(turns)];
+}
+for(const f of frames){
+ key(f,"frame",f.step);f.caption=f.title;f.title=turns(f)+" · "+f.name;f.desc=f.caption||f.screen;
+ f.search=[f.screen,"#"+f.step];
+}
+for(const q of checks){
+ key(q,"check",q.name);q.desc=(q.turn?"T"+q.turn+" case":"Fixture")+" · "+q.commit;q.search=[q.name];
+}
+const groups={
+ site:["Sites",sites,{"Merlin’s rewards":s=>s.items,"Books & retorts":s=>s.items?.some(v=>/spellbook|Retort/.test(v)),
+ "Cleared by others":s=>!s.items,"Nodes":s=>s.kind.endsWith("Node"),"Towers":s=>s.kind==="Tower",
+ "Dwellings":s=>!s.kind.endsWith("Node")&&s.kind!=="Tower","Arcanus":s=>s.planes.includes("Arcanus"),"Myrror":s=>s.planes.includes("Myrror")}],
+ battle:["Battles",battles,{"Guardians":b=>b.site,"Field & city":b=>!b.site,...Object.fromEntries(
+ ["Won","Lost","Retreated","Enemy fled","Stalemate"].map(x=>[x,b=>b.result===x]))}],
+ spell:["Spells",spells,{"Cast by Merlin":s=>s.merlin,"Other casters only":s=>!s.merlin}],
+ frame:["Campaign",frames,{"Setup":f=>f.turn<=1,"Battles":f=>/combat/i.test(f.screen),
+ "Treasure":f=>f.screen.includes("Treasure"),"Last campaign year":f=>f.turn>708}],
+ check:["Fix checks",checks,{}]
+};
+function photos(deck) {
+ return '<div class="photos">'+deck.map(f=>'<a href="#'+f.key+'"><img loading="lazy" src="'+f.preview+'" alt=""><small>'+esc(f.title)+'</small></a>').join("")+'</div>';
+}
+function fights(list){
+ return list.map(b=>link(b,b.title+" · "+b.desc,b.result==="Lost"?"tag lost":b.result==="Won"?"tag won":"tag")).join("");
+}
+function heading(kicker,title,summary){
+ return '<div class="eyebrow">'+esc(kicker)+'</div><h2>'+esc(title)+'</h2><p>'+esc(summary)+'</p>';
+}
+function planeMap(s,plane) {
+ const terrain=data.maps[plane==="Arcanus"?0:1];
+ let land="";
+ terrain.forEach((row,y)=>{for(const seg of row.matchAll(/[+.]+/g))land+="M"+seg.index+" "+y+"h"+seg[0].length+"v1h-"+seg[0].length+"Z";});
+ const markers=sites.filter(v=>v.planes.includes(plane)).map(v=>{
+   const [,x,y]=v.location;
+   const color=({"Nature Node":"#9cfb9f","Chaos Node":"#ff896f","Sorcery Node":"#7fc9ff",Tower:"#d6b0ff"})[v.kind]||"#ffda8a";
+   const cls=v.kind.endsWith("Node")?"node":v.kind==="Tower"?"tower":"";
+   const hint=esc(v.title+" · "+(v.items?turns(v)+" Merlin":"Other forces"));
+   return '<a class="marker '+cls+(v.items?" mine":"")+'" style="color:'+color+';left:'+((x+.5)/60*100)+'%;top:'+((y+.5)/40*100)+'%" '+
+    (v===s?'aria-current="location" ':'')+'aria-label="'+hint+'" title="'+hint+'" href="#'+v.key+'"><i></i></a>';
+ }).join("");
+ return '<h3>'+plane+'</h3><div class="map"><svg viewBox="0 0 60 40" aria-hidden="true"><path fill="#275455" d="'+land+
+  '"/><defs><pattern id="grid'+plane+'" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5V0H5" fill="none" stroke="#a4d1d3" opacity=".25" stroke-width=".05"/></pattern></defs><rect width="60" height="40" fill="url(#grid'+plane+')"/></svg>'+markers+'</div>';
+}
+function sitePage(s){
+ const summary=s.turn?(s.fights.length?"Merlin won here on ":"Merlin entered without a fight on ")+turns(s)+"."
+   :"Other forces finished this site. The recorder does not identify the victor.";
+ const chosen=s.fights.at(-1);
+ const relevant=frames.filter(f=>s.step&&f.step>=(chosen?.start??s.step-3)&&f.step<=s.step+1);
+ return heading(loc(s.location),s.kind,summary)+
+   (s.items?.length?tag(grouped(s.items),"reward"):"")+
+   '<p><small>Initial guardians · '+esc(grouped(s.guards)||"None")+'</small></p>'+
+   (s.fights.length?'<h3>Guardian battles</h3>'+fights(s.fights):"")+
+   '<hr><div class="spread"><div class="legend"><span>◆ Node</span><span>● Dwelling</span><span>■ Tower</span><span>Filled · Merlin</span><span>Hollow · Others</span></div>'+
+   ["Arcanus","Myrror"].filter(plane=>!s.planes.includes(plane)).map(plane=>link(sites.find(v=>v.location[0]===plane),"View "+plane+" →")).join("")+'</div>'+
+   s.planes.map(plane=>planeMap(s,plane)).join("")+
+   '<small>Terrain on T606 · Select an opening site to see its history. A shared tower counts once.</small>'+
+   (relevant.length?'<h3>Campaign captures</h3>'+photos(relevant):"")+
+   '<details><summary>How to read this survey</summary><p>The two planes contain 30 nodes, 57 dwellings and 6 shared towers. Merlin collected 46 rewards. His forces lost or retreated at two sites later finished by others. A further Ruins marker appeared briefly at Arcanus (13, 14) on T161, where Freya had founded Vordinax. It is outside the January inventory. By T606 no encounters remained. Control of a cleared node can still change.</p></details>';
+}
+function battlePage(b){
+ const site=b.site&&siteByPlace[byPlace(b.location)];
+ const taken=site&&b.result==="Won";
+ const pics=frames.filter(f=>f.step>=b.start&&f.step<=(taken?site.step+1:b.step));
+ const spot=loc([b.plane,...b.location.slice(1)]);
+ const end=b.result==="Stalemate"?"50-round limit · the defenders held":"Result in round "+b.rounds;
+ const titles=b.sides.length?'<h3>First visible formations</h3>'+b.sides.map((units,i)=>
+   '<p><b>'+(i?"Defenders":"Attackers")+'</b> · '+esc(grouped(units)||"No visible units")+'</p>').join(""):"<p>Battle resolved between observations. No opening roster was recorded.</p>";
+ const castNames=[...new Set(b.spells.map(pair=>pair[1]))];
+ return heading(turns(b)+" · "+spot+" · #"+b.step,(b.site||"Field or city")+" · "+b.result,(b.attacking?"Merlin attacked":"Merlin defended")+" · "+end)+
+   (site?link(site,"Site history"):"")+(taken?site.items.map(i=>tag(i,"reward")).join(""):"")+titles+
+   '<h3>Spell log</h3>'+(castNames.length?castNames.map(n=>link(spellByName[n],n)).join("")+
+   b.log.filter(pair=>/ casts? /.test(pair[1])).map(([r,l])=>'<small>Round '+r+' · '+esc(l)+'</small>').join(""):'<p>No casts recorded.</p>')+
+   (pics.length?'<h3>Campaign captures</h3>'+photos(pics):'<small>No named capture in this battle.</small>')+
+   (b.log.length?'<details><summary>Complete combat log · '+b.log.length+' entries</summary><div class="log">'+
+    b.log.map(([r,l])=>'<div><b>R'+r+'</b><span>'+esc(l)+'</span></div>').join("")+'</div></details>':"<p>No combat messages were recorded before retreat.</p>");
+}
+function spellPage(s){
+ let heroCasts=s.fights.filter(b=>b.spells.some(([u,v])=>u==="Merlin"&&v===s.name));
+ return heading("Tactical magic · "+s.desc,s.name,grouped(s.casts))+
+   '<h3>Combat Studio</h3><small>Separate checks using the updated renderer. Each sequence shows a controlled outcome.</small>'+
+   Object.entries(data.studio[s.name]).map(([variant,take])=>'<h3>'+esc(variant)+'</h3><div class="grid">'+
+   take.map(([id,label,tick])=>'<a href="studio/'+id+'.jpg"><img alt="" loading="lazy" src="studio/'+id+'.jpg"><small>'+esc(label)+' · tick '+tick+'</small></a>').join("")+'</div>').join("")+
+   (heroCasts.length?'<h3>Merlin’s battles</h3>'+fights(heroCasts):"")+
+   (heroCasts.length!==s.fights.length?'<h3>Other battles</h3>'+fights(s.fights.filter(b=>!heroCasts.includes(b))):"");
+}
+function photoPage(f){
+ const check=!!f.commit;
+ const match=!check&&battles.find(b=>b.start<=f.step&&b.step>=f.step);
+ const own=!check&&sites.find(s=>s.step<=f.step&&f.step<=s.step+1);
+ const title=check?f.title:f.name;
+ return heading(check?"Follow-up check · "+f.commit:"Campaign · "+turns(f)+" · #"+f.step,title,
+    check?"Isolated playback or controlled fixture. The turn refers to the campaign case.":f.desc)+
+   '<a href="'+f.preview+'" target="_blank"><img alt="'+esc(title)+'" src="'+f.preview+'"></a>'+
+   '<div class="spread"><a href="'+f.path+'">Full resolution · '+f.path.split(".").at(-1).toUpperCase()+'</a><a href="'+f.preview+'">Browser preview</a></div>'+
+   (match?link(match,"Battle log"):"")+(own?link(own,"Site record"):"")+
+   (check?'<h3>Related checks</h3>'+photos(checks.filter(q=>q!==f&&q.commit===f.commit)):"");
+}
+const draw={site:sitePage,battle:battlePage,spell:spellPage,frame:photoPage,check:photoPage};
+const views=Object.values(groups).flatMap(g=>g[1]), lookup=new Map(views.map(v=>[v.key,v]));
+const pages=$("page"), search=$("search"), options=$("filter"), list=$("list");
+let section,shown=[],selected;
+function update(requested=selected){
+ const data=groups[section];
+ const test=data[2][options.value]||(()=>true);
+ const term=search.value.toLowerCase().trim();
+ const query=/^t\d+$/.test(term)?new RegExp("\\b"+term+"\\b"):null;
+ shown=data[1].filter(obj=>{
+   if(!test(obj))return false;
+   const text=[obj.title,obj.desc,...obj.search].join(" ").toLowerCase();
+   return query?query.test(text):text.includes(term);
+ });
+ selected=shown.includes(requested)?requested:shown[0];
+ const pos=shown.indexOf(selected);
+ $("count").textContent=selected?(pos+1)+" / "+shown.length:"0 matches";
+ $("prev").disabled=pos<=0;$("next").disabled=pos<0||pos>=shown.length-1;
+ list.innerHTML=shown.map(obj=>'<a href="#'+obj.key+'" class="item" '+(obj===selected?'aria-current="true"':'')+'>'+
+   esc(obj.title)+'<small>'+esc(obj.desc)+'</small></a>').join("");
+ if(!selected){
+   pages.innerHTML='<h2>No matches</h2><p>Try another name, turn or location.</p><button id="reset">Clear filters</button>';
+   $("reset").onclick=()=>{options.selectedIndex=0;search.value="";update()};return;
+ }
+ if(location.hash!=="#"+selected.key)history.replaceState(null,"","#"+selected.key);
+ const current=list.querySelector("[aria-current]");
+ const delta=current.getBoundingClientRect().top-list.getBoundingClientRect().top;
+ if(delta<0||delta+current.clientHeight>list.clientHeight)list.scrollTop+=delta-list.clientHeight/3;
+ pages.innerHTML=draw[section](selected);
+}
+function navigate(){
+ const target=lookup.get(location.hash.slice(1))||sites[0];
+ const tab=target.key.split("/")[0];
+ if(tab!==section){
+   section=tab;
+   $("tabs").innerHTML=Object.entries(groups).map(([id,[label,deck]])=>'<a '+(id===section?'aria-current="page"':'')+
+     ' href="#'+deck[0].key+'">'+label+" · "+deck.length+"</a>").join("");
+   options.innerHTML=["All "+groups[section][0].toLowerCase(),...Object.keys(groups[section][2])].map(s=>"<option>"+esc(s)+"</option>").join("");
+   search.value="";
+ }else if(!shown.includes(target)){search.value="";options.selectedIndex=0}
+ update(target);
+ if(pages.getBoundingClientRect().top<0)pages.scrollIntoView();
+}
+function step(delta){
+ const newObj=shown[shown.indexOf(selected)+delta];
+ if(newObj)location.hash=newObj.key;
+}
+$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+options.onchange=()=>update();search.oninput=()=>update();
+window.onhashchange=navigate;
+document.addEventListener("keydown",e=>{
+ if(e.target.matches("input,select")||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();step(e.key==="ArrowRight"?1:-1)}
+});
+navigate();
+</script>
+</html>

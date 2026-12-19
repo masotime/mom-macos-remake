@@ -45,11 +45,11 @@ def archive(path, copy):
     tmp.replace(copy)
 
 
-def publish_frames(refs, site, keep_png):
+def publish_frames(refs, site, keep_png, *, source=base):
     originals = {}
     for ref in refs:
         run, name = ref.split("/")
-        originals[ref] = base/run/"captures"/(name+".png")
+        originals[ref] = source/run/"captures"/(name+".png")
     candidates = ((screenshots.resolve(src), site/"frames"/(ref+".png"))
                   for ref, src in originals.items())
     screenshots.archive_new(candidates, keep_png)
