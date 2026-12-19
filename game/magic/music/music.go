@@ -166,6 +166,7 @@ type MusicEventSetVolume struct {
 
 type Songs struct {
     Songs []Song
+    finished bool // a one-shot ended while its screen is still open
 }
 
 func (song Songs) Choose() Song {
@@ -211,6 +212,7 @@ type Music struct {
 
     // queue of songs being played. a new song can be pushed on top, or popped off
     songQueue []Songs
+    oneShot <-chan PlaybackProgress
 }
 
 func MakeMusic(cache *lbx.LbxCache) *Music {
@@ -269,13 +271,13 @@ func (music *Music) SetMusicEnabled(enabled bool) {
     } else if len(music.songQueue) > 0 {
         // resume whatever song context is currently active, rather than waiting
         // for the next natural PlaySong/PushSong call somewhere else in the game
-        music.PlaySong(music.songQueue[len(music.songQueue) - 1].Choose())
+        music.resumeQueue()
     }
 }
 
 func (music *Music) PushSongs(songs... Song) {
     music.songQueue = append(music.songQueue, Songs{Songs: songs})
-    music.PlaySong(music.songQueue[len(music.songQueue)-1].Choose())
+    music.resumeQueue()
 }
 
 func (music *Music) PushSong(index Song){
@@ -283,19 +285,18 @@ func (music *Music) PushSong(index Song){
 }
 
 func (music *Music) PopSong(){
-    if len(music.songQueue) > 0 {
-        music.songQueue = music.songQueue[:len(music.songQueue)-1]
-        music.Stop()
-        if len(music.songQueue) > 0 {
-            music.PlaySong(music.songQueue[len(music.songQueue)-1].Choose())
+    if n := len(music.songQueue); n > 0 {
+        finished := music.songQueue[n-1].finished
+        music.songQueue = music.songQueue[:n-1]
+        if !finished {
+            music.resumeQueue()
         }
     }
 }
 
 func (music *Music) ClearSongQueue(){
-    for len(music.songQueue) > 0 {
-        music.PopSong()
-    }
+    music.songQueue = nil
+    music.Stop()
 }
 
 func (music *Music) LoadSong(index Song) (*smf.SMF, error) {
@@ -435,6 +436,11 @@ func (music *Music) PlaySong(index Song, options... PlayOptions){
 
     log.Printf("Playing song %v", index)
     music.Stop()
+    if !index.repeat() && music.activeSong() > 0 {
+        progress := make(chan PlaybackProgress, 1)
+        music.oneShot = progress
+        options = append(options, PlayOptions{Progress: progress})
+    }
 
     music.done, music.cancel = context.WithCancel(context.Background())
 
@@ -478,6 +484,7 @@ func (music *Music) PlaySong(index Song, options... PlayOptions){
 func (music *Music) Stop() {
     music.cancel()
     music.wait.Wait()
+    music.oneShot = nil
 
     music.volumeMutex.Lock()
     music.MusicEvents = nil
@@ -608,8 +615,7 @@ func (music *Music) RenderCue(index Song, ticks int) ([]byte, error) {
         return nil, err
     }
     if ticks == 0 {
-        const release = 150
-        ticks = int(math.Ceil(midi.GetLength().Seconds()*60)) + release
+        ticks = int(math.Ceil(midi.GetLength().Seconds()*60)) + releaseTicks
         if ticks < 1 || ticks > maxCueTicks {
             return nil, fmt.Errorf("cue %d is too long for a preview", index)
         }

@@ -606,14 +606,17 @@ func MakeGameWithModel(lbxCache *lbx.LbxCache, music *musiclib.Music, gameSettin
         game.DrawGame(screen)
     })
 
-    game.Music.PushSongs(musiclib.SongBackground1, musiclib.SongBackground2, musiclib.SongBackground3)
-
     return game
 }
 
+// A save can be decoded while a different game still owns the shared player.
+// Wait until the previous screen has released it before starting this score.
+func (game *Game) StartMusic() {
+    game.Music.PushSongs(musiclib.SongBackground1, musiclib.SongBackground2, musiclib.SongBackground3)
+}
 
 func (game *Game) Shutdown() {
-    game.Music.Stop()
+    game.Music.ClearSongQueue()
 }
 
 func (game *Game) UpdateImages() {

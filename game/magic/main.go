@@ -449,6 +449,7 @@ func runGameInstance(game *gamelib.Game, yield coroutine.YieldFunc, magic *Magic
         game.Shutdown()
     }()
     magic.campaign = game
+    game.StartMusic()
     defer func(){ magic.campaign = nil }()
     game.GameLoader = gameLoader
 
@@ -480,6 +481,7 @@ func runGameInstance(game *gamelib.Game, yield coroutine.YieldFunc, magic *Magic
                 if scale.HD { newGame.InheritMapView(game) }
                 game.Shutdown()
                 game = newGame
+                game.StartMusic()
                 magic.campaign = game
                 game.GameLoader = gameLoader
                 game.Model.CurrentPlayer = 0
@@ -536,7 +538,6 @@ func initializeCampaign(magic *MagicGame, settings setup.NewGameSettings, humanW
     if layout != nil {
         rivals = game.ChooseOpponents(humanWizard, settings.Opponents)
         if err := sites.checkRoster(humanWizard, rivals); err != nil {
-            game.Music.PopSong()
             return nil, err
         }
     }
@@ -988,6 +989,9 @@ func (game *MagicGame) Update() error {
         game.MainCoroutine.Stop()
     }
 
+    if game.Music != nil {
+        game.Music.Update()
+    }
     err := game.MainCoroutine.Run()
     if err != nil {
         if errors.Is(err, coroutine.CoroutineFinished) || errors.Is(err, coroutine.CoroutineCancelled) {

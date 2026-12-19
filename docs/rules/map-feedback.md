@@ -11,3 +11,9 @@ The [town panel](../../game/magic/cityview/hd_scout.go), [pointer summary and Su
 ## Detect Magic
 
 Rival [unit, hero, champion and item arrivals](../../game/magic/game/game.go) now play the same 0–400 sequence as a personal summon. They used to skip to tick 300. Reporting still requires Detect Magic, contact and Enemy Spells. The visitor starts below the circle, the caster raises a hand, and the report waits for acknowledgement. No rival coordinates or private item or hero details are added. The [Studio](../../macos/studios/README.md#summoning) can preview this full report or jump to the release for development. Check `TestSummoningControls` and `TestReportHold`.
+
+## Idle music
+
+The previous campaign could stop a newly loaded campaign's score because they share one music player. [Campaign handoff](../../game/magic/main.go) now starts background music after the previous campaign releases it. A second reproducible gap came from holding a one-time prompt past the end of its fanfare. [Music.Update](../../game/magic/music/queue.go) watches the audio timeline, lets the last notes decay, then resumes the underlying track once. The prompt can still be acknowledged or skipped at any time. Dismissing a finished prompt leaves the resumed track alone.
+
+Checked with a muted background instance of the Mac app using a disposable copy of the turn-zero campaign. The player clock advanced through two complete loops after reload. A held summoning cue resumed the score after about 29 seconds, and a held discovery cue after about 21 seconds. Also checked early dismissal and all six overland tracks through 15 minutes each of offline synthesis. See [queue regressions](../../game/magic/music/queue_test.go). These checks do not identify the exact cause of a past pause or simulate a sleeping Mac.
