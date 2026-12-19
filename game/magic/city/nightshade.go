@@ -7,26 +7,60 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
 
-func (c *City) EffectiveNightshade() int {
-	if c.Outpost {
+// NightshadeProtection describes the local defense, including deposits the
+// town cannot currently use. Strength is shared by all dispel checks.
+type NightshadeProtection struct {
+	Building          building.Building
+	Usable, Corrupted int
+}
+
+func (n NightshadeProtection) Active() int {
+	if n.Building == building.BuildingNone {
 		return 0
+	}
+	return n.Usable
+}
+
+func (n NightshadeProtection) Strength() int { return 100 * n.Active() }
+
+// Nightshade reads current buildings and tiles so a sale, meteor or
+// purification takes effect immediately.
+func (c *City) Nightshade() NightshadeProtection { return c.nightshade(true) }
+
+func (c *City) nightshade(includeInactive bool) NightshadeProtection {
+	var n NightshadeProtection
+	if c.Outpost || c.CatchmentProvider == nil {
+		return n
 	}
 	for _, b := range []building.Building{
 		building.BuildingShrine, building.BuildingTemple, building.BuildingParthenon, building.BuildingCathedral,
 		building.BuildingSagesGuild, building.BuildingOracle, building.BuildingAlchemistsGuild,
 		building.BuildingWizardsGuild, building.BuildingAnimistsGuild,
 	} {
-		if c.Buildings.Contains(b) {
-			count := 0
-			for _, tile := range c.GetCatchmentArea() {
-				if tile.GetBonus() == data.BonusNightshade {
-					count++
-				}
-			}
-			return count
+		if c.Buildings != nil && c.Buildings.Contains(b) {
+			n.Building = b
+			break
 		}
 	}
-	return 0
+	// Turn processing can skip the catchment scan in unequipped towns.
+	if n.Building == building.BuildingNone && !includeInactive {
+		return n
+	}
+	for _, tile := range c.GetCatchmentArea() {
+		if tile.RawBonus() != data.BonusNightshade {
+			continue
+		}
+		if tile.GetBonus() == data.BonusNone {
+			n.Corrupted++
+		} else {
+			n.Usable++
+		}
+	}
+	return n
+}
+
+func (c *City) EffectiveNightshade() int {
+	return c.nightshade(false).Active()
 }
 
 // A single cast can meet several defenses. Report what actually fired
@@ -46,8 +80,8 @@ func (c *City) CheckSpellCounters(spell spellbook.Spell, cost int, owner spellbo
 		Consecration: (spell.Magic == data.ChaosMagic || spell.Magic == data.DeathMagic) && c.HasEnchantment(data.CityEnchantmentConsecration),
 		Ward:         c.IsProtectedAgainst(spell.Magic),
 	}
-	if plants := c.EffectiveNightshade(); plants > 0 {
-		r.Nightshade = spellbook.RollDispelChance(spellbook.ComputeDispelChance(100*plants, cost, spell.Magic, owner))
+	if strength := c.nightshade(false).Strength(); strength > 0 {
+		r.Nightshade = spellbook.RollDispelChance(spellbook.ComputeDispelChance(strength, cost, spell.Magic, owner))
 	}
 	return r
 }
@@ -61,7 +95,7 @@ func (c *City) MaybeDispelNightshade() {
 }
 
 func (c *City) dispelCurses(roll func(int) int) {
-	strength := 100 * c.EffectiveNightshade()
+	strength := c.nightshade(false).Strength()
 	if strength == 0 {
 		return
 	}

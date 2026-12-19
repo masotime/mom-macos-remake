@@ -1015,7 +1015,7 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
     }
 
     if scale.HD {
-        spells := cityMagicList{group: group, book: &help, cache: cityScreen.LbxCache, images: &cityScreen.ImageCache, selectSpell: chooseEnchantment}
+        spells := cityMagicList{group: group, book: &help, viewer: cityScreen.Player.GetBanner(), selectSpell: chooseEnchantment}
         spells.add(cityScreen.City, image.Rect(140, 51, 209, 92))
     } else {
         enchantmentAreaRect := image.Rect(140, 51, 140 + 60, 93)
@@ -2853,7 +2853,7 @@ func SimplifiedView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.P
             }
         }
         if scale.HD {
-            spells := cityMagicList{group: group, book: &help, cache: cache, images: &imageCache, selectSpell: chooseEnchantment, fade: func() float32 {return getAlpha()}}
+            spells := cityMagicList{group: group, book: &help, viewer: player.GetBanner(), selectSpell: chooseEnchantment, fade: func() float32 {return getAlpha()}}
             spells.add(city, image.Rect(141, 52, panel.Dx()-7, 90).Add(panel.Min))
             return
         }

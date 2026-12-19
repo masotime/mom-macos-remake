@@ -152,7 +152,9 @@ func (c *City) NextPopulation(rate int) int {
 	}
 }
 
-func (c *City) outpostChances() (int, int) {
+// OutpostChances returns the independent monthly chances of gaining and
+// losing houses, in percent. It does not make either roll.
+func (c *City) OutpostChances() (int, int) {
 	growth := c.BaseFoodLevel()
 	switch c.Race {
 	case data.RaceBarbarian, data.RaceHalfling:
@@ -202,7 +204,7 @@ func (c *City) GrowOutpost() CityEvent {
 }
 
 func (c *City) growOutpost(roll func(int) int) CityEvent {
-	growth, loss := c.outpostChances()
+	growth, loss := c.OutpostChances()
 	houses := c.GetOutpostHouses()
 	if roll(100) < growth {
 		houses += 1 + roll(3)

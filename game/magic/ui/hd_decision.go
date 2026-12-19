@@ -70,8 +70,14 @@ func (d decisionBox) draw(dst *ebiten.Image, pic *util.Animation, center bool, a
 // MakeHDDecision presents up to three choices in left-to-right order. A
 // single informational choice can also be dismissed by clicking the panel.
 func MakeHDDecision(c UIContainer, layer UILayer, message string, center bool, picture *util.Animation, choices ...Selection) []*UIElement {
-	const ticks = 7
 	d := layoutDecision(message, picture != nil)
+	return decisionControls(c, layer, d.panel.Max.Y-25, func(dst *ebiten.Image, alpha float32) {
+		d.draw(dst, picture, center, alpha)
+	}, choices)
+}
+
+func decisionControls(c UIContainer, layer UILayer, y int, draw func(*ebiten.Image, float32), choices []Selection) []*UIElement {
+	const ticks = 7
 	a := c.MakeFadeIn(ticks)
 	closing := false
 	var elements []*UIElement
@@ -97,7 +103,7 @@ func MakeHDDecision(c UIContainer, layer UILayer, message string, center bool, p
 			}
 		},
 		RightClick: func(*UIElement) {},
-		Draw:       func(_ *UIElement, dst *ebiten.Image) { d.draw(dst, picture, center, a()) },
+		Draw:       func(_ *UIElement, dst *ebiten.Image) { draw(dst, a()) },
 	}
 	elements = append(elements, shield)
 	for i, choice := range choices {
@@ -109,7 +115,6 @@ func MakeHDDecision(c UIContainer, layer UILayer, message string, center bool, p
 			spacing, halfWidth = 32, 29
 		}
 		cx := 160 + (2*i+1-len(choices))*spacing
-		y := d.panel.Max.Y - 25
 		pressed := false
 		elements = append(elements, &UIElement{
 			Layer: layer, Rect: image.Rect(cx-halfWidth, y, cx+halfWidth, y+16),

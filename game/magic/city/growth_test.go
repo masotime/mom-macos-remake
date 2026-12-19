@@ -168,7 +168,7 @@ func TestCropAndOutpost(t *testing.T) {
 		t.Fatal(c.FoodProductionRate(), c.MaximumCitySize())
 	}
 	c.Population, c.Outpost = 800, true
-	if growth, loss := c.outpostChances(); growth != 40 || loss != 15 {
+	if growth, loss := c.OutpostChances(); growth != 40 || loss != 15 {
 		t.Fatal(growth, loss)
 	}
 	rolls := []int{39, 2, 15}

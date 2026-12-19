@@ -718,7 +718,12 @@ func (tile *FullTile) GetBonus() data.BonusType {
     if tile.Corrupted() {
         return data.BonusNone
     }
+    return tile.RawBonus()
+}
 
+// RawBonus identifies the deposit even when it cannot supply a city.
+// Yields, equipment and active defenses must use GetBonus instead.
+func (tile *FullTile) RawBonus() data.BonusType {
     bonus, ok := tile.Extras[ExtraKindBonus]
     if ok {
         return bonus.(*ExtraBonus).Bonus

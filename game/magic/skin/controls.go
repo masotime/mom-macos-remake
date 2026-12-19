@@ -153,6 +153,15 @@ func label(dst *ebiten.Image, s string, box image.Rectangle, size float64, c col
 // PixelLabel keeps the standard typography while allowing a scrolling
 // view to move the label by a single output pixel. Size is in logical units.
 func PixelLabel(dst *ebiten.Image, s string, r image.Rectangle, size float64, c color.NRGBA, alpha float32, center bool) {
+	paintLabel(dst, s, r, size, c, color.NRGBA{}, alpha, center)
+}
+
+// OutlinedText uses a sub-logical-pixel rim for dark type on a dark panel.
+func OutlinedText(dst *ebiten.Image, s string, box image.Rectangle, size float64, c, rim color.NRGBA, alpha float32) {
+	paintLabel(dst, s, scale.ScaleRect(box), size, c, rim, alpha, false)
+}
+
+func paintLabel(dst *ebiten.Image, s string, r image.Rectangle, size float64, c, rim color.NRGBA, alpha float32, center bool) {
 	if s == "" || r.Empty() || alpha <= 0 {
 		return
 	}
@@ -167,7 +176,16 @@ func PixelLabel(dst *ebiten.Image, s string, r image.Rectangle, size float64, c 
 	op.Filter = ebiten.FilterLinear
 	op.GeoM.Scale(k, k)
 	op.GeoM.Translate(math.Round(x), math.Round((float64(r.Min.Y+r.Max.Y)-h*k)/2))
-	if c.R > 120 {
+	if rim.A != 0 {
+		radius := max(1, scale.Scale(.29))
+		for i := range 8 {
+			sin, cos := math.Sincos(float64(i) * math.Pi / 4)
+			stroke := op
+			stroke.ColorScale.ScaleWithColor(fade(rim, alpha))
+			stroke.GeoM.Translate(radius*cos, radius*sin)
+			text.Draw(dst, s, face, &stroke)
+		}
+	} else if c.R > 120 {
 		shadow := op
 		shadow.ColorScale.ScaleWithColor(fade(color.NRGBA{0, 0, 0, 185}, alpha))
 		shadow.GeoM.Translate(1, 2)

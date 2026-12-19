@@ -67,11 +67,16 @@ type helpLayout struct {
 	box      image.Rectangle
 	lines    []helpLine
 	overflow int
+	footer   int
 }
 
 // Values are logical pixels. Wrap and draw with the same font metrics. The
 // opaque page begins ten units inside the edge of the painted binding.
 func layoutHelp(entries []help.HelpEntry, art *ebiten.Image) helpLayout {
+	return layoutHelpPage(entries, art, 0)
+}
+
+func layoutHelpPage(entries []help.HelpEntry, art *ebiten.Image, footer int) helpLayout {
 	const height = 190
 	var page helpLayout
 	for _, config := range []struct {
@@ -193,10 +198,10 @@ func layoutHelp(entries []help.HelpEntry, art *ebiten.Image) helpLayout {
 				}
 			}
 		}
-		total := top + 32
+		total := top + 32 + footer
 		h := min(height, total)
 		left, y := (320-config.width)/2, (200-h)/2
-		page = helpLayout{box: image.Rect(left, y, left+config.width, y+h), lines: lines, overflow: total - h}
+		page = helpLayout{box: image.Rect(left, y, left+config.width, y+h), lines: lines, overflow: total - h, footer: footer}
 		if page.overflow == 0 {
 			break
 		}
@@ -207,6 +212,7 @@ func layoutHelp(entries []help.HelpEntry, art *ebiten.Image) helpLayout {
 func (page helpLayout) draw(dst *ebiten.Image, alpha float32, offset int) {
 	DrawHDHelpPanel(dst, page.box, alpha)
 	inner := page.box.Inset(16)
+	inner.Max.Y -= page.footer
 	visible := dst.SubImage(scale.ScaleRect(inner.Inset(-2))).(*ebiten.Image)
 	for _, line := range page.lines {
 		r := line.box.Add(inner.Min).Sub(image.Pt(0, offset))
@@ -226,6 +232,21 @@ func (page helpLayout) draw(dst *ebiten.Image, alpha float32, offset int) {
 		y := inner.Min.Y + (inner.Dy()-12)*offset/page.overflow
 		skin.Fill(dst, image.Rect(inner.Max.X+3, y, inner.Max.X+4, y+12), helpRed, alpha)
 	}
+}
+
+// MakeHDHelpWithActions keeps the action buttons on the parchment even if
+// the article needs to scroll. It uses the normal decision release guards.
+func MakeHDHelpWithActions(c UIContainer, layer UILayer, art *ebiten.Image, entries []help.HelpEntry, choices ...Selection) []*UIElement {
+	page := layoutHelpPage(entries, art, 22)
+	var offset float64
+	elements := decisionControls(c, layer, page.box.Max.Y-32, func(dst *ebiten.Image, alpha float32) {
+		page.draw(dst, alpha, int(math.Round(offset)))
+	}, choices)
+	elements[0].Scroll = func(_ *UIElement, _, dy float64) {
+		offset = min(float64(page.overflow), max(0, offset-9*dy))
+	}
+	elements[0].RightClick = elements[0].Escape
+	return elements
 }
 
 func makeHDHelp(container UIContainer, layer UILayer, art *ebiten.Image, first help.HelpEntry, rest ...help.HelpEntry) *UIElement {

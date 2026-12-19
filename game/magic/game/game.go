@@ -1476,7 +1476,7 @@ func (game *Game) showOutpost(yield coroutine.YieldFunc, city *citylib.City, sta
         background, _ = game.ImageCache.GetImage("backgrnd.lbx", 32, 0)
         rect = util.ImageRect(x1, y1, background)
     } else {
-        cityview.AddOutpostSpells(group, city, rect, &game.Help, game.Cache, &game.ImageCache)
+        defer cityview.AddOutpostSpells(game.HudUI, city, rect, &game.Help, player.GetBanner())()
     }
     closeOutpost := func(*uilib.UIElement){ quit = true }
     group.AddElement(&uilib.UIElement{
