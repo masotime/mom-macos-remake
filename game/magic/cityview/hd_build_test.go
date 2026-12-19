@@ -380,7 +380,7 @@ func TestProjectNames(t *testing.T) {
 		if strings.TrimSpace(first+" "+last) != u.DisplayName() {
 			t.Errorf("%q lost name in %q %q", u.DisplayName(), first, last)
 		}
-		if u.DisplayName() != u.Name && (first != u.Race.String() || last != u.Name) {
+		if u.DisplayName() == u.Race.String()+" "+u.Name && (first != u.Race.String() || last != u.Name) {
 			t.Errorf("race split %q %q", first, last)
 		}
 	}

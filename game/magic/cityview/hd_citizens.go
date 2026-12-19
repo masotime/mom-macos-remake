@@ -24,11 +24,15 @@ type civicReport struct {
 func populationReport(c *city.City) civicReport {
 	g := c.Growth()
 	f := g.Capacity
+	limit := "Maximum"
+	if c.Citizens() > g.Limit {
+		limit = "Capacity"
+	}
 	r := civicReport{
 		title: c.Name + "   ·   Population", left: "Food capacity", right: "Monthly growth",
 		totals:  true,
-		summary: fmt.Sprintf("%s residents   ·   Maximum %s   ·   Next month %s", PopulationText(c.Population), PopulationText(1000*g.Limit), PopulationText(c.NextPopulation(g.Rate))),
-		note:    "Growth rounds down in tens and stops at the next thousand.",
+		summary: fmt.Sprintf("%s residents   ·   %s %s   ·   Next month %s", PopulationText(c.Population), limit, PopulationText(1000*g.Limit), PopulationText(c.NextPopulation(g.Rate))),
+		note:    "Each new citizen resets progress toward the next thousand.",
 	}
 	capacity := func(label string, n int) {
 		if n != 0 {
@@ -45,7 +49,7 @@ func populationReport(c *city.City) civicReport {
 	if f.Total() > g.Limit {
 		r.a = append(r.a, civicRow{"Citizen limit", strconv.Itoa(g.Limit)})
 	}
-	r.a = append(r.a, civicRow{"Maximum", PopulationText(g.Limit * 1000)})
+	r.a = append(r.a, civicRow{limit, PopulationText(g.Limit * 1000)})
 	switch {
 	case g.AtLimit:
 		r.b = append(r.b, civicRow{"At population limit", "0"})
@@ -57,7 +61,12 @@ func populationReport(c *city.City) civicReport {
 		r.b = append(r.b, civicRow{"Food shortage", fmt.Sprintf("−%d food", g.FoodDeficit)})
 		r.note = "Each missing unit of food costs 50 residents this month. Assign more farmers to restore growth."
 	default:
-		r.b = append(r.b, civicRow{"Unused capacity", fmt.Sprintf("%+d", g.Natural)})
+		label := "Unused capacity"
+		if c.Citizens() > f.Total() {
+			label = "Over capacity"
+			r.note = "Growth stops at exact capacity. Above it, bonuses still apply."
+		}
+		r.b = append(r.b, civicRow{label, fmt.Sprintf("%+d", g.Natural)})
 		add := func(label string, n int, unit string) {
 			if n != 0 {
 				r.b = append(r.b, civicRow{label, fmt.Sprintf("%+d%s", n, unit)})

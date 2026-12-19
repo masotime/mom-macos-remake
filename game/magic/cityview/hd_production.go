@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"strconv"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
@@ -25,8 +26,11 @@ var (
 // break at the most balanced word boundary, with a uniform fit per line.
 func projectLines(c *city.City) (string, string) {
 	name := c.ProducingString()
-	if c.ProducingBuilding == building.BuildingNone && name != c.ProducingUnit.Name {
-		return c.ProducingUnit.Race.String(), c.ProducingUnit.Name
+	if c.ProducingBuilding == building.BuildingNone {
+		race := c.ProducingUnit.Race.String()
+		if troop, ok := strings.CutPrefix(name, race+" "); ok {
+			return race, troop
+		}
 	}
 	first, last := "", name
 	width := skin.LabelWidth(name, 6.6)

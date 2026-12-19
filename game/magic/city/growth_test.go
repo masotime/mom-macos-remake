@@ -104,6 +104,27 @@ func TestTownCostAndProduction(t *testing.T) {
 	}
 }
 
+func TestGrowthAfterLosingCapacity(t *testing.T) {
+	c, _, tiles := economyTown()
+	// Five grasslands supply 7.5 food. A Granary and Farmers' Market
+	// raise the limit to 12 and still add 50 residents above it in 1.31.
+	for i := 5; i < 8; i++ {
+		delete(tiles, image.Pt(i, 0))
+	}
+	c.Race = data.RaceHighElf
+	c.AddBuilding(building.BuildingGranary)
+	c.AddBuilding(building.BuildingFarmersMarket)
+	c.Population, c.Farmers, c.Workers = 18430, 12, 6
+	g := c.Growth()
+	if g.Limit != 12 || g.Natural != -20 || g.Rate != 10 || c.NextPopulation(g.Rate) != 18440 {
+		t.Fatalf("above capacity: %+v", g)
+	}
+	c.Population, c.Workers = 12000, 0
+	if g := c.Growth(); !g.AtLimit || g.Rate != 0 {
+		t.Fatalf("at capacity: %+v", g)
+	}
+}
+
 func TestTownGrowthAndDifficulty(t *testing.T) {
 	c, r, _ := economyTown()
 	if c.BaseFoodLevel() != 12 || c.PopulationGrowthRate() != 40 {
