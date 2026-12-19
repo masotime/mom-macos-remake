@@ -8,6 +8,30 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
+// DOS 1.31 CMBMAGIC.c checks the controller and race before spending
+// anything on a normal-unit spell. Its scan includes inactive slots.
+// Keep that quirk separate from the picker, which sees only live units.
+func (m *CombatModel) normalTargetWarning(a *Army, spell spellbook.Spell) string {
+	if (spell.SpellType != 15 && spell.SpellType != 16) || a.IsAI() {
+		return ""
+	}
+	target := m.GetTeamForArmy(a)
+	message := "No friendly normal units for " + spell.DisplayName() + "."
+	if spell.SpellType == 16 {
+		target = oppositeTeam(target)
+		message = "No enemy normal units for " + spell.DisplayName() + "."
+	}
+	normal := func(u *ArmyUnit) bool {
+		return u.controller() == target && u.GetRace() != data.RaceFantastic
+	}
+	for _, side := range []*Army{m.AttackingArmy, m.DefendingArmy} {
+		if side != nil && (slices.ContainsFunc(side.deployed, normal) || slices.ContainsFunc(side.units, normal)) {
+			return ""
+		}
+	}
+	return message
+}
+
 func (u *ArmyUnit) battleValue() int {
 	n := effectiveHits(u.GetHealth(), u.GetDefense()) + u.strategicStrength(false)
 	if u.CanRangeAttack() {
@@ -136,7 +160,7 @@ func (u *ArmyUnit) targetRating(s spellbook.Spell, friendly bool) int {
 			return -1
 		}
 	case "Shatter":
-		if u.GetMeleeAttackPower() <= 1 || fantastic {
+		if fantastic || u.HasCurse(data.UnitCurseShatter) {
 			return -1
 		}
 	case "Banish":

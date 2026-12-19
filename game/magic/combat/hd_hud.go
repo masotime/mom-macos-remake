@@ -474,6 +474,10 @@ func drawHDPathStep(dst *ebiten.Image, size image.Point, options ebiten.DrawImag
 // reveal enemies through fog when updating the targeting prompt.
 func spellDefenseHint(spell string, u *ArmyUnit) string {
 	switch spell {
+	case "Shatter", "Warp Creature":
+		if u.IsMagicImmune(data.ChaosMagic) || u.HasAbility(data.AbilityCharmed) {
+			return "Immune · no effect"
+		}
 	case "Banish", "Dispel Evil":
 		if u.HasEnchantment(data.UnitEnchantmentSpellLock) {
 			return "Blocked by Spell Lock"
@@ -518,7 +522,16 @@ func spellDefenseHint(spell string, u *ArmyUnit) string {
 	return fmt.Sprintf("%s · %d defense dice", defense, dice)
 }
 
-func (combat *CombatScreen) drawHDTarget(dst *ebiten.Image, x int, spell string, caster, target Team, tile bool) {
+func drawResistance(dst *ebiten.Image, tx, ty float64, indicator DamageIndicator) {
+	x := max(22, min(298, int(math.Round(tx))))
+	y := max(6, min(159, int(math.Round(ty))-16-indicator.Count/6))
+	box := image.Rect(x-21, y-5, x+21, y+5)
+	alpha := min(float32(1), float32(indicator.Life)/16)
+	skin.Inset(dst, box, false, alpha)
+	skin.Center(dst, "Resisted", box, 7.3, skin.Gold, alpha)
+}
+
+func (combat *CombatScreen) drawHDTarget(dst *ebiten.Image, x int, spell string, caster, target Team, tile, available bool) {
 	name, hint := image.Rect(x, 166, x+65, 175), image.Rect(x, 175, x+65, 182)
 	message, ink := "Choose a unit", skin.Cream
 	switch {
@@ -529,11 +542,21 @@ func (combat *CombatScreen) drawHDTarget(dst *ebiten.Image, x int, spell string,
 	case target != TeamEither:
 		message = "Choose an enemy"
 	}
-	if combat.MouseState == CombatNotOk {
+	if !available {
+		message, ink = "No valid target", skin.Negative
+	} else if combat.MouseState == CombatNotOk {
 		if tile {
 			message, ink = "Invalid location", skin.Negative
 		} else if u := combat.Model.HighlightedUnit; u != nil && combat.IsUnitVisible(u) {
 			message, ink = "Cannot target "+units.DisplayName(u.Unit), skin.Negative
+			switch {
+			case spell == "Shatter" && u.GetRace() == data.RaceFantastic:
+				message = "Normal units only"
+			case spell == "Shatter" && u.HasCurse(data.UnitCurseShatter):
+				message = "Already shattered"
+			case spell == "Warp Wood" && u.GetRangedAttackDamageType() == units.DamageRangedPhysical && u.GetRangedAttacks() == 0:
+				message = "No ammunition left"
+			}
 		}
 	} else if u := combat.Model.HighlightedUnit; !tile && combat.MouseState == CombatCast && u != nil && combat.IsUnitVisible(u) {
 		if warning := spellDefenseHint(spell, u); warning != "" {

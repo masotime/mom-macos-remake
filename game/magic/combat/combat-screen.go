@@ -215,6 +215,7 @@ type DamageIndicator struct {
     Y int
     Offset int
     Damage int // the damage to show
+    Resisted bool
     Life int // how many more frames to show this indicator, counts down to 0
     Count int
 }
@@ -1848,7 +1849,7 @@ func (combat *CombatScreen) doSelectTile(yield coroutine.YieldFunc, selecter Tea
     selectElement := &uilib.UIElement{
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
-                combat.drawHDTarget(screen, x, spell.Name, selecter, TeamEither, true)
+                combat.drawHDTarget(screen, x, spell.Name, selecter, TeamEither, true, true)
                 return
             }
             combat.Fonts.WhiteFont.PrintWrap(screen, float64(x), float64(y), float64(75), font.FontOptions{Scale: scale.ScaleAmount}, fmt.Sprintf("Select a target for a %v spell.", spell.Name))
@@ -1959,10 +1960,18 @@ func (combat *CombatScreen) doSelectUnit(yield coroutine.YieldFunc, selecter Tea
 
     defer removeElements()
 
+    canTargetMemo := functional.Memoize(func (target *ArmyUnit) bool {
+        return (selectTeam == TeamEither || target.controller() == selectTeam) && combat.IsUnitVisible(target) && canTarget(target)
+    })
+    // The displayed set and the click test must agree, including control
+    // changes and invisibility. No units can move during the picker.
+    available := slices.ContainsFunc(combat.Model.AttackingArmy.units, canTargetMemo) ||
+        slices.ContainsFunc(combat.Model.DefendingArmy.units, canTargetMemo)
+
     selectElement := &uilib.UIElement{
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
-                combat.drawHDTarget(screen, x, spell.Name, selecter, selectTeam, false)
+                combat.drawHDTarget(screen, x, spell.Name, selecter, selectTeam, false, available)
                 return
             }
             combat.Fonts.WhiteFont.PrintWrap(screen, float64(x), float64(y), float64(75), font.FontOptions{Scale: scale.ScaleAmount}, fmt.Sprintf("Select a target for a %v spell.", spell.Name))
@@ -1999,10 +2008,6 @@ func (combat *CombatScreen) doSelectUnit(yield coroutine.YieldFunc, selecter Tea
 
     combat.UI.AddElements(elements)
 
-    canTargetMemo := functional.Memoize(func (target *ArmyUnit) bool {
-        return canTarget(target) && combat.IsUnitVisible(target)
-    })
-
     for !quit {
         combat.Counter += 1
 
@@ -2028,22 +2033,13 @@ func (combat *CombatScreen) doSelectUnit(yield coroutine.YieldFunc, selecter Tea
             combat.MouseState = CombatClickHud
         } else {
             unit := combat.Model.GetUnit(combat.MouseTileX, combat.MouseTileY)
-            if unit == nil || (selectTeam != TeamEither && unit.controller() != selectTeam) || !canTargetMemo(unit){
+            if unit == nil || !canTargetMemo(unit) {
                 combat.MouseState = CombatNotOk
-            }
-
-            if unit != nil && canTargetMemo(unit) && inputmanager.LeftClick() && mouseY < scale.Scale(hudY) {
-                // log.Printf("Click unit at %v,%v -> %v", combat.MouseTileX, combat.MouseTileY, unit)
-                if selectTeam == TeamEither || unit.controller() == selectTeam {
-                    selectTarget(unit)
-
-                    // shouldn't need to set the mouse state here
-                    combat.MouseState = CombatClickHud
-
-                    // asborb click
-                    yield()
-                    return
-                }
+            } else if inputmanager.LeftClick() {
+                selectTarget(unit)
+                combat.MouseState = CombatClickHud
+                yield()
+                return
             }
         }
 
@@ -4305,6 +4301,10 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
 
     for _, indicator := range combat.DamageIndicators {
         tx, ty := tilePosition(float64(indicator.X), float64(indicator.Y))
+        if indicator.Resisted {
+            drawResistance(screen, tx, ty, indicator)
+            continue
+        }
         tx += float64(indicator.Offset)
         ty -= 12
         ty -= float64(indicator.Count) / 5

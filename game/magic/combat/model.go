@@ -3297,6 +3297,11 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
         return
     }
 
+    if warning := model.normalTargetWarning(army, spell); warning != "" {
+        model.Events <- &CombatEventMessage{Message: warning}
+        return
+    }
+
     if warning := model.recallWarning(army, spell.Name); warning != "" {
         if !army.IsAI() { model.Events <- &CombatEventMessage{Message: warning} }
         return
@@ -3356,21 +3361,6 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
     }
 
     healingTarget := targetNonDeath
-    warpCreatureTarget := func (target *ArmyUnit) bool {
-        if target.GetRace() == data.RaceFantastic {
-            return false
-        }
-
-        if target.IsMagicImmune(spell.Magic) {
-            return false
-        }
-
-        // warp creature can be cast on the same unit multiple times, where a different curse effect
-        // is applied each time. if a unit has all 3 curses then potentially we could return false here
-
-        return true
-    }
-
     fireBoltTarget := targetNotImmune
     warpLightningTarget := targetNotImmune
     doomBoltTarget := targetNotImmune
@@ -3511,15 +3501,9 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             })
         case "Warp Wood":
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.IsMagicImmune(spell.Magic) {
-                    return false
-                }
-
-                if target.GetRangedAttacks() > 0 && target.GetRangedAttackDamageType() == units.DamageRangedPhysical {
-                    return true
-                }
-
-                return false
+                // 1.31 clears the missile type on the last shot. Only AI
+                // selection checks immunity for this unresisted effect.
+                return target.GetRangedAttacks() > 0 && target.GetRangedAttackDamageType() == units.DamageRangedPhysical
             })
         case "Death Spell":
             model.DoAllUnitsSpell(army, spell, TargetEnemy, standardUnitTarget, targetNotImmune)
@@ -3679,22 +3663,12 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             })
         case "Shatter":
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.GetRace() == data.RaceFantastic {
-                    return false
-                }
-
-                if target.IsMagicImmune(spell.Magic) {
-                    return false
-                }
-
-                if target.HasCurse(data.UnitCurseShatter) {
-                    return false
-                }
-
-                return true
+                return target.GetRace() != data.RaceFantastic && !target.HasCurse(data.UnitCurseShatter)
             })
         case "Warp Creature":
-            model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, warpCreatureTarget)
+            // Combat.c uses EnemyUnit here. Only the AI filters fantastic
+            // and previously warped troops. Immunities affect the save.
+            model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, targetAny)
         case "Confusion":
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, func (target *ArmyUnit) bool {
                 if target.HasAbility(data.AbilityIllusionsImmunity) || target.IsMagicImmune(spell.Magic) {
@@ -5647,9 +5621,21 @@ func (model *CombatModel) CreateBlessProjectileEffect() func(*ArmyUnit) {
     })
 }
 
+// One roll at impact. Report a successful save only to a client
+// that sees the target. Never infer the outcome from a missing icon.
+func (model *CombatModel) curseLands(unit *ArmyUnit, resistance int) bool {
+    if dice.IntN(10)+1 > resistance {
+        return true
+    }
+    if q := model.cues; q != nil && q.resisted != nil && q.visible(unit) {
+        q.resisted(unit)
+    }
+    return false
+}
+
 func (model *CombatModel) CreateWeaknessProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if dice.IntN(10)+1 > GetResistanceFor(unit, data.DeathMagic)-2 - reduceResistance {
+        if model.curseLands(unit, GetResistanceFor(unit, data.DeathMagic)-2 - reduceResistance) {
             model.ApplyCurse(unit, data.UnitCurseWeakness)
             model.RemoteCurse(unit, data.UnitCurseWeakness)
         }
@@ -5658,7 +5644,7 @@ func (model *CombatModel) CreateWeaknessProjectileEffect(reduceResistance int) f
 
 func (model *CombatModel) CreateBlackSleepProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if dice.IntN(10)+1 > GetResistanceFor(unit, data.DeathMagic)-2 - reduceResistance {
+        if model.curseLands(unit, GetResistanceFor(unit, data.DeathMagic)-2 - reduceResistance) {
             model.ApplyCurse(unit, data.UnitCurseBlackSleep)
             model.RemoteCurse(unit, data.UnitCurseBlackSleep)
         }
@@ -5667,7 +5653,7 @@ func (model *CombatModel) CreateBlackSleepProjectileEffect(reduceResistance int)
 
 func (model *CombatModel) CreateVertigoProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if dice.IntN(10)+1 > GetResistanceFor(unit, data.SorceryMagic) - reduceResistance {
+        if model.curseLands(unit, GetResistanceFor(unit, data.SorceryMagic) - reduceResistance) {
             model.ApplyCurse(unit, data.UnitCurseVertigo)
             model.RemoteCurse(unit, data.UnitCurseVertigo)
         }
@@ -5676,7 +5662,7 @@ func (model *CombatModel) CreateVertigoProjectileEffect(reduceResistance int) fu
 
 func (model *CombatModel) CreateShatterProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if dice.IntN(10)+1 > GetResistanceFor(unit, data.ChaosMagic) - reduceResistance {
+        if model.curseLands(unit, GetResistanceFor(unit, data.ChaosMagic) - reduceResistance) {
             model.ApplyCurse(unit, data.UnitCurseShatter)
             model.RemoteCurse(unit, data.UnitCurseShatter)
         }
@@ -5685,7 +5671,7 @@ func (model *CombatModel) CreateShatterProjectileEffect(reduceResistance int) fu
 
 func (model *CombatModel) CreateWarpCreatureProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if dice.IntN(10)+1 > GetResistanceFor(unit, data.ChaosMagic)-1 - reduceResistance {
+        if model.curseLands(unit, GetResistanceFor(unit, data.ChaosMagic)-1 - reduceResistance) {
             choices := set.NewSet(data.UnitCurseWarpCreatureMelee, data.UnitCurseWarpCreatureDefense, data.UnitCurseWarpCreatureResistance)
             choices.RemoveMany(unit.GetCurses()...)
 
@@ -5701,7 +5687,7 @@ func (model *CombatModel) CreateWarpCreatureProjectileEffect(reduceResistance in
 
 func (model *CombatModel) CreateConfusionProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if dice.IntN(10)+1 > GetResistanceFor(unit, data.SorceryMagic)-4 - reduceResistance {
+        if model.curseLands(unit, GetResistanceFor(unit, data.SorceryMagic)-4 - reduceResistance) {
             model.ApplyCurse(unit, data.UnitCurseConfusion)
             model.RemoteCurse(unit, data.UnitCurseConfusion)
         }
@@ -5710,7 +5696,7 @@ func (model *CombatModel) CreateConfusionProjectileEffect(reduceResistance int) 
 
 func (model *CombatModel) CreatePossessionProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if dice.IntN(10)+1 > GetResistanceFor(unit, data.DeathMagic)-1 - reduceResistance {
+        if model.curseLands(unit, GetResistanceFor(unit, data.DeathMagic)-1 - reduceResistance) {
             model.ApplyPossession(unit)
         }
     })
@@ -5718,7 +5704,7 @@ func (model *CombatModel) CreatePossessionProjectileEffect(reduceResistance int)
 
 func (model *CombatModel) CreateCreatureBindingProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
-        if dice.IntN(10)+1 > GetResistanceFor(unit, data.SorceryMagic)-2 - reduceResistance {
+        if model.curseLands(unit, GetResistanceFor(unit, data.SorceryMagic)-2 - reduceResistance) {
             model.ApplyCreatureBinding(unit)
         }
     })
