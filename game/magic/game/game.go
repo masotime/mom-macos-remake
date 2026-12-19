@@ -1913,7 +1913,7 @@ func (game *Game) doHireHero(yield coroutine.YieldFunc, cost int, hero *herolib.
         quit = true
     }
 
-    game.HudUI.AddGroup(makeHeroOfferUI(game.Cache, game.HudUI, hero, cost, arrival, result, fadeOut))
+    game.HudUI.AddGroup(makeHeroOfferUI(game.Cache, game.HudUI, player.PreviewHero(hero), cost, arrival, result, fadeOut))
 
     for !quit {
         game.Counter += 1

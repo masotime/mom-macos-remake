@@ -779,6 +779,31 @@ func (player *Player) UseMana(mana int) {
     }
 }
 
+// PreviewHero shows the recruit with this wizard's rank and global bonuses.
+// Leave the pool entry untouched. A declined offer can still gain a level.
+func (player *Player) PreviewHero(candidate *herolib.Hero) *herolib.Hero {
+    preview := *candidate
+    player.prepareHero(&preview, candidate.GetX(), candidate.GetY(), candidate.GetPlane())
+    return &preview
+}
+
+func (player *Player) prepareHero(hero *herolib.Hero, x int, y int, plane data.Plane) {
+    // Preserve earned experience. Warlord and Crusade shift rank without spending XP.
+    experience := hero.GetExperience()
+    if hero.Status == herolib.StatusDead {
+        clear(hero.Equipment[:])
+        if player.IsAI() {
+            // Older HD saves also stored fractional progress for rivals.
+            experience = units.GetHeroExperienceLevel(experience, false, false).ExperienceRequired(false, false)
+        }
+    }
+    hero.SetStatus(herolib.StatusEmployed)
+    hero.OverworldUnit = units.MakeOverworldUnitFromUnit(hero.GetRawUnit(), x, y, plane, player.Wizard.Banner, player.MakeExperienceInfo(), player.MakeUnitEnchantmentProvider())
+    hero.SetParent(hero)
+    hero.OverworldUnit.AddExperience(experience)
+    hero.AdjustHealth(hero.GetMaxHealth())
+}
+
 /* returns true if the hero was actually added to the player
  */
 func (player *Player) AddHero(hero *herolib.Hero, x int, y int, plane data.Plane) bool {
@@ -788,23 +813,7 @@ func (player *Player) AddHero(hero *herolib.Hero, x int, y int, plane data.Plane
             player.Heroes[i] = hero
             if player.HeroPool == nil { player.HeroPool = make(map[herolib.HeroType]*herolib.Hero) }
             player.HeroPool[hero.HeroType] = hero
-            // Preserve earned experience. Warlord and Crusade shift rank without spending XP.
-            experience := hero.GetExperience()
-            if hero.Status == herolib.StatusDead {
-                clear(hero.Equipment[:])
-                if player.IsAI() {
-                    // Older HD saves also stored fractional progress for rivals.
-                    experience = units.GetHeroExperienceLevel(experience, false, false).ExperienceRequired(false, false)
-                }
-            }
-            hero.SetStatus(herolib.StatusEmployed)
-            experienceInfo := player.MakeExperienceInfo()
-
-            hero.OverworldUnit = units.MakeOverworldUnitFromUnit(hero.GetRawUnit(), x, y, plane, player.Wizard.Banner, experienceInfo, player.MakeUnitEnchantmentProvider())
-            hero.SetParent(hero)
-            hero.OverworldUnit.AddExperience(experience)
-            hero.AdjustHealth(hero.GetMaxHealth())
-
+            player.prepareHero(hero, x, y, plane)
             player.AddUnit(hero)
 
             if player.AIBehavior != nil {

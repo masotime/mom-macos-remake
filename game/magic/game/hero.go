@@ -88,6 +88,10 @@ func makeHeroOfferUI(cache *lbx.LbxCache, ui *uilib.UI, hero *herolib.Hero, gold
     getAlpha := ui.MakeFadeIn(fadeSpeed)
 
     titleText, hireText := arrival.labels(hero, goldToHire)
+    if scale.HD {
+        rank := hero.GetHeroExperienceLevel()
+        titleText += "  ·  " + rank.Name()
+    }
 
     uiGroup := uilib.MakeGroup()
 
