@@ -147,6 +147,8 @@ The battle book used to label skill as MP. A caster defending home could be char
 
 The [caster choice](../../game/magic/combat/casting.go) now respects the two independent round limits. A spent wizard with no available unit shows a disabled **Cast used**. In HD and classic controls the unit also gets a direct path when the wizard has no affordable spell. This is a usability change. Reuse [spellbook admission](../../game/magic/spellbook/battle.go) for retorts, range, reserves and prerequisites. When only the wizard is present, keep the book available for reviewing costs until the wizard casts. [Tests](../../game/magic/combat/casting_test.go) exercise a discounted spell right on its range threshold, a defending city, a charged item, empty reserves and both casters spent.
 
+The casting ribbon and log identify the unit that used a spell charge or casting skill, including during automatic combat. The owning wizard still determines which side benefits. [The item test](../../game/magic/combat/charged_item_test.go) checks a High Prayer charge, a wizard cast, a dispel and remote announcements. For a manual check, compare the hero's remaining charges with the wizard's mana after the ribbon disappears.
+
 ### Human and automatic spell targets
 
 - In 1.31 [manual selection](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L11395-L11672) allows Life Drain and Dispel Evil against an enemy unit, including units an [automatic caster](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L9423-L9495) would skip. Keep the stricter checks on Star Fires. Preserve the separate effect check for Spell Lock. Show the protections that apply in the targeting hint.

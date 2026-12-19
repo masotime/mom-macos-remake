@@ -533,6 +533,7 @@ func (remote *RemoteSummoningCircleEvent) GetType() RemoteType {
 }
 
 type RemoteGlobalSpellEvent struct {
+    UnitId *uint64 `json:"unit_id,omitempty"`
     Type RemoteType `json:"type"`
     Army uint64 `json:"army"`
     Magic data.MagicType `json:"magic"`

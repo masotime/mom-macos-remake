@@ -98,7 +98,8 @@ type CombatEventNextUnit struct {
 }
 
 type CombatEventGlobalSpell struct {
-    Caster ArmyPlayer
+    Caster ArmyPlayer // controls which side receives the effect
+    UnitCaster *ArmyUnit // nil when the wizard casts
     Magic data.MagicType
     Name string
 }
@@ -1421,7 +1422,6 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
                     // player mana and skill should go down accordingly
                     combat.Model.InvokeSpell(combat, army, nil, spell, func(success bool){
                         if success {
-                            combat.Model.AddLogEvent(fmt.Sprintf("%v casts %v", player.GetWizard().Name, spell.Name))
                             combat.PlaySound(spell)
                         }
                     })
@@ -1442,7 +1442,6 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
                     combat.Model.RemoteUnitCastSpell(caster, spell)
 
                     if success {
-                        combat.Model.AddLogEvent(fmt.Sprintf("%v casts %v", units.DisplayName(caster.Unit), spell.Name))
                         combat.PlaySound(spell)
                     } else {
                         combat.Model.RemoteSpellFailed(spell)
@@ -2056,7 +2055,8 @@ func (combat *CombatScreen) doSelectUnit(yield coroutine.YieldFunc, selecter Tea
     }
 }
 
-func (combat *CombatScreen) doCastEnchantment(yield coroutine.YieldFunc, caster ArmyPlayer, magic data.MagicType, spellName string) {
+func (combat *CombatScreen) doCastEnchantment(yield coroutine.YieldFunc, event *CombatEventGlobalSpell) {
+    caster, magic, spellName := event.Caster, event.Magic, event.Name
     oldDrawer := combat.Drawer
     defer func(){
         combat.Drawer = oldDrawer
@@ -2071,7 +2071,7 @@ func (combat *CombatScreen) doCastEnchantment(yield coroutine.YieldFunc, caster 
 
     maxAlpha := 150
 
-    castDescription := fmt.Sprintf("%v cast %v", caster.GetWizard().Name, spellName)
+    castDescription := describeCast(caster, event.UnitCaster, spellName)
 
     text := combat.Fonts.EnchantmentFont.MeasureTextWidth(castDescription, 1)
 
@@ -2163,8 +2163,7 @@ func (combat *CombatScreen) ProcessEvents(yield coroutine.YieldFunc) CombatUpdat
                     case *CombatEventNextUnit:
                         combat.Model.NextUnit()
                     case *CombatEventGlobalSpell:
-                        use := event.(*CombatEventGlobalSpell)
-                        combat.doCastEnchantment(yield, use.Caster, use.Magic, use.Name)
+                        combat.doCastEnchantment(yield, event.(*CombatEventGlobalSpell))
                     case *CombatSelectTargets:
                         use := event.(*CombatSelectTargets)
                         if use.Army.Auto {

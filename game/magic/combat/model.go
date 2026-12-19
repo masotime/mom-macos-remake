@@ -3317,12 +3317,15 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
     }
 
     result := model.counterSpell(spell, army, unitCaster, dice.IntN)
-    if unitCaster == nil {
-        done := castedCallback
-        castedCallback = func(success bool) {
+    done := castedCallback
+    castedCallback = func(success bool) {
+        if unitCaster == nil {
             model.payWizard(army, spell, result)
-            done(success)
         }
+        if success {
+            model.AddLogEvent(describeCast(army.Player, unitCaster, spell.Name))
+        }
+        done(success)
     }
     if result != unopposed {
         model.finishCounter(army, unitCaster, spell, result, castedCallback)
@@ -3547,31 +3550,24 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
         case "Disenchant Area", "Disenchant True":
             // show some animation and play sound
 
-            model.Events <- &CombatEventGlobalSpell{
-                Caster: army.Player,
-                Magic: spell.Magic,
-                Name: spell.Name,
-            }
-
-            model.RemoteGlobalSpell(army, spell.Magic, spell.Name)
-
+            model.announceGlobalSpell(army, unitCaster, spell.Magic, spell.Name)
             model.DoDisenchantArea(model.AllSpells, army.Player, combatDispelStrength(spell, army, unitCaster))
             castedCallback(true)
 
         case "High Prayer":
-            model.CastEnchantment(army, data.CombatEnchantmentHighPrayer, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentHighPrayer, castedCallback)
         case "Prayer":
-            model.CastEnchantment(army, data.CombatEnchantmentPrayer, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentPrayer, castedCallback)
         case "True Light":
-            model.CastEnchantment(army, data.CombatEnchantmentTrueLight, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentTrueLight, castedCallback)
         case "Call Lightning":
-            model.CastEnchantment(army, data.CombatEnchantmentCallLightning, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentCallLightning, castedCallback)
         case "Entangle":
-            model.CastEnchantment(army, data.CombatEnchantmentEntangle, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentEntangle, castedCallback)
         case "Blur":
-            model.CastEnchantment(army, data.CombatEnchantmentBlur, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentBlur, castedCallback)
         case "Counter Magic":
-            model.CastEnchantment(army, data.CombatEnchantmentCounterMagic, func(success bool) {
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentCounterMagic, func(success bool) {
                 if success {
                     army.CounterMagic = spell.Cost(false)
                     model.RemoteCounterMagic(army, army.CounterMagic)
@@ -3579,21 +3575,21 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
                 castedCallback(success)
             })
         case "Mass Invisibility":
-            model.CastEnchantment(army, data.CombatEnchantmentMassInvisibility, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentMassInvisibility, castedCallback)
         case "Metal Fires":
-            model.CastEnchantment(army, data.CombatEnchantmentMetalFires, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentMetalFires, castedCallback)
         case "Warp Reality":
-            model.CastEnchantment(army, data.CombatEnchantmentWarpReality, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentWarpReality, castedCallback)
         case "Black Prayer":
-            model.CastEnchantment(army, data.CombatEnchantmentBlackPrayer, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentBlackPrayer, castedCallback)
         case "Darkness":
-            model.CastEnchantment(army, data.CombatEnchantmentDarkness, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentDarkness, castedCallback)
         case "Mana Leak":
-            model.CastEnchantment(army, data.CombatEnchantmentManaLeak, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentManaLeak, castedCallback)
         case "Terror":
-            model.CastEnchantment(army, data.CombatEnchantmentTerror, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentTerror, castedCallback)
         case "Wrack":
-            model.CastEnchantment(army, data.CombatEnchantmentWrack, castedCallback)
+            model.CastEnchantment(army, unitCaster, data.CombatEnchantmentWrack, castedCallback)
 
         case "Creature Binding":
             selectable := func(target *ArmyUnit) bool {
@@ -3733,8 +3729,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             })
         case "Call Chaos":
             if model.cues != nil {
-                model.Events <- &CombatEventGlobalSpell{Caster: army.Player, Magic: spell.Magic, Name: spell.Name}
-                model.RemoteGlobalSpell(army, spell.Magic, spell.Name)
+                model.announceGlobalSpell(army, unitCaster, spell.Magic, spell.Name)
             }
             otherArmy := model.GetOppositeArmyForPlayer(army.Player)
             for _, unit := range model.controlledUnits(otherArmy) {
@@ -3904,26 +3899,24 @@ func (model *CombatModel) RemoteDestroyWall(x int, y int) error {
 
 }
 
-func (model *CombatModel) RemoteGlobalSpell(army *Army, magic data.MagicType, name string) error {
-    if model.Remote != nil {
-        event := RemoteGlobalSpellEvent{
-            Type: RemoteGlobalSpellType,
-            Army: army.Id,
-            Magic: magic,
-            Name: name,
-        }
-
-        err := model.Remote.SendEvent(&event)
-        if err != nil {
-            log.Error("Failed to send remote earth to mud spell event: %v", err)
-        }
-
-        return err
-
+func describeCast(owner ArmyPlayer, unit *ArmyUnit, spell string) string {
+    if unit != nil {
+        return units.DisplayName(unit.Unit) + " casts " + spell
     }
+    return owner.GetWizard().Name + " casts " + spell
+}
 
-    return nil
-
+func (model *CombatModel) announceGlobalSpell(army *Army, unit *ArmyUnit, magic data.MagicType, name string) {
+    model.Events <- &CombatEventGlobalSpell{Caster: army.Player, UnitCaster: unit, Magic: magic, Name: name}
+    if model.Remote != nil {
+        event := RemoteGlobalSpellEvent{Type: RemoteGlobalSpellType, Army: army.Id, Magic: magic, Name: name}
+        if unit != nil {
+            event.UnitId = &unit.Id
+        }
+        if err := model.Remote.SendEvent(&event); err != nil {
+            log.Error("Failed to send global spell event: %v", err)
+        }
+    }
 }
 
 func (model *CombatModel) RemoteSummoningCircle(x int, y int) error {
@@ -4100,14 +4093,9 @@ func (model *CombatModel) DoSummoningSpell(spellSystem SpellSystem, army *Army, 
     })
 }
 
-func (model *CombatModel) CastEnchantment(army *Army, enchantment data.CombatEnchantment, castedCallback func(bool)){
+func (model *CombatModel) CastEnchantment(army *Army, unit *ArmyUnit, enchantment data.CombatEnchantment, castedCallback func(bool)){
     if model.AddEnchantment(army.Player, enchantment) {
-        model.Events <- &CombatEventGlobalSpell{
-            Caster: army.Player,
-            Magic: enchantment.Magic(),
-            Name: enchantment.Name(),
-        }
-        model.RemoteGlobalSpell(army, enchantment.Magic(), enchantment.Name())
+        model.announceGlobalSpell(army, unit, enchantment.Magic(), enchantment.Name())
         model.RemoteAddArmyEnchantment(army, enchantment)
         castedCallback(true)
     } else {
@@ -4508,6 +4496,9 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
                 Name: event.Name,
             }
 
+            if event.UnitId != nil {
+                combatEvent.UnitCaster = model.GetUnitById(*event.UnitId)
+            }
             select {
                 case model.Events <- &combatEvent:
                 default:
