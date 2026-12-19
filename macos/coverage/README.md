@@ -104,6 +104,18 @@ Playable shores follow the movement grid. In the [eight measured cases](../../di
 
 ## Recheck this build
 
+### Detect Magic on the map and in a town
+
+Run the [witness check](probe_feedback.go.txt) alone. Choose a save with **Enemy Spells** enabled, an active **Detect Magic** enchantment, an explored rival town that can receive Wall of Fire and a visible rival unit eligible for Chaos Channels. The check uses a copy of the town, casts on the unit in memory and leaves visibility unchanged. It waits past the end of both animations, dismisses each one, and verifies one history entry plus the original plane, camera and zoom. The **WT** frames show the town and **WU** the unit. For other towns or spells, use [Cutscene Studio](../studios/README.md#compare-scenes).
+
+```sh
+out=$(mktemp -d)
+python3 macos/with_go_cache.py python3 macos/coverage/render.py \
+  --load "$CHECK_SAVE" --out "$out" witness
+```
+
+The [source register](routes.tsv) includes both comparison and focused probes. The [comparison suite](suite.py) keeps the latter separate because some need particular saves. A reference to a focused probe in the review does not count as a recorded block in a comparison run.
+
 ### Towns, books, summons and conquest
 
 The [focused HD checks](probe_feedback.go.txt) drive the same controls as the game with a temporary home directory. Each process loads a fresh copy in memory. Keep campaign files and screen captures private. These checks are separate from the original comparison tables.

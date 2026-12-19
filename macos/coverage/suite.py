@@ -60,11 +60,21 @@ BATCHES=[
 ]
 AFTER_ONLY={"founding","accounts","fieldorders","tribute","holdout","ground","score","targetmirror","opening","planet","buttons","retry","paging","targets","citylists","storage","emergence","variants","charges","recruits"}
 
+# These probes use their own fixtures or extra animation frames. They are
+# registered for focused runs, outside the fixed before/after comparison.
+FOCUSED = {
+    "actors", "apparition", "autocast", "battlehelp", "buildturn", "census",
+    "chamber", "detected", "familiars", "finds", "firelight", "idle", "income",
+    "leaves", "metals", "names", "nodecast", "owners", "phantoms", "raising",
+    "returning", "victors", "witness",
+}
+
 def batches(before=False):
     names=Counter(" ".join(BATCHES).split())
     registered=set()
     for probe in HERE.glob("probe_*.go.txt"):
         registered.update(re.findall(r'probes\["(\w+)"\]',probe.read_text()))
+    names.update(FOCUSED)
     if set(names)!=registered or max(names.values())!=1:
         raise ValueError(f"Check probe list {set(names)^registered} {names.most_common(1)}")
     for batch in BATCHES:

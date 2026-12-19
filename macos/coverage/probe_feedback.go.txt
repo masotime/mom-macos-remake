@@ -4,14 +4,17 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"reflect"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/cinema"
+	"github.com/kazzmir/master-of-magic/game/magic/cityview"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
 	"github.com/kazzmir/master-of-magic/game/magic/magicview"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
@@ -40,6 +43,10 @@ func init() {
 	if os.Getenv("MOM_PROBES") != "" {
 		probes["metals"] = (*audit).metals
 		probes["nodecast"] = (*audit).nodecast
+	}
+	// This group enchants a real AI unit in memory. Run it by itself.
+	if os.Getenv("MOM_PROBES") == "witness" {
+		probes["witness"] = (*audit).witness
 	}
 	if os.Getenv("MOM_PROBES") == "buildturn" {
 		probes["buildturn"] = (*audit).buildturn
@@ -837,5 +844,79 @@ func (q *audit) metals() {
 		u := units.MakeOverworldUnit(units.Longbowmen, 0, 0, data.PlaneArcanus)
 		u.SetWeaponBonus(w)
 		show(u, fmt.Sprintf("WM%d", i), false)
+	}
+}
+
+// Follow the normal event queue and leave both reports up past the end
+// of their effects. Never uncover a square for the sake of the test.
+func (q *audit) witness() {
+	h := q.Model.GetHumanPlayer()
+	if !h.HasEnchantment(data.EnchantmentDetectMagic) || !q.Settings.EnemySpells || len(q.Events) != 0 {
+		panic("use a quiet turn with Detect Magic and Enemy Spells enabled")
+	}
+	check := func(prefix string, hold int) {
+		if len(q.Events) != 1 {
+			panic("expected one report for " + prefix)
+		}
+		plane, zoom, cam := q.Model.Plane, q.hd.zoomLevel(), q.Camera
+		count := len(q.Model.ScrollEvents)
+		last := 0
+		advance(q.ProcessEvents, func(t int) bool {
+			last = t
+			inputmanager.CoveragePointer(-1, -1, "")
+			switch t {
+			case 15, 62, 86, hold:
+				q.window(fmt.Sprintf("%s%03d", prefix, t))
+			case hold + 2:
+				inputmanager.CoveragePointer(200, 200, "left")
+			case hold + 3:
+				inputmanager.CoveragePointer(200, 200, "up")
+			case hold + 24:
+				panic("report did not dismiss")
+			}
+			return false
+		})
+		if last < hold+3 || len(q.Model.ScrollEvents) != count+1 || q.Model.Plane != plane ||
+			!reflect.DeepEqual(cam, q.Camera) || zoom != q.hd.zoomLevel() {
+			panic("check acknowledgement, history and camera after " + prefix)
+		}
+		q.window(prefix + "Return")
+	}
+	spells := q.AllSpells()
+	town, unit := false, false
+	channels := spells.FindByName("Chaos Channels")
+	for _, p := range q.Model.Players {
+		if !p.IsAI() || p.IsNeutral() || p.Defeated {
+			continue
+		}
+		for _, c := range p.GetCities() {
+			if !town && !c.Outpost && h.IsTileExplored(c.X, c.Y, c.Plane) && !c.HasEnchantment(data.CityEnchantmentWallOfFire) {
+				func() {
+					defer panelSession()()
+					cast := cityview.TownSnapshot(c)
+					q.applyTownSpell(p, cast, spells.FindByName("Wall of Fire"), data.CityEnchantmentWallOfFire, building.BuildingNone, noCityCallback)
+					check("WT", 228)
+				}()
+				town = true
+			}
+		}
+		for _, stack := range p.Stacks {
+			if unit {
+				break
+			}
+			for _, u := range stack.Units() {
+				seen := h.ObserveEnemyOn(stack, u.GetPlane())
+				if seen != nil && seen.ContainsUnit(u) && units.AcceptsOverlandSpell(u, channels) {
+					p.CastingSpellTarget = u
+					q.doCastSpell(p, channels)
+					check("WU", 150)
+					unit = true
+					break
+				}
+			}
+		}
+	}
+	if !town || !unit {
+		panic(fmt.Sprintf("need an explored rival town (%t) and a visible rival unit eligible for Chaos Channels (%t)", town, unit))
 	}
 }

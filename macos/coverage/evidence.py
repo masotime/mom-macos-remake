@@ -7,7 +7,7 @@ import sys
 
 from assets import inventory, readtraces, roster
 from register import HERE, ROOT, tsv
-from suite import batches
+from suite import FOCUSED, batches
 
 sys.path.insert(0, str(HERE.parent))
 import screenshots
@@ -372,6 +372,9 @@ def cover(root):
           "Source review changed. Run register.py and review the diff.")
     check(tsv(current) == (stage/"scan.tsv").read_text(), "Source lines moved since the Metal run")
     expected = {"+".join(b) for b in batches()}
+    # A review may point to a separate campaign probe. Only the recorded
+    # blocks below count as execution in this particular comparison.
+    registered = {case for batch in batches() for case in batch} | FOCUSED
     actual = {p.parent.name for p in (stage/"blocks").glob("*/blocks.txt")}
     check(actual == expected, f"Block sets differ {actual ^ expected}")
     rows = run(stage, stage/"scan.tsv", stage/"executed.tsv")
@@ -381,7 +384,7 @@ def cover(root):
         tag, block = r["Result"], r["Block"]
         short = r["File"].removeprefix("game/magic/")
         pos = f'{short}:{r["Line"]} {r["Owner"]}'
-        check(set(filter(None,r["Cases"].split(","))) <= set(" ".join(expected).replace("+"," ").split()), r)
+        check(set(filter(None,r["Cases"].split(","))) <= registered, r)
         if block == "entered":
             check(tag not in ("unused","guarded","upstream"), pos+" contradicted source review")
             if tag in ("rebound","layer","layout"):

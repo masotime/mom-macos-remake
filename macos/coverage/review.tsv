@@ -15,7 +15,8 @@ cityview/city-screen.go	CityScreen.drawIcons	draw	upstream	towns	CreateResourceI
 cityview/city-screen.go	CityScreen.Draw	source	layout	towns	Shared production dimensions or an unused Classic background. The background draw is explicitly excluded from HD.
 cityview/enchantment.go	.*	source	layout	towns	Original notice bounds. City and earthquake notices draw the painted town.
 cityview/hd_raising\.go	(citySprite\.raise|raisingSite\.light)	draw	native	raising	Reveal the HD town building from its foundation, with procedural ring and lighting behind it.
-cityview/hd(?!_raising\.go).*	.*	*	native	towns,citizens	Embedded town sheets, skyline, moon, neighborhood, citizen, road, water or resource surfaces at HD size.
+cityview/hd_town_spell\.go	townRenderer\.draw	*	native	construction,witness	Composite the two HD townscapes inside their shared plot rectangle and keep the live town visible after the effect settles.
+cityview/hd(?!_(raising|town_spell)\.go).*	.*	*	native	towns,citizens	Embedded town sheets, skyline, moon, neighborhood, citizen, road, water or resource surfaces at HD size.
 combat/combat-screen.go	CombatScreen.Create.*	source	timing	battle	Missile identity or frame duration. NormalDraw dispatches to the HD projectile, aura and volley renderers.
 combat/combat-screen.go	CombatScreen.DrawWall	*	upstream	siege	Only the Classic arm appends wallDrawable to the depth list. HD schedules bastions and parapets for every face.
 combat/combat-screen.go	CombatScreen.NormalDraw	draw	upstream	fields,siege	The old town center is only drawn when DrawRoad is true and HD is false. HD draws townPaths.
@@ -38,6 +39,7 @@ game/game.go	(GetCityImage|Overworld.DrawFog|Overworld.DrawMinimap)	*	upstream	w
 game/game.go	Game.GetWizardAnimal	source	upstream	notices,fizzle	Shared Classic familiar helper. HD notices and counterspells use the new familiar art.
 game/hd_advisors.go	.*	draw	native	council	Fades a full resolution vector chart with live name labels.
 game/hd_art.go	.*	draw	native	watch	Filtered compositing of HD world art or a scaled full panel.
+game/hd_detect\.go	Game\.drawDetectedUnit	region	native	witness	Crop the leather caption bar from the HD sheet and clip the selection border to the overland viewport.
 game/hd_fog.go	.*	draw	native	terrain,works	Live visibility mask and edge treatment from explored tiles.
 game/hd_founding\.go	DrawFounding	region	native	notices	Clip the crew to the far side of the HD wagon while the first figure steps out.
 game/hd_founding\.go	buildDwelling	*	native	notices	Reveal the painted OutpostDwelling in bands, then draw the full house with linear filtering.
@@ -46,8 +48,10 @@ game/hd_hud.go	Game\.drawHD	*	native	works,watch,terrain	The map uses the HD wor
 game/hd_laboratory\.go	invocation\.(cast|companion)	draw	native	market	The moving caster and reflections share a streamed 3D performance. The companion uses linear filtering.
 game/hd_laboratory\.go	invocation\.charm	draw	native	market	The procedural column shader emits light at the scaled stage resolution.
 game/hd_hud.go	hdView\.drawThinking	*	native	handoff	The wait notice draws a measured label and hourglass on a fresh 408 by 80 canvas, then fades that image in place.
+game/hd_laboratory\.go	invocation\.lightFamiliar	draw	native	familiars	The spell light shader samples the current frame of the familiar's painted performance.
 game/hd_minimap.go	.*	*	native	roster,works,watch	HD landscape is rendered at the resolution of the inset.
 game/hd_mastery.go	.*	*	native	planet,ending,crown	The end screen uses the individual planes and the orbital shader, resampled after supersampling.
+game/hd_spell_area\.go	hdView\.drawAreaSpell	region	native	fieldorders	Bound the live target area overlay by the overland map viewport.
 game/hd_ritual.go	.*	draw	native	rituals	Live ritual shader and the individual spell sign.
 game/(hero|mercenaries).go	.*	source	layout	notices	Hit regions and dialog geometry. The HD card and level panel use painted portraits.
 game/(hero|mercenaries).go	.*	helper	native	notices	RenderUnitInfoNormal routes through HD stats, movement, upkeep and ability art.
@@ -125,7 +129,8 @@ lib/mouse/mouse.go	.*	source	upstream	pointers	The Mac pointer is visible in HD.
 armyview/view.go	ArmyScreen.MakeUI	region	native	roster	The army inset crops the destination to the live map.
 banish/hdart/sheets\.go	(Load|Plate\.Frame)	*	native	chamber,victors	Crop a guard pose or its lightning exposure from a 4 by 4 Blender plate.
 banish/scene\.go	(Scene\.Draw|plate|drawLoser|drawArc)	*	native	chamber,victors,ending	Anchor the bolt to the moving caster’s hand and dissolve the rising defender. In a raid, continue the defensive pose into a bow when the guards arrive.
-cinema/reel\.go	(Open|Actor\.At)	draw	native	actors,victors,apparition	Upload the initial exposure and each new pose from an indexed Blender take. The draw trace checks actor and camera for all seven roles, including surrender.
+internal/hdresources/image\.go	Image	source	native	towns,terrain	The project art reader decodes the original sheets for development or their JPEG XL counterparts in the signed build.
+cinema/reel\.go	(openActor|Open|Actor\.At)	draw	native	actors,victors,apparition	Upload the initial exposure and each new pose from an indexed Blender take. The draw trace checks actor and camera for all seven roles, including surrender.
 cinema/floor\.go	Contact	draw	native	actors,chamber,victors	Shade the paving immediately below the animated shoes and hem from the alpha of the current exposure.
 cityview/(city-screen|enchantment)\.go	.*	region	native	towns,notices,construction	City building and map insets, building and earthquake notices crop the screen to their HD viewport.
 combat/combat-screen.go	CombatScreen\.(Create|create).*	animation	timing	battle,orders	Frame timing for the simulation. The render queue uses the HD impact or volley keyed by the combat effect.
