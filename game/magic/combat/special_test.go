@@ -150,6 +150,30 @@ func TestLightSuppressesGaze(t *testing.T) {
 	}
 }
 
+func TestResistedGazeReport(t *testing.T) {
+	m := strategicFixture(true, units.Basilisk, units.HalflingShamans)
+	a, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+	d.Unit.AddExperience(120)
+	screen := &CombatScreen{Model: m}
+	screen.observeEffects()
+	m.cues.visible = func(*ArmyUnit) bool { return true }
+	var w wounds
+	w.gazeAt(a, d, 1, false)
+	if len(m.Log) == 0 || m.Log[0].Text != "Halfling Shamans resist Stoning Gaze (save 11 vs d10)" ||
+		len(screen.DamageIndicators) != 1 || screen.DamageIndicators[0].Caption != "Gaze resisted" ||
+		w[DamageIrreversable] != 0 || len(m.cues.active) == 0 {
+		t.Fatal(d.GetResistance(), m.Log, screen.DamageIndicators, w)
+	}
+	for _, hidden := range []*ArmyUnit{a, d} {
+		m.cues.visible = func(u *ArmyUnit) bool { return u != hidden }
+		m.Log = nil
+		w.gazeAt(a, d, 1, true)
+		if len(screen.DamageIndicators) != 1 || len(m.Log) != 0 {
+			t.Fatal("a hidden combatant was revealed by the gaze", m.Log)
+		}
+	}
+}
+
 func TestSingleGazeAttackAndSavingThrows(t *testing.T) {
 	for _, base := range []units.Unit{units.NightStalker, units.Basilisk, units.Gorgon} {
 		// A guaranteed hit with no defense isolates the underlying strike.

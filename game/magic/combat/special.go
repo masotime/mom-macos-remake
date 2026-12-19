@@ -35,7 +35,9 @@ func (w wounds) commit(m *CombatModel, d *ArmyUnit) int {
 func (w *wounds) record(a, d *ArmyUnit, label string, kind DamageType, n int, notify func(*ArmyUnit, *ArmyUnit, int)) {
 	w[kind] += n
 	notify(a, d, n)
-	a.Model.AddLogEvent(fmt.Sprintf("%s %s on %v for %v", a.action("uses", "use"), label, units.DisplayName(d.Unit), n))
+	if a.Model.outcomeVisible(a) && a.Model.outcomeVisible(d) {
+		a.Model.AddLogEvent(fmt.Sprintf("%s %s on %v for %v", a.action("uses", "use"), label, units.DisplayName(d.Unit), n))
+	}
 }
 
 func drainOrNormal(a, d *ArmyUnit) DamageType {
@@ -191,29 +193,43 @@ func (w *wounds) gazeAt(a, d *ArmyUnit, figures int, counter bool) {
 		return
 	}
 	m := a.Model
-	damage := func(realm data.MagicType, ability data.AbilityType) int {
+	gaze := func(realm data.MagicType, ability data.AbilityType, label string, kind DamageType, notify func(*ArmyUnit, *ArmyUnit, int)) {
+		penalty := touchPenalty(a, ability)
 		hits := 0
 		for range d.Figures() {
-			if FailsResistance(d, realm, -touchPenalty(a, ability), dice.IntN) {
+			if FailsResistance(d, realm, -penalty, dice.IntN) {
 				hits += d.GetFullHitPoints()
 			}
 		}
-		return hits
+		if hits > 0 {
+			w.record(a, d, label, kind, hits, notify)
+			return
+		}
+		// The gaze still plays. Its separate magical strike and the melee
+		// exchange can hurt even when every figure saved against the effect.
+		notify(a, d, 0)
+		if m.outcomeVisible(a) {
+			m.reportOutcome(d, "Gaze resisted", fmt.Sprintf("%s %s (save %d vs d10)", d.action("resists", "resist"), label, effectiveResistance(d, realm)-penalty))
+		}
 	}
 	if !d.HasAbility(data.AbilityMagicImmunity) {
 		if a.HasAbility(data.AbilityStoningGaze) && !d.HasAbility(data.AbilityStoningImmunity) {
-			w.record(a, d, "Stoning Gaze", DamageIrreversable, damage(data.NatureMagic, data.AbilityStoningGaze), m.Observer.StoneGazeAttack)
+			gaze(data.NatureMagic, data.AbilityStoningGaze, "Stoning Gaze", DamageIrreversable, m.Observer.StoneGazeAttack)
 		}
 		if a.HasAbility(data.AbilityDeathGaze) && !d.HasAbility(data.AbilityDeathImmunity) {
-			w.record(a, d, "Death Gaze", DamageNormal, damage(data.DeathMagic, data.AbilityDeathGaze), m.Observer.DeathGazeAttack)
+			gaze(data.DeathMagic, data.AbilityDeathGaze, "Death Gaze", DamageNormal, m.Observer.DeathGazeAttack)
 		}
 	}
 	rolls := a.strikeRolls(d, artifact.Gaze, 0, figures, power, counter)
 	hurt := w.strike(a, d, artifact.Gaze, units.DamageRangedMagical, rolls)
 	if a.HasAbility(data.AbilityDoomGaze) {
 		m.Observer.DoomGazeAttack(a, d, hurt)
-		m.AddLogEvent(fmt.Sprintf("%s Doom Gaze on %v for %d damage", a.action("uses", "use"), units.DisplayName(d.Unit), hurt))
-	} else if hurt > 0 {
-		m.AddLogEvent(fmt.Sprintf("%s %v with a gaze for %d damage", a.action("strikes", "strike"), units.DisplayName(d.Unit), hurt))
+	}
+	if m.outcomeVisible(a) && m.outcomeVisible(d) {
+		if a.HasAbility(data.AbilityDoomGaze) {
+			m.AddLogEvent(fmt.Sprintf("%s Doom Gaze on %v for %d damage", a.action("uses", "use"), units.DisplayName(d.Unit), hurt))
+		} else if hurt > 0 {
+			m.AddLogEvent(fmt.Sprintf("%s %v with a gaze for %d damage", a.action("strikes", "strike"), units.DisplayName(d.Unit), hurt))
+		}
 	}
 }

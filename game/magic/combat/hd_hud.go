@@ -563,6 +563,26 @@ func drawRevivalPreview(dst *ebiten.Image, u *ArmyUnit) {
 	skin.Center(dst, revivalSummary(u), image.Rect(r.Min.X+26, r.Min.Y+13, r.Max.X-3, r.Max.Y-2), 7, skin.Cream, 1)
 }
 
+func (indicator DamageIndicator) numberPosition(tx, ty float64) (float64, float64) {
+	return tx + float64(indicator.Offset), ty - 12 - float64(indicator.Count)/5
+}
+
+// A successful save can coincide with a damaging strike. Reserve the
+// floating numbers first, regardless of the order the cues were added.
+func damageBoxes(indicators []DamageIndicator, tilePosition func(float64, float64) (float64, float64)) []image.Rectangle {
+	var boxes []image.Rectangle
+	if slices.ContainsFunc(indicators, func(i DamageIndicator) bool { return i.Caption != "" }) {
+		for _, i := range indicators {
+			if i.Caption != "" {
+				continue
+			}
+			x, y := i.numberPosition(tilePosition(float64(i.X), float64(i.Y)))
+			boxes = append(boxes, image.Rect(-8, -1, 8, 8).Add(image.Pt(int(math.Round(x)), int(math.Round(y)))))
+		}
+	}
+	return boxes
+}
+
 // Neighbouring rows are only half a caption apart in the isometric view.
 // Stay over the original tile and use the nearest free vertical space.
 func outcomeBox(tx, ty float64, indicator DamageIndicator, taken []image.Rectangle) image.Rectangle {

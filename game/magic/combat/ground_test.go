@@ -74,6 +74,19 @@ func TestAdjacentOutcomeLabels(t *testing.T) {
 	}
 }
 
+func TestGazeCaptionClearsConcurrentDamage(t *testing.T) {
+	tile := func(x, y float64) (float64, float64) { return 100, 80 }
+	for tick := range 50 {
+		caption := DamageIndicator{Caption: "Gaze resisted", Count: tick}
+		damage := DamageIndicator{Damage: 2, Count: tick}
+		taken := damageBoxes([]DamageIndicator{caption, damage}, tile)
+		box := outcomeBox(100, 80, caption, taken)
+		if len(taken) != 1 || box.Max.Y >= taken[0].Min.Y {
+			t.Fatal(tick, box, taken)
+		}
+	}
+}
+
 func TestBattleMutationEligibility(t *testing.T) {
 	m := planningField(spellbook.Spells{})
 	u := m.AttackingArmy.units[0]

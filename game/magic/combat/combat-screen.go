@@ -4314,7 +4314,7 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
     combat.drawCues(screen)
     combat.UI.Draw(combat.UI, screen)
 
-    var captions []image.Rectangle
+    captions := damageBoxes(combat.DamageIndicators, tilePosition)
     for _, indicator := range combat.DamageIndicators {
         tx, ty := tilePosition(float64(indicator.X), float64(indicator.Y))
         if indicator.Caption != "" {
@@ -4323,9 +4323,7 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
             captions = append(captions, box)
             continue
         }
-        tx += float64(indicator.Offset)
-        ty -= 12
-        ty -= float64(indicator.Count) / 5
+        tx, ty = indicator.numberPosition(tx, ty)
         var options ebiten.DrawImageOptions
         if indicator.Life < 10 {
             options.ColorScale.ScaleAlpha(float32(indicator.Life) / 10)
