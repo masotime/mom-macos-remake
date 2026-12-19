@@ -24,6 +24,12 @@ python3 macos/playtest/play.py winter01 l,1280,720,50,title
 
 The campaign command accepts no launch flags. Its separate binary retains the opening and excludes the debug panel injector. Only the music and window settings change for the isolated run. Use New Game on the title screen. Keep the run folder under `.build/campaign/` private, including the argument list and binary digest in `origin.json`, captures, input, replies, local settings and saves. The historical `start` command below still defaults to the boosted sample.
 
+### Verify the Merlin expedition
+
+On the recording Mac, run `python3 macos/playtest/merlin_record.py` after the game has ended. This is an audit of a particular archived campaign. It needs the private `.build/campaign/merlin24/` directory with its original `campaign-player`, the `atlas` recording, the isolated preset and the saves. The field recorder also sampled the human fog, visible armies, rendered labels and resolved battle logs. Ordinary Freya recordings lack these fields.
+
+The [audit](merlin_record.py) checks the launcher and input history, options, starting economy, troops and visibility. It compares the selected preset with the human wizard, then reconciles the opening site inventory with both planes at clearance and in the late autosave. A guardian win needs a treasure screen. Walk-ins need an exploration prompt and a matching group arriving at the site. Book counts, retorts and currency change on acceptance. The check follows the queue for artifacts, learned spells and prisoners. Run the synthetic tests without any player data via `python3 -m unittest discover -s macos/playtest -p 'test_*.py'`.
+
 ### Verify the Freya run
 
 For the [unassisted campaign](../../docs/rules/campaign.md), record a checkpoint on the first January map before issuing orders. Save a frame of the final score. Check the original recorder binary, launch arguments, options, fog, garrison, treasury, town, contiguous commands, tick counts and capture dimensions with Python 3.11 or later.

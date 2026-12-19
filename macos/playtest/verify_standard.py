@@ -28,6 +28,13 @@ def verify_start(state):
     require(w["name"] == "Freya" and w["race"] == "High Elf"
             and w["books"] == [dict(Magic="Nature", Count=10)]
             and w["retorts"] == ["Nature Mastery"], "Unexpected wizard")
+    return verify_high_elf_start(p)
+
+
+def verify_high_elf_start(p):
+    """Shared economic, garrison and fog checks for unassisted High Elf campaigns."""
+    w = p["wizard"]
+    require(w["race"] == "High Elf", "Expected High Elves")
     require((p["gold"], p["mana"], p["fame"]) == (75, 0, 0), "Opening resources")
     require(len(p["cities"]) == len(p["stacks"]) == 1, "Extra town or army")
     city = p["cities"][0]
@@ -130,7 +137,7 @@ def verify_stalemates(run, expected):
     print(f"Logged tactical stalemates: {len(lines)}{details}")
 
 
-def verify(run, binary, in_progress=False, expect_stalemates=None):
+def verify(run, binary, in_progress=False, expect_stalemates=None, *, opening=verify_start):
     verify_origin(json.loads((run/"origin.json").read_bytes()), binary)
     inputs = sorted((run/"in").glob("*.json"))
     replies = sorted((run/"out").glob("*.json"))
@@ -158,7 +165,9 @@ def verify(run, binary, in_progress=False, expect_stalemates=None):
             require(not started or wizard, "Missing New Game path")
         elif not finished:
             require("player" in row, f"Campaign interrupted at {i}")
-            require(capital or not action["Button"] or "game.doInput" in previous_trace,
+            # The extended field recorder takes read-only observations at (0, 0).
+            observe = action["Button"] in ("peek", "scan") and action["X"] == action["Y"] == 0
+            require(capital or observe or not action["Button"] or "game.doInput" in previous_trace,
                     "Take the January checkpoint before giving orders")
         else:
             require("player" not in row or "game.endCampaign" in trace,
@@ -178,7 +187,7 @@ def verify(run, binary, in_progress=False, expect_stalemates=None):
                     f"Unconfirmed checkpoint at {i}")
             declined.append((i, action["Save"], trace[0]))
         elif state is not None and capital is None:
-            capital = verify_start(state)
+            capital = opening(state)
             require(started and turn == 0 and row["cities"][0][0] == capital,
                     "Checkpoint disconnected from opening")
     require(capital and (finished or (in_progress and not ended)),
