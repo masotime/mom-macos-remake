@@ -47,7 +47,7 @@ func (c *CombatScreen) CoverageEffect(dst *ebiten.Image, id string, p *Projectil
 					panic("missing ground effect " + id)
 				}
 			} else {
-				c.drawHDProjectile(dst, &copy, frame)
+				c.drawHDProjectile(dst, &copy)
 			}
 			count++
 		}

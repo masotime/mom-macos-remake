@@ -92,12 +92,11 @@ type StackUnit interface {
     GetResistance() int
     AdjustHealth(amount int)
     GetAttackSound() AttackSound
-    GetCombatRangeIndex(Facing) int
     GetHealth() int
     GetDamage() int
     GetMaxHealth() int
     GetMovementSound() MovementSound
-    GetRangeAttackSound() RangeAttackSound
+    GetMissile() Missile
     GetRangedAttackDamageType() Damage
     GetRangedAttacks() int
     AddExperience(int)

@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"bytes"
 	"os"
 	"testing"
 
@@ -122,4 +123,38 @@ func silent(buf []byte) bool {
 		}
 	}
 	return true
+}
+
+func TestRangedSoundtracks(t *testing.T) {
+	s, err := newStage(classic(t), Combat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.closeScene()
+	tracks := map[units.Missile][]byte{}
+	for _, u := range units.AllUnits {
+		if u.RangedAttackPower <= 0 {
+			continue
+		}
+		take := s.take
+		take.View.Motion = combat.Shoot
+		chooseActor(&take, u)
+		if err := s.SetTake(take); err != nil {
+			t.Fatal(u.Name, err)
+		}
+		sound, err := s.Soundtrack()
+		release := 19 * frameBytes
+		if err != nil || len(sound) != s.Duration()*frameBytes || !silent(sound[:release]) || silent(sound[release:]) {
+			t.Fatalf("%s release timing or sound: %d bytes, %v", u.Name, len(sound), err)
+		}
+		for shot, prev := range tracks {
+			if bytes.Equal(prev, sound) != (shot == u.Missile) {
+				t.Fatalf("%s: inconsistent sounds for %v and %v", u.Name, u.Missile, shot)
+			}
+		}
+		tracks[u.Missile] = sound
+	}
+	if len(tracks) != 11 {
+		t.Fatalf("%d distinct cues", len(tracks))
+	}
 }

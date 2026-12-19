@@ -116,7 +116,7 @@ func (s *Stage) Soundtrack() ([]byte, error) {
 	case combat.Guard:
 		name, index, start = "cmbtsnd.lbx", t.Target.AttackSound.LbxIndex(), 9
 	case combat.Shoot:
-		index, start = t.Actor.RangeAttackSound.LbxIndex(), 19
+		index, start = t.Actor.Missile.SoundIndex(), 19
 	default:
 		return nil, nil
 	}

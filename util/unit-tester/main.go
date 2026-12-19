@@ -41,14 +41,8 @@ func main(){
             missing = append(missing, "AttackSound")
         }
 
-        if unit.RangedAttackPower > 0 {
-            if unit.RangeAttackSound == units.RangeAttackSoundNone {
-                missing = append(missing, "RangeAttackSound")
-            }
-
-            if unit.RangeAttackIndex == 0 {
-                missing = append(missing, "RangeAttackIndex")
-            }
+        if unit.RangedAttackPower > 0 && unit.Missile == units.NoMissile {
+            missing = append(missing, "Missile")
         }
 
         if unit.Defense == 0 {

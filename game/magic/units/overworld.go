@@ -445,16 +445,12 @@ func (unit *OverworldUnit) GetMovementSound() MovementSound {
     return unit.Unit.MovementSound
 }
 
-func (unit *OverworldUnit) GetRangeAttackSound() RangeAttackSound {
-    return unit.Unit.RangeAttackSound
+func (unit *OverworldUnit) GetMissile() Missile {
+    return unit.Unit.Missile
 }
 
 func (unit *OverworldUnit) GetAttackSound() AttackSound {
     return unit.Unit.AttackSound
-}
-
-func (unit *OverworldUnit) GetCombatRangeIndex(facing Facing) int {
-    return unit.Unit.GetCombatRangeIndex(facing)
 }
 
 func (unit *OverworldUnit) GetHealth() int {

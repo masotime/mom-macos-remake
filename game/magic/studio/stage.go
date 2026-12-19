@@ -475,7 +475,7 @@ func (s *Stage) chapters() []mark {
 	case combat.Guard:
 		return []mark{{0, 0, "Ready"}, {9, 16, "Defend"}, {30, 30, "Impact"}, {45, 46, "Recovery"}}
 	case combat.Shoot:
-		return []mark{{0, 0, "Ready"}, {10, 14, "Aim"}, {19, 22, "Release"}, {29, 32, "Flight"}, {42, 44, "Impact"}, {52, 54, "Recovery"}}
+		return []mark{{0, 0, "Ready"}, {10, 14, "Aim"}, {19, 22, "Release"}, {29, 32, s.take.Actor.Missile.String()}, {42, 44, "Impact"}, {52, 54, "Recovery"}}
 	case combat.Rotate:
 		var marks []mark
 		for i := range 8 {

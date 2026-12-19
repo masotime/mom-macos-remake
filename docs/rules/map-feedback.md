@@ -23,3 +23,25 @@ Checked with a muted background instance of the Mac app using a disposable copy 
 [Earth Lore](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Spells130.c#L559-L660) explores the classic [12 by 10 viewport](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoX/src/MOM_DEF.h#L301-L306). The remaster keeps its existing approximation of the [partly visible fringe](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MainScr_Maps.c#L1503-L1596) with whole cells, giving 14 by 12. It explores terrain without granting sight of armies. [Enchant Road](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Spells130.c#L1932-L1978) reaches two tiles each way, giving 5 by 5. The HD target follows the pointer and requires an [explored center for roads](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/SCastScr.c#L966-L995).
 
 The [preview](../../game/magic/game/hd_spell_area.go) and [cast](../../game/magic/game/terrain_magic.go) share one rectangle. At the poles Earth Lore shifts to fit the map and roads clip. Across the east–west seam the highlighted area stays together. Right-click pans. Left-click casts immediately unless the target is invalid or would certainly do nothing. Unknown tiles never disclose road locations or affect the count of known roads. Checked both spells by moving the pointer then clicking off center on an isolated campaign, plus the [zoom, fog and boundary tests](../../game/magic/game/terrain_magic_test.go). The QB04 graphics probe now places its pointer over the map. The graphics audit tags cinema textures at file selection so the same probes build with the native movie decoder.
+
+## Ranged attacks
+
+The [retail check](../../game/magic/load/retail_test.go) reads the ranged type at offset 4 of each local 36-byte unit record. The [1.31 attack switch](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L11890-L12015) pairs each type with a sound and missile. [The loader](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/LOADER.c#L905-L926) assigns eight consecutive directions per flight. Among the 196 playable entries, 68 shoot. The previous roster had 25 wrong sounds and four wrong flight families, overlapping on two units. The HD painter also collapsed distinct attacks into similar sparkles.
+
+| Flight | Shooters | Examples or complete small groups | First CMBMAGIC frame set | SOUNDFX |
+| --- | ---: | --- | ---: | ---: |
+| Boulder | 7 | Catapult, Warship, Air Ship, Steam Cannon, Fire Giant, Stone Giant, Colossus | 32 | 15 |
+| Arrow | 19 | B'Shan, Shuri, Marcus, Alorra, Galley, bow troops, Centaurs, Pegasai, Javelineers | 8 | 17 |
+| Sling stone | 1 | Slingers | 40 | 18 |
+| Lightning | 3 | Yramrag, Warrax, Storm Giant | 0 | 19 |
+| Fireball | 12 | Malleus, Reywind, Morgana, Aureus, Mystic X, all five Magicians, Warlocks, Efreet | 16 | 20 |
+| Illusion | 2 | Zaldron, Aerie | 24 | 21 |
+| Death bolt | 3 | Ravashack, Shadow Demons, Demon Lord | 48 | 22 |
+| Ice bolt | 2 | Jaer, Djinn | 56 | 23 |
+| Holy star | 12 | Serena, Elana, all Priests and Shamans | 72 | 24 |
+| Dark elf bolt | 5 | Dark Elf Spearmen, Swordsmen, Halberdiers, Cavalry, Nightmares | 80 | 25 |
+| Shimmer | 2 | Sprites, Greyfairer | 88 | 26 |
+
+[Missile](../../game/magic/units/missile.go) ties the sound and flight together in battle, when shooting at walls, and in [Combat Studio](../../macos/studios/README.md#unit-animations). The [HD painter](../../game/magic/combat/hd_volley.go) uses distinct original effects inspired by the classic silhouettes. It smooths the [physical arc](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L21565-L21592) for arrows, sling stones and rocks. Magic flies straight. Hit rolls, damage types, realm, ammunition and the timing of damage are unchanged.
+
+With MOM_DATA set, run TestRetailMissiles and TestRangedSoundtracks. They check 88 directional animations with four frames each, and the release and grouping of the 68 soundtracks. TestMissileRoster checks save round trips and TestMissileArc checks trajectory. A temporary Metal probe also fired every shooter through the battle renderer, counted its impact callbacks and sampled the Studio painter.

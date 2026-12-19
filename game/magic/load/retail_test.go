@@ -250,3 +250,56 @@ func checkRetailStats(u units.Unit, r []byte, check func(string, any, any)) {
 		check("caster", int(u.GetAbilityValue(data.AbilityCaster)), 20*(int(r[27]>>5)&3))
 	}
 }
+
+// Ranged type is at byte offset four in the unit record. Compare
+// the presentation independently of damage group and magical realm. The
+// last two types enter the same branch of the 1.31 missile switch.
+func TestRetailMissiles(t *testing.T) {
+	exe, cache := retail131(t)
+	pairs := map[byte]struct{ first, sound int }{
+		10: {32, 15}, 11: {112, 16}, 20: {8, 17}, 21: {40, 18},
+		30: {0, 19}, 31: {16, 20}, 32: {24, 21}, 33: {48, 22},
+		34: {56, 23}, 35: {72, 24}, 36: {80, 25}, 37: {88, 26}, 38: {88, 26},
+	}
+	l, err := cache.GetLbxFile("cmbmagic.lbx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := map[int]bool{}
+	shooters := 0
+	for i := range 198 {
+		u := units.FromRoster(i)
+		if u.IsNone() {
+			continue
+		}
+		kind := exe[0x2963c+i*36+4]
+		want, ok := pairs[kind]
+		if !ok {
+			if u.Missile != units.NoMissile || u.RangedAttackPower > 0 {
+				t.Errorf("slot %d %s kind %d: unexpected missile", i, u.Name, kind)
+			}
+			continue
+		}
+		shooters++
+		if u.Missile.SoundIndex() != want.sound {
+			t.Errorf("slot %d %s: sound %d, want %d", i, u.Name, u.Missile.SoundIndex(), want.sound)
+		}
+		for dir := units.FacingUp; dir <= units.FacingUpLeft; dir++ {
+			idx := u.Missile.SpriteIndex(dir)
+			if idx != want.first+int(dir) {
+				t.Errorf("slot %d %s facing %d: projectile %d, want %d", i, u.Name, dir, idx, want.first+int(dir))
+				continue
+			}
+			if !checked[idx] {
+				frames, err := l.ReadImages(idx)
+				if err != nil || len(frames) != 4 {
+					t.Fatalf("projectile %d, %d frames: %v", idx, len(frames), err)
+				}
+				checked[idx] = true
+			}
+		}
+	}
+	if shooters != 68 || len(checked) != 11*8 {
+		t.Fatalf("checked %d shooters and %d animations", shooters, len(checked))
+	}
+}

@@ -172,7 +172,7 @@ func (r *Rehearsal) Draw(dst *ebiten.Image, v RehearsalView, tick int) bool {
 			bx = ax + dx*distance*zoom
 			by = ay + dy*distance*zoom
 		}
-		style := styleForVolley(a)
+		shot := volley{kind: a.Unit.GetMissile(), span: math.Hypot(bx-ax, by-ay)}
 		n := a.VisibleFigures()
 		if v.Framing == Single {
 			n = 1
@@ -186,8 +186,8 @@ func (r *Rehearsal) Draw(dst *ebiten.Image, v RehearsalView, tick int) bool {
 			fan := float64(i) - .5*float64(n-1)
 			px := ax + (bx-ax)*t + zoom*fan*1.43
 			py := ay + (by-ay)*t + zoom*(fan*.78-7)
-			p := Projectile{X: px, Y: py, Angle: math.Atan2(by-ay, bx-ax), Exploding: age >= 23}
-			c.paintVolley(dst, &p, style)
+			burst := max(0, float64(age-22)/9)
+			c.paintVolley(dst, shot, px, py, math.Atan2(by-ay, bx-ax), t, burst)
 		}
 	}
 	return ok

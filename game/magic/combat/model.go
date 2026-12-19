@@ -1694,6 +1694,7 @@ type MagicVortex struct {
 type ProjectileEffect func(*ArmyUnit)
 
 type Projectile struct {
+    shot volley // visual flight of a unit attack, including shots at walls
     fx spellClock // HD timing travels with the bolt, including delayed salvos
     Target *ArmyUnit
     Animation *util.Animation
@@ -2578,8 +2579,8 @@ func (model *CombatModel) UpdateProjectiles(counter uint64, damageIndicators Add
             // when the distance between the projectile and its target increases then we know the projectile has gone too far,
             // so it should explode
             if newDistance > previousDistance {
-                // possibly just set projectile.X/Y to TargetX/Y?
                 projectile.Exploding = true
+                projectile.shot.hit = counter + 1
             }
 
             if counter % animationSpeed == 0 {

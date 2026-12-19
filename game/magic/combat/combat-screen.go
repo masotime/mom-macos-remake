@@ -262,7 +262,6 @@ type CombatScreen struct {
     meleeStart uint64
     shooter *ArmyUnit
     releaseAt uint64
-    volleyFrames map[*ebiten.Image]volleyStyle
 
     MouseTileX int
     MouseTileY int
@@ -1765,9 +1764,8 @@ func (combat *CombatScreen) createUnitToUnitProjectile(attacker *ArmyUnit, targe
 
     angle := math.Atan2(targetY - screenY, targetX - screenX)
 
-    // log.Printf("Create fireball projectile at %v,%v -> %v,%v", x, y, screenX, screenY)
-
-    projectile := &Projectile{
+    return &Projectile{
+        shot: volley{kind: attacker.Unit.GetMissile(), span: distance(screenX, screenY, targetX, targetY)},
         X: screenX,
         Y: screenY,
         Target: target,
@@ -1779,12 +1777,10 @@ func (combat *CombatScreen) createUnitToUnitProjectile(attacker *ArmyUnit, targe
         Animation: util.MakeAnimation(images, true),
         Explode: util.MakeAnimation(explodeImages, false),
     }
-
-    return projectile
 }
 
 func (combat *CombatScreen) CreateRangeAttack(attacker *ArmyUnit, defender RangeTarget, firstVolley bool){
-    index := attacker.Unit.GetCombatRangeIndex(attacker.Facing)
+    index := attacker.Unit.GetMissile().SpriteIndex(attacker.Facing)
     images, err := combat.ImageCache.GetImages("cmbmagic.lbx", index)
     if err != nil {
         log.Printf("Unable to load attacker range images for %v index %v: %v", attacker.Unit.GetName(), index, err)
@@ -1799,7 +1795,7 @@ func (combat *CombatScreen) CreateRangeAttack(attacker *ArmyUnit, defender Range
     animation := images[0:3]
     explode := images[3:]
     if scale.HD {
-        combat.prepareVolley(attacker, images)
+        combat.shooter, combat.releaseAt = attacker, combat.Counter
     }
 
     switch target := defender.(type) {
@@ -2499,7 +2495,7 @@ func (combat *CombatScreen) doRangeAttack(yield coroutine.YieldFunc, attacker *A
 
     combat.Model.rangeAttack(attacker, defender, combat)
 
-    sound, err := combat.AudioCache.GetSound(attacker.Unit.GetRangeAttackSound().LbxIndex())
+    sound, err := combat.AudioCache.GetSound(attacker.Unit.GetMissile().SoundIndex())
     if err == nil {
         sound.Play()
     }
@@ -4335,8 +4331,8 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
     }
 
     for _, projectile := range combat.Model.Projectiles {
-        if scale.HD && projectile.fx.clip.Name != "" {
-            combat.drawHDProjectile(screen, projectile, nil)
+        if scale.HD {
+            combat.drawHDProjectile(screen, projectile)
             continue
         }
         var frame *ebiten.Image
@@ -4346,10 +4342,6 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
             frame = projectile.Animation.Frame()
         }
         if frame != nil {
-            if scale.HD {
-                combat.drawHDProjectile(screen, projectile, frame)
-                continue
-            }
             var options ebiten.DrawImageOptions
             options.GeoM.Translate(float64(-frame.Bounds().Dx()/2), float64(-frame.Bounds().Dy())/2)
             options.GeoM.Scale(combat.CameraScale, combat.CameraScale)

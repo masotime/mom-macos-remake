@@ -50,31 +50,6 @@ const (
     AttackSoundWeak
 )
 
-type RangeAttackSound int
-const (
-    RangeAttackSoundNone RangeAttackSound = iota
-    RangeAttackSoundFireball
-    RangeAttackSoundMagic
-    RangeAttackSoundMagic2
-    RangeAttackSoundArrow
-    RangeAttackSoundSling
-    RangeAttackSoundLaunch // for catapult or other similar things
-)
-
-func (sound RangeAttackSound) LbxIndex() int {
-    switch sound {
-        case RangeAttackSoundNone: return -1
-        case RangeAttackSoundFireball: return 20
-        case RangeAttackSoundArrow: return 17
-        case RangeAttackSoundSling: return 18
-        case RangeAttackSoundLaunch: return 15
-        case RangeAttackSoundMagic: return 24
-        case RangeAttackSoundMagic2: return 25
-    }
-
-    return -1
-}
-
 func (sound AttackSound) LbxIndex() int {
     switch sound {
         case AttackSoundNone: return -1
@@ -165,10 +140,7 @@ type Unit struct {
 
     AttackSound AttackSound
     MovementSound MovementSound
-    RangeAttackSound RangeAttackSound
-
-    // first sprite index in cmbmagic.lbx for the range attack
-    RangeAttackIndex int
+    Missile Missile
 
     // number of figures that are drawn in a single combat tile
     Count int
@@ -373,21 +345,6 @@ func (unit *Unit) GetMaxHealth() int {
     return unit.HitPoints * unit.Count
 }
 
-func (unit *Unit) GetCombatRangeIndex(facing Facing) int {
-    switch facing {
-        case FacingUp: return unit.RangeAttackIndex + 0
-        case FacingUpRight: return unit.RangeAttackIndex + 1
-        case FacingRight: return unit.RangeAttackIndex + 2
-        case FacingDownRight: return unit.RangeAttackIndex + 3
-        case FacingDown: return unit.RangeAttackIndex + 4
-        case FacingDownLeft: return unit.RangeAttackIndex + 5
-        case FacingLeft: return unit.RangeAttackIndex + 6
-        case FacingUpLeft: return unit.RangeAttackIndex + 7
-    }
-
-    return unit.RangeAttackIndex
-}
-
 func (unit *Unit) GetCombatIndex(facing Facing) int {
     switch facing {
         case FacingUp: return unit.CombatIndex + 0
@@ -500,8 +457,7 @@ var LizardJavelineers Unit = Unit{
     Count: 6,
     MovementSound: MovementSoundMarching,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 64,
+    Missile: Arrow,
     MeleeAttackPower: 4,
     RangedAttackPower: 3,
     RangedAttackDamageType: DamageRangedPhysical,
@@ -522,8 +478,7 @@ var LizardShamans Unit = Unit{
     Race: data.RaceLizard,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 88,
+    Missile: HolyStar,
     RangedAttacks: 4,
     MeleeAttackPower: 2,
     RangedAttackPower: 2,
@@ -644,8 +599,7 @@ var NomadBowmen Unit = Unit{
     Count: 6,
     MovementSound: MovementSoundMarching,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 1,
     MeleeAttackPower: 1,
     RangedAttackPower: 1,
@@ -671,8 +625,7 @@ var NomadPriest Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 72,
+    Missile: HolyStar,
     MovementSpeed: 1,
     MeleeAttackPower: 3,
     RangedAttackPower: 4,
@@ -725,8 +678,7 @@ var NomadHorsebowemen Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 2,
     MeleeAttackPower: 4,
     RangedAttackPower: 2,
@@ -775,8 +727,7 @@ var NomadRangers Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundMarching,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 2,
     MeleeAttackPower: 4,
     RangedAttackPower: 3,
@@ -892,8 +843,7 @@ var OrcBowmen Unit = Unit{
     Count: 6,
     MovementSound: MovementSoundMarching,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 1,
     MeleeAttackPower: 1,
     RangedAttackPower: 1,
@@ -941,8 +891,7 @@ var OrcShamans Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 72,
+    Missile: HolyStar,
     MovementSpeed: 1,
     MeleeAttackPower: 2,
     // nature
@@ -971,8 +920,7 @@ var OrcMagicians Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 16,
+    Missile: Fireball,
     MovementSpeed: 1,
     MeleeAttackPower: 1,
     // chaos
@@ -1136,8 +1084,7 @@ var TrollShamans Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 72,
+    Missile: HolyStar,
     MovementSpeed: 1,
     MeleeAttackPower: 4,
     // nature
@@ -1297,8 +1244,7 @@ var FireGiant Unit = Unit{
     Count: 1,
     MovementSound: MovementSoundBigSteps2,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundLaunch,
-    RangeAttackIndex: 32,
+    Missile: Rock,
     MeleeAttackPower: 10,
     RangedAttackPower: 10,
     RangedAttackDamageType: DamageRangedBoulder,
@@ -1413,8 +1359,7 @@ var Efreet Unit = Unit{
     CombatIndex: 96,
     MovementSound: MovementSoundFly2,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 16,
+    Missile: Fireball,
     MovementSpeed: 3,
     Realm: data.ChaosMagic,
     UpkeepMana: 15,
@@ -1667,8 +1612,7 @@ var ShadowDemons Unit = Unit{
     Flying: true,
     MovementSound: MovementSoundFly2,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 48,
+    Missile: DeathBolt,
     MovementSpeed: 1,
     MeleeAttackPower: 5,
     RangedAttackPower: 4,
@@ -1738,8 +1682,7 @@ var DemonLord Unit = Unit{
     Flying: true,
     MovementSound: MovementSoundFly2,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 48,
+    Missile: DeathBolt,
     MovementSpeed: 2,
     MeleeAttackPower: 20,
     RangedAttackPower: 10,
@@ -1934,10 +1877,9 @@ var Sprites Unit = Unit{
     RangedAttackPower: 3,
     RangedAttackDamageType: DamageRangedMagical,
     RangedMagicalRealm: data.NatureMagic,
-    RangeAttackIndex: 88,
     MovementSound: MovementSoundFly2,
     AttackSound: AttackSoundWeak,
-    RangeAttackSound: RangeAttackSoundMagic,
+    Missile: Shimmer,
     MovementSpeed: 2,
     Defense: 2,
     Resistance: 8,
@@ -2023,8 +1965,7 @@ var StoneGiant Unit = Unit{
     Realm: data.NatureMagic,
     MovementSound: MovementSoundBigSteps,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundLaunch,
-    RangeAttackIndex: 32,
+    Missile: Rock,
     MovementSpeed: 2,
     MeleeAttackPower: 15,
     RangedAttackPower: 15,
@@ -2055,8 +1996,7 @@ var Colossus Unit = Unit{
     Realm: data.NatureMagic,
     MovementSound: MovementSoundBigSteps,
     AttackSound: AttackSoundMonster2,
-    RangeAttackSound: RangeAttackSoundLaunch,
-    RangeAttackIndex: 32,
+    Missile: Rock,
     MovementSpeed: 2,
     RangedAttackPower: 20,
     RangedAttacks: 2,
@@ -2266,8 +2206,7 @@ var StormGiant Unit = Unit{
     Realm: data.SorceryMagic,
     MovementSound: MovementSoundBigSteps,
     AttackSound: AttackSoundMonster2,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 0,
+    Missile: Lightning,
     MovementSpeed: 2,
     MeleeAttackPower: 12,
     RangedAttackPower: 10,
@@ -2327,8 +2266,7 @@ var Djinn Unit = Unit{
     MovementSpeed: 3,
     MovementSound: MovementSoundTeleport,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 56,
+    Missile: IceBolt,
     Flying: true,
     MeleeAttackPower: 15,
     RangedAttackPower: 8,
@@ -2459,8 +2397,7 @@ var HeroZaldron Unit = Unit{
     RangedAttackDamageType: DamageRangedMagical,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackIndex: 24,
-    RangeAttackSound: RangeAttackSoundFireball, // FIXME
+    Missile: Illusion,
     RangedMagicalRealm: data.SorceryMagic,
     Defense: 4,
     Resistance: 6,
@@ -2482,8 +2419,7 @@ var HeroBShan Unit = Unit{
     Name: "B'Shan",
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 2,
     MeleeAttackPower: 4,
     RangedAttackPower: 4,
@@ -2565,8 +2501,7 @@ var HeroSerena Unit = Unit{
     UpkeepGold: 2,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 72,
+    Missile: HolyStar,
     MovementSpeed: 2,
     MeleeAttackPower: 3,
     RangedAttackPower: 6,
@@ -2590,8 +2525,7 @@ var HeroShuri Unit = Unit{
     UpkeepGold: 2,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 2,
     MeleeAttackPower: 5,
     RangedAttackPower: 4,
@@ -2634,8 +2568,7 @@ var HeroGreyfairer Unit = Unit{
     Count: 1,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 104,
+    Missile: Shimmer,
     MeleeAttackPower: 1,
     RangedAttackPower: 8,
     RangedAttackDamageType: DamageRangedMagical,
@@ -2675,8 +2608,7 @@ var HeroReywind Unit = Unit{
     UpkeepGold: 3,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 16,
+    Missile: Fireball,
     MovementSpeed: 2,
     MeleeAttackPower: 4,
     RangedAttackPower: 4,
@@ -2701,8 +2633,7 @@ var HeroMalleus Unit = Unit{
     Count: 1,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 16,
+    Missile: Fireball,
     MovementSpeed: 2,
     MeleeAttackPower: 1,
     RangedAttackPower: 8,
@@ -2745,8 +2676,7 @@ var HeroJaer Unit = Unit{
     UpkeepGold: 4,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 56,
+    Missile: IceBolt,
     MovementSpeed: 2,
     MeleeAttackPower: 1,
     RangedAttackPower: 6,
@@ -2771,8 +2701,7 @@ var HeroMarcus Unit = Unit{
     UpkeepGold: 4,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 2,
     MeleeAttackPower: 6,
     RangedAttackPower: 5,
@@ -2816,8 +2745,7 @@ var HeroMorgana Unit = Unit{
     UpkeepGold: 4,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 16,
+    Missile: Fireball,
     MovementSpeed: 2,
     MeleeAttackPower: 1,
     RangedAttackPower: 8,
@@ -2841,8 +2769,7 @@ var HeroAureus Unit = Unit{
     UpkeepGold: 4,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 16,
+    Missile: Fireball,
     MovementSpeed: 2,
     MeleeAttackPower: 6,
     RangedAttackPower: 6,
@@ -2932,8 +2859,7 @@ var HeroYramrag Unit = Unit{
     RangedMagicalRealm: data.ChaosMagic,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackIndex: 0,
-    RangeAttackSound: RangeAttackSoundFireball, // FIXME
+    Missile: Lightning,
     Defense: 5,
     Resistance: 10,
     HitPoints: 5,
@@ -2953,8 +2879,7 @@ var HeroMysticX Unit = Unit{
     Count: 1,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 16,
+    Missile: Fireball,
     MeleeAttackPower: 5,
     RangedAttackPower: 5,
     RangedAttackDamageType: DamageRangedMagical,
@@ -2975,8 +2900,7 @@ var HeroAerie Unit = Unit{
     Count: 1,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 24,
+    Missile: Illusion,
     MovementSpeed: 2,
     UpkeepGold: 10,
     MeleeAttackPower: 1,
@@ -3024,8 +2948,7 @@ var HeroElana Unit = Unit{
     Count: 1,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 72,
+    Missile: HolyStar,
     MovementSpeed: 2,
     MeleeAttackPower: 2,
     RangedAttackPower: 8,
@@ -3112,8 +3035,7 @@ var HeroAlorra Unit = Unit{
     UpkeepGold: 10,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 2,
     MeleeAttackPower: 5,
     RangedAttackPower: 8,
@@ -3165,8 +3087,7 @@ var HeroRavashack Unit = Unit{
     UpkeepGold: 10,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 48,
+    Missile: DeathBolt,
     MovementSpeed: 2,
     MeleeAttackPower: 1,
     RangedAttackPower: 7,
@@ -3194,8 +3115,7 @@ var HeroWarrax Unit = Unit{
     UpkeepGold: 10,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundFireball,
-    RangeAttackIndex: 16,
+    Missile: Lightning,
     MovementSpeed: 2,
     MeleeAttackPower: 8,
     RangedAttackPower: 8,
@@ -3283,8 +3203,7 @@ var Galley Unit = Unit{
     Sailing: true,
     MovementSound: MovementSoundBoat,
     AttackSound: AttackSoundNormal, // FIXME
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 3,
     MeleeAttackPower: 8,
     RangedAttackPower: 2,
@@ -3311,8 +3230,7 @@ var Catapult Unit = Unit{
     Count: 1,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundLaunch,
-    RangeAttackIndex: 32,
+    Missile: Rock,
     MovementSpeed: 1,
     RangedAttackPower: 10,
     RangedAttacks: 10,
@@ -3341,8 +3259,7 @@ var Warship Unit = Unit{
     Sailing: true,
     MovementSound: MovementSoundBoat,
     AttackSound: AttackSoundNormal, // FIXME
-    RangeAttackIndex: 32, // FIXME
-    RangeAttackSound: RangeAttackSoundLaunch, // FIXME
+    Missile: Rock,
     MeleeAttackPower: 10,
     RangedAttackPower: 10,
     RangedAttacks: 99,
@@ -3412,8 +3329,7 @@ var BarbarianBowmen Unit = Unit{
     Count: 6,
     MovementSound: MovementSoundMarching,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 1,
     MeleeAttackPower: 1,
     RangedAttackPower: 1,
@@ -3462,8 +3378,7 @@ var BarbarianShaman Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 72,
+    Missile: HolyStar,
     MovementSpeed: 1,
     MeleeAttackPower: 2,
     // nature
@@ -3605,9 +3520,8 @@ var BeastmenBowmen Unit = Unit{
     RangedAttackPower: 1,
     RangedAttacks: 8,
     RangedAttackDamageType: DamageRangedPhysical,
-    RangeAttackIndex: 8,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
+    Missile: Arrow,
     Defense: 1,
     Resistance: 5,
     HitPoints: 2,
@@ -3628,8 +3542,7 @@ var BeastmenPriest Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 72,
+    Missile: HolyStar,
     MovementSpeed: 1,
     MeleeAttackPower: 4,
     // nature
@@ -3658,8 +3571,7 @@ var BeastmenMagician Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 16,
+    Missile: Fireball,
     MovementSpeed: 1,
     MeleeAttackPower: 2,
     // chaos
@@ -3733,8 +3645,7 @@ var Centaur Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 2,
     MeleeAttackPower: 3,
     RangedAttackPower: 2,
@@ -3806,8 +3717,7 @@ var DarkElfSpearmen Unit = Unit{
     Count: 8,
     MovementSound: MovementSoundMarching,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic2,
-    RangeAttackIndex: 80,
+    Missile: DarkElfBolt,
     MovementSpeed: 1,
     MeleeAttackPower: 1,
     // chaos
@@ -3834,8 +3744,7 @@ var DarkElfSwordsmen Unit = Unit{
     Count: 6,
     MovementSound: MovementSoundMarching,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic2,
-    RangeAttackIndex: 80,
+    Missile: DarkElfBolt,
     MovementSpeed: 1,
     MeleeAttackPower: 3,
     // chaos
@@ -3864,8 +3773,7 @@ var DarkElfHalberdiers Unit = Unit{
     Count: 6,
     MovementSound: MovementSoundMarching,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic2,
-    RangeAttackIndex: 80,
+    Missile: DarkElfBolt,
     MovementSpeed: 1,
     MeleeAttackPower: 4,
     // chaos
@@ -3893,8 +3801,7 @@ var DarkElfCavalry Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic2,
-    RangeAttackIndex: 80,
+    Missile: DarkElfBolt,
     MovementSpeed: 2,
     MeleeAttackPower: 4,
     // chaos
@@ -3923,8 +3830,7 @@ var DarkElfPriests Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic2,
-    RangeAttackIndex: 72,
+    Missile: HolyStar,
     MovementSpeed: 1,
     MeleeAttackPower: 3,
     // nature
@@ -4000,10 +3906,9 @@ var Warlocks Unit = Unit{
     MeleeAttackPower: 1,
     RangedAttackDamageType: DamageRangedMagical,
     RangedMagicalRealm: data.ChaosMagic,
-    RangeAttackIndex: 16,
     RangedAttackPower: 7,
     RangedAttacks: 4,
-    RangeAttackSound: RangeAttackSoundFireball,
+    Missile: Fireball,
     Defense: 4,
     Resistance: 9,
     HitPoints: 1,
@@ -4026,8 +3931,7 @@ var Nightmares Unit = Unit{
     Count: 2,
     MovementSound: MovementSoundHorse,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic2,
-    RangeAttackIndex: 80,
+    Missile: DarkElfBolt,
     MovementSpeed: 3,
     Flying: true,
     MeleeAttackPower: 8,
@@ -4127,8 +4031,7 @@ var DraconianBowmen Unit = Unit{
     Flying: true,
     MovementSound: MovementSoundFly,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 2,
     MeleeAttackPower: 1,
     RangedAttackPower: 1,
@@ -4155,8 +4058,7 @@ var DraconianShaman Unit = Unit{
     Flying: true,
     MovementSound: MovementSoundFly,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 72,
+    Missile: HolyStar,
     MovementSpeed: 2,
     MeleeAttackPower: 2,
     // nature
@@ -4186,8 +4088,7 @@ var DraconianMagician Unit = Unit{
     Flying: true,
     MovementSound: MovementSoundFly,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 16,
+    Missile: Fireball,
     MovementSpeed: 2,
     MeleeAttackPower: 1,
     RangedAttackPower: 5,
@@ -4274,8 +4175,7 @@ var AirShip Unit = Unit{
     Flying: true,
     MovementSound: MovementSoundFly,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundLaunch,
-    RangeAttackIndex: 32,
+    Missile: Rock,
     MovementSpeed: 4,
     MeleeAttackPower: 5,
     RangedAttackPower: 10,
@@ -4393,8 +4293,7 @@ var SteamCannon Unit = Unit{
     Count: 1,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundLaunch,
-    RangeAttackIndex: 32,
+    Missile: Rock,
     MovementSpeed: 1,
     RangedAttackPower: 12,
     RangedAttacks: 10,
@@ -4530,8 +4429,7 @@ var GnollBowmen Unit = Unit{
     Count: 6,
     MovementSound: MovementSoundMarching,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 1,
     MeleeAttackPower: 3,
     RangedAttackPower: 1,
@@ -4645,8 +4543,7 @@ var HalflingBowmen Unit = Unit{
     Count: 6,
     MovementSound: MovementSoundMarching,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 1,
     MeleeAttackPower: 1,
     RangedAttackPower: 1,
@@ -4673,8 +4570,7 @@ var HalflingShamans Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic2,
-    RangeAttackIndex: 72,
+    Missile: HolyStar,
     MovementSpeed: 1,
     MeleeAttackPower: 1,
     RangedAttackPower: 2,
@@ -4724,13 +4620,11 @@ var Slingers Unit = Unit{
     Count: 8,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundSling,
-    RangeAttackIndex: 40,
+    Missile: SlingStone,
     MovementSpeed: 1,
     MeleeAttackPower: 1,
     RangedAttackPower: 2,
     RangedAttacks: 6,
-    // The sling uses the rock graphic but belongs to the missile group.
     RangedAttackDamageType: DamageRangedPhysical,
     Defense: 2,
     Resistance: 6,
@@ -4843,8 +4737,7 @@ var HighElfMagician Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 16,
+    Missile: Fireball,
     MovementSpeed: 2,
     MeleeAttackPower: 1,
     RangedAttackPower: 5,
@@ -4903,10 +4796,9 @@ var Longbowmen Unit = Unit{
     RangedAttackPower: 3,
     RangedAttacks: 8,
     RangedAttackDamageType: DamageRangedPhysical,
-    RangeAttackIndex: 8,
     MovementSound: MovementSoundMarching,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
+    Missile: Arrow,
     Defense: 2,
     Resistance: 6,
     HitPoints: 1,
@@ -4952,8 +4844,7 @@ var Pegasai Unit = Unit{
     Flying: true,
     MovementSound: MovementSoundFly2,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundArrow,
-    RangeAttackIndex: 8,
+    Missile: Arrow,
     MovementSpeed: 3,
     MeleeAttackPower: 5,
     RangedAttackPower: 3,
@@ -5025,9 +4916,8 @@ var HighMenBowmen Unit = Unit{
     MovementSpeed: 1,
     MeleeAttackPower: 1,
     RangedAttackPower: 1,
-    RangeAttackIndex: 8,
     RangedAttacks: 8,
-    RangeAttackSound: RangeAttackSoundArrow,
+    Missile: Arrow,
     RangedAttackDamageType: DamageRangedPhysical,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
@@ -5073,8 +4963,7 @@ var HighMenPriest Unit = Unit{
     Count: 4,
     MovementSound: MovementSoundMarching,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
-    RangeAttackIndex: 72,
+    Missile: HolyStar,
     MovementSpeed: 1,
     MeleeAttackPower: 3,
     RangedAttackPower: 4,
@@ -5102,10 +4991,9 @@ var HighMenMagician Unit = Unit{
     Count: 6,
     MovementSound: MovementSoundShuffle,
     AttackSound: AttackSoundNormal,
-    RangeAttackSound: RangeAttackSoundMagic,
+    Missile: Fireball,
     RangedAttackDamageType: DamageRangedMagical,
     RangedMagicalRealm: data.ChaosMagic,
-    RangeAttackIndex: 16,
     MovementSpeed: 1,
     MeleeAttackPower: 1,
     RangedAttackPower: 5,

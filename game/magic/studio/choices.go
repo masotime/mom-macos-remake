@@ -216,7 +216,11 @@ func (s *Stage) fields() []field {
 		if m == combat.Shoot && t.Actor.RangedAttackPower <= 0 {
 			continue
 		}
-		action.add(m.String(), "", int(m), t.View.Motion == m)
+		detail := ""
+		if m == combat.Shoot {
+			detail = t.Actor.Missile.String()
+		}
+		action.add(m.String(), detail, int(m), t.View.Motion == m)
 	}
 	facing := names("Facing", directions, int(t.View.Facing), func(t *Take, k int) { t.View.Facing = units.Facing(k) })
 	frame := names("View", framing, int(t.View.Framing), func(t *Take, k int) { t.View.Framing = combat.Framing(k) })

@@ -217,7 +217,7 @@ The [preview timeline](../../game/magic/combat/preview.go) and [staging](../../g
 
 ### Unit animations
 
-Combat rehearses **Idle**, **Move**, **Melee**, **Ranged** when available, **Defend**, **Emerge** and **Turntable**. These use the battle camera, terrain, figure sheets, pose selection and volley painter. The eight-way turntable holds each facing for 24 frames. For Longbowmen inspect **Release** at 22 and **Impact** at 44. These previews do not roll damage, spend ammunition or determine which actions are legal on a campaign tile.
+Combat rehearses **Idle**, **Move**, **Melee**, **Ranged** when available, **Defend**, **Emerge** and **Turntable**. These use the battle camera, terrain, figure sheets, pose selection and volley painter. The eight-way turntable holds each facing for 24 frames. For **Ranged**, the action list and the flight chapter identify the [projectile](../../docs/rules/map-feedback.md#ranged-attacks). Compare Malleus and Magicians with Priests and Warrax. Inspect **Release** at 22, the named shot at 32 and **Impact** at 44. Replay from Ready to hear the cue at 19. These previews do not roll damage, spend ammunition or determine which actions are legal on a campaign tile.
 
 ## Development checks
 

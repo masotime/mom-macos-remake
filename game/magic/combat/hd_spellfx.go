@@ -130,8 +130,8 @@ func (combat *CombatScreen) drawImpact(dst *ebiten.Image, p *Projectile) bool {
 	return p.fx.draw(combat.atTile(dst, u.X, u.Y))
 }
 
-func (combat *CombatScreen) drawHDProjectile(dst *ebiten.Image, p *Projectile, frame *ebiten.Image) {
-	if combat.groundEffect(p) || combat.drawVolley(dst, p, frame) {
+func (combat *CombatScreen) drawHDProjectile(dst *ebiten.Image, p *Projectile) {
+	if combat.groundEffect(p) || combat.drawVolley(dst, p) {
 		return
 	}
 	if !combat.drawImpact(dst, p) {
