@@ -301,7 +301,7 @@ func (e *RandomEvent) expires(turn uint64, roll func(int) int) bool {
 		if c == nil {
 			return true
 		}
-		if roll(10)+1 < c.Citizens() && c.Citizens() > 2 {
+		if roll(10) < c.PlagueLossFaces() {
 			c.Population -= 1000
 			c.ResetCitizens()
 		}

@@ -89,8 +89,34 @@ func populationReport(c *city.City) civicReport {
 			r.b = append(r.b, civicRow{"Difficulty", fmt.Sprintf("×%d%%", g.Difficulty)})
 		}
 	}
-	r.b = append(r.b, civicRow{"Residents per month", fmt.Sprintf("%+d", g.Rate)})
+	growth := "Residents per month"
+	if c.CityServices.PlagueActive(c) {
+		growth = "Growth at this size"
+		chance := 10 * c.PlagueLossFaces()
+		r.summary = fmt.Sprintf("%s residents   ·   %s %s   ·   Plague", PopulationText(c.Population), limit, PopulationText(1000*g.Limit))
+		switch {
+		case c.Citizens() < 2:
+			r.note = "Plague restores the town to two citizens before growth."
+		case chance == 0:
+			r.note = "Plague spares the last two citizens."
+		case chance == 100:
+			r.note = "Plague takes 1,000 residents before growth is recalculated."
+		default:
+			r.note = fmt.Sprintf("%d%% chance of losing 1,000 to plague before growth.", chance)
+		}
+	}
+	r.b = append(r.b, civicRow{growth, fmt.Sprintf("%+d", g.Rate)})
 	return r
+}
+
+func populationLabel(c *city.City) string {
+	if c.CityServices.PlagueActive(c) {
+		return fmt.Sprintf("Population   %s   ·   Plague", PopulationText(c.Population))
+	}
+	if c.CityServices.PopulationBoomActive(c) {
+		return fmt.Sprintf("%s   (%+d)   ·   Boom", PopulationText(c.Population), c.PopulationGrowthRate())
+	}
+	return fmt.Sprintf("Population   %s   (%+d)", PopulationText(c.Population), c.PopulationGrowthRate())
 }
 
 func raceReport(c *city.City) civicReport {
@@ -144,7 +170,7 @@ func (s *CityScreen) citizenButtons(ui *uilib.UI) []*uilib.UIElement {
 	return []*uilib.UIElement{
 		button(5, 58, func() string { return s.City.Race.String() }, raceReport),
 		button(111, 211, func() string {
-			return fmt.Sprintf("Population   %s   (%+d)", PopulationText(s.City.Population), s.City.PopulationGrowthRate())
+			return populationLabel(s.City)
 		}, populationReport),
 	}
 }

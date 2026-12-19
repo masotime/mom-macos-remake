@@ -1,13 +1,50 @@
 package cityview
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/cityview/hdart"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 )
+
+type townEvent struct {
+	productionValley
+	plague, boom bool
+}
+
+func (e *townEvent) PlagueActive(*city.City) bool         { return e.plague }
+func (e *townEvent) PopulationBoomActive(*city.City) bool { return e.boom }
+
+func TestPopulationDuringTownEvents(t *testing.T) {
+	events := &townEvent{plague: true}
+	c := city.MakeCity("Test", 6, 6, data.RaceHighElf, nil, productionValley{}, events, recruitTown{})
+	for _, tc := range []struct {
+		pop, faces int
+		note       string
+	}{
+		{18210, 10, "takes 1,000"},
+		{11000, 10, "takes 1,000"},
+		{10990, 9, "90%"},
+		{3380, 2, "20%"},
+		{2460, 0, "spares"},
+		{1530, 0, "restores"},
+	} {
+		c.Population, c.Farmers = tc.pop, tc.pop/1000
+		report := populationReport(c)
+		if c.PlagueLossFaces() != tc.faces || !strings.Contains(report.note, tc.note) ||
+			!strings.Contains(populationLabel(c), "Plague") || strings.Contains(report.summary, "Next month") {
+			t.Fatalf("population %d, %s, %s", tc.pop, report.summary, report.note)
+		}
+	}
+	events.plague, events.boom = false, true
+	if !strings.Contains(populationLabel(c), "Boom") || !strings.Contains(populationReport(c).summary, "Next month") {
+		t.Fatal("boom missing or forecast suppressed after plague")
+	}
+}
 
 func TestPopulationSheets(t *testing.T) {
 	old := scale.HD

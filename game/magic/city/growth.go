@@ -133,6 +133,16 @@ func (c *City) Growth() GrowthReport {
 
 func (c *City) PopulationGrowthRate() int { return c.Growth().Rate }
 
+// PlagueLossFaces counts the outcomes of a ten-sided die that remove a
+// citizen. The event rolls before the city recalculates monthly growth.
+func (c *City) PlagueLossFaces() int {
+	n := c.Citizens()
+	if n <= 2 {
+		return 0
+	}
+	return min(10, n-1)
+}
+
 func (c *City) advancePopulation() {
 	c.Population = c.NextPopulation(c.PopulationGrowthRate())
 }
