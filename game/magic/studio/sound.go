@@ -20,6 +20,44 @@ type score struct {
 	music    *music.Music
 	cues     map[music.Song][]byte
 	complete map[music.Song]bool
+	last     sample
+}
+
+type sample struct {
+	file  string
+	index int
+	pcm   []byte
+}
+
+// Measuring a shot and playing it use the same decoded stereo sample.
+// Retain only the most recent one as the player browses the roster.
+func (s *Stage) effectSound(file string, index int) ([]byte, error) {
+	if last := s.sound.last; last.pcm != nil && last.file == file && last.index == index {
+		return last.pcm, nil
+	}
+	lb, err := s.cache.GetLbxFile(file)
+	if err != nil {
+		return nil, err
+	}
+	pcm, err := audio.SoundPCM(lb, index)
+	if err == nil {
+		s.sound.last = sample{file, index, pcm}
+	}
+	return pcm, err
+}
+
+// Let the cue finish after impact. The fireball alone is over three seconds.
+// Keep the visual take available when the local audio files are absent.
+func (s *Stage) rangedEnd(index int) int {
+	if index < 0 || s.cache == nil || s.cache.Base == nil {
+		return 0
+	}
+	pcm, err := s.effectSound(audio.SoundLbxPath, index)
+	if err != nil {
+		return 0
+	}
+	const pcmBytesPerTick = 4 * audio.SampleRate / 60 // stereo s16
+	return combat.RangedRelease + (len(pcm)+pcmBytesPerTick-1)/pcmBytesPerTick
 }
 
 // Keep the short loop responsive. Synthesize the release and the later
@@ -106,7 +144,7 @@ func (s *Stage) Soundtrack() ([]byte, error) {
 	if t.Preview.Name != "" {
 		return s.effectClip()
 	}
-	name := "soundfx.lbx"
+	name := audio.SoundLbxPath
 	var index, start int
 	switch t.View.Motion {
 	case combat.Walk:
@@ -116,7 +154,7 @@ func (s *Stage) Soundtrack() ([]byte, error) {
 	case combat.Guard:
 		name, index, start = "cmbtsnd.lbx", t.Target.AttackSound.LbxIndex(), 9
 	case combat.Shoot:
-		index, start = t.Actor.Missile.SoundIndex(), 19
+		index, start = t.Actor.Missile.SoundIndex(), combat.RangedRelease
 	default:
 		return nil, nil
 	}
@@ -165,11 +203,7 @@ func (s *Stage) effectClip() ([]byte, error) {
 // Add a stereo s16 sample at an exact tick. Consecutive bolts can ring
 // together, as they do on the battlefield. Limit the sum, never wrap it.
 func (s *Stage) mix(out []byte, name string, index, start int, loop bool) error {
-	lb, err := s.cache.GetLbxFile(name)
-	if err != nil {
-		return err
-	}
-	pcm, err := audio.SoundPCM(lb, index)
+	pcm, err := s.effectSound(name, index)
 	if err != nil || len(pcm) < 4 {
 		return err
 	}
@@ -196,7 +230,8 @@ type monitor struct {
 }
 
 func (a *App) score() *music.CuePlayer {
-	if a.stage.take.Scene != Discovery || !a.audible || a.divisor != 1 || a.sound.err != nil {
+	take := a.stage.take
+	if (take.Scene != Discovery && !take.rangedAttack()) || !a.audible || a.divisor != 1 || a.sound.err != nil {
 		return nil
 	}
 	return a.sound.player

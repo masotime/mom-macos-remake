@@ -30,6 +30,9 @@ var motionLabels = [...]string{"Idle", "Move", "Melee", "Ranged", "Defend", "Eme
 func (m Motion) String() string { return motionLabels[m] }
 func (m Motion) Ticks() int     { return [...]int{120, 96, 60, 72, 60, 66, 192}[m] }
 
+// RangedRelease is the rehearsal tick when the first missile and its sound start.
+const RangedRelease = 19
+
 type Framing int
 
 const (
@@ -167,7 +170,7 @@ func (r *Rehearsal) Draw(dst *ebiten.Image, v RehearsalView, tick int) bool {
 	if pair && by >= ay {
 		ok = draw(b, bx, by) && ok
 	}
-	if v.Motion == Shoot && tick >= 19 && tick < 52 {
+	if v.Motion == Shoot && tick >= RangedRelease && tick < RangedRelease+33 {
 		if !pair {
 			bx = ax + dx*distance*zoom
 			by = ay + dy*distance*zoom
@@ -178,7 +181,7 @@ func (r *Rehearsal) Draw(dst *ebiten.Image, v RehearsalView, tick int) bool {
 			n = 1
 		}
 		for i := range n {
-			age := tick - 19 - i%3
+			age := tick - RangedRelease - i%3
 			if age < 0 || age >= 31 {
 				continue
 			}

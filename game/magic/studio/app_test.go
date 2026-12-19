@@ -14,6 +14,37 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
 
+func TestRangedWaitsForFirstDraw(t *testing.T) {
+	a, err := New(&lbx.LbxCache{}, Combat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if !a.stage.take.rangedAttack() {
+		t.Fatal("expected a ranged rehearsal")
+	}
+	// Simulate multiple updates before the first draw. An audio device is
+	// unnecessary for checking the point where the player may start.
+	a.started, a.awaitingShot = true, true
+	step := func() {
+		if err := a.handle(input{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 24 {
+		step()
+	}
+	if a.tick != 0 || !a.awaitingShot {
+		t.Fatal("advanced off screen")
+	}
+	a.panelRevision = a.stage.revision
+	step()
+	step()
+	if a.tick != 1 || a.awaitingShot {
+		t.Fatal("did not play after first draw")
+	}
+}
+
 type rig struct {
 	*App
 	t *testing.T

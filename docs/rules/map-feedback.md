@@ -50,6 +50,8 @@ The [retail check](../../game/magic/load/retail_test.go) reads the ranged type a
 
 With MOM_DATA set, run TestRetailMissiles and TestRangedSoundtracks. They check 88 directional animations with four frames each, and the release and grouping of the 68 soundtracks. TestMissileRoster checks save round trips and TestMissileArc checks trajectory. A temporary Metal probe also fired every shooter through the battle renderer, counted its impact callbacks and sampled the Studio painter.
 
+The old 72-tick Combat Studio loop left only 53 ticks for audio after release, cutting off most of the three-second fireball. The [preview](../../game/magic/studio/sound.go) now allows each sound to end. The test compares the complete sample to the local 1.31 recording. With sound on at normal speed, the clock starts after the first draw and follows the audio device. In a muted Mac timing check over eight releases of Malleus and Priests, the estimated audible position at the first missile was within one tick of the intended release. The game plays the sample directly and keeps its original combat timing.
+
 ## Lairs and metal finishes
 
 All eight guarded site illustrations on each plane now get a [map-only rim](../../game/magic/maplib/hdart/edge.go). At two zoom levels I compared a light edge, a dark shadow and two strengths combining both. On snowy mountains and on grass immediately below them, the warm line and feathered shadow kept the abandoned keep distinct. On desert a dark line alone looked heavy. The map adds a gutter before measuring the outline, keeping the size and anchor of each original painting. Help, battle, open towers and the three node types keep their own art.

@@ -2,9 +2,12 @@ package studio
 
 import (
 	"bytes"
+	"encoding/binary"
+	"math"
 	"os"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/audio"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
@@ -131,6 +134,10 @@ func TestRangedSoundtracks(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.closeScene()
+	sounds, err := s.cache.GetLbxFile(audio.SoundLbxPath)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tracks := map[units.Missile][]byte{}
 	for _, u := range units.AllUnits {
 		if u.RangedAttackPower <= 0 {
@@ -146,6 +153,23 @@ func TestRangedSoundtracks(t *testing.T) {
 		release := 19 * frameBytes
 		if err != nil || len(sound) != s.Duration()*frameBytes || !silent(sound[:release]) || silent(sound[release:]) {
 			t.Fatalf("%s release timing or sound: %d bytes, %v", u.Name, len(sound), err)
+		}
+		if _, checked := tracks[u.Missile]; !checked {
+			pcm, err := audio.SoundPCM(sounds, u.Missile.SoundIndex())
+			if err != nil {
+				t.Fatal(err)
+			}
+			end := release + 2*len(pcm) // s16 converted to f32
+			if end > len(sound) || !silent(sound[end:]) {
+				t.Fatalf("%s cue ends at byte %d in %d bytes", u.Name, end, len(sound))
+			}
+			for i := 0; i < len(pcm); i += 2 {
+				want := float32(int16(binary.LittleEndian.Uint16(pcm[i:]))) / 32768
+				got := math.Float32frombits(binary.LittleEndian.Uint32(sound[release+2*i:]))
+				if want != got {
+					t.Fatalf("%s changed its release sample at byte %d", u.Name, i)
+				}
+			}
 		}
 		for shot, prev := range tracks {
 			if bytes.Equal(prev, sound) != (shot == u.Missile) {

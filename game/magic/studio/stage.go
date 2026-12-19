@@ -56,7 +56,7 @@ type Take struct {
 	Duel      banish.Encounter
 	Sequence  Sequence
 	Rival     data.WizardBase
-	Guest     int // skin.Arrival index. Zero selects a Fire Giant.
+	Guest     int  // skin.Arrival index. Zero selects a Fire Giant.
 	Report    bool // Detect Magic names the caster throughout the full arrival.
 	Short     bool // Studio shortcut to the last 101 ticks.
 
@@ -73,6 +73,10 @@ type Take struct {
 	// A spell may require its own subject. Keep a user's casting
 	// choices separate from these temporary defaults during a tour.
 	base *cast
+}
+
+func (t Take) rangedAttack() bool {
+	return t.Scene == Combat && t.Preview.Name == "" && t.View.Motion == combat.Shoot
 }
 
 type Stage struct {
@@ -324,6 +328,8 @@ func (s *Stage) SetTake(t Take) error {
 	}
 	if t.Scene == Combat && t.Preview.Name != "" {
 		s.length = t.Preview.Duration()
+	} else if t.rangedAttack() {
+		s.length = max(s.length, s.rangedEnd(t.Actor.Missile.SoundIndex()))
 	}
 	s.take = t
 	s.revision++
@@ -475,7 +481,7 @@ func (s *Stage) chapters() []mark {
 	case combat.Guard:
 		return []mark{{0, 0, "Ready"}, {9, 16, "Defend"}, {30, 30, "Impact"}, {45, 46, "Recovery"}}
 	case combat.Shoot:
-		return []mark{{0, 0, "Ready"}, {10, 14, "Aim"}, {19, 22, "Release"}, {29, 32, s.take.Actor.Missile.String()}, {42, 44, "Impact"}, {52, 54, "Recovery"}}
+		return []mark{{0, 0, "Ready"}, {10, 14, "Aim"}, {combat.RangedRelease, 22, "Release"}, {29, 32, s.take.Actor.Missile.String()}, {42, 44, "Impact"}, {52, 54, "Recovery"}}
 	case combat.Rotate:
 		var marks []mark
 		for i := range 8 {

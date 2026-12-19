@@ -115,6 +115,7 @@ type App struct {
 	playing, loop, focus, audible bool
 	cursor                        image.Point
 	scrubbing, resume, started    bool
+	awaitingShot                  bool
 	renderError                   error
 }
 
@@ -162,7 +163,10 @@ func (a *App) Layout(int, int) (int, int) { return scale.HDWidth, scale.HDHeight
 
 func (a *App) syncAudio() {
 	active := a.playing && a.audible && a.divisor == 1 && a.menu == nil && !a.scrubbing
-	a.sound.sync(a.stage, a.tick, active)
+	// A cold load of the board and formations can outlast the entire flight.
+	// Start the sound clock once Draw has presented this take's first pose.
+	a.awaitingShot = active && audio.Context != nil && a.stage.take.rangedAttack() && a.panelRevision != a.stage.revision
+	a.sound.sync(a.stage, a.tick, active && !a.awaitingShot)
 }
 
 func (a *App) canSkip() bool {
@@ -368,6 +372,12 @@ func (a *App) handle(in input) error {
 		return a.activate(control{action: swap})
 	}
 	if a.playing {
+		if a.awaitingShot {
+			if a.panelRevision == a.stage.revision {
+				a.syncAudio()
+			}
+			return nil
+		}
 		a.sub++
 		if a.sub >= a.divisor {
 			a.sub = 0
