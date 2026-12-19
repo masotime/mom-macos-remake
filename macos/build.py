@@ -240,7 +240,7 @@ def studios(images, packed):
         run(['xcrun', 'clang', '-fobjc-arc', '-arch', 'arm64', '-mmacosx-version-min=13.0',
              '-framework', 'AppKit', src/'icon.m', '-o', tools/'icon'], check=True)
         for mode, name, art, required in [
-                ('cutscenes', 'Cutscene Studio', 'lectern', ('SPELLDAT', 'DESC', 'MUSIC', 'SOUNDFX')),
+                ('cutscenes', 'Cutscene Studio', 'lectern', ('SPELLDAT', 'DESC', 'MUSIC', 'SOUNDFX', 'BUILDDAT')),
                 ('combat', 'Combat Studio', 'company', ('CMBTSND', 'SOUNDFX', 'SPELLDAT', 'NEWSOUND')),
                 ('map', 'Map Studio', 'advisors', ('TERRAIN', 'TERRSTAT'))]:
             with tempfile.TemporaryDirectory(dir=DIST) as stage:

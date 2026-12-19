@@ -1688,12 +1688,10 @@ func drawCityScape(screen *ebiten.Image, city *citylib.City, buildings []Buildin
 
         if buildingLook == building.Building {
             drawName = func(){
-                useFont := fonts.SmallFont
                 text := getBuildingName(city.BuildingInfo, building.Building)
 
                 if building.IsRubble {
                     text = "Destroyed " + text
-                    useFont = fonts.RubbleFont
                 }
 
                 if building.Building == buildinglib.BuildingFortress {
@@ -1708,6 +1706,10 @@ func drawCityScape(screen *ebiten.Image, city *citylib.City, buildings []Buildin
                 if scale.HD {
                     drawPlotCaption(screen, text, printX, printY, building.IsRubble, alphaScale)
                     return
+                }
+                useFont := fonts.SmallFont
+                if building.IsRubble {
+                    useFont = fonts.RubbleFont
                 }
                 useFont.PrintOptions(screen, printX, printY, font.FontOptions{Justify: font.FontJustifyCenter, DropShadow: true, Scale: scale.ScaleAmount, Options: &options}, text)
             }

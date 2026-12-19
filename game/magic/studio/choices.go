@@ -158,6 +158,18 @@ func chooseActor(t *Take, actor units.Unit) {
 	}
 }
 
+func townRace(t Take, label string) field {
+	race := field{label: label, set: func(t *Take, k int) { t.Race = data.Race(k) }}
+	for _, r := range append(data.ArcanianRaces(), data.MyrranRaces()...) {
+		race.add(r.String(), "", int(r), t.Race == r)
+	}
+	return race
+}
+
+func townPlane(t Take) field {
+	return names("Plane", []string{"Arcanus", "Myrror"}, int(t.Plane), func(t *Take, k int) { t.Plane = data.Plane(k) })
+}
+
 func (s *Stage) fields() []field {
 	t := s.take
 	banner := banners("Banner", t.Banner, func(t *Take, k int) { t.Banner = data.BannerType(k) })
@@ -197,12 +209,10 @@ func (s *Stage) fields() []field {
 		}
 		pov.add("Defender", "", 1, t.Duel.HumanLoss)
 		return []field{attacker, defender, result, pov}
+	case TownMagic:
+		return s.townFields()
 	case Outpost:
-		race := field{label: "Settlers", set: func(t *Take, k int) { t.Race = data.Race(k) }}
-		for _, r := range append(data.ArcanianRaces(), data.MyrranRaces()...) {
-			race.add(r.String(), "", int(r), t.Race == r)
-		}
-		plane := names("Plane", []string{"Arcanus", "Myrror"}, int(t.Plane), func(t *Take, k int) { t.Plane = data.Plane(k) })
+		race, plane := townRace(t, "Settlers"), townPlane(t)
 		site := field{label: "Terrain", set: func(t *Take, k int) { t.Terrain = terrain.TerrainType(k) }}
 		for kind, label := range skin.FoundingTerrains {
 			site.add(label, "", int(kind), t.Terrain == kind)

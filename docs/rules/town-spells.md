@@ -24,6 +24,10 @@ The HD effects in the table are new interpretations of that sequence. In particu
 
 [Beneficial spells](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/OverSpel.c#L1289-L1337) and [curses](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/OverSpel.c#L1435-L1477) play for the caster and the owner of the target. For a third party, Enemy Spells, Detect Magic and prior exploration of that square **on its own plane** must all be true. That is different from the [current sight requirement for the HD unit report](dispels.md). An uncontacted wizard stays anonymous. Third-party detection adds one text entry to the turn history, leaves the army hidden and never moves the viewer’s camera. Call the Void retains its separate overland sequence and exploration rule.
 
+## Review a cast without loading a game
+
+Open [Cutscene Studio](../../macos/studios/README.md#compare-scenes) and choose **Town spells**. The [preview](../../game/magic/studio/town.go) uses the same renderer, timing, sound and music as the game. Try **Enchanted port** with **Consecration** to check how an existing curse disappears. Compare **Before** and **After** with **Earthquake** to check the rubble positions. A rival caster previews the Detect Magic caption. The campaign decides which reports are visible.
+
 ## Where to look
 
 - [Targeting](../../game/magic/game/cast.go) validates the choice. [Town resolution](../../game/magic/game/town_spell.go) captures the two cityscapes, runs the gameplay callback once, then queues the view. [Earthquake](../../game/magic/game/disasters.go) wraps the actual damage roll and keeps the owner’s casualty report.

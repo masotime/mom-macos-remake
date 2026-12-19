@@ -163,9 +163,9 @@ func (a *App) Layout(int, int) (int, int) { return scale.HDWidth, scale.HDHeight
 
 func (a *App) syncAudio() {
 	active := a.playing && a.audible && a.divisor == 1 && a.menu == nil && !a.scrubbing
-	// A cold load of the board and formations can outlast the entire flight.
-	// Start the sound clock once Draw has presented this take's first pose.
-	a.awaitingShot = active && audio.Context != nil && a.stage.take.rangedAttack() && a.panelRevision != a.stage.revision
+	// Wait for the first frame on a cold city or battlefield load.
+	waitForFrame := a.stage.take.rangedAttack() || a.stage.take.Scene == TownMagic
+	a.awaitingShot = active && audio.Context != nil && waitForFrame && a.panelRevision != a.stage.revision
 	a.sound.sync(a.stage, a.tick, active && !a.awaitingShot)
 }
 

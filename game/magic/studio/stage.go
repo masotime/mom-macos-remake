@@ -10,6 +10,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/cityview"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
@@ -34,6 +35,7 @@ const (
 	Banishment
 	Mastery
 	Summoning
+	TownMagic
 )
 
 type Sequence int
@@ -59,6 +61,10 @@ type Take struct {
 	Guest     int  // skin.Arrival index. Zero selects a Fire Giant.
 	Report    bool // Detect Magic names the caster throughout the full arrival.
 	Short     bool // Studio shortcut to the last 101 ticks.
+
+	TownSpell  string // independent of the discovery spell
+	TownCaster string // empty for the player's own cast
+	TownLayout int
 
 	Race    data.Race
 	Plane   data.Plane
@@ -92,6 +98,7 @@ type Stage struct {
 	book         *spellbook.Inscription
 	images       util.ImageCache
 	town         *city.City
+	townCast     *townPreview
 	battle       *combat.Rehearsal
 	chamber      banish.Scene
 	ceremony     *mastery.Ceremony
@@ -163,6 +170,7 @@ func (s *Stage) closeScene() {
 		s.battle = nil
 	}
 	s.town = nil
+	s.townCast = nil
 	s.images.Clear()
 }
 
@@ -312,6 +320,16 @@ func (s *Stage) SetTake(t Take) error {
 			if err := s.study(t); err != nil {
 				return err
 			}
+		case TownMagic:
+			if t.TownSpell == "" {
+				t.TownSpell = "Wall of Fire"
+			}
+			preview, err := s.prepareTown(t)
+			if err != nil {
+				return err
+			}
+			s.townCast = preview
+			s.length = max(cityview.TownSpellSettled+48, s.effectEnd(preview.spell.Sound, cityview.TownSpellCue))
 		case Outpost:
 			if t.Terrain == terrain.Unknown {
 				t.Terrain = terrain.Grass
@@ -329,7 +347,7 @@ func (s *Stage) SetTake(t Take) error {
 	if t.Scene == Combat && t.Preview.Name != "" {
 		s.length = t.Preview.Duration()
 	} else if t.rangedAttack() {
-		s.length = max(s.length, s.rangedEnd(t.Actor.Missile.SoundIndex()))
+		s.length = max(s.length, s.effectEnd(t.Actor.Missile.SoundIndex(), combat.RangedRelease))
 	}
 	s.take = t
 	s.revision++
@@ -399,6 +417,8 @@ func (s *Stage) drawFrame(dst *ebiten.Image, tick int, skip game.DiscoverySkip) 
 			tick = max(banish.Duration-18, banish.Duration-(s.length-tick))
 		}
 		s.chamber.Draw(dst, tick)
+	case TownMagic:
+		s.townCast.draw(dst, tick)
 	case Outpost:
 		game.DrawFounding(dst, &s.images, s.town, t.Terrain, tick)
 	case Combat:
@@ -441,6 +461,8 @@ func (s *Stage) chapters() []mark {
 			m = append(m, mark{banish.Charge, 172, "Charge"}, mark{banish.Strike, 221, "Strike"}, mark{banish.Ascend, 310, "Ascent"})
 		}
 		return append(m, mark{banish.Aftermath, 388, "Outcome"})
+	case TownMagic:
+		return []mark{{0, 15, "Before"}, {cityview.TownSpellCue, 41, "Cast"}, {53, 78, "Crest"}, {110, 127, "Spread"}, {151, 183, "Settle"}, {cityview.TownSpellSettled, 226, "After"}}
 	case Outpost:
 		return []mark{{0, 36, "Arrival"}, {50, 92, "Construction"}, {122, 140, "Disembark"}, {150, 162, "Walk"}, {170, 182, "Plant flag"}, {191, 213, "Outpost"}}
 	case Discovery:

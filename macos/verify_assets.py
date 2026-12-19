@@ -104,7 +104,7 @@ def check_bundle_art(app, expected):
 
 def check_studios(game, expected):
     for mode, name, required in [
-        ("cutscenes", "Cutscene Studio", {"SPELLDAT.LBX", "DESC.LBX", "MUSIC.LBX", "SOUNDFX.LBX"}),
+        ("cutscenes", "Cutscene Studio", {"SPELLDAT.LBX", "DESC.LBX", "MUSIC.LBX", "SOUNDFX.LBX", "BUILDDAT.LBX"}),
         ("combat", "Combat Studio", {"CMBTSND.LBX", "SOUNDFX.LBX", "SPELLDAT.LBX", "NEWSOUND.LBX"}),
         ("map", "Map Studio", {"TERRAIN.LBX", "TERRSTAT.LBX"}),
     ]:

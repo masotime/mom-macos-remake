@@ -41,17 +41,22 @@ func MakeReturnView(cache *lbx.LbxCache, city *citylib.City, title, caption stri
 func makeBuildingView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.Player, newBuilding buildinglib.Building, title, caption string, scene *TownSpell) (*uilib.UI, context.Context, error) {
     imageCache := util.MakeImageCache(cache)
 
-    background, _ := imageCache.GetImage("spellscr.lbx", 73, 0)
+    var background *ebiten.Image
+    var fonts *fontslib.CityViewFonts
+    if !scale.HD {
+        background, _ = imageCache.GetImage("spellscr.lbx", 73, 0)
+        var err error
+        fonts, err = fontslib.MakeCityViewFonts(cache)
+        if err != nil {
+            return nil, context.Background(), err
+        }
+    }
     var buildingSlots []BuildingSlot
     var cast *townRenderer
     if scene != nil && scale.HD {
         cast = scene.renderer()
     } else if city != nil {
         buildingSlots = makeBuildingSlots(city)
-    }
-    fonts, err := fontslib.MakeCityViewFonts(cache)
-    if err != nil {
-        return nil, context.Background(), err
     }
 
     geom := ebiten.GeoM{}

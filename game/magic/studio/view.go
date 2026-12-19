@@ -111,7 +111,8 @@ func (a *App) buildUI() {
 	} else {
 		add(box(389, 24, 169, 64), scenario, int(Summoning), "Summoning")
 		add(box(568, 24, 176, 64), scenario, int(Discovery), "Discovery")
-		add(box(754, 24, 270, 64), scenario, int(Outpost), "Outpost founding")
+		add(box(754, 24, 143, 64), scenario, int(TownMagic), "Town spells")
+		add(box(907, 24, 117, 64), scenario, int(Outpost), "Outpost")
 		add(box(1034, 24, 170, 64), scenario, int(Banishment), "Banishment")
 		add(box(1214, 24, 132, 64), scenario, int(Mastery), "Mastery")
 		add(box(1356, 24, 174, 64), fullMusic, 0, "Full music   C")
@@ -202,7 +203,9 @@ func (a *App) Draw(dst *ebiten.Image) {
 	fill(dst, rail, color.NRGBA{2, 21, 26, 192})
 	fill(dst, box(1920, 0, 2, 1440), skin.Brass)
 	app, group := "Cutscene Studio", "Cast & spell"
-	if a.stage.take.Scene == Outpost {
+	if a.stage.take.Scene == TownMagic {
+		group = "Town magic"
+	} else if a.stage.take.Scene == Outpost {
 		group = "Founding party"
 	} else if a.stage.take.Scene == Banishment {
 		group = "Fortress siege"
@@ -245,6 +248,9 @@ func (a *App) Draw(dst *ebiten.Image) {
 }
 
 func (a *App) chapterTop() int {
+	if a.stage.take.Scene == TownMagic {
+		return 810
+	}
 	if a.stage.take.Scene == Combat && len(a.fields) < 6 {
 		return 956 - (6-len(a.fields))*138
 	}
@@ -415,6 +421,12 @@ func (a *App) drawControl(dst *ebiten.Image, c control) {
 func (a *App) drawItem(dst *ebiten.Image, label string, v item, r image.Rectangle, caret bool) {
 	var pic *ebiten.Image
 	switch label {
+	case "Town spell":
+		pic = skin.Symbol(v.title)
+	case "Caster":
+		if v.key >= 0 {
+			pic = skin.Wizard(v.key)
+		}
 	case "Wizard", "Invader", "Defender", "Rival":
 		if v.key < 0 {
 			pic = skin.RaiderCaptain()

@@ -151,8 +151,8 @@ func TestTownCastMusic(t *testing.T) {
 	} {
 		for _, name := range names {
 			s := spells.FindByName(name)
-			if s.Name != name || townSong(s) != cue {
-				t.Errorf("track for %s was %d, want %d", name, townSong(s), cue)
+			if s.Name != name || TownSong(s) != cue {
+				t.Errorf("track for %s was %d, want %d", name, TownSong(s), cue)
 			}
 		}
 	}

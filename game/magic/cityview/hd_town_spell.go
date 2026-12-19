@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"image"
+	"maps"
 	"slices"
 	"sync"
 
@@ -23,7 +24,9 @@ import (
 // TownSpellCue is the first tick of the effect and its sound, after the
 // window has opened on the undisturbed town.
 const TownSpellCue = 22
-const townSpellEnd = 192
+
+// TownSpellSettled is the first tick entirely on the persistent cityscape.
+const TownSpellSettled = TownSpellCue + 192
 
 // TownSpell holds the two cityscapes of a completed cast. No game action
 // depends on watching the animation or on the number of frames rendered.
@@ -96,6 +99,10 @@ var townEffects = map[string]townEffect{
 	"Wall of Stone":    {23, 0xffbe69},
 	"Earthquake":       {24, 0xe69656},
 }
+
+// TownSpellNames supplies the studio's searchable list, including the five
+// protected realms that share a single Spell Ward entry in the spell table.
+func TownSpellNames() []string { return slices.Sorted(maps.Keys(townEffects)) }
 
 type townRenderer struct {
 	*TownSpell
@@ -191,7 +198,7 @@ func (r *townRenderer) draw(screen *ebiten.Image, tick uint64, cache *util.Image
 		drawCityScape(view, r.Before, r.earlier, none, 0, none, tick, cache, f, p, base, alpha)
 		return
 	}
-	if frame >= townSpellEnd {
+	if tick >= TownSpellSettled {
 		// Leave the live water, ribbons, and plot captions running while
 		// the player inspects the result. No more offscreen rendering.
 		r.old, r.current = nil, nil

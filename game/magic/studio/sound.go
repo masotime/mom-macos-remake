@@ -9,7 +9,9 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/audio"
 	"github.com/kazzmir/master-of-magic/game/magic/banish"
+	"github.com/kazzmir/master-of-magic/game/magic/cityview"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/game"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
 	"github.com/kazzmir/master-of-magic/game/magic/summon"
 )
@@ -29,8 +31,8 @@ type sample struct {
 	pcm   []byte
 }
 
-// Measuring a shot and playing it use the same decoded stereo sample.
-// Retain only the most recent one as the player browses the roster.
+// Measuring and playing a sound use the same decoded stereo sample.
+// Retain only the most recent one as the player browses.
 func (s *Stage) effectSound(file string, index int) ([]byte, error) {
 	if last := s.sound.last; last.pcm != nil && last.file == file && last.index == index {
 		return last.pcm, nil
@@ -46,9 +48,9 @@ func (s *Stage) effectSound(file string, index int) ([]byte, error) {
 	return pcm, err
 }
 
-// Let the cue finish after impact. The fireball alone is over three seconds.
+// Keep the whole cue. A ward can ring for over four seconds.
 // Keep the visual take available when the local audio files are absent.
-func (s *Stage) rangedEnd(index int) int {
+func (s *Stage) effectEnd(index, start int) int {
 	if index < 0 || s.cache == nil || s.cache.Base == nil {
 		return 0
 	}
@@ -57,14 +59,16 @@ func (s *Stage) rangedEnd(index int) int {
 		return 0
 	}
 	const pcmBytesPerTick = 4 * audio.SampleRate / 60 // stereo s16
-	return combat.RangedRelease + (len(pcm)+pcmBytesPerTick-1)/pcmBytesPerTick
+	return start + (len(pcm)+pcmBytesPerTick-1)/pcmBytesPerTick
 }
 
 // Keep the short loop responsive. Synthesize the release and the later
 // bars only if someone asks to hear the entire cue.
 func (s *Stage) cue() ([]byte, error) {
 	song := music.SongLearnSpell
-	if s.take.Scene == Outpost {
+	if s.take.Scene == TownMagic {
+		song = game.TownSong(s.townCast.spell)
+	} else if s.take.Scene == Outpost {
 		song = music.SongNewOutpost
 	} else if s.take.Scene == Summoning {
 		tier, _ := s.summoningTier(s.take.Guest)
@@ -126,6 +130,12 @@ func (s *Stage) musicClip() ([]byte, error) {
 func (s *Stage) Soundtrack() ([]byte, error) {
 	t := s.take
 	switch t.Scene {
+	case TownMagic:
+		out, err := s.musicClip()
+		if err == nil {
+			err = s.mix(out, audio.SoundLbxPath, s.townCast.spell.Sound, cityview.TownSpellCue, false)
+		}
+		return out, err
 	case Discovery, Outpost, Mastery, Summoning:
 		return s.musicClip()
 	case Banishment:
@@ -231,7 +241,7 @@ type monitor struct {
 
 func (a *App) score() *music.CuePlayer {
 	take := a.stage.take
-	if (take.Scene != Discovery && !take.rangedAttack()) || !a.audible || a.divisor != 1 || a.sound.err != nil {
+	if (take.Scene != Discovery && take.Scene != TownMagic && !take.rangedAttack()) || !a.audible || a.divisor != 1 || a.sound.err != nil {
 		return nil
 	}
 	return a.sound.player

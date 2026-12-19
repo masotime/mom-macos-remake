@@ -99,9 +99,9 @@ func (g *Game) applyTownSpell(caster *player.Player, town *city.City, spell spel
 	}
 }
 
-// Classic chooses a track by realm and adds six for a city curse. An
+// TownSong selects the classic track by realm and adds six for a city curse. An
 // instantaneous attack such as Earthquake still uses the Nature fanfare.
-func townSong(s spellbook.Spell) music.Song {
+func TownSong(s spellbook.Spell) music.Song {
 	theme := music.SongSummoningCircle
 	switch s.Magic {
 	case data.ChaosMagic:
@@ -143,7 +143,7 @@ func (g *Game) showTownSpell(yield coroutine.YieldFunc, event *GameEventTownSpel
 		return
 	}
 	if g.Music != nil {
-		g.Music.PushSong(townSong(event.Spell))
+		g.Music.PushSong(TownSong(event.Spell))
 		defer g.Music.PopSong()
 	}
 	if sound, err := audio.LoadSound(g.Cache, event.Spell.Sound); err == nil {
