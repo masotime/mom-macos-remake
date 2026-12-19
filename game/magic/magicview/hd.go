@@ -274,30 +274,36 @@ func drawPact(dst *ebiten.Image, r image.Rectangle, p pact, active bool) {
 
 const alchemyLimit = 999
 
-// Preview and application consume the same integer pair, including the
-// Alchemy retort's 1:1 rate. The source is always negative.
-// Classic uses a 50-step slider, a maximum input of 999 per
-// transaction, and truncates the input before computing the output.
+// Only complete trades may be selected. Keep the unpaired gold or mana in
+// the treasury even at the last tick of the classic 999-unit slider.
+func alchemyCost(rate float64) int {
+	if rate == 1 {
+		return 1
+	}
+	return 2
+}
+
+func alchemyInput(amount, cost int) int {
+	return min(alchemyLimit, max(0, amount)) / cost * cost
+}
+
+// Preview and payment use the same 50-step conversion in both directions.
 func exchange(toGold bool, gold, mana int, part, rate float64) (int, int) {
 	source, destination := gold, mana
 	if toGold {
 		source, destination = mana, gold
 	}
-	if source <= 1 {
-		return 0, 0
-	}
+	cost := alchemyCost(rate)
 	tick := max(0, min(50, int(math.Round(part*50))))
 	divisor := max(50, 50*source/alchemyLimit)
-	spent := min(alchemyLimit, source*tick/divisor)
-	received := min(max(0, playerlib.ReserveLimit-destination), int(float64(spent)*rate))
+	spent := alchemyInput(source*tick/divisor, cost)
+	received := min(max(0, playerlib.ReserveLimit-destination), spent/cost)
 	if toGold {
 		return received, -spent
 	}
 	return -spent, received
 }
 
-// The middle tick can spend 503 of 1,048 gold. Label the input
-// and per-trade limit rather than promising a fraction of the treasury.
 func alchemyLabels(toGold bool, gold, mana, dg, dm int, rate float64) (price, amount, warning string) {
 	source, spent, received := gold, -dg, dm
 	from, to := "gold", "mana"
@@ -305,19 +311,14 @@ func alchemyLabels(toGold bool, gold, mana, dg, dm int, rate float64) (price, am
 		source, spent, received = mana, -dm, dg
 		from, to = to, from
 	}
-	cost := 2
-	if rate == 1 {
-		cost = 1
-	}
+	cost := alchemyCost(rate)
 	price = fmt.Sprintf("%d %s for 1 %s", cost, from, to)
-	amount = fmt.Sprintf("%d / %d", spent, min(alchemyLimit, max(0, source)))
-	if source < 2 {
-		return price, "—", "You need at least 2 " + from + " to convert."
+	amount = fmt.Sprintf("%d / %d", spent, alchemyInput(source, cost))
+	if source < cost {
+		return price, "—", fmt.Sprintf("You need at least %d %s to convert.", cost, from)
 	}
 	if loss := spent/cost - received; loss > 0 {
 		warning = fmt.Sprintf("Reserve limit would discard %d %s.", loss, to)
-	} else if spent%cost != 0 {
-		warning = "Rounding costs 1 extra " + from + "."
 	}
 	return
 }

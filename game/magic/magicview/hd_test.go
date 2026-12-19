@@ -97,20 +97,41 @@ func TestStaffHint(t *testing.T) {
 	}
 }
 
-func TestClassicAlchemy(t *testing.T) {
+func TestAlchemyTransactions(t *testing.T) {
 	for _, tc := range []struct {
 		source, dest    int
 		fraction, rate  float64
 		spent, received int
 	}{
-		{1, 0, 1, 1, 0, 0}, {2, 0, .5, 1, 1, 1}, {999, 0, 1, .5, 999, 499}, {1000, 0, 1, 1, 999, 999},
-		{1001, 0, .5, 1, 500, 500}, {30000, 0, 1, .5, 999, 499}, {30000, 0, .019, 1, 19, 19},
+		{1, 0, 1, 1, 1, 1}, {2, 0, .5, 1, 1, 1}, {999, 0, 1, .5, 998, 499}, {1000, 0, 1, 1, 999, 999},
+		{1001, 0, .5, 1, 500, 500}, {30000, 0, 1, .5, 998, 499}, {30000, 0, .019, 1, 19, 19},
 		{10, 29998, 1, .5, 10, 2}, {200, 30000, 1, 1, 200, 0}, {227, 0, .3, .5, 68, 34},
 	} {
 		g, m := exchange(false, tc.source, tc.dest, tc.fraction, tc.rate)
 		reverseG, reverseM := exchange(true, tc.dest, tc.source, tc.fraction, tc.rate)
 		if g != -tc.spent || m != tc.received || reverseG != m || reverseM != g {
 			t.Errorf("%+v: gold %d, mana %d, reversed %d %d", tc, g, m, reverseG, reverseM)
+		}
+	}
+}
+
+func TestAlchemyOnlyChargesForCompleteTrades(t *testing.T) {
+	for _, rate := range []float64{.5, 1} {
+		cost := int(1 / rate)
+		for _, balance := range []int{0, 1, 2, 3, 17, 470, 535, 998, 999, 1000, 1048, 5389, 30000} {
+			last := 0
+			for tick := range 51 {
+				part := float64(tick) / 50
+				dg, dm := exchange(false, balance, 0, part, rate)
+				reverseG, reverseM := exchange(true, 0, balance, part, rate)
+				if dg != -dm*cost || -dg > balance || -dg < last || dm != reverseG || dg != reverseM {
+					t.Fatalf("rate %g, balance %d, tick %d, gold %d, mana %d, reverse %d/%d", rate, balance, tick, dg, dm, reverseG, reverseM)
+				}
+				last = -dg
+			}
+			if last != min(balance, 999)/cost*cost {
+				t.Fatalf("rate %g, balance %d, maximum %d", rate, balance, last)
+			}
 		}
 	}
 }
@@ -158,11 +179,13 @@ func TestAlchemyDisplay(t *testing.T) {
 		part, rate          float64
 		price, amount, warn string
 	}{
-		{false, 1048, 28, .5, .5, "2 gold for 1 mana", "503 / 999", "Rounding costs 1 extra gold."},
-		{true, 1310, 470, .5, .5, "2 mana for 1 gold", "235 / 470", "Rounding costs 1 extra mana."},
+		{false, 1048, 28, .5, .5, "2 gold for 1 mana", "502 / 998", ""},
+		{true, 1310, 470, .5, .5, "2 mana for 1 gold", "234 / 470", ""},
+		{true, 5389, 535, 1, .5, "2 mana for 1 gold", "534 / 534", ""},
 		{false, 12, 29998, 1, .5, "2 gold for 1 mana", "12 / 12", "Reserve limit would discard 4 mana."},
 		{true, 30000, 14, 1, 1, "1 mana for 1 gold", "14 / 14", "Reserve limit would discard 14 gold."},
-		{true, 12, 1, 1, 1, "1 mana for 1 gold", "—", "You need at least 2 mana to convert."},
+		{true, 12, 1, 1, .5, "2 mana for 1 gold", "—", "You need at least 2 mana to convert."},
+		{true, 12, 1, 1, 1, "1 mana for 1 gold", "1 / 1", ""},
 		{false, 1000, 35, 1, 1, "1 gold for 1 mana", "999 / 999", ""},
 	} {
 		dg, dm := exchange(tc.toGold, tc.g, tc.m, tc.part, tc.rate)
