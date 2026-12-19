@@ -6,6 +6,7 @@ import (
     "math"
     "slices"
     "strconv"
+    "strings"
     "image"
     "image/color"
 
@@ -100,7 +101,9 @@ func RenderUnitInfoNormal(screen *ebiten.Image, imageCache *util.ImageCache, uni
 
     name := units.DisplayName(unit)
     if namePrefix != "" {
-        name = fmt.Sprintf("%v %v", namePrefix, unit.GetName())
+        if !strings.HasPrefix(name, namePrefix+" ") {
+            name = namePrefix+" "+name
+        }
     } else if unit.IsUndead() {
         name = fmt.Sprintf("Death %v", name)
     }

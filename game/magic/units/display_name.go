@@ -32,6 +32,14 @@ func (u Unit) isTroop() bool {
 }
 
 func (u Unit) DisplayName() string {
+	switch u.Name {
+	case "ElvenLord":
+		return "Elven Lords"
+	case "WereWolves":
+		return "Werewolves"
+	case "Doom Drake":
+		return "Doom Drakes"
+	}
 	if u.isTroop() && sharedTroopNames[u.Name] {
 		prefix := u.Race.String() + " "
 		if !strings.HasPrefix(u.Name, prefix) {

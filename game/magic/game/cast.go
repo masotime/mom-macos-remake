@@ -1150,7 +1150,7 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
         if len(roster) == 1 {
             unit = roster[0]
         } else if len(roster) > 1 {
-            unit = game.doSelectUnit(yield, player, roster)
+            unit = game.doSelectUnit(yield, spell, roster)
         }
         if unit == nil {
             game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: LocationTypeFriendlyUnit, SelectedFunc: selected}
@@ -1192,7 +1192,7 @@ func (game *Game) doCastUnitEnchantment(player *playerlib.Player, spell spellboo
    game.doCastUnitEnchantmentFull(player, spell, enchantment, noUnitEnchantmentCallback, noUnitEnchantmentCallback)
 }
 
-func (game *Game) doSelectUnit(yield coroutine.YieldFunc, player *playerlib.Player, roster []units.StackUnit) units.StackUnit {
+func (game *Game) doSelectUnit(yield coroutine.YieldFunc, spell spellbook.Spell, roster []units.StackUnit) units.StackUnit {
     quit := false
 
     ui := uilib.UI{
@@ -1206,20 +1206,9 @@ func (game *Game) doSelectUnit(yield coroutine.YieldFunc, player *playerlib.Play
 
     var chosen units.StackUnit
 
-    var viewUnits []unitview.UnitView
-    for _, unit := range roster {
-        viewUnits = append(viewUnits, unit)
-    }
-
-    viewElements := unitview.MakeSmallListView(game.Cache, &ui, viewUnits, fmt.Sprintf("%v Units", player.Wizard.Name), func(unit unitview.UnitView){
+    viewElements := unitview.SpellTargets(game.Cache, &ui, roster, spell, func(unit units.StackUnit){
         quit = true
-
-        if unit != nil {
-            stackUnit, ok := unit.(units.StackUnit)
-            if ok {
-                chosen = stackUnit
-            }
-        }
+        chosen = unit
     })
     ui.SetElementsFromArray(viewElements)
 

@@ -373,7 +373,7 @@ func MakeSmallListFonts(cache *lbx.LbxCache, banner data.BannerType) SmallListFo
 // list of units that shows up when you right click on an enemy unit stack
 func MakeSmallListView(cache *lbx.LbxCache, ui *uilib.UI, stack []UnitView, title string, clicked func(UnitView)) []*uilib.UIElement {
     if scale.HD {
-        return hdUnitChoices(ui, stack, title, clicked)
+        return hdUnitChoices(ui, stack, title, nil, clicked)
     }
 
     imageCache := util.MakeImageCache(cache)
