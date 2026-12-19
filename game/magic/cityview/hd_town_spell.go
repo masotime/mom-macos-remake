@@ -32,6 +32,7 @@ type TownSpell struct {
 	Name          string
 	Building      building.Building
 	Origin        image.Rectangle // visible map tile in logical coordinates, if on screen
+	HideResidents bool            // do not disclose the population of an unscouted outpost
 }
 
 // TownSnapshot isolates the mutable sets used to lay out and paint a city.
@@ -108,17 +109,17 @@ func (s *TownSpell) renderer() *townRenderer {
 	// Solve one layout. A second packing pass would move every roof at
 	// once as the new building appeared or a block collapsed.
 	if s.Name == "Earthquake" {
-		r.earlier = makeBuildingSlots(s.Before)
+		r.earlier = scoutBuildings(s.Before, !s.HideResidents)
 		r.later = slices.Clone(r.earlier)
 		for i, slot := range r.later {
-			if s.Before.Buildings.Contains(slot.Building) && !s.After.Buildings.Contains(slot.Building) {
+			if s.Before.Outpost || (s.Before.Buildings.Contains(slot.Building) && !s.After.Buildings.Contains(slot.Building)) {
 				r.later[i].IsRubble = true
 				r.later[i].RubbleIndex = i % 4
 			}
 		}
 		return r
 	}
-	r.later = makeBuildingSlots(s.After)
+	r.later = scoutBuildings(s.After, !s.HideResidents)
 	for _, slot := range r.later {
 		if slot.Building == s.Building {
 			if sprite := replacement(GetBuildingIndex(slot.Building)); sprite != nil {

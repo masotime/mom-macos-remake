@@ -78,3 +78,19 @@ func TestTownCastStablePlots(t *testing.T) {
 		t.Errorf("lost %d plots, want 1", rubble)
 	}
 }
+
+func TestTownCastOutpost(t *testing.T) {
+	c := city.MakeCity("Camp", 1, 1, data.RaceHighMen, nil, productionValley{}, productionValley{}, recruitTown{})
+	c.Outpost = true
+	c.Population = 300
+	scene := TownSpell{Before: c, After: TownSnapshot(c), Name: "Earthquake"}
+	r := scene.renderer()
+	if len(r.earlier) != 3 || len(r.later) != 3 || !r.later[0].IsRubble {
+		t.Fatal("expected exactly the outpost's three houses to collapse")
+	}
+	scene.HideResidents = true
+	r = scene.renderer()
+	if len(r.earlier)+len(r.later) != 0 {
+		t.Fatal("outpost houses visible through fog")
+	}
+}

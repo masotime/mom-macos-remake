@@ -85,12 +85,14 @@ func (g *Game) observeUnitSpell(caster *player.Player, target units.StackUnit, s
 	}
 }
 
+func (g *Game) canDetectTown(h *player.Player, spell spellbook.Spell, town *city.City) bool {
+	return h.IsTileExplored(town.X, town.Y, town.Plane) &&
+		(spell.Name == "Call the Void" || (g.enemySpells() && h.HasEnchantment(data.EnchantmentDetectMagic)))
+}
+
 func (g *Game) reportTownSpell(caster *player.Player, spell spellbook.Spell, town *city.City) {
 	h := g.spellObserver()
-	if h == nil || caster == h || town.GetBanner() == h.GetBanner() || !h.IsTileExplored(town.X, town.Y, town.Plane) {
-		return
-	}
-	if spell.Name != "Call the Void" && (!g.enemySpells() || !h.GlobalEnchantments.Contains(data.EnchantmentDetectMagic)) {
+	if h == nil || caster == h || town.GetBanner() == h.GetBanner() || !g.canDetectTown(h, spell, town) {
 		return
 	}
 	g.reportForeignSpell(h, caster, spell, fmt.Sprintf("on %s in %s", town.Name, town.Plane))

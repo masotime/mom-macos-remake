@@ -13,6 +13,7 @@ import (
 )
 
 var fanfares = []Song{SongNewOutpost, SongLearnSpell, SongSummoningCircle,
+	SongWallOfFire, SongDarkRituals, SongHeavenlyLight, SongWallOfStone, SongSpellWard, SongChaosRift, SongEvilPresence,
 	SongCommonSummoningSpell, SongUncommonSummoningSpell, SongRareSummoningSpell, SongVeryRareSummoningSpell}
 
 func TestFanfareQueue(t *testing.T) {

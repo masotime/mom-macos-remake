@@ -433,6 +433,11 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                         return
                     }
                     game.townReaction(player, city, spell)
+                    if scale.HD {
+                        game.strikeTown(player, owner, city, spell)
+                        game.RefreshUI()
+                        return
+                    }
                     sound, err := audio.LoadSound(game.Cache, spell.Sound)
                     if err == nil {
                         sound.Play()
@@ -1079,11 +1084,8 @@ func (game *Game) doCastSpellWard(player *playerlib.Player, spell spellbook.Spel
         quit, cancel := context.WithCancel(context.Background())
 
         selected := func (ward data.CityEnchantment){
-            // invoking cancel removes the selection ui group
             cancel()
-            // this yield reference comes from a different time in the ui when the tile was being selected
-            // really this should be a GameEvent that shows the enchantment being added
-            game.doAddCityEnchantment(yield, chosenCity, player, spell, ward)
+            game.applyTownSpell(player, chosenCity, spell, ward, building.BuildingNone, noCityCallback)
         }
 
         var selections []uilib.Selection
@@ -1108,6 +1110,7 @@ func (game *Game) doCastSpellWard(player *playerlib.Player, spell spellbook.Spel
         game.Events <- &GameEventRunUI{
             Group: uiGroup,
             Quit: quit,
+            Song: music.SongNone,
         }
     }
 
@@ -1713,26 +1716,6 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
     return 0, 0, true
 }
 
-func (game *Game) doAddCityEnchantment(yield coroutine.YieldFunc, chosenCity *citylib.City, player *playerlib.Player, spell spellbook.Spell, enchantment data.CityEnchantment) {
-    chosenCity.AddEnchantment(enchantment, player.GetBanner())
-    chosenCity.UpdateUnrest()
-
-    yield()
-
-    sound, err := audio.LoadSound(game.Cache, spell.Sound)
-    if err == nil {
-        sound.Play()
-    }
-
-    enchantmentBuilding, ok := buildinglib.EnchantmentBuildings()[enchantment]
-    if !ok {
-        enchantmentBuilding = buildinglib.BuildingNone
-    }
-
-    game.showCastNewBuilding(yield, chosenCity, player, enchantmentBuilding, enchantment.Name())
-    game.RefreshUI()
-}
-
 func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playerlib.Player, locationType LocationType, enchantment data.CityEnchantment, before CityCallback, after CityCallback) {
     if player.IsAI() {
         var town *citylib.City
@@ -1742,15 +1725,7 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
             town, enchantment = ai.FriendlyTown(player, game.Model, spell, dice.IntN)
         }
         if town == nil || enchantment == data.CityEnchantmentNone || !before(town) { return }
-        town.AddEnchantment(enchantment, player.GetBanner())
-        if after(town) { game.completedMagic(player, spell) }
-        town.UpdateUnrest()
-        if h := game.spellObserver(); h != nil && town.GetBanner() == h.GetBanner() {
-            game.Events <- &GameEventNotice{Message: fmt.Sprintf("%s cast %s on %s.", player.Wizard.Name, spell.DisplayName(), town.Name)}
-            game.RefreshUI()
-        } else {
-            game.reportTownSpell(player, spell, town)
-        }
+        game.applyTownSpell(player, town, spell, enchantment, building.BuildingNone, after)
         return
     }
     var selected func (yield coroutine.YieldFunc, tileX int, tileY int)
@@ -1776,9 +1751,7 @@ func (game *Game) doCastCityEnchantmentFull(spell spellbook.Spell, player *playe
         }
 
         game.doMoveCamera(yield, tileX, tileY)
-        game.doAddCityEnchantment(yield, chosenCity, player, spell, enchantment)
-        if after(chosenCity) { game.completedMagic(player, spell) }
-        chosenCity.UpdateUnrest()
+        game.applyTownSpell(player, chosenCity, spell, enchantment, building.BuildingNone, after)
     }
 
     game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: locationType, SelectedFunc: selected}
@@ -1788,10 +1761,7 @@ func (game *Game) doCastNewCityBuilding(spell spellbook.Spell, player *playerlib
     if player.IsAI() {
         town, _ := ai.FriendlyTown(player, game.Model, spell, dice.IntN)
         if town == nil || town.Buildings.Contains(newBuilding) { return }
-        town.AddBuilding(newBuilding)
-        after(town)
-        town.UpdateUnrest()
-        game.reportTownSpell(player, spell, town)
+        game.applyTownSpell(player, town, spell, data.CityEnchantmentNone, newBuilding, after)
         return
     }
     var selected func (yield coroutine.YieldFunc, tileX int, tileY int)
@@ -1808,20 +1778,7 @@ func (game *Game) doCastNewCityBuilding(spell spellbook.Spell, player *playerlib
             return
         }
 
-        chosenCity.AddBuilding(newBuilding)
-        chosenCity.UpdateUnrest()
-
-        yield()
-
-        sound, err := audio.LoadSound(game.Cache, spell.Sound)
-        if err == nil {
-            sound.Play()
-        }
-
-        game.showCastNewBuilding(yield, chosenCity, player, newBuilding, spell.Name)
-        game.RefreshUI()
-
-        after(chosenCity)
+        game.applyTownSpell(player, chosenCity, spell, data.CityEnchantmentNone, newBuilding, after)
     }
 
     game.Events <- &GameEventSelectLocationForSpell{Spell: spell, Player: player, LocationType: locationType, SelectedFunc: selected}

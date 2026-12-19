@@ -423,6 +423,7 @@ func (music *Music) LoadSoundFont() (*meltysynth.SoundFont, error) {
 func (song Song) repeat() bool {
     switch song {
         case SongIntro, SongNewOutpost, SongLearnSpell, SongSummoningCircle,
+            SongWallOfFire, SongDarkRituals, SongHeavenlyLight, SongWallOfStone, SongSpellWard, SongChaosRift, SongEvilPresence,
             SongCommonSummoningSpell, SongUncommonSummoningSpell, SongRareSummoningSpell, SongVeryRareSummoningSpell:
             return false
     }

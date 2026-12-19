@@ -11,6 +11,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
@@ -212,13 +213,18 @@ func (g *Game) strikeTown(caster, owner *player.Player, town *city.City, spell s
 	var lost []building.Building
 	switch spell.Name {
 	case "Earthquake":
+		var scene *GameEventTownSpell
+		if scale.HD {
+			scene = g.observeTownSpell(caster, town, spell)
+		}
 		citizens, troops, lost = g.Model.DoEarthquake(town, owner)
+		g.queueTownSpell(scene, town)
 	case "Call the Void":
 		citizens, troops, lost = g.Model.doCallTheVoid(town, owner)
 	default:
 		return nil
 	}
-	if !owner.IsHuman() && !caster.IsHuman() {
+	if (!scale.HD || spell.Name == "Call the Void") && !owner.IsHuman() && !caster.IsHuman() {
 		g.reportTownSpell(caster, spell, town)
 	}
 	if !g.WatchMode && (owner.IsHuman() || caster.IsHuman()) {
