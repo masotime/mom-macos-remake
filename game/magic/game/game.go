@@ -2680,7 +2680,7 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         player := summonUnit.Player
 
                         if player.IsHuman() || game.CastingDetectableByHuman(player) {
-                            scene := summon.MakeSummonUnit(game.Cache, summonUnit.Unit, player.Wizard.Base, !player.IsHuman())
+                            scene := summon.MakeSummonUnit(game.Cache, summonUnit.Unit, player.Wizard.Base, false)
                             if scale.HD && scene != nil && player.IsHuman() {
                                 scene.Location = summonUnit.Location
                             }
@@ -2691,7 +2691,7 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         player := summonArtifact.Player
 
                         if player.IsHuman() || game.CastingDetectableByHuman(player) {
-                            scene := summon.MakeSummonArtifact(game.Cache, player.Wizard.Base, !player.IsHuman())
+                            scene := summon.MakeSummonArtifact(game.Cache, player.Wizard.Base, false)
                             if scale.HD && scene != nil && summonArtifact.Item != nil && player.IsHuman() {
                                 scene.Subject = artifact.Artwork(*summonArtifact.Item)
                                 scene.Title = summonArtifact.Item.Name
@@ -2703,7 +2703,7 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         player := summonHero.Player
 
                         if player.IsHuman() || game.CastingDetectableByHuman(player) {
-                            scene := summon.MakeSummonHero(game.Cache, player.Wizard.Base, summonHero.Champion, !player.IsHuman(), summonHero.Female)
+                            scene := summon.MakeSummonHero(game.Cache, player.Wizard.Base, summonHero.Champion, false, summonHero.Female)
                             if scale.HD && scene != nil && summonHero.Hero != nil && player.IsHuman() {
                                 scene.ShowHero(summonHero.Hero)
                                 if town := player.FindSummoningCity(); town != nil {

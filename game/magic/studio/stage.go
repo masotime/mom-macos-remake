@@ -57,7 +57,8 @@ type Take struct {
 	Sequence  Sequence
 	Rival     data.WizardBase
 	Guest     int // skin.Arrival index. Zero selects a Fire Giant.
-	Short     bool
+	Report    bool // Detect Magic names the caster throughout the full arrival.
+	Short     bool // Studio shortcut to the last 101 ticks.
 
 	Race    data.Race
 	Plane   data.Plane
@@ -252,7 +253,7 @@ func (s *Stage) SetTake(t Take) error {
 			if err != nil {
 				return err
 			}
-			if t.Short {
+			if t.Short || t.Report {
 				for _, w := range s.wizards {
 					if w.Base == t.Wizard {
 						scene.ReportedBy = w.Name

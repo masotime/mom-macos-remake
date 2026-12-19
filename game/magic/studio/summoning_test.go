@@ -46,6 +46,12 @@ func TestSummoningControls(t *testing.T) {
 	if err != nil || len(rare) != len(basic) || bytes.Equal(rare, basic) || silent(rare) {
 		t.Fatal(len(rare), err)
 	}
+	d.seek(58)
+	d.pickName(2200, 470, "detect")
+	if d.tick != 58 || s.arrival.ReportedBy != "Merlin" || s.arrival.Location != "" || s.arrival.Counter != 0 ||
+		s.Duration() != 401 || s.phase(d.tick) != "Rising" || !s.take.Report || s.take.Short {
+		t.Fatal("missing full Detect Magic sequence", d.tick, s.arrival.ReportedBy, s.arrival.Counter, s.Duration())
+	}
 	d.seek(352)
 	d.pickName(2200, 470, "short")
 	checkLayout(t, d.App)

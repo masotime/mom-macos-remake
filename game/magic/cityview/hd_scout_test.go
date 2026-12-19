@@ -41,6 +41,23 @@ func TestScoutRuler(t *testing.T) {
 	}
 }
 
+func TestAwarenessBannerDoesNotGrantScouting(t *testing.T) {
+	viewer, owner := new(player.Player), new(player.Player)
+	viewer.GlobalEnchantments = set.NewSet(data.EnchantmentAwareness)
+	owner.Wizard.Name, owner.Wizard.Banner = "Kali", data.BannerRed
+	if ScoutOwner(viewer, owner, false) != "Kali" || scoutTreaty(viewer, owner, false) != "" || len(viewer.PlayerRelations) != 0 {
+		t.Fatal("Awareness should identify the ruler without creating relations")
+	}
+	owner.Wizard.Banner = data.BannerBrown
+	if ScoutOwner(viewer, owner, false) != "Neutral" || scoutTreaty(viewer, owner, false) != "Independent" {
+		t.Fatal("missed neutral takeover")
+	}
+	viewer.GlobalEnchantments.Clear()
+	if ScoutOwner(viewer, owner, false) != "" {
+		t.Fatal("banner after dispelling Awareness")
+	}
+}
+
 func TestScoutOutpostGrowth(t *testing.T) {
 	for _, race := range append(data.ArcanianRaces(), data.MyrranRaces()...) {
 		c := &citylib.City{Name: "Willow", Outpost: true, Race: race}

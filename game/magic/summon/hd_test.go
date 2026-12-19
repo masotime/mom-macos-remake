@@ -4,9 +4,9 @@ import "testing"
 
 func TestReportHold(t *testing.T) {
 	personal := Summon{hd: true}
-	report := Summon{hd: true, Counter: ShortStart, ReportedBy: "Freya"}
+	report := Summon{hd: true, ReportedBy: "Freya"}
 	for i := 1; i <= 3600; i++ {
-		if report.Update() != SummonStateRunning || report.Counter != uint64(i+ShortStart) {
+		if report.Update() != SummonStateRunning || report.Counter != uint64(i) {
 			t.Fatal("rival report closed or stopped animating", i)
 		}
 		if done := personal.Update() == SummonStateDone; done != (i > FinalTick) {

@@ -236,9 +236,10 @@ func (game *Game) describeTile(world *Overworld, pos image.Point) tileDescriptio
 	for _, city := range world.Cities {
 		if city.X == x && city.Y == y && city.Plane == m.Plane {
 			cityName = city.String()
-			if world.Fog.GetFog(x, y) == data.FogTypeVisible && city.ReignProvider != nil {
+			if city.ReignProvider != nil {
 				owner := game.GetPlayerByBanner(city.GetBanner())
-				if name := cityview.ScoutOwner(game.Model.GetHumanPlayer(), owner, true); name != "" {
+				visible := world.Fog.GetFog(x, y) == data.FogTypeVisible
+				if name := cityview.ScoutOwner(game.Model.GetHumanPlayer(), owner, visible); name != "" {
 					feature("Owner  ·  " + name)
 				}
 			}

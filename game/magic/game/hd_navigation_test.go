@@ -179,7 +179,12 @@ func TestHoverCityOwner(t *testing.T) {
 	p.PlayerRelations = map[*playerlib.Player]*playerlib.Relationship{r: {}}
 	check(data.FogTypeVisible, "Soraya")
 	check(data.FogTypeExplored, "")
+	p.GlobalEnchantments = set.NewSet(data.EnchantmentAwareness)
+	check(data.FogTypeUnexplored, "")
+	check(data.FogTypeExplored, "Soraya")
 	town.ReignProvider = n
+	check(data.FogTypeExplored, "Neutral")
+	p.GlobalEnchantments.Remove(data.EnchantmentAwareness)
 	check(data.FogTypeExplored, "")
 	check(data.FogTypeVisible, "Neutral")
 	town.ReignProvider = p

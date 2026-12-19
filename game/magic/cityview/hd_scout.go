@@ -15,20 +15,24 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
-// Do not disclose a recent capture outside sight, identify a wizard before
-// first contact or create a diplomatic relation just to draw the panel.
+// Awareness follows each explored town's current banner. Its garrison
+// and outpost growth still need local sight. Reading this never makes contact.
+func awareOfTowns(viewer *player.Player) bool {
+	return viewer != nil && viewer.GlobalEnchantments != nil && viewer.HasEnchantment(data.EnchantmentAwareness)
+}
+
 func scoutRelation(viewer, owner *player.Player, visible bool) *player.Relationship {
-	if !visible || owner.IsNeutral() {
+	if owner == nil || owner.IsNeutral() || (!visible && !awareOfTowns(viewer)) {
 		return nil
 	}
 	r, _ := viewer.GetDiplomaticRelation(owner)
 	return r
 }
 
-// ScoutOwner is shared by the read-only city, the tile inspector and
-// Surveyor. A remembered town does not reveal a subsequent change of hands.
+// ScoutOwner is for an explored town in the city panel, inspector or Surveyor.
+// A remembered town alone does not reveal a subsequent change of hands.
 func ScoutOwner(viewer, owner *player.Player, visible bool) string {
-	if !visible || owner == nil {
+	if owner == nil || (!visible && !awareOfTowns(viewer)) {
 		return ""
 	}
 	if owner.IsNeutral() {
@@ -37,14 +41,14 @@ func ScoutOwner(viewer, owner *player.Player, visible bool) string {
 	if owner == viewer {
 		return "You"
 	}
-	if scoutRelation(viewer, owner, true) == nil || owner.Wizard.Name == "" {
+	if owner.Wizard.Name == "" || (!awareOfTowns(viewer) && scoutRelation(viewer, owner, visible) == nil) {
 		return "Unknown wizard"
 	}
 	return owner.Wizard.Name
 }
 
 func scoutTreaty(viewer, owner *player.Player, visible bool) string {
-	if visible && owner.IsNeutral() {
+	if (visible || awareOfTowns(viewer)) && owner.IsNeutral() {
 		return "Independent"
 	}
 	r := scoutRelation(viewer, owner, visible)
@@ -129,7 +133,7 @@ func drawScoutTown(dst *ebiten.Image, city *citylib.City, box image.Rectangle, u
 	badge := at(141, 4, w, 16)
 	skin.Inset(dst, badge, false, a)
 	if name := ScoutOwner(viewer, owner, visible); name != "" {
-		if owner.IsNeutral() || scoutRelation(viewer, owner, visible) != nil {
+		if owner.IsNeutral() || awareOfTowns(viewer) || scoutRelation(viewer, owner, visible) != nil {
 			banner := owner.GetBanner().Color()
 			skin.Fill(dst, at(142, 5, 146, 15), color.NRGBA(banner), a)
 		}

@@ -72,8 +72,12 @@ func (s *Stage) arrivalFields() []field {
 	} {
 		f.add(guest.title, guest.detail, guest.key, guest.key == t.Guest)
 	}
-	mode := names("Sequence", []string{"Full arrival", "Short report"}, 0, func(t *Take, k int) { t.Short = k == 1 })
+	mode := names("Sequence", []string{"Full arrival", "Detect Magic", "Short report"}, 0, func(t *Take, k int) {
+		t.Report, t.Short = k == 1, k == 2
+	})
 	if t.Short {
+		mode.selected = 2
+	} else if t.Report {
 		mode.selected = 1
 	}
 	return []field{s.wizardField(), f, mode}

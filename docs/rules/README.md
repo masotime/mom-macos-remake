@@ -19,6 +19,8 @@ Local checksums for reproducibility (SHA-256)
 
 The [community’s strategy guide discussion](https://masterofmagic.fandom.com/wiki/Forum%3AInfos_from_Official_Strategy_Guide) supplied leads on raiders, encounters, difficulty and growth. Some embedded comment threads were inaccessible. For places where versions disagree, see the comparisons for [treaty thresholds](diplomacy.md), [dispel strength](dispels.md) and [treasure books](wizards.md#which-spells-enter-the-library).
 
+See [map spells, scouting and audiovisual checks](map-feedback.md) for the follow-up on Awareness, targeting and spell reports.
+
 ## Verification and limits
 
 | Check | Result and evidence |
