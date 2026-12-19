@@ -31,7 +31,7 @@ func (m *GameModel) findPath(oldX, oldY, newX, newY int, owner *player.Player, s
 	}
 	mode := stack.Travel()
 	known := func(pt image.Point) bool { return fog == nil || fog.GetFog(pt.X, pt.Y) != data.FogTypeUnexplored }
-	occupied := m.routeBlockers(owner, plane, fog)
+	occupied := m.marchBlockers(owner, plane, fog, mode.Count)
 	friendly := make(map[image.Point]player.TravelMode)
 	for _, s := range owner.Stacks {
 		if !owner.PresentOn(s, plane) {
@@ -146,19 +146,45 @@ func stepCost(party, other player.TravelMode, world *maplib.Map, x, y int) (frac
 }
 
 func (m *GameModel) routeBlockers(owner *player.Player, plane data.Plane, fog data.FogMap) map[image.Point]bool {
+	return m.marchBlockers(owner, plane, fog, 0)
+}
+
+func (m *GameModel) marchBlockers(owner *player.Player, plane data.Plane, fog data.FogMap, troops int) map[image.Point]bool {
 	occupied := make(map[image.Point]bool)
 	for _, enemy := range m.Players {
 		if enemy == owner {
 			continue
+		}
+		// Update_MovePathMap permits an attack en route in the lowest
+		// three relation bands if the moving army is at least as large.
+		// Count only visible defenders, including split companies.
+		rel, met := enemy.GetDiplomaticRelation(owner)
+		hostile := owner.IsHuman() && troops > 0 && !enemy.IsNeutral() && met && rel.VisibleRelation < -40
+		var strength map[image.Point]int
+		if hostile {
+			strength = make(map[image.Point]int)
 		}
 		for _, s := range enemy.Stacks {
 			if !enemy.PresentOn(s, plane) {
 				continue
 			}
 			pt := image.Pt(s.X(), s.Y())
-			if fog == nil || (fog.GetFog(pt.X, pt.Y) == data.FogTypeVisible && s.EnemyView() != nil) {
-				occupied[pt] = true
+			if fog != nil {
+				if fog.GetFog(pt.X, pt.Y) != data.FogTypeVisible {
+					continue
+				}
+				s = s.EnemyView()
+				if s == nil {
+					continue
+				}
 			}
+			if hostile {
+				strength[pt] += s.Size()
+				if strength[pt] <= troops {
+					continue
+				}
+			}
+			occupied[pt] = true
 		}
 		for _, c := range enemy.Cities {
 			pt := image.Pt(c.X, c.Y)

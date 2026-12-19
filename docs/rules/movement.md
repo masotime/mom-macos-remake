@@ -15,6 +15,14 @@ The [delayed arrival rule](deviations.md#orders-to-crowded-destinations) uses th
 
 With `MOM_DATA` set, run `python3 macos/with_go_cache.py go test -mod=readonly -count=1 -v -run 'Crowded' ./game/magic/game`. Repeat with `MOM_MOVEMENT_SAVE` set to a private native save path. Both planes passed on the synthetic map, a newly generated 60×40 world, and copies of 60×40 and 200×150 campaigns. The checks leave player files untouched.
 
+## Patrols on a continuing march
+
+Merlin's turn 97 march to Dover entered combat with Oberic's Engineers at (47, 11). The original destination was (43, 10). The continuing order kept a path chosen before the Engineers moved.
+
+The [DOS order](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/UNITSTK.c#L321-L388) passes the destination back to [movement](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MainScr.c#L5629-L5686). [Intermediate squares](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MainScr.c#L6648-L6855) exclude neutral troops, foreign towns, intact encounters and most rival armies. Below −40 relations an opposing wizard's army can be attacked en route if it is no larger than the marching party.
+
+The [human order](../../game/magic/game/move_order.go) rechecks the remaining route on resumption and the next step as vision expands. It replans around a newly visible obstruction and stops if the way is closed. The existing fog policy still hides unseen patrols. Direct attacks, construction lines and the delayed capacity check retain their own rules. Run the [patrol and arrival tests](../../game/magic/game/arrival_test.go) with the same setup as above and `-run 'Patrol|Crowded'`.
+
 ## Older native maps
 
 The cellular generator could leave a land marker in a finished map. The game shows it as Grasslands on both Arcanus (`0x001`) and Myrror (`0x2fb`). Older movement code charged for grass by terrain type. When movement switched to the Classic table, its entry for that marker blocked walking. A valid adjacent order could trigger a red flash, and longer routes could silently detour.

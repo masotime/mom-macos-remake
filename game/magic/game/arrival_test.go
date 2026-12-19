@@ -3,11 +3,13 @@ package game
 import (
 	"image"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 	"github.com/kazzmir/master-of-magic/game/magic/serialize"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -25,6 +27,14 @@ func TestCrowdedOrders(t *testing.T) {
 // Optional read-only checks on an existing native map. All changes and
 // save/reload cycles take place in memory. No player slots are opened for writing.
 func TestCampaignCrowdedOrders(t *testing.T) {
+	campaignMarches(t, checkCrowdedMarch)
+}
+
+func TestCampaignPatrolDetour(t *testing.T) {
+	campaignMarches(t, checkPatrolDetour)
+}
+
+func campaignMarches(t *testing.T, check func(*testing.T, *GameModel, data.Plane)) {
 	td := campaignMovementData(t)
 	cache := lbx.CacheFromPath(os.Getenv("MOM_DATA"))
 	info, err := building.ReadBuildingInfo(cache)
@@ -54,15 +64,14 @@ func TestCampaignCrowdedOrders(t *testing.T) {
 			m = MakeGameModel(td, setup.NewGameSettings{Difficulty: data.DifficultyAverage, LandSize: 1, Magic: data.MagicSettingNormal}, plane, nil, names, spells, createArtifactPool(cache), info)
 			m.AddPlayer(setup.WizardCustom{Name: "March", Race: data.RaceOrc, Banner: data.BannerBlue}, true)
 		}
-		checkCrowdedMarch(t, m, plane)
+		check(t, m, plane)
 	}
 }
 
-func checkCrowdedMarch(t *testing.T, m *GameModel, plane data.Plane) {
+func emptyLane(t *testing.T, m *GameModel, plane data.Plane) image.Point {
 	t.Helper()
 	m.Plane = plane
 	w := m.GetMap(plane)
-	p := m.GetHumanPlayer()
 	// Use an empty patch of existing terrain, without replacing a single
 	// tile or interfering with an existing army. Flyers cost one per step.
 	start := image.Point{}
@@ -89,6 +98,14 @@ search:
 	if start == (image.Point{}) {
 		t.Fatal("no free lane")
 	}
+	return start
+}
+
+func checkCrowdedMarch(t *testing.T, m *GameModel, plane data.Plane) {
+	t.Helper()
+	start := emptyLane(t, m, plane)
+	p := m.GetHumanPlayer()
+	w := m.GetMap(plane)
 	target := start.Add(image.Pt(3, 0))
 	p.LiftFogSquare(start.X, start.Y, 4, plane)
 	for range 2 {
@@ -146,4 +163,96 @@ search:
 		t.Fatal("vacated destination still blocked")
 	}
 	t.Logf("%v %dx%d preserved the march and rechecked 2+8 then 2+7", plane, w.Width(), w.Height())
+}
+
+func TestPatrolDetour(t *testing.T) {
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m, _, _ := raidWorld()
+		checkPatrolDetour(t, m, plane)
+	}
+}
+
+func checkPatrolDetour(t *testing.T, m *GameModel, z data.Plane) {
+	t.Helper()
+	start := emptyLane(t, m, z)
+	p := m.GetHumanPlayer()
+	if len(m.Players) == 1 {
+		m.AddPlayer(setup.WizardCustom{Name: "Neighbor", Banner: data.BannerYellow, Race: data.RaceOrc}, false)
+	}
+	q := m.Players[1]
+	p.AddUnit(units.MakeOverworldUnit(units.Sprites, start.X, start.Y, z))
+	s := p.FindStack(start.X, start.Y, z)
+	block, goal := start.Add(image.Pt(1, 0)), start.Add(image.Pt(2, 0))
+	s.CurrentPath = pathfinding.Path{block, goal}
+	q.AddUnit(units.MakeOverworldUnit(units.OrcEngineers, block.X, block.Y, z))
+	if rel, ok := q.GetDiplomaticRelation(p); ok {
+		rel.VisibleRelation = 0
+	}
+	p.LiftFogSquare(start.X, start.Y, 3, z)
+	m = roundTripFieldwork(t, m)
+	p = m.GetHumanPlayer()
+	s = p.FindStack(start.X, start.Y, z)
+	p.LiftFogSquare(start.X, start.Y, 3, z)
+	if s == nil || !slices.Equal(s.CurrentPath, pathfinding.Path{block, goal}) {
+		t.Fatalf("queued order missing after loading on %v", z)
+	}
+	if !m.checkMarch(p, s, 0, m.ComputeCityStackInfo()) || len(s.CurrentPath) == 0 ||
+		slices.Contains(s.CurrentPath, block) || s.CurrentPath[len(s.CurrentPath)-1] != goal {
+		t.Fatalf("march did not detour around the patrol: %v", s.CurrentPath)
+	}
+	t.Logf("%v %dx%d rerouted to %v via %v", z, m.GetMap(z).Width(), m.GetMap(z).Height(), goal, s.CurrentPath)
+}
+
+func TestPatrolAppearsMidMarch(t *testing.T) {
+	m, _, _ := raidWorld()
+	p := m.GetHumanPlayer()
+	q := m.AddPlayer(setup.WizardCustom{Name: "Neighbor", Banner: data.BannerYellow, Race: data.RaceOrc}, false)
+	z := data.PlaneArcanus
+	x := image.Pt(1, 7)
+	block, goal := image.Pt(2, 7), image.Pt(3, 7)
+	p.AddUnit(units.MakeOverworldUnit(units.Sprites, x.X, x.Y, z))
+	q.AddUnit(units.MakeOverworldUnit(units.OrcEngineers, block.X, block.Y, z))
+	s := p.FindStack(x.X, x.Y, z)
+	recheck := func() bool {
+		s.CurrentPath = pathfinding.Path{x, block, goal}
+		if !m.checkMarch(p, s, 1, m.ComputeCityStackInfo()) || len(s.CurrentPath) < 3 ||
+			s.CurrentPath[0] != x || s.CurrentPath[len(s.CurrentPath)-1] != goal {
+			t.Fatalf("lost route or origin: %v", s.CurrentPath)
+		}
+		return slices.Contains(s.CurrentPath, block)
+	}
+	if !recheck() {
+		t.Fatal("unseen patrol revealed")
+	}
+	p.LiftFogSquare(x.X, x.Y, 3, z)
+	q.AwarePlayer(p)
+	rel, _ := q.GetDiplomaticRelation(p)
+	rel.VisibleRelation = -40
+	if recheck() {
+		t.Fatal("walked into the newly visible engineers")
+	}
+	rel.VisibleRelation = -41
+	if m.marchBlockers(p, z, p.GetFog(z), s.Size())[block] {
+		t.Fatal("classic hostility exception missing")
+	}
+	q.AddUnit(units.MakeOverworldUnit(units.OrcSpearmen, block.X, block.Y, z))
+	if recheck() {
+		t.Fatal("hostility exception applied against larger army")
+	}
+	s.CurrentPath = pathfinding.Path{x, block}
+	if !m.checkMarch(p, s, 1, m.ComputeCityStackInfo()) || s.CurrentPath[1] != block {
+		t.Fatal("explicit attack blocked")
+	}
+	for dx := -1; dx <= 1; dx++ {
+		for dy := -1; dy <= 1; dy++ {
+			if dx != 0 || dy != 0 {
+				q.AddUnit(units.MakeOverworldUnit(units.OrcSpearmen, x.X+dx, x.Y+dy, z))
+			}
+		}
+	}
+	rel.VisibleRelation = 0
+	s.CurrentPath = pathfinding.Path{block, goal}
+	if m.checkMarch(p, s, 0, m.ComputeCityStackInfo()) || s.X() != x.X || s.Y() != x.Y {
+		t.Fatal("surrounded army marched through a patrol")
+	}
 }

@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image"
+	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
@@ -228,6 +229,45 @@ func (model *GameModel) travelPlanOn(owner *player.Player, party *player.UnitSta
 		order.destination, order.attack = model.describeDestination(owner, here, plane)
 	}
 	return order
+}
+
+// The classic Go To order stores a destination. Recheck the cached route
+// when a march resumes and check the next step again as sight expands.
+// This keeps a newly arrived patrol from becoming an accidental target.
+func (m *GameModel) checkMarch(owner *player.Player, s *player.UnitStack, i int, info player.CityStackInfo) bool {
+	remaining := s.CurrentPath[i:]
+	if len(remaining) < 2 {
+		return true // an explicit destination is allowed to start a fight
+	}
+	plane := s.Plane()
+	world := m.GetMap(plane)
+	fog := owner.GetFog(plane)
+	ahead := remaining[:len(remaining)-1]
+	if i > 0 {
+		ahead = ahead[:1]
+	}
+	for _, pt := range ahead {
+		x, y := world.WrapX(pt.X), pt.Y
+		if fog.GetFog(x, y) == data.FogTypeUnexplored {
+			continue
+		}
+		if world.GetEncounter(x, y) == nil && (!info.ContainsEnemy(x, y, plane, owner) ||
+			!m.marchBlockers(owner, plane, fog, s.Size())[image.Pt(x, y)]) {
+			continue
+		}
+		// Road crews have a fixed construction line, not a Go To order.
+		if slices.ContainsFunc(s.Units(), func(u units.StackUnit) bool { return len(u.GetBuildRoadPath()) > 0 }) {
+			return true
+		}
+		end := remaining[len(remaining)-1]
+		path, ok := m.findPath(s.X(), s.Y(), end.X, end.Y, owner, s, fog, true)
+		if !ok || len(path) == 0 {
+			return false
+		}
+		s.CurrentPath = append(s.CurrentPath[:i], path...)
+		break
+	}
+	return true
 }
 
 // Movement has already been charged per troop. Keep a continuing order

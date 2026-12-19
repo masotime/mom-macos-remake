@@ -3515,10 +3515,16 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
     entityInfo := game.Model.ComputeCityStackInfo()
 
     quitMoving:
-    for i, step := range stack.CurrentPath {
+    for i := 0; i < len(stack.CurrentPath); i++ {
         if stack.AnyOutOfMoves() {
             break
         }
+        if !game.Model.checkMarch(player, stack, i, entityInfo) {
+            stopMoving = true
+            game.Events <- &GameEventNotice{Message: "The route is blocked. Choose a new destination."}
+            break
+        }
+        step := stack.CurrentPath[i]
 
         oldX := stack.X()
         oldY := stack.Y()
