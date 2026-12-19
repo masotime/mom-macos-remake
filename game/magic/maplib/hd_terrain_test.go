@@ -7,6 +7,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib/hdart"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 )
 
@@ -63,17 +64,35 @@ func TestHDLandmarks(t *testing.T) {
 	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
 		for kind := EncounterTypeLair; kind <= EncounterTypeSorceryNode; kind++ {
 			pic := EncounterArtOn(plane, kind)
-			if pic == nil || visited[pic] || pic.Bounds().Dx() < 300 || pic.Bounds().Dy() < 300 {
-				t.Errorf("missing, small or shared %s landmark on %v", kind.Name(), plane)
+			shared := plane == data.PlaneMyrror && kind == EncounterTypePlaneTower
+			if pic == nil || visited[pic] != shared || pic.Bounds().Dx() < 300 || pic.Bounds().Dy() < 300 {
+				t.Errorf("missing, small or incorrectly paired %s landmark on %v", kind.Name(), plane)
 			}
 			visited[pic] = true
 		}
 	}
-	if len(visited) != 22 {
+	if len(visited) != 21 {
 		t.Error("check encounter index when site list changes")
 	}
 	if len(ExtraDrawOrder) != 7 {
 		t.Fatal("review drawExtra for new tile kinds")
+	}
+}
+
+func TestTowerAcrossPlanes(t *testing.T) {
+	a, b := hdart.Landscape(data.PlaneArcanus), hdart.Landscape(data.PlaneMyrror)
+	for i, plain := range a.Sites {
+		shared := i == int(EncounterTypePlaneTower) || i == hdart.OpenTower
+		x, _ := a.MapSite(i)
+		y, _ := b.MapSite(i)
+		if (plain == b.Sites[i]) != shared || (x == y) != shared {
+			t.Errorf("wrong pairing for site %d on inspection or map", i)
+		}
+	}
+	guarded, _ := a.MapSite(int(EncounterTypePlaneTower))
+	open, _ := a.MapSite(hdart.OpenTower)
+	if open == guarded || a.Sites[hdart.OpenTower] == a.Sites[EncounterTypePlaneTower] {
+		t.Error("opening a tower must reveal the portal")
 	}
 }
 

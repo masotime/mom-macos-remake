@@ -7,12 +7,17 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 )
 
-// The eleven locations are in maplib.EncounterType order. The twelfth
-// is a tower after the defenders have been cleared from both planes.
 type Region struct {
 	Woods, Peaks, Hills, Marsh, Volcanoes, Sand, Snow []*ebiten.Image
-	Sites                                             [12]*ebiten.Image
-	mapSites                                          [12]*ebiten.Image
+	landmarks
+}
+
+// The first eleven slots follow maplib.EncounterType. The last is the
+// same tower after the defenders have been cleared from both planes.
+const OpenTower = 11
+
+type landmarks struct {
+	Sites, mapSites [OpenTower + 1]*ebiten.Image
 }
 
 // MapSite includes a transparent gutter for the soft edge. Keep the
@@ -23,10 +28,13 @@ func (r *Region) MapSite(i int) (*ebiten.Image, int) {
 
 // Assign the plain and outlined versions together. The two Arcanus sheets
 // use different cell orders from the Myrror sheet and also contain terrain.
-func (p plate) locations(r *Region, order ...int) [12]*ebiten.Image {
+func (p plate) locations(r *landmarks, order ...int) [12]*ebiten.Image {
 	src := p.pixels()
 	cells := p.cutFrom(src)
 	for cell, site := range order {
+		if site < 0 {
+			continue // keep the shared tower
+		}
 		edge := siteEdge
 		if site >= 8 && site <= 10 {
 			edge = fineEdge // the node already has a luminous halo
@@ -48,9 +56,19 @@ var features = [...]plate{
 	{file: "rift", ys: [2]int{362, 722}},
 }
 
+// Both sides of a planar tower use the same violet spire, with a gold
+// ring when open. Copy the arrays by value so Arcanus can substitute its
+// other sites without changing the Myrror set or uploading a second tower.
+var riftSites = sync.OnceValue(func() landmarks {
+	var sites landmarks
+	features[7].locations(&sites, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, OpenTower)
+	return sites
+})
+
 func region(hills, lowlands [12]*ebiten.Image) *Region {
 	return &Region{
-		Woods: hills[0:4:4], Peaks: hills[4:8:8], Hills: hills[8:12:12],
+		landmarks: riftSites(),
+		Woods:     hills[0:4:4], Peaks: hills[4:8:8], Hills: hills[8:12:12],
 		Marsh: lowlands[0:4:4], Volcanoes: lowlands[4:8:8],
 		Sand: lowlands[8:10:10], Snow: lowlands[10:12:12],
 	}
@@ -59,8 +77,8 @@ func region(hills, lowlands [12]*ebiten.Image) *Region {
 var arcanus = sync.OnceValue(func() *Region {
 	base := features[0].cut()
 	r := region(features[3].cut(), features[4].cut())
-	features[1].locations(r, 1, 2, 3, 4, 5, 6, 9, 10, 8)
-	other := features[2].locations(r, 0, 7, 11)
+	features[1].locations(&r.landmarks, 1, -1, 3, 4, 5, 6, 9, 10, 8)
+	other := features[2].locations(&r.landmarks, 0, 7)
 	r.Woods = append(r.Woods, base[:3]...)
 	r.Peaks = append(r.Peaks, base[3:5]...)
 	r.Hills = append(r.Hills, base[5:7]...)
@@ -72,9 +90,7 @@ var arcanus = sync.OnceValue(func() *Region {
 })
 
 var myrror = sync.OnceValue(func() *Region {
-	r := region(features[5].cut(), features[6].cut())
-	features[7].locations(r, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
-	return r
+	return region(features[5].cut(), features[6].cut())
 })
 
 func Landscape(plane data.Plane) *Region {
