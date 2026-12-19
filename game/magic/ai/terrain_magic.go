@@ -83,15 +83,21 @@ func ruinTerrain(p *player.Player, world player.AIServices, name string, roll fu
 			}
 			for range 25 {
 				dx, dy := roll(5)-2, roll(5)-2
-				x, y := m.WrapX(c.X+dx), c.Y+dy
-				if dx*dx+dy*dy == 8 || y < 0 || y >= m.Height() || !p.IsTileExplored(x, y, c.Plane) || m.HasCorruption(x, y) || m.HasMagicNode(x, y) {
+				// 1.31 checks contact with the town only. The random
+				// offset neither wraps nor accepts row or column zero.
+				x, y := c.X+dx, c.Y+dy
+				if dx*dx+dy*dy == 8 || x <= 0 || x >= m.Width() || y <= 0 || y >= m.Height() || m.HasCorruption(x, y) {
 					continue
 				}
 				t := m.GetTile(x, y).Tile
 				if !t.IsLand() || t.TerrainType() == terrain.Volcano {
 					continue
 				}
+				// Unlike the human picker, AI Corruption skips the node test.
 				if name == "Raise Volcano" {
+					if m.HasMagicNode(x, y) {
+						continue
+					}
 					switch t.TerrainType() {
 					case terrain.Hill, terrain.Mountain, terrain.River:
 						continue

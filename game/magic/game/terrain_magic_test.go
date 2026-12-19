@@ -87,6 +87,50 @@ func TestWarpAndRepairNode(t *testing.T) {
 	}
 }
 
+func TestRivalTerrainAttackOffsets(t *testing.T) {
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m, p, _ := raidWorld()
+		p.Wizard.Banner = data.BannerGreen
+		h := m.GetHumanPlayer()
+		p.DeclareWar(h)
+		c := h.GetCities()[0]
+		c.X, c.Y, c.Plane = 1, 1, plane
+		w := m.GetMap(plane)
+		try := func(name string, dx, dy, rolls int, want bool) {
+			t.Helper()
+			n := 0
+			at, ok := ai.TileTarget(p, m, spellbook.Spell{Name: name}, func(int) int {
+				n++
+				if n%2 == 1 {
+					return dx + 2
+				}
+				return dy + 2
+			})
+			if ok != want || n != rolls || ok && (at.X != c.X+dx || at.Y != c.Y+dy || at.Plane != plane) {
+				t.Fatalf("%s %v offset %d,%d got %v, %t in %d rolls", name, plane, dx, dy, at, ok, n)
+			}
+		}
+		try("Corruption", 0, 0, 0, false) // Unknown town.
+		p.ExploreFogSquare(c.X, c.Y, 0, plane)
+		for _, name := range []string{"Corruption", "Raise Volcano"} {
+			try(name, 2, 2, 50, false)
+			try(name, -2, 0, 50, false)
+			try(name, -1, 0, 50, false)
+			try(name, 0, -1, 50, false)
+			try(name, 1, 1, 2, true) // Known town, unknown tile.
+		}
+		w.ExtraMap[image.Pt(2, 2)] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindMagicNode: &maplib.ExtraMagicNode{}}
+		try("Raise Volcano", 1, 1, 50, false)
+		try("Corruption", 1, 1, 2, true)
+		g := &Game{Model: m}
+		g.applyTerrainMagic(p, spellbook.Spell{Name: "Corruption"}, terrainTarget{PlanePoint: data.PlanePoint{X: 2, Y: 2, Plane: plane}})
+		if !w.HasMagicNode(2, 2) || !w.HasCorruption(2, 2) {
+			t.Fatal("corruption should coexist with the node")
+		}
+		try("Corruption", 1, 1, 50, false)
+	}
+}
+
 func TestAttackTerrainAndCooling(t *testing.T) {
 	m, p, _ := raidWorld()
 	p.Wizard.Banner = data.BannerGreen
