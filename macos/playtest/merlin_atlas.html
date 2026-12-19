@@ -39,7 +39,9 @@ aside{position:sticky;top:.5rem;align-self:start;display:flex;flex-direction:col
 article{padding:clamp(12px,2.2vw,32px);overflow-wrap:anywhere}
 article hr{border:0;border-top:1px solid var(--line);margin:1.2rem 0}
 .tag{display:inline-block;padding:.26rem .55rem;border:1px solid var(--line);border-radius:4px;background:#172c35;color:var(--ink);font-size:14px;line-height:1.5;margin:.15rem .25rem .14rem 0;text-decoration:none}
-a.tag:hover{background:#21454c}
+a.tag{color:var(--mint)}
+.library a.tag{text-decoration:underline}
+a.tag:hover{background:#21454c;color:white}
 .reward{color:var(--gold);border-color:#695237}
 .won{color:var(--mint)} .lost{color:#ffaf97}
 .map{position:relative;aspect-ratio:3/2;max-width:780px;margin:.7rem auto;background:#0a1b2b;border:1px solid #44606b;border-radius:6px}
@@ -118,7 +120,7 @@ for(const s of sites){
  s.fights=battles.filter(b=>b.site&&byPlace(b.location)===byPlace(s.location));
  s.title=s.kind+" · "+s.location.slice(1).join(", ");
  s.desc=(s.turn?turns(s)+" · Merlin": "Other forces")+" · "+(s.location[0]==="Both"?"Both planes":s.location[0]);
- s.search=[...s.guards,...(s.items||[]),...s.fights.flatMap(b=>b.spells.flat())];
+ s.search=[...s.guards,...(s.items||[]),...(s.library?.added||[]),...s.fights.flatMap(b=>b.spells.flat())];
 }
 for(const b of battles){
  key(b,"battle",b.step);
@@ -180,6 +182,12 @@ function planeMap(s,plane) {
 function logRows(entries){
  return '<div class="log">'+entries.map(([r,l])=>'<div><b>R'+r+'</b><span>'+esc(l)+'</span></div>').join("")+'</div>';
 }
+function libraryPage(pool){
+ if(!pool)return "";
+ return '<section class="library"><h3>Research pool · '+pool.before+' → '+pool.after+'</h3>'+
+   '<small>'+pool.added.length+' new options · '+pool.known+' spells known before and after</small>'+
+   pool.added.map(n=>spellByName[n]?link(spellByName[n],n):tag(n)).join("")+'</section>';
+}
 function trialPage(s){
  const t=data.trials?.[byPlace(s.location)];
  if(!t)return "";
@@ -202,6 +210,7 @@ function sitePage(s){
  return heading(loc(s.location),s.kind,summary)+
    (s.items?.length?tag(grouped(s.items),"reward"):"")+
    '<p><small>Initial guardians · '+esc(grouped(s.guards)||"None")+'</small></p>'+
+   libraryPage(s.library)+
    (s.fights.length?'<h3>Guardian battles</h3>'+fights(s.fights):"")+
    '<hr><div class="spread"><div class="legend"><span>◆ Node</span><span>● Dwelling</span><span>■ Tower</span><span>Filled · Merlin</span><span>Hollow · Others</span></div>'+
    ["Arcanus","Myrror"].filter(plane=>!s.planes.includes(plane)).map(plane=>link(sites.find(v=>v.location[0]===plane),"View "+plane+" →")).join("")+'</div>'+
@@ -230,7 +239,11 @@ function battlePage(b){
 }
 function spellPage(s){
  let heroCasts=s.fights.filter(b=>b.spells.some(([u,v])=>u==="Merlin"&&v===s.name));
+ const unlocked=sites.find(place=>place.library?.added.includes(s.name));
+ const learned=sites.find(place=>place.items?.includes("Spell  ·  "+s.name));
  return heading("Tactical magic · "+s.desc,s.name,grouped(s.casts))+
+   (unlocked?link(unlocked,"Research unlocked · "+turns(unlocked)):"")+
+   (learned?link(learned,"Learned from treasure · "+turns(learned)):"")+
    '<h3>Combat Studio</h3><small>Separate checks using the updated renderer. Each sequence shows a controlled outcome.</small>'+
    Object.entries(data.studio[s.name]).map(([variant,take])=>'<h3>'+esc(variant)+'</h3><div class="grid">'+
    take.map(([id,label,tick])=>'<a href="studio/'+id+'.jpg"><img alt="" loading="lazy" src="studio/'+id+'.jpg"><small>'+esc(label)+' · tick '+tick+'</small></a>').join("")+'</div>').join("")+

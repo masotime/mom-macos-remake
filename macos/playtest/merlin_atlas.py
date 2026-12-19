@@ -65,10 +65,13 @@ def export(data):
     with (DEST/"sites.csv").open("w", newline="", encoding="utf-8") as stream:
         out = csv.writer(stream)
         out.writerow(["Plane", "X", "Y", "Site", "Initial guards", "Merlin reward turn",
-                      "Receipt step", "Treasure"])
+                      "Receipt step", "Treasure", "Research pool before books",
+                      "Research pool after books", "New research options"])
         for s in data["sites"]:
+            pool = s.get("library", {})
             out.writerow([*s["location"], s["kind"], ", ".join(s["guards"]), s.get("turn"),
-                          s.get("step"), " / ".join(s.get("items", []))])
+                          s.get("step"), " / ".join(s.get("items", [])), pool.get("before"),
+                          pool.get("after"), " / ".join(pool.get("added", []))])
     with (DEST/"battles.csv").open("w", newline="", encoding="utf-8") as stream:
         out = csv.writer(stream)
         out.writerow(["Turn", "Result step", "Plane", "X", "Y", "Guardian site",

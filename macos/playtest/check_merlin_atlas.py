@@ -28,6 +28,14 @@ try {
     assert(pages.querySelectorAll(".marker").length===46, "Myrror count");
     filter("Books & retorts");
     assert(shown.length===7 && pages.textContent.includes("2 × Sorcery spellbook"), "rewards");
+    assert(pages.querySelectorAll(".library .tag").length===8 &&
+           pages.textContent.includes("64 → 72"), "last research pool");
+    go("#site/Myrror-38-30");
+    assert(pages.querySelector('.library a[href="#spell/Mass-Invisibility"]'), "new research link");
+    go("#spell/Mass-Invisibility");
+    assert(pages.querySelector('a[href="#site/Myrror-38-30"]').textContent.includes("unlocked · T523") &&
+           pages.querySelector('a[href="#site/Myrror-26-30"]').textContent.includes("treasure · T583"),
+           "book and spell reward");
     go("#site/Both-39-13");
     assert(pages.querySelectorAll(".map").length===2 && shown.length===93,"tower");
     if(data.trials){

@@ -3,10 +3,25 @@ import json
 from unittest import TestCase
 
 from merlin_atlas import read_trials
-from merlin_record import arrival, check_clear, check_treasure, opening_sites, outcome
+from merlin_record import arrival, check_clear, check_treasure, library_change, opening_sites, outcome
 
 
 class FieldNotesTest(TestCase):
+    def test_books_add_research_options_without_teaching_them(self):
+        def player(count, pool, known):
+            return {"wizard": {"books": [dict(Magic="Sky", Count=count)]},
+                    "research-pool-spells": pool, "known-spells": known}
+
+        start = player(1, ["Wind", "Rain"], ["Wind"])
+        pool = ["Wind", "Rain", "Storm", "Cloud"]
+        books = ["Sky spellbook"]*2
+        self.assertEqual(library_change(start, player(3, pool, ["Wind"]), books),
+                         dict(before=2, after=4, known=1, added=["Cloud", "Storm"]))
+        for other in [player(2, pool, ["Wind"]), player(3, pool, ["Wind", "Cloud"]),
+                      player(3, pool+["Cloud"], ["Wind"]), player(3, pool[1:], ["Wind"])]:
+            with self.assertRaises(ValueError):
+                library_change(start, other, books)
+
     def test_trial_cannot_change_campaign_record(self):
         site = dict(location=["Myrror", 1, 2], kind="Dungeon", guards=["Ghouls"],
                     turn=5, items=["Reward"])

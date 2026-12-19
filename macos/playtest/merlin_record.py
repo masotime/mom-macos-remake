@@ -3,6 +3,7 @@
 Never run this during play. It compares post-game checkpoints, including terrain
 and encounters outside the player's sight at the start of the expedition.
 """
+from bisect import bisect_left
 from collections import Counter
 import gzip
 import json
@@ -146,16 +147,34 @@ def load(path):
         return json.load(stream)
 
 
+def library_change(before, after, items):
+    """Bracket a book-only find with saves. New options must still need research."""
+    awards = Counter(item.removesuffix(" spellbook") for item in items)
+    old, new = (books(p["wizard"]) for p in (before, after))
+    require(new == old + awards, "Wrong books between checkpoints")
+    old_pool, new_pool = (set(p["research-pool-spells"]) for p in (before, after))
+    require(old_pool < new_pool, "Library lost entries or did not grow")
+    require(len(old_pool) == len(before["research-pool-spells"]) and
+            len(new_pool) == len(after["research-pool-spells"]), "Duplicate research entry")
+    known = set(before["known-spells"])
+    require(known == set(after["known-spells"]) and known <= old_pool,
+            "Spells learned between book checkpoints")
+    return dict(before=len(old_pool), after=len(new_pool), known=len(known),
+                added=sorted(new_pool-old_pool))
+
+
 def collect(run):
     """Index battles from resolved outcomes, never from inferred map control."""
     sites = opening_sites(load(run/"ara.magic-save"))
-    battles, shots, extras = [], [], {}
+    battles, shots, extras, checkpoints = [], [], {}, []
     active = pending = explored = previous = None
     first_clear = None
     started = scored = False
     for path in sorted((run/"out").glob("*.json")):
         row = json.loads(path.read_bytes())
         i, turn = row["step"], row["turn"]+1
+        if row.get("saved"):
+            checkpoints.append((i, run/(row["saved"]+".magic-save")))
         trace = row["trace"] or []
         started |= "player" in row
         if "game.endCampaign" in trace and "game.doSpellOfMasteryVictory" in trace:
@@ -231,6 +250,18 @@ def collect(run):
     require(explored == 514 and len(battles) == 198 and len(sites) == 93
             and sum("items" in s for s in sites.values()) == 46, "Unexpected coverage")
     require(len(shots) == 784 and scored, "Missing frames or final Mastery score")
+    growth = {}
+    for site in sites.values():
+        items = site.get("items", [])
+        if not any(item.endswith(" spellbook") for item in items):
+            continue
+        j = bisect_left(checkpoints, (site["step"],))
+        require(0 < j < len(checkpoints), "Missing saves around spellbook reward")
+        before, after = (load(path)["players"][0] for _, path in checkpoints[j-1:j+1])
+        site["library"] = library_change(before, after, items)
+        growth[site["turn"]] = len(site["library"]["added"])
+    require(growth == {457: 9, 505: 5, 523: 4, 606: 8}, "Wrong research gains from books")
+    print("New research options from spellbooks by turn", dict(sorted(growth.items())))
     print(f"Surveyed T{explored}. No encounters on T{clear['turn']+1} or T{latest['turn']+1}. "
           f"Survivors at clearance: {', '.join(rivals)}")
     print(f"{len(sites)} opening sites. Additional observations outside opening inventory: {extras}")
