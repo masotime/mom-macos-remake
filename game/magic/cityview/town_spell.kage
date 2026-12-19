@@ -1,0 +1,425 @@
+//kage:unit pixels
+
+package main
+
+// Time in seconds from the sound cue. Work in units of picture height
+// so sparks, circles and the light around a plot keep their proportions.
+var Time float
+var Mode float
+var Focus vec2
+var Hue vec3
+
+const aspect = 206.0/96.0
+
+func hash(p vec2) float {
+    q := fract(p.xyx*vec3(.1031,.1030,.0973))
+    q += dot(q, q.yzx+33.33)
+    return fract((q.x+q.y)*q.z)
+}
+
+func noise(p vec2) float {
+    i,f := floor(p),fract(p)
+    f = f*f*(3-2*f)
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+               mix(hash(i+vec2(0,1)),hash(i+1),f.x),f.y)
+}
+
+func cloud(p vec2) float {
+    // Offset the octaves so billows don't repeat along a single axis.
+    n := .55*noise(p)
+    p = vec2(1.6*p.x-1.2*p.y,1.2*p.x+1.6*p.y)
+    return n+.26*noise(p-72)+.13*noise(p*2.13+9)+.06*noise(p*4.31)
+}
+
+func glow(r, width float) float {
+    q := r/width
+    return 1/(1+q*q)
+}
+
+func spark(p vec2) float {
+    r := length(p)
+    return 1.4*glow(r,.07)+glow(r,.3)*(.26+.9*glow(p.x,.018)+.8*glow(p.y,.018))
+}
+
+// Each mote has its own brightness, pulse, and position within its cell.
+func motes(p vec2, t float) float {
+    cell := floor(p)
+    id := hash(cell)
+    q := fract(p)-.5+.54*(vec2(id,hash(cell+31))-.5)
+    q.x += .075*sin(t*3+30*id)
+    pulse := .5+.5*sin(t*(3+4*id)+63*id)
+    return spark(q*(5-4*id))*pulse*pulse*(1-smoothstep(.32,.49,length(q)))
+}
+
+func wall(p vec2, t float, base vec3) vec3 {
+    // Ignite at the gate and run out along both ramparts. The second
+    // front becomes the permanent ribbon behind the crest of flame.
+    d := abs(p.x)
+    age := t-.88*d
+    height := 1-p.y
+    crown := smoothstep(-.04,.14,age)*(1-smoothstep(.4,1.85,age))
+    q := vec2(p.x*10,height*4-t*4.8)
+    if Mode==2 { q.y = height*3-t*2.5 }
+    curl := cloud(q*.52)
+    n := cloud(q+vec2(curl*2.2,0))
+    blade := 1.22*n+curl*.62-height*2.2-.37
+    heat := smoothstep(.03,.68,blade)
+    core := smoothstep(.44,.88,blade)
+    plume := smoothstep(-.24,.04,blade)
+    rim := glow(blade-.015,.07)
+    g := glow(height,.33)
+    shade := smoothstep(-.27,.34,age)*(1-smoothstep(.4,1.85,age))
+    c := base*(1-.42*shade*glow(height,.54))
+    if Mode==1 {
+        c += Hue*(.52*plume+.3*g)*crown
+        c = mix(c,vec3(1,.14+.76*heat,.018+.5*core),heat*crown)
+        c += vec3(1,.64,.21)*core*crown
+    } else {
+        c = mix(c,vec3(.027,.008,.088),.93*plume*crown)
+        c += (Hue*(.49*rim+.13*curl)+vec3(.22,.08,.45)*n*heat)*crown
+    }
+    embers := motes(p*vec2(10,6)+vec2(curl*.35,t*3),t)
+    embers += motes(p*vec2(23,12)+vec2(t*.68,t*5),t*1.2)
+    return c+crown*(Hue+.22)*embers*(1-smoothstep(.26,.76,height))
+}
+
+func daylight(p vec2, t float, base vec3) vec3 {
+    // Shafts fan out from a break in the clouds, pulsing at the rim.
+    q := p-vec2(-.47,.035)
+    r := length(q)
+    a := atan2(q.y,q.x)
+    ray := noise(vec2(a*19+t*.64,t*.48))
+    ray += noise(vec2(a*61-t,t))*.51
+    front := t*1.16-r
+    beam := smoothstep(-.03,.2,front)
+    light := (pow(ray*.74,3)*.65+.055)*glow(r,.81)
+    disc := glow(r,.093)+.66*glow(q.y,.013)*glow(q.x,.36)
+    halo := glow(r-.2-.04*t,.003)*.29+glow(front,.025)*.18
+    dust := motes(p*8-vec2(t*.75,t*1.84),t)
+    return base*(.69+beam*.17)+Hue*(beam*light+halo)+
+        vec3(1,.97,.82)*(disc+.87*dust*beam)
+}
+
+func rupture(p vec2, t float, base vec3) vec3 {
+    // A split upper sky followed by staggered strikes. The jagged line
+    // stays fixed for the lifetime of each individual flash.
+    c := base*vec3(.88,.61,.6)
+    rim := p.y-.073-.096*(cloud(vec2(p.x*8,1.8*t))-.5)
+    c += Hue*(glow(rim,.076)+glow(rim,.008))*smoothstep(-.1,.12,t-abs(p.x)*.56)
+    for i:=0; i<4; i++ {
+        k := float(i)
+        life := t-.34-k*.405
+        if life>=0 && life<.65 {
+            x := (hash(vec2(k,19))-.5)*1.68
+            y := p.y-.061
+            b := p.x-x+.21*(cloud(vec2(y*6,21*k))-.5)+.07*(noise(vec2(y*48,31*k))-.5)
+            fork := b+.36*(y-.19)+.06*(noise(vec2(y*31,k+19))-.5)
+            intensity := smoothstep(-.06,.02,life)*(1-smoothstep(.05,.52,life))
+            depth := max(.001,min(life*8,.44+.26*hash(vec2(k,22))))
+            bolt := glow(b,.0026)+.62*glow(b,.012)+.24*glow(b,.084)
+            bolt += smoothstep(.18,.22,y)*glow(fork,.002)*.7
+            c += intensity*((Hue+vec3(.4,.44,.16))*bolt*(1-smoothstep(depth-.04,depth,y))+
+                (Hue+.3)*glow(length(vec2(p.x-x,y-depth)),.073)+Hue*.11)
+        }
+    }
+    return c
+}
+
+// A rolling tide of blossoms and individually turning leaves.
+func bloom(p vec2, t, front float, base vec3) vec3 {
+    c := base*(.86+.14*smoothstep(-.12,.27,front))
+    c += (Hue+.09)*glow(front,.11)*.55+vec3(1,.91,.52)*glow(front,.021)*.76
+    q := p*9+vec2(t*.9,1.65*t)
+    id := hash(floor(q))
+    leaf := fract(q)-.5
+    leaf.x += .17*sin(t*4+id*33)
+    a := id*39+t*2.6
+    leaf = vec2(dot(leaf,vec2(cos(a),sin(a))),dot(leaf,vec2(-sin(a),cos(a))))
+    leaf *= 1.1+.5*id
+    leaf.x *= 1.21+.45*sin(a*3)
+    shape := abs(leaf.x)*2+leaf.y*leaf.y*5+.57*abs(leaf.y)
+    trail := smoothstep(-.13,.035,front)*(1-smoothstep(.18,.83,front))
+    c = mix(c,mix(vec3(.13,.34,.025),vec3(.87,1,.21),id)+.31*glow(leaf.x,.008),
+            trail*(1-smoothstep(.36,.43,shape)))
+    c += vec3(1,.93,.54)*motes(p*15+vec2(.16,t*.66),t)*smoothstep(0,.4,front)
+    return c
+}
+
+func spring(q vec2, t float, base vec3) vec3 {
+    // Parabolic jets spring from the fountain. Push the waves outward
+    // in perspective along the ground under the town.
+    light := vec3(0)
+    ring := length(q*vec2(1,2.8))
+    age := max(t-.4,0)
+    height := smoothstep(0,.52,age)*(1-smoothstep(1.51,2.72,t))
+    for i:=0; i<3; i++ {
+        k := float(i)
+        u := fract(age*.85+k/3)
+        light += Hue*(glow(ring-u*1.09,.006)+glow(ring-u*1.09,.046)*.38)*(1-u)*height
+        x := abs(q.x)/(.035+.077*k)
+        parabola := q.y-.029+height*(.25-.051*k)*x*(2-x)
+        foam := noise(vec2(x*26-15*t,k*51))
+        jet := glow(parabola,.003+.006*foam)*(.28+foam)
+        jet += glow(parabola,.022)*.27
+        light += (Hue+.14)*jet*height*(1-smoothstep(1.68,2.09,x))
+    }
+    light += (Hue+.18)*(.38*glow(length(q),.064)+motes(q*19-vec2(t*.43,t*2.1),t)*glow(length(q),.28))*height
+    return base + (1.13-base)*(1-exp(-light*1.43))
+}
+
+
+// The passing moon eats the sun. A bank of cloud pours out underneath.
+func eclipse(p vec2, t float, base vec3) vec3 {
+    q := p-vec2(.22,.19)
+    r := length(q)
+    dark := smoothstep(.03,1,t)
+    wisps := cloud(p*vec2(4,11)+vec2(t*1.1,.42*t))
+    cloudbank := smoothstep(-.07,.25,.87*t-p.y+wisps*.31-.24)
+    c := base*mix(vec3(1),vec3(.22,.14,.48),cloudbank)
+    c += Hue*wisps*cloudbank*(.13+.67*glow(p.y,.31))
+    c += Hue*glow(r-.117,.043)+vec3(.9,.74,1)*(1-smoothstep(.1,.12,r))
+    disc := length(q-vec2(-.36*(1-dark),0))
+    return mix(c,vec3(.04,.009,.08),1-smoothstep(.102,.111,disc))
+}
+
+func watch(p vec2, t float, base vec3) vec3 {
+    // A living iris opens and looks both ways across the roofs.
+    q := p-vec2(0,.26)
+    lid := .165*smoothstep(0,.58,t)*(1-smoothstep(1.95,2.53,t))
+    edge := abs(q.y)+.146*pow(abs(q.x)*2.64,1.61)-lid
+    c := base*(1-.47*glow(length(q),.58))
+    c += Hue*(.75*glow(edge,.009)+.27*glow(edge,.06))
+    q.x += .085*sin(3.44*t)*smoothstep(.4,.74,t)
+    r := length(q)
+    lines := noise(vec2(atan2(q.y,q.x)*57,r*31-t))
+    iris := mix(vec3(.02,.29,.12),Hue,lines)*glow(r-.105,.037)
+    iris *= smoothstep(.044,.051,r)
+    iris += vec3(.87,1,.64)*glow(length(q-vec2(-.036,-.042)),.018)
+    c = mix(c,iris,1-smoothstep(-.025,0,edge))
+    return c + Hue*motes(p*12+vec2(0,2*t),t)*.67
+}
+
+func sanctuary(p vec2, t float, base vec3) vec3 {
+    q := p-vec2(0,.9)
+    r := length(q*vec2(.8,1))
+    a := atan2(q.y,q.x)
+    rad := .91*smoothstep(0,1.12,t)
+    edge := r-rad
+    c := base*(.71+.2*smoothstep(-.06,.13,-edge))
+    dust := motes(p*11+vec2(0,2.3*t),t)
+    if Mode==9 {
+        // A cleansing wave followed by columns of golden light.
+        columns := pow(noise(vec2(p.x*24,t*.48)),4)*glow(edge,.37)
+        c += Hue*(.85*glow(edge,.048)+.75*columns+.28*glow(edge,.22))
+        c += vec3(1,.95,.86)*(dust+glow(edge,.008))
+        return c
+    }
+    // The ward glances off an expanding dome. Counter-rotating bands
+    // carry the color of the realm the barrier turns back.
+    lines := glow(edge,.009)+glow(edge+.041,.003)
+    marks := smoothstep(.12,.25,cos(a*46+t*3))*glow(edge+.022,.009)
+    sweep := pow(.5+.5*sin(12*a-t*5),5)
+    inside := smoothstep(-.035,.02,-edge)
+    c += Hue*(.73*lines+.67*marks+.33*glow(edge,.11)+inside*(.14+.29*sweep))
+    return c + (Hue+.35)*(dust*.71+glow(edge,.004)) * inside
+}
+
+func blight(p vec2, t, edge float, base vec3) vec3 {
+    // A network of glowing fractures in the dry ground.
+    q := p*vec2(4,6)+cloud(p*8)*.76
+    cell := floor(q)
+    first,second := 9.0,9.0
+    for x:=-1; x<=1; x++ {
+        for y:=-1; y<=1; y++ {
+            k := cell+vec2(float(x),float(y))
+            d := length(q-k-.14-.72*vec2(hash(k),hash(k+24)))
+            second = min(second,max(first,d))
+            first = min(first,d)
+        }
+    }
+    r := second-first
+    c := base*(1-.43*smoothstep(-.2,.24,edge))
+    fissure := (1-smoothstep(.04,.076,r))*smoothstep(.1,.42,p.y)
+    c *= 1-.8*fissure*smoothstep(-.03,.09,edge)
+    return c+Hue*(fissure+.28*glow(r,.22))*glow(edge,.27)
+}
+
+func plague(p vec2, t float, base vec3) vec3 {
+    // Dry wind and stalks for Famine, acrid rolling fog and a swarm
+    // for Pestilence, rising violet spirits for Evil Presence.
+    wind := p*vec2(3,7)+vec2(-2.3*t,t*.6)
+    if Mode==14 { wind = p*vec2(12,3)+vec2(t*.7,2.15*t) }
+    n := cloud(wind)
+    bank := smoothstep(-.29,.1,t*1.34-p.x-.77+n*.43)
+    c := base*mix(vec3(1),vec3(.49,.38,.42),bank)
+    fog := smoothstep(.23,.79,n)*bank
+    c = mix(c,Hue,fog*.61)
+    if Mode==14 {
+        q := p*vec2(4,1.71)+vec2(0,t*.68)
+        id := hash(floor(q))
+        s := fract(q)-.5
+        s += vec2(.11*sin(t*2+id*43-s.y*8),.24*(id-.5))
+        face := glow(length(s*vec2(.78,1.63)),.115)
+        eyes := length(vec2(abs(s.x)-.066,s.y+.003))
+        ghost := face*(1-smoothstep(.16,.36,length(s)))
+        return c+(Hue*ghost+vec3(1,.26,.03)*glow(eyes,.016))*bank
+    }
+    if Mode==12 {
+        dust := cloud(p*vec2(.95,31)+vec2(-t*2.8,t*.3))
+        return c+Hue*(dust*.39+motes(wind*3,t)*.41)*bank
+    }
+    swarm := p*18+vec2(-t*5+2.1*sin(6*p.y+t*3),1.97*sin(p.x*7-t*4))
+    cell := floor(swarm)
+    id := hash(cell)
+    fly := fract(swarm)-.5+.58*(vec2(hash(cell+64),id)-.5)
+    fly.y += .09*sin(16*t+id*51)
+    fly.x += .08*sin(7*t+id*23)
+    wings := max(0,sin(34*t+id*64))
+    insect := 1-smoothstep(.044,.094,length(fly*vec2(1-.41*wings,1.26)))
+    return c*(1-.94*insect*smoothstep(.26,.6,n+id*.23-.11)*bank)
+}
+
+func harvest(p vec2, t float, base vec3) vec3 {
+    c := base*.79
+    if Mode==15 {
+        // A shower of spinning coins with separate rims and glints.
+        q := p*vec2(4.8,3.7)
+        column := hash(vec2(floor(q.x),11))
+        q.y -= 6*column+(1.2+column)*(t+.46*t*t)
+        id := hash(floor(q))
+        uv := fract(q)-.5+.51*(vec2(id,hash(floor(q)+5))-.5)
+        uv.x += .054*sin(t*3+id*27)
+        r := length(uv*vec2(1.28/(.13+abs(sin(7*t+id*75))),1))
+        gold := vec3(1,.61,.06)*(.72-.72*uv.x)+vec3(1,.9,.47)*glow(r-.118,.019)
+        glint := spark((uv-vec2(-.046,-.086))*1.6)*pow(.5+.5*sin(t*9+id*49),3)
+        c = mix(c,gold,1-smoothstep(.126,.15,r))
+        return c + (Hue+.3)*(.36*glint+.16*glow(length(uv),.15))
+    }
+    // Sparks burst along the row of workshops.
+    for i:=0; i<5; i++ {
+        n := float(i)
+        age := t-.3*n
+        at := vec2(-.79+.39*n,.49+.28*hash(vec2(n,4)))
+        if age>0 {
+            q := p-at
+            q.y += age*(1.1-age)
+            r := length(q)
+            s := vec2(atan2(q.y,q.x)*17,r*3-3*age)
+            scatter := noise(vec2(floor(s.x),n))
+            streak := glow(r-age*scatter,.027)*pow(.5+.5*sin(s.x*6.28),8)
+            c += (Hue+.3)*(streak+.8*glow(r,.099))*(1-smoothstep(.16,.88,age))
+        }
+    }
+    return c + (Hue+.34)*motes(p*12+vec2(t,3*t),t)
+}
+
+func ascend(p vec2, t float, base vec3) vec3 {
+    lift := smoothstep(0,1,t)
+    n := cloud(p*vec2(4,9)+vec2(t*.88,-1.7*t))
+    fog := smoothstep(.72,.97,p.y+n*.65)*lift
+    lines := pow(noise(vec2(p.x*57,t)),4)
+    return mix(base,vec3(.86,.95,1),fog*.81)+Hue*lines*.22+Hue*motes(p*9-vec2(0,2.8*t),t)
+}
+
+func shrine(q vec2, t float, base vec3) vec3 {
+    spread := smoothstep(.17,.93,t)
+    c := base*(1-.29*spread)
+    r := length(q)
+    if Mode==18 || Mode==19 {
+        // Twin rings converge on the lintel. The circle lies flat.
+        p := q*vec2(.95,.8)
+        if Mode==19 { p = q*vec2(.79,2.1) }
+        ring := length(p)
+        a := atan2(p.y,p.x)
+        d := ring-(.083+.21*(1-spread))
+        runes := (.5+.5*cos(a*18-3*t))*.66*glow(d-.018,.011)
+        swirl := pow(.5+.5*sin(a*3-ring*32+9*t),4)
+        c += Hue*(glow(d,.004)+glow(d-.034,.003)+runes+.44*glow(d,.044))
+        c += (Hue+.33)*glow(ring,.084)*swirl
+    } else if Mode==20 {
+        // Smoke and blood-red spirals drawn into a dark altar.
+        column := glow(q.x,.13)*smoothstep(-.33,0,q.y)*(1-smoothstep(0,.09,q.y))
+        smoke := cloud(q*vec2(16,8)+vec2(t,t*4))
+        curl := glow(abs(q.x)-abs(.091*sin(44*q.y-6*t)),.007)
+        c *= 1-smoke*column
+        c += Hue*(curl+smoke*.42)*column
+    } else {
+        // Twin blades cross above the altar.
+        q.y += .18*spread
+        blade := abs(q.x)-q.y*.78
+        steel := glow(blade,.008)*glow(q.y,.141)
+        c += Hue*(steel*2+glow(length(q),.074))
+        c += vec3(1,.87,.49)*spark(q*3)
+    }
+    return c + (Hue+.33)*motes(q*16+vec2(.2*t,2.51*t),t)*glow(r,.33)
+}
+
+func masonry(p,q vec2,t float,base vec3) vec3 {
+    front := p.y-.9
+    d := abs(p.x)
+    if Mode==22 {
+        front = q.y+.21*smoothstep(.09,1.33,t)
+        d = abs(q.x)*3.2
+    }
+    n := cloud(p*vec2(7,15)+vec2(0,t*2.4))
+    smoke := glow(front+.1*(n-.53),.122)*n
+    if Mode==24 {
+        smoke = smoothstep(.36,.92,p.y)*n
+        // Dust and falling fragments settle onto the old plots.
+        dust := p*vec2(19,14)-vec2(0,max(0,t-.24)*t*4)
+        rubble := 1-smoothstep(.02,.11,length(fract(dust)-.5))
+        return mix(base,Hue*.83,smoke*.83)*(1-.7*rubble*smoke)
+    }
+    age := t-d*.62
+    dust := smoke*glow(age-.52,.44)
+    return mix(base,Hue,dust)+Hue*glow(age-.21,.081)*smoke
+}
+
+func Fragment(dst vec4, src vec2, tint vec4) vec4 {
+    uv := (src-imageSrc0Origin())/imageSrc0Size()
+    p := vec2((uv.x-.5)*aspect,uv.y)
+    q := (uv-Focus)*vec2(aspect,1)
+    t := Time
+    sample := src
+    if Mode==24 {
+        // Shake both layers together. Crop a small guard band from the
+        // perimeter while shaking so the edge of the image never shows.
+        n := vec2(noise(vec2(t*31,1)),noise(vec2(t*23,2)))-.5
+        delta := (.074*n-(uv-.5)*.08)*glow(t-.8,.57)*(1-smoothstep(1.6,2.72,t))
+        sample += delta*imageSrc0Size()
+    }
+    before := imageSrc0At(sample).rgb
+    after := imageSrc1At(sample).rgb
+    front := length((p-vec2(0,.82))*vec2(.78,1))
+    edge := t*.93-front
+    change := smoothstep(-.11,.15,edge)
+    if Mode<=2 { change = smoothstep(.05,.39,t-.88*abs(p.x)) }
+    if Mode==3 || Mode==4 { change = smoothstep(0,.57,t) }
+    if Mode==6 || (Mode>=18 && Mode<=23) { change = smoothstep(0,.18,t) }
+    if Mode==7 || Mode==8 { change = smoothstep(.24,1.13,t) }
+    if Mode>=11 && Mode<=14 { change = smoothstep(-.16,.26,(t*1.34-p.x-.77)) }
+    if Mode==17 { change = smoothstep(-.34,.39,p.y+t-.98) }
+    if Mode==24 { change = smoothstep(.52,.91,t) }
+    c := mix(before,after,change)
+    if Mode==1 || Mode==2 { c = wall(p,t,c) }
+    if Mode==3 { c = daylight(p,t,c) }
+    if Mode==4 { c = rupture(p,t,c) }
+    if Mode==5 { c = bloom(p,t,edge,c) }
+    if Mode==6 { c = spring(q,t,c) }
+    if Mode==7 { c = eclipse(p,t,c) }
+    if Mode==8 { c = watch(p,t,c) }
+    if Mode==9 || Mode==10 { c = sanctuary(p,t,c) }
+    if Mode==11 { c = blight(p,t,t*1.34-p.x-.77,c) }
+    if Mode>=12 && Mode<=14 { c = plague(p,t,c) }
+    if Mode==15 || Mode==16 { c = harvest(p,t,c) }
+    if Mode==17 { c = ascend(p,t,c) }
+    if Mode>=18 && Mode<=21 { c = shrine(q,t,c) }
+    if Mode>=22 { c = masonry(p,q,t,c) }
+    // Ease back to the exact, animated city view before relinquishing
+    // the compositing pass. This also bounds light from distant particles.
+    hot := max(vec3(0),c-.8)
+    c = min(c,vec3(.8)) + .22*(1-exp(-hot*5))
+    enter := smoothstep(0,.23,t)
+    settle := smoothstep(1.91,3.16,t)
+    return vec4(mix(mix(before,c,enter),after,settle),1)*tint
+}

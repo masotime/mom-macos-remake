@@ -21,20 +21,34 @@ import (
 )
 
 func MakeNewBuildingView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.Player, newBuilding buildinglib.Building, name string) (*uilib.UI, context.Context, error) {
-    return makeBuildingView(cache, city, player, newBuilding, city.String(), "You cast " + name)
+    // Standalone previews have only the resulting town. Live casts supply
+    // both snapshots so removals (e.g. Consecration) are visible too.
+    var scene *TownSpell
+    if scale.HD {
+        before := TownSnapshot(city)
+        before.Buildings.Remove(newBuilding)
+        before.RemoveEnchantments(data.GetCityEnchantmentByName(name))
+        scene = &TownSpell{Before: before, After: city, Name: name, Building: newBuilding}
+    }
+    return makeBuildingView(cache, city, player, newBuilding, city.String(), "You cast " + name, scene)
 }
 
 // A nil city signifies an announced return in unexplored territory.
 func MakeReturnView(cache *lbx.LbxCache, city *citylib.City, title, caption string) (*uilib.UI, context.Context, error) {
-    return makeBuildingView(cache, city, nil, buildinglib.BuildingFortress, title, caption)
+    return makeBuildingView(cache, city, nil, buildinglib.BuildingFortress, title, caption, nil)
 }
 
-func makeBuildingView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.Player, newBuilding buildinglib.Building, title, caption string) (*uilib.UI, context.Context, error) {
+func makeBuildingView(cache *lbx.LbxCache, city *citylib.City, player *playerlib.Player, newBuilding buildinglib.Building, title, caption string, scene *TownSpell) (*uilib.UI, context.Context, error) {
     imageCache := util.MakeImageCache(cache)
 
     background, _ := imageCache.GetImage("spellscr.lbx", 73, 0)
     var buildingSlots []BuildingSlot
-    if city != nil { buildingSlots = makeBuildingSlots(city) }
+    var cast *townRenderer
+    if scene != nil && scale.HD {
+        cast = scene.renderer()
+    } else if city != nil {
+        buildingSlots = makeBuildingSlots(city)
+    }
     fonts, err := fontslib.MakeCityViewFonts(cache)
     if err != nil {
         return nil, context.Background(), err
@@ -62,7 +76,12 @@ func makeBuildingView(cache *lbx.LbxCache, city *citylib.City, player *playerlib
         },
         Draw: func(ui *uilib.UI, screen *ebiten.Image) {
             if scale.HD {
+                if cast != nil && cast.opening(screen, ui.Counter, getAlpha()) { return }
                 cityCastingFrame(screen, title, caption, getAlpha())
+                if cast != nil {
+                    cast.draw(screen, ui.Counter, &imageCache, fonts, player, getAlpha())
+                    return
+                }
             } else {
                 var options ebiten.DrawImageOptions
 

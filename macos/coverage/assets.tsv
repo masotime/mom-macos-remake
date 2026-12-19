@@ -132,6 +132,7 @@ game/magic/cityview/hdart/wildfolk.png	2269684	1254	1254	0506225bc93f62a889a2f43
 game/magic/cityview/hdart/wither.png	3479740	1837	856	aef39436ff4f62881a5aa9e54df75abd5ca010c520627660f0c8b5e1ed59c8ce	macos/art/prompts/wither.txt	C02,C12	added
 game/magic/cityview/hdart/woodland.png	2255672	1254	1254	6a5d615e2ffd8b04c938b4eef719e62a8e57f5b4238ee87a59281afc0de4e468	macos/art/prompts/woodland.txt	H505,P04,P11,PV1057,PV1058,PV1059,PV1060,PV1061,PV1062,PV1063,PV1064,PV1065,PV1095,PV1096,PV1097,PV1098,PV1099,PV1100,PV1101,PV1102,PV1103,T13	unchanged
 game/magic/cityview/raising.kage	3374			29878e105345283d4863d4457f5d493a5a92d4a3cc69f3022180fe96fb3c00a8			added
+game/magic/cityview/town_spell.kage	16581			65caac36cd8c2d3851d6253a4bed4f95bfe15dad01c1d4680f81c12e29d7efa2			added
 game/magic/combat/hd_flare.kage	2886			8847b6f2e122196798e3e1e3006fb847b43ded4be05ab528be1c5503e71c8141			added
 game/magic/combat/hd_magic.kage	10722			e67bdfb5ec515edcd5cee202f49dc3698f81a878086783179b66dad412089e8d			added
 game/magic/combat/hd_sea.kage	1234			fbef42ee01ffa1075c990534013925d124beff3f6ab36cca1c3e20cde82d6974			added
