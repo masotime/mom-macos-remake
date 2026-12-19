@@ -48,7 +48,9 @@ func coil(p vec2,t float,n float) vec4 {
 	pitch:=10.6-1.5*Seed
 	theta:=acos(clamp(x,-1,1))/6.283185
 	phase:=p.y+pitch*(1.84*t+.16)+.44*(n-.5)
-	shift:=pitch*theta-2.4*z
+	// Keep the projected depth below pitch / (2π) even on the tightest
+	// coil. Otherwise the two strands fold over each other on the right.
+	shift:=pitch*theta-.62*z
 	d:=phase+shift
 	front:=abs(fract(d/pitch+.5)-.5)*pitch
 	back:=abs(fract((phase-shift)/pitch+.5)-.5)*pitch

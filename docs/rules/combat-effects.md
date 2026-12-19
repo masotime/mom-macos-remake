@@ -17,6 +17,8 @@ The [1.31 spell animation table](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa
 
 ## Timing and results
 
+For **Warp Creature**, **Shatter** and **Eldritch Weapon**, check the right edge of the red spiral around the target. The former projection overlapped the front and back of each turn there. Compare frames 34, 46 and 54 at zoom 3. The shallower [projection](../../game/magic/combat/hd_magic.kage) keeps the strands separate until the turn, without changing the duration or the resistance check.
+
 The [effect list](../../game/magic/combat/effects.go) is keyed by spell, including aliases used internally. The shared clock uses 60 ticks per second. A flight and its impact form one clip. The callback on an HD projectile runs once at completion. Warp Creature uses 60 ticks, including on a resistance roll. Only a successful curse leaves the outline.
 
 For Call Lightning, the [1.31 round routine](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Spells133.c#L290) and [damage reference](https://masterofmagic.fandom.com/wiki/Armor_Piercing_Damage) describe three to five strength-eight strikes. Target selection can stop early when the enemy runs out of eligible units or the search fails. The game queues the actual hits 16 ticks apart. It retains the point and damage of a fatal strike and plays it before showing the result. No renderer rolls for targets, saves or damage.
