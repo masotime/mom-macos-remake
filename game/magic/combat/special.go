@@ -26,7 +26,7 @@ func (w wounds) commit(m *CombatModel, d *ArmyUnit) int {
 			m.RemoteDamage(d, DamageType(kind), hurt)
 		}
 	}
-	if n > 0 {
+	if n > 0 && m.outcomeVisible(d) {
 		m.AddLogEvent(fmt.Sprintf("%s %v damage. HP now %v", d.action("takes", "take"), n, d.GetHealth()))
 	}
 	return n

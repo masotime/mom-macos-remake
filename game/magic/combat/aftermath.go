@@ -9,8 +9,10 @@ import (
 // Removal alone also represents a successful recall. Send the lethal hit
 // before the removal so both peers and the campaign see a destroyed unit.
 func (m *CombatModel) erase(u *ArmyUnit) {
-	u.TakeDamage(200, DamageIrreversable)
-	m.RemoteDamage(u, DamageIrreversable, 200)
+	wounds{DamageIrreversable: 200}.commit(m, u)
+	if m.outcomeVisible(u) {
+		m.AddLogEvent(u.action("is destroyed", "are destroyed"))
+	}
 	m.RemoveUnit(u)
 }
 

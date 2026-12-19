@@ -139,6 +139,35 @@ func StormDamage(u UnitDamage, spell string, roll func(int) int) int {
 	})
 }
 
+func (m *CombatModel) outcomeVisible(u *ArmyUnit) bool {
+	return m.cues == nil || m.cues.visible(u)
+}
+
+func (m *CombatModel) reportSave(u *ArmyUnit) {
+	if !m.outcomeVisible(u) {
+		return
+	}
+	m.AddLogEvent(u.action("resists", "resist") + " the spell")
+	if q := m.cues; q != nil && q.resisted != nil {
+		q.resisted(u)
+	}
+}
+
+// Per-figure saves produce one outcome per company. An injured figure
+// still costs a full hit die internally, but report only the HP lost.
+func (m *CombatModel) saveDamage(u *ArmyUnit, kind DamageType, damage int, display AddDamageIndicators) {
+	if damage == 0 {
+		m.reportSave(u)
+		return
+	}
+	var hit wounds
+	hit[kind] = damage
+	hurt := hit.commit(m, u)
+	display.AddDamageIndicator(u, hurt)
+	m.RemoteDamageIndicator(u, hurt)
+	m.defeated(u)
+}
+
 func (m *CombatModel) direct(i impact, display AddDamageIndicators) func(*ArmyUnit) {
 	return m.createRemoteProjectileEffect(func(u *ArmyUnit) {
 		hurt := wounds{DamageNormal: i.damage(u, ComputeRoll)}.commit(m, u)
@@ -161,12 +190,13 @@ func (m *CombatModel) lifeDrain(u *ArmyUnit, p ArmyPlayer, caster *ArmyUnit, pen
 	// The computer's target choice separately excludes those units.
 	damage := die - effectiveResistance(u, data.DeathMagic) + penalty
 	if damage <= 0 {
+		m.reportSave(u)
 		return
 	}
-	u.TakeDamage(damage, DamageUndead)
-	m.RemoteDamage(u, DamageUndead, damage)
-	display.AddDamageIndicator(u, damage)
-	m.RemoteDamageIndicator(u, damage)
+	hurt := wounds{DamageUndead: damage}.commit(m, u)
+	display.AddDamageIndicator(u, hurt)
+	m.RemoteDamageIndicator(u, hurt)
+	// Life Drain still grants the full roll, even for overkill.
 	if caster != nil {
 		m.drainHealing(caster, damage)
 	} else {
@@ -174,7 +204,5 @@ func (m *CombatModel) lifeDrain(u *ArmyUnit, p ArmyPlayer, caster *ArmyUnit, pen
 		army.train(3 * damage)
 		m.remoteTraining(army, 3*damage)
 	}
-	if u.GetHealth() <= 0 {
-		m.KillUnit(u)
-	}
+	m.defeated(u)
 }

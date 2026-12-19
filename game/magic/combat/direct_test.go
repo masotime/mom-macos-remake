@@ -31,6 +31,51 @@ func TestDirectDamageReportsCasualties(t *testing.T) {
 	}
 }
 
+func TestDisintegrateOutcome(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	s := &CombatScreen{Model: m}
+	s.observeEffects()
+	u := m.DefendingArmy.units[1]
+	m.CreateDisintegrateProjectileEffect(-100)(u)
+	if u.GetHealth() != 6 || len(m.Log) != 1 || m.Log[0].Text != "High Men Bowmen resist the spell" ||
+		len(s.DamageIndicators) != 1 || !s.DamageIndicators[0].Resisted {
+		t.Fatalf("no visible save: %v %v", m.Log, s.DamageIndicators)
+	}
+	m.CreateDisintegrateProjectileEffect(100)(u)
+	if len(m.Log) != 3 || m.Log[1].Text != "High Men Bowmen take 6 damage. HP now 0" ||
+		m.Log[2].Text != "High Men Bowmen are destroyed" || len(m.DefendingArmy.KilledUnits) != 0 ||
+		u.GetHealth() != 0 || u.IrreversableDamage != 200 {
+		t.Fatalf("erased unit must leave a record but no corpse: %v", m.Log)
+	}
+}
+
+func TestSavingThrowCasualties(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	s := &CombatScreen{Model: m}
+	s.observeEffects()
+	u := m.DefendingArmy.units[2]
+	u.TakeDamage(1, DamageNormal)
+	left := u.GetHealth()
+	m.CreateDispelEvilProjectileEffect(s, 100)(u)
+	if len(s.DamageIndicators) != 1 || s.DamageIndicators[0].Damage != left ||
+		len(m.Log) != 2 || u.IrreversableDamage != left+1 || len(m.DefendingArmy.KilledUnits) != 0 {
+		t.Fatalf("expected %d HP lost and a full figure roll: %v %v", left, m.Log, s.DamageIndicators)
+	}
+}
+
+func TestHiddenSpellOutcomes(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	s := &CombatScreen{Model: m}
+	s.observeEffects()
+	m.cues.visible = func(*ArmyUnit) bool { return false }
+	u := m.DefendingArmy.units[1]
+	m.CreateDisintegrateProjectileEffect(-100)(u)
+	m.CreateDeathSpellProjectileEffect(s, 100)(u)
+	if len(s.DamageIndicators) != 0 || len(m.Log) != 0 || u.GetHealth() != 0 {
+		t.Fatal("hidden impacts should resolve without revealing their targets")
+	}
+}
+
 func TestBoltInfusion(t *testing.T) {
 	for _, v := range []struct {
 		name        string

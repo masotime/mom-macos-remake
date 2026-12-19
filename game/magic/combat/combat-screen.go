@@ -2622,10 +2622,15 @@ func (combat *CombatScreen) doMelee(yield coroutine.YieldFunc, attacker *ArmyUni
 }
 
 func (combat *CombatScreen) AddDamageIndicator(unit *ArmyUnit, damage int) {
+    if !combat.Model.outcomeVisible(unit) { return }
+    combat.addDamageAt(unit.X, unit.Y, damage)
+}
+
+func (combat *CombatScreen) addDamageAt(x, y, damage int) {
     offsetWidth := 8
     indicator := DamageIndicator{
-        X: unit.X,
-        Y: unit.Y,
+        X: x,
+        Y: y,
         Offset: rand.N(offsetWidth * 2 + 1) - offsetWidth,
         Damage: damage,
         Life: 50,

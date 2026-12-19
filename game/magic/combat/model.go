@@ -5325,13 +5325,7 @@ func (model *CombatModel) CreateBanishProjectileEffect(reduceResistance int, dam
             }
         }
 
-        damageIndicator.AddDamageIndicator(unit, damage)
-        model.RemoteDamageIndicator(unit, damage)
-        unit.TakeDamage(damage, DamageIrreversable)
-        model.RemoteDamage(unit, DamageIrreversable, damage)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
+        model.saveDamage(unit, DamageIrreversable, damage, damageIndicator)
     })
 
 }
@@ -5378,13 +5372,7 @@ func (model *CombatModel) CreateDispelEvilProjectileEffect(damageIndicator AddDa
             }
         }
 
-        damageIndicator.AddDamageIndicator(unit, damage)
-        model.RemoteDamageIndicator(unit, damage)
-        unit.TakeDamage(damage, DamageIrreversable)
-        model.RemoteDamage(unit, DamageIrreversable, damage)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
+        model.saveDamage(unit, DamageIrreversable, damage, damageIndicator)
     })
 }
 
@@ -5634,9 +5622,7 @@ func (model *CombatModel) curseLands(unit *ArmyUnit, resistance int) bool {
     if dice.IntN(10)+1 > resistance {
         return true
     }
-    if q := model.cues; q != nil && q.resisted != nil && q.visible(unit) {
-        q.resisted(unit)
-    }
+    model.reportSave(unit)
     return false
 }
 
@@ -5726,14 +5712,7 @@ func (model *CombatModel) CreatePetrifyProjectileEffect(damageIndicator AddDamag
             }
         }
 
-        damageIndicator.AddDamageIndicator(unit, damage)
-        model.RemoteDamageIndicator(unit, damage)
-
-        unit.TakeDamage(damage, DamageIrreversable)
-        model.RemoteDamage(unit, DamageIrreversable, damage)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
+        model.saveDamage(unit, DamageIrreversable, damage, damageIndicator)
     })
 }
 
@@ -5757,13 +5736,7 @@ func (model *CombatModel) CreateHolyWordProjectileEffect(damageIndicator AddDama
             }
         }
 
-        damageIndicator.AddDamageIndicator(unit, damage)
-        model.RemoteDamageIndicator(unit, damage)
-        unit.TakeDamage(damage, DamageIrreversable)
-        model.RemoteDamage(unit, DamageIrreversable, damage)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
+        model.saveDamage(unit, DamageIrreversable, damage, damageIndicator)
     })
 }
 
@@ -5785,13 +5758,7 @@ func (model *CombatModel) CreateDeathSpellProjectileEffect(damageIndicator AddDa
             }
         }
 
-        damageIndicator.AddDamageIndicator(unit, damage)
-        model.RemoteDamageIndicator(unit, damage)
-        unit.TakeDamage(damage, DamageNormal)
-        model.RemoteDamage(unit, DamageNormal, damage)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
+        model.saveDamage(unit, DamageNormal, damage, damageIndicator)
     })
 }
 
@@ -5806,13 +5773,7 @@ func (model *CombatModel) CreateWordOfDeathProjectileEffect(damageIndicator AddD
             }
         }
 
-        damageIndicator.AddDamageIndicator(unit, damage)
-        model.RemoteDamageIndicator(unit, damage)
-        unit.TakeDamage(damage, DamageIrreversable)
-        model.RemoteDamage(unit, DamageIrreversable, damage)
-        if unit.GetHealth() <= 0 {
-            model.KillUnit(unit)
-        }
+        model.saveDamage(unit, DamageIrreversable, damage, damageIndicator)
     })
 }
 
@@ -5827,6 +5788,8 @@ func (model *CombatModel) CreateDisintegrateProjectileEffect(reduceResistance in
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
         if GetResistanceFor(unit, data.ChaosMagic) - reduceResistance <= 9 {
             model.erase(unit)
+        } else {
+            model.reportSave(unit)
         }
     })
 }
@@ -5873,6 +5836,8 @@ func (model *CombatModel) CreateCracksCallProjectileEffect() func(*ArmyUnit) {
 
         if chance(percent) {
             model.erase(unit)
+        } else if model.outcomeVisible(unit) {
+            model.AddLogEvent(unit.action("escapes", "escape") + " Cracks Call")
         }
     })
 }

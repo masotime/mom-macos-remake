@@ -80,7 +80,8 @@ func (s *CombatScreen) advanceCues() {
 			}
 		}
 		if c.tick == c.clip.Frames/2 && c.damage >= 0 {
-			s.AddDamageIndicator(&ArmyUnit{X: c.at.X, Y: c.at.Y}, c.damage)
+			// Visibility was checked at impact. The target may be gone.
+			s.addDamageAt(c.at.X, c.at.Y, c.damage)
 		}
 	}
 	q.active = slices.DeleteFunc(q.active, func(c cue) bool { return c.tick >= c.clip.Frames })
