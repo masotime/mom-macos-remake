@@ -63,6 +63,11 @@ func MakeUnitView(cache *lbx.LbxCache, ui *uilib.UI, unit *ArmyUnit) *uilib.UIEl
         ui.AddDelay(fadeSpeed, func(){ ui.RemoveGroup(group) })
     }
     if scale.HD {
+        if effects := inspectionCurses(unit); len(effects) != 0 {
+            group.AddElement(inspectionStatusButton(layer, inspectionStatusBox(panel.Min.X+51, panel.Min.Y+6), func() {
+                unitview.ShowEffectHelp(group, cache, &imageCache, layer, effects)
+            }))
+        }
         // The ability and stat rows handle clicks themselves. Keep a
         // separate exit to the right, above the battlefield controls.
         pressed := false

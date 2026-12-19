@@ -11,6 +11,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
 )
 
 // The impact animation ends before the victim breaks free. Keep the
@@ -25,10 +26,11 @@ func statusLine(u *ArmyUnit, limit int) string {
 	var labels []string
 	if u.IsWebbed() {
 		labels = append(labels, fmt.Sprintf("Web strength %d", u.WebHealth))
-	} else if u.Unit != nil && !u.flightFlag() {
-		if u.retained.groundedBy == data.UnitEnchantmentFlight {
+	} else {
+		switch groundingStatus(u) {
+		case data.UnitEnchantmentFlight:
 			labels = append(labels, "Flight dispelled")
-		} else if u.retained.groundedBy == data.UnitCurseWeb || (u.HasCurse(data.UnitCurseWeb) && u.Unit.IsFlying()) {
+		case data.UnitCurseWeb:
 			labels = append(labels, "Grounded by Web")
 		}
 	}
@@ -62,6 +64,51 @@ func statusLine(u *ArmyUnit, limit int) string {
 	return strings.Join(labels, "  ·  ")
 }
 
+func inspectionStatusBox(x, y int) image.Rectangle {
+	return image.Rect(x, y+26, x+155, y+37)
+}
+
+func groundingStatus(u *ArmyUnit) data.UnitEnchantment {
+	if u.Unit == nil || u.flightFlag() {
+		return data.UnitEnchantmentNone
+	}
+	if u.retained.groundedBy != data.UnitEnchantmentNone {
+		return u.retained.groundedBy
+	}
+	if u.HasCurse(data.UnitCurseWeb) && u.Unit.IsFlying() {
+		return data.UnitCurseWeb
+	}
+	return data.UnitEnchantmentNone
+}
+
+func inspectionCurses(u *ArmyUnit) []data.UnitEnchantment {
+	var effects []data.UnitEnchantment
+	if u.IsWebbed() || groundingStatus(u) == data.UnitCurseWeb {
+		effects = append(effects, data.UnitCurseWeb)
+	}
+	for _, e := range u.GetCurses() {
+		if e != data.UnitCurseWeb {
+			effects = append(effects, e)
+		}
+	}
+	return effects
+}
+
+func inspectionStatusButton(layer ui.UILayer, box image.Rectangle, show func()) *ui.UIElement {
+	hover := false
+	open := func(*ui.UIElement) { show() }
+	return &ui.UIElement{
+		Layer: layer, Rect: box, LeftClick: open, RightClick: open,
+		Inside:    func(*ui.UIElement, int, int) { hover = true },
+		NotInside: func(*ui.UIElement) { hover = false },
+		Draw: func(e *ui.UIElement, dst *ebiten.Image) {
+			if hover {
+				skin.Fill(dst, image.Rect(box.Min.X, box.Max.Y-1, box.Max.X, box.Max.Y), skin.Gold, .65)
+			}
+		},
+	}
+}
+
 func drawInspectionStatus(dst *ebiten.Image, u *ArmyUnit, x, y int, a float32) {
 	label := statusText(u)
 	if hint := u.orderHint(); hint != "" {
@@ -71,7 +118,7 @@ func drawInspectionStatus(dst *ebiten.Image, u *ArmyUnit, x, y int, a float32) {
 		label = hint + label
 	}
 	if label != "" {
-		skin.Text(dst, label, image.Rect(x, y+26, x+155, y+37), 7.5, skin.Gold, a)
+		skin.Text(dst, label, inspectionStatusBox(x, y), 7.5, skin.Gold, a)
 	}
 }
 

@@ -63,6 +63,20 @@ func TestStackedStatus(t *testing.T) {
 	if short, long := statusLine(u, 1), statusText(u); short != "Web strength 8  +3" || long != "Web strength 8  ·  Black Sleep  ·  Weakness  +1" {
 		t.Fatal(short, long)
 	}
+	if want := []data.UnitEnchantment{data.UnitCurseWeb, data.UnitCurseBlackSleep, data.UnitCurseWeakness, data.UnitCurseShatter}; !slices.Equal(inspectionCurses(u), want) {
+		t.Fatal("header help must include all curses once in display order")
+	}
+	u.WebHealth = 0
+	if !slices.Equal(inspectionCurses(u), u.Curses[:3]) {
+		t.Fatal("inactive web should disappear with its label")
+	}
+	opened := 0
+	button := inspectionStatusButton(1, inspectionStatusBox(82, 12), func() { opened++ })
+	button.LeftClick(button)
+	button.RightClick(button)
+	if opened != 2 {
+		t.Fatal("both buttons should explain the status line")
+	}
 	for n := 1; n <= 12; n++ {
 		seen := map[[2]float64]bool{}
 		pitch := min(8.5, 29./float64(min(4, n)))

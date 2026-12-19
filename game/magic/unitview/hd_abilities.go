@@ -28,6 +28,28 @@ type cardEntry struct {
 	rank      int
 }
 
+// ShowEffectHelp opens the same topics as the paged ability rows. A compact
+// combat summary can represent several curses, including ones behind "+N".
+func ShowEffectHelp(group *ui.UIElementGroup, cache *lbx.LbxCache, images *util.ImageCache, layer ui.UILayer, effects []data.UnitEnchantment) {
+	book, _ := help.ReadHelpFromCache(cache)
+	var topics []help.HelpEntry
+	var art *ebiten.Image
+	for _, e := range effects {
+		entries := effectHelp(&book, e)
+		if len(entries) == 0 {
+			continue
+		}
+		if len(topics) == 0 {
+			art = skin.UnitEffect(e)
+		}
+		entries[0].Headline = skin.EffectLabel(e)
+		topics = append(topics, entries...)
+	}
+	if len(topics) != 0 {
+		group.AddElement(ui.MakeHelpWithArt(group, cache, images, layer+1, art, topics[0], topics[1:]...))
+	}
+}
+
 func cardEntries(unit UnitAbilities, abilitiesOnly bool, book *help.Help) []cardEntry {
 	var rows []cardEntry
 	if !abilitiesOnly {
