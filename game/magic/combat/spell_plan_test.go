@@ -93,6 +93,49 @@ func TestBattleSpellChargesAndMana(t *testing.T) {
 	}
 }
 
+func TestRevivalPlacementKeepsChosenCasualty(t *testing.T) {
+	for _, count := range []int{1, 2} {
+		m := planningField(spellbook.Spells{})
+		a := m.AttackingArmy
+		a.Player.(*playerlib.Player).Human = true
+		var fallen *ArmyUnit
+		for i := range count {
+			fallen = a.units[0]
+			fallen.Unit.AddExperience(10 + i)
+			fallen.Unit.AddEnchantment(data.UnitEnchantmentEndurance)
+			fallen.TakeDamage(fallen.GetHealth(), DamageNormal)
+			m.KillUnit(fallen)
+		}
+		paid := false
+		raise := spellbook.Spell{Name: "Raise Dead", Magic: data.LifeMagic, CastCost: 35}
+		m.InvokeSpell(&ProxySpellSystem{Model: m}, a, nil, raise, func(bool) { paid = true })
+		if count == 2 {
+			if len(m.Events) == 0 {
+				t.Fatal("missing casualty list")
+			}
+			choices := (<-m.Events).(*CombatSelectTargets)
+			choices.Select(choices.Targets[1])
+		}
+		if len(m.Events) != 1 {
+			t.Fatal("expected a placement cursor")
+		}
+		cursor := (<-m.Events).(*CombatEventSelectTile)
+		if cursor.Revival != fallen || paid || !fallen.Unit.HasEnchantment(data.UnitEnchantmentEndurance) {
+			t.Fatal("a preview must preserve the casualty and cost nothing")
+		}
+		if count == 1 && (revivalName(fallen) != "High Men Spearmen  ·  10 XP" || revivalSummary(fallen) != "4 of 8 figures  ·  Will lose Endurance") {
+			t.Fatal(revivalName(fallen), revivalSummary(fallen))
+		}
+		if !cursor.CanTarget(fallen.X, fallen.Y) {
+			t.Fatal("original square should be free")
+		}
+		cursor.SelectTile(fallen.X, fallen.Y)
+		if !paid || fallen.Figures() != fallen.GetCount()/2 || fallen.Unit.HasEnchantment(data.UnitEnchantmentEndurance) {
+			t.Fatal("revived unit did not match the preview")
+		}
+	}
+}
+
 func TestBattleSpellRevival(t *testing.T) {
 	m := planningField(spellbook.Spells{})
 	a := m.AttackingArmy

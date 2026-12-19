@@ -92,6 +92,7 @@ type CombatEventSelectTile struct {
     CanTarget func(int, int) bool
     Spell spellbook.Spell
     Selecter Team
+    Revival *ArmyUnit // chosen casualty, including the single-target shortcut
 }
 
 type CombatEventNextUnit struct {
@@ -952,6 +953,7 @@ func (combat *CombatScreen) AddSelectTargetsElements(targets []*ArmyUnit, title 
     if scale.HD {
         for i, target := range targets {
             selections[i].Icon = skin.UnitPortrait(target.Unit)
+            selections[i].Name = revivalName(target)
         }
     }
     combat.UI.AddElements(uilib.MakeSelectionUI(combat.UI, combat.Cache, &combat.ImageCache, 100, 20, title, selections, true))
@@ -1816,7 +1818,8 @@ func (combat *CombatScreen) CreateRangeAttack(attacker *ArmyUnit, defender Range
     }
 }
 
-func (combat *CombatScreen) doSelectTile(yield coroutine.YieldFunc, selecter Team, spell spellbook.Spell, canTarget func(int, int) bool, selectTile func(int, int)) {
+func (combat *CombatScreen) doSelectTile(yield coroutine.YieldFunc, event *CombatEventSelectTile) {
+    selecter, spell := event.Selecter, event.Spell
     combat.ButtonsDisabled = true
     combat.DoSelectTile = true
     combat.targetSpell = spell.Name
@@ -1850,6 +1853,9 @@ func (combat *CombatScreen) doSelectTile(yield coroutine.YieldFunc, selecter Tea
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
                 combat.drawHDTarget(screen, x, spell.Name, selecter, TeamEither, true, true)
+                if event.Revival != nil {
+                    drawRevivalPreview(screen, event.Revival)
+                }
                 return
             }
             combat.Fonts.WhiteFont.PrintWrap(screen, float64(x), float64(y), float64(75), font.FontOptions{Scale: scale.ScaleAmount}, fmt.Sprintf("Select a target for a %v spell.", spell.Name))
@@ -1903,11 +1909,11 @@ func (combat *CombatScreen) doSelectTile(yield coroutine.YieldFunc, selecter Tea
 
         if mouseY >= scale.Scale(hudY) {
             combat.MouseState = CombatClickHud
-        } else if canTarget(combat.MouseTileX, combat.MouseTileY) {
+        } else if event.CanTarget(combat.MouseTileX, combat.MouseTileY) {
             combat.MouseState = CombatCast
 
             if inputmanager.LeftClick() && mouseY < scale.Scale(hudY) {
-                selectTile(combat.MouseTileX, combat.MouseTileY)
+                event.SelectTile(combat.MouseTileX, combat.MouseTileY)
                 yield()
                 break
             }
@@ -2152,7 +2158,7 @@ func (combat *CombatScreen) ProcessEvents(yield coroutine.YieldFunc) CombatUpdat
                 switch event.(type) {
                     case *CombatEventSelectTile:
                         use := event.(*CombatEventSelectTile)
-                        combat.doSelectTile(yield, use.Selecter, use.Spell, use.CanTarget, use.SelectTile)
+                        combat.doSelectTile(yield, use)
                     case *CombatEventSelectUnit:
                         use := event.(*CombatEventSelectUnit)
                         combat.doSelectUnit(yield, use.Selecter, use.Spell, use.SelectTarget, use.CanTarget, use.SelectTeam)
@@ -2550,7 +2556,7 @@ func (combat *CombatScreen) doMelee(yield coroutine.YieldFunc, attacker *ArmyUni
         sound.Play()
     }
 
-    combat.Model.AddLogEvent(fmt.Sprintf("%v attacks %v", units.DisplayName(attacker.Unit), units.DisplayName(defender.Unit)))
+    combat.Model.AddLogEvent(fmt.Sprintf("%s %v", attacker.action("attacks", "attack"), units.DisplayName(defender.Unit)))
 
     if combat.Model.Remote != nil && combat.Model.IsRemoteUnit(attacker) {
         done := false

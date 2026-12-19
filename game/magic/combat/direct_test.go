@@ -8,6 +8,29 @@ import (
 	"testing"
 )
 
+func TestDirectDamageReportsCasualties(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	u := m.DefendingArmy.units[1]
+	if u.GetHealth() != 6 {
+		t.Fatal("expected six full-health bowmen")
+	}
+	m.CreateDoomBoltProjectileEffect(&FakeDamageIndicators{})(u)
+	if len(m.Log) != 2 || m.Log[0].Text != "High Men Bowmen take 6 damage. HP now 0" || m.Log[1].Text != "High Men Bowmen are killed" {
+		t.Fatalf("missing damage or casualty in log: %v", m.Log)
+	}
+	if len(m.DefendingArmy.KilledUnits) != 1 || m.DefendingArmy.KilledUnits[0] != u {
+		t.Fatal("dead archers must remain eligible for revival")
+	}
+	priests := &ArmyUnit{Unit: units.MakeOverworldUnit(units.HighMenPriest, 1, 1, data.PlaneArcanus)}
+	if describeCast(nil, priests, "Healing") != "High Men Priests cast Healing" {
+		t.Fatal("unexpected caster name")
+	}
+	hydra := &ArmyUnit{Unit: units.MakeOverworldUnit(units.Hydra, 1, 1, data.PlaneArcanus)}
+	if hydra.action("attacks", "attack") != "Hydra attacks" {
+		t.Fatal("a Hydra is a single creature")
+	}
+}
+
 func TestBoltInfusion(t *testing.T) {
 	for _, v := range []struct {
 		name        string

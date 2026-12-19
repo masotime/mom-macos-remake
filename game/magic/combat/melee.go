@@ -113,7 +113,7 @@ func (m *CombatModel) fear(a, d *ArmyUnit) int {
 
 func (m *CombatModel) defeated(u *ArmyUnit) {
 	if u.GetHealth() <= 0 {
-		m.AddLogEvent(units.DisplayName(u.Unit) + " is killed")
+		m.AddLogEvent(u.action("is killed", "are killed"))
 		m.KillUnit(u)
 		m.Observer.UnitKilled(u)
 	}

@@ -2629,7 +2629,7 @@ func (model *CombatModel) ApplyImmolationDamage(defender *ArmyUnit, immolationDa
     if immolationDamage > 0 {
         hurt, _ := ApplyAreaDamage(defender, immolationDamage, units.DamageImmolation, 0)
         model.RemoteDamage(defender, DamageNormal, hurt)
-        model.AddLogEvent(fmt.Sprintf("%v is immolated for %v damage. HP now %v", units.DisplayName(defender.Unit), hurt, defender.GetHealth()))
+        model.AddLogEvent(fmt.Sprintf("%s immolated for %v damage. HP now %v", defender.action("is", "are"), hurt, defender.GetHealth()))
         return hurt
     }
 
@@ -2983,24 +2983,18 @@ func (model *CombatModel) DoTargetUnitSpell(army *Army, spell spellbook.Spell, t
 }
 
 func (model *CombatModel) DoTargetTileSpell(army *Army, spell spellbook.Spell, valid func(int, int) bool, onTarget func(int, int)){
-    canTarget := func(x, y int) bool { return model.IsInsideMap(x, y) && valid(x, y) }
-    selecter := TeamAttacker
-    if army == model.DefendingArmy {
-        selecter = TeamDefender
-    }
+    model.requestTile(army, CombatEventSelectTile{Spell: spell, CanTarget: valid, SelectTile: onTarget})
+}
 
+func (model *CombatModel) requestTile(army *Army, event CombatEventSelectTile) {
+    valid := event.CanTarget
+    event.CanTarget = func(x, y int) bool { return model.IsInsideMap(x, y) && valid(x, y) }
+    event.Selecter = model.GetTeamForArmy(army)
     if army.IsAI() {
-        model.DoAITargetTileSpell(army.Player, spell, selecter, canTarget, onTarget)
+        model.DoAITargetTileSpell(army.Player, event.Spell, event.Selecter, event.CanTarget, event.SelectTile)
     } else {
-        event := &CombatEventSelectTile{
-            Selecter: selecter,
-            Spell: spell,
-            SelectTile: onTarget,
-            CanTarget: canTarget,
-        }
-
         select {
-            case model.Events <- event:
+            case model.Events <- &event:
             default:
         }
     }
@@ -3766,7 +3760,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
         case "Raise Dead":
             targets := model.deadTargets(army, false)
             model.chooseRevival(army, targets, "Revive", func(killedUnit *ArmyUnit){
-                model.DoSummoningSpell(spellSystem, army, spell, func(x int, y int){
+                model.placeSummon(spellSystem, army, spell, killedUnit, func(x int, y int){
                     killedUnit.Model = model
                     army.RaiseDeadUnit(killedUnit, x, y)
                     model.RemoteRaiseDeadUnit(army, killedUnit, x, y)
@@ -3873,9 +3867,18 @@ func (model *CombatModel) RemoteDestroyWall(x int, y int) error {
 
 }
 
+// Keep the same subject when a group is down to one survivor. A Hydra
+// has nine heads but appears as one creature.
+func (u *ArmyUnit) action(singular, plural string) string {
+    if u.GetVisibleCount() > 1 {
+        return units.DisplayName(u.Unit) + " " + plural
+    }
+    return units.DisplayName(u.Unit) + " " + singular
+}
+
 func describeCast(owner ArmyPlayer, unit *ArmyUnit, spell string) string {
     if unit != nil {
-        return units.DisplayName(unit.Unit) + " casts " + spell
+        return unit.action("casts", "cast") + " " + spell
     }
     return owner.GetWizard().Name + " casts " + spell
 }
@@ -4053,18 +4056,22 @@ func (model *CombatModel) AnyTile(predicate func(*Tile) bool) bool {
 }
 
 func (model *CombatModel) DoSummoningSpell(spellSystem SpellSystem, army *Army, spell spellbook.Spell, onTarget func(int, int)){
+    model.placeSummon(spellSystem, army, spell, nil, onTarget)
+}
 
+func (model *CombatModel) placeSummon(spellSystem SpellSystem, army *Army, spell spellbook.Spell, revival *ArmyUnit, onTarget func(int, int)) {
     side := model.GetSideForPlayer(army.Player)
 
     allowed := func (x int, y int) bool {
         return model.IsOnSide(x, y, side) && model.canOccupy(x, y)
     }
 
-    model.DoTargetTileSpell(army, spell, allowed, func (x int, y int){
+    place := func(x, y int) {
         model.AddProjectile(spellSystem.CreateSummoningCircle(x, y).asSpell(spell.Name))
         model.RemoteSummoningCircle(x, y)
         onTarget(x, y)
-    })
+    }
+    model.requestTile(army, CombatEventSelectTile{Spell: spell, CanTarget: allowed, SelectTile: place, Revival: revival})
 }
 
 func (model *CombatModel) CastEnchantment(army *Army, unit *ArmyUnit, enchantment data.CombatEnchantment, castedCallback func(bool)){

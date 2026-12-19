@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
@@ -520,6 +521,46 @@ func spellDefenseHint(spell string, u *ArmyUnit) string {
 		return ""
 	}
 	return fmt.Sprintf("%s · %d defense dice", defense, dice)
+}
+
+func revivalName(u *ArmyUnit) string {
+	name := units.DisplayName(u.Unit)
+	if u.GetRace() == data.RaceFantastic {
+		return name
+	}
+	return fmt.Sprintf("%s  ·  %d XP", name, u.GetExperience())
+}
+
+func revivalSummary(u *ArmyUnit) string {
+	// Removing Heroism or Lion Heart can change HP per figure. Display
+	// the rule applied after the spells come off, never the old HP.
+	detail := "Half HP, rounded up"
+	if n := u.GetCount(); n > 1 {
+		detail = fmt.Sprintf("%d of %d figures", n/2, n)
+	}
+	var lost []string
+	for _, e := range u.Unit.GetUpkeepEnchantments() {
+		lost = append(lost, e.Name())
+	}
+	switch {
+	case len(lost) > 2:
+		return fmt.Sprintf("%s  ·  Will lose %d unit spells", detail, len(lost))
+	case len(lost) > 0:
+		return detail + "  ·  Will lose " + strings.Join(lost, ", ")
+	}
+	return detail
+}
+
+func drawRevivalPreview(dst *ebiten.Image, u *ArmyUnit) {
+	r := image.Rect(61, 4, 259, 29)
+	// Leave every legal placement visible, even after panning.
+	if _, y := inputmanager.MousePosition(); y < scale.Scale(34) {
+		r = r.Add(image.Pt(0, 132))
+	}
+	skin.Inset(dst, r, false, 1)
+	skin.Icon(dst, skin.UnitPortrait(u.Unit), r.Min.X+3, r.Min.Y+2, 21, 1)
+	skin.Center(dst, revivalName(u), image.Rect(r.Min.X+26, r.Min.Y+1, r.Max.X-3, r.Min.Y+13), 9, skin.Gold, 1)
+	skin.Center(dst, revivalSummary(u), image.Rect(r.Min.X+26, r.Min.Y+13, r.Max.X-3, r.Max.Y-2), 7, skin.Cream, 1)
 }
 
 func drawResistance(dst *ebiten.Image, tx, ty float64, indicator DamageIndicator) {

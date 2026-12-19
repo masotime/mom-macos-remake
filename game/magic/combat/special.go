@@ -27,7 +27,7 @@ func (w wounds) commit(m *CombatModel, d *ArmyUnit) int {
 		}
 	}
 	if n > 0 {
-		m.AddLogEvent(fmt.Sprintf("%v takes %v damage. HP now %v", units.DisplayName(d.Unit), n, d.GetHealth()))
+		m.AddLogEvent(fmt.Sprintf("%s %v damage. HP now %v", d.action("takes", "take"), n, d.GetHealth()))
 	}
 	return n
 }
@@ -35,7 +35,7 @@ func (w wounds) commit(m *CombatModel, d *ArmyUnit) int {
 func (w *wounds) record(a, d *ArmyUnit, label string, kind DamageType, n int, notify func(*ArmyUnit, *ArmyUnit, int)) {
 	w[kind] += n
 	notify(a, d, n)
-	a.Model.AddLogEvent(fmt.Sprintf("%v uses %s on %v for %v", units.DisplayName(a.Unit), label, units.DisplayName(d.Unit), n))
+	a.Model.AddLogEvent(fmt.Sprintf("%s %s on %v for %v", a.action("uses", "use"), label, units.DisplayName(d.Unit), n))
 }
 
 func drainOrNormal(a, d *ArmyUnit) DamageType {
@@ -212,7 +212,7 @@ func (w *wounds) gazeAt(a, d *ArmyUnit, figures int, counter bool) {
 	hurt := w.strike(a, d, artifact.Gaze, units.DamageRangedMagical, rolls)
 	if a.HasAbility(data.AbilityDoomGaze) {
 		m.Observer.DoomGazeAttack(a, d, hurt)
-		m.AddLogEvent(fmt.Sprintf("%v uses Doom Gaze on %v for %d damage", units.DisplayName(a.Unit), units.DisplayName(d.Unit), hurt))
+		m.AddLogEvent(fmt.Sprintf("%s Doom Gaze on %v for %d damage", a.action("uses", "use"), units.DisplayName(d.Unit), hurt))
 	} else if hurt > 0 {
 		m.AddLogEvent(fmt.Sprintf("%v's gaze strikes %v for %d damage", units.DisplayName(a.Unit), units.DisplayName(d.Unit), hurt))
 	}

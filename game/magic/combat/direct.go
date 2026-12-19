@@ -141,14 +141,10 @@ func StormDamage(u UnitDamage, spell string, roll func(int) int) int {
 
 func (m *CombatModel) direct(i impact, display AddDamageIndicators) func(*ArmyUnit) {
 	return m.createRemoteProjectileEffect(func(u *ArmyUnit) {
-		hurt := i.damage(u, ComputeRoll)
-		u.TakeDamage(hurt, DamageNormal)
-		m.RemoteDamage(u, DamageNormal, hurt)
+		hurt := wounds{DamageNormal: i.damage(u, ComputeRoll)}.commit(m, u)
 		display.AddDamageIndicator(u, hurt)
 		m.RemoteDamageIndicator(u, hurt)
-		if u.GetHealth() <= 0 {
-			m.KillUnit(u)
-		}
+		m.defeated(u)
 	})
 }
 
