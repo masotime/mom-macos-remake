@@ -123,6 +123,8 @@ The [focused HD checks](probe_feedback.go.txt) drive the same controls as the ga
 | Group and frame prefix | What to look for |
 | --- | --- |
 | `census` CI | Click population and race at the capital. Capacity, growth and racial yields open separately without reassigning workers. |
+| [`corruption`](probe_town_magic.go.txt) BL | Compare clean and damaged rows of all eleven bonuses on five kinds of ground on each plane. Check the two towers on the right and the clipped views before and after purification. The run also verifies that damage on the far side of the map seam only changes a visible edge once explored. |
+| [`townorder`](probe_town_magic.go.txt) TO | Run alone on a quiet human turn with a capital. The probe stages a paid Gaia's Blessing and a flying stack with a one-tile order. It clicks the town, checks the stack stays put during the scene, dismisses the scene and checks the move finishes. All changes are in memory. |
 | `raising` RI | Spell window, guild, wall and waterfront in a crowded town. Watch the foundation rise and the ring light up. The extra buildings exist only during this check. |
 | `income` IN | Eleven links on Magic cover the three headings and readouts, casting skill, mana reserve, power base, the research topic and skill left. Closing the ledger preserves all allocations and locks. |
 | `leaves` LW, LF | Turn forward and back in both casting books, try a click during a turn, then close the book mid-turn. The moving sheet should show different text on opposite sides. |

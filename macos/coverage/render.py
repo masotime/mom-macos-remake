@@ -151,7 +151,7 @@ func coverageObserve(i *Image){
         replace[str(game/"game/coverage.go")]=str(here/"coverage.go.txt")
         replace[str(game/"maplib/coverage_coast.go")]=str(here/"coast.go.txt")
         for snippet in here.glob("probe_*.go.txt"):
-            if opt.before and snippet.name in ("probe_variants.go.txt", "probe_opening.go.txt", "probe_site.go.txt", "probe_score.go.txt", "probe_targetmirror.go.txt", "probe_classic.go.txt", "probe_founding.go.txt", "probe_feedback.go.txt", "probe_actors.go.txt"):
+            if opt.before and snippet.name in ("probe_variants.go.txt", "probe_opening.go.txt", "probe_site.go.txt", "probe_score.go.txt", "probe_targetmirror.go.txt", "probe_classic.go.txt", "probe_founding.go.txt", "probe_feedback.go.txt", "probe_actors.go.txt", "probe_town_magic.go.txt"):
                 continue
             replace[str(game/"game"/snippet.stem)]=str(snippet)
     # Supply deterministic press/release samples through normal pointer
@@ -177,6 +177,10 @@ func CoveragePointer(x,y int, button string) {
         inject(game/"ui/ui.go", [
             ("ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)", "inputmanager.CoverageLeftHeld")])
     if opt.before:
+        # The original terrain pass only applied fog after drawing the land.
+        inject(game/"maplib/coverage_coast.go", [
+            ("patch.DrawLayer1(camera.MakeCamera(), 0, nil, surface, g, nil)", "patch.DrawLayer1(camera.MakeCamera(), 0, nil, surface, g)")
+        ])
         # The two original notices were closures in package main. Extract
         # the unchanged debug draws for the equivalent centered panels.
         notices = [s for s in (game/"main.go").read_text().splitlines() if "ebitenutil.DebugPrintAt" in s]
@@ -214,6 +218,18 @@ func DrawClosing(screen *ebiten.Image) {
 
         # Original summons use static UI artwork and own no cinema stream.
         adapt_probe("forces", "if err := s.Prepare()", "q.centered(id, s.Draw)", "")
+        # Skip the two focused checks for newer UI. Keep the original seven
+        # ceremonies, including the short rival reports that ended on their own.
+        adapt_probe("civic", "func (q *audit) owners()", "func (q *audit) scout()", "")
+        inject(game/"game/probe_civic.go", [('probes["owners"] = (*audit).owners', "")])
+        adapt_probe("ceremonies", "// Cycle the actual foreign", "// Check event dispatch", "")
+        adapt_probe("ceremonies", "&GameEventSummonUnit{Unit: units.SkyDrake", 'q.window("CM08")',
+                    '} {\n\t\tq.watchCeremony(fmt.Sprintf("CM%02d", i+1), ev, nil, 18, 65, 129, 188)\n\t}\n\t')
+        inject(game/"game/probe_ceremonies.go", [
+            ('probes["detected"] = (*audit).detected', ""),
+            ('q.centered(id, q.expectActors(id, q.LastDrawer(), map[cinema.Role]data.WizardBase{cinema.Summon: enemy.Wizard.Base}))', 'q.window(id)'),
+            *[(f'"github.com/kazzmir/master-of-magic/game/magic/{name}"', "") for name in ("cinema", "units", "spellbook")]
+        ])
         # The baseline has no seekable HD inscription to time.
         adapt_probe("study", "spreads := spellbook.StudyPages", "advance(func(y coroutine.YieldFunc)", "}\n\t\t")
         adapt_probe("forces", "for _, scene := range []struct", "run, draw := q.masteryEnd(rival)", """

@@ -10,11 +10,13 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 )
 
-// The final cell carries the tree on corrupted land.
+// The first eleven cells are resources. The old tree in the last cell is
+// unused now that corruption affects the land itself.
 var minerals = plate{file: "resources", ys: [2]int{362, 724}}
 
 type mineralArt struct {
-	plain, onMap [12]*ebiten.Image
+	plain [12]*ebiten.Image
+	onMap [data.BonusCrysxCrystal - data.BonusWildGame + 1]*ebiten.Image
 }
 
 var bonuses = sync.OnceValue(func() *mineralArt {
@@ -57,8 +59,6 @@ func Bonus(k data.BonusType) *ebiten.Image {
 	}
 	return bonuses().plain[k-data.BonusWildGame]
 }
-
-func Corruption() *ebiten.Image { return bonuses().onMap[11] }
 
 // MapBonus adds a pale inner rim and a dark outer edge so both coal on
 // rock and silver on snow stay readable. Survey and help use plain art.

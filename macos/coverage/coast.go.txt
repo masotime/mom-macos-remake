@@ -64,7 +64,7 @@ func (m *Map) CoverageCoast() {
 		var g ebiten.GeoM
 		g.Translate(float64(3*patch.TileWidth()), 0)
 		g.Scale(width/scale.Scale(float64(patch.TileWidth())), height/scale.Scale(float64(patch.TileHeight())))
-		patch.DrawLayer1(camera.MakeCamera(), 0, nil, surface, g)
+		patch.DrawLayer1(camera.MakeCamera(), 0, nil, surface, g, nil)
 		pixels := make([]byte, dx*dy*4)
 		surface.ReadPixels(pixels)
 		surface.Deallocate()

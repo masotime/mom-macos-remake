@@ -1,0 +1,205 @@
+package game
+
+import (
+	"bytes"
+	"fmt"
+	"image"
+	"os"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/camera"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
+)
+
+func init() {
+	probes["corruption"] = (*audit).corruption
+	// This group changes the in-memory campaign. Run it on its own.
+	if os.Getenv("MOM_PROBES") == "townorder" {
+		probes["townorder"] = (*audit).townOrder
+	}
+}
+
+// Show each special on healthy and damaged ground across longitude zero.
+// The second view exercises the nonzero origin and cropped edge tiles of
+// a town inset. Purify in place so a stale rendering cache is visible.
+func (q *audit) corruption() {
+	for i, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m := &maplib.Map{Map: terrain.MakeMap(40, 60), Plane: plane, Data: q.GetMap(plane).Data,
+			ExtraMap: make(map[image.Point]map[maplib.ExtraKind]maplib.ExtraTile)}
+		grounds := []terrain.Tile{terrain.TileGrasslands1, terrain.TileForest1, terrain.TileMountain1, terrain.TileTundra, terrain.TileAllDesert1}
+		for x := range m.Width() {
+			for y := range m.Height() {
+				m.Map.Terrain[x][y] = grounds[(y/2)%len(grounds)].Index(plane)
+			}
+		}
+		for y := 10; y < 20; y++ {
+			for k := data.BonusWildGame; k <= data.BonusCrysxCrystal; k++ {
+				x := m.WrapX(55 + int(k-data.BonusWildGame))
+				m.SetBonus(x, y, k)
+				if y%2 == 1 {
+					m.SetCorruption(x, y)
+				}
+			}
+			if y%3 != 0 {
+				m.SetCorruption(53, y)
+			}
+			if y%2 != 0 {
+				m.SetCorruption(54, y)
+			}
+		}
+		m.ExtraMap[image.Pt(7, 10)] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindEncounter: &maplib.ExtraEncounter{Type: maplib.EncounterTypePlaneTower}}
+		m.ExtraMap[image.Pt(7, 12)] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindOpenTower: &maplib.ExtraOpenTower{}}
+		checkCorruptionFog(m)
+		atlas := func(dst *ebiten.Image) { m.DrawHDRegion(dst, 52, 10, 16, 10, 0) }
+		q.wide(fmt.Sprintf("BL%d1", i), atlas)
+		q.wide(fmt.Sprintf("BL%d2", i), func(dst *ebiten.Image) {
+			// Render the same crop to two disjoint subimages, with and
+			// without corruption. A change of origin must not shift the effect.
+			for j := range 2 {
+				r := image.Rect(36+j*1244, 100, 1278+j*1244, 1340)
+				m.DrawHDRegion(dst.SubImage(r).(*ebiten.Image), 57.37, 14.52, 4.25, 4.73, 0)
+				for x := 55; x < 66; x++ {
+					for y := 11; y < 20; y += 2 {
+						m.RemoveCorruption(m.WrapX(x), y)
+					}
+				}
+			}
+		})
+	}
+}
+
+// Render the two ends of row 11 side by side, sampling only x=0. Its
+// western edge may join x=59 only after the player has seen that tile.
+func checkCorruptionFog(m *maplib.Map) {
+	const w, h = 144, 126
+	dst := ebiten.NewImage(2*w, h)
+	defer dst.Deallocate()
+	right := dst.SubImage(image.Rect(w, 0, 2*w, h)).(*ebiten.Image)
+	fog := make(data.FogMap, m.Width())
+	for x := range fog {
+		fog[x] = make([]data.FogType, m.Height())
+	}
+	fog[0][11] = data.FogTypeVisible
+	var geo ebiten.GeoM
+	geo.Scale(w/scale.Scale(float64(m.TileWidth())), h/scale.Scale(float64(m.TileHeight())))
+	geo.Translate(scale.Unscale(float64(w)), scale.Unscale(float64(-11*h)))
+	sample := func() []byte {
+		dst.Clear()
+		m.DrawLayer1(camera.MakeCamera(), 0, nil, dst, geo, fog)
+		pixels := make([]byte, w*h*4)
+		right.ReadPixels(pixels)
+		return pixels
+	}
+	hidden := sample()
+	m.RemoveCorruption(59, 11)
+	if !bytes.Equal(hidden, sample()) {
+		panic("unexplored corruption changed a visible tile")
+	}
+	fog[59][11] = data.FogTypeExplored
+	isolated := sample()
+	m.SetCorruption(59, 11)
+	if bytes.Equal(isolated, sample()) {
+		panic("corruption did not join across the explored seam")
+	}
+}
+
+// Stage an already paid Gaia's Blessing and an adjacent flight order.
+// Exercise the real targeting click, town effect, acknowledgement and move.
+func (q *audit) townOrder() {
+	p := q.Model.GetHumanPlayer()
+	c := p.FindFortressCity()
+	if c == nil || len(q.Events) != 0 || q.Model.CurrentPlayer != 0 {
+		panic("use a quiet human turn with a capital")
+	}
+	q.Model.Plane = c.Plane
+	q.Camera.Center(c.X, c.Y)
+	q.hd.setZoom(9)
+	m := q.Model.CurrentMap()
+	clearTile := func(pt image.Point) bool {
+		army, _ := q.Model.FindStack(pt.X, pt.Y, c.Plane)
+		town, _ := q.Model.FindCity(pt.X, pt.Y, c.Plane)
+		return army == nil && town == nil && m.GetEncounter(pt.X, pt.Y) == nil && p.IsVisible(pt.X, pt.Y, c.Plane)
+	}
+	var from, to image.Point
+	for dy := -2; dy <= 2 && from == to; dy++ {
+		y := c.Y + dy
+		if y < 0 || y >= m.Height() {
+			continue
+		}
+		for dx := -2; dx < 2; dx++ {
+			a, b := image.Pt(m.WrapX(c.X+dx), y), image.Pt(m.WrapX(c.X+dx+1), y)
+			if clearTile(a) && clearTile(b) {
+				from, to = a, b
+				break
+			}
+		}
+	}
+	if from == to {
+		panic("no free flight path near the capital")
+	}
+	for _, stack := range p.Stacks {
+		stack.CurrentPath = nil
+	}
+	p.AddUnit(units.MakeOverworldUnitFromUnit(units.Sprites, from.X, from.Y, c.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+	last := len(p.Stacks) - 1
+	p.Stacks[0], p.Stacks[last] = p.Stacks[last], p.Stacks[0]
+	army := p.Stacks[0]
+	army.CurrentPath = []image.Point{to}
+	p.SelectedStack = nil
+	c.CancelEnchantment(data.CityEnchantmentGaiasBlessing, p.GetBanner())
+	spells := q.AllSpells()
+	p.OrderSpell(spells.FindByName("Gaia's Blessing"))
+	p.RemainingCastingSkill = p.RemainingSpellCost()
+	p.Mana = max(p.Mana, p.RemainingCastingSkill)
+	if !p.AdvanceCasting() {
+		panic("could not complete spell order")
+	}
+	q.StartPlayerTurn(p)
+	r := q.hd.tileRect(q.hd.project(q.Camera, m.Height()), c.X, c.Y)
+	click := r.Min.Add(r.Size().Div(2))
+	const dismiss = 226
+	applied, moved := 0, 0
+	advance(q.ProcessEvents, func(t int) bool {
+		scale.Wide = q.FullWidth()
+		inputmanager.CoveragePointer(-1, -1, "")
+		switch t {
+		case 13:
+			inputmanager.CoveragePointer(click.X, click.Y, "")
+			q.window("TO01")
+		case 15:
+			inputmanager.CoveragePointer(click.X, click.Y, "left")
+		case 16:
+			inputmanager.CoveragePointer(click.X, click.Y, "up")
+		case 90, 180:
+			if q.FullWidth() || p.SelectedStack != nil || len(army.CurrentPath) != 1 {
+				panic("auto-move interrupted the town spell")
+			}
+			q.window(fmt.Sprintf("TO0%d", 1+t/90))
+		case dismiss:
+			panelPoint(155, 98, "left")
+		case dismiss + 1:
+			panelPoint(155, 98, "up")
+		}
+		if c.HasEnchantment(data.CityEnchantmentGaiasBlessing) && applied == 0 {
+			applied = t
+		}
+		if image.Pt(army.X(), army.Y()) != from && moved == 0 {
+			moved = t
+		}
+		if t > 360 {
+			panic("town spell or queued move never completed")
+		}
+		return false
+	})
+	inputmanager.CoveragePointer(-1, -1, "")
+	fmt.Println("TOWN ORDER applied", applied, "dismissed", dismiss, "moved", moved)
+	if applied == 0 || applied >= 90 || moved <= dismiss || image.Pt(army.X(), army.Y()) != to || len(army.CurrentPath) > 0 || q.movementAfterSpell != nil || len(q.Events) > 0 {
+		panic("expected a completed cast followed by one move")
+	}
+	q.window("TO04")
+}

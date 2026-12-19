@@ -1,0 +1,46 @@
+//kage:unit pixels
+
+package main
+
+// Dissolve only the outside of a patch. The compass bits start at north
+// and run clockwise. An absent diagonal rounds a re-entrant corner.
+func edgeDistance(uv vec2, links float) float {
+    east, south := step(.5,uv.x), step(.5,uv.y)
+    horizontal := mix(64.,4.,east)
+    vertical := mix(1.,16.,south)
+    diagonal := mix(mix(128.,2.,east),mix(32.,8.,east),south)
+    joined := mod(floor(links/vec3(horizontal,vertical,diagonal)),2.)
+    dist := .5 - abs(uv-.5)
+    q := vec2(.29)-dist-joined.xy
+    side := .29-length(max(q,vec2(0)))-min(max(q.x,q.y),0)
+    return min(side,length(dist)+joined.z)
+}
+
+func field(p vec2) vec3 {
+    return imageSrc1UnsafeAt(imageSrc0Origin()+fract(p)*imageSrc1Size()).rgb
+}
+
+func Fragment(dst vec4, src vec2, world vec4, info vec4) vec4 {
+    base := imageSrc0UnsafeAt(src)
+    // An integral number of repeats fits the map, including older widths.
+    // Anchor the fine veins in the land so they stay put during a pan.
+    p := world.xy * vec2(info.y,.38)
+    n,t,a := field(p),field(p*3),field(p*7)
+    grain := t.r-.5+.37*(a.r-.5)
+    uv := fract(world.xy)
+    edge := edgeDistance(uv,floor(info.x+.5))+.21*(n.r-.5)+.12*grain
+    mask := smoothstep(.015,.173,edge)
+
+    // Leave enough pigment in the resource to distinguish gold from
+    // iron, and gems from adamantium, even on very dark terrain.
+    grey := dot(base.rgb,vec3(.24,.61,.15))
+    light := smoothstep(.42,.93,grey)
+    resource := info.z * (1.-smoothstep(.25,.45,length((uv-vec2(.5,.49))*vec2(1.12,1))))
+    ash := mix(base.rgb,grey*vec3(.94,.85,1),mix(.73,.36,resource)-.23*light)
+    ash *= mix(.56,.746,resource)+.29*grain+mix(.37,.135,resource)*light
+    rim := 1.-smoothstep(0,.095,abs(edge-.13))
+    vein := 1.-smoothstep(.011,.048,abs(n.g-.5+(a.b-.5)*.23))
+    vein *= 1.-smoothstep(.4,.65,n.b)
+    ash += base.a*(vec3(.042,.016,.06)*t.r+vec3(.14,.042,.16)*rim+vec3(.32,.102,.33)*vein*(.4+rim))
+    return vec4(mix(base.rgb,ash,mask),base.a)
+}

@@ -6782,7 +6782,7 @@ type OverworldMap interface {
     GetTile(tileX int, tileY int) maplib.FullTile
     GetBonusTile(x int, y int) data.BonusType
     GetMagicNode(x int, y int) *maplib.ExtraMagicNode
-    DrawLayer1(cam camera.Camera, animationCounter uint64, imageCache *util.ImageCache, screen *ebiten.Image, geom ebiten.GeoM)
+    DrawLayer1(cam camera.Camera, animationCounter uint64, imageCache *util.ImageCache, screen *ebiten.Image, geom ebiten.GeoM, fog data.FogMap)
     DrawLayer2(cam camera.Camera, animationCounter uint64, imageCache *util.ImageCache, screen *ebiten.Image, geom ebiten.GeoM)
 }
 
@@ -6831,7 +6831,7 @@ func (overworld *Overworld) DrawOverworld(screen *ebiten.Image, geom ebiten.GeoM
 
     animationTick := overworld.Counter / 8
     if scale.HD { animationTick = overworld.Counter }
-    overworld.Map.DrawLayer1(overworld.Camera, animationTick, overworld.ImageCache, screen, geom)
+    overworld.Map.DrawLayer1(overworld.Camera, animationTick, overworld.ImageCache, screen, geom, overworld.Fog)
 
     convertTileCoordinates := func(x int, y int) (int, int) {
         outX := x * tileWidth

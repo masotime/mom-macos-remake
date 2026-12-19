@@ -59,5 +59,4 @@ func TestMapContours(t *testing.T) {
 	for k := data.BonusWildGame; k <= data.BonusCrysxCrystal; k++ {
 		check(k.String(), Bonus(k), MapBonus(k), 0)
 	}
-	check("corruption", bonuses().plain[11], Corruption(), 0)
 }

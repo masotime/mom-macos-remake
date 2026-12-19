@@ -7,12 +7,14 @@ import (
 )
 
 var trackShader = mapShader("track")
-var roadDirections = [8]image.Point{{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}}
+
+// Clockwise from north, matching the road and corruption shaders.
+var clockwiseNeighbors = [8]image.Point{{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}}
 
 // Each arm meets the adjacent road at the halfway point. A settlement
 // needs a longer approach because it doesn't paint an outgoing arm.
 func (road *ExtraRoad) links() (bits uint16) {
-	for d, offset := range roadDirections {
+	for d, offset := range clockwiseNeighbors {
 		x, y := road.Map.WrapX(road.X+offset.X), road.Y+offset.Y
 		if road.Map.ContainsRoad(x, y) {
 			bits |= 1 << d

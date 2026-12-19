@@ -10,7 +10,7 @@ The renderer places the transparent sheets over the surface in depth order. Each
 | --- | --- | --- |
 | [Relief](relief.txt) | 3 × 3 | Woodland, mountains, hills, marsh and volcano |
 | [Sites](sites.txt) | 3 × 3 | Encounters, towers and magic nodes |
-| [Resources](resources.txt) | 4 × 3 | Resource bonuses in game enum order and a final corruption tile |
+| [Resources](resources.txt) | 4 × 3 | Eleven resource bonuses in game enum order. The last cell retains the unused tree illustration |
 
 ## Additions after the campaign
 
@@ -18,8 +18,8 @@ The renderer places the transparent sheets over the surface in depth order. Each
 | --- | ---: | --- |
 | [Highlands](../prompts/highlands.txt) and [marshes](../prompts/marshes.txt) | 24 | Arcanus woods, peaks, hills, marshes, volcanoes, sand and snow |
 | [Faewood](../prompts/faewood.txt) and [nether](../prompts/nether.txt) | 24 | Myrror relief and vegetation |
-| [Crossings](../prompts/crossings.txt) | 9 | Arcanus landmarks including a cleared tower, plus sand and snow |
-| [Rift](../prompts/rift.txt) | 12 | The eleven Myrror site types and a cleared tower |
+| [Crossings](../prompts/crossings.txt) | 9 | Arcanus landmarks, sand and snow. The superseded tower art stays on the sheet |
+| [Rift](../prompts/rift.txt) | 12 | Myrror sites and the guarded and open tower pair used on both planes |
 | [Boroughs](../prompts/boroughs.txt), [arbours](../prompts/arbours.txt) and [stockades](../prompts/stockades.txt) | 36 | Each architecture has an outpost, five sizes with and without walls and an island base |
 
 For each plane, [land.go](../../../game/magic/maplib/hdart/land.go) assembles the feature pools and a table of encounters. [sheets.go](../../../game/magic/maplib/hdart/sheets.go) cuts the artwork and selects the settlement. The [city renderer](../../../game/magic/game/hd_settlement.go) places the flag and name. [track.kage](../../../game/magic/maplib/hdart/track.kage) draws the road connections and [node.kage](../../../game/magic/maplib/hdart/node.kage) draws node effects. Reusing painted sources keeps the same tile stable as the camera moves. Two samples of the ground texture and multiple variants per feature break up repetitions.
@@ -35,6 +35,10 @@ When replacing a sheet, check the transparent gutters in the new PNG and adjust 
 The [gameplay map](../../../game/magic/maplib/map.go) draws the lights after terrain and before cities, army portraits, routes and fog. The camera includes nodes up to two squares outside the viewport so a visible aura keeps animating as its source scrolls away. The sidebar minimap uses the terrain pass alone. [Map Studio](../../studios/README.md#map-studio) previews the same shader on a temporary copy of each node. Its optional **Auras** grid still identifies the underlying realms.
 
 For a visual regression check, compare [terrain probe](../../coverage/probe_terrain.go.txt) frames Z03 and Z04 on Arcanus, then Z13 and Z14 on Myrror. The guarded landmarks in the top row should sparkle only at their centers. The lower row exercises the five banners, guardian rims and warped nodes. [Unit tests](../../../game/magic/maplib/hd_nodes_test.go) check the exact footprint and colors on either side of a meld.
+
+## Damaged ground
+
+The [corruption pass](../../../game/magic/maplib/hd_corruption.go) applies [ash and veins](../../../game/magic/maplib/hdart/corruption.kage) over the existing landscape and its deposits. It reuses the terrain noise texture. See [Corruption and deposits](../../../docs/rules/map-feedback.md#corruption-and-deposits) for the layer order and comparison cases.
 
 ## The ending globes
 

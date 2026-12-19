@@ -64,9 +64,9 @@ AFTER_ONLY={"founding","accounts","fieldorders","tribute","holdout","ground","sc
 # registered for focused runs, outside the fixed before/after comparison.
 FOCUSED = {
     "actors", "apparition", "autocast", "battlehelp", "buildturn", "census",
-    "chamber", "detected", "familiars", "finds", "firelight", "idle", "income",
+    "chamber", "corruption", "detected", "familiars", "finds", "firelight", "idle", "income",
     "leaves", "metals", "names", "nodecast", "owners", "phantoms", "raising",
-    "returning", "victors", "witness",
+    "returning", "townorder", "victors", "witness",
 }
 
 def batches(before=False):

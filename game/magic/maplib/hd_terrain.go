@@ -23,6 +23,7 @@ var landscapeAssets embed.FS
 type landscapeArt struct {
 	surface                          *ebiten.Shader
 	meadow, ocean, variation, shadow *ebiten.Image
+	corruption                       corruptionLayer
 }
 
 // The shader and two base textures are shared by the planes.
@@ -204,6 +205,7 @@ func (m *Map) DrawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter ui
 	screen.DrawTrianglesShader(vertices[:], []uint16{0, 1, 2, 1, 2, 3}, art.surface, &opts)
 	region := hdart.Landscape(m.Plane)
 	// Paint north to south so a foreground ridge can overlap its neighbor.
+	art.corruption.tiles = art.corruption.tiles[:0]
 	for y := minY; y < maxY; y++ {
 		for x := minX; x < maxX; x++ {
 			if fog != nil && fog.GetFog(m.WrapX(x), y) == data.FogTypeUnexplored {
@@ -227,10 +229,17 @@ func (m *Map) DrawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter ui
 				if extra == nil {
 					continue
 				}
+				if kind == ExtraKindCorruption {
+					art.corruption.tiles = append(art.corruption.tiles, image.Pt(x, y))
+					continue
+				}
 				art.drawExtra(screen, transform, region, x, y, extra, counter)
 			}
 		}
 	}
+	// Weather the finished terrain and its resources together. Settlements,
+	// armies, node lights and the fog mask still draw above this pass.
+	art.corruption.draw(screen, transform, m, fog, art.variation)
 }
 
 func paintFeature(screen *ebiten.Image, transform ebiten.GeoM, feature *ebiten.Image, x, y, w, h, brightness float64) {
@@ -378,8 +387,6 @@ func (art *landscapeArt) drawExtra(screen *ebiten.Image, geo ebiten.GeoM, r *hda
 			paintFeature(screen, geo, art.shadow, cx+.03, cy, .84, .45, 1)
 			paintFeature(screen, geo, img, cx, cy-.1, .62, .70, 1)
 		}
-	case *ExtraCorruption:
-		paintFeature(screen, geo, hdart.Corruption(), cx, cy, .93, 1, 1)
 	case *ExtraRoad:
 		e.paintRoad(screen, geo, cx, float64(y)+.5, counter)
 	}

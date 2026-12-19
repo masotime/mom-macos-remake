@@ -2149,9 +2149,9 @@ func (mapObject *Map) DrawLayer1_y(camera cameralib.Camera, animationCounter uin
 }
 
 // draw base map tiles, in general stuff that should go under cities/units
-func (mapObject *Map) DrawLayer1(camera cameralib.Camera, animationCounter uint64, imageCache *util.ImageCache, screen *ebiten.Image, geom ebiten.GeoM){
+func (mapObject *Map) DrawLayer1(camera cameralib.Camera, animationCounter uint64, imageCache *util.ImageCache, screen *ebiten.Image, geom ebiten.GeoM, fog data.FogMap){
     if scale.HD {
-        mapObject.DrawHDLandscape(screen, geom, animationCounter, nil)
+        mapObject.DrawHDLandscape(screen, geom, animationCounter, fog)
         // HD node lights belong above the terrain but behind city labels
         // and army portraits. Insets draw the landscape alone.
         mapObject.DrawLayer2Internal(camera, animationCounter, imageCache, screen, geom, mapObject)

@@ -193,6 +193,29 @@ func TestHoverCityOwner(t *testing.T) {
 	check(data.FogTypeVisible, "")
 }
 
+func TestCorruptedResourceSurvey(t *testing.T) {
+	g, w := navigationWorld()
+	pos := image.Pt(2, 8)
+	m := g.Model.CurrentMap()
+	for k := data.BonusWildGame; k <= data.BonusCrysxCrystal; k++ {
+		m.SetBonus(pos.X, pos.Y, k)
+		m.SetCorruption(pos.X, pos.Y)
+		w.Fog[pos.X][pos.Y] = data.FogTypeUnexplored
+		if got := g.describeTile(w, pos); len(got.details) != 0 {
+			t.Fatal("unexplored damage leaked a resource", got)
+		}
+		w.Fog[pos.X][pos.Y] = data.FogTypeVisible
+		d := g.describeTile(w, pos).details
+		if len(d) != 2 || d[0].text != "Corruption" || d[1].text != k.String()+" · inactive" {
+			t.Fatal("expected identification without a resource benefit", d)
+		}
+		m.RemoveCorruption(pos.X, pos.Y)
+		if d := g.describeTile(w, pos).details; len(d) == 0 || d[0].text != k.String() {
+			t.Fatal("missing resource after purification", d)
+		}
+	}
+}
+
 func TestHoverSurvey(t *testing.T) {
 	g, w := navigationWorld()
 	p := image.Pt(2, 8)

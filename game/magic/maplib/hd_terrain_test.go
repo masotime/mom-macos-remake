@@ -18,6 +18,7 @@ func TestLandscapeShader(t *testing.T) {
 	orbitalShader()
 	influenceShader()
 	trackShader()
+	corruptionShader()
 }
 
 func TestPlanetSite(t *testing.T) {
@@ -96,6 +97,35 @@ func TestTowerAcrossPlanes(t *testing.T) {
 	}
 }
 
+func TestCorruptionEdges(t *testing.T) {
+	for _, width := range []int{60, 200} {
+		m := Map{Map: terrain.MakeMap(6, width), ExtraMap: make(map[image.Point]map[ExtraKind]ExtraTile)}
+		fog := make(data.FogMap, width)
+		for x := range fog {
+			fog[x] = make([]data.FogType, m.Height())
+		}
+		for _, p := range []image.Point{{0, 2}, {width, 2}, {-width, 2}} {
+			for _, d := range clockwiseNeighbors {
+				u := p.Add(d)
+				m.SetCorruption(m.WrapX(u.X), u.Y)
+			}
+			if m.corruptionLinks(p, nil) != 255 || m.corruptionLinks(p, fog) != 0 {
+				t.Fatal("unexplored damage must not affect the shape of a visible patch")
+			}
+			fog[width-1][2] = data.FogTypeExplored
+			fog[width-1][1] = data.FogTypeVisible
+			if m.corruptionLinks(p, fog) != 1<<6|1<<7 {
+				t.Fatal("west and northwest neighbors must join across longitude zero")
+			}
+			m.RemoveCorruption(width-1, 2)
+			if m.corruptionLinks(p, fog) != 1<<7 {
+				t.Fatal("purification did not separate the patch")
+			}
+			clear(fog[width-1])
+		}
+	}
+}
+
 func TestLandscapeGridTracksChanges(t *testing.T) {
 	m := Map{Map: terrain.MakeMap(2, 3)}
 	m.Map.Terrain[0][0] = terrain.TileGrasslands1.Index(data.PlaneArcanus)
@@ -124,7 +154,7 @@ func TestRoadConnections(t *testing.T) {
 	if got := road.links(); got != 0x101<<DirectionWest {
 		t.Fatalf("town approach at seam %x", got)
 	}
-	for i, d := range roadDirections {
+	for i, d := range clockwiseNeighbors {
 		m.SetRoad(m.WrapX(d.X), 2+d.Y, true)
 		links := road.links()
 		if links&(1<<i) == 0 {

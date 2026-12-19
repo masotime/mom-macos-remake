@@ -195,6 +195,9 @@ func (game *Game) describeTile(world *Overworld, pos image.Point) tileDescriptio
 	note := func(s string) { details = append(details, surveyLine{s, false}) }
 	if tile.Corrupted() {
 		feature("Corruption")
+		if deposit := tile.RawBonus(); deposit != data.BonusNone {
+			note(deposit.String() + " · inactive")
+		}
 	}
 	if bonus := tile.GetBonus(); bonus != data.BonusNone {
 		feature(bonus.String())

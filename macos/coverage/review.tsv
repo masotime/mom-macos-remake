@@ -67,7 +67,8 @@ intro/intro.go	.*	*	native	opening	Play the full-screen opening from restored fr
 magicview/view.go	.*	source	layout	council,treaties,realm	Magic and alchemy retain the staff, lock, gem, treaty and slider indices for geometry or Classic closures. HD draws live bars, wizard images and controls.
 mainview/hd.go	.*	*	native	menu	Title draws the spire painting.
 maplib/hd_planet\.go	.*	*	native	planet,crown,ending	Equirectangular elevation, land and moisture texture generated directly from the current map for the two end scenes.
-maplib/hd(?!_planet\.go).*	.*	*	native	terrain,works	Terrain sheets, landscape shader, relief, network links and magic node auras have a dedicated HD renderer.
+maplib/hd_corruption\.go	.*	*	native	corruption	The shader processes completed HD landscape pixels and noise in a reusable sheet. Each batch returns to its original tile bounds.
+maplib/hd(?!_(?:planet|corruption)\.go).*	.*	*	native	terrain,works	Terrain sheets, landscape shader, relief, network links and magic node auras have a dedicated HD renderer.
 maplib/map.go	Extra.*.DrawLayer1	*	upstream	terrain	Map.DrawLayer1 returns through DrawHDLandscape before the Classic tile and overlay loops. DrawLayer1_y has no product callers.
 maplib/map.go	Map.(GetTileImage|DrawLayer1_y)	*	upstream	terrain	Called only by the Classic tile loop and Classic cartographer. The separate y-axis test renderer is unused.
 maplib/map.go	Map.DrawMinimap	*	upstream	watch,works,roster	Army, city, world, survey and targeting drawers return through the HD terrain inset.
