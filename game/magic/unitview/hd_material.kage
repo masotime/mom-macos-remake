@@ -1,0 +1,32 @@
+//kage:unit pixels
+
+package main
+
+var Tint vec3
+var Glow float
+
+// Sample coverage around the painted edge, including the bowstring.
+// Bound checks keep neighboring medals out of the halo.
+func ring(p vec2, r float) float {
+    x, y := vec2(r,0), vec2(0,r)
+    u, v := (x+y)*.707, (x-y)*.707
+    return (imageSrc0At(p+x).a+imageSrc0At(p-x).a+
+        imageSrc0At(p+y).a+imageSrc0At(p-y).a+
+        imageSrc0At(p+u).a+imageSrc0At(p-u).a+
+        imageSrc0At(p+v).a+imageSrc0At(p-v).a)/8
+}
+
+func Fragment(dst vec4, p vec2, color vec4) vec4 {
+    art := imageSrc0At(p)
+    lum := dot(art.rgb,vec3(.25,.6,.15))/max(.001,art.a)
+    if Glow == 0 {
+        // The original gold finish on magic equipment.
+        gold := lum*(.28+.84*Tint)+.24*Tint-.06
+        return vec4(clamp(gold,vec3(0),vec3(1))*art.a,art.a)
+    }
+    // Keep the fine metalwork and let the strongest reflections go white.
+    core := (.14+1.16*lum)*Tint + smoothstep(.49,.94,lum)*vec3(.21,.69,.39)
+    spread := .40*ring(p,5)+.38*ring(p,10)+.22*ring(p,18)
+    halo := min(1,spread*Glow)*(1-art.a)
+    return vec4(min(vec3(1),core)*art.a+Tint*halo, art.a+halo)
+}

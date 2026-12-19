@@ -2,6 +2,7 @@ package hdart
 
 import (
 	"image"
+	"image/draw"
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -51,9 +52,26 @@ func (p plate) read() image.Image {
 	}
 	return im
 }
-func (p plate) cut() [12]*ebiten.Image {
+
+func (p plate) pixels() *image.NRGBA {
 	im := p.read()
-	src := ebiten.NewImageFromImage(im)
+	if pixels, ok := im.(*image.NRGBA); ok {
+		return pixels
+	}
+	pixels := image.NewNRGBA(im.Bounds())
+	draw.Draw(pixels, pixels.Bounds(), im, im.Bounds().Min, draw.Src)
+	return pixels
+}
+
+// One upload path lets the graphics probe trace derived images back to their sheet.
+func (p plate) upload(im image.Image) *ebiten.Image {
+	return ebiten.NewImageFromImage(im)
+}
+
+func (p plate) cut() [12]*ebiten.Image { return p.cutFrom(p.read()) }
+
+func (p plate) cutFrom(im image.Image) [12]*ebiten.Image {
+	src := p.upload(im)
 	var out [12]*ebiten.Image
 	for i := range 3 * p.columns() {
 		out[i] = src.SubImage(p.box(i, im.Bounds())).(*ebiten.Image)

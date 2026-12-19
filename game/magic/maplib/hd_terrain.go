@@ -323,7 +323,7 @@ func (art *landscapeArt) drawRelief(screen *ebiten.Image, geo ebiten.GeoM, m *Ma
 		if k == terrain.ChaosNode {
 			site = EncounterTypeChaosNode
 		}
-		art.landmark(screen, geo, r.Sites[site], float64(x)+.5, float64(y)+.94)
+		art.landmark(screen, geo, r, site, float64(x)+.5, float64(y)+.94)
 		return
 	}
 	paintFeature(screen, geo, art.shadow, cx+.06, cy+.054, 1.33, .60, 1)
@@ -352,11 +352,13 @@ func (art *landscapeArt) drawRelief(screen *ebiten.Image, geo ebiten.GeoM, m *Ma
 	}
 }
 
-func (art *landscapeArt) landmark(screen *ebiten.Image, geo ebiten.GeoM, feature *ebiten.Image, cx, cy float64) {
+func (art *landscapeArt) landmark(screen *ebiten.Image, geo ebiten.GeoM, r *hdart.Region, kind EncounterType, cx, cy float64) {
 	paintFeature(screen, geo, art.shadow, cx+.04, cy+.075, 1.29, .58, 1)
+	// Fit the original painting so adding a rim never moves or shrinks it.
+	feature, pad := r.MapSite(int(kind))
 	size := feature.Bounds().Size()
-	ratio := math.Min(1/float64(size.X), 1.15/float64(size.Y))
-	paintFeature(screen, geo, feature, cx, cy, ratio*float64(size.X), ratio*float64(size.Y), 1)
+	ratio := math.Min(1/float64(size.X-2*pad), 1.15/float64(size.Y-2*pad))
+	paintFeature(screen, geo, feature, cx, cy+ratio*float64(pad), ratio*float64(size.X), ratio*float64(size.Y), 1)
 }
 
 func (art *landscapeArt) drawExtra(screen *ebiten.Image, geo ebiten.GeoM, r *hdart.Region, x, y int, extra ExtraTile, counter uint64) {
@@ -367,10 +369,10 @@ func (art *landscapeArt) drawExtra(screen *ebiten.Image, geo ebiten.GeoM, r *hda
 		// terrain pass on the gameplay map and in Map Studio.
 	case *ExtraEncounter:
 		if e.Type >= EncounterTypeLair && e.Type <= EncounterTypeSorceryNode {
-			art.landmark(screen, geo, r.Sites[e.Type], cx, cy)
+			art.landmark(screen, geo, r, e.Type, cx, cy)
 		}
 	case *ExtraOpenTower:
-		art.landmark(screen, geo, r.Sites[11], cx, cy)
+		art.landmark(screen, geo, r, 11, cx, cy)
 	case *ExtraBonus:
 		if img := hdart.MapBonus(e.Bonus); img != nil {
 			paintFeature(screen, geo, art.shadow, cx+.03, cy, .84, .45, 1)

@@ -12,6 +12,27 @@ import (
 type Region struct {
 	Woods, Peaks, Hills, Marsh, Volcanoes, Sand, Snow []*ebiten.Image
 	Sites                                             [12]*ebiten.Image
+	lairs                                             [8]*ebiten.Image
+}
+
+// MapSite includes a transparent gutter for the soft edge. Keep the
+// original cutouts in Sites for battle and large inspection panels.
+func (r *Region) MapSite(i int) (*ebiten.Image, int) {
+	if i < len(r.lairs) {
+		return r.lairs[i], sitePadding
+	}
+	return r.Sites[i], 0
+}
+
+// Lairs occupy the first n cells of each sheet, ahead of nodes, open
+// towers and terrain. Make both views while the painting is in memory.
+func (p plate) locations(n int) ([12]*ebiten.Image, [8]*ebiten.Image) {
+	src := p.pixels()
+	var lairs [8]*ebiten.Image
+	for i := range n {
+		lairs[i] = p.upload(outlined(src, p.box(i, src.Bounds()), sitePadding, siteEdge))
+	}
+	return p.cutFrom(src), lairs
 }
 
 var features = [...]plate{
@@ -34,7 +55,9 @@ func region(hills, lowlands [12]*ebiten.Image) *Region {
 }
 
 var arcanus = sync.OnceValue(func() *Region {
-	base, sites, other := features[0].cut(), features[1].cut(), features[2].cut()
+	base := features[0].cut()
+	sites, ruins := features[1].locations(6)
+	other, gates := features[2].locations(2)
 	r := region(features[3].cut(), features[4].cut())
 	r.Woods = append(r.Woods, base[:3]...)
 	r.Peaks = append(r.Peaks, base[3:5]...)
@@ -48,12 +71,14 @@ var arcanus = sync.OnceValue(func() *Region {
 		sites[3], sites[4], sites[5], other[1],
 		sites[8], sites[6], sites[7], other[2],
 	}
+	r.lairs[0], r.lairs[7] = gates[0], gates[1]
+	copy(r.lairs[1:7], ruins[:6])
 	return r
 })
 
 var myrror = sync.OnceValue(func() *Region {
 	r := region(features[5].cut(), features[6].cut())
-	r.Sites = features[7].cut()
+	r.Sites, r.lairs = features[7].locations(8)
 	return r
 })
 

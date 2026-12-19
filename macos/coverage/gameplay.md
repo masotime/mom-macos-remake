@@ -1,12 +1,15 @@
 # Gameplay controls and empire income
 
-17 December 2026 · Master of Magic HD · macOS · 2560 × 1440
+19 December 2026 · Master of Magic HD · macOS · 2560 × 1440
 
 [Controls](../art/README.md#try-it) · [Local screenshots](../../dist/Gameplay%20UX/index.html) · [Local replay](../../dist/Gameplay%20UX/replays/index.html) · [Campaign replay notes](replays.md) · [Screen guide](guide.md)
 
 ## Map and movement
 
 - **Spot magic nodes.** On the overhead map, an unclaimed node twinkles green for Nature, icy blue for Sorcery or fiery orange for Chaos. After melding, the owner's banner color sparkles across the node and its influence tiles. Guardian Spirits add a gold rim and warped nodes have a violet spiral. An army standing on the node moves its portrait to the corner so you can still see the landmark. [Rendering notes and checks](../art/terrain/README.md#magic-nodes)
+- **Find a guarded site.** Lairs, caves, guarded towers, temples, ruins, abandoned keeps and dungeons have a [soft edge](../../docs/rules/map-feedback.md#lairs-and-metal-finishes) on Arcanus and Myrror. Look for pink adamantium in dark rock.
+- **Check a distant town.** While [Awareness](../../docs/rules/map-feedback.md#awareness) is active, hover over a town or right-click to see its current owner outside scouting range. A local scout is still needed for the garrison.
+- **Aim Earth Lore or Enchant Road.** Move the pointer over the map. The [frame](../../docs/rules/map-feedback.md#earth-lore-and-enchant-road) follows the pointer. Check the count of new squares or known roads in the sidebar. Right-click to recenter and left-click to cast.
 - **Hover over explored terrain.** The lower corner shows the tile's food, production and gold alongside the maximum city population and bonuses for its surrounding area. An invalid site shows the reason. Resource deposits, corruption, nodes and encounter information appear when applicable. The panel moves to the opposite corner if it would cover the target. **Info → Surveyor** still opens the full survey.
 - **Navigate the minimap.** The sidebar fits the entire active plane, including larger maps from older saves. Its origin matches the Cartographer. Unexplored squares stay dark. Click to center on a tile or drag the outlined area to pan. Zoom changes the size of the outline while towns stay in place. Where the view wraps from east to west, either part of the split outline can be dragged. Panning preserves the selected army and its route.
 - **Give an order.** A route that fits the remaining movement allowance takes one click, including several tiles on a road. Only a route extending into a later turn needs confirmation. That includes a single step queued for later. Instant Earth Gate travel and keyboard steps stay immediate. The preview marks this turn's travel in gold, later steps in turquoise and the destination with a ring. The arrival estimate assumes uninterrupted travel and treats unknown terrain provisionally.
@@ -32,7 +35,7 @@ Typing a slot name leaves the current game unsaved. Leaving with **OK** or **Esc
 
 Right-click a unit to inspect its surviving figures. Left-click a stat, rank, ability or spell for details. A spell that you can cancel has its own **Remove** button with confirmation. See the [playtest notes](../../docs/rules/field-notes.md) for the health colors, new scenes, combat rules and test cases.
 
-Click anywhere on a [stat row](../../game/magic/unitview/hd_stat_report.go), including its **+** amount, to see the trained value, equipment and other effects. The attack rows also explain accuracy. **Magic** uses gold, **Mithril** cyan and **Adamantium** violet. A hero's [item contributions](../../docs/rules/units.md#reading-a-modified-stat) name the artifact.
+Click anywhere on a [stat row](../../game/magic/unitview/hd_stat_report.go), including its **+** amount, to see the trained value, equipment and other effects. The attack rows also explain accuracy. **Magic** uses gold, **Mithril** glows white and **Adamantium** glows dark pink. A hero's [item contributions](../../docs/rules/units.md#reading-a-modified-stat) name the artifact.
 
 In a siege, [reachable wall sections](../../docs/rules/combat.md#checking-a-phantom-crossing) light up for non-corporeal units. Look for a clear stretch between towers. In a node battle, check a newly summoned creature's attack report for the matching realm bonus. The [mechanics log](../../docs/rules/deviations.md) covers this bonus and Heroism.
 

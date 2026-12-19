@@ -25,10 +25,10 @@ func TestRankAndMaterialReport(t *testing.T) {
 		t.Fatalf("wrong attribution %+v", r)
 	}
 	for row := range 3 {
-		_, blue, _ := RecruitStat(u, row)
+		_, mithril, _ := RecruitStat(u, row)
 		u.SetWeaponBonus(data.WeaponAdamantium)
-		_, violet, _ := RecruitStat(u, row)
-		if violet == nil || blue == nil || violet == blue {
+		_, adamantium, _ := RecruitStat(u, row)
+		if adamantium == nil || mithril == nil || adamantium == mithril {
 			t.Errorf("missing equipment finish on row %d", row)
 		}
 		u.SetWeaponBonus(data.WeaponMythril)
@@ -56,6 +56,25 @@ func TestStatRowsReconcile(t *testing.T) {
 			if points != s.total || accuracy != r.aim {
 				t.Errorf("%s %s totals %d/%d, got %+v", u.GetName(), s.name, s.total, r.aim, r)
 			}
+		}
+	}
+}
+
+func TestEquipmentFinishes(t *testing.T) {
+	metals := armaments()
+	white, pink := metals[data.WeaponMythril], metals[data.WeaponAdamantium]
+	if white.ink.R != 255 || white.ink.G != 255 || white.ink.B != 255 || pink.ink.R <= pink.ink.B || pink.ink.B <= pink.ink.G {
+		t.Fatal("equipment label colors")
+	}
+	for _, w := range []data.WeaponBonus{data.WeaponMagic, data.WeaponMythril, data.WeaponAdamantium} {
+		metal := metals[w]
+		catapult := units.MakeOverworldUnit(units.Catapult, 0, 0, data.PlaneArcanus)
+		catapult.SetWeaponBonus(w)
+		mages := units.MakeOverworldUnit(units.HighMenMagician, 0, 0, data.PlaneArcanus)
+		attack := readStat(mages, 1).image
+		mages.SetWeaponBonus(w)
+		if readStat(mages, 1).image != attack || readStat(catapult, 1).image != metal.rock || readStat(mages, 0).image != metal.blade || readStat(mages, 2).image != metal.armor {
+			t.Errorf("%s changed spell art or missed a physical weapon or armor", units.WeaponName(w))
 		}
 	}
 }
