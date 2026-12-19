@@ -227,18 +227,23 @@ func (q *audit) owners() {
 	}
 }
 
+// The first rival may already have lost their fortress in a loaded campaign.
+func (q *audit) rivalTown() (*player.Player, *citylib.City) {
+	p := q.Model.GetHumanPlayer()
+	for _, candidate := range q.Model.Players {
+		if candidate != p {
+			if capital := candidate.FindFortressCity(); capital != nil {
+				return candidate, capital
+			}
+		}
+	}
+	return q.army(false).Player.(*player.Player), p.FindFortressCity()
+}
+
 func (q *audit) scout() {
 	defer panelSession()()
 	p := q.Model.GetHumanPlayer()
-	// The first rival may already have lost their fortress in a loaded campaign.
-	other := q.army(false).Player.(*player.Player)
-	base := p.FindFortressCity()
-	for _, candidate := range q.Model.Players {
-		if candidate != p && candidate.FindFortressCity() != nil {
-			other, base = candidate, candidate.FindFortressCity()
-			break
-		}
-	}
+	other, base := q.rivalTown()
 	c := testTown(base, true)
 	c.ReignProvider = other
 	fog := p.GetFog(c.Plane)
@@ -290,16 +295,21 @@ func (q *audit) construction() {
 
 func init() { probes["citylists"] = (*audit).citylists }
 
-// The city and scout have different positions. Make the same sequence
-// through both panels, including a right-click on row six.
+// In the opening fixture the sixth row is Consecration. Inspect it with
+// both mouse buttons and confirm dismissal in both the city and scout.
 func (q *audit) citylists() {
 	defer panelSession()()
 	p := q.Model.GetHumanPlayer()
-	for i, owner := range q.Model.Players[:2] {
-		c := testTown(owner.FindFortressCity(), false)
+	rival, foreign := q.rivalTown()
+	for i, base := range []*citylib.City{p.FindFortressCity(), foreign} {
+		c := testTown(base, false)
+		if i > 0 {
+			c.ReignProvider = rival
+		}
 		for e := data.CityEnchantmentNone + 1; e <= data.CityEnchantmentWallOfFire; e++ {
 			c.AddEnchantment(e, p.GetBanner())
 		}
+		count := c.Enchantments.Size()
 		spellX, downX := 162, 204
 		if i > 0 {
 			spellX, downX = 214, 256
@@ -308,7 +318,7 @@ func (q *audit) citylists() {
 			if i == 0 {
 				q.doCityScreen(y, c, p, building.BuildingNone)
 			} else {
-				q.doEnemyCityView(y, c, p, owner)
+				q.doEnemyCityView(y, c, p, rival)
 			}
 		}
 		panelPoint(-1, -1, "")
@@ -329,9 +339,7 @@ func (q *audit) citylists() {
 			case 32:
 				q.window(fmt.Sprintf("CS%02d", 5+i*3))
 			case 34:
-				panelPoint(140, 94, "left")
-			case 35:
-				panelPoint(140, 94, "up")
+				panelPoint(140, 94, "right")
 			case 36:
 				panelPoint(140, 94, "")
 			case 48:
@@ -340,12 +348,31 @@ func (q *audit) citylists() {
 				panelPoint(spellX, 55, "up")
 			case 50:
 				panelPoint(spellX, 55, "")
+			case 60:
+				panelPoint(203, 142, "left") // Dismiss spell
+			case 61:
+				panelPoint(203, 142, "up")
 			case 62:
+				panelPoint(-1, -1, "")
+			case 79:
+				if c.Enchantments.Size() != count {
+					panic("enchantment removed without confirmation")
+				}
 				q.window(fmt.Sprintf("CS%02d", 6+i*3))
+			case 81:
+				panelPoint(203, 121, "left") // Yes
+			case 82:
+				panelPoint(203, 121, "up")
+			case 83:
+				panelPoint(-1, -1, "")
+			case 97:
 				return true
 			}
 			return false
 		})
+		if c.HasEnchantment(data.CityEnchantmentConsecration) || c.Enchantments.Size() != count-1 {
+			panic("failed to dismiss just the selected enchantment")
+		}
 	}
 	c := testTown(p.FindFortressCity(), true)
 	panelPoint(-1, -1, "")

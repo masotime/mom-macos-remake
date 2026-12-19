@@ -220,7 +220,7 @@ func DrawClosing(screen *ebiten.Image) {
         adapt_probe("forces", "if err := s.Prepare()", "q.centered(id, s.Draw)", "")
         # Skip the two focused checks for newer UI. Keep the original seven
         # ceremonies, including the short rival reports that ended on their own.
-        adapt_probe("civic", "func (q *audit) owners()", "func (q *audit) scout()", "")
+        adapt_probe("civic", "func (q *audit) owners()", "func (q *audit) rivalTown()", "")
         inject(game/"game/probe_civic.go", [('probes["owners"] = (*audit).owners', "")])
         adapt_probe("ceremonies", "// Cycle the actual foreign", "// Check event dispatch", "")
         adapt_probe("ceremonies", "&GameEventSummonUnit{Unit: units.SkyDrake", 'q.window("CM08")',

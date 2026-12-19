@@ -15,7 +15,7 @@ The [classic list](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc
 
 Left or right click a [town enchantment](../../game/magic/cityview/hd_magic.go) to inspect its effects. The five wards share one spell article with details for the selected realm. At an outpost the owner also sees how the spell changes the actual odds of gaining or losing houses. Both percentages use the [live outpost calculation](../../game/magic/city/growth.go) with and without the selected spell on a temporary copy. Only the caster gets **Dismiss spell**, including for curses on another town. Choose **Yes** in the confirmation to remove it. Escape backs out. Nightshade has no caster or dismissal action.
 
-[Defense tests](../../game/magic/city/nightshade_test.go) change buildings and corruption in a single turn. [Panel tests](../../game/magic/cityview/hd_magic_detail_test.go) check the passive entry and, with local game data, all 25 town effects and their owner controls.
+[Defense tests](../../game/magic/city/nightshade_test.go) change buildings and corruption in a single turn. [Panel tests](../../game/magic/cityview/hd_magic_detail_test.go) check the passive entry and, with local game data, all 25 town effects and their owner controls. The [citylists check](../../macos/coverage/probe_civic.go.txt) stages a long list in the opening campaign. It scrolls to Consecration in the capital and a rival town, inspects the spell with each mouse button, and checks that only the selected spell disappears after confirmation.
 
 ## Removing existing magic
 
