@@ -170,22 +170,17 @@ func drawProgress(screen *ebiten.Image, production float64, required int) {
 	}
 	done := max(0, min(float64(required), production))
 	if hammer := townsfolk()[3]; hammer != nil {
-		drawArt(screen, hammer, ebiten.DrawImageOptions{}, 262, 155, 8, 9)
+		drawArt(screen, hammer, ebiten.DrawImageOptions{}, 262, 151, 8, 9)
 	}
-	cityLabel(screen, fmt.Sprintf("%d / %d", int(done), required), image.Rect(272, 155, 311, 164), cream)
-	r := scale.ScaleRect(image.Rect(262, 166, 310, 169))
+	cityLabel(screen, fmt.Sprintf("%d / %d", int(done), required), image.Rect(272, 151, 311, 160), cream)
+	r := scale.ScaleRect(image.Rect(262, 162, 310, 165))
+	uilib.DrawHDButton(screen, image.Rect(262, 169, 310, 181), fmt.Sprintf("%d left", required-int(done)), false, 1)
 	border(screen, r, brass, 2)
 	r = r.Inset(4)
 	r.Max.X = r.Min.X + int(float64(r.Dx())*done/float64(required))
 	if !r.Empty() {
 		screen.SubImage(r).(*ebiten.Image).Fill(gold)
 	}
-}
-
-func drawRecruit(screen *ebiten.Image, u units.Unit) {
-	pic := skin.RosterPortrait(u.LbxFile, u.Index)
-	drawArt(screen, pic, ebiten.DrawImageOptions{}, 224, 148, 26, 26)
-	border(screen, scale.ScaleRect(image.Rect(224, 148, 250, 174)).Inset(-3), brass, 3)
 }
 
 func cityCastingFrame(dst *ebiten.Image, title, caption string, a float32) {

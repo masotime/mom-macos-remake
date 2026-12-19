@@ -781,6 +781,9 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
     if scale.HD {
         group.AddElement(cityScreen.unrestButton(ui))
         group.AddElements(cityScreen.citizenButtons(ui))
+        if cityScreen.City.ProjectCost() > 0 {
+            group.AddElement(projectButton(ui, cityScreen.City, progressBox))
+        }
     }
     // var elements []*uilib.UIElement
 
@@ -2495,33 +2498,35 @@ func (cityScreen *CityScreen) Draw(screen *ebiten.Image, mapView func (screen *e
         lbxIndex := productionIndex(cityScreen.City.ProducingBuilding, cityScreen.City.Race)
 
         if scale.HD {
-            drawPreview(screen, lbxIndex, 237, 160, cityScreen.Counter)
-        } else if producingPics, err := cityScreen.ImageCache.GetImages("cityscap.lbx", lbxIndex); err == nil {
-            index := animationCounter % uint64(len(producingPics))
+            drawProject(screen, cityScreen.City, cityScreen.Counter)
+        } else {
+            if producingPics, err := cityScreen.ImageCache.GetImages("cityscap.lbx", lbxIndex); err == nil {
+                index := animationCounter % uint64(len(producingPics))
 
-            var options ebiten.DrawImageOptions
-            options.GeoM.Translate(float64(217), float64(144))
-            scale.DrawScaled(screen, producingPics[index], &options)
-        }
-
-        var lines []string
-        parts := strings.Split(cityScreen.City.BuildingInfo.Name(cityScreen.City.ProducingBuilding), " ")
-        for _, part := range parts {
-            if len(lines) == 0 {
-                lines = append(lines, part)
-            } else if len(lines[len(lines) - 1]) + 1 + len(part) < 15 {
-                lines[len(lines) - 1] += " " + part
-            } else {
-                lines = append(lines, part)
+                var options ebiten.DrawImageOptions
+                options.GeoM.Translate(float64(217), float64(144))
+                scale.DrawScaled(screen, producingPics[index], &options)
             }
-        }
 
-        fontUse := cityScreen.Fonts.ProducingFont
-        bottom := 179 + fontUse.Height()
-        top := bottom - len(lines) * fontUse.Height()
-        fontOptions := font.FontOptions{Justify: font.FontJustifyCenter, DropShadow: true, Scale: scale.ScaleAmount}
-        for i, line := range lines {
-            fontUse.PrintOptions(screen, 237, float64(top + i * fontUse.Height()), fontOptions, line)
+            var lines []string
+            parts := strings.Split(cityScreen.City.BuildingInfo.Name(cityScreen.City.ProducingBuilding), " ")
+            for _, part := range parts {
+                if len(lines) == 0 {
+                    lines = append(lines, part)
+                } else if len(lines[len(lines) - 1]) + 1 + len(part) < 15 {
+                    lines[len(lines) - 1] += " " + part
+                } else {
+                    lines = append(lines, part)
+                }
+            }
+
+            fontUse := cityScreen.Fonts.ProducingFont
+            bottom := 179 + fontUse.Height()
+            top := bottom - len(lines) * fontUse.Height()
+            fontOptions := font.FontOptions{Justify: font.FontJustifyCenter, DropShadow: true, Scale: scale.ScaleAmount}
+            for i, line := range lines {
+                fontUse.PrintOptions(screen, 237, float64(top + i * fontUse.Height()), fontOptions, line)
+            }
         }
 
         // for all buildings besides trade goods and housing, show amount of work required to build
@@ -2547,8 +2552,7 @@ func (cityScreen *CityScreen) Draw(screen *ebiten.Image, mapView func (screen *e
         }
     } else if !cityScreen.City.ProducingUnit.IsNone() {
         if scale.HD {
-            drawRecruit(screen, cityScreen.City.ProducingUnit)
-            cityScreen.Fonts.ProducingFont.PrintOptions(screen, 237, 179, font.FontOptions{Justify: font.FontJustifyCenter, DropShadow: true, Scale: scale.ScaleAmount}, cityScreen.City.ProducingUnit.DisplayName())
+            drawProject(screen, cityScreen.City, cityScreen.Counter)
         } else if images, err := cityScreen.ImageCache.GetImages(cityScreen.City.ProducingUnit.CombatLbxFile, cityScreen.City.ProducingUnit.GetCombatIndex(units.FacingRight)); err == nil {
             var options ebiten.DrawImageOptions
             use := images[2]

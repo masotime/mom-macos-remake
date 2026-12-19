@@ -4,16 +4,63 @@ import (
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
-// WorkRemaining uses the discounted cost of the current order. Housing
-// and Trade Goods are continuous, with no amount that can be bought.
-func (c *City) WorkRemaining() int {
+// UnitPrice records the same mineral calculation used by production,
+// the buy order and the recruitment preview. Percent is before the cap.
+type UnitPrice struct {
+	Base, Coal, Iron, SharedLoss, Percent int
+	Eligible, Dwarves, MinersGuild        bool
+}
+
+func (c *City) QuoteUnit(unit *units.Unit) UnitPrice {
+	q := UnitPrice{Base: unit.ProductionCost, Eligible: unit.ProductionCostReduction}
+	if !q.Eligible {
+		return q
+	}
+	q.Dwarves = c.Race == data.RaceDwarf
+	q.MinersGuild = c.Buildings.Contains(building.BuildingMinersGuild)
+	for _, tile := range c.GetCatchmentArea() {
+		ore := tile.GetBonus()
+		switch ore {
+		case data.BonusCoal:
+			q.Coal++
+		case data.BonusIronOre:
+			q.Iron++
+		default:
+			continue
+		}
+		value := ore.UnitReductionBonus()
+		if q.Dwarves {
+			value *= 2
+		}
+		if q.MinersGuild {
+			value *= 2
+		}
+		// Sharing rounds down on each deposit, after both multipliers.
+		if tile.IsShared {
+			q.SharedLoss += value - value/2
+			value /= 2
+		}
+		q.Percent += value
+	}
+	return q
+}
+
+func (q UnitPrice) Discount() int { return min(q.Percent, 50) }
+func (q UnitPrice) Cost() int     { return q.Base * (100 - q.Discount()) / 100 }
+
+func (c *City) UnitProductionCost(unit *units.Unit) int {
+	return c.QuoteUnit(unit).Cost()
+}
+
+// ProjectCost is zero for continuous orders such as Housing and Trade Goods.
+func (c *City) ProjectCost() int {
 	if c.Outpost {
 		return 0
 	}
-	var cost int
 	switch c.ProducingBuilding {
 	case building.BuildingHousing, building.BuildingTradeGoods:
 		return 0
@@ -21,9 +68,16 @@ func (c *City) WorkRemaining() int {
 		if c.ProducingUnit.IsNone() {
 			return 0
 		}
-		cost = c.UnitProductionCost(&c.ProducingUnit)
+		return c.UnitProductionCost(&c.ProducingUnit)
 	default:
-		cost = c.BuildingInfo.ProductionCost(c.ProducingBuilding)
+		return c.BuildingInfo.ProductionCost(c.ProducingBuilding)
+	}
+}
+
+func (c *City) WorkRemaining() int {
+	cost := c.ProjectCost()
+	if cost == 0 {
+		return 0
 	}
 	return max(0, cost-int(c.Production))
 }

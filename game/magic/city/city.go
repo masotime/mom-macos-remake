@@ -1131,24 +1131,6 @@ func (city *City) baseWorkProduction() int {
     return result
 }
 
-func (city *City) UnitProductionCost(unit *units.Unit) int {
-
-    if !unit.ProductionCostReduction {
-        return unit.ProductionCost
-    }
-
-    reduction := 0
-    miners := city.Buildings.Contains(buildinglib.BuildingMinersGuild)
-    for _, tile := range city.GetCatchmentArea() {
-        value := tile.GetBonus().UnitReductionBonus()
-        if city.Race == data.RaceDwarf { value *= 2 }
-        if miners { value *= 2 }
-        if tile.IsShared { value /= 2 }
-        reduction += value
-    }
-    return unit.ProductionCost * max(50, 100-reduction) / 100
-}
-
 // StartingExperience is shared by the actual production event and its preview.
 // Warlord and Crusade affect rank when the new unit evaluates this experience.
 func (city *City) StartingExperience() int {

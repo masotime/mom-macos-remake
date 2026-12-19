@@ -119,12 +119,16 @@ func (s *citySprite) draw(dst *ebiten.Image, opts ebiten.DrawImageOptions, tick 
 
 // Draw a construction preview in the same box used by the original UI.
 func drawPreview(dst *ebiten.Image, index int, x, y float64, tick uint64) bool {
+	return drawProjectPreview(dst, index, x, y, 27, tick)
+}
+
+func drawProjectPreview(dst *ebiten.Image, index int, x, y, height float64, tick uint64) bool {
 	s := replacement(index)
 	if s == nil {
 		return false
 	}
 	var opts ebiten.DrawImageOptions
-	k := min(38/float64(s.Size.X), 27/float64(s.Size.Y))
+	k := min(38/float64(s.Size.X), height/float64(s.Size.Y))
 	opts.GeoM.Scale(k, k)
 	opts.GeoM.Translate(x-float64(s.Size.X)*k/2, y+float64(s.Size.Y)*k/2)
 	s.draw(dst, opts, tick)

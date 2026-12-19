@@ -107,6 +107,7 @@ func (b *BuildScreen) makeProductionUI(descriptions *building.BuildingDescriptio
 	var selected *uilib.UIElement
 	var interactive bool
 	var duration string
+	buildings, recruits := b.options()
 	choose := func(row *uilib.UIElement, option productionOption) {
 		if detail != nil {
 			ui.RemoveGroup(detail)
@@ -128,6 +129,14 @@ func (b *BuildScreen) makeProductionUI(descriptions *building.BuildingDescriptio
 		case building.BuildingHousing, building.BuildingTradeGoods:
 			duration = "Continuous"
 		default:
+			if preview.ProjectCost() > 0 {
+				box := buildingCostBox
+				if option.building == building.BuildingNone {
+					box = recruitCostBox
+				}
+				detail.AddElement(projectButton(ui, &preview, box))
+				detail.AddElement(projectButton(ui, &preview, durationBox(len(recruits))))
+			}
 			duration = "No production"
 			if preview.WorkRemaining() == 0 || preview.WorkProductionRate() > 0 {
 				n := max(1, preview.ProducingTurnsLeft())
@@ -143,7 +152,6 @@ func (b *BuildScreen) makeProductionUI(descriptions *building.BuildingDescriptio
 			controls.AddElement(uilib.MakeHelpElement(controls, b.LbxCache, b.ImageCache, entries[0]))
 		}
 	}
-	buildings, recruits := b.options()
 	for i, list := range [][]productionOption{buildings, recruits} {
 		left := []int{7, 240}[i]
 		topic := []string{"Building Options", "Unit Options"}[i]
@@ -287,13 +295,11 @@ func (b *BuildScreen) drawProductionPanel(dst *ebiten.Image, duration string, re
 		cityHeading(dst, "Current project", image.Rect(243, 120, 310, 131), gold, 6.7)
 		cityHeading(dst, b.City.ProducingString(), image.Rect(243, 131, 310, 145), cream, 7.4)
 	}
-	y := 150
-	if recruitCount > 7 {
-		y = 161
-	}
-	buildRule(dst, 245, 308, y)
-	cityHeading(dst, "Build time", image.Rect(244, y+2, 309, y+13), gold, 6.7)
-	cityHeading(dst, duration, image.Rect(244, y+13, 309, y+27), cream, 8.1)
+	box := durationBox(recruitCount)
+	y := box.Min.Y
+	buildRule(dst, 245, 308, y-13)
+	cityHeading(dst, "Build time", image.Rect(244, y-11, 309, y), gold, 6.7)
+	cityHeading(dst, duration, box, cream, 8.1)
 }
 
 // Fit the actual GOG descriptions and unlock lists into the available space.
@@ -368,7 +374,11 @@ func (b *BuildScreen) addBuildProjectHD(group *uilib.UIElementGroup, opt product
 		border(dst, scale.ScaleRect(landscape), brass, 2)
 		cityHeading(dst, opt.name, image.Rect(91, 83, 229, 98), gold, 10.6)
 		drawProductionIcon(dst, townsfolk()[3], 111, 104, 8, 9)
-		cityHeading(dst, fmt.Sprintf("Cost  %d", cost), image.Rect(117, 99, 154, 109), cream, 6.7)
+		if cost > 0 {
+			uilib.DrawHDButton(dst, buildingCostBox, fmt.Sprintf("Cost  %d", cost), false, 1)
+		} else {
+			cityHeading(dst, "Cost  0", buildingCostBox, cream, 6.7)
+		}
 		drawProductionIcon(dst, skin.Emblem(7), 166, 104, 9, 9)
 		cityHeading(dst, fmt.Sprintf("Upkeep  %d", upkeep), image.Rect(173, 99, 218, 109), cream, 6.7)
 		buildRule(dst, 94, 226, 111)

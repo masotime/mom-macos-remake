@@ -5,6 +5,7 @@ import (
 	"image"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -149,6 +150,21 @@ func TestAlderkeepProduction(t *testing.T) {
 		}
 		return b
 	}
+	checkPrice := func(menu *ui.UI, x, y int) {
+		t.Helper()
+		click(menu, x, y)
+		modal := productionControl(t, menu, 160, 100)
+		if modal.Layer < 1 || modal.Escape == nil {
+			t.Fatalf("missing price report at %d,%d", x, y)
+		}
+		modal.Escape(modal)
+		for range 9 {
+			screen.Update()
+		}
+		if menu.GetHighestLayerValue() != 0 {
+			t.Fatal("price report didn't close")
+		}
+	}
 	b := open()
 	projects, recruits := b.options()
 	if len(projects) != 10 || len(recruits) != 4 {
@@ -163,12 +179,19 @@ func TestAlderkeepProduction(t *testing.T) {
 	if b.ProducingBuilding != building.BuildingArmory || !b.ProducingUnit.IsNone() || c.ProducingBuilding != building.BuildingHousing {
 		t.Fatal("building selection must only stage the Armory")
 	}
+	checkPrice(b.UI, 128, 103)
+	if c.ProducingBuilding != building.BuildingHousing || b.State != BuildScreenRunning {
+		t.Fatal("preview committed the project")
+	}
 	click(b.UI, 195, 181) // OK
 	screen.Update()
 	if screen.BuildScreen != nil || c.ProducingBuilding != building.BuildingArmory {
 		t.Fatal("OK did not commit the building to the city")
 	}
 	c.Production = 7.5
+	checkPrice(screen.UI, 282, 163)
+	checkPrice(screen.UI, 284, 175)
+	checkPrice(screen.UI, 292, 143)
 	for _, key := range []ebiten.Key{ebiten.KeyEscape, ebiten.KeyEnter} {
 		b = open()
 		row := productionControl(t, b.UI, 260, 82) // Swordsmen
@@ -176,6 +199,8 @@ func TestAlderkeepProduction(t *testing.T) {
 		if b.ProducingBuilding != building.BuildingNone || !b.ProducingUnit.Equals(units.HighMenSwordsmen) || c.ProducingBuilding != building.BuildingArmory {
 			t.Fatal("recruit selection must only stage the Swordsmen")
 		}
+		checkPrice(b.UI, 164, 51)
+		checkPrice(b.UI, 275, 168)
 		row.RightClick(row)
 		b.UI.HandleKeys([]ebiten.Key{key})
 		if b.UI.GetHighestLayerValue() == 0 || b.State != BuildScreenRunning {
@@ -340,6 +365,23 @@ func TestConstructionSite(t *testing.T) {
 		}
 		if got != 1 {
 			t.Errorf("building %d affected %d sites", b, got)
+		}
+	}
+}
+
+func TestProjectNames(t *testing.T) {
+	oldHD, oldScale := scale.HD, scale.ScaleAmount
+	scale.HD = true
+	scale.UpdateScale(7)
+	defer func() { scale.HD = oldHD; scale.UpdateScale(oldScale) }()
+	for _, u := range units.AllUnits {
+		c := &city.City{ProducingUnit: u, ProducingBuilding: building.BuildingNone}
+		first, last := projectLines(c)
+		if strings.TrimSpace(first+" "+last) != u.DisplayName() {
+			t.Errorf("%q lost name in %q %q", u.DisplayName(), first, last)
+		}
+		if u.DisplayName() != u.Name && (first != u.Race.String() || last != u.Name) {
+			t.Errorf("race split %q %q", first, last)
 		}
 	}
 }

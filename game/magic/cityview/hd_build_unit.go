@@ -64,7 +64,7 @@ func addBuildUnitHD(group *uilib.UIElementGroup, build *BuildScreen, unit units.
 			border(screen, frame.Inset(-4), brass, 4)
 			border(screen, frame, gold, 1)
 			cityHeading(screen, unit.DisplayName(), image.Rect(142, 30, 228, 45), gold, 10.5)
-			cityLabel(screen, price, image.Rect(142, 45, 185, 56), cream)
+			uilib.DrawHDButton(screen, recruitCostBox, price, false, 1)
 			if level > 0 {
 				r := scale.ScaleRect(image.Rect(185, 49, 196, 53))
 				skin.DrawRank(screen, r.Min.X, r.Min.Y, scale.Scale(3), int(level), 1)

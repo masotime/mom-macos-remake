@@ -259,3 +259,36 @@ func TestGrowthSourcesAndNextMonth(t *testing.T) {
 		t.Fatalf("capacity %+v", g)
 	}
 }
+
+func TestMineralQuote(t *testing.T) {
+	c, _, tiles := economyTown()
+	c.Race = data.RaceDwarf
+	c.ProducingUnit = units.DwarfSwordsmen
+	c.Production = 32
+	u := &c.ProducingUnit
+	tiles[image.Pt(0, 1)] = deposit(data.BonusCoal, false)
+	if q := c.QuoteUnit(u); q.Coal != 1 || q.Iron != 0 || !q.Dwarves || q.MinersGuild || q.Base != 50 || q.Discount() != 20 || q.Cost() != 40 || c.WorkRemaining() != 8 || c.RushCost() != 16 {
+		t.Fatalf("Dwarf Swordsmen price %+v, remaining %d, rush %d", q, c.WorkRemaining(), c.RushCost())
+	}
+	c.Race = data.RaceHighMen
+	tiles[image.Pt(1, 1)] = deposit(data.BonusIronOre, true)
+	tiles[image.Pt(2, 1)] = deposit(data.BonusIronOre, true)
+	if q := c.QuoteUnit(u); q.Iron != 2 || q.SharedLoss != 6 || q.Discount() != 14 || q.Cost() != 43 {
+		t.Fatal(q)
+	}
+	c.Race = data.RaceDwarf
+	c.AddBuilding(building.BuildingMinersGuild)
+	if q := c.QuoteUnit(u); q.SharedLoss != 20 || q.Percent != 60 || q.Discount() != 50 || q.Cost() != 25 || c.WorkRemaining() != 0 || c.RushCost() != 0 {
+		t.Fatal(q)
+	}
+	cursed := deposit(data.BonusCoal, false)
+	cursed.Extras[maplib.ExtraKindCorruption] = &maplib.ExtraCorruption{}
+	tiles[image.Pt(0, 1)] = cursed
+	if q := c.QuoteUnit(u); q.Coal != 0 || q.Cost() != 40 {
+		t.Fatal(q)
+	}
+	u.ProductionCostReduction = false
+	if q := c.QuoteUnit(u); q.Eligible || q.Iron != 0 || q.Cost() != 50 {
+		t.Fatal(q)
+	}
+}
