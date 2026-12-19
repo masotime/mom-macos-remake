@@ -144,13 +144,29 @@ func (m *CombatModel) outcomeVisible(u *ArmyUnit) bool {
 }
 
 func (m *CombatModel) reportSave(u *ArmyUnit) {
+	m.reportOutcome(u, "Resisted", u.action("resists", "resist")+" the spell")
+}
+
+func (m *CombatModel) reportOutcome(u *ArmyUnit, caption, message string) {
 	if !m.outcomeVisible(u) {
 		return
 	}
-	m.AddLogEvent(u.action("resists", "resist") + " the spell")
-	if q := m.cues; q != nil && q.resisted != nil {
-		q.resisted(u)
+	m.AddLogEvent(message)
+	if q := m.cues; q != nil && q.caption != nil {
+		q.caption(u, caption)
 	}
+}
+
+// The spell targets the ground. This only describes the occupant, even
+// if the same cast can also breach a wall at the unit's feet.
+func (u *ArmyUnit) cracksCallImmunity() string {
+	if u.IsFlying() {
+		return "Flying"
+	}
+	if u.HasAbility(data.AbilityNonCorporeal) {
+		return "Non-corporeal"
+	}
+	return ""
 }
 
 // Per-figure saves produce one outcome per company. An injured figure

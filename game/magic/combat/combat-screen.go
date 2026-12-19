@@ -216,7 +216,7 @@ type DamageIndicator struct {
     Y int
     Offset int
     Damage int // the damage to show
-    Resisted bool
+    Caption string // For outcomes other than damage, such as a save or a heal
     Life int // how many more frames to show this indicator, counts down to 0
     Count int
 }
@@ -4310,10 +4310,13 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
     combat.drawCues(screen)
     combat.UI.Draw(combat.UI, screen)
 
+    var captions []image.Rectangle
     for _, indicator := range combat.DamageIndicators {
         tx, ty := tilePosition(float64(indicator.X), float64(indicator.Y))
-        if indicator.Resisted {
-            drawResistance(screen, tx, ty, indicator)
+        if indicator.Caption != "" {
+            box := outcomeBox(tx, ty, indicator, captions)
+            drawOutcome(screen, box, indicator)
+            captions = append(captions, box)
             continue
         }
         tx += float64(indicator.Offset)

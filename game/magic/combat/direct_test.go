@@ -31,6 +31,32 @@ func TestDirectDamageReportsCasualties(t *testing.T) {
 	}
 }
 
+func TestHealingReportsOnlyRecoveredHits(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	s := &CombatScreen{Model: m}
+	s.observeEffects()
+	u := m.DefendingArmy.units[1]
+	heal := m.CreateHealingProjectileEffect()
+	heal(u) // healthy targets of Mass Healing need no label
+	u.TakeDamage(2, DamageIrreversable)
+	u.TakeDamage(3, DamageNormal)
+	heal(u)
+	if u.GetHealth() != 4 || len(s.DamageIndicators) != 1 || s.DamageIndicators[0].Caption != "+3 HP" ||
+		len(m.Log) != 1 || m.Log[0].Text != "High Men Bowmen recover 3 HP. HP now 4" {
+		t.Fatal(u.GetHealth(), s.DamageIndicators, m.Log)
+	}
+	heal(u)
+	if len(s.DamageIndicators) != 2 || s.DamageIndicators[1].Caption != "No healing" || u.GetHealth() != 4 {
+		t.Fatal(s.DamageIndicators)
+	}
+	m.cues.visible = func(*ArmyUnit) bool { return false }
+	u.TakeDamage(1, DamageNormal)
+	heal(u)
+	if len(s.DamageIndicators) != 2 || len(m.Log) != 2 || u.GetHealth() != 4 {
+		t.Fatal("hidden unit should heal without disclosure")
+	}
+}
+
 func TestDisintegrateOutcome(t *testing.T) {
 	m := planningField(spellbook.Spells{})
 	s := &CombatScreen{Model: m}
@@ -38,7 +64,7 @@ func TestDisintegrateOutcome(t *testing.T) {
 	u := m.DefendingArmy.units[1]
 	m.CreateDisintegrateProjectileEffect(-100)(u)
 	if u.GetHealth() != 6 || len(m.Log) != 1 || m.Log[0].Text != "High Men Bowmen resist the spell" ||
-		len(s.DamageIndicators) != 1 || !s.DamageIndicators[0].Resisted {
+		len(s.DamageIndicators) != 1 || s.DamageIndicators[0].Caption != "Resisted" {
 		t.Fatalf("no visible save: %v %v", m.Log, s.DamageIndicators)
 	}
 	m.CreateDisintegrateProjectileEffect(100)(u)

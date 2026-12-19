@@ -563,13 +563,55 @@ func drawRevivalPreview(dst *ebiten.Image, u *ArmyUnit) {
 	skin.Center(dst, revivalSummary(u), image.Rect(r.Min.X+26, r.Min.Y+13, r.Max.X-3, r.Max.Y-2), 7, skin.Cream, 1)
 }
 
-func drawResistance(dst *ebiten.Image, tx, ty float64, indicator DamageIndicator) {
-	x := max(22, min(298, int(math.Round(tx))))
+// Neighbouring rows are only half a caption apart in the isometric view.
+// Stay over the original tile and use the nearest free vertical space.
+func outcomeBox(tx, ty float64, indicator DamageIndicator, taken []image.Rectangle) image.Rectangle {
+	half := 21
+	if strings.HasPrefix(indicator.Caption, "+") {
+		half = 13
+	}
+	x := max(half+1, min(319-half, int(math.Round(tx))))
 	y := max(6, min(159, int(math.Round(ty))-16-indicator.Count/6))
-	box := image.Rect(x-21, y-5, x+21, y+5)
+	base := image.Rect(x-half, y-5, x+half, y+5)
+	for dy := 0; dy < 154; dy++ {
+		for _, delta := range []int{-dy, dy} {
+			if y+delta < 6 || y+delta > 159 {
+				continue
+			}
+			box := base.Add(image.Pt(0, delta))
+			if !slices.ContainsFunc(taken, box.Inset(-1).Overlaps) {
+				return box
+			}
+		}
+	}
+	return base
+}
+
+func drawOutcome(dst *ebiten.Image, box image.Rectangle, indicator DamageIndicator) {
 	alpha := min(float32(1), float32(indicator.Life)/16)
 	skin.Inset(dst, box, false, alpha)
-	skin.Center(dst, "Resisted", box, 7.3, skin.Gold, alpha)
+	ink := skin.Gold
+	if strings.HasPrefix(indicator.Caption, "+") {
+		ink = skin.Positive
+	}
+	skin.Center(dst, indicator.Caption, box, 7.3, ink, alpha)
+}
+
+func (combat *CombatScreen) cracksCallHint(x, y int) string {
+	u := combat.Model.GetUnit(x, y)
+	if u == nil || !combat.IsUnitVisible(u) {
+		return ""
+	}
+	if immunity := u.cracksCallImmunity(); immunity != "" {
+		if combat.Model.ContainsWall(x, y) {
+			return "Wall only · " + immunity
+		}
+		return immunity + " · no effect"
+	}
+	if combat.Model.ContainsWall(x, y) {
+		return "Wall falls · 1 in 4 for unit"
+	}
+	return "1 in 4 chance to destroy"
 }
 
 func (combat *CombatScreen) drawHDTarget(dst *ebiten.Image, x int, spell string, caster, target Team, tile, available bool) {
@@ -598,6 +640,10 @@ func (combat *CombatScreen) drawHDTarget(dst *ebiten.Image, x int, spell string,
 			case spell == "Warp Wood" && u.GetRangedAttackDamageType() == units.DamageRangedPhysical && u.GetRangedAttacks() == 0:
 				message = "No ammunition left"
 			}
+		}
+	} else if tile && spell == "Cracks Call" && combat.MouseState == CombatCast {
+		if warning := combat.cracksCallHint(combat.MouseTileX, combat.MouseTileY); warning != "" {
+			message, ink = warning, skin.Gold
 		}
 	} else if u := combat.Model.HighlightedUnit; !tile && combat.MouseState == CombatCast && u != nil && combat.IsUnitVisible(u) {
 		if warning := spellDefenseHint(spell, u); warning != "" {

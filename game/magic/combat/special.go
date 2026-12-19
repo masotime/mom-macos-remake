@@ -214,6 +214,6 @@ func (w *wounds) gazeAt(a, d *ArmyUnit, figures int, counter bool) {
 		m.Observer.DoomGazeAttack(a, d, hurt)
 		m.AddLogEvent(fmt.Sprintf("%s Doom Gaze on %v for %d damage", a.action("uses", "use"), units.DisplayName(d.Unit), hurt))
 	} else if hurt > 0 {
-		m.AddLogEvent(fmt.Sprintf("%v's gaze strikes %v for %d damage", units.DisplayName(a.Unit), units.DisplayName(d.Unit), hurt))
+		m.AddLogEvent(fmt.Sprintf("%s %v with a gaze for %d damage", a.action("strikes", "strike"), units.DisplayName(d.Unit), hurt))
 	}
 }

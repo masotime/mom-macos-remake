@@ -17,9 +17,9 @@ type cue struct {
 }
 
 type effectTrack struct {
-	visible  func(*ArmyUnit) bool
-	resisted func(*ArmyUnit)
-	active   []cue
+	visible func(*ArmyUnit) bool
+	caption func(*ArmyUnit, string)
+	active  []cue
 }
 
 const lightningInterval = 16
@@ -124,9 +124,9 @@ func (s *CombatScreen) observeEffects() {
 	if s.Model.cues != nil {
 		s.Model.Observer.RemoveObserver(s.Model.cues)
 	}
-	s.Model.cues = &effectTrack{visible: s.IsUnitVisible, resisted: func(u *ArmyUnit) {
+	s.Model.cues = &effectTrack{visible: s.IsUnitVisible, caption: func(u *ArmyUnit, text string) {
 		s.DamageIndicators = append(s.DamageIndicators, DamageIndicator{
-			X: u.X, Y: u.Y, Resisted: true, Life: 65,
+			X: u.X, Y: u.Y, Caption: text, Life: 65,
 		})
 	}}
 	s.Model.Observer.AddObserver(s.Model.cues)

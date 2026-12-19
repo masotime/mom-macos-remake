@@ -28,6 +28,52 @@ func TestCracksCallHitsSquare(t *testing.T) {
 	}
 }
 
+func TestCracksCallReportsOnlyVisibleOccupants(t *testing.T) {
+	for _, tc := range []struct {
+		unit   units.Unit
+		reason string
+	}{
+		{units.Gorgon, "Flying"},
+		{units.PhantomWarrior, "Non-corporeal"},
+		{units.AirElemental, ""}, // invisible, far from the attackers
+	} {
+		m := planningField(spellbook.Spells{})
+		s := &CombatScreen{Model: m}
+		s.observeEffects()
+		u := m.DefendingArmy.AddUnit(units.MakeOverworldUnit(tc.unit, 0, 0, data.PlaneArcanus))
+		u.Model, u.Team, u.X, u.Y = m, TeamDefender, 3, 3
+		m.setTileUnit(u.X, u.Y, u)
+		hint := s.cracksCallHint(u.X, u.Y)
+		m.doTileTargetSpell(&ProxySpellSystem{Model: m}, spellbook.Spell{Name: "Cracks Call"}, u.X, u.Y)
+		if tc.reason == "" {
+			if hint != "" || len(m.Log) > 0 || len(s.DamageIndicators) > 0 {
+				t.Fatalf("hidden unit disclosed by %q, %v, %v", hint, m.Log, s.DamageIndicators)
+			}
+		} else if hint != tc.reason+" · no effect" || len(m.Log) != 1 || len(s.DamageIndicators) != 1 || s.DamageIndicators[0].Caption != tc.reason {
+			t.Fatalf("%s: hint %q, log %v, indicators %v", tc.unit.Name, hint, m.Log, s.DamageIndicators)
+		}
+	}
+}
+
+func TestAdjacentOutcomeLabels(t *testing.T) {
+	for _, origin := range []image.Point{{160, 89}, {0, 0}, {320, 180}} {
+		var taken []image.Rectangle
+		for i := range 9 {
+			caption := DamageIndicator{Caption: "+4 HP", Count: 30}
+			box := outcomeBox(float64(origin.X+(i%3)*11), float64(origin.Y+(i/3)*5), caption, taken)
+			if !box.In(image.Rect(0, 0, 320, 165)) {
+				t.Fatal("caption clipped", box)
+			}
+			for _, earlier := range taken {
+				if earlier.Overlaps(box) {
+					t.Fatal("overlapping captions", earlier, box)
+				}
+			}
+			taken = append(taken, box)
+		}
+	}
+}
+
 func TestBattleMutationEligibility(t *testing.T) {
 	m := planningField(spellbook.Spells{})
 	u := m.AttackingArmy.units[0]

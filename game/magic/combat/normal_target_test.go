@@ -111,7 +111,7 @@ func TestCurseFeedbackUsesTheActualSave(t *testing.T) {
 		t.Fatal("expected one successful save")
 	}
 	notice := s.DamageIndicators[0]
-	if !notice.Resisted || notice.X != target.X || notice.Y != target.Y {
+	if notice.Caption != "Resisted" || notice.X != target.X || notice.Y != target.Y {
 		t.Fatalf("missing or misplaced resistance indicator %+v", notice)
 	}
 	m.CreateShatterProjectileEffect(100)(target)

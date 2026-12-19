@@ -3107,11 +3107,15 @@ func (model *CombatModel) doTileTargetSpell(spellSystem SpellSystem, spell spell
             if model.ContainsWall(x, y) {
                 model.AddProjectile(spellSystem.CreateDisruptProjectile(x, y))
             }
-            if u := model.GetUnit(x, y); u != nil && !u.IsFlying() && !u.HasAbility(data.AbilityNonCorporeal) {
-                model.AddProjectile(spellSystem.CreateCracksCallProjectile(u))
-            } else {
-                model.tileCast(spell.Name, x, y)
+            if u := model.GetUnit(x, y); u != nil {
+                if reason := u.cracksCallImmunity(); reason != "" {
+                    model.reportOutcome(u, reason, u.action("ignores", "ignore")+" Cracks Call ("+reason+")")
+                } else {
+                    model.AddProjectile(spellSystem.CreateCracksCallProjectile(u))
+                    return
+                }
             }
+            model.tileCast(spell.Name, x, y)
     }
 }
 
@@ -5410,8 +5414,14 @@ func (model *CombatModel) CreateRecallHeroProjectileEffect() func(*ArmyUnit) {
 
 func (model *CombatModel) CreateHealingProjectileEffect() func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
+        before := unit.GetHealth()
         unit.Heal(5)
         model.RemoteHeal(unit, 5)
+        if restored := unit.GetHealth() - before; restored > 0 {
+            model.reportOutcome(unit, fmt.Sprintf("+%d HP", restored), fmt.Sprintf("%s %d HP. HP now %d", unit.action("recovers", "recover"), restored, unit.GetHealth()))
+        } else if before < unit.GetMaxHealth() {
+            model.reportOutcome(unit, "No healing", units.DisplayName(unit.Unit)+" had no healable wounds")
+        }
     })
 }
 
@@ -5836,8 +5846,8 @@ func (model *CombatModel) CreateCracksCallProjectileEffect() func(*ArmyUnit) {
 
         if chance(percent) {
             model.erase(unit)
-        } else if model.outcomeVisible(unit) {
-            model.AddLogEvent(unit.action("escapes", "escape") + " Cracks Call")
+        } else {
+            model.reportOutcome(unit, "Escaped", unit.action("escapes", "escape") + " Cracks Call")
         }
     })
 }
