@@ -30,6 +30,19 @@ try {
     assert(shown.length===7 && pages.textContent.includes("2 × Sorcery spellbook"), "rewards");
     go("#site/Both-39-13");
     assert(pages.querySelectorAll(".map").length===2 && shown.length===93,"tower");
+    if(data.trials){
+        assert(Object.keys(data.trials).length===93, "trial count");
+        go("#site/Myrror-42-26");
+        const trial=pages.querySelector(".trial");
+        trial.open=true;
+        trial.querySelector("details").open=true;
+        assert(selected.turn===505 && trial.textContent.includes("Guardians held") &&
+               trial.querySelector(".log").children.length && !trial.querySelector(".reward") &&
+               document.documentElement.scrollWidth<=innerWidth, "separate Auto loss");
+        go("#site/Arcanus-4-18");
+        assert(!selected.items && pages.querySelector(".trial").textContent.includes("Unguarded"),
+               "separate walk-in");
+    }
     go("#battle/16900");
     assert(shown.length===198 && pages.querySelectorAll("img").length===4,"battle roster");
     filter("Guardians");
@@ -49,7 +62,9 @@ try {
     assert(!shown.length,"no matches");
     $("reset").click();
     go("#check/winner-retained");
-    assert(shown.length===55 && selected.commit==="7d4cd22","separate replay");
+    assert(shown.length===57 && selected.commit==="7d4cd22","separate replay");
+    go("#check/touch-clear");
+    assert(selected.turn===457 && selected.commit==="0e4e873","Death Touch replay");
     go("__FINISH__");
     let photo=pages.querySelector("img");
     function result() {parent.postMessage(photo.naturalWidth===1280?"passed":"missing preview","*");}

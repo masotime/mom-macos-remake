@@ -32,6 +32,8 @@ The [audit](merlin_record.py) checks the launcher and input history, options, st
 
 To rebuild the local [atlas](../../dist/Merlin%20131/index.html), keep the `checks/captures` follow-up screenshots and `effects` Studio gallery beside `atlas`. The publisher uses `cwebp` and `djxl` for missing preview images. The [check index](merlin_checks.tsv) identifies each follow-up by the relevant turn or controlled fixture and the fix commit. The three CSVs beside the atlas expose all opening sites, resolved battles and recorded tactical casts. They stay local.
 
+The optional private `merlin24/trials.jsonl` contains separate Auto tests of the opening guardians. Each site gets the same wounded party from T606, with its original equipment and casting budget. The publisher checks the site, initial party, result and presence of a treasure offer before adding a collapsed **Separate Auto test** to each site. These tests finish before the player accepts any new loot. The three CSVs and the campaign totals exclude them.
+
 ```sh
 python3 macos/playtest/merlin_atlas.py
 python3 macos/playtest/check_merlin_atlas.py --out "$(mktemp -d)"

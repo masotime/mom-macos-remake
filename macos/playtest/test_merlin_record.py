@@ -1,10 +1,27 @@
 """Synthetic expedition receipts. No saves or game data required."""
+import json
 from unittest import TestCase
 
+from merlin_atlas import read_trials
 from merlin_record import arrival, check_clear, check_treasure, opening_sites, outcome
 
 
 class FieldNotesTest(TestCase):
+    def test_trial_cannot_change_campaign_record(self):
+        site = dict(location=["Myrror", 1, 2], kind="Dungeon", guards=["Ghouls"],
+                    turn=5, items=["Reward"])
+        trial = dict(site="Dungeon", key="Myrror-1-2", guards="Ghouls",
+                     result="DefenderWin", troops=[["Scout", 1, 2]], after=[],
+                     mana=[9, 5], skill=[3, 3], recovered=None, treasure=[],
+                     log=[dict(Turn=1, Text="Defender wins!")])
+        line = json.dumps(trial)
+        self.assertEqual(read_trials([site], [line])[trial["key"]]["loot"], [])
+        self.assertEqual(site["items"], ["Reward"])
+        for lines in [[], [line, line], [json.dumps(dict(trial, treasure=["Extra"]))],
+                      [json.dumps(dict(trial, guards="Different"))]]:
+            with self.assertRaises(ValueError):
+                read_trials([site], lines)
+
     def test_battle_sides(self):
         self.assertEqual([outcome(code, True) for code in (1, 2, 3, 4, 7)],
                          ["Won", "Lost", "Retreated", "Enemy fled", "Stalemate"])

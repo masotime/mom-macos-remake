@@ -33,6 +33,8 @@ ef829e2	429	next-updated	Following map input
 6ffa709	0	invisible	Controlled test with concealed Nightblades
 6ffa709	0	detected	Same roster with detection
 b752860	452	plague-risk	Plague forecast at high population
+0e4e873	457	touch-small	Early Death Touch caption on Gargoyles
+0e4e873	457	touch-clear	Great Drake resists Death Touch and takes 15 from the shot
 b752860	469	plague-forecast	Plague as the population shrinks
 b752860	469	plague-tally	Read outbreak status in the town
 5ed35e9	576	curse-before	Confusion on the unit header

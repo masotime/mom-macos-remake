@@ -14,6 +14,35 @@ from merlin_record import audit, ROOT, require
 DEST = root / "dist/Merlin 131"
 
 
+def read_trials(sites, lines):
+    """Validate the separate Auto experiments without adding battles or loot to the run."""
+    expected = {"-".join(map(str, s["location"])): s for s in sites}
+    trials = {}
+    start = None
+    for line in lines:
+        r = json.loads(line)
+        key = r["key"]
+        require(key in expected and key not in trials, f"Unexpected trial {key}")
+        s = expected[key]
+        require(r["site"] == s["kind"] and r["guards"] == ", ".join(s["guards"]),
+                f"Opening guardians differ at {key}")
+        army = r["troops"], r["mana"][0], r["skill"][0]
+        if start is None:
+            start = army
+        require(start == army, f"Different expedition at {key}")
+        state = r["result"]
+        fought = state != "NoCombat"
+        require(state in ("AttackerWin", "DefenderWin", "NoCombat")
+                and bool(s["guards"]) == fought and bool(r.get("log")) == fought
+                and len(r["treasure"]) == int(state != "DefenderWin"),
+                f"Trial result and award disagree at {key}")
+        trials[key] = dict(result=state, party=r["troops"], survivors=r["after"],
+                           mana=r["mana"], skill=r["skill"][0], recovered=r["recovered"] or [],
+                           loot=r["treasure"], log=[[l["Turn"], l["Text"]] for l in r.get("log", [])])
+    require(trials.keys() == expected.keys(), "Missing site trials")
+    return trials
+
+
 def preview(pair):
     """Small browser-friendly copies for readers without native JPEG XL."""
     ident, (path, _) = pair
@@ -73,12 +102,18 @@ def studio_takes(folder, spells):
 
 def publish(data, studio):
     DEST.mkdir(parents=True, exist_ok=True)
+    # Opening guardians against a copy of the last expedition. Keep out
+    # of the three campaign CSVs, the receipt totals and the spell counts.
+    trials = ROOT/"trials.jsonl"
+    if trials.exists():
+        with trials.open() as stream:
+            data["trials"] = read_trials(data["sites"], stream)
     with (here/"merlin_checks.tsv").open() as stream:
         data["checks"] = [dict(name=r["frame"], turn=int(r["turn"]), title=r["inspection"],
                                commit=r["commit"]) for r in csv.DictReader(stream, delimiter="\t")]
     frames = {run+"/"+s["name"]: s for run, deck in
               (("atlas", data["frames"]), ("checks", data["checks"])) for s in deck}
-    require(len(frames) == 839, "Wrong number of captures")
+    require(len(frames) == len(data["frames"])+len(data["checks"]), "Duplicate capture")
     files = publish_frames(frames, DEST, False, source=ROOT)
     for key, (src, dst) in files.items():
         require(dst.stat().st_size == src.stat().st_size > 0, f"Missing archive image {key}")

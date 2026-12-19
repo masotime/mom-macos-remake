@@ -177,6 +177,23 @@ function planeMap(s,plane) {
  return '<h3>'+plane+'</h3><div class="map"><svg viewBox="0 0 60 40" aria-hidden="true"><path fill="#275455" d="'+land+
   '"/><defs><pattern id="grid'+plane+'" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5V0H5" fill="none" stroke="#a4d1d3" opacity=".25" stroke-width=".05"/></pattern></defs><rect width="60" height="40" fill="url(#grid'+plane+')"/></svg>'+markers+'</div>';
 }
+function logRows(entries){
+ return '<div class="log">'+entries.map(([r,l])=>'<div><b>R'+r+'</b><span>'+esc(l)+'</span></div>').join("")+'</div>';
+}
+function trialPage(s){
+ const t=data.trials?.[byPlace(s.location)];
+ if(!t)return "";
+ const party=units=>esc(grouped(units.map(([name,hp,max])=>name+" ("+hp+"/"+max+")"))||"None");
+ const result={AttackerWin:"Expedition won",DefenderWin:"Guardians held",NoCombat:"Unguarded"}[t.result];
+ return '<details class="trial"><summary>Separate Auto test · '+result+'</summary>'+
+  '<p>After the campaign, each site started with its original guards and a fresh copy of the wounded T606 expedition. These tests stop at the treasure offer. Their results are excluded from the campaign totals.</p>'+
+  '<p><b>Starting force</b> · '+party(t.party)+'</p>'+
+  '<p><b>Survivors</b> · '+party(t.survivors)+'</p>'+
+  '<small>Starting skill '+t.skill+' · Mana '+t.mana[0]+' → '+t.mana[1]+' before rewards</small>'+
+  (t.recovered.length?'<p><b>Recovered equipment</b> · '+esc(t.recovered.join(", "))+'</p>':"")+
+  '<p><b>Trial offer</b> · '+esc(t.loot[0]||"None")+'</p>'+
+  (t.log.length?'<details><summary>Trial log · '+t.log.length+' entries</summary>'+logRows(t.log)+'</details>':"")+'</details>';
+}
 function sitePage(s){
  const summary=s.turn?(s.fights.length?"Merlin won here on ":"Merlin entered without a fight on ")+turns(s)+"."
    :"Other forces finished this site. The recorder does not identify the victor.";
@@ -191,6 +208,7 @@ function sitePage(s){
    s.planes.map(plane=>planeMap(s,plane)).join("")+
    '<small>Terrain on T606 · Select an opening site to see its history. A shared tower counts once.</small>'+
    (relevant.length?'<h3>Campaign captures</h3>'+photos(relevant):"")+
+   trialPage(s)+
    '<details><summary>How to read this survey</summary><p>The two planes contain 30 nodes, 57 dwellings and 6 shared towers. Merlin collected 46 rewards. His forces lost or retreated at two sites later finished by others. A further Ruins marker appeared briefly at Arcanus (13, 14) on T161, where Freya had founded Vordinax. It is outside the January inventory. By T606 no encounters remained. Control of a cleared node can still change.</p></details>';
 }
 function battlePage(b){
@@ -207,8 +225,8 @@ function battlePage(b){
    '<h3>Spell log</h3>'+(castNames.length?castNames.map(n=>link(spellByName[n],n)).join("")+
    b.log.filter(pair=>/ casts? /.test(pair[1])).map(([r,l])=>'<small>Round '+r+' · '+esc(l)+'</small>').join(""):'<p>No casts recorded.</p>')+
    (pics.length?'<h3>Campaign captures</h3>'+photos(pics):'<small>No named capture in this battle.</small>')+
-   (b.log.length?'<details><summary>Complete combat log · '+b.log.length+' entries</summary><div class="log">'+
-    b.log.map(([r,l])=>'<div><b>R'+r+'</b><span>'+esc(l)+'</span></div>').join("")+'</div></details>':"<p>No combat messages were recorded before retreat.</p>");
+   (b.log.length?'<details><summary>Complete combat log · '+b.log.length+' entries</summary>'+
+    logRows(b.log)+'</details>':"<p>No combat messages were recorded before retreat.</p>");
 }
 function spellPage(s){
  let heroCasts=s.fights.filter(b=>b.spells.some(([u,v])=>u==="Merlin"&&v===s.name));
