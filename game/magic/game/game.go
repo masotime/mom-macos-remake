@@ -5379,7 +5379,6 @@ func (game *Game) CreateOutpost(settlers units.StackUnit, player *playerlib.Play
     game.GetMap(settlers.GetPlane()).SetRoad(settlers.GetX(), settlers.GetY(), settlers.GetPlane() == data.PlaneMyrror)
 
     player.RemoveUnit(settlers)
-    player.SelectedStack = nil
     player.AddCity(newCity)
     player.LiftFogSquare(newCity.X, newCity.Y, 2, newCity.Plane)
     for _, other := range game.Model.Players {
@@ -5405,14 +5404,14 @@ func (game *Game) DoBuildAction(player *playerlib.Player){
     powers, allowed := game.buildAction(player)
     if allowed {
         if powers.CreateOutpost {
-            // search for the settlers (the only unit with the create outpost ability
             game.settleStack(player, player.SelectedStack)
+            game.afterFieldAction(player)
             return
         }
 
         if powers.Meld {
             game.tryMeldNode(player.SelectedStack, player)
-            game.RefreshUI()
+            game.afterFieldAction(player)
             return
         }
 
@@ -5427,10 +5426,7 @@ func (game *Game) DoBuildAction(player *playerlib.Player){
                     }
                 }
 
-                player.SelectedStack.EnableMovers()
-
-                // player.SelectedStack.ExhaustMoves()
-                game.RefreshUI()
+                game.afterFieldAction(player)
                 return
             }
 

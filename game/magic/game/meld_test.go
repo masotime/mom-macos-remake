@@ -1,16 +1,62 @@
 package game
 
 import (
+	"image"
+	"testing"
+	"testing/fstest"
+
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
+	"github.com/kazzmir/master-of-magic/lib/lbx"
 	"github.com/kazzmir/master-of-magic/lib/set"
-	"image"
-	"testing"
 )
+
+func TestFieldActionResumesOrders(t *testing.T) {
+	for _, action := range []string{"meld", "escorted", "outpost", "purify", "last"} {
+		t.Run(action, func(t *testing.T) {
+			g, p, _, _ := turnWorld()
+			g.Cache = lbx.MakeLbxCache(fstest.MapFS{})
+			world := g.Model.ArcanusMap
+			pos := image.Pt(10, 4)
+			raw := units.MagicSpirit
+			switch action {
+			case "purify":
+				world.SetCorruption(pos.X, pos.Y)
+				raw = units.OrcShamans
+			case "outpost":
+				raw = units.OrcSettlers
+			default:
+				world.ExtraMap[pos] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindMagicNode: &maplib.ExtraMagicNode{}}
+			}
+			worker := armyMember(p, raw, pos.X)
+			s := p.FindStackByUnit(worker)
+			p.SelectedStack = s
+			var want *player.UnitStack
+			if action != "last" {
+				want = p.FindStackByUnit(armyMember(p, units.OrcSpearmen, 3))
+			}
+			if action == "escorted" {
+				s.SetActive(armyMember(p, units.OrcSwordsmen, pos.X), false)
+				want = s
+			}
+			g.DoBuildAction(p)
+			if action == "purify" {
+				if worker.GetBusy() != units.BusyStatusPurify {
+					t.Fatal("purification failed")
+				}
+			} else if p.FindStackByUnit(worker) != nil {
+				t.Fatal("worker was not consumed")
+			}
+			if p.SelectedStack != want || (want != nil && len(want.ActiveUnits()) != 1) {
+				t.Fatal("ready unit skipped after field action")
+			}
+		})
+	}
+}
 
 func TestMeldSelection(t *testing.T) {
 	m, _, _ := raidWorld()

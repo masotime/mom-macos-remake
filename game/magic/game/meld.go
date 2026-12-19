@@ -76,3 +76,15 @@ func (g *Game) tryMeldNode(s *player.UnitStack, p *player.Player) bool {
 	}
 	return ok
 }
+
+// Consuming the last unit can clear the selection. Give any escort
+// still able to act first choice, then resume the usual order cycle.
+func (g *Game) afterFieldAction(p *player.Player) {
+	if s := p.SelectedStack; s != nil && s.HasMoves() {
+		s.EnableMovers()
+		s.DisableNonTransport()
+		g.RefreshUI()
+		return
+	}
+	g.DoNextUnit(p)
+}
