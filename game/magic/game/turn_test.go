@@ -6,6 +6,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -98,6 +99,72 @@ func TestPaidSpellAwaitsAction(t *testing.T) {
 	g.DoNextTurn()
 	if !ok || p.Mana != mana-20 || q.CastingSpell.Valid() || q.HasEnchantment(data.EnchantmentAwareness) {
 		t.Fatal("paid spell couldn't be interrupted", p.Mana, mana)
+	}
+}
+
+func TestTownSpellBeforeAutomaticMovement(t *testing.T) {
+	useHDMap(t)
+	for _, tc := range []string{"cast", "cancel", "retry", "still casting"} {
+		t.Run(tc, func(t *testing.T) {
+			g, p, _, _ := turnWorld()
+			armyMember(p, units.OrcSpearmen, 3)
+			army := p.Stacks[0]
+			army.CurrentPath = pathfinding.Path{{4, 4}}
+			town := p.GetCities()[0]
+			p.OrderSpell(spellbook.Spell{Name: "Gaia's Blessing", CastCost: 20, Magic: data.NatureMagic, Eligibility: spellbook.EligibilityOverlandOnly})
+			if tc != "still casting" {
+				p.RemainingCastingSkill = 25
+				if !p.AdvanceCasting() {
+					t.Fatal("spell payment")
+				}
+			}
+			g.StartPlayerTurn(p)
+			if tc != "still casting" {
+				if len(g.Events) != 1 {
+					t.Fatalf("wanted only the targeting prompt, got %d events", len(g.Events))
+				}
+				target := (<-g.Events).(*GameEventSelectLocationForSpell)
+				if tc == "retry" {
+					town.AddEnchantment(data.CityEnchantmentGaiasBlessing, p.GetBanner())
+					target.SelectedFunc(func() error { return nil }, town.X, town.Y)
+					if len(g.Events) != 2 {
+						t.Fatal("expected notice and another target prompt")
+					}
+					<-g.Events
+					target = (<-g.Events).(*GameEventSelectLocationForSpell)
+					town.CancelEnchantment(data.CityEnchantmentGaiasBlessing, p.GetBanner())
+				}
+				if tc != "cancel" {
+					target.SelectedFunc(func() error { return nil }, town.X, town.Y)
+					if len(g.Events) == 0 {
+						t.Fatal("missing town spell")
+					}
+					if e, ok := (<-g.Events).(*GameEventTownSpell); !ok || e.Scene.Name != "Gaia's Blessing" {
+						t.Fatal("army moved ahead of the town spell")
+					}
+					for len(g.Events) > 0 {
+						if _, ok := (<-g.Events).(*GameEventRefreshUI); !ok {
+							t.Fatal("unexpected movement during the spell")
+						}
+					}
+				}
+				if !g.resumeMovementAfterSpell() || g.resumeMovementAfterSpell() {
+					t.Fatal("expected exactly one resumption")
+				}
+			}
+			moves, cameras := 0, 0
+			for len(g.Events) > 0 {
+				switch (<-g.Events).(type) {
+				case *GameEventMoveCamera:
+					cameras++
+				case *GameEventMoveUnit:
+					moves++
+				}
+			}
+			if p.SelectedStack != army || moves != 1 || cameras != 1 {
+				t.Fatalf("route lost or repeated, %d moves and %d camera jumps", moves, cameras)
+			}
+		})
 	}
 }
 

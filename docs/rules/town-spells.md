@@ -4,6 +4,8 @@
 
 A successful cast opens on the town as it looked **before** the spell. After the window expands, the sound effect and the transformation start together. The result stays on screen until a click or Escape. Hover over buildings to identify them after the effect settles.
 
+When a spell finishes at the start of your turn, the first army waits for targeting, any retries, the ward choice and the cutscene to finish. Closing the scene or cancelling the cast resumes the normal camera jump and route once. [Turn handling](../../game/magic/game/turn.go) defers selection until [the event queue](../../game/magic/game/game.go) empties. This avoids putting an automatic move ahead of events that only exist after you choose the town. See [TestTownSpellBeforeAutomaticMovement](../../game/magic/game/turn_test.go).
+
 | Cast | HD transition |
 | --- | --- |
 | Wall of Fire, Wall of Darkness | Flame or violet shadow spreads from the gate along both sides of the wall and settles into the animated perimeter. |

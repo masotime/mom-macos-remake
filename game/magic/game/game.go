@@ -379,6 +379,7 @@ type Game struct {
     DebugMode bool
 
     MovingStack *playerlib.UnitStack
+    movementAfterSpell *playerlib.Player
 
     HudUI *uilib.UI
     WatchUI *uilib.UI
@@ -2735,7 +2736,9 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
 
                 lastEvent = event
             default:
-                return
+                if !game.resumeMovementAfterSpell() {
+                    return
+                }
         }
     }
 }

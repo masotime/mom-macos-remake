@@ -176,16 +176,17 @@ func (g *Game) EndOfTurn() {
 
 // A paid spell waits for its owner's action phase. For example, the
 // human can blast an AI order after payment but before it takes effect.
-func (g *Game) resolvePaidOrder(p *player.Player) {
+func (g *Game) resolvePaidOrder(p *player.Player) bool {
 	spell := p.CastingSpell
 	if !spell.Valid() || p.RemainingSpellCost() != 0 {
-		return
+		return false
 	}
 	g.doCastSpell(p, spell)
 	p.InterruptCastingSpell()
 	if p.Banished && spell.Name == "Spell of Return" {
 		p.OrderSpell(spell)
 	}
+	return true
 }
 
 func (g *Game) StartPlayerTurn(p *player.Player) {
@@ -208,8 +209,28 @@ func (g *Game) StartPlayerTurn(p *player.Player) {
 		g.makeOffers(p)
 		p.UpdateFogVisibility()
 	}
-	g.resolvePaidOrder(p)
+	// A target choice can enqueue a retry, a ward choice and finally a
+	// cutscene. Even the first camera jump must wait for the entire chain.
+	if g.resolvePaidOrder(p) && p.IsHuman() && len(g.Events) > 0 {
+		g.movementAfterSpell = p
+		return
+	}
 	g.selectTurnStack(p)
+}
+
+// Called when the event queue is empty, including after a cancelled cast.
+// Selecting the first army can itself enqueue a move. Resume exactly once.
+func (g *Game) resumeMovementAfterSpell() bool {
+	p := g.movementAfterSpell
+	if p == nil {
+		return false
+	}
+	g.movementAfterSpell = nil
+	if p.Defeated || p.Skip || g.Model.CurrentPlayer != 0 || g.Model.GetHumanPlayer() != p {
+		return false
+	}
+	g.selectTurnStack(p)
+	return true
 }
 
 // The rival planning loop precedes the movement loop. A newly completed
