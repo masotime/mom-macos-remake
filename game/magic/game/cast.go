@@ -1531,10 +1531,9 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
             selectMessage = fmt.Sprintf("Recall one unit to %s on %s. Units already there stay in place.", circle.Name, circle.Plane)
         }
     }
-    if spell.Name == "Earth Lore" {
-        task.earthLore = true
+    if spell.Name == "Earth Lore" || spell.Name == "Enchant Road" {
         task.title = spell.Name
-        task.details = func(dst *ebiten.Image){ game.hd.drawLoreTask(dst, loreUnknown(game.Camera, &overworld)) }
+        task.areaSpell = spell.Name
     }
     game.pushTask(&overworld, ui, task)
     defer game.PopDrawer()
@@ -1566,12 +1565,14 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                 tileX = overworld.Map.WrapX(tileX)
                 switch locationType {
                     case LocationTypeAny:
+                        if scale.Wide && task.areaSpell != "" {
+                            cam := game.hd.project(game.Camera, overworld.Map.Height())
+                            preview := game.hd.previewArea(task.areaSpell, cam, &overworld, image.Pt(x, y))
+                            if !preview.ready { break }
+                            return overworld.Map.WrapX(preview.target.X), preview.target.Y, false
+                        }
                         if spell.Name == "Earth Lore" {
-                            if scale.Wide && !game.hd.confirmLore(game.Camera, &overworld, image.Pt(x,y)) {
-                                game.doMoveCamera(yield, tileX, tileY)
-                                break
-                            }
-                            return overworld.Map.WrapX(game.Camera.X), earthLoreY(game.Camera.Y, overworld.Map.Height()), false
+                            return overworld.Map.WrapX(game.Camera.X), game.Camera.Y, false
                         }
                         return tileX, tileY, false
                     case LocationTypeLand:

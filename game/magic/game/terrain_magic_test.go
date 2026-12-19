@@ -127,25 +127,85 @@ func TestLoreFrameAndFog(t *testing.T) {
 		p := g.Model.Players[0]
 		p.ArcanusFog = w.Fog
 		cam := g.Camera
-		cam.X, cam.Y = tc.X, tc.Y
+		cam.X, cam.Y = tc.X+3, tc.Y
 		w.Fog[tc.X][tc.Y] = data.FogTypeVisible
 		w.Fog[(tc.X+1)%30][tc.Y] = data.FogTypeExplored
-		if got := loreUnknown(cam, w); got != 166 {
-			t.Fatal(tc, got)
-		}
+		v := &g.hd
 		for level := hdMinZoom; level <= 12; level++ {
-			v := &g.hd
 			v.setZoom(level)
-			box := v.loreFrame(v.project(cam, w.Map.Height()), w.Map.Height())
-			inner := box.Intersect(v.mapRect())
-			if !v.confirmLore(cam, w, inner.Min) || !v.confirmLore(cam, w, inner.Max.Sub(image.Pt(1, 1))) || v.confirmLore(cam, w, box.Min.Sub(image.Pt(1, 0))) || v.confirmLore(cam, w, box.Max) {
-				t.Fatal(tc, level, box)
+			projected := v.project(cam, w.Map.Height())
+			r := v.tileRect(projected, tc.X, tc.Y).Intersect(v.mapRect())
+			for _, at := range []image.Point{r.Min, r.Max.Sub(image.Pt(1, 1))} {
+				area := v.previewArea("Earth Lore", projected, w, at)
+				if !area.ready || area.target != tc || area.unknown != 166 ||
+					area.tiles.Min.X != tc.X-7 || area.tiles.Size() != image.Pt(14, 12) {
+					t.Fatal(tc, level, at, area)
+				}
+				at.X = r.Max.X
+				next := v.previewArea("Earth Lore", projected, w, at)
+				if next.tiles != area.tiles.Add(image.Pt(1, 0)) {
+					t.Fatal("frame did not follow cursor", level, area, next)
+				}
+			}
+			if v.previewArea("Earth Lore", projected, w, v.mapRect().Max).ready {
+				t.Fatal("sidebar confirmed a cast")
 			}
 		}
 		g.applyTerrainMagic(p, spellbook.Spell{Name: "Earth Lore"}, terrainTarget{PlanePoint: data.PlanePoint{X: tc.X, Y: tc.Y}})
-		if loreUnknown(cam, w) != 0 || g.hd.confirmLore(cam, w, image.Pt(1050, 765)) {
-			t.Fatal("duplicate reveal", tc)
+		projected := v.project(cam, w.Map.Height())
+		at := v.tileRect(projected, tc.X, tc.Y).Intersect(v.mapRect()).Min
+		if a := v.previewArea("Earth Lore", projected, w, at); a.ready || a.unknown != 0 {
+			t.Fatal("duplicate reveal", tc, a)
 		}
+	}
+}
+
+func TestRoadPreviewMatchesWrappedCast(t *testing.T) {
+	g, w := navigationWorld()
+	m := g.Model.ArcanusMap
+	v := &g.hd
+	cam := v.project(g.Camera, m.Height())
+	for x := range w.Fog {
+		for y := range w.Fog[x] {
+			w.Fog[x][y] = data.FogTypeExplored
+		}
+	}
+	// The copy of column 29 left of column zero, at the north pole.
+	cursor := v.tileRect(cam, -1, 0).Min.Add(image.Pt(2, 2))
+	preview := func() areaPreview { return v.previewArea("Enchant Road", cam, w, cursor) }
+	m.SetRoad(1, 2, true)
+	m.SetRoad(2, 2, false)
+	m.SetRoad(0, 3, false)
+	if preview().ready {
+		t.Fatal("only enchanted and out-of-area roads")
+	}
+	m.SetRoad(0, 1, false)
+	m.SetRoad(27, 2, false)
+	w.Fog[0][1] = data.FogTypeUnexplored
+	a := preview()
+	if !a.ready || a.unknown != 1 || a.tiles != image.Rect(-3, 0, 2, 3) || len(a.roads) != 1 || a.roads[0] != image.Pt(-3, 2) {
+		t.Fatal("leaked or misplaced road", a)
+	}
+	w.Fog[29][0] = data.FogTypeUnexplored
+	if preview().ready {
+		t.Fatal("aimed at uncharted center")
+	}
+	w.Fog[29][0], w.Fog[0][1] = data.FogTypeVisible, data.FogTypeExplored
+	if len(preview().roads) != 2 {
+		t.Fatal("missing road")
+	}
+	g.applyTerrainMagic(g.Model.Players[0], spellbook.Spell{Name: "Enchant Road"}, terrainTarget{PlanePoint: data.PlanePoint{X: a.target.X, Y: a.target.Y}})
+	for pos, extra := range m.ExtraMap {
+		road := extra[maplib.ExtraKindRoad].(*maplib.ExtraRoad)
+		if road.Enchanted != (pos.X != 2 && pos.Y != 3) {
+			t.Fatal("cast did not match preview", pos)
+		}
+	}
+	if preview().ready {
+		t.Fatal("double cast")
+	}
+	if r := terrainSpellArea("Enchant Road", 0, 10, m.Height()); r.Size() != image.Pt(5, 5) {
+		t.Fatal(r)
 	}
 }
 

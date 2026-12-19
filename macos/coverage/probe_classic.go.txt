@@ -164,9 +164,14 @@ func (q *audit) fieldOrders() {
 	q.window("QB03")
 	s.CurrentPath = nil
 	spells := q.AllSpells()
+	// The spell preview follows the pointer. Park it inside the viewport.
+	area := q.hd.mapRect()
+	cursor := area.Min.Add(area.Size().Div(2))
+	inputmanager.CoveragePointer(cursor.X, cursor.Y, "")
 	q.inspect("QB04", 5, func(y coroutine.YieldFunc) {
 		q.selectLocationForSpell(y, spells.FindByName("Earth Lore"), p, LocationTypeAny)
 	})
+	inputmanager.CoveragePointer(-1, -1, "")
 	spell := spells.FindByName("Word of Recall")
 	q.inspect("QB05", 5, func(y coroutine.YieldFunc) { q.selectLocationForSpell(y, spell, p, LocationTypeFriendlyUnit) })
 

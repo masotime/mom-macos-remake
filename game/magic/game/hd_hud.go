@@ -148,12 +148,6 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 	}
 	world.DrawOverworld(v.world, ebiten.GeoM{})
 	paint(screen, v.world, rect)
-	if task != nil && task.earthLore {
-		area := v.loreFrame(world.Camera, world.Map.Height())
-		view := screen.SubImage(rect).(*ebiten.Image)
-		frame(view, area, brass, 5)
-		frame(view, area.Inset(1), gold, 2)
-	}
 	frame(screen, rect, brass, 3)
 	if game.WatchMode && task == nil {
 		game.drawWatch(screen, world)
@@ -224,11 +218,11 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 		label(screen, n, x+27, 468, 33, 73, false, cream)
 	}
 	hdRule(screen, cx, 508, 378)
-	if point.In(rect) && game.State == GameStateRunning {
+	if point.In(rect) && game.State == GameStateRunning && (task == nil || task.areaSpell == "") {
 		v.highlight(screen, game, world, point)
 	}
 	if task != nil {
-		task.draw(screen, v)
+		task.draw(screen, v, world, point)
 		return
 	}
 	stack := p.SelectedStack

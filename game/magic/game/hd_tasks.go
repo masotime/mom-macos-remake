@@ -1,15 +1,12 @@
 package game
 
 import (
-	"fmt"
 	"image"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
-	"github.com/kazzmir/master-of-magic/game/magic/camera"
-	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
@@ -23,7 +20,7 @@ type hdMapTask struct {
 	title          string
 	details        func(*ebiten.Image)
 	plane, confirm bool
-	earthLore      bool
+	areaSpell      string
 	canConfirm     func() bool
 }
 
@@ -37,9 +34,13 @@ func (v *hdView) taskCancel(dual bool) image.Rectangle {
 	}
 	return bounds(v.center()-192, 1319, 384, 68)
 }
-func (t *hdMapTask) draw(dst *ebiten.Image, v *hdView) {
+func (t *hdMapTask) draw(dst *ebiten.Image, v *hdView, world *Overworld, point image.Point) {
 	label(dst, t.title, v.center(), 550, 35, 370, true, gold)
-	t.details(dst)
+	if t.areaSpell != "" {
+		v.drawAreaSpell(dst, t.areaSpell, world, point)
+	} else {
+		t.details(dst)
+	}
 	hdRule(dst, v.center(), 1289, 374)
 	if t.confirm {
 		hdButton(dst, v.action(2), "OK", t.ready(), t.ready())
@@ -112,47 +113,4 @@ func (game *Game) updateTask(yield coroutine.YieldFunc, ui *uilib.UI) bool {
 	}
 	ui.StandardUpdate()
 	return false
-}
-
-func (v *hdView) loreFrame(projected camera.Camera, height int) image.Rectangle {
-	area := earthLoreTiles(projected.X, projected.Y, height)
-	return v.tileRect(projected, area.Min.X, area.Min.Y).Union(v.tileRect(projected, area.Max.X-1, area.Max.Y-1))
-}
-
-func loreUnknown(cam camera.Camera, w *Overworld) int {
-	area := earthLoreTiles(cam.X, cam.Y, w.Map.Height())
-	n := 0
-	for x := area.Min.X; x < min(area.Max.X, area.Min.X+w.Map.Width()); x++ {
-		for y := area.Min.Y; y < area.Max.Y; y++ {
-			if w.Fog.GetFog(w.Map.WrapX(x), y) == data.FogTypeUnexplored {
-				n++
-			}
-		}
-	}
-	return n
-}
-
-// An HD map can be considerably wider than the spell's reach.
-// Clicking outside the frame moves it instead of confirming the old target.
-func (v *hdView) confirmLore(cam camera.Camera, w *Overworld, p image.Point) bool {
-	height := w.Map.Height()
-	return p.In(v.loreFrame(v.project(cam, height), height)) && loreUnknown(cam, w) > 0
-}
-
-func (v *hdView) drawLoreTask(dst *ebiten.Image, n int) {
-	text := fmt.Sprintf("%d new tiles", n)
-	if n == 1 {
-		text = "1 new tile"
-	}
-	if n == 0 {
-		text = "Already explored"
-	}
-	label(dst, text, v.center(), 705, 39, 365, true, gold)
-	label(dst, "14 × 12 area", v.center(), 760, 31, 355, false, cream)
-	msg := "Click inside the frame to reveal it. Click outside to move it."
-	if n == 0 {
-		msg = "Click the map to move the frame to unexplored land or water."
-	}
-	v.taskText(dst, msg)
-	label(dst, "Right-click to recenter anywhere.", v.center(), 1130, 28, 361, false, cream)
 }

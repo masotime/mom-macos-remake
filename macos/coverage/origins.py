@@ -43,7 +43,12 @@ def label_paintings(inject, game):
         inject(game / path, edits)
     # All exposures share one texture with successive WritePixels uploads.
     inject(game/"cinema/reel.go", [
-        ("a.current = 0", 'info, err := r.src.Stat()\n\tif err != nil { panic(err) }\n\tebiten.CoverageTag(a.image, "cinema/"+info.Name())\n\ta.current = 0')
+        # The native decoder only implements io.Closer. Record the file at
+        # selection time so both local movies and source reels are traced.
+        ("type reel struct {", "type reel struct {\n\tcoverageName string"),
+        ("r := &reel{Timeline: role.Timeline()}", 'r := &reel{Timeline: role.Timeline(), coverageName: name + ".reel"}'),
+        ("r.src, err = openMovie(", 'r.coverageName = name + ".mov"\n\t\tr.src, err = openMovie('),
+        ("a.current = 0", 'ebiten.CoverageTag(a.image, "cinema/"+r.coverageName)\n\ta.current = 0'),
     ])
     # This badge is itself a texture composed from two images and vector work.
     inject(game/"skin/honors.go", [('return image\n', 'return ebiten.CoverageTag(image, "skin/honors.go")\n')])

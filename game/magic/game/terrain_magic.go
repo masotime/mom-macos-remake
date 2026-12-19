@@ -13,18 +13,18 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
-func earthLoreY(y, height int) int {
-	if height < 12 {
-		return height / 2
+// Keep the footprint continuous across the seam. Wrap only the squares
+// being read or changed. Earth Lore shifts at a pole like the DOS viewport.
+// Enchant Road stays on the selected square and clips the outer rows.
+func terrainSpellArea(name string, x, y, height int) image.Rectangle {
+	switch name {
+	case "Earth Lore":
+		top := max(0, min(y-6, height-12))
+		return image.Rect(x-7, top, x+7, min(height, top+12))
+	case "Enchant Road":
+		return image.Rect(x-2, max(0, y-2), x+3, min(height, y+3))
 	}
-	return max(6, min(height-6, y))
-}
-
-// Keep this rectangle unwrapped so it projects to a continuous frame
-// across the seam. Wrap individual squares only when reading or exploring.
-func earthLoreTiles(x, y, height int) image.Rectangle {
-	center := earthLoreY(y, height)
-	return image.Rect(x-7, max(0, center-6), x+7, min(height, center+6))
+	return image.Rectangle{}
 }
 
 type terrainRitual struct {
@@ -128,18 +128,14 @@ func (g *Game) applyTerrainMagic(p *player.Player, s spellbook.Spell, pos terrai
 	}
 	x = m.WrapX(x)
 	switch s.Name {
-	case "Earth Lore":
-		area := earthLoreTiles(x, y, m.Height())
-		for tx := area.Min.X; tx < area.Max.X; tx++ {
+	case "Earth Lore", "Enchant Road":
+		area := terrainSpellArea(s.Name, x, y, m.Height())
+		for col := area.Min.X; col < min(area.Max.X, area.Min.X+m.Width()); col++ {
+			tx := m.WrapX(col)
 			for ty := area.Min.Y; ty < area.Max.Y; ty++ {
-				p.ExploreFogSquare(tx, ty, 0, plane)
-			}
-		}
-	case "Enchant Road":
-		for dx := -2; dx <= 2; dx++ {
-			tx := m.WrapX(x + dx)
-			for ty := max(0, y-2); ty <= min(m.Height()-1, y+2); ty++ {
-				if m.ContainsRoad(tx, ty) {
+				if s.Name == "Earth Lore" {
+					p.ExploreFogSquare(tx, ty, 0, plane)
+				} else if m.ContainsRoad(tx, ty) {
 					m.SetRoad(tx, ty, true)
 				}
 			}
