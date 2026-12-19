@@ -26,11 +26,15 @@ The campaign command accepts no launch flags. Its separate binary retains the op
 
 ### Verify the Merlin expedition
 
+See the [campaign report](../../docs/rules/merlin.md) for the saved custom wizard, the two-plane survey, the loss to Sss’ra and the changes tested along the way. This is a separate run from the earlier 1,356-turn sample.
+
 On the recording Mac, run `python3 macos/playtest/merlin_record.py` after the game has ended. This is an audit of a particular archived campaign. It needs the private `.build/campaign/merlin24/` directory with its original `campaign-player`, the `atlas` recording, the isolated preset and the saves. The field recorder also sampled the human fog, visible armies, rendered labels and resolved battle logs. Ordinary Freya recordings lack these fields.
 
 The [audit](merlin_record.py) checks the launcher and input history, options, starting economy, troops and visibility. It compares the selected preset with the human wizard, then reconciles the opening site inventory with both planes at clearance and in the late autosave. A guardian win needs a treasure screen. Walk-ins need an exploration prompt and a matching group arriving at the site. Book counts, retorts and currency change on acceptance. The check follows the queue for artifacts, learned spells and prisoners. Run the synthetic tests without any player data via `python3 -m unittest discover -s macos/playtest -p 'test_*.py'`.
 
 To rebuild the local [atlas](../../dist/Merlin%20131/index.html), keep the `checks/captures` follow-up screenshots and `effects` Studio gallery beside `atlas`. The publisher uses `cwebp` and `djxl` for missing preview images. The [check index](merlin_checks.tsv) identifies each follow-up by the relevant turn or controlled fixture and the fix commit. The three CSVs beside the atlas expose all opening sites, resolved battles and recorded tactical casts. They stay local.
+
+Choose **Sites → Books & retorts** to inspect the four book finds and three retorts. The nearest saves on each side of a book reward show which spells entered the research pool. The same information appears in `sites.csv`. In **Spells → Mass Invisibility**, the two site links distinguish the research unlock on T523 from the treasure that taught the spell on T583.
 
 The optional private `merlin24/trials.jsonl` contains separate Auto tests of the opening guardians. Each site gets the same wounded party from T606, with its original equipment and casting budget. The publisher checks the site, initial party, result and presence of a treasure offer before adding a collapsed **Separate Auto test** to each site. These tests finish before the player accepts any new loot. The three CSVs and the campaign totals exclude them.
 

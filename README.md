@@ -103,7 +103,7 @@ Back up `~/Library/Application Support/Master of Magic HD/` separately for perso
 | Review or change the opening | [Shots, lighting, audio and playback](macos/opening/cinema/README.md) |
 | Edit unit models and animations | [Blender guide](macos/art/figure/README.md) · [Scene inventory](macos/art/figure/scenes.tsv) · [Unit roster](game/magic/combat/hdart/roster.tsv) |
 | Run repeated builds and tests | [Temporary Go build cache](macos/coverage/README.md#keeping-the-go-build-cache-small) |
-| Review previous work | [Standard campaign](docs/rules/campaign.md) · [Earlier sample](macos/playtest/journal.md) · [Graphics changes](macos/coverage/changes.md) · [Screen guide](macos/coverage/guide.md) |
+| Review previous work | [Merlin expedition](docs/rules/merlin.md) · [Standard campaign](docs/rules/campaign.md) · [Earlier sample](macos/playtest/journal.md) · [Graphics changes](macos/coverage/changes.md) · [Screen guide](macos/coverage/guide.md) |
 
 Some development notes link to local `dist/` galleries and private test campaigns. These are historical references. The reconstruction steps above run without them.
 
