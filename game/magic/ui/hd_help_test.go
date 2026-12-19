@@ -7,11 +7,43 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/help"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
+
+func TestEffectCardRules(t *testing.T) {
+	dir := os.Getenv("MOM_DATA")
+	if dir == "" {
+		t.Skip("set MOM_DATA to check card headings against local help")
+	}
+	book, err := help.ReadHelpFromCache(lbx.MakeLbxCache(os.DirFS(dir)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, effect := range []data.UnitEnchantment{
+		data.UnitEnchantmentHolyWeapon, data.UnitEnchantmentHeroism,
+		data.UnitEnchantmentBlackChannels, data.UnitCurseWeb,
+	} {
+		topics := book.GetEntriesByName(effect.Name())
+		if len(topics) == 0 {
+			t.Errorf("no help for %s", effect.Name())
+			continue
+		}
+		card := topics[0]
+		want := hdInstructions(card)
+		card.Headline = effect.Name()
+		if got := hdInstructions(card); got.Text == card.Text || got.Text != want.Text || got.Headline != card.Headline {
+			t.Errorf("card lost rule text or display title for %s", card.Headline)
+		}
+		card.Text = "Alternate campaign rules"
+		if hdInstructions(card) != card {
+			t.Errorf("replaced a custom rule for %s", card.Headline)
+		}
+	}
+}
 
 func TestHelpArtworkAndBounds(t *testing.T) {
 	dir := os.Getenv("MOM_DATA")

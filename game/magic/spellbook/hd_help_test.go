@@ -54,3 +54,29 @@ func TestCastingTopics(t *testing.T) {
 		t.Fatalf("only %d spells", count)
 	}
 }
+
+func TestStudyRules(t *testing.T) {
+	dir := os.Getenv("MOM_DATA")
+	if dir == "" {
+		t.Skip("set MOM_DATA for the spell descriptions")
+	}
+	descs, err := ReadSpellDescriptionsFromCache(lbx.MakeLbxCache(os.DirFS(dir)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		index      int
+		name, hint string
+	}{
+		{124, "Holy Weapon", "before battle"},
+		{130, "Heroism", "Warlord and Crusade"},
+	} {
+		content := studyDescription(test.name, descs[test.index])
+		if !strings.Contains(content, test.hint) || len(skin.Lines(content, 129, 4.6)) > 3 {
+			t.Errorf("missing or overflowing rule for %s", test.name)
+		}
+		if studyDescription(test.name, "Custom") != "Custom" {
+			t.Errorf("overwrote custom summary for %s", test.name)
+		}
+	}
+}

@@ -2,6 +2,8 @@ package spellbook
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
 	"image"
 	"image/color"
@@ -239,6 +241,22 @@ func referencePrice(s Spell, caster SpellCaster, skill int) (string, string) {
 	return price, duration(turns) + " at current skill"
 }
 
+// The short book entries come from a different catalog than right-click
+// help. Preserve translations and modded rules just as the help panel does.
+func studyDescription(name, original string) string {
+	switch name {
+	case "Holy Weapon":
+		if key := sha256.Sum256([]byte(original)); binary.BigEndian.Uint64(key[:]) == 0x2a36e4598307de07 {
+			return "Cast before battle for magical weapons and +10% to hit. Casting during battle gives no bonus."
+		}
+	case "Heroism":
+		if key := sha256.Sum256([]byte(original)); binary.BigEndian.Uint64(key[:]) == 0x7243b098f78d780d {
+			return "Raises a unit to at least Elite or a hero to Commander. Warlord and Crusade each add one rank."
+		}
+	}
+	return original
+}
+
 func drawStudy(dst *ebiten.Image, pages []Page, left, right int, known Spells, researching, learned Spell, progress int, points float64, skill int, descs []string, caster SpellCaster, picking bool, hover int, a float32) {
 	parchment(dst, image.Rect(0, 0, 320, 200), a)
 	for side, index := range []int{left, right} {
@@ -308,10 +326,11 @@ func drawStudy(dst *ebiten.Image, pages []Page, left, right int, known Spells, r
 			}
 			if sp.Index >= 0 && sp.Index < len(descs) {
 				size := 6.1
-				lines := skin.Lines(descs[sp.Index], 129, size)
+				description := studyDescription(sp.Name, descs[sp.Index])
+				lines := skin.Lines(description, 129, size)
 				for len(lines) > 3 && size > 4.6 {
 					size -= .35
-					lines = skin.Lines(descs[sp.Index], 129, size)
+					lines = skin.Lines(description, 129, size)
 				}
 				for j, s := range lines {
 					y0 := y + 11 + 22*j/len(lines)
@@ -427,6 +446,12 @@ func drawCastPage(dst *ebiten.Image, p Page, side int, hover, current Spell, spe
 					detail += "  ·  Unavailable"
 				}
 			}
+		}
+		// Classic still consumes the cast. Keep the price, any charges,
+		// skill and upkeep warnings visible alongside this caveat.
+		if !overland && sp.Name == "Holy Weapon" {
+			detail += "  ·  No combat bonus"
+			detailInk = burgundy
 		}
 		skin.Icon(dst, skin.Charm(sp.Name, skin.School(sp.Magic)), x+2, y+3, 13, a)
 		skin.Text(dst, sp.DisplayName(), image.Rect(x+18, y, x+92, y+11), 8.5, ink, a)

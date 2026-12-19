@@ -106,6 +106,34 @@ func statSources(u UnitStats, row int, s hdStat) statReport {
 	return report
 }
 
+// Target-dependent bonuses are applied when a unit is attacked. Explain
+// them below the ordinary total so they never inflate the base stat.
+func situationalProtection(u UnitStats, row int) []string {
+	target, ok := u.(interface {
+		HasEnchantment(data.UnitEnchantment) bool
+	})
+	if !ok || (row != int(units.Armor) && row != int(units.Resist)) {
+		return nil
+	}
+	has := target.HasEnchantment
+	var text []string
+	if has(data.UnitEnchantmentBless) {
+		text = append(text, "Bless adds 3 against Chaos and Death.")
+	}
+	if row == int(units.Resist) && has(data.UnitEnchantmentResistMagic) {
+		text = append(text, "Resist Magic adds 5 against magic.")
+	}
+	if row == int(units.Armor) && has(data.UnitEnchantmentBerserk) {
+		return nil
+	}
+	if has(data.UnitEnchantmentElementalArmor) {
+		text = append(text, "Elemental Armor adds 10 against Nature and Chaos magic.")
+	} else if has(data.UnitEnchantmentResistElements) {
+		text = append(text, "Resist Elements adds 3 against Nature and Chaos magic.")
+	}
+	return text
+}
+
 func statPanel(group *ui.UIElementGroup, layer ui.UILayer, u UnitStats, row int, s hdStat, detail string) *ui.UIElement {
 	r := statSources(u, row, s)
 	title := s.name
@@ -114,13 +142,16 @@ func statPanel(group *ui.UIElementGroup, layer ui.UILayer, u UnitStats, row int,
 			title += "   ·   " + units.WeaponName(w)
 		}
 	}
-	const pageSize = 7
-	pages := (len(r.rows) + pageSize - 1) / pageSize
-	page := 0
 	text := skin.Lines(detail, 218, 7.3)
 	if r.hasAim {
 		text = append(text, "To hit is per die, before range, counterattack and target modifiers.")
 	}
+	for _, extra := range situationalProtection(u, row) {
+		text = append(text, skin.Lines(extra, 218, 7.3)...)
+	}
+	pageSize := max(1, min(7, (112-8*len(text))/11))
+	pages := (len(r.rows) + pageSize - 1) / pageSize
+	page := 0
 	n := min(pageSize, len(r.rows))
 	top := 100 - (80+n*11+8*len(text))/2
 	bottom := 200 - top

@@ -1,6 +1,7 @@
 package unitview
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
@@ -8,6 +9,31 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
+
+func TestConditionalArmorAndResistance(t *testing.T) {
+	u := units.MakeOverworldUnit(units.Longbowmen, 0, 0, data.PlaneArcanus)
+	base := u.GetDefense()
+	for _, e := range []data.UnitEnchantment{data.UnitEnchantmentBless, data.UnitEnchantmentResistMagic,
+		data.UnitEnchantmentResistElements, data.UnitEnchantmentElementalArmor} {
+		u.AddEnchantment(e)
+	}
+	for row := range 5 {
+		text := strings.Join(situationalProtection(u, row), " ")
+		if row != int(units.Armor) && row != int(units.Resist) {
+			if text != "" {
+				t.Errorf("unexpected condition on row %d", row)
+			}
+			continue
+		}
+		if !strings.Contains(text, "Bless adds 3") || !strings.Contains(text, "Elemental Armor adds 10") ||
+			strings.Contains(text, "Resist Elements") || strings.Contains(text, "Resist Magic") != (row == int(units.Resist)) {
+			t.Errorf("row %d got %q", row, text)
+		}
+	}
+	if readStat(u, int(units.Armor)).total != base {
+		t.Error("conditional armor altered the displayed base defense")
+	}
+}
 
 func TestRankAndMaterialReport(t *testing.T) {
 	u := units.MakeOverworldUnit(units.Longbowmen, 0, 0, data.PlaneArcanus)

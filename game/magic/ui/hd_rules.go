@@ -75,7 +75,9 @@ func ruleDescription(e help.HelpEntry) string {
 	default:
 		return e.Text
 	}
-	if e.Headline != title {
+	// Inspection cards use the effect's display name (for example,
+	// "Holy Weapon"). The spellbook keeps the catalog's uppercase title.
+	if !strings.EqualFold(e.Headline, title) {
 		return e.Text
 	}
 	return e.Text[:strings.LastIndexByte(e.Text, '\x14')+1] + body
