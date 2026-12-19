@@ -2052,21 +2052,25 @@ func (game *Game) doCastGlobalEnchantment(yield coroutine.YieldFunc, player *pla
     for phase := range 2 {
         doDraw = phase
         fader = util.MakeFadeIn(uint64(fadeSpeed), &game.Counter)
-        for range 90 {
-            game.Counter++
-            if yield() != nil || inputmanager.DismissNotice() {
-                return
-            }
-        }
+        if !game.auguryFrames(90, yield, inputmanager.DismissNotice) { return }
 
         fader = util.MakeFadeOut(uint64(fadeSpeed), &game.Counter)
-        for range fadeSpeed {
-            game.Counter++
-            if yield() != nil || inputmanager.DismissNotice() {
-                return
-            }
+        if !game.auguryFrames(fadeSpeed, yield, inputmanager.DismissNotice) { return }
+    }
+}
+
+func (game *Game) auguryFrames(frames int, yield coroutine.YieldFunc, dismissed func() bool) bool {
+    for range frames {
+        game.Counter++
+        if yield() != nil { return false }
+        if dismissed() {
+            // The turn can select an army and resume map input in this very
+            // update. Keep the click or key that skipped the film in the film.
+            yield()
+            return false
         }
     }
+    return true
 }
 
 func (game *Game) summonIsland(p *playerlib.Player, x, y int, plane data.Plane) {
