@@ -39,6 +39,10 @@ func MakeMercenariesFonts(cache *lbx.LbxCache) *MercenariesFonts {
 }
 
 func MakeHireMercenariesScreenUI(cache *lbx.LbxCache, ui *uilib.UI, unit *units.OverworldUnit, count int, goldToHire int, action func(bool)) *uilib.UIElementGroup {
+    return makeMercenaryOfferUI(cache, ui, unit, count, goldToHire, hirePreview{}, action)
+}
+
+func makeMercenaryOfferUI(cache *lbx.LbxCache, ui *uilib.UI, unit *units.OverworldUnit, count int, goldToHire int, terms hirePreview, action func(bool)) *uilib.UIElementGroup {
     imageCache := util.MakeImageCache(cache)
 
     yTop := float64(10)
@@ -199,6 +203,7 @@ func MakeHireMercenariesScreenUI(cache *lbx.LbxCache, ui *uilib.UI, unit *units.
             }
             if scale.HD {
                 drawHireTitle(screen, message, paidOffer, getAlpha())
+                terms.draw(screen, getAlpha())
                 return
             }
             banner, _ := imageCache.GetImage("hire.lbx", 0, 0)

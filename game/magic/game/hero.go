@@ -73,10 +73,10 @@ func MakeHireHeroScreenUI(cache *lbx.LbxCache, ui *uilib.UI, hero *herolib.Hero,
     if goldToHire == 0 || hero.HeroType == herolib.HeroTorin {
         arrival = summonOffer
     }
-    return makeHeroOfferUI(cache, ui, hero, goldToHire, arrival, action, onFadeOut)
+    return makeHeroOfferUI(cache, ui, hero, goldToHire, arrival, hirePreview{}, action, onFadeOut)
 }
 
-func makeHeroOfferUI(cache *lbx.LbxCache, ui *uilib.UI, hero *herolib.Hero, goldToHire int, arrival recruitSource, action func(bool), onFadeOut func()) *uilib.UIElementGroup {
+func makeHeroOfferUI(cache *lbx.LbxCache, ui *uilib.UI, hero *herolib.Hero, goldToHire int, arrival recruitSource, terms hirePreview, action func(bool), onFadeOut func()) *uilib.UIElementGroup {
     imageCache := util.MakeImageCache(cache)
 
     yTop := float64(10)
@@ -280,6 +280,7 @@ func makeHeroOfferUI(cache *lbx.LbxCache, ui *uilib.UI, hero *herolib.Hero, gold
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
                 drawHireTitle(screen, titleText, arrival, getAlpha())
+                terms.draw(screen, getAlpha())
                 return
             }
             banner, _ := imageCache.GetImage("hire.lbx", 0, 0)

@@ -7,8 +7,43 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"image"
+	"slices"
 	"testing"
 )
+
+func TestPreviewHireBeforeFullGarrison(t *testing.T) {
+	m, _, _ := raidWorld()
+	p := m.Players[0]
+	p.Gold = 500
+	at := p.GetCities()[0].GetPlanePoint()
+	for range 7 {
+		armyMember(p, units.GreatDrake, 6)
+	}
+	guard := armyMember(p, units.HighMenSpearmen, 6)
+	offer := func() *units.OverworldUnit {
+		u := units.MakeOverworldUnitFromUnit(units.BarbarianShaman, 6, 4, at.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
+		u.AddExperience(120)
+		return u
+	}
+	first := offer()
+	h := previewHire(p, at, first, 3, 450)
+	if h.location != "Town" || h.present != 8 || h.gold-h.cost != 50 ||
+		!slices.Equal(h.displaced, []string{units.DisplayName(guard), units.DisplayName(first)}) {
+		t.Fatalf("wrong terms: %+v", h)
+	}
+	if len(p.GetUnits(6, 4, at.Plane)) != 8 || p.Gold != 500 || first.RecruitmentOrder() != 0 || guard.GetY() != 4 {
+		t.Fatal("preview changed the army or treasury")
+	}
+	g := &Game{Model: m}
+	second, third := offer(), offer()
+	for _, u := range []*units.OverworldUnit{first, second, third} {
+		p.AddUnit(u)
+		g.ResolveStackAt(6, 4, at.Plane)
+	}
+	if guard.GetY() != 3 || third.GetY() != 3 || first.GetY() != 4 || second.GetY() != 4 {
+		t.Fatal("actual departures disagree with preview, including latest recruit on a tie")
+	}
+}
 
 func TestWeakestGuardEviction(t *testing.T) {
 	m, _, _ := raidWorld()

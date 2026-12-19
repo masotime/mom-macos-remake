@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -15,7 +16,81 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
+
+type hirePreview struct {
+	location            string
+	present, gold, cost int
+	displaced           []string
+}
+
+func previewHire(p *playerlib.Player, at data.PlanePoint, recruit units.StackUnit, count, cost int) hirePreview {
+	guards := p.GetUnits(at.X, at.Y, at.Plane)
+	h := hirePreview{location: "Army", present: len(guards), gold: p.Gold, cost: cost}
+	if town := p.FindCity(at.X, at.Y, at.Plane); town != nil {
+		h.location = town.Name
+	}
+	// A mercenary offer contains identical units. Each arrives after all
+	// existing guards and loses a tie. Earlier recruits can therefore
+	// never be displaced by a later one in this offer.
+	for range h.present + count - data.MaxUnitsInStack {
+		weak := weakestGuard(p, guards)
+		if garrisonValue(p, recruit) <= garrisonValue(p, weak) {
+			h.displaced = append(h.displaced, units.DisplayName(recruit))
+		} else {
+			h.displaced = append(h.displaced, units.DisplayName(weak))
+			i := slices.Index(guards, weak)
+			guards = slices.Delete(guards, i, i+1)
+		}
+	}
+	return h
+}
+
+func (h hirePreview) draw(dst *ebiten.Image, a float32) {
+	if h.cost == 0 && len(h.displaced) == 0 {
+		return
+	}
+	y := 143
+	if h.cost > 0 {
+		y -= 27
+	}
+	if len(h.displaced) > 0 {
+		y -= 39 + 10*len(h.displaced)
+	}
+	y -= 27
+	uilib.DrawHDPanel(dst, image.Rect(248, y, 315, 147), a)
+	y += 5
+	row := func(label string, heading bool) {
+		tint := skin.Cream
+		if heading {
+			tint = skin.Gold
+		}
+		skin.Center(dst, label, image.Rect(252, y, 311, y+10), 7, tint, a)
+		y += 10
+	}
+	line := func() {
+		skin.Line(dst, 254, y+3, 55, a)
+		y += 7
+	}
+	row(h.location, true)
+	row(fmt.Sprintf("%d / %d units", h.present, data.MaxUnitsInStack), false)
+	if len(h.displaced) > 0 {
+		line()
+		row("Must move", true)
+		for _, name := range h.displaced {
+			row(name, false)
+		}
+		y += 2
+		row("Dismissed if", true)
+		row("no tile is free", true)
+	}
+	if h.cost > 0 {
+		line()
+		row("Gold after hire", true)
+		row(fmt.Sprint(h.gold-h.cost), false)
+	}
+}
 
 func drawHireTitle(dst *ebiten.Image, title string, arrival recruitSource, a float32) {
 	box := image.Rect(44, 1, 227, 19)

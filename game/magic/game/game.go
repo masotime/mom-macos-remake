@@ -1913,7 +1913,14 @@ func (game *Game) doHireHero(yield coroutine.YieldFunc, cost int, hero *herolib.
         quit = true
     }
 
-    game.HudUI.AddGroup(makeHeroOfferUI(game.Cache, game.HudUI, player.PreviewHero(hero), cost, arrival, result, fadeOut))
+    preview := player.PreviewHero(hero)
+    if arrival == paidOffer {
+        if city := player.FindFortressCity(); city != nil {
+            point = city.GetPlanePoint()
+        }
+    }
+    terms := previewHire(player, point, preview, 1, cost)
+    game.HudUI.AddGroup(makeHeroOfferUI(game.Cache, game.HudUI, preview, cost, arrival, terms, result, fadeOut))
 
     for !quit {
         game.Counter += 1
@@ -1951,7 +1958,8 @@ func (game *Game) doHireMercenaries(yield coroutine.YieldFunc, cost int, units [
         }
     }
 
-    game.HudUI.AddGroup(MakeHireMercenariesScreenUI(game.Cache, game.HudUI, units[0], len(units), cost, result))
+    terms := previewHire(player, units[0].GetPlanePoint(), units[0], len(units), cost)
+    game.HudUI.AddGroup(makeMercenaryOfferUI(game.Cache, game.HudUI, units[0], len(units), cost, terms, result))
 
     for !quit {
         game.Counter += 1
