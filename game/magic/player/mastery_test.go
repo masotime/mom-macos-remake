@@ -38,12 +38,47 @@ func TestMasteryPricesAndOffers(t *testing.T) {
 		saved := SerializePlayer(p)
 		restored, _, _ := ReconstructPlayer(&saved, nil, all, nil, nil)
 		for _, who := range []*Player{p, restored} {
-			if who.ResearchingSpell.ResearchCost != want-200 || who.ResearchCandidateSpells.FindByName(s.Name).ResearchCost != want-200 || who.ResearchProgress != 123 || who.ComputeEffectiveSpellCost(s, true) != price {
+			if who.SpellOfMasteryCost != want-200 || who.ResearchPoolSpells.FindByName(s.Name).ResearchCost != want-200 {
+				t.Fatal("missing library discount", who.SpellOfMasteryCost)
+			}
+			if who.ResearchingSpell.ResearchCost != want-100 || who.ResearchCandidateSpells.FindByName(s.Name).ResearchCost != want-100 || who.ResearchProgress != 123 || who.ComputeEffectiveSpellCost(s, true) != price {
 				t.Fatalf("wrong mastery research or casting cost %v %v", who.ResearchingSpell, who.ComputeEffectiveSpellCost(s, true))
 			}
 		}
 		if all.FindByName(s.Name).ResearchCost != 60000 {
 			t.Fatal("shared catalog changed")
+		}
+	}
+}
+
+func TestMasteryTowerRewardDuringResearch(t *testing.T) {
+	// Native games before the study price was saved separately.
+	const name = "Spell of Mastery"
+	var catalog spellbook.Spells
+	catalog.AddSpell(spellbook.Spell{Name: name, Magic: data.ArcaneMagic, ResearchCost: 60000})
+	reward := spellbook.Spell{Name: "Awareness", Magic: data.ArcaneMagic, ResearchCost: 700}
+	catalog.AddSpell(reward)
+	old := SerializedPlayer{
+		SpellOfMasteryCost: 52545, ResearchingSpell: name, ResearchProgress: 206,
+		ResearchPoolSpells: []string{name, reward.Name}, ResearchCandidateSpells: []string{name, reward.Name},
+	}
+	p, _, _ := ReconstructPlayer(&old, nil, catalog, nil, nil)
+	if p.ResearchingSpell.ResearchCost != 52545 || SerializePlayer(p).MasteryStudyCost != 0 {
+		t.Fatal("legacy price lost", p.ResearchingSpell)
+	}
+	p.LearnSpell(reward)
+	save := SerializePlayer(p)
+	reloaded, _, _ := ReconstructPlayer(&save, nil, catalog, nil, nil)
+	for _, who := range []*Player{p, reloaded} {
+		if who.SpellOfMasteryCost != 52195 || who.ResearchingSpell.ResearchCost-who.ResearchProgress != 52339 {
+			t.Fatal(who.SpellOfMasteryCost, who.ResearchingSpell, who.ResearchProgress)
+		}
+		if who.ResearchCandidateSpells.FindByName(name).ResearchCost != 52545 || who.ResearchCandidateSpells.HasSpell(reward) {
+			t.Fatal("wrong spellbook after treasure", who.ResearchCandidateSpells)
+		}
+		who.LearnSpell(who.ResearchingSpell)
+		if who.ResearchingSpell.Valid() || who.ResearchProgress != 0 || SerializePlayer(who).MasteryStudyCost != 0 {
+			t.Fatal("study survived completion")
 		}
 	}
 }

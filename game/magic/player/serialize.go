@@ -89,6 +89,7 @@ type SerializedPlayer struct {
     Wizard SerializedWizard `json:"wizard"`
     PowerDistribution PowerDistribution `json:"power-distribution"`
     SpellOfMasteryCost int `json:"spell-of-mastery-cost"`
+    MasteryStudyCost int `json:"mastery-study-cost,omitempty"`
     CastingSkillPower int `json:"casting-skill-power"`
     TrainingFromDrain int `json:"training-from-drain,omitempty"`
     RemainingCastingSkill int `json:"remaining-casting-skill"`
@@ -270,6 +271,10 @@ func serializeRelations(relations map[*Player]*Relationship) map[data.BannerType
 }
 
 func SerializePlayer(player *Player) SerializedPlayer {
+    masteryStudyCost := 0
+    if player.ResearchingSpell.IsSpellOfMastery() && player.ResearchingSpell.ResearchCost != player.SpellOfMasteryCost {
+        masteryStudyCost = player.ResearchingSpell.ResearchCost
+    }
     castingUnit := 0
     if player.CastingSpellTarget != nil {
         ordinal := 0
@@ -302,6 +307,7 @@ func SerializePlayer(player *Player) SerializedPlayer {
         Wizard: serializeWizard(player.Wizard),
         PowerDistribution: player.PowerDistribution,
         SpellOfMasteryCost: player.SpellOfMasteryCost,
+        MasteryStudyCost: masteryStudyCost,
         CastingSkillPower: player.CastingSkillPower,
         TrainingFromDrain: player.trainingFromDrain,
         RemainingCastingSkill: player.RemainingCastingSkill,
@@ -520,6 +526,10 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
     // once, so an ongoing cast neither auto-completes nor loses investment.
     if player.CastingSpell.IsSpellOfMastery() && serialized.CastingCost == 0 && serialized.SpellOfMasteryCost > 0 {
         player.CastingCost = serialized.SpellOfMasteryCost
+    }
+    if player.ResearchingSpell.IsSpellOfMastery() {
+        // Older saves only recorded one price. Preserve their remaining work.
+        player.ResearchingSpell.ResearchCost = max(serialized.SpellOfMasteryCost, serialized.MasteryStudyCost)
     }
     player.refreshMasteryResearch()
 

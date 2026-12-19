@@ -680,6 +680,26 @@ func (saveGame *SaveGame) heroPool(index int) map[herolib.HeroType]*herolib.Hero
     return pool
 }
 
+func (p *PlayerData) importStudy(spells map[int]spellbook.Spell) (spellbook.Spell, int, spellbook.Spells) {
+    current := spells[int(p.ResearchingSpellIndex)]
+    remaining := int(p.ResearchCostRemaining)
+    if current.IsSpellOfMastery() {
+        // DOS stores the work left, but not the initial price at selection.
+        // Later rewards may have lowered the library price below that balance.
+        current.ResearchCost = max(current.ResearchCost, remaining)
+    }
+    var offers spellbook.Spells
+    for _, id := range p.ResearchSpells {
+        if int(id) == int(p.ResearchingSpellIndex) {
+            offers.AddSpell(current)
+        } else {
+            offers.AddSpell(spells[int(id)])
+        }
+    }
+    offers.AddSpell(current)
+    return current, max(0, current.ResearchCost - remaining), offers
+}
+
 func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardCustom, artifacts []*artifact.Artifact, game *gamelib.Game) (*playerlib.Player, map[*playerlib.UnitStack]image.Point, func()) {
     playerData := saveGame.PlayerData[playerIndex]
     human := playerIndex == 0
@@ -759,12 +779,7 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
             spellMap[id] = spell
         }
     }
-    researchingSpell := spellMap[int(playerData.ResearchingSpellIndex)]
-    researchCandidateSpells := spellbook.Spells{}
-    for _, id := range playerData.ResearchSpells {
-        researchCandidateSpells.AddSpell(spellMap[int(id)])
-    }
-    researchCandidateSpells.AddSpell(researchingSpell)
+    researchingSpell, researchProgress, researchCandidateSpells := playerData.importStudy(spellMap)
 
     knownSpells := spellbook.Spells{}
     researchPoolSpells := spellbook.Spells{}
@@ -834,7 +849,7 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         ResearchCandidateSpells: researchCandidateSpells,
         ResearchPoolSpells: researchPoolSpells,
         ResearchingSpell: researchingSpell,
-        ResearchProgress: max(0, researchingSpell.ResearchCost - int(playerData.ResearchCostRemaining)),
+        ResearchProgress: researchProgress,
         CastingSpell: spellMap[int(playerData.CastingSpellIndex)],
         CastingCost: int(playerData.CastingCostOriginal),
         CastingSpellProgress: max(0, int(playerData.CastingCostOriginal) - int(playerData.CastingCostRemaining)),

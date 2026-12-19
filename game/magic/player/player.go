@@ -1047,19 +1047,24 @@ func (player *Player) LearnSpell(spell spellbook.Spell) {
     }
 }
 
-// Only the player's copies carry the running research price. Keep previews,
-// actual research, AI and reloaded campaigns on the same value.
+// 1.31 copies the price into the active study when it is selected. A later
+// discovery discounts the library, but cannot pay down that study. The
+// highlighted offer in the spellbook shows the work actually in progress.
 func (player *Player) refreshMasteryResearch() {
-    for _, list := range []spellbook.Spells{player.ResearchPoolSpells, player.ResearchCandidateSpells} {
+    setPrice := func(list spellbook.Spells, cost int) {
         for i, sp := range list.Spells {
             if sp.IsSpellOfMastery() {
-                list.Spells[i].ResearchCost = player.SpellOfMasteryCost
+                list.Spells[i].ResearchCost = cost
+                return
             }
         }
     }
+    setPrice(player.ResearchPoolSpells, player.SpellOfMasteryCost)
+    price := player.SpellOfMasteryCost
     if player.ResearchingSpell.IsSpellOfMastery() {
-        player.ResearchingSpell.ResearchCost = player.SpellOfMasteryCost
+        price = player.ResearchingSpell.ResearchCost
     }
+    setPrice(player.ResearchCandidateSpells, price)
 }
 
 func (player *Player) UpdateResearchCandidates() {

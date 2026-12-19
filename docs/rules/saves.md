@@ -13,6 +13,10 @@ A new game and a load follow different paths. [convert.go](../../game/magic/load
 
 Run during this audit on 13 local ReMoM reference saves, including turn zero, large empires and Spell of Return. Some files share the same campaigns. An opening case improved from 5 of 26 towns and 10 of 37 troops to all 26 and 37. The comparison accounts for inactive troop records. It checks live troop counts by type, owner, coordinate, plane, wounds, moves, undead status and Stasis, every town slot, the event clock, inactive fortresses and advisor readings. These are conversion checks. The separate unassisted campaign starts from New Game. The unfinished DOS export utility is outside this path and the tests do not assert byte-for-byte DOS save compatibility.
 
+## Research in progress
+
+A native save includes `mastery-study-cost` when the Spell of Mastery price at selection differs from the current library price. Older saves keep their recorded cost and progress. A DOS import preserves the exact outstanding research points even if a later discovery dropped the library price below that balance. DOS stores no original selection price, so prior investment in that case cannot be reconstructed. See the [balance tests](../../game/magic/load/legacy_world_test.go).
+
 ## Four-turn recovery
 
 The port only offered the eight manual slots. [1.31 keeps a ninth file](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/NEXTTURN.c#L5253-L5274) for Continue every fourth turn. The [native recovery save](../../game/magic/game/autosave.go) uses `autosave.magic-save` in the same directory as manual campaigns. Continue chooses the newest readable timestamp across both kinds. Hover it to see the kind, name and local save time. Load and Save retain the eight editable slots.

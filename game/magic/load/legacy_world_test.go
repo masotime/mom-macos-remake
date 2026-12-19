@@ -19,10 +19,24 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/settings"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
+
+func TestLegacyMasteryBalance(t *testing.T) {
+	spells := map[int]spellbook.Spell{
+		213: {Name: "Spell of Mastery", Magic: data.ArcaneMagic, ResearchCost: 52195},
+	}
+	for _, balance := range []uint16{52339, 52000, 0} {
+		p := PlayerData{ResearchingSpellIndex: 213, ResearchSpells: []uint16{213}, ResearchCostRemaining: balance}
+		current, progress, offers := p.importStudy(spells)
+		if current.ResearchCost-progress != int(balance) || offers.FindByName(current.Name).ResearchCost != current.ResearchCost {
+			t.Fatal(balance, current, progress, offers)
+		}
+	}
+}
 
 func TestLegacyMonth(t *testing.T) {
 	sample := SaveGame{Difficulty: 4}
