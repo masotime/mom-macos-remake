@@ -6,6 +6,19 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
 
+// Shift uses the same detection rules as the field. Filter before sizing
+// either column so hidden troops don't leave gaps or shrink the rows.
+func (combat *CombatScreen) overviewUnits(army *Army) []*ArmyUnit {
+	visible := combat.makeIsUnitVisibleFunc()
+	rows := make([]*ArmyUnit, 0, len(army.units))
+	for _, unit := range army.units {
+		if visible(unit) {
+			rows = append(rows, unit)
+		}
+	}
+	return rows
+}
+
 // This is also the skip condition for Wait. A positive movement balance
 // alone doesn't grant orders after Done, sleep, a Web or a lost turn.
 func (u *ArmyUnit) hasAction() bool {

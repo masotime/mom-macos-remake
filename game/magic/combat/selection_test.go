@@ -8,6 +8,35 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
 
+func TestOverviewFollowsInvisibilityDetection(t *testing.T) {
+	m, archer := movementField(units.HighMenBowmen)
+	s := CombatScreen{Model: m}
+	foes := m.DefendingArmy
+	guard := foes.units[0]
+	hidden := foes.AddUnit(units.MakeOverworldUnit(units.Nightblades, 1, 1, data.PlaneArcanus))
+	hidden.Model, hidden.Team, hidden.X, hidden.Y = m, TeamDefender, 8, 8
+	archer.AddEnchantment(data.UnitEnchantmentInvisibility)
+	if got := s.overviewUnits(m.AttackingArmy); len(got) != 1 || got[0] != archer {
+		t.Fatal("invisible ally missing from overview")
+	}
+	if got := s.overviewUnits(foes); len(got) != 1 || got[0] != guard || len(foes.units) != 2 {
+		t.Fatal("hidden unit leaked or army changed")
+	}
+	hidden.X, hidden.Y = 6, 6
+	if got := s.overviewUnits(foes); len(got) != 2 || got[1] != hidden {
+		t.Fatal("adjacent enemy missing")
+	}
+	hidden.X, hidden.Y = 8, 8
+	if len(s.overviewUnits(foes)) != 1 {
+		t.Fatal("enemy stayed visible after separating")
+	}
+	seer := m.AttackingArmy.AddUnit(units.MakeOverworldUnit(units.Skeleton, 1, 1, data.PlaneArcanus))
+	seer.Team, seer.Model = TeamAttacker, m
+	if len(s.overviewUnits(foes)) != 2 {
+		t.Fatal("Illusions Immunity did not reveal enemy in overview")
+	}
+}
+
 func TestRightClickOrders(t *testing.T) {
 	m, first := movementField(units.HighMenBowmen)
 	s := CombatScreen{Model: m}

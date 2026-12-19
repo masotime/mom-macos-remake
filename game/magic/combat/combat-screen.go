@@ -2420,7 +2420,7 @@ func (combat *CombatScreen) doMoveUnit(yield coroutine.YieldFunc, mover *ArmyUni
         mover.CurrentPath = path
         targetX, targetY := path[0].X, path[0].Y
 
-        combat.Model.AddLogEvent(fmt.Sprintf("Moving %v %v,%v -> %v,%v", units.DisplayName(mover.Unit), mover.X, mover.Y, targetX, targetY))
+        fromX, fromY, seen := mover.X, mover.Y, combat.IsUnitVisible(mover)
 
         angle := math.Atan2(float64(targetY) - mover.MoveY, float64(targetX) - mover.MoveX)
 
@@ -2475,6 +2475,10 @@ func (combat *CombatScreen) doMoveUnit(yield coroutine.YieldFunc, mover *ArmyUni
                 died := combat.Model.MoveUnit(mover, targetX, targetY)
                 if died {
                     return
+                }
+                // Don't log a hidden starting tile or a destination outside detection.
+                if seen && mover.X == targetX && mover.Y == targetY && combat.IsUnitVisible(mover) {
+                    combat.Model.AddLogEvent(fmt.Sprintf("Moving %v %v,%v -> %v,%v", units.DisplayName(mover.Unit), fromX, fromY, targetX, targetY))
                 }
 
                 mover.MoveX = float64(targetX)
@@ -3700,7 +3704,7 @@ func (combat *CombatScreen) ShowCombatInfo(screen *ebiten.Image) {
     showUnits := func(startX int, army *Army) {
         startY := y1 + 10 + 20
         unitFont := combat.Fonts.HudFont
-        for i, unit := range army.units {
+        for i, unit := range combat.overviewUnits(army) {
 
             unitX := startX + (i % 3) * 49
             unitY := startY + (i / 3) * unitFont.Height() * 5

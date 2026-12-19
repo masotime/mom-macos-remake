@@ -670,7 +670,8 @@ func drawCastingRibbon(dst *ebiten.Image, spell, text string, tint color.RGBA) {
 func (combat *CombatScreen) drawHDOverview(dst *ebiten.Image) {
 	alpha := float32(combat.ShowInfoLevel) / 100
 	m := combat.Model
-	rows := max(1, len(m.AttackingArmy.units), len(m.DefendingArmy.units))
+	columns := [2][]*ArmyUnit{combat.overviewUnits(m.AttackingArmy), combat.overviewUnits(m.DefendingArmy)}
+	rows := max(1, len(columns[0]), len(columns[1]))
 	step := min(22, 146/rows)
 	cols := 1
 	if step < 10 {
@@ -687,7 +688,7 @@ func (combat *CombatScreen) drawHDOverview(dst *ebiten.Image) {
 		skin.Text(dst, role, image.Rect(x+5, 10, x+48, 23), 7, skin.Quiet, alpha)
 		skin.Center(dst, army.Player.GetWizard().Name, image.Rect(x+49, 8, x+144, 24), 10, skin.Gold, alpha)
 		skin.Line(dst, x+4, 25, 142, alpha)
-		for i, u := range army.units {
+		for i, u := range columns[j] {
 			x0, y := x+4+(i%cols)*142/cols, 28+(i/cols)*step
 			x1 := x0 + 142/cols - 1
 			side := step - 2
