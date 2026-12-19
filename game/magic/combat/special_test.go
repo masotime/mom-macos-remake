@@ -150,6 +150,52 @@ func TestLightSuppressesGaze(t *testing.T) {
 	}
 }
 
+func TestResistedTouchReport(t *testing.T) {
+	source, target := units.HighMenSpearmen, units.HighMenSwordsmen
+	source.Abilities = []data.Ability{data.MakeAbilityValue(data.AbilityDeathTouch, -3)}
+	target.Resistance = 9
+	m := strategicFixture(true, source, target)
+	a, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+	screen := &CombatScreen{Model: m}
+	screen.observeEffects()
+	m.cues.visible = func(*ArmyUnit) bool { return true }
+	var hits wounds
+	rolls := 0
+	save := func(int) int {
+		rolls++
+		return 5
+	}
+	for range 2 {
+		hits.touches(a, d, artifact.Melee, 3, save)
+		screen.UpdateDamageIndicators()
+	}
+	if rolls != 6 || hits.total() != 0 || len(m.Log) != 2 ||
+		m.Log[0].Text != "High Men Swordsmen resist Death Touch (save 6 vs d10)" ||
+		len(screen.DamageIndicators) != 1 || screen.DamageIndicators[0].Caption != "Death Touch resisted" ||
+		screen.DamageIndicators[0].Life != 64 || len(m.cues.active) != 2 {
+		t.Fatal(rolls, hits, m.Log, screen.DamageIndicators, m.cues.active)
+	}
+	for _, hidden := range []*ArmyUnit{a, d} {
+		m.cues.visible = func(u *ArmyUnit) bool { return u != hidden }
+		screen.DamageIndicators, m.Log = nil, nil
+		hits.touches(a, d, artifact.Melee, 1, save)
+		if len(screen.DamageIndicators) != 0 || len(m.Log) != 0 {
+			t.Fatal("a hidden combatant was revealed by a save")
+		}
+	}
+	m.cues.visible = func(*ArmyUnit) bool { return true }
+	// Only one figure fails. A company-wide save caption would be misleading.
+	draws := []int{5, 6}
+	hits.touches(a, d, artifact.Melee, 2, func(int) int {
+		value := draws[0]
+		draws = draws[1:]
+		return value
+	})
+	if len(draws) != 0 || hits[DamageNormal] != d.GetFullHitPoints() || len(screen.DamageIndicators) != 0 {
+		t.Fatal(draws, hits, screen.DamageIndicators)
+	}
+}
+
 func TestResistedGazeReport(t *testing.T) {
 	m := strategicFixture(true, units.Basilisk, units.HalflingShamans)
 	a, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]

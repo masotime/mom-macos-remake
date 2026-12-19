@@ -52,6 +52,14 @@ func touchPenalty(a *ArmyUnit, ability data.AbilityType) int {
 	return max(n, -n)
 }
 
+// A touch and its underlying strike resolve separately. Show a save even
+// when the strike kills the defender, without suppressing the attempt.
+func (m *CombatModel) resistedAttack(a, d *ArmyUnit, label, caption string, save int) {
+	if m.outcomeVisible(a) {
+		m.reportOutcome(d, caption, fmt.Sprintf("%s %s (save %d vs d10)", d.action("resists", "resist"), label, save))
+	}
+}
+
 // Elemental and item attacks use the same resistance checks as an
 // innate ability. Poison has its own strength and ignores Magic Immunity.
 func (w *wounds) touches(a, d *ArmyUnit, kind artifact.Attack, count int, roll func(int) int) {
@@ -59,7 +67,15 @@ func (w *wounds) touches(a, d *ArmyUnit, kind artifact.Attack, count int, roll f
 		return
 	}
 	m := a.Model
-	saves := func(realm data.MagicType, penalty, attempts int) int {
+	apply := func(label string, kind DamageType, amount, save int, notify func(*ArmyUnit, *ArmyUnit, int)) {
+		if amount > 0 {
+			w.record(a, d, label, kind, amount, notify)
+			return
+		}
+		notify(a, d, 0)
+		m.resistedAttack(a, d, label, label+" resisted", save)
+	}
+	touch := func(label string, kind DamageType, realm data.MagicType, penalty, attempts, damage int, notify func(*ArmyUnit, *ArmyUnit, int)) {
 		resist := GetResistanceFor(d, realm) - penalty
 		n := 0
 		for range attempts {
@@ -67,7 +83,7 @@ func (w *wounds) touches(a, d *ArmyUnit, kind artifact.Attack, count int, roll f
 				n++
 			}
 		}
-		return n
+		apply(label, kind, n*damage, resist, notify)
 	}
 	if !d.HasAbility(data.AbilityMagicImmunity) {
 		hitPoints := d.GetFullHitPoints()
@@ -76,14 +92,14 @@ func (w *wounds) touches(a, d *ArmyUnit, kind artifact.Attack, count int, roll f
 			if d.IsUndead() {
 				penalty = 9
 			}
-			w.record(a, d, "Dispel Evil", DamageIrreversable, hitPoints*saves(data.LifeMagic, penalty, count), m.Observer.DispelEvilTouchAttack)
+			touch("Dispel Evil", DamageIrreversable, data.LifeMagic, penalty, count, hitPoints, m.Observer.DispelEvilTouchAttack)
 		}
 		if !d.HasAbility(data.AbilityStoningImmunity) && a.attackAbility(kind, data.AbilityStoningTouch, data.ItemAbilityStoning) {
 			penalty := touchPenalty(a, data.AbilityStoningTouch)
 			if a.itemPower(kind, data.ItemAbilityStoning) {
 				penalty++
 			}
-			w.record(a, d, "Stoning Touch", DamageIrreversable, hitPoints*saves(data.NatureMagic, penalty, count), m.Observer.StoningTouchAttack)
+			touch("Stoning Touch", DamageIrreversable, data.NatureMagic, penalty, count, hitPoints, m.Observer.StoningTouchAttack)
 		}
 		if !d.HasAbility(data.AbilityDeathImmunity) {
 			if a.attackAbility(kind, data.AbilityDeathTouch, data.ItemAbilityDeath) {
@@ -91,7 +107,7 @@ func (w *wounds) touches(a, d *ArmyUnit, kind artifact.Attack, count int, roll f
 				if a.itemPower(kind, data.ItemAbilityDeath) {
 					penalty += 3
 				}
-				w.record(a, d, "Death Touch", DamageNormal, hitPoints*saves(data.DeathMagic, penalty, count), m.Observer.DeathTouchAttack)
+				touch("Death Touch", DamageNormal, data.DeathMagic, penalty, count, hitPoints, m.Observer.DeathTouchAttack)
 			}
 			if a.attackAbility(kind, data.AbilityLifeSteal, data.ItemAbilityVampiric) {
 				save := GetResistanceFor(d, data.DeathMagic) - touchPenalty(a, data.AbilityLifeSteal)
@@ -103,16 +119,18 @@ func (w *wounds) touches(a, d *ArmyUnit, kind artifact.Attack, count int, roll f
 					}
 					drained += points
 				}
-				w.record(a, d, "Life Steal", DamageUndead, drained, m.Observer.LifeStealTouchAttack)
+				apply("Life Steal", DamageUndead, drained, save, m.Observer.LifeStealTouchAttack)
 			}
 		}
 		if a.itemPower(kind, data.ItemAbilityDestruction) {
-			w.record(a, d, "Destruction", DamageIrreversable, hitPoints*saves(data.ChaosMagic, 0, count), m.Observer.DestructionAttack)
+			touch("Destruction", DamageIrreversable, data.ChaosMagic, 0, count, hitPoints, m.Observer.DestructionAttack)
 		}
 	}
 	if a.HasAbility(data.AbilityPoisonTouch) && !d.HasAbility(data.AbilityPoisonImmunity) {
 		attempts := int(a.GetAbilityValue(data.AbilityPoisonTouch)) * count
-		w.record(a, d, "Poison", drainOrNormal(a, d), saves(data.MagicNone, 0, attempts), m.Observer.PoisonTouchAttack)
+		if attempts > 0 {
+			touch("Poison", drainOrNormal(a, d), data.MagicNone, 0, attempts, 1, m.Observer.PoisonTouchAttack)
+		}
 	}
 }
 
@@ -208,9 +226,7 @@ func (w *wounds) gazeAt(a, d *ArmyUnit, figures int, counter bool) {
 		// The gaze still plays. Its separate magical strike and the melee
 		// exchange can hurt even when every figure saved against the effect.
 		notify(a, d, 0)
-		if m.outcomeVisible(a) {
-			m.reportOutcome(d, "Gaze resisted", fmt.Sprintf("%s %s (save %d vs d10)", d.action("resists", "resist"), label, effectiveResistance(d, realm)-penalty))
-		}
+		m.resistedAttack(a, d, label, "Gaze resisted", effectiveResistance(d, realm)-penalty)
 	}
 	if !d.HasAbility(data.AbilityMagicImmunity) {
 		if a.HasAbility(data.AbilityStoningGaze) && !d.HasAbility(data.AbilityStoningImmunity) {

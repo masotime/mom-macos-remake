@@ -3,6 +3,7 @@ package combat
 import (
 	"image"
 	"slices"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
@@ -125,6 +126,17 @@ func (s *CombatScreen) observeEffects() {
 		s.Model.Observer.RemoveObserver(s.Model.cues)
 	}
 	s.Model.cues = &effectTrack{visible: s.IsUnitVisible, caption: func(u *ArmyUnit, text string) {
+		// A second strike can repeat the same save before the first
+		// label has faded. Keep both rolls in the log, one on the tile.
+		if strings.HasSuffix(text, " resisted") {
+			for i, old := range s.DamageIndicators {
+				if old.X == u.X && old.Y == u.Y && old.Caption == text {
+					s.DamageIndicators[i].Life = 65
+					s.DamageIndicators[i].Count = 0
+					return
+				}
+			}
+		}
 		s.DamageIndicators = append(s.DamageIndicators, DamageIndicator{
 			X: u.X, Y: u.Y, Caption: text, Life: 65,
 		})

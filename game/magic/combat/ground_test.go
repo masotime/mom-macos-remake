@@ -87,6 +87,32 @@ func TestGazeCaptionClearsConcurrentDamage(t *testing.T) {
 	}
 }
 
+func TestTouchCaptionsBesideDamage(t *testing.T) {
+	for _, x := range []float64{2, 100, 318} {
+		tile := func(_, _ float64) (float64, float64) { return x, 80 }
+		for tick := range 50 {
+			indicators := []DamageIndicator{
+				{Damage: 15, Count: tick},
+				{Caption: "Death Touch resisted", Count: tick},
+				{Caption: "Life Steal resisted", Count: tick},
+			}
+			taken := damageBoxes(indicators, tile)
+			for _, label := range indicators[1:] {
+				box := outcomeBox(x, 80, label, taken)
+				if box.Dx() <= 42 || !box.In(image.Rect(0, 0, 320, 165)) {
+					t.Fatal(label.Caption, box)
+				}
+				for _, earlier := range taken {
+					if box.Overlaps(earlier) {
+						t.Fatal(tick, box, earlier)
+					}
+				}
+				taken = append(taken, box)
+			}
+		}
+	}
+}
+
 func TestBattleMutationEligibility(t *testing.T) {
 	m := planningField(spellbook.Spells{})
 	u := m.AttackingArmy.units[0]

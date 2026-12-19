@@ -589,6 +589,8 @@ func outcomeBox(tx, ty float64, indicator DamageIndicator, taken []image.Rectang
 	half := 21
 	if strings.HasPrefix(indicator.Caption, "+") {
 		half = 13
+	} else if strings.HasSuffix(indicator.Caption, " resisted") {
+		half = min(34, max(half, (skin.LabelWidth(indicator.Caption, 5.8)+5)/2))
 	}
 	x := max(half+1, min(319-half, int(math.Round(tx))))
 	y := max(6, min(159, int(math.Round(ty))-16-indicator.Count/6))
@@ -614,6 +616,8 @@ func drawOutcome(dst *ebiten.Image, box image.Rectangle, indicator DamageIndicat
 	if strings.HasPrefix(indicator.Caption, "+") {
 		ink = skin.Positive
 	}
+	box.Min.X += 2
+	box.Max.X -= 2
 	skin.Center(dst, indicator.Caption, box, 7.3, ink, alpha)
 }
 
