@@ -17,29 +17,43 @@ func leftBehind(stack, party *player.UnitStack) *player.UnitStack {
 	return left
 }
 
+// A landing failure occurs after the spell reaches the other plane.
+// Planar Seal stops the spell before that point.
+type landingFailure string
+
+func (e landingFailure) Error() string { return string(e) }
+
 func (game *Game) checkPlaneShift(party *player.UnitStack, owner *player.Player) error {
 	if game.IsGlobalEnchantmentActive(data.EnchantmentPlanarSeal) {
 		return errors.New("Planar Seal prevents travel between planes.")
 	}
 	x, y, dst := party.X(), party.Y(), party.Plane().Opposite()
 	world := game.GetMap(dst)
-	info := game.Model.ComputeCityStackInfo()
 	blocked := errors.New("The selected units cannot cross planes at this location.")
-	if party.IsEmpty() || world == nil || info.ContainsEnemy(x, y, dst, owner) || world.GetEncounter(x, y) != nil {
+	if party.IsEmpty() || world == nil {
 		return blocked
 	}
 	tile := world.GetTile(x, y)
-	travel := party.Travel()
-	if !tile.Valid() || tile.Tile.IsWater() && len(party.Stranded()) > 0 || tile.Tile.IsLand() && travel.Sailing && !travel.Flying {
+	if !tile.Valid() {
 		return blocked
 	}
+	if game.Model.ComputeCityStackInfo().ContainsEnemy(x, y, dst, owner) || world.GetEncounter(x, y) != nil {
+		return landingFailure("The destination is occupied.")
+	}
+	travel := party.Travel()
 	if other := player.CombinedArmy(owner.RegisteredAt(x, y, dst)); other != nil && !travel.CanMerge(other.Travel()) {
-		return errors.New("There is no room for the whole army on the other plane.")
+		return landingFailure("There is no room for the whole army on the other plane.")
+	}
+	if tile.Tile.IsWater() && len(party.Stranded()) > 0 {
+		return landingFailure("The destination is water. Some units would drown.")
+	}
+	if tile.Tile.IsLand() && travel.Sailing && !travel.Flying {
+		return landingFailure("The destination is land. Ships cannot land there.")
 	}
 	if c := owner.FindCity(x, y, dst); c != nil {
 		for _, u := range party.Units() {
 			if !c.CanEnter(u) {
-				return blocked
+				return landingFailure("The city's wards prevent entry.")
 			}
 		}
 	}
@@ -64,6 +78,15 @@ func (game *Game) crossPlanes(stack *player.UnitStack, owner *player.Player) {
 // The Plane Shift spell targets the entire stack, regardless of selection.
 func (game *Game) PlaneShift(stack *player.UnitStack, owner *player.Player) error {
 	if err := game.checkPlaneShift(stack, owner); err != nil {
+		if _, reached := err.(landingFailure); reached && owner.IsHuman() {
+			// 1.31 briefly shows the far side even on a failed cast.
+			// Set_Square_Explored_Flags only marks the center on row zero.
+			radius := 1
+			if stack.Y() == 0 {
+				radius = 0
+			}
+			owner.ExploreFogSquare(stack.X(), stack.Y(), radius, stack.Plane().Opposite())
+		}
 		return err
 	}
 	game.crossPlanes(stack, owner)
@@ -97,6 +120,10 @@ func (game *Game) travelBetweenPlanes() {
 		return
 	}
 	if err := game.checkPlaneShift(party, owner); err != nil {
+		// A free plane toggle must not probe an unexplored destination.
+		if _, reached := err.(landingFailure); reached && !owner.IsVisible(x, y, party.Plane().Opposite()) {
+			err = errors.New("The selected units cannot cross planes at this location.")
+		}
 		select {
 		case game.Events <- &GameEventNotice{Message: err.Error()}:
 		default:

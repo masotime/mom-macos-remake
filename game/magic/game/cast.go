@@ -378,9 +378,12 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
 
                 stack := player.FindStack(tileX, tileY, game.Model.Plane)
                 if stack != nil {
-                    err := game.PlaneShift(stack, player)
-                    if err != nil {
-                        game.Events <- &GameEventNotice{Message: fmt.Sprintf("%v", err)}
+                    if err := game.PlaneShift(stack, player); err != nil {
+                        if reason, reached := err.(landingFailure); reached && scale.HD {
+                            game.showFailedLanding(yield, tileX, tileY, reason)
+                        } else {
+                            game.doNotice(yield, game.HudUI, err.Error())
+                        }
                     } else {
                         game.Model.Plane = stack.Plane()
                     }

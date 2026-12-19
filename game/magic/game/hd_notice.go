@@ -21,6 +21,25 @@ var (
 	reportClose = image.Rect(210, 159, 262, 175)
 )
 
+// Show the explored landing square while the warning is up. Keep the army,
+// active orders and live sight on the source plane throughout.
+func (game *Game) showFailedLanding(yield coroutine.YieldFunc, x, y int, reason landingFailure) {
+	source := game.Model.Plane
+	game.Model.Plane = source.Opposite()
+	defer func() { game.Model.Plane = source }()
+	title := fmt.Sprintf("Plane Shift failed  ·  %s (%d, %d)", game.Model.Plane, x, y)
+	top := 145
+	if y >= game.Model.CurrentMap().Height()/2 {
+		top = 23
+	}
+	game.hdNotice(yield, 1, func(dst *ebiten.Image, _ int, a float32) {
+		ui.DrawHDPanel(dst, image.Rect(28, top, 264, top+43), a)
+		skin.Center(dst, title, image.Rect(36, top+4, 256, top+17), 9, skin.Gold, a)
+		skin.Center(dst, reason.Error(), image.Rect(36, top+17, 256, top+29), 7.5, skin.Cream, a)
+		skin.Center(dst, "Click or Esc to return", image.Rect(36, top+29, 256, top+38), 6, skin.Gold, a)
+	})
+}
+
 func reportPages(lines int) int { return max(1, (lines+reportRows-1)/reportRows) }
 
 func (game *Game) hdReport(yield coroutine.YieldFunc, title, body string) {
