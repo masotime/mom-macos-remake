@@ -22,10 +22,14 @@ var bonuses = sync.OnceValue(func() *mineralArt {
 	roseOre(src, minerals.box(int(data.BonusAdamantiumOre-data.BonusWildGame), src.Bounds()))
 	var out mineralArt
 	out.plain = minerals.cutFrom(src)
-	out.onMap = out.plain
-	for k := data.BonusSilverOre; k <= data.BonusCrysxCrystal; k++ {
-		i := int(k - data.BonusWildGame)
-		out.onMap[i] = minerals.upload(rimOre(src, minerals.box(i, src.Bounds())))
+	for i := range out.onMap {
+		box := minerals.box(i, src.Bounds())
+		kind := data.BonusWildGame + data.BonusType(i)
+		if kind >= data.BonusSilverOre && kind <= data.BonusCrysxCrystal {
+			out.onMap[i] = minerals.upload(rimOre(src, box))
+		} else {
+			out.onMap[i] = minerals.upload(outlined(src, box, 0, fineEdge))
+		}
 	}
 	return &out
 })
@@ -54,7 +58,7 @@ func Bonus(k data.BonusType) *ebiten.Image {
 	return bonuses().plain[k-data.BonusWildGame]
 }
 
-func Corruption() *ebiten.Image { return bonuses().plain[11] }
+func Corruption() *ebiten.Image { return bonuses().onMap[11] }
 
 // MapBonus adds a pale inner rim and a dark outer edge so both coal on
 // rock and silver on snow stay readable. Survey and help use plain art.

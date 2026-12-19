@@ -19,6 +19,17 @@ func siteEdge(d int) color.NRGBA {
 	}
 }
 
+// A shorter taper leaves gaps between antlers and branches. The fine
+// cutouts have at least 11px of clear space inside their resource cell.
+func fineEdge(d int) color.NRGBA {
+	if d >= 33 {
+		return color.NRGBA{}
+	}
+	c := siteEdge(d*3/2)
+	c.A = uint8(min(185, (33-d)*14))
+	return c
+}
+
 // Two chamfer passes, baked once from the opaque part of the painting.
 // Extend the cutout with empty pixels, never the adjacent cell's paint.
 // An extra guard row and column keep the diagonal reads in bounds.

@@ -1,10 +1,12 @@
 package hdart
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"testing"
 
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 )
 
@@ -28,18 +30,34 @@ func TestSiteContour(t *testing.T) {
 	}
 }
 
-func TestGuardedSiteArt(t *testing.T) {
+func TestFineContour(t *testing.T) {
+	near, far := fineEdge(6), fineEdge(27)
+	if near.R < 200 || near.A < 140 || far.R > 50 || far.A == 0 || far.A >= near.A {
+		t.Fatal("missing light line or feathered shadow")
+	}
+	for d := 33; d < edgeLimit; d++ {
+		if fineEdge(d).A != 0 {
+			t.Fatal("contour exceeds the clear space between cells")
+		}
+	}
+}
+
+func TestMapContours(t *testing.T) {
+	check := func(name string, orig, got *ebiten.Image, pad int) {
+		t.Helper()
+		if orig == nil || got == nil || got == orig || got.Bounds().Inset(pad).Size() != orig.Bounds().Size() {
+			t.Fatalf("%s missing or rescaled", name)
+		}
+	}
 	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
 		r := Landscape(plane)
 		for i, orig := range r.Sites {
 			got, pad := r.MapSite(i)
-			if i < 8 {
-				if orig == nil || got == nil || got == orig || pad == 0 || got.Bounds().Inset(pad).Size() != orig.Bounds().Size() {
-					t.Fatalf("%v site %d missing or rescaled", plane, i)
-				}
-			} else if got != orig || pad != 0 {
-				t.Fatalf("%v node or open tower %d decorated as a lair", plane, i)
-			}
+			check(fmt.Sprintf("%v site %d", plane, i), orig, got, pad)
 		}
 	}
+	for k := data.BonusWildGame; k <= data.BonusCrysxCrystal; k++ {
+		check(k.String(), Bonus(k), MapBonus(k), 0)
+	}
+	check("corruption", bonuses().plain[11], Corruption(), 0)
 }

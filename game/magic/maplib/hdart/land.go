@@ -12,27 +12,29 @@ import (
 type Region struct {
 	Woods, Peaks, Hills, Marsh, Volcanoes, Sand, Snow []*ebiten.Image
 	Sites                                             [12]*ebiten.Image
-	lairs                                             [8]*ebiten.Image
+	mapSites                                          [12]*ebiten.Image
 }
 
 // MapSite includes a transparent gutter for the soft edge. Keep the
 // original cutouts in Sites for battle and large inspection panels.
 func (r *Region) MapSite(i int) (*ebiten.Image, int) {
-	if i < len(r.lairs) {
-		return r.lairs[i], sitePadding
-	}
-	return r.Sites[i], 0
+	return r.mapSites[i], sitePadding
 }
 
-// Lairs occupy the first n cells of each sheet, ahead of nodes, open
-// towers and terrain. Make both views while the painting is in memory.
-func (p plate) locations(n int) ([12]*ebiten.Image, [8]*ebiten.Image) {
+// Assign the plain and outlined versions together. The two Arcanus sheets
+// use different cell orders from the Myrror sheet and also contain terrain.
+func (p plate) locations(r *Region, order ...int) [12]*ebiten.Image {
 	src := p.pixels()
-	var lairs [8]*ebiten.Image
-	for i := range n {
-		lairs[i] = p.upload(outlined(src, p.box(i, src.Bounds()), sitePadding, siteEdge))
+	cells := p.cutFrom(src)
+	for cell, site := range order {
+		edge := siteEdge
+		if site >= 8 && site <= 10 {
+			edge = fineEdge // the node already has a luminous halo
+		}
+		r.Sites[site] = cells[cell]
+		r.mapSites[site] = p.upload(outlined(src, p.box(cell, src.Bounds()), sitePadding, edge))
 	}
-	return p.cutFrom(src), lairs
+	return cells
 }
 
 var features = [...]plate{
@@ -56,9 +58,9 @@ func region(hills, lowlands [12]*ebiten.Image) *Region {
 
 var arcanus = sync.OnceValue(func() *Region {
 	base := features[0].cut()
-	sites, ruins := features[1].locations(6)
-	other, gates := features[2].locations(2)
 	r := region(features[3].cut(), features[4].cut())
+	features[1].locations(r, 1, 2, 3, 4, 5, 6, 9, 10, 8)
+	other := features[2].locations(r, 0, 7, 11)
 	r.Woods = append(r.Woods, base[:3]...)
 	r.Peaks = append(r.Peaks, base[3:5]...)
 	r.Hills = append(r.Hills, base[5:7]...)
@@ -66,19 +68,12 @@ var arcanus = sync.OnceValue(func() *Region {
 	r.Volcanoes = append(r.Volcanoes, base[8])
 	r.Sand = append(r.Sand, other[3:6]...)
 	r.Snow = append(r.Snow, other[6:9]...)
-	r.Sites = [12]*ebiten.Image{
-		other[0], sites[0], sites[1], sites[2],
-		sites[3], sites[4], sites[5], other[1],
-		sites[8], sites[6], sites[7], other[2],
-	}
-	r.lairs[0], r.lairs[7] = gates[0], gates[1]
-	copy(r.lairs[1:7], ruins[:6])
 	return r
 })
 
 var myrror = sync.OnceValue(func() *Region {
 	r := region(features[5].cut(), features[6].cut())
-	r.Sites, r.lairs = features[7].locations(8)
+	features[7].locations(r, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
 	return r
 })
 
