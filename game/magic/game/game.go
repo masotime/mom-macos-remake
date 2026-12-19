@@ -2654,6 +2654,8 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         } else {
                             // FIXME: implement AI location selection
                         }
+                    case *GameEventUnitSpell:
+                        game.showDetectedUnit(yield, event.(*GameEventUnitSpell))
                     case *GameEventCastSpell:
                         castSpell := event.(*GameEventCastSpell)
                         // in cast.go

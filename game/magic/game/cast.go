@@ -1123,8 +1123,17 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
             target = ai.UnitTarget(player, spell)
         }
         if target != nil && before(target) {
-            game.reportMapSpell(player, spell, data.PlanePoint{X: target.GetX(), Y: target.GetY(), Plane: target.GetPlane()})
-            if after(target) { game.completedMagic(player, spell) }
+            report := game.observeUnitSpell(player, target, spell, animationIndex)
+            origin := data.PlanePoint{X: target.GetX(), Y: target.GetY(), Plane: target.GetPlane()}
+            if after(target) {
+                if report != nil {
+                    game.Events <- report
+                } else {
+                    // Preserve independent sight reports for Lycanthropy and Word of Recall.
+                    game.reportMapSpell(player, spell, origin)
+                }
+                game.completedMagic(player, spell)
+            }
             player.UpdateUnrest()
         }
         return
@@ -1827,16 +1836,20 @@ type UpdateMapFunction func (tileX int, tileY int, animationFrame int)
 func (game *Game) doCastOnMap(yield coroutine.YieldFunc, tileX int, tileY int, animationIndex int, soundIndex int, spellName string, update UpdateMapFunction) {
     game.Camera.Zoom = camera.ZoomDefault
     game.doMoveCamera(yield, tileX, tileY)
+    game.animateMapCast(yield, tileX, tileY, animationIndex, soundIndex, spellName, update, nil)
+}
 
+func (game *Game) animateMapCast(yield coroutine.YieldFunc, tileX, tileY, animationIndex, soundIndex int, spellName string, update UpdateMapFunction, report *GameEventUnitSpell) {
     oldDrawer := game.LastDrawer()
     frames, frame := 0, 0
     if scale.HD {
         frames = mapCastFrames(game.Cache, animationIndex)
         start := game.Counter
         duration := frames*6 - int(start%6)
+        if report != nil { oldDrawer = game.DrawGame }
         game.pushMapDrawer(func(screen *ebiten.Image) {
             oldDrawer(screen)
-            game.drawRitual(screen, tileX, tileY, animationIndex, spellName, int(game.Counter-start), duration)
+            game.drawRitual(screen, tileX, tileY, animationIndex, spellName, int(game.Counter-start), duration, report)
         })
     } else {
         pics, _ := game.ImageCache.GetImages("specfx.lbx", animationIndex)
@@ -1862,13 +1875,16 @@ func (game *Game) doCastOnMap(yield coroutine.YieldFunc, tileX int, tileY int, a
 
     // Keep all game updates on the original six-tick boundaries, even
     // during a continuous HD effect and on the last (single-yield) frame.
-    for frame < max(1, frames) {
-        game.Counter += 1
-        if game.Counter % 6 == 0 {
-            update(tileX, tileY, frame)
+    // A detected cast holds the caption and target until acknowledged.
+    for frame < max(1, frames) || report != nil {
+        game.Counter++
+        if game.Counter % 6 == 0 && frame < max(1, frames) {
+            if update != nil { update(tileX, tileY, frame) }
             frame++
         }
-        if yield() != nil {
+        if yield() != nil { return }
+        if report != nil && inputmanager.DismissNotice() {
+            yield()
             return
         }
     }

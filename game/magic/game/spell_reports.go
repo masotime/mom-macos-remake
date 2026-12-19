@@ -10,6 +10,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 func (g *Game) reportSpellEvents(title string, lines []string) {
@@ -49,14 +50,39 @@ func (g *Game) CastingDetectableByHuman(caster *player.Player) bool {
 	return h != nil && g.enemySpells() && h.IsAwareOf(caster) && h.GlobalEnchantments.Contains(data.EnchantmentDetectMagic)
 }
 
-// Report foreign casts without panning to another plane, opening the town
-// or giving the observer contact, sight or any information about losses.
-func (g *Game) reportForeignSpell(h, caster *player.Player, spell spellbook.Spell, where string) {
-	who := "An unknown wizard"
-	if h.IsAwareOf(caster) {
-		who = caster.Wizard.Name
+func observedCaster(h, caster *player.Player) string {
+	if (h == caster || h.IsAwareOf(caster)) && caster.Wizard.Name != "" {
+		return caster.Wizard.Name
 	}
-	g.reportSpellEvents(spell.DisplayName(), []string{fmt.Sprintf("%s cast %s %s.", who, spell.DisplayName(), where)})
+	return "An unknown wizard"
+}
+
+func (g *Game) reportForeignSpell(h, caster *player.Player, spell spellbook.Spell, where string) {
+	g.reportSpellEvents(spell.DisplayName(), []string{fmt.Sprintf("%s cast %s %s.", observedCaster(h, caster), spell.DisplayName(), where)})
+}
+
+// Copy only what the observer can see at cast time. A successful spell
+// can relocate, transform or hide the unit before the event plays.
+type GameEventUnitSpell struct {
+	Pos            data.PlanePoint
+	Spell          spellbook.Spell
+	Animation      int
+	Caster, Target string
+}
+
+func (g *Game) observeUnitSpell(caster *player.Player, target units.StackUnit, spell spellbook.Spell, animation int) *GameEventUnitSpell {
+	h := g.spellObserver()
+	if h == nil || h == caster || !g.enemySpells() || !h.HasEnchantment(data.EnchantmentDetectMagic) {
+		return nil
+	}
+	seen := h.ObserveEnemyOn(caster.FindStackByUnit(target), target.GetPlane())
+	if seen == nil || !seen.ContainsUnit(target) {
+		return nil
+	}
+	return &GameEventUnitSpell{
+		Pos:   data.PlanePoint{X: target.GetX(), Y: target.GetY(), Plane: target.GetPlane()},
+		Spell: spell, Animation: animation, Caster: observedCaster(h, caster), Target: units.DisplayName(target),
+	}
 }
 
 func (g *Game) reportTownSpell(caster *player.Player, spell spellbook.Spell, town *city.City) {

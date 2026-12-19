@@ -70,7 +70,7 @@ var ritualShader = sync.OnceValue(func() *ebiten.Shader {
 	return shader
 })
 
-func (game *Game) drawRitual(dst *ebiten.Image, tileX, tileY, index int, name string, tick, duration int) {
+func (game *Game) drawRitual(dst *ebiten.Image, tileX, tileY, index int, name string, tick, duration int, report *GameEventUnitSpell) {
 	// A modal may have taken over input while the spell was in flight.
 	// Its backing map still owns the effect and the same camera transform.
 	if game.hd.backdrop != nil {
@@ -80,6 +80,9 @@ func (game *Game) drawRitual(dst *ebiten.Image, tileX, tileY, index int, name st
 	cam := game.hd.project(game.Camera, m.Height())
 	x := cam.X + m.XDistance(cam.X, tileX)
 	tile := game.hd.tileRect(cam, x, tileY)
+	if report != nil {
+		game.drawDetectedUnit(dst, report, tile)
+	}
 	drawCastAura(dst.SubImage(game.hd.mapRect()).(*ebiten.Image), tile, tick, duration, index, name)
 }
 

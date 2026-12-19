@@ -9,6 +9,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/settings"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 func TestWorldMagicAlwaysAnnounced(t *testing.T) {
@@ -128,5 +129,93 @@ func TestTownRadiusSpellReport(t *testing.T) {
 	event := (<-g.Events).(*GameEventScroll)
 	if !strings.Contains(event.Text, c.Name) || !strings.Contains(event.Text, "(12, 6)") || h.IsTileExplored(12, 6, c.Plane) {
 		t.Fatal(event)
+	}
+}
+
+func TestDetectUnitSpell(t *testing.T) {
+	for _, tc := range []struct {
+		name                                                    string
+		contact, detect, enabled, sight, invisible, watch, want bool
+	}{
+		{"known", true, true, true, true, false, false, true},
+		{"stranger", false, true, true, true, false, false, true},
+		{"explored only", true, true, true, false, false, false, false},
+		{"invisible beside visible", true, true, true, true, true, false, false},
+		{"no detection", true, false, true, true, false, false, false},
+		{"muted", true, true, false, true, false, false, false},
+		{"watch", true, true, true, true, false, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, h, p, _ := conquestFixture()
+			g.WatchMode = tc.watch
+			p.Wizard.Name = "Raven"
+			g.Settings = settings.MakeSettings(nil)
+			g.Settings.EnemySpells = tc.enabled
+			if tc.contact {
+				h.AwarePlayer(p)
+			}
+			if tc.detect {
+				h.AddEnchantment(data.EnchantmentDetectMagic)
+			}
+			const z = data.PlaneMyrror
+			h.LiftFogAll(data.PlaneArcanus)
+			h.ExploreFogSquare(2, 1, 0, z)
+			if tc.sight {
+				h.LiftFogSquare(2, 1, 0, z)
+			}
+			target := p.AddUnit(units.MakeOverworldUnitFromUnit(units.OrcSwordsmen, 2, 1, z, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+			p.AddUnit(units.MakeOverworldUnitFromUnit(units.OrcSpearmen, 2, 1, z, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+			if tc.invisible {
+				target.AddEnchantment(data.UnitEnchantmentInvisibility)
+			}
+			p.CastingSpellTarget = target
+			spell := spellbook.Spell{Name: "Chaos Channels", Magic: data.ChaosMagic}
+			g.doCastSpell(p, spell)
+			if units.AcceptsOverlandSpell(target, spell) {
+				t.Fatal("missed the actual mutation")
+			}
+			if (len(g.Events) == 1) != tc.want || len(g.Events) > 1 || h.IsAwareOf(p) != tc.contact || h.IsVisible(2, 1, z) != tc.sight || g.Model.Plane != data.PlaneArcanus {
+				t.Fatal("changed sight, contact, plane or report count", len(g.Events))
+			}
+			if tc.want {
+				e, ok := (<-g.Events).(*GameEventUnitSpell)
+				if !ok || e.Target != "Orc Swordsmen" || e.Pos.Plane != z || e.Animation != 2 || e.Spell != spell || strings.Contains(e.caption(), "Raven") != tc.contact {
+					t.Fatal(e)
+				}
+			}
+		})
+	}
+}
+
+func TestDetectUsesVisibilityBeforeInvisibility(t *testing.T) {
+	g, h, p, _ := conquestFixture()
+	h.AddEnchantment(data.EnchantmentDetectMagic)
+	u := p.AddUnit(units.MakeOverworldUnitFromUnit(units.OrcSwordsmen, 2, 1, data.PlaneArcanus, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+	h.LiftFogAll(data.PlaneArcanus)
+	p.CastingSpellTarget = u
+	g.doCastSpell(p, spellbook.Spell{Name: "Invisiblity", Magic: data.SorceryMagic})
+	if !u.IsInvisible() || len(g.Events) != 1 {
+		t.Fatal("should see disappearance")
+	}
+	e := (<-g.Events).(*GameEventUnitSpell)
+	if e.Target != "Orc Swordsmen" || e.Spell.DisplayName() != "Invisibility" {
+		t.Fatal(e)
+	}
+}
+
+func TestDetectRecallOnlyShowsOrigin(t *testing.T) {
+	g, h, p, _ := conquestFixture()
+	home := conquestTown(p, 4, true)
+	h.AddEnchantment(data.EnchantmentDetectMagic)
+	u := p.AddUnit(units.MakeOverworldUnitFromUnit(units.OrcSwordsmen, 2, 1, data.PlaneMyrror, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+	h.LiftFogSquare(2, 1, 0, data.PlaneMyrror)
+	p.CastingSpellTarget = u
+	g.doCastSpell(p, spellbook.Spell{Name: "Word of Recall", Magic: data.SorceryMagic})
+	if len(g.Events) != 1 || u.GetX() != home.X || u.GetPlane() != home.Plane {
+		t.Fatal("recall or report count")
+	}
+	e := (<-g.Events).(*GameEventUnitSpell)
+	if e.Pos != (data.PlanePoint{X: 2, Y: 1, Plane: data.PlaneMyrror}) || h.IsTileExplored(home.X, home.Y, home.Plane) {
+		t.Fatal("recall revealed arrival", e)
 	}
 }
