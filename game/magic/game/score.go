@@ -25,6 +25,9 @@ func (m *GameModel) campaignScore(master *player.Player) score.Report {
 		Turn:  int(m.TurnNumber), Fame: p.GetFame(),
 		Won: !p.Defeated && (master == nil || master == p), Mastery: master == p,
 	}
+	if master != nil && master != p {
+		r.RivalMaster = master.Wizard.Name
+	}
 	var seen [241]bool
 	for _, s := range p.KnownSpells.Spells {
 		if s.Index > 0 && s.Index < len(seen) && !seen[s.Index] {

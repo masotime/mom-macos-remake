@@ -35,7 +35,10 @@ func MakeSpellOfMasteryFonts(cache *lbx.LbxCache) *SpellOfMasteryFonts {
     }
 }
 
-func ShowSpellOfMasteryScreen(cache *lbx.LbxCache, wizard string) (coroutine.AcceptYieldFunc, func (*ebiten.Image)) {
+func ShowSpellOfMasteryScreen(cache *lbx.LbxCache, wizard string, acknowledge bool) (coroutine.AcceptYieldFunc, func (*ebiten.Image)) {
+    if scale.HD {
+        return warning(wizard, acknowledge, inputmanager.DismissNotice)
+    }
     // play animations spellscr.lbx 67, 68, 69, 70 in order
     // overlay text "$wizard has started casting the Spell of Mastery"
 
@@ -80,10 +83,6 @@ func ShowSpellOfMasteryScreen(cache *lbx.LbxCache, wizard string) (coroutine.Acc
     }
 
     draw := func (screen *ebiten.Image) {
-        if scale.HD {
-            drawWarning(screen, wizard, counter)
-            return
-        }
         var options ebiten.DrawImageOptions
         scale.DrawScaled(screen, animation.Frame(), &options)
 

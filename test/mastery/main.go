@@ -66,7 +66,7 @@ func NewEngine(scenario int) (*Engine, error) {
             }
 
             logic := func (yield coroutine.YieldFunc) error {
-                logic1, draw1 := mastery.ShowSpellOfMasteryScreen(cache, player1.Wizard.Name)
+                logic1, draw1 := mastery.ShowSpellOfMasteryScreen(cache, player1.Wizard.Name, false)
                 currentDraw = draw1
 
                 logic1(yield)
@@ -90,7 +90,7 @@ func NewEngine(scenario int) (*Engine, error) {
 
 
         case 1:
-            logic, draw := mastery.ShowSpellOfMasteryScreen(cache, player1.Wizard.Name)
+            logic, draw := mastery.ShowSpellOfMasteryScreen(cache, player1.Wizard.Name, false)
 
             return &Engine{
                 LbxCache: cache,
@@ -115,7 +115,7 @@ func NewEngine(scenario int) (*Engine, error) {
                 Coroutine: coroutine.MakeCoroutine(logic),
             }, nil
         default:
-            logic, draw := mastery.ShowSpellOfMasteryScreen(cache, player1.Wizard.Name)
+            logic, draw := mastery.ShowSpellOfMasteryScreen(cache, player1.Wizard.Name, false)
 
             return &Engine{
                 LbxCache: cache,

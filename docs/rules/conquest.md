@@ -23,6 +23,8 @@ The outcome is still determined by the [capture transaction](../../game/magic/ga
 
 ## Campaign score and Hall of Fame
 
+In HD, the Spell of Mastery warning for a rival stays up until the player clicks or presses Esc, Enter or Space. The caster's own sequence and spectator mode keep the ten-second timer. On a loss to Mastery, [the results](../../game/magic/score/view.go) also name the winning wizard after the film. Neither the casting time nor the saved standings change.
+
 Both conquest and Spell of Mastery used to end with the film. Both now show a [scorecard](../../game/magic/game/score.go) for the human, including losses. The Hall of Fame is also accessible from the title menu. See [Score on the wiki](https://masterofmagic.fandom.com/wiki/Score), the [1.31 scoring routine](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/SCORE.c#L601-L813) and [top ten insertion](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/SCORE.c#L526-L551).
 
 - One point per known spell slot, one per two whole citizens pooled across towns, two per effective fame, fifty per distinct rival banished. Both elimination and [temporary banishment](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/CONQUEST.c#L1129-L1133) run the [credit step](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/CONQUEST.c#L379-L382). A returning wizard counts once. The slot mask travels with native saves and original save imports. Old native saves lack the earlier credit history.

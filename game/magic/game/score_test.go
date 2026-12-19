@@ -37,10 +37,10 @@ func TestCampaignScore(t *testing.T) {
 	if restored.GetHumanPlayer().Vanquished != 4 {
 		t.Fatal("lost banishment credit")
 	}
-	if got := m.campaignScore(q); got.Won || got.Mastery || got.Points != 66 {
+	if got := m.campaignScore(q); got.Won || got.Mastery || got.Points != 66 || got.RivalMaster != "Rival" {
 		t.Fatal(got)
 	}
-	if got := m.campaignScore(p); !got.Won || !got.Mastery || got.Points != 2016 {
+	if got := m.campaignScore(p); !got.Won || !got.Mastery || got.Points != 2016 || got.RivalMaster != "" {
 		t.Fatal(got)
 	}
 	p.Vanquished = 0
@@ -56,7 +56,7 @@ func TestCampaignScore(t *testing.T) {
 		t.Fatal("mastery misses active rival", got)
 	}
 	p.Defeated = true
-	if got := m.campaignScore(nil); got.Won || got.Points != 16 {
+	if got := m.campaignScore(nil); got.Won || got.Points != 16 || got.RivalMaster != "" {
 		t.Fatal(got)
 	}
 }

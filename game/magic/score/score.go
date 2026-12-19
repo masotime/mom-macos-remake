@@ -25,6 +25,7 @@ func (e Entry) Percent() int { return e.Points / 80 }
 type Report struct {
 	Entry
 	Won, Mastery                           bool
+	RivalMaster                            string
 	Turn, Spells, Citizens, Banished, Fame int
 	TimeBonus, MasteryBonus, Factor        int
 }

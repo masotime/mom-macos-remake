@@ -13,6 +13,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
 //go:embed spiral.kage
@@ -81,7 +82,26 @@ func nightfall(dst *ebiten.Image, from, to int, strength float32) {
 	dst.DrawImage(dusk(), &opts)
 }
 
-func drawWarning(dst *ebiten.Image, name string, ticks uint64) {
+func warning(name string, acknowledge bool, dismissed func() bool) (coroutine.AcceptYieldFunc, func(*ebiten.Image)) {
+	var tick uint64
+	return func(yield coroutine.YieldFunc) error {
+		// Consume the action that brought up the warning and leave its
+		// dismissal on this screen, away from the next order.
+		if yield() != nil {
+			return nil
+		}
+		for (acknowledge || tick < 600) && !dismissed() {
+			tick++
+			if yield() != nil {
+				return nil
+			}
+		}
+		yield()
+		return nil
+	}, func(dst *ebiten.Image) { drawWarning(dst, name, tick, acknowledge) }
+}
+
+func drawWarning(dst *ebiten.Image, name string, ticks uint64, acknowledge bool) {
 	cover(dst, skin.Spire())
 	w, h := float32(dst.Bounds().Dx()), float32(dst.Bounds().Dy())
 	t := float64(ticks)
@@ -93,8 +113,14 @@ func drawWarning(dst *ebiten.Image, name string, ticks uint64) {
 	skin.Motes(dst, image.Pt(int(w*.5), int(h*.478)), int(w*.109), int(h*.285), t, skin.Gold, glow)
 	nightfall(dst, int(h*.58), int(h), .97)
 	a := float32(smooth(t / 36))
-	caption(dst, image.Rect(27, 145, 339, 163), name+" has begun casting", 10.2, skin.Cream, a)
-	caption(dst, image.Rect(12, 161, 354, 191), "Spell of Mastery", 21, skin.Gold, a)
+	cx := scale.Unscale(dst.Bounds().Dx()) / 2
+	dy := 0
+	if acknowledge {
+		dy = -9
+		caption(dst, image.Rect(12, 181, 2*cx-12, 195), "Click or Esc to continue", 7, skin.Quiet, a)
+	}
+	caption(dst, image.Rect(27, 145+dy, 2*cx-27, 163+dy), name+" has begun casting", 10.2, skin.Cream, a)
+	caption(dst, image.Rect(12, 161+dy, 2*cx-12, 191+dy), "Spell of Mastery", 21, skin.Gold, a)
 }
 
 // Reign is populated only for a campaign ending. The textures hold this

@@ -8,6 +8,31 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/cinema"
 )
 
+func TestMasteryWarningTiming(t *testing.T) {
+	for _, tc := range []struct {
+		hold          bool
+		press, frames int
+	}{
+		{false, 1000, 602}, // Opening frame, ten seconds, exit frame.
+		{false, 50, 51},
+		{true, 1800, 1801},
+		{true, 50, 51},
+	} {
+		frames := 0
+		play, _ := warning("Sss'ra", tc.hold, func() bool { return frames == 0 || frames == tc.press })
+		err := play(func() error {
+			frames++
+			if frames > tc.frames {
+				t.Fatal("dismissal missed", tc)
+			}
+			return nil
+		})
+		if err != nil || frames != tc.frames {
+			t.Fatal("unexpected warning duration", tc, frames, err)
+		}
+	}
+}
+
 func TestFinaleShaders(t *testing.T) {
 	for name, code := range map[string][]byte{"portal": spiralSource, "world": globeSource} {
 		t.Run(name, func(t *testing.T) {

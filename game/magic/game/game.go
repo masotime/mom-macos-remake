@@ -5333,7 +5333,8 @@ func (game *Game) ShowSpellBookCastUI(yield coroutine.YieldFunc, player *playerl
 // Every wizard sees this warning when the order begins, even without Detect Magic.
 func (game *Game) showMastery(yield coroutine.YieldFunc, caster *playerlib.Player) {
     game.Music.PushSong(musiclib.SongSpellOfMastery)
-    logic, draw := mastery.ShowSpellOfMasteryScreen(game.Cache, caster.Wizard.Name)
+    acknowledge := !game.WatchMode && !caster.IsHuman() && game.Model.GetHumanPlayer().IsHuman()
+    logic, draw := mastery.ShowSpellOfMasteryScreen(game.Cache, caster.Wizard.Name, acknowledge)
     game.pushFilm(draw)
     logic(yield)
     game.PopDrawer()

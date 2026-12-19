@@ -119,7 +119,12 @@ func (r Report) draw(dst *ebiten.Image) {
 	} else if r.Won {
 		title = "Victory by conquest"
 	}
-	skin.Center(dst, title, image.Rect(15, 4, 305, 28), 16, skin.Gold, 1)
+	if r.RivalMaster != "" {
+		skin.Center(dst, title, image.Rect(15, 3, 305, 18), 13, skin.Gold, 1)
+		skin.Center(dst, r.RivalMaster+" cast the Spell of Mastery", image.Rect(15, 17, 305, 28), 8, skin.Cream, 1)
+	} else {
+		skin.Center(dst, title, image.Rect(15, 4, 305, 28), 16, skin.Gold, 1)
+	}
 	skin.Line(dst, 15, 29, 290, 1)
 	skin.Inset(dst, image.Rect(15, 37, 106, 128), false, 1)
 	skin.Image(dst, skin.Wizard(r.Portrait), image.Rect(17, 39, 104, 126), 1)
