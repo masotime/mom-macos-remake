@@ -226,7 +226,7 @@ func (q *audit) tribute() {
 	q.centered("QC01", w.Draw)
 	panelPoint(-1, -1, "")
 	recruit := hero.MakeHeroSimple(hero.HeroBrax)
-	g := makeHeroOfferUI(q.Cache, q.HudUI, recruit, 0, rescueOffer, func(bool) {}, func() {})
+	g := makeHeroOfferUI(q.Cache, q.HudUI, recruit, 0, rescueOffer, hirePreview{}, func(bool) {}, func() {})
 	g.Counter = 22
 	q.HudUI.Counter += 22
 	q.modal("QC02", g)

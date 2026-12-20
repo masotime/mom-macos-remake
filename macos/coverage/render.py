@@ -251,10 +251,13 @@ func DrawClosing(screen *ebiten.Image) {
             ("MakeGreatMeteorEvent(1, c.Name, 0, 2, 1)", "MakeGreatMeteorEvent(1, c.Name, 3, 4, 2)"),
             ('e.Message = "News from Arlen\\n" + e.Message', "")
         ])
-        # The old selector took a single stack instead of a whole tile.
-        market=build/"market.go"
-        market.write_text((here/"probe_market.go.txt").read_text().replace("q.doSelectUnit(f, p, group.Units())", "q.doSelectUnit(f, p, group)"))
-        replace[str(game/"game/probe_market.go")]=str(market)
+        # The baseline had no acknowledgement flag or spell-specific unit selector.
+        inject(game/"game/probe_forces.go", [
+            ("mastery.ShowSpellOfMasteryScreen(q.Cache, p.Wizard.Name, false)",
+             "mastery.ShowSpellOfMasteryScreen(q.Cache, p.Wizard.Name)")])
+        inject(game/"game/probe_market.go", [
+            ('q.doSelectUnit(f, spells.FindByName("Stone Skin"), group.Units())',
+             "q.doSelectUnit(f, p, group)")])
         # Before partitioning the landmarks both hollow sites used ZoneLair.
         sites=build/"sites.go"
         sites.write_text((here/"probe_encounters.go.txt").read_text().replace("combat.ZoneCave", "combat.ZoneLair").replace(", encounter, plane)", ", encounter)"))

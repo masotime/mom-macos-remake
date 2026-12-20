@@ -113,7 +113,7 @@ func (q *audit) arrivals() {
 
 func (q *audit) crown() {
 	p := q.Model.GetHumanPlayer()
-	run, draw := mastery.ShowSpellOfMasteryScreen(q.Cache, p.Wizard.Name)
+	run, draw := mastery.ShowSpellOfMasteryScreen(q.Cache, p.Wizard.Name, false)
 	q.movie("E05", true, run, draw, 60, 240, 541)
 	run, draw = mastery.LabVortexScreen(q.Cache, p.Wizard.Base, []data.WizardBase{data.WizardTauron, data.WizardAriel, data.WizardJafar})
 	// Straddle both changes of rival and follow the last gesture into the fade.
