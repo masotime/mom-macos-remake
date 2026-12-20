@@ -66,6 +66,12 @@ The [equipment shader](../../game/magic/unitview/hd_material.kage) combines a br
 
 [Adamantium ore](../../game/magic/maplib/hdart/bonuses.go) uses rose facets in its stone matrix on both planes and in Map Studio. Compare it beside a red gem and purple quork crystal. Only the green areas inside that mineral cell change. All outlines and equipment finishes are prepared once from the existing artwork. Check TestSiteContour, TestMapContours, TestAdamantiumFacets, TestMineralEdge and TestEquipmentFinishes.
 
+## Settlement outlines
+
+On the [overland map](../../game/magic/game/hd_settlement.go), roofs, tree houses, stockades and floating islands have a thin gold edge inside a dark contour. A transparent margin keeps the original building size, banner position and nameplate. The [settlement sheets](../../game/magic/maplib/hdart/sheets.go) retain the plain painting for the capture dialog.
+
+Check the [terrain probe](../../macos/coverage/probe_terrain.go.txt) at `Z05`–`Z07` and `Z21`–`Z24` for outposts, the five city sizes, walls, fortresses, Flying Fortress and zoom. `TestEverySettlement` checks the plain and outlined art for all 36 cells.
+
 ## Corruption and deposits
 
 [Corruption](../../game/magic/maplib/hd_corruption.go) darkens the finished terrain, including roads and any resource. The [shader](../../game/magic/maplib/hdart/corruption.kage) drains color from the ground and adds fine violet veins. A plain dark tint looked like fog, while full desaturation obscured the difference between gold and iron. The center of each deposit retains more color. Units, city labels, node lights and fog draw above the damage.

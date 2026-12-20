@@ -35,13 +35,20 @@ func drawSettlement(dst *ebiten.Image, geom ebiten.GeoM, x, y int, c *citylib.Ci
 	if w <= 0 || !bounds(px-w, base-w*2, 2*w, 2*w+45).Overlaps(dst.Bounds()) {
 		return
 	}
-	art, island := hdart.Settlement(c.Race, size, c.Outpost, c.HasWall(), c.HasEnchantment(data.CityEnchantmentFlyingFortress))
+	art, island, padding := hdart.MapSettlement(c.Race, size, c.Outpost, c.HasWall(), c.HasEnchantment(data.CityEnchantmentFlyingFortress))
+	// Grow the outline outwards so walls, flags and the plaque stay aligned.
+	draw := func(pic *ebiten.Image, top, width int) {
+		cell := pic.Bounds().Inset(padding)
+		dx := int(math.Round(float64(padding*width) / float64(cell.Dx())))
+		dy := int(math.Round(float64(padding*width) / float64(cell.Dy())))
+		paint(dst, pic, bounds(px-width/2-dx, top-dy, width+2*dx, width+2*dy))
+	}
 	flag := c.GetBanner().Color()
 	top := base - w
 	if island != nil {
 		lift := float64(w) * (.035*math.Sin(float64(counter)/32.) + .23)
 		w = int(float64(w) * .90)
-		paint(dst, island, bounds(px-w/2, base-w, w, w))
+		draw(island, base-w, w)
 		top = base - w - int(lift)
 	}
 	// A field pennon always identifies ownership. The second gilt point
@@ -49,7 +56,7 @@ func drawSettlement(dst *ebiten.Image, geom ebiten.GeoM, x, y int, c *citylib.Ci
 	poleX := px - int(float64(w)*.26)
 	poleY := top + w/9
 	drawPennon(dst, poleX, poleY, zoom, flag, c.HasFortress(), counter)
-	paint(dst, art, bounds(px-w/2, top, w, w))
+	draw(art, top, w)
 	if zoom >= .32 {
 		lines, width, n := settlementTitle(c.Name, zoom)
 		h := (n+3)*len(lines) + 4

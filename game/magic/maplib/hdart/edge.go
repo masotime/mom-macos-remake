@@ -19,13 +19,23 @@ func siteEdge(d int) color.NRGBA {
 	}
 }
 
+// Towns need to read over pale snow and dark trees. A narrow gilt line
+// separates the roof colors from the dark ink around the silhouette.
+func townEdge(d int) color.NRGBA {
+	light := min(8, max(0, 13-d))
+	return color.NRGBA{
+		uint8(21 + 230*light/8), uint8(15 + 192*light/8), uint8(12 + 109*light/8),
+		uint8(min(241, max(0, 42-d)*12)),
+	}
+}
+
 // A shorter taper leaves gaps between antlers and branches. The fine
 // cutouts have at least 11px of clear space inside their resource cell.
 func fineEdge(d int) color.NRGBA {
 	if d >= 33 {
 		return color.NRGBA{}
 	}
-	c := siteEdge(d*3/2)
+	c := siteEdge(d * 3 / 2)
 	c.A = uint8(min(185, (33-d)*14))
 	return c
 }

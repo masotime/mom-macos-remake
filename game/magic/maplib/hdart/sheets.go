@@ -84,16 +84,31 @@ var settlements = [...]plate{
 	data.HouseTypeTree:   {file: "arbours", ys: [2]int{360, 720}},
 	data.HouseTypeHut:    {file: "stockades", ys: [2]int{362, 720}},
 }
+
+func (p plate) outlinedTowns() [12]*ebiten.Image {
+	src := p.pixels()
+	var sheet [12]*ebiten.Image
+	for i := range sheet {
+		sheet[i] = p.upload(outlined(src, p.box(i, src.Bounds()), sitePadding, townEdge))
+	}
+	return sheet
+}
+
+// Keep the dialog sheet lazy. Exploring a new city style only needs the map art.
 var homes = [...]func() [12]*ebiten.Image{
 	data.HouseTypeNormal: sync.OnceValue(settlements[data.HouseTypeNormal].cut),
 	data.HouseTypeTree:   sync.OnceValue(settlements[data.HouseTypeTree].cut),
 	data.HouseTypeHut:    sync.OnceValue(settlements[data.HouseTypeHut].cut),
 }
+var mapHomes = [...]func() [12]*ebiten.Image{
+	data.HouseTypeNormal: sync.OnceValue(settlements[data.HouseTypeNormal].outlinedTowns),
+	data.HouseTypeTree:   sync.OnceValue(settlements[data.HouseTypeTree].outlinedTowns),
+	data.HouseTypeHut:    sync.OnceValue(settlements[data.HouseTypeHut].outlinedTowns),
+}
 
 // Outpost, five population stages without walls, five stages inside a
 // curtain wall or stockade, and a floating island for Flying Fortress.
-func Settlement(race data.Race, size int, camp, walled, airborne bool) (town, island *ebiten.Image) {
-	sheet := homes[race.HouseType()]()
+func settlement(sheet [12]*ebiten.Image, size int, camp, walled, airborne bool) (town, island *ebiten.Image) {
 	if camp {
 		return sheet[0], nil
 	}
@@ -105,4 +120,15 @@ func Settlement(race data.Race, size int, camp, walled, airborne bool) (town, is
 		island = sheet[11]
 	}
 	return sheet[i], island
+}
+
+// Settlement keeps the unoutlined artwork for dialogs.
+func Settlement(race data.Race, size int, camp, walled, airborne bool) (town, island *ebiten.Image) {
+	return settlement(homes[race.HouseType()](), size, camp, walled, airborne)
+}
+
+// MapSettlement includes a transparent gutter outside the original cell.
+func MapSettlement(race data.Race, size int, camp, walled, airborne bool) (town, island *ebiten.Image, padding int) {
+	town, island = settlement(mapHomes[race.HouseType()](), size, camp, walled, airborne)
+	return town, island, sitePadding
 }

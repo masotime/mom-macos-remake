@@ -42,6 +42,14 @@ func TestFineContour(t *testing.T) {
 	}
 }
 
+func TestTownContour(t *testing.T) {
+	inner, ink, fade := townEdge(3), townEdge(16), townEdge(32)
+	if inner.R < 220 || inner.B >= inner.G || ink.R > 35 || ink.A < 220 ||
+		fade.A == 0 || fade.A >= ink.A || townEdge(edgeLimit-1).A != 0 {
+		t.Fatal("expected gilt, dark outline and a transparent gutter")
+	}
+}
+
 func TestMapContours(t *testing.T) {
 	check := func(name string, orig, got *ebiten.Image, pad int) {
 		t.Helper()

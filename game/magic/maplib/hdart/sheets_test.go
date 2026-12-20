@@ -45,9 +45,19 @@ func TestLandscapeSheets(t *testing.T) {
 
 func TestEverySettlement(t *testing.T) {
 	seen := map[*ebiten.Image]bool{}
+	mapped := map[*ebiten.Image]bool{}
+	check := func(plain, bordered *ebiten.Image, pad int) {
+		t.Helper()
+		if plain == nil || bordered == nil || plain == bordered || pad <= 0 ||
+			plain.Bounds().Size() != bordered.Bounds().Inset(pad).Size() {
+			t.Fatal("settlement contour changed the size of the original art")
+		}
+		seen[plain], mapped[bordered] = true, true
+	}
 	for _, race := range []data.Race{data.RaceHighMen, data.RaceHighElf, data.RaceTroll} {
 		town, _ := Settlement(race, 0, true, false, false)
-		seen[town] = true
+		camp, _, pad := MapSettlement(race, 0, true, false, false)
+		check(town, camp, pad)
 		for i := 0; i < 5; i++ {
 			for _, walls := range []bool{false, true} {
 				ground, none := Settlement(race, i, false, walls, false)
@@ -55,11 +65,17 @@ func TestEverySettlement(t *testing.T) {
 				if ground == nil || flying != ground || none != nil || island == nil {
 					t.Errorf("town %v size %d walls %t", race, i, walls)
 				}
-				seen[ground], seen[island] = true, true
+				onMap, base, pad := MapSettlement(race, i, false, walls, false)
+				lifted, rock, _ := MapSettlement(race, i, false, walls, true)
+				if onMap != lifted || base != nil {
+					t.Fatal("unexpected map artwork for Flying Fortress")
+				}
+				check(ground, onMap, pad)
+				check(island, rock, pad)
 			}
 		}
 	}
-	if seen[nil] || len(seen) != 36 {
-		t.Errorf("expected 36 settlement images, found %d", len(seen))
+	if len(seen) != 36 || len(mapped) != 36 {
+		t.Errorf("expected 36 settlement images, found %d plain and %d outlined", len(seen), len(mapped))
 	}
 }
