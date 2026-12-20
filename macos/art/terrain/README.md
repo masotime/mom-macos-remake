@@ -12,18 +12,22 @@ The renderer places the transparent sheets over the surface in depth order. Each
 | [Sites](sites.txt) | 3 × 3 | Encounters, towers and magic nodes |
 | [Resources](resources.txt) | 4 × 3 | Eleven resource bonuses in game enum order. The last cell retains the unused tree illustration |
 
-## Rolling hills
+## Connected terrain
 
-Each plane has a painting of connected ridges and a continuous slope texture for broad interiors. The originals are full-resolution PNGs. The older hill cutouts on the relief sheets are retired.
+Each plane has four directional paintings, one continuous slope texture and a sheet of four ground textures. These full-resolution PNGs replace the old hill, mountain, woodland, marsh and dune cutouts. Links below lead to the art prompts.
 
-| Plane | Painting | Generation prompt |
+| Painting | Arcanus | Myrror |
 | --- | --- | --- |
-| Arcanus | [Grassy downland](../../../game/magic/maplib/hdart/downland.png) | [downland.txt](downland.txt) |
-| Arcanus | [Ridges](../../../game/magic/maplib/hdart/arcanus_hills.png) | [arcanus_hills.txt](arcanus_hills.txt) |
-| Myrror | [Flowering moorland](../../../game/magic/maplib/hdart/moorland.png) | [moorland.txt](moorland.txt) |
-| Myrror | [Ridges](../../../game/magic/maplib/hdart/myrror_hills.png) | [myrror_hills.txt](myrror_hills.txt) |
+| Hills | [Ridges](arcanus_hills.txt) | [Ridges](myrror_hills.txt) |
+| Mountains | [Alpine peaks](arcanus_peaks.txt) | [Crystal peaks](myrror_peaks.txt) |
+| Forests | [Woods](arcanus_groves.txt) | [Groves](myrror_groves.txt) |
+| Swamps | [Marshes](arcanus_bogs.txt) | [Wetlands](myrror_bogs.txt) |
+| Hill interiors | [Grassy downland](downland.txt) | [Flowering moorland](moorland.txt) |
+| Other interiors | [Arcanus ground](arcanus_ground.txt) | [Myrror ground](myrror_ground.txt) |
 
-The slope textures were made from text with ImageGen. For the two ridge sheets, the input was an original shaded layout rendered with those textures and light from the upper left. Each 5 × 5 sheet was painted as one landscape. To replace it, preserve the paths below, the bare ground at the upper left and the scale of the crossings. The [cell table](../../../game/magic/maplib/hd_hills.go) uses north = 8, east = 4, south = 2 and west = 1.
+ImageGen made the continuous textures from text. In each ground sheet the top row contains canopy and mountains, the bottom row wetlands and dunes. The [shader](../../../game/magic/maplib/hdart/ranges.kage) filters each quadrant separately and blends opposite margins without reversing the lighting.
+
+For the directional sheets, the guide was an original shaded layout with light from the upper left. Each 5 × 5 sheet was painted as one landscape. When replacing one, preserve the paths below, the bare ground at the upper left and the scale of the crossings. The [cell table](../../../game/magic/maplib/hd_ranges.go) uses north = 8, east = 4, south = 2 and west = 1.
 
 ```text
  ┌┬──┐      6  7  5  5  3
@@ -33,16 +37,16 @@ The slope textures were made from text with ImageGen. For the two ridge sheets, 
  ╶──┴┘      4  5  5 13  9
 ```
 
-The two long runs on each axis provide six crossings for shared edges. Both halves of each join use the same crossing, chosen in world coordinates. For an isolated hill the three cells marked with dots provide different silhouettes. Inside a solid group the slope texture takes over at the shared corners.
+The two long runs on each axis provide six crossings for shared edges. Both halves of each join use the same crossing, chosen in world coordinates. The three cells marked with dots provide different isolated silhouettes. Continuous paintings fill the interiors of all solid groups, including dunes, which use only the ground sheet.
 
-To check the [slope shader](../../../game/magic/maplib/hdart/hills.kage) in [Map Studio](../../studios/README.md#map-studio), start on grass. Paint a long north–south run of hills and add a side branch, an isolated hill and a mountain in the middle of the run. Remove one hill and undo. Check that the flanks follow the edit, that the brushwork stays fixed as you zoom, and that the magnifier agrees with the canvas. Repeat on the other plane. The terrain probe also renders these joins in the gameplay view at longitude zero.
+In [Map Studio](../../studios/README.md#map-studio), start on grass. For each terrain, paint a north–south run, an isolated tile, a 2 × 2 block and a ring with a real grass square in the center. Extend the block into a staircase with overlapping squares. The staircase should be solid throughout, the ring open and the free edges clear. Erase one corner, undo and zoom in. Check that the brushwork follows edits, stays fixed while zooming and agrees with the magnifier. Repeat on the other plane. [Z29–Z38](../../../docs/rules/map-feedback.md#ranges-and-forests) cover the same joins on the gameplay map.
 
 ## Additions after the campaign
 
 | Sheets and prompts | New cells | Purpose |
 | --- | ---: | --- |
-| [Highlands](../prompts/highlands.txt) and [marshes](../prompts/marshes.txt) | 24 | Arcanus woods, peaks, hills, marshes, volcanoes, sand and snow |
-| [Faewood](../prompts/faewood.txt) and [nether](../prompts/nether.txt) | 24 | Myrror relief and vegetation |
+| [Highlands](../prompts/highlands.txt) and [marshes](../prompts/marshes.txt) | 24 | Arcanus. Only volcanoes and snow from marshes remain in use |
+| [Faewood](../prompts/faewood.txt) and [nether](../prompts/nether.txt) | 24 | Myrror. Only volcanoes and snow from nether remain in use |
 | [Crossings](../prompts/crossings.txt) | 9 | Arcanus landmarks, sand and snow. The superseded tower art stays on the sheet |
 | [Rift](../prompts/rift.txt) | 12 | Myrror sites and the guarded and open tower pair used on both planes |
 | [Boroughs](../prompts/boroughs.txt), [arbours](../prompts/arbours.txt) and [stockades](../prompts/stockades.txt) | 36 | Each architecture has an outpost, five sizes with and without walls and an island base |

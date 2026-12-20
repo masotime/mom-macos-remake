@@ -43,32 +43,18 @@ func TestLandscapeSheets(t *testing.T) {
 	}
 }
 
-func TestReliefFootprint(t *testing.T) {
-	// Same silhouette with two different source margins. A tiny fleck of
-	// paint below the foot should not produce a vertical streak.
-	for _, profile := range []reliefFade{treeFade, peakFade} {
-		src := image.NewNRGBA(image.Rect(0, 0, 170, 90))
-		for _, x := range []int{12, 102} {
-			for y := 10; y < 70; y++ {
-				for dx := range 56 {
-					src.SetNRGBA(x+dx, y, color.NRGBA{22, 33, 44, 255})
-				}
+func TestRangePaintings(t *testing.T) {
+	seen := map[*ebiten.Image]bool{}
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		r := Landscape(plane)
+		for _, sheet := range append(r.Ranges[:], r.Ground, r.Slopes) {
+			if sheet == nil || seen[sheet] {
+				t.Fatalf("missing or repeated terrain painting for %v", plane)
 			}
-		}
-		src.SetNRGBA(41, 73, color.NRGBA{22, 33, 44, 150})
-		a := softenFoot(src, image.Rect(0, 0, 80, 90), profile)
-		b := softenFoot(src, image.Rect(80, 0, 170, 90), profile)
-		if a.Dx() != b.Dx() || a.Min.X >= 12 || a.Max.X > 80 || b.Min.X < 80 {
-			t.Fatalf("unexpected painted extents %v %v", a, b)
-		}
-		crest := src.NRGBAAt(40, 10).A
-		if crest != 255 || src.NRGBAAt(40, 28).A != 255 {
-			t.Fatalf("unexpected crest or core fade with %+v", profile)
-		}
-		foot := src.NRGBAAt(40, 67).A
-		if foot == 0 || foot >= src.NRGBAAt(40, 62).A || src.NRGBAAt(40, 69).A >= foot ||
-			src.NRGBAAt(12, 50).A >= 255 || src.NRGBAAt(41, 67).A != foot {
-			t.Fatal("expected continuous fading across the flank and foot")
+			seen[sheet] = true
+			if size := sheet.Bounds().Size(); size.X < 1000 || size.Y < 1000 || size.X != size.Y {
+				t.Errorf("expected square high-resolution terrain for %v, got %v", plane, size)
+			}
 		}
 	}
 }

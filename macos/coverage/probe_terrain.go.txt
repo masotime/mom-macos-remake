@@ -206,7 +206,7 @@ func (q *audit) terrain() {
 		// Center the joins on longitude zero. Isolated forms, a diagonal
 		// gap, an elbow, branches and a dense stand should all read at once.
 		key := map[rune]terrain.Tile{
-			'M': terrain.TileMountain1, 'H': terrain.TileHills1, 'F': terrain.TileForest1,
+			'M': terrain.TileMountain1, 'H': terrain.TileHills1, 'F': terrain.TileForest1, 'S': terrain.TileSwamp1,
 			'~': terrain.TileShore1_00000001, 'R': terrain.TileRiver0001, 'D': terrain.TileAllDesert1,
 		}
 		ranges := func(n int, rows []string) {
@@ -261,7 +261,34 @@ func (q *audit) terrain() {
 			".H....H...HHH.",
 			"..............",
 		})
-		m.CoverageHills()
+		// The five 2x2 blocks share only their own corners. Each
+		// ring below surrounds a real clearing and must leave it open.
+		ranges(35, []string{
+			"..............",
+			"HH.MM.FF.SS.DD",
+			"HH.MM.FF.SS.DD",
+			"..............",
+			"HHH.MMM.FFF...",
+			"H.H.M.M.F.F.D.",
+			"HHH.MMM.FFF..D",
+			"...SSS.DDD....",
+			".F.S.S.D.D.H..",
+			"F..SSS.DDD..H.",
+		})
+		// Long vertical runs bend and broaden into blocks.
+		ranges(37, []string{
+			"..............",
+			".H..M..F..S..D",
+			".H..M..F..S..D",
+			".H..M..F..S..D",
+			"HH.MM.FF.SS.DD",
+			".HH.MM.FF.SS.D",
+			".HH.MM.FF.SS.D",
+			".H..M..F..S..D",
+			".HH.MM.FF.SS.D",
+			"..............",
+		})
+		m.CoverageRanges()
 	}
 }
 

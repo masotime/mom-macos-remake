@@ -68,19 +68,23 @@ The [equipment shader](../../game/magic/unitview/hd_material.kage) combines a br
 
 ## Ranges and forests
 
-The reconstructed 1.31 [mountain](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L3476-L3646) and [hill](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L3825-L3997) passes build neighborhood masks and look up a graphic. [Forests](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L4078-L4097) get random variants. The HD renderer extends the idea of connected terrain to mixed woods and the foothills of mountains.
+The reconstructed 1.31 [mountain](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L3476-L3646), [hill](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L3825-L3997) and [desert](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L3199-L3278) passes use neighborhood masks to look up graphics. In the 256 entries of the local hill lookup, each of the 15 connected shapes depends on its compass neighbors. Changing only the diagonals preserves that choice. [Forests and swamps](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L4078-L4139) get random variants in that version.
 
-The [map renderer](../../game/magic/maplib/hd_relief.go) reads current terrain across the four edges, including longitude zero. Only a fully known block of four matching peaks or forests fills its shared corner. The same rendering runs on both planes, in Map Studio and in the map picker. No map generation, save data or movement rules change.
+The [HD renderer](../../game/magic/maplib/hd_ranges.go) extends connected artwork to all five terrains. Each tile joins matching north, east, south and west neighbors. An isolated tile stands alone, including diagonal-only cases where classic hill generation can turn a hill into grass. Unexplored neighbors stay hidden. Reading live terrain across longitude zero also avoids stale joins after editing a map or loading older tile IDs. Generation, movement and saves are unchanged.
 
-The 1.31 hill pass examines eight neighbors. Checking the 256 entries in the local terrain lookup showed that for each of the 15 connected shapes, changing just the diagonals leaves the choice unchanged. The [HD hill layer](../../game/magic/maplib/hd_hills.go) uses those four compass directions to choose a painted shape, with an isolated hill when no sides match. This preserves lone hills even in the diagonal-only cases where classic generation can turn them into grass. An old tile ID cannot force an obsolete join after a spell or a map edit.
+The [shader](../../game/magic/maplib/hdart/ranges.kage) samples the two halves of a shared crossing from one painting. Free edges taper into the underlying ground. Sand uses continuous dunes with rounded margins. For **every filled 2 × 2**, both adjoining sides and the diagonal agree at the shared corner. The whole rectangle between the four tile centers is opaque, including where several rectangles overlap. A real clearing inside a ring stays open. The game, map picker and Map Studio use the same [artwork](../../macos/art/terrain/README.md#connected-terrain). The sidebar caches it with the rest of the relief.
 
-Two adjacent hills sample opposite halves of the same painted saddle. Free sides taper to the actual underlying ground and diagonals alone leave a pass. For a solid 2 × 2, the [shader](../../game/magic/maplib/hdart/hills.kage) fills the area between all four centers with continuous slopes. A ring around a grass square still has a clearing. The [paintings and prompts](../../macos/art/terrain/README.md#rolling-hills) are project artwork. The sidebar caches this layer with the rest of the relief.
+Use the [terrain probe](../../macos/coverage/probe_terrain.go.txt) to compare Arcanus and Myrror. Odd frames show Arcanus.
 
-The [art preparation](../../game/magic/maplib/hdart/relief.go) measures painted silhouettes once. Soft flanks and a taper along the foot blend into the land while preserving sharp summits and treetops. Terrain no longer casts the oval shadow used for raised markers.
+| Frames | What to check |
+| --- | --- |
+| Z29–30 | Single tiles, bends, branches, diagonal gaps and woods across the world seam |
+| Z31–32 | Long north–south slopes, open grass, a coast and a branch at longitude zero |
+| Z33–34 | All 16 hill shapes rearranged independently of the painted layout |
+| Z35–36 | Five solid 2 × 2 blocks above rings with real grass clearings |
+| Z37–38 | One-tile runs that bend and broaden into overlapping blocks |
 
-Compare `Z29` and `Z30` in the [terrain probe](../../macos/coverage/probe_terrain.go.txt) for single tiles, bends, branches, diagonal gaps and a continuous forest across the world seam. `TestReliefEdges` covers all 16 edge arrangements on both planes. `TestReliefBoundaries` checks exploration, the poles, mixed foothills and older map widths. `TestReliefFootprint` checks the edge treatment.
-
-Use `Z31` and `Z32` for long vertical ridges, the coast and a branch crossing the wrap point. `Z33` and `Z34` rearrange all 16 shapes independently of the painted layout. The [hill tests](../../game/magic/maplib/hd_hills_test.go) cover all 256 neighborhoods, live edits, hidden neighbors, wrapping and the polar limits of a dense 200 × 150 legacy plane. The [GPU check](../../macos/coverage/hills.go.txt) scans the outer 5% of each side for clear ground or overlapping paint and checks the full interior of solid blocks on both planes at two scales.
+The [map tests](../../game/magic/maplib/hd_ranges_test.go) check all 256 neighborhoods for each terrain on each plane, plus live edits, hidden neighbors, wrapping and the polar limits of a dense 200 × 150 legacy plane. The [GPU check](../../macos/coverage/ranges.go.txt) scans the outer 5% of each side for clear ground or overlapping paint. At 20 and 60 pixels per tile it checks every interior pixel of each solid quadrant for full opacity. It also checks overlapping blocks, a real clearing and the wrap at fractional zoom and camera offset.
 
 ## Settlement outlines
 

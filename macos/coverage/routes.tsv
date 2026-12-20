@@ -480,7 +480,6 @@ game/magic/mainview/view.go	MainScreen.MakeUI	14	HD art 1 / composition 3 / guar
 game/magic/mainview/view.go	MainScreen.RunGameScreen	1	composition 1	3983b2595338138bfdf8d060
 game/magic/mainview/view.go	MakeMainScreen	1	composition 1	d339e7e64e451e3483578078
 game/magic/maplib/hd_corruption.go	corruptionLayer.draw	3	canvas 1 / native 2	85eadb31d81093578df10500
-game/magic/maplib/hd_hills.go	hillLayer.draw	1	native 1	6c782314bf81e16aaf0b52ee
 game/magic/maplib/hd_minimap.go	minimapLayer.refresh	1	canvas 1	5bed121c3e8267f2513b9485
 game/magic/maplib/hd_nodes.go	ExtraMagicNode.drawInfluence	1	native 1	cea4b18b50a971a940547329
 game/magic/maplib/hd_nodes.go	ExtraMagicNode.lights	2	composition 2	a7f959152a76f27e6bc991d2
@@ -488,19 +487,20 @@ game/magic/maplib/hd_nodes.go	mapShader	2	HD art 1 / shader 1	fec577d4989edf5da9
 game/magic/maplib/hd_planet.go	Map.DrawPlanet	1	composition 1	fece23e1891b46d13703c6a3
 game/magic/maplib/hd_planet.go	Map.drawPlanet	2	native 2	884ff2dc99b3ab65079ea751
 game/magic/maplib/hd_planet.go	init	2	HD art 1 / shader 1	1610394e401c93d72ae28ca9
+game/magic/maplib/hd_ranges.go	rangeLayer.draw	2	composition 1 / native 1	c32da1fe6c305e45697f808f
 game/magic/maplib/hd_roads.go	ExtraRoad.paintRoad	1	native 1	20a99a651036921437174114
 game/magic/maplib/hd_terrain.go	EncounterArtOn	1	HD art 1	59884b35fc156b72e4d5cb4a
 game/magic/maplib/hd_terrain.go	Map.DrawHDLandscape	1	composition 1	6d8cd127ed60d12edd45c19a
 game/magic/maplib/hd_terrain.go	Map.DrawHDMinimap	1	composition 1	809b047f54338efb8cfdc623
 game/magic/maplib/hd_terrain.go	Map.DrawHDRegion	1	composition 1	6c0fbc55e9323e86ed43f7ca
-game/magic/maplib/hd_terrain.go	Map.drawHDLandscape	12	HD art 2 / composition 8 / native 2	314ad1b352dc118e89f7e335
+game/magic/maplib/hd_terrain.go	Map.drawHDLandscape	11	HD art 2 / composition 7 / native 2	08450ec6c69aaaa4a691aa32
 game/magic/maplib/hd_terrain.go	Map.landscapeTexture	2	canvas 1 / native 1	26696062b971464cd16e7bdc
 game/magic/maplib/hd_terrain.go	landscapeArt.drawExtra	1	HD art 1	6c55f049e0a073779e109a24
 game/magic/maplib/hd_terrain.go	landscapeArt.drawRelief	1	native 1	6361b593421c3e951de5caa9
 game/magic/maplib/hd_terrain.go	loadLandscape	6	HD art 2 / native 3 / shader 1	a158595e7f9d2558d0772b6b
 game/magic/maplib/hd_terrain.go	paintFeature	1	native 1	eb540789ec191b491d2e6348
 game/magic/maplib/hdart/edge.go	outlined	1	composition 1	62f592ba010cc66018225651
-game/magic/maplib/hdart/relief.go	plate.prepareRelief	1	native 1	27057e31951464972553b7e7
+game/magic/maplib/hdart/land.go	region	6	HD art 6	7c141cf170da12884c8378f4
 game/magic/maplib/hdart/sheets.go	plate.cutFrom	1	native 1	74b20b36fe7157763c37cc90
 game/magic/maplib/hdart/sheets.go	plate.pixels	1	composition 1	55d33564450ad23afb0a6079
 game/magic/maplib/hdart/sheets.go	plate.upload	1	native 1	a269a46f40b4e8b591b59e8e

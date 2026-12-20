@@ -24,7 +24,7 @@ var landscapeAssets embed.FS
 type landscapeArt struct {
 	surface                          *ebiten.Shader
 	meadow, ocean, variation, shadow *ebiten.Image
-	hills                            hillLayer
+	ranges                           rangeLayer
 	corruption                       corruptionLayer
 }
 
@@ -134,8 +134,6 @@ func terrainColor(kind terrain.TerrainType) (byte, byte, byte) {
 		return 0, 255, 128
 	case terrain.Tundra:
 		return 0, 0, 0
-	case terrain.Desert:
-		return 0, 0, 255
 	default:
 		return 0, 0, 128
 	}
@@ -245,7 +243,7 @@ func (m *Map) drawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter ui
 			}
 		}
 	}
-	// Paint north to south so a foreground ridge can overlap its neighbor.
+	// Paint landmarks north to south for consistent overlap above the terrain.
 	visit := func(draw func(int, int)) {
 		for y := minY; y < maxY; y++ {
 			for x := minX; x < maxX; x++ {
@@ -256,8 +254,7 @@ func (m *Map) drawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter ui
 		}
 	}
 	paintRelief := func(target *ebiten.Image) {
-		art.hills.draw(target, transform, m, image.Rect(minX, minY, maxX, maxY), fog, art.variation, region)
-		visit(func(x, y int) { art.drawRelief(target, transform, m, region, x, y, fog) })
+		art.ranges.draw(target, transform, m, image.Rect(minX, minY, maxX, maxY), fog, art, region)
 	}
 	if minimap {
 		cache := &m.landscape.inset
@@ -340,35 +337,24 @@ func (m *Map) brushIndex(x, y, n int) int {
 	return int(choices[m.WrapX(x)+y*m.Width()])
 }
 
-func (art *landscapeArt) drawRelief(screen *ebiten.Image, geo ebiten.GeoM, m *Map, r *hdart.Region, x, y int, fog data.FogMap) {
-	k := m.landform(x, y)
-	switch k {
-	case terrain.Forest, terrain.Mountain, terrain.Swamp, terrain.Volcano, terrain.NatureNode, terrain.SorceryNode, terrain.ChaosNode, terrain.Desert, terrain.Tundra:
-	default:
-		return
-	}
+func (art *landscapeArt) drawRelief(screen *ebiten.Image, geo ebiten.GeoM, m *Map, r *hdart.Region, detail reliefDetail) {
+	x, y, k := detail.x, detail.y, detail.kind
 	// Wrapped coordinates keep all variation stable at the world's seam.
 	seed := uint32(m.WrapX(x))*295075153 + uint32(y)*1664525
 	seed = (seed ^ (seed >> 16)) * 2246822519
 	seed ^= seed >> 13
 	f := float64(seed%251) / 251
 	g := float64((seed>>10)%251) / 251
-	brightness := .91 + .15*f
 	cx, cy := float64(x)+.5+.17*(f-.5), float64(y)+.98+.12*(g-.5)
 	switch k {
-	case terrain.Desert, terrain.Tundra:
-		// Keep large areas of bare ground. Use small wind ridges among
-		// the dunes and snowfields instead of naming every tile with a prop.
+	case terrain.Tundra:
+		// Leave open spaces between snowdrifts.
 		if (seed>>14)%10 < 6 {
 			return
 		}
-		elements := r.Sand
-		if k == terrain.Tundra {
-			elements = r.Snow
-		}
 		var op ebiten.DrawImageOptions
 		op.Filter = ebiten.FilterLinear
-		img := m.brush(x, y, elements)
+		img := m.brush(x, y, r.Snow)
 		w, h := .70+.35*g, .60+.34*f
 		op.GeoM.Scale(w/float64(img.Bounds().Dx()), h/float64(img.Bounds().Dy()))
 		op.GeoM.Translate(cx-w/2, cy-.46-h/2)
@@ -389,16 +375,6 @@ func (art *landscapeArt) drawRelief(screen *ebiten.Image, geo ebiten.GeoM, m *Ma
 			site = EncounterTypeChaosNode
 		}
 		art.landmark(screen, geo, r, site, float64(x)+.5, float64(y)+.94)
-	case terrain.Mountain, terrain.Forest:
-		patch := reliefPatch{screen, geo, r, x, y, seed, f, g, m.reliefEdges(x, y, k, fog)}
-		switch k {
-		case terrain.Forest:
-			patch.canopy(m)
-		case terrain.Mountain:
-			patch.ridge(m)
-		}
-	case terrain.Swamp:
-		paintFeature(screen, geo, m.brush(x, y, r.Marsh), cx, cy, 1+.15*f, .86+.23*g, brightness)
 	case terrain.Volcano:
 		paintFeature(screen, geo, m.brush(x, y, r.Volcanoes), cx, cy, 1.03+.14*g, .96+.31*f, 1)
 	}

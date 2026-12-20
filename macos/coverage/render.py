@@ -151,7 +151,7 @@ func coverageObserve(i *Image){
         replace[str(game/"game/coverage.go")]=str(here/"coverage.go.txt")
         replace[str(game/"maplib/coverage_coast.go")]=str(here/"coast.go.txt")
         if not opt.before:
-            replace[str(game/"maplib/coverage_hills.go")]=str(here/"hills.go.txt")
+            replace[str(game/"maplib/coverage_ranges.go")]=str(here/"ranges.go.txt")
         for snippet in here.glob("probe_*.go.txt"):
             if opt.before and snippet.name in ("probe_variants.go.txt", "probe_opening.go.txt", "probe_site.go.txt", "probe_score.go.txt", "probe_targetmirror.go.txt", "probe_classic.go.txt", "probe_founding.go.txt", "probe_feedback.go.txt", "probe_actors.go.txt", "probe_town_magic.go.txt"):
                 continue
@@ -180,7 +180,7 @@ func CoveragePointer(x,y int, button string) {
             ("ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)", "inputmanager.CoverageLeftHeld")])
     if opt.before:
         # The original terrain pass only applied fog after drawing the land.
-        inject(game/"game/probe_terrain.go", [("m.CoverageHills()", "")])
+        inject(game/"game/probe_terrain.go", [("m.CoverageRanges()", "")])
         inject(game/"maplib/coverage_coast.go", [
             ("patch.DrawLayer1(camera.MakeCamera(), 0, nil, surface, g, nil)", "patch.DrawLayer1(camera.MakeCamera(), 0, nil, surface, g)")
         ])

@@ -10,11 +10,11 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 )
 
-func TestHillAtlas(t *testing.T) {
+func TestRidgeAtlas(t *testing.T) {
 	// Check orientation and that all cells really are usable saddles.
 	var masks [25]int
 	var used [25]bool
-	for mask, cells := range hillCells {
+	for mask, cells := range ridgeCells {
 		if len(cells) == 0 {
 			t.Fatalf("missing shape %04b", mask)
 		}
@@ -36,30 +36,51 @@ func TestHillAtlas(t *testing.T) {
 	}
 }
 
-func TestHillPatches(t *testing.T) {
-	var layer hillLayer
+func TestRangePatches(t *testing.T) {
+	for _, pair := range [][2]terrain.Tile{
+		{terrain.TileHills_1111, terrain.TileHills1},
+		{terrain.TileForest2, terrain.TileForest3},
+		{terrain.TileMountain_1111, terrain.TileMountain1},
+		{terrain.TileSwamp2, terrain.TileSwamp1},
+		{terrain.TileAllDesert2, terrain.TileAllDesert1},
+	} {
+		t.Run(pair[0].TerrainType().String(), func(t *testing.T) { testRangePatches(t, pair[0], pair[1]) })
+	}
+}
+
+func testRangePatches(t *testing.T, center, neighbor terrain.Tile) {
+	kind := center.TerrainType()
+	var layer rangeLayer
 	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
 		m := &Map{Map: terrain.MakeMap(3, 3), Plane: plane}
 		m.landscapeTexture()
-		m.Map.Terrain[1][1] = terrain.TileHills_1111.Index(plane)
+		m.Map.Terrain[1][1] = center.Index(plane)
 		// Edit live neighbors without touching the center's saved variant.
 		// Start at NW and advance clockwise through all 256 neighborhoods.
 		for mask := range 256 {
 			for i, p := range [...]image.Point{{0, 0}, {1, 0}, {2, 0}, {2, 1}, {2, 2}, {1, 2}, {0, 2}, {0, 1}} {
 				tile := terrain.TileGrasslands1
 				if mask&(1<<i) != 0 {
-					tile = terrain.TileHills1
+					tile = neighbor
 				}
 				m.Map.Terrain[p.X][p.Y] = tile.Index(plane)
 			}
 			layer.build(m, ebiten.GeoM{}, image.Rect(1, 1, 2, 2), nil)
-			if len(layer.indices) != 6 || len(layer.vertices) != 4 {
-				t.Fatal("expected one quad for the requested hill")
+			batch := reliefMaterial(kind)
+			if kind == terrain.Desert {
+				batch = 0
 			}
-			v := layer.vertices[0]
+			mesh := &layer.meshes[batch]
+			if len(mesh.indices) != 6 || len(mesh.vertices) != 4 {
+				t.Fatal("expected one quad for the requested tile")
+			}
+			v := mesh.vertices[0]
+			if int(v.SrcX) != reliefMaterial(kind) {
+				t.Fatalf("wrong painting for %v: %v", kind, v.SrcX)
+			}
 			shape := (mask&2)<<2 | (mask&8)>>1 | (mask&32)>>4 | (mask&128)>>7
-			cell := int(v.SrcX) + 5*int(v.SrcY)
-			if !slices.Contains(hillCells[shape], cell) {
+			cell := int(v.SrcY)
+			if kind != terrain.Desert && !slices.Contains(ridgeCells[shape], cell) {
 				t.Fatalf("%v neighbors %08b: cell %d, want shape %04b", plane, mask, cell, shape)
 			}
 			for i, got := range [...]float32{v.Custom0, v.Custom1, v.Custom2, v.Custom3} {
@@ -89,35 +110,35 @@ func TestHillSeamAndExploration(t *testing.T) {
 		m.Map.Terrain[0][0] = terrain.TileHills1.Index(m.Plane)
 		m.Map.Terrain[width-1][1] = terrain.TileMountain1.Index(m.Plane)
 		m.Map.Terrain[0][1] = terrain.TileRiver0001.Index(m.Plane)
-		var layer hillLayer
+		var layer rangeLayer
 		draw := func(x int) {
 			var geo ebiten.GeoM
 			geo.Translate(-float64(x), 0)
 			layer.build(m, geo, image.Rect(x-1, 0, x+1, 3), fog)
 		}
 		draw(0)
-		if len(layer.indices) != 0 {
+		if len(layer.meshes[0].indices)+len(layer.meshes[2].indices) != 0 {
 			t.Fatal("unexplored hills drew geometry")
 		}
 		fog[0][0] = data.FogTypeExplored
 		draw(0)
-		if len(layer.indices) != 6 || len(layer.vertices) != 4 || layer.vertices[0].Custom3 != 0 {
+		if len(layer.meshes[0].indices) != 6 || len(layer.meshes[0].vertices) != 4 || layer.meshes[0].vertices[0].Custom3 != 0 {
 			t.Fatal("an unexplored neighbor changed a single hill")
 		}
 		fog[width-1][0], fog[width-1][1], fog[0][1] = data.FogTypeVisible, data.FogTypeExplored, data.FogTypeVisible
 		draw(0)
-		if len(layer.indices) != 12 || len(layer.vertices) != 8 {
+		if len(layer.meshes[0].indices) != 12 || len(layer.meshes[0].vertices) != 8 || len(layer.meshes[2].indices) != 6 || layer.meshes[2].vertices[0].Custom0 != 0 {
 			t.Fatal("expected two explored hills across the seam")
 		}
-		v, w := layer.vertices[0], layer.vertices[4]
-		if v.DstX != -1 || v.ColorR != float32(width-1) || layer.vertices[1].ColorR != float32(width) || w.DstX != 0 || w.ColorR != 0 ||
+		v, w := layer.meshes[0].vertices[0], layer.meshes[0].vertices[4]
+		if v.DstX != -1 || v.ColorR != float32(width-1) || layer.meshes[0].vertices[1].ColorR != float32(width) || w.DstX != 0 || w.ColorR != 0 ||
 			v.Custom1 != 1 || w.Custom3 != 1 || v.Custom2 != 0 || w.Custom2 != 0 || v.Custom0 != 0 || w.Custom0 != 0 {
 			t.Fatalf("bad join between %v and %v at the meridian", v, w)
 		}
-		ref := slices.Clone(layer.vertices)
+		ref := slices.Clone(layer.meshes[0].vertices)
 		for _, x := range []int{-width, width} {
 			draw(x)
-			if !slices.Equal(ref, layer.vertices) {
+			if !slices.Equal(ref, layer.meshes[0].vertices) {
 				t.Fatal("slopes shifted across the wrapping meridian")
 			}
 		}
@@ -132,13 +153,13 @@ func TestHillLegacyExtent(t *testing.T) {
 		}
 	}
 	m.landscapeTexture()
-	var h hillLayer
+	var h rangeLayer
 	h.build(m, ebiten.GeoM{}, image.Rect(0, 0, m.Width(), m.Height()), nil)
 	n := m.Height() * m.Width()
-	if len(h.indices) != n*6 || slices.Max(h.indices) != uint32(n*4-1) {
+	if len(h.meshes[0].indices) != n*6 || slices.Max(h.meshes[0].indices) != uint32(n*4-1) {
 		t.Fatal("dense legacy plane truncated the hill mesh")
 	}
-	if h.vertices[0].DstY != 0 || h.vertices[0].ColorA != 0 || h.vertices[n*4-1].DstY != 150 || h.vertices[n*4-1].ColorA != 1 {
+	if h.meshes[0].vertices[0].DstY != 0 || h.meshes[0].vertices[0].ColorA != 0 || h.meshes[0].vertices[n*4-1].DstY != 150 || h.meshes[0].vertices[n*4-1].ColorA != 1 {
 		t.Fatal("a hillside crossed the pole or lost its local texture coordinates")
 	}
 }

@@ -1,0 +1,268 @@
+//kage:unit pixels
+
+package main
+
+var WorldWidth float
+var OtherPlane float
+
+// All world-space variation goes through an integer number of cycles
+// around the map, including on legacy worlds.
+func cycles(span float) float {
+    return max(1, floor(WorldWidth/span+.5)) / WorldWidth
+}
+
+func field(p vec2) vec3 {
+    return imageSrc0UnsafeAt(imageSrc0Origin()+fract(p)*imageSrc0Size()).rgb-.5
+}
+
+// Interpolate the displacement, including where the noise texture wraps.
+// Rounding here puts steps in the painted ridgeline at high zoom.
+func drift(p vec2) vec3 {
+    q := p*imageSrc0Size()-.5
+    stride := 1./imageSrc0Size()
+    uv := (floor(q)+.5)*stride
+    a := mix(field(uv),field(uv+vec2(stride.x,0.)),fract(q.x))
+    b := mix(field(uv+vec2(0.,stride.y)),field(uv+stride),fract(q.x))
+    return mix(a,b,fract(q.y))
+}
+
+// Average across a screen pixel. Sheet coordinates are in cells of
+// the 5x5 painting. The continuous slope texture repeats across a block.
+func ink(p vec2, sheet bool) vec3 {
+    if sheet {
+        uv := clamp(p*.2,vec2(.001),vec2(.999))
+        return imageSrc2UnsafeAt(imageSrc0Origin()+uv*imageSrc2Size()).rgb
+    }
+    return imageSrc1UnsafeAt(imageSrc0Origin()+fract(p)*imageSrc1Size()).rgb
+}
+
+func paint(p, footprint vec2, sheet bool) vec3 {
+    a := footprint*vec2(.33,.161)
+    b := footprint*vec2(-.161,.33)
+    return .25*(ink(p+a,sheet)+ink(p-a,sheet)+ink(p+b,sheet)+ink(p-b,sheet))
+}
+
+// At a join both sides sample opposite halves of the SAME saddle,
+// even if the two cells are far apart on the sheet. Choose among six
+// crossings of the two long ranges in the relevant direction.
+func saddle(tile, local, f vec2, vertical bool) vec2 {
+    next := step(vec2(.5),local)
+    side := vec2(next.x,0.)
+    if vertical {
+        side = vec2(0.,next.y)
+    }
+    edge := floor(tile+side+.5)
+    edge.x = mod(edge.x,WorldWidth)
+    i := floor(6.*fract(dot(edge,vec2(.54533,.68251))))
+    k := 2.+mod(i,3.)
+    if vertical {
+        return vec2(3.+step(3.,i),k)+f-side
+    }
+    return vec2(k,4.*step(3.,i))+f-side
+}
+
+// Distance to the summit or to an arm reaching a matching neighbor.
+func distanceToRidge(p, arms vec2) float {
+    d := abs(p-.5)
+    return min(length(d),min(mix(1.,d.y,arms.x),mix(1.,d.x,arms.y)))
+}
+
+// Every quadrant backed by three matching neighbors is solid from
+// center to center. Fade the coverage beyond the centers into the arms.
+func coverage(corners vec4, p vec2) float {
+    a := smoothstep(vec2(.12),vec2(.5),1.-p)
+    b := smoothstep(vec2(.12),vec2(.5),p)
+    return max(max(corners.x*a.x,corners.y*b.x)*a.y,max(corners.w*a.x,corners.z*b.x)*b.y)
+}
+
+// One quadrant per material. Filter inside the gutter so taps never
+// pick up a neighboring texture at very small map scales.
+func tap(cell, uv vec2) vec3 {
+    at := .5*(cell+.012+.976*clamp(uv,vec2(0.),vec2(1.)))
+    return imageSrc3UnsafeAt(imageSrc0Origin()+at*imageSrc3Size()).rgb
+}
+
+func sample(cell, uv, pixel vec2) vec3 {
+    a := pixel*vec2(.33,.161)
+    b := pixel*vec2(-.161,.33)
+    return .25*(tap(cell,uv+a)+tap(cell,uv-a)+tap(cell,uv+b)+tap(cell,uv-b))
+}
+
+// Crossfade opposite margins in world coordinates. Mirroring would
+// invert the lighting and make trees grow upside down.
+func strip(cell, uv, pixel vec2) vec3 {
+    a := sample(cell,uv,pixel)
+    if uv.x < .15 {
+        return mix(sample(cell,uv+vec2(.85,0.),pixel),a,smoothstep(.0,.15,uv.x))
+    }
+    return a
+}
+
+func ground(cell, at, pixel vec2) vec3 {
+    uv := .85*fract(at)
+    a := strip(cell,uv,pixel)
+    if uv.y < .15 {
+        return mix(strip(cell,uv+vec2(0.,.85),pixel),a,smoothstep(.0,.15,uv.y))
+    }
+    return a
+}
+
+// World-anchored interiors. A full block carries one painting across
+// the shared corner. Dunes use the same field to the edge of the sand.
+func material(kind float, p, delta vec2, land vec3) vec3 {
+    cell := vec2(mod(kind-1.,2.),step(3.,kind))
+    pitch := vec2(cycles(3.9),.253)
+    if kind == 1. {
+        pitch = vec2(cycles(3.05),.327)
+    } else if kind == 2. {
+        pitch = vec2(cycles(3.6),.278)
+    } else if kind == 4. {
+        pitch = vec2(cycles(3.1),.32)
+    }
+    at := p*pitch + vec2(.163,.402) + land.xy*.058 + vec2(.013*p.y,-p.x*cycles(30))
+    return ground(cell,at,.85*pitch*delta)
+}
+
+func dunes(p, local, f, delta, arms vec2, sides, corners vec4, land, fold, grain vec3) vec4 {
+    quadrant := step(vec2(.5),local)
+    inside := mix(mix(corners.x,corners.y,quadrant.x),mix(corners.w,corners.z,quadrant.x),quadrant.y)
+    d := (1.-inside)*distanceToRidge(local,arms)
+    // Carve a rounded shoulder at a bend without running past
+    // an open edge on either neighboring tile.
+    gap := min(local,1.-local)
+    elbow := arms.x*arms.y*smoothstep(.02,.22,min(gap.x,gap.y))*(1.-smoothstep(.01,.14,abs(gap.x-gap.y)))
+    warped := distanceToRidge(f,mix(sides.wx,sides.yz,step(vec2(.5),f)))
+    noise := .51*land.x+.35*fold.z+.27*grain.y
+    wobble := clamp((warped-d)*.73+noise,-.129,.119)
+    // Bound each side of the fade separately. The entire interior
+    // remains opaque and exposed edges always end on bare ground.
+    inner := max(.045,.144-.86*wobble)
+    outer := min(.449,.438-.73*wobble)
+    // Round the shoulder between two exposed sides. Stretch the
+    // falloff into both arms but leave all solid quadrants opaque.
+    free := (1.-sides.wx)*(1.-smoothstep(vec2(.17),vec2(.73),local))
+    free += (1.-sides.yz)*smoothstep(vec2(.27),vec2(.83),local)
+    tip := free.x*free.y*(1.-inside)*min(1.,dot(sides,vec4(.5)))
+    alpha := 1.-smoothstep(inner,outer,d+.316*tip-.105*elbow)
+    if alpha <= 0. {
+        return vec4(0)
+    }
+    col := material(4.,p,delta,land)
+    sand := mix(vec3(.811,.545,.295),vec3(.598,.675,.54),OtherPlane)
+    dry := mix(vec3(.712,.619,.21),vec3(.436,.583,.48),OtherPlane)
+    col = mix(dry,mix(sand,col,.55),smoothstep(.22,1.,alpha))
+    col *= 1.+.32*land.y+.13*grain.x
+    return vec4(clamp(col,vec3(0),vec3(1))*alpha,alpha)
+}
+
+func Fragment(dst vec4, src vec2, color vec4, links vec4) vec4 {
+    p := color.xy
+    local := color.zw
+    delta := vec2(dfdx(p.x), dfdy(p.y))
+    uv := p*vec2(cycles(9),.132)
+    land := drift(uv)
+    fold := drift(uv*2.+vec2(.55,.03))
+    grain := field(uv*6.)
+    warp := .541*land.xy+.114*fold.yz+.01*grain.xy
+    f := local+clamp(warp,vec2(-.203),vec2(.203))*4.*local*(1.-local)
+
+    // Each channel carries an edge (NESW). A 2 also fills the preceding
+    // corner of a solid block. Diagonal contact alone leaves a pass.
+    sides := min(links,vec4(1))
+    corners := links-sides
+    arms := mix(sides.wx,sides.yz,step(vec2(.5),local))
+    source := floor(src-imageSrc0Origin()+.5)
+    hill := source.x == 0.
+    peaks := source.x == 2.
+    if source.x == 4. {
+        return dunes(p,local,f,delta,arms,sides,corners,land,fold,grain)
+    }
+
+    solid := coverage(corners,local)
+    inner := mix(mix(corners.x,corners.y,f.x),mix(corners.w,corners.z,f.x),f.y)
+    interior := smoothstep(.18,.65,inner)
+    // Let individual crowns and peaks occupy more of the available
+    // space without moving the center of a shared crossing.
+    offset := abs(local-.5)
+    if peaks {
+        f = mix(local,f,.62)
+        f = mix(vec2(.5),f,.836+.164*smoothstep(vec2(.364),vec2(.5),offset))
+    } else if !hill {
+        f = mix(local,f,.831)
+        f = mix(vec2(.5),f,.885+.115*smoothstep(vec2(.252),vec2(.5),offset))
+    }
+    cell := vec2(mod(source.y,5.),floor(source.y/5.))
+    // Reserve real ground around a free end. The undistorted limit
+    // holds even when surface variations push a tuft outwards.
+    gap := min(local,1.-local)
+    nearest := min(gap.x,gap.y)
+    crown := smoothstep(.0,.37,nearest)
+    allowance := .057*crown+.158*land.z-.018-.131*fold.z+.113*grain.x
+    d := distanceToRidge(local,arms)
+    rim := 1.-smoothstep(.307,.437,d)
+    slope := 1.-smoothstep(.154,.438,distanceToRidge(f,arms)-allowance)
+    if !hill {
+        slope = 1.-smoothstep(.253,.447,distanceToRidge(f,arms)-.48*allowance)
+        rim = 1.-smoothstep(.345,.443,d)
+    }
+    alpha := max(rim*slope,interior)
+    if max(alpha,solid) <= 0. {
+        return vec4(0)
+    }
+
+    var col vec3
+    if interior < 1. {
+        col = paint(cell+f,delta,true)
+        vertical := gap.y < gap.x
+        if nearest < .146 && ((vertical && arms.y>0.) || (!vertical && arms.x>0.)) {
+            bridge := saddle(p-local,local,f,vertical)
+            w := (1.-smoothstep(.014,.146,nearest))*smoothstep(.0,.058,abs(gap.x-gap.y))
+            col = mix(col,paint(bridge,delta,true),w)
+        }
+        // The upper-left corner of each sheet is bare ground. Key
+        // that color out at the perimeter and replace it with the
+        // continuous painting towards the center of a filled block.
+        contrast := length(col-ink(vec2(.02),true))
+        pigment := smoothstep(.012,.115,contrast)
+        fade := smoothstep(.142,.291,d)
+        if !hill {
+            fade = smoothstep(.096,.206,d)
+            if peaks {
+                pigment = smoothstep(.038,.142,contrast)
+            } else {
+                pigment = smoothstep(.036,.097,contrast)
+                band := 1.-smoothstep(.085,.315,d)
+                interior = max(interior,.4*(1.-smoothstep(.02,.238,nearest))*band)
+            }
+        }
+        alpha = max(interior,alpha*mix(1.,pigment,fade))
+        interior = max(interior,solid*(1.-pigment))
+    }
+    // Apply this last. No variation or edge fade may open a hole
+    // between the four tile centers, even at a wrapping longitude.
+    alpha = max(alpha,solid)
+    if hill {
+        wash := .31*smoothstep(.035,.136,land.z-.51*fold.x+.18*grain.z)
+        if max(interior,wash) > 0. {
+            freq := vec2(cycles(5),.242)
+            at := vec2(.174,.091)+p*freq+land.xy*.027+vec2(.023*p.y,-p.x*cycles(19))
+            col = mix(col,paint(at,delta*freq,false),max(interior,wash))
+        }
+    } else if interior > 0. {
+        fill := material(source.x,p,delta,land)
+        if peaks {
+            tint := mix(vec3(.076,.025,-.057),vec3(-.03,-.051,.076),OtherPlane)
+            fill += tint*(1.-fill.r)
+        }
+        col = mix(col,fill,interior)
+    }
+    if source.x == 3. {
+        // Keep standing water distinct from the grass on Arcanus.
+        col = (col-.395)*1.2+.395
+        col.b += .068*(1.-OtherPlane)
+        col.g -= .039*(1.-OtherPlane)
+    }
+    col = (col-.38)*vec3(1.116,1.11,1.05)+.408
+    col *= 1.+.20*land.y+.066*grain.x+.045*(crown-.5)
+    return vec4(clamp(col,vec3(0),vec3(1))*alpha,alpha)
+}
