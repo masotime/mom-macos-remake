@@ -86,6 +86,7 @@ func (c *carriedItem) equip(m *GameModel, p *player.Player, h *hero.Hero, slot i
 	if p.Mana < price || c.Item != nil && !h.GetArtifactSlots()[slot].CompatibleWith(c.Item.Type) || !m.safeToSwap(p, h, slot, c.Item) {
 		return false
 	}
+	defer m.watchTravel(p, h)()
 	p.Mana -= price
 	c.Item, h.Equipment[slot] = h.Equipment[slot], c.Item
 	c.Location = h.GetPlanePoint()

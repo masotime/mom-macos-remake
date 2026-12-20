@@ -231,41 +231,65 @@ func (model *GameModel) travelPlanOn(owner *player.Player, party *player.UnitSta
 	return order
 }
 
-// The classic Go To order stores a destination. Recheck the cached route
-// when a march resumes and check the next step again as sight expands.
-// This keeps a newly arrived patrol from becoming an accidental target.
+// Track the party that actually has the order, even if another stack is
+// selected or no one can move this month. A spell can change a single
+// rider without making the whole party able to cross water.
+func (m *GameModel) watchTravel(owner *player.Player, u units.StackUnit) func() {
+	stack := owner.FindStackByUnit(u)
+	if stack == nil || len(stack.CurrentPath) < 2 {
+		return func() {}
+	}
+	before := stack.Travel()
+	return func() {
+		if owner.OwnsStack(stack) && !stack.IsEmpty() && len(stack.CurrentPath) > 1 && stack.Travel() != before {
+			// If the destination has become unreachable, retain the order
+			// until the normal movement check can report the blockage.
+			m.replanMarch(owner, stack, 0)
+		}
+	}
+}
+
+// Keep the destination, the already walked prefix and the original
+// arrival rules. Planning never spends movement or starts a battle.
+func (m *GameModel) replanMarch(owner *player.Player, s *player.UnitStack, i int) bool {
+	// Road crews have a fixed construction line, not a Go To order.
+	if slices.ContainsFunc(s.Units(), func(u units.StackUnit) bool { return len(u.GetBuildRoadPath()) > 0 }) {
+		return true
+	}
+	end := s.CurrentPath[len(s.CurrentPath)-1]
+	path, ok := m.findPath(s.X(), s.Y(), end.X, end.Y, owner, s, owner.GetFog(s.Plane()), true)
+	if !ok || len(path) == 0 {
+		return false
+	}
+	if i == 0 {
+		s.CurrentPath = path
+	} else {
+		s.CurrentPath = append(s.CurrentPath[:i:i], path...)
+	}
+	return true
+}
+
+// The classic Go To order stores a destination. A resumed order, including
+// one from an older save, may predate movement spells, dispels or a split.
+// Once underway recheck just the next step as sight expands.
 func (m *GameModel) checkMarch(owner *player.Player, s *player.UnitStack, i int, info player.CityStackInfo) bool {
-	remaining := s.CurrentPath[i:]
-	if len(remaining) < 2 {
+	if len(s.CurrentPath)-i < 2 {
 		return true // an explicit destination is allowed to start a fight
+	}
+	if i == 0 {
+		return m.replanMarch(owner, s, i)
 	}
 	plane := s.Plane()
 	world := m.GetMap(plane)
 	fog := owner.GetFog(plane)
-	ahead := remaining[:len(remaining)-1]
-	if i > 0 {
-		ahead = ahead[:1]
+	pt := s.CurrentPath[i]
+	x, y := world.WrapX(pt.X), pt.Y
+	if fog.GetFog(x, y) == data.FogTypeUnexplored {
+		return true
 	}
-	for _, pt := range ahead {
-		x, y := world.WrapX(pt.X), pt.Y
-		if fog.GetFog(x, y) == data.FogTypeUnexplored {
-			continue
-		}
-		if world.GetEncounter(x, y) == nil && (!info.ContainsEnemy(x, y, plane, owner) ||
-			!m.marchBlockers(owner, plane, fog, s.Size())[image.Pt(x, y)]) {
-			continue
-		}
-		// Road crews have a fixed construction line, not a Go To order.
-		if slices.ContainsFunc(s.Units(), func(u units.StackUnit) bool { return len(u.GetBuildRoadPath()) > 0 }) {
-			return true
-		}
-		end := remaining[len(remaining)-1]
-		path, ok := m.findPath(s.X(), s.Y(), end.X, end.Y, owner, s, fog, true)
-		if !ok || len(path) == 0 {
-			return false
-		}
-		s.CurrentPath = append(s.CurrentPath[:i], path...)
-		break
+	if world.GetEncounter(x, y) != nil || (info.ContainsEnemy(x, y, plane, owner) &&
+		m.marchBlockers(owner, plane, fog, s.Size())[image.Pt(x, y)]) {
+		return m.replanMarch(owner, s, i)
 	}
 	return true
 }

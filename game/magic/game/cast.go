@@ -1121,6 +1121,10 @@ func (game *Game) doCastSpellWard(player *playerlib.Player, spell spellbook.Spel
 }
 
 func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, animationIndex int, before UnitEnchantmentCallback, after UnitEnchantmentCallback) {
+    apply := func(unit units.StackUnit) bool {
+        defer game.Model.watchTravel(player, unit)()
+        return after(unit)
+    }
     if player.IsAI() {
         target := player.CastingSpellTarget
         player.CastingSpellTarget = nil
@@ -1131,7 +1135,7 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
         if target != nil && before(target) {
             report := game.observeUnitSpell(player, target, spell, animationIndex)
             origin := data.PlanePoint{X: target.GetX(), Y: target.GetY(), Plane: target.GetPlane()}
-            if after(target) {
+            if apply(target) {
                 if report != nil {
                     game.Events <- report
                 } else {
@@ -1173,7 +1177,7 @@ func (game *Game) doCastOnUnit(player *playerlib.Player, spell spellbook.Spell, 
 
         game.doCastOnMap(yield, tileX, tileY, animationIndex, spell.Sound, spell.Name, func (x int, y int, animationFrame int) {})
 
-        if after(unit) { game.completedMagic(player, spell) }
+        if apply(unit) { game.completedMagic(player, spell) }
         player.UpdateUnrest()
         game.RefreshUI()
     }

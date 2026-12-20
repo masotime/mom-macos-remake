@@ -23,6 +23,14 @@ The [DOS order](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34d
 
 The [human order](../../game/magic/game/move_order.go) rechecks the remaining route on resumption and the next step as vision expands. It replans around a newly visible obstruction and stops if the way is closed. The existing fog policy still hides unseen patrols. Direct attacks, construction lines and the delayed capacity check retain their own rules. Run the [patrol and arrival tests](../../game/magic/game/arrival_test.go) with the same setup as above and `-run 'Patrol|Crowded'`.
 
+## Travel changes during a march
+
+When a [spell](../../game/magic/game/cast.go) or [equipment change](../../game/magic/game/item_transfer.go) alters how a party can travel, [replan its remaining route](../../game/magic/game/move_order.go) to the original destination immediately. The planner uses the whole party on its own plane, including exhausted troops. A single flyer cannot carry ordinary walkers without a suitable ability. Path Finding can make a forest shortcut cheaper than a road detour. This changes the displayed route without spending points or moving the army.
+
+Resuming a march also checks the cheapest known route again. This covers existing saves and abilities lost between turns. Unexplored ground, occupied destinations and fixed road construction lines keep the rules above. No new fields are needed in player saves.
+
+The [route tests](../../game/magic/game/reroute_test.go) cover Flight, Water Walking, Wind Walking, Wraith Form, Path Finding, a mixed party and equipping or removing Flight. With the same environment as the arrival tests, use `-run 'MovementSpell|MovementGear|CampaignTravelEnchantment'`. On Arcanus and Myrror in fresh 60×40 and saved 60×40, 100×100 and 200×150 games, a controlled crossing in memory went from five steps to three via the human spell target. The first water step, remaining two steps and spent movement survived another save and reload.
+
 ## Older native maps
 
 The cellular generator could leave a land marker in a finished map. The game shows it as Grasslands on both Arcanus (`0x001`) and Myrror (`0x2fb`). Older movement code charged for grass by terrain type. When movement switched to the Classic table, its entry for that marker blocked walking. A valid adjacent order could trigger a red flash, and longer routes could silently detour.
