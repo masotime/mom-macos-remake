@@ -27,55 +27,59 @@ const (
 	shieldRim
 )
 
+// Use the classic blue, white and pink cues. Keep the names lighter than
+// the aura so they stay legible against the dark green panel.
+var finishes = map[data.WeaponBonus]struct {
+	ink  color.NRGBA
+	tint [3]float32
+}{
+	data.WeaponMagic:      {color.NRGBA{117, 198, 255, 255}, [3]float32{.045, .54, 1}},
+	data.WeaponMythril:    {color.NRGBA{255, 255, 255, 255}, [3]float32{1, 1, 1}},
+	data.WeaponAdamantium: {color.NRGBA{255, 132, 181, 255}, [3]float32{1, .045, .555}},
+}
+
 // Bake the metal into each icon once, before shrinking it for the card.
-// The lighter rose label stays legible against the dark green panel.
 var armaments = sync.OnceValue(func() map[data.WeaponBonus]armament {
 	shader, err := ebiten.NewShader(materialSource)
 	if err != nil {
 		panic(err)
 	}
+	defer shader.Deallocate()
+	// Only the swords have different paintings for each material.
+	masks := make(map[*ebiten.Image]*ebiten.Image)
 	result := make(map[data.WeaponBonus]armament)
-	for w, ink := range map[data.WeaponBonus]color.NRGBA{
-		data.WeaponMagic:      {255, 192, 68, 255},
-		data.WeaponMythril:    {255, 255, 255, 255},
-		data.WeaponAdamantium: {255, 132, 181, 255},
-	} {
-		tint := []float32{1, float32(ink.G) / 255, float32(ink.B) / 255}
-		glow := float32(1.7)
-		switch w {
-		case data.WeaponMagic:
-			glow = 0
-		case data.WeaponAdamantium:
-			tint = []float32{1, .18, .56}
-		}
+	for w, finish := range finishes {
 		cast := func(part float32, src *ebiten.Image) *ebiten.Image {
 			w, h := src.Bounds().Dx(), src.Bounds().Dy()
-			dst := ebiten.NewImage(w, h)
 			var op ebiten.DrawRectShaderOptions
 			op.Images[0] = src
-			strength := glow
-			if glow > 0 {
+			if masks[src] == nil {
 				mask := ebiten.NewImage(w, h)
-				defer mask.Deallocate()
 				op.Uniforms = map[string]any{"Part": part}
 				mask.DrawRectShader(w, h, shader, &op)
-				op.Images[1] = mask
-				if part == arrowhead {
-					// A few pixels of steel have to read at recruitment size.
-					strength *= 1.55
-				}
+				masks[src] = mask
 			}
-			op.Uniforms = map[string]any{"Tint": tint, "Glow": strength}
+			op.Images[1] = masks[src]
+			strength := float32(1)
+			if part == arrowhead {
+				// A few pixels of steel have to read at recruitment size.
+				strength = 2
+			}
+			op.Uniforms = map[string]any{"Tint": finish.tint[:], "Glow": strength}
+			dst := ebiten.NewImage(w, h)
 			dst.DrawRectShader(w, h, shader, &op)
 			return dst
 		}
 		result[w] = armament{
-			ink:   ink,
+			ink:   finish.ink,
 			blade: cast(blade, skin.Symbol(units.WeaponName(w)+" Weapon")),
 			bow:   cast(arrowhead, skin.Badge(skin.Bow)),
 			rock:  cast(boulder, skin.Symbol("Rock")),
 			armor: cast(shieldRim, skin.Badge(skin.Armor)),
 		}
+	}
+	for _, mask := range masks {
+		mask.Deallocate()
 	}
 	return result
 })

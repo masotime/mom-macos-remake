@@ -89,9 +89,14 @@ func TestStatRowsReconcile(t *testing.T) {
 
 func TestEquipmentFinishes(t *testing.T) {
 	metals := armaments()
-	white, pink := metals[data.WeaponMythril], metals[data.WeaponAdamantium]
-	if white.ink.R != 255 || white.ink.G != 255 || white.ink.B != 255 || pink.ink.R <= pink.ink.B || pink.ink.B <= pink.ink.G {
-		t.Fatal("equipment label colors")
+	if blue := metals[data.WeaponMagic].ink; blue.B <= blue.G || blue.G <= blue.R {
+		t.Errorf("expected a blue magic label, got %v", blue)
+	}
+	if white := metals[data.WeaponMythril].ink; white.R != 255 || white.G != 255 || white.B != 255 {
+		t.Errorf("expected a white mithril label, got %v", white)
+	}
+	if pink := metals[data.WeaponAdamantium].ink; pink.R <= pink.B || pink.B <= pink.G {
+		t.Errorf("expected a pink adamantium label, got %v", pink)
 	}
 	for _, w := range []data.WeaponBonus{data.WeaponMagic, data.WeaponMythril, data.WeaponAdamantium} {
 		metal := metals[w]

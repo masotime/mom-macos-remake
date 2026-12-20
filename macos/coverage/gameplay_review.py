@@ -33,13 +33,13 @@ CHAPTERS = {
         ("IN03", "Skill", "The top shows training points per turn. Below, see what each hero at the fortress contributes to overland casting."),
     ],
     "Longbowmen": [
-        ("WE0", "Mithril", "The cyan weapon and shield icons match the metal named on the card. Click a row or its bonus in the game."),
+        ("WE0", "Mithril", "Look for white light on the blades, arrowheads and shield rims. Click a row or its bonus in the game."),
         ("WE2", "Ranged attack", "Read strength and accuracy separately. Mithril adds one point of bow strength and ten percentage points to hit."),
         ("WE1", "Melee attack", "Compare training, weapon material and innate accuracy with the bow calculation."),
         ("WE3", "Armor", "The shield row separates rank from equipment. Mithril contributes one point of defense."),
         ("BT00", "New recruit", "This card was opened after the town completed its queued Longbowmen, using its own guild and deposit."),
-        ("WM10", "Magic weapons", "Comparison recruit with enchanted weapons. Gold indicates the accuracy bonus without extra attack strength or armor."),
-        ("WM20", "Adamantium", "Comparison recruit with adamantium. Violet indicates the stronger material."),
+        ("WM10", "Magic weapons", "The blue glow indicates an accuracy bonus without extra attack strength or armor."),
+        ("WM20", "Adamantium", "The deep pink glow marks adamantium. The shield face and bow keep their original colors."),
     ],
     "Hero": [
         ("HE0", "Equipment", "Choose an equipped hero and inspect the bonuses at the right of the stat rows."),

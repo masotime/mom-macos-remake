@@ -12,11 +12,11 @@ func metal(p vec2) float {
     c := imageSrc0At(p)
     uv := (p-imageSrc0Origin())/imageSrc0Size()
     if Part == 1 {
-        // Both blades run along a diagonal. Protect the warmer quillons
-        // and their inlay where they overlap the top of the blade.
+        // Let the blue light blend into the magic sword's painted flame,
+        // protecting the warmer quillons and the inlay at the guard.
         d := uv.y-uv.x
-        steel := max(smoothstep(.015,.08,d), smoothstep(-.025,.025,c.b-c.r))
-        return c.a*smoothstep(-.187,-.127,d)*steel
+        steel := max(smoothstep(.015,.08,d), smoothstep(-.018,.018,c.b-c.r))
+        return c.a*smoothstep(-.27,-.12,d)*steel
     }
     if Part == 2 {
         // The arrowhead has a V-shaped notch above the gold ferrule.
@@ -26,7 +26,7 @@ func metal(p vec2) float {
     if Part == 3 {
         // Rim light on the leading edge of a boulder.
         v := uv-vec2(.657,.436)
-        return c.a*smoothstep(.213,.275,length(v))*smoothstep(-.04,.12,v.x-v.y)
+        return c.a*smoothstep(.194,.266,length(v))*smoothstep(-.085,.10,v.x-v.y)
     }
     // Follow the peaked top and taper of the shield rim. Exclude the red
     // field where it meets the gold, leaving the crest and boss untouched.
@@ -37,37 +37,42 @@ func metal(p vec2) float {
 }
 
 func Fragment(dst vec4, p vec2, color vec4) vec4 {
-    // First pass packs coverage and a horizontal blur into one texture.
-    // The second completes the Gaussian bloom only around the lit parts.
-    if Part > 0 {
-        sum, weight := 0., 0.
-        for i := -9; i <= 9; i++ {
-            t := float(i)
-            w := exp(-.06*t*t)
-            sum += w*metal(p+vec2(2*t,0))
-            weight += w
-        }
-        return vec4(metal(p),sum/weight,0,1)
-    }
-    art := imageSrc0At(p)
-    lum := dot(art.rgb,vec3(.25,.6,.15))/max(.001,art.a)
-    if Glow == 0 {
-        // The original gold finish on magic equipment.
-        gold := lum*(.28+.84*Tint)+.24*Tint-.06
-        return vec4(clamp(gold,vec3(0),vec3(1))*art.a,art.a)
-    }
-    mask := imageSrc1At(p).r
-    core := (.14+1.16*lum)*Tint + smoothstep(.49,.94,lum)*vec3(.21,.69,.39)
-    if Tint.g == 1 {
-        core = vec3(.09+.52*lum+.47*smoothstep(.16,.96,lum))
-    }
-    sum, weight := 0., 0.
-    for i := -9; i <= 9; i++ {
+    // Blur at two scales in the same taps. Keep sharp coverage in red,
+    // a narrow luminous edge in green and a wider halo in blue.
+    stride := .015*imageSrc0Size()
+    sum, weight := vec2(0), vec2(0)
+    for i := -10; i <= 10; i++ {
         t := float(i)
-        w := exp(-.06*t*t)
-        sum += w*imageSrc1At(p+vec2(0,2*t)).g
+        w := exp(-vec2(.22,.023)*t*t)
+        if Part > 0 {
+            sum += w*metal(p+vec2(stride.x*t,0))
+        } else {
+            sum += w*imageSrc1At(p+vec2(0,stride.y*t)).gb
+        }
         weight += w
     }
-    halo := min(1,sum/weight*Glow)*(1-art.a)
-    return vec4(mix(art.rgb,min(vec3(1),core)*art.a,mask)+Tint*halo, art.a+halo)
+    if Part > 0 {
+        return vec4(metal(p),sum/weight,1)
+    }
+
+    // Preserve the engraving and highlights within the painted metal.
+    art := imageSrc0At(p)
+    lum := dot(art.rgb,vec3(.25,.6,.15))/max(.001,art.a)
+    core := mix(Tint*(.59+.61*lum),vec3(1),.92*smoothstep(.37,.96,lum))
+    if Tint.g == 1 {
+        core = vec3(.21+.78*lum+.17*smoothstep(.36,.81,lum))
+    }
+    base := mix(art.rgb,min(vec3(1),core)*art.a,imageSrc1At(p).r)
+
+    // Let the halo fall away before it reaches the rectangular cell.
+    // Put it behind the artwork so it cannot recolor the shaft or grip.
+    uv := (p-imageSrc0Origin())/imageSrc0Size()
+    edge := min(uv,1-uv)
+    margin := min(edge.x,edge.y)
+    blur := sum/weight*Glow
+    rim := smoothstep(.008,.48,blur.x)*smoothstep(0,.045,margin)
+    bloom := .84*smoothstep(0,.29,blur.y)*smoothstep(0,.125,margin)
+    halo := mix(bloom,1,rim)*(1-art.a)
+    light := mix(Tint,vec3(1),rim*.47)
+    return vec4(base+light*halo, art.a+halo)
 }

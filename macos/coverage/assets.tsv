@@ -2648,5 +2648,5 @@ game/magic/skin/wildlings.png	2983709	1536	1024	60fa7f1aedd2a701fe13535af4e3825c
 game/magic/skin/wonders.png	2301286	1254	1254	1536689a2f758da4c16e0b9880b5fe0c6a935e7c1ae0575584ee03f45e4fda43	macos/art/prompts/wonders.txt	C09,C19,CK01,CK02,CK03,CK04,CK05,CK12,CS01,CS02,CS03,CS04,CS05,CS06,CS07,CS08,CS09,ES09,ES10,ES12,GR13,GR14,H037,H146,H148,H153,H163,H750,H751,H752,H754,H755,I01,I04,I05,N01,N02,O07,O08,P02,P06,P07,P14,T01,T04,T05,T19	unchanged
 game/magic/unitview/founders.png	4466016	2816	2464	f7b7ea31f7d2d7ab86880896f586a46438117b9ad53bc9d80b31a19139f9aee0	macos/art/stage/founders.py		added
 game/magic/unitview/hd_contour.kage	1467			ef798e46f95cc9be8bdaad81f10b5df863792ddc9a335dddb0a26674678f9937			added
-game/magic/unitview/hd_material.kage	2629			7e6cccdf13cf28fcfb86de8245f27332179a4440b53a62ddb42094fa6ab32640			added
+game/magic/unitview/hd_material.kage	2912			076e68cf1497b67735b01c96931b374001748a278e340e649f83aab2c04fe31a			added
 lib/font/Alegreya.ttf	425288			ba5564634b93a8f8ba57b48cd4f1ae7417d2b4656fbac779028679b00de3cf12			unchanged

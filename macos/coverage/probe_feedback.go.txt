@@ -777,7 +777,63 @@ func (q *audit) raising() {
 	}
 }
 
+// A bow has the smallest enchanted area. Check the rendered halo after
+// downsampling, where a faint glow can disappear despite correct label colors.
+func checkArrowheads() {
+	const size = 18
+	dst := ebiten.NewImage(size, size)
+	defer dst.Deallocate()
+	u := units.MakeOverworldUnit(units.Longbowmen, 0, 0, data.PlaneArcanus)
+	sample := func(w data.WeaponBonus) []byte {
+		u.SetWeaponBonus(w)
+		_, src, _ := unitview.RecruitStat(u, 1)
+		// Isolate the ordinary atlas cell so every bow uses the same mip levels.
+		cell := ebiten.NewImage(src.Bounds().Dx(), src.Bounds().Dy())
+		defer cell.Deallocate()
+		cell.DrawImage(src, nil)
+		op := ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+		op.GeoM.Scale(size/float64(cell.Bounds().Dx()), size/float64(cell.Bounds().Dy()))
+		dst.Clear()
+		dst.DrawImage(cell, &op)
+		buf := make([]byte, size*size*4)
+		dst.ReadPixels(buf)
+		return buf
+	}
+	plain := sample(data.WeaponNone)
+	for _, w := range []data.WeaponBonus{data.WeaponMagic, data.WeaponMythril, data.WeaponAdamantium} {
+		bow := sample(w)
+		lit := 0
+		for pixel := range size * size {
+			i := 4 * pixel
+			x, y := pixel%size, pixel/size
+			if x < 10 || y >= 8 {
+				for k := range 4 {
+					if diff := int(bow[i+k]) - int(plain[i+k]); diff > 8 || diff < -8 {
+						panic(units.WeaponName(w) + " recolored the bow outside the arrowhead")
+					}
+				}
+				continue
+			}
+			// Count new halo coverage only if it has the right color.
+			if int(bow[i+3])-int(plain[i+3]) < 96 {
+				continue
+			}
+			r, g, b := int(bow[i]), int(bow[i+1]), int(bow[i+2])
+			switch {
+			case w == data.WeaponMagic && b-r >= 55 && b-g >= 22,
+				w == data.WeaponMythril && min(r, g, b) >= 90 && max(r, g, b)-min(r, g, b) <= 20,
+				w == data.WeaponAdamantium && r-g >= 55 && b-g >= 25:
+				lit++
+			}
+		}
+		if lit < 6 {
+			panic(fmt.Sprintf("%s arrowhead has only %d bright pixels of the expected color at %dpx", units.WeaponName(w), lit, size))
+		}
+	}
+}
+
 func (q *audit) metals() {
+	checkArrowheads()
 	defer panelSession()()
 	p := q.Model.GetHumanPlayer()
 	var equipped, archer units.StackUnit

@@ -35,7 +35,7 @@ Typing a slot name leaves the current game unsaved. Leaving with **OK** or **Esc
 
 Right-click a unit to inspect its surviving figures. Left-click a stat, rank, ability or spell for details. A spell that you can cancel has its own **Remove** button with confirmation. See the [playtest notes](../../docs/rules/field-notes.md) for the health colors, new scenes, combat rules and test cases.
 
-Click anywhere on a [stat row](../../game/magic/unitview/hd_stat_report.go), including its **+** amount, to see the trained value, equipment and other effects. The attack rows also explain accuracy. **Magic** uses gold, **Mithril** glows white and **Adamantium** glows dark pink. A hero's [item contributions](../../docs/rules/units.md#reading-a-modified-stat) name the artifact.
+Click anywhere on a [stat row](../../game/magic/unitview/hd_stat_report.go), including its **+** amount, to see the trained value, equipment and other effects. The attack rows also explain accuracy. Look for the glow on blades, arrowheads and shield rims. **Magic** glows blue, **Mithril** white and **Adamantium** deep pink. A hero's [item contributions](../../docs/rules/units.md#reading-a-modified-stat) name the artifact.
 
 In a siege, [reachable wall sections](../../docs/rules/combat.md#checking-a-phantom-crossing) light up for non-corporeal units. Look for a clear stretch between towers. In a node battle, check a newly summoned creature's attack report for the matching realm bonus. The [mechanics log](../../docs/rules/deviations.md) covers this bonus and Heroism.
 
