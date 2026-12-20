@@ -106,3 +106,14 @@ func TestApplySerializedSkipsUnknown(test *testing.T) {
         test.Errorf("unknown key name should leave next-turn at default")
     }
 }
+
+func TestLegacyF10Owner(test *testing.T) {
+    keys := MakeKeybindings()
+    if keys.Get(ActionQuickSave) != ebiten.KeyF10 || keys.Get(ActionMirror) != ebiten.KeyF9 {
+        test.Fatal("wrong ninth-slot or Mirror hotkey")
+    }
+    keys.ApplySerialized(map[string]string{"game-screen": "F10"})
+    if keys.Get(ActionGameScreen) != ebiten.KeyF10 || keys.Get(ActionQuickSave) != Unbound {
+        test.Fatal("stole an existing F10 binding")
+    }
+}

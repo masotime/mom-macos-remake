@@ -73,6 +73,16 @@ func TestCampaignCheckpoints(t *testing.T) {
 				if _, exists := prefs["enemy-spells"]; !exists {
 					prefs["enemy-spells"] = true
 				}
+				if keys, ok := prefs["keybindings"].(map[string]any); ok {
+					if _, exists := keys["quicksave"]; !exists {
+						keys["quicksave"] = "F10"
+						for action, key := range keys {
+							if action != "quicksave" && key == "F10" {
+								keys["quicksave"] = "unbound"
+							}
+						}
+					}
+				}
 			}
 			for key, value := range before {
 				other, ok := after[key]

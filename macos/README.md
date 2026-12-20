@@ -2,7 +2,7 @@
 
 For a fresh clone, follow the [recovery instructions](../README.md). The game needs the 101 English Classic LBX archives from your own installation. For Classic 1.31 the build mixes the intro soundtrack from your own installation. The [3D opening](opening/cinema/README.md) uses the original timeline. The app and screenshot links on this page open local build results and development records, which are excluded from the public repository.
 
-**[Master of Magic HD.app](../dist/Master%20of%20Magic%20HD.app)** plays the opening movie and waits at the main menu. Click or press Escape, Space or Return to skip the movie. Choose **New Game → set the options → OK → Custom** to design a wizard. Choose **Quick Start** for a random campaign. **Continue** opens the most recent save and **Load** lets you choose a slot.
+**[Master of Magic HD.app](../dist/Master%20of%20Magic%20HD.app)** plays the opening movie and waits at the main menu. Click or press Escape, Space or Return to skip the movie. Choose **New Game → set the options → OK → Custom** to design a wizard. Choose **Quick Start** for a random campaign. **Continue** opens the [autosave](../docs/rules/saves.md#four-turn-recovery). **F10** updates it immediately on the world map. **Game → Load autosave** reloads it after confirmation. **Load** also offers eight manual slots.
 
 **[Map Studio](../dist/Map%20Studio.app)** generates and paints Arcanus and Myrror. Save both planes together, then select the layout under **New Game → Campaign map**. See [map controls and starting positions](studios/README.md#map-studio).
 
@@ -30,7 +30,7 @@ The HD playtest reached a Spell of Mastery victory on turn 1,356. Start at U01 i
 
 Open **Master of Magic.app** in the [dist folder](../dist/). Space skips the intro. Choose **New Game** to set up a wizard or **Quick Start** to play a random one. Return accepts the suggested capital name.
 
-Press **G** on the world map, select a slot, enter a name and click **Save** before quitting with ⌘Q. **Continue** appears on the next launch and picks the latest manual save by its in-game timestamp. **Load** lets you choose another slot.
+Press **G** on the world map, select a slot, enter a name and click **Save** before quitting with ⌘Q. Use **Load** for a named slot. **Continue** opens the dedicated autosave, updated every fourth turn, with **F10**, or by **Game → Quit**.
 
 - Saves live in `~/Library/Application Support/Master of Magic/Saves/`.
 - The last launch log is `~/Library/Application Support/Master of Magic/Latest.log`. Look for `Renderer: Metal (darwin/arm64)`.

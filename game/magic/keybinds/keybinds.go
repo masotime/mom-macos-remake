@@ -31,6 +31,7 @@ const (
     ActionNextTurn
     ActionQuitWithoutSaving
     ActionDefaultItemEditor
+    ActionQuickSave
 )
 
 // AllActions lists every rebindable action, in the order they should be
@@ -55,6 +56,7 @@ var AllActions = []Action{
     ActionNextTurn,
     ActionQuitWithoutSaving,
     ActionDefaultItemEditor,
+    ActionQuickSave,
 }
 
 func (action Action) Name() string {
@@ -78,6 +80,7 @@ func (action Action) Name() string {
         case ActionNextTurn: return "Next Turn"
         case ActionQuitWithoutSaving: return "Quit Without Saving"
         case ActionDefaultItemEditor: return "Default Item Editor"
+        case ActionQuickSave: return "Quicksave"
     }
 
     return "Unknown"
@@ -106,6 +109,7 @@ func (action Action) ID() string {
         case ActionNextTurn: return "next-turn"
         case ActionQuitWithoutSaving: return "quit-without-saving"
         case ActionDefaultItemEditor: return "default-item-editor"
+        case ActionQuickSave: return "quicksave"
     }
 
     return ""
@@ -149,6 +153,7 @@ func (action Action) Default() ebiten.Key {
         case ActionQuitWithoutSaving: return Unbound
         // remake default: original/CP left this unbound. E is free.
         case ActionDefaultItemEditor: return ebiten.KeyE
+        case ActionQuickSave: return ebiten.KeyF10
     }
 
     return Unbound

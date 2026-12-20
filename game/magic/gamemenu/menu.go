@@ -48,28 +48,12 @@ func saveFileName(index int) string {
     return fmt.Sprintf("file%d.magic-save", index)
 }
 
-// Use the in-game timestamp so copying a file doesn't change the resume point.
-func LatestSave(loader GameLoader) string {
-    file, _ := LatestSaveInfo(loader)
-    return file
-}
-
-func LatestSaveInfo(loader GameLoader) (string, serialize.SaveMetadata) {
-    var latest serialize.SaveMetadata
+// Continue is the dedicated ninth slot. A manual save never redirects it.
+func ContinueInfo(loader GameLoader) (serialize.SaveMetadata, bool) {
     if loader == nil {
-        return "", latest
+        return serialize.SaveMetadata{}, false
     }
-    path := ""
-    for slot := 1; slot <= slotCount; slot++ {
-        candidate := saveFileName(slot)
-        if meta, ok := loader.LoadMetadata(candidate); ok && meta.Date.After(latest.Date) {
-            path, latest = candidate, meta
-        }
-    }
-    if meta, ok := loader.LoadMetadata(RecoveryFile); ok && meta.Date.After(latest.Date) {
-        return RecoveryFile, meta
-    }
-    return path, latest
+    return loader.LoadMetadata(RecoveryFile)
 }
 
 func MakeGameMenuUI(cache *lbx.LbxCache, gameLoader GameLoader, saver GameSaver, settingsUI SettingsUI, doQuit func()) (*uilib.UIElementGroup, context.Context) {
@@ -330,12 +314,13 @@ func MakeGameMenuUI(cache *lbx.LbxCache, gameLoader GameLoader, saver GameSaver,
         }
     }
 
+    recovered, hasRecovery := ContinueInfo(gameLoader)
     group.AddElement(&uilib.UIElement{
         Layer: 2,
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
             if scale.HD {
                 painter := menuPainter{screen, getAlpha()}
-                painter.background()
+                painter.background(hasRecovery)
                 return
             }
             var backgroundOptions ebiten.DrawImageOptions
@@ -344,26 +329,61 @@ func MakeGameMenuUI(cache *lbx.LbxCache, gameLoader GameLoader, saver GameSaver,
         },
     })
 
-    // quit
-    group.AddElement(makeButton(2, 43, 171, func(){
+    quitGame := func(){
         getAlpha = group.MakeFadeOut(7)
         group.AddDelay(7, func(){
             doQuit()
             cancel()
         })
-    }))
-
-    // load
-    group.AddElement(makeButton(1, 83, 171, func(){
-        if selectedIndex != -1 {
-            err := gameLoader.LoadNew(saveFileName(selectedIndex))
-            if err != nil {
-                group.AddElement(uilib.MakeErrorElementWithLayer(group, cache, &imageCache, err.Error(), 4, func(){}))
-            } else {
-                cancel()
+    }
+    group.AddElement(makeButton(2, 43, 171, func(){
+        if disk, ok := saver.(interface{ SaveOnQuit() error }); ok {
+            if err := disk.SaveOnQuit(); err != nil {
+                log.Printf("Could not update autosave on quit: %v", err)
+                if scale.HD {
+                    group.AddElements(uilib.MakeHDDecision(group, 4, "Could not update the autosave. Quit without saving?", true, nil,
+                        uilib.Selection{Name: "Quit", Action: quitGame},
+                        uilib.Selection{Name: "Cancel", Cancel: true},
+                    ))
+                    return
+                }
             }
         }
+        quitGame()
     }))
+
+    load := func(path string) {
+        if err := gameLoader.LoadNew(path); err != nil {
+            group.AddElement(uilib.MakeErrorElementWithLayer(group, cache, &imageCache, err.Error(), 4, func(){}))
+        } else {
+            cancel()
+        }
+    }
+    group.AddElement(makeButton(1, 83, 171, func(){
+        if selectedIndex != -1 {
+            load(saveFileName(selectedIndex))
+        }
+    }))
+    if scale.HD && hasRecovery {
+        group.AddElement(&uilib.UIElement{
+            Layer: 3,
+            Rect: image.Rect(43, 17, 272, 30),
+            LeftClickRelease: func(*uilib.UIElement) {
+                restore := func() { load(RecoveryFile) }
+                if saver == nil {
+                    restore()
+                    return
+                }
+                group.AddElements(uilib.MakeHDDecision(group, 4, "Load the autosave? Unsaved progress in this game will be lost.", true, nil,
+                    uilib.Selection{Name: "Load", Action: restore},
+                    uilib.Selection{Name: "Cancel", Cancel: true},
+                ))
+            },
+            Draw: func(e *uilib.UIElement, screen *ebiten.Image) {
+                menuPainter{screen, getAlpha()}.recovery(e.Rect, recovered.Name, recovered.Date)
+            },
+        })
+    }
 
     refreshSlot := func(index int) {
         newSlot := makeSaveSlot(index)

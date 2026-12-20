@@ -261,9 +261,8 @@ func (main *MainScreen) MakeUI() *uilib.UI {
         makeCreditsSection("Special thanks", "Jenna Cowlishaw"),
     )
 
-    latest, saved := gamemenu.LatestSaveInfo(main.GameLoader)
-    resume := [3]string{"Manual save", saved.Name, saved.Date.Local().Format("Jan 2, 2006 · 3:04 PM")}
-    if latest == gamemenu.RecoveryFile { resume[0] = "Autosave" }
+    saved, canContinue := gamemenu.ContinueInfo(main.GameLoader)
+    resume := [3]string{"Autosave", saved.Name, saved.Date.Local().Format("Jan 2, 2006 · 3:04 PM")}
     creditsRect := image.Rect(60, 35, 270, 130)
     elements = append(elements, &uilib.UIElement{
         Draw: func(element *uilib.UIElement, screen *ebiten.Image) {
@@ -324,7 +323,7 @@ func (main *MainScreen) MakeUI() *uilib.UI {
     if scale.HD {
         // Keep New Game in the same place when Continue appears above it.
         newY, quickY, continueY = yBase, newY, yBase-yGap
-    } else if latest != "" {
+    } else if canContinue {
         quickY -= yGap
     }
     elements = append(elements, makeButton(centerX, quickY, "Quick Start", true, func(){
@@ -332,9 +331,9 @@ func (main *MainScreen) MakeUI() *uilib.UI {
     }))
 
     // continue
-    if latest != "" {
+    if canContinue {
         elements = append(elements, makeButton(centerX, continueY, "Continue", true, func(){
-            if err := main.GameLoader.LoadNew(latest); err != nil {
+            if err := main.GameLoader.LoadNew(gamemenu.RecoveryFile); err != nil {
                 ui.AddElement(uilib.MakeErrorElementWithLayer(ui, main.Cache, &main.ImageCache, err.Error(), 4, func(){}))
             }
         }))

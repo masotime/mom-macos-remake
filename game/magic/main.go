@@ -43,6 +43,7 @@ import (
     "github.com/kazzmir/master-of-magic/game/magic/serialize"
     playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
     mouselib "github.com/kazzmir/master-of-magic/lib/mouse"
+    "github.com/kazzmir/master-of-magic/game/magic/gamemenu"
     "github.com/kazzmir/master-of-magic/game/magic/mainview"
     "github.com/kazzmir/master-of-magic/game/magic/studio"
     gamelib "github.com/kazzmir/master-of-magic/game/magic/game"
@@ -214,6 +215,8 @@ func runNewGame(yield coroutine.YieldFunc, game *MagicGame) (*gamelib.Game, erro
 }
 
 func runMainMenu(yield coroutine.YieldFunc, game *MagicGame, gameLoader *OriginalGameLoader, music *musiclib.Music) (*gamelib.Game, mainview.MainScreenState) {
+    gameLoader.atTitle = true
+    defer func(){ gameLoader.atTitle = false }()
     menu := mainview.MakeMainScreen(game.Cache, gameLoader, music, game.Settings)
 
     shown := false
@@ -338,6 +341,7 @@ func initializePlayer(game *gamelib.Game, wizard setup.WizardCustom, isHuman boo
 }
 
 type OriginalGameLoader struct {
+    atTitle bool
     Cache *lbx.LbxCache
     NewGame chan *gamelib.Game
     FS system.WriteableFS
@@ -356,7 +360,7 @@ func (loader *OriginalGameLoader) LoadNew(path string) error {
     }
     defer file.Close()
 
-    err = loader.LoadNewReader(file)
+    err = loader.loadNewReader(file, loader.atTitle && path != gamemenu.RecoveryFile)
     if err != nil {
         return fmt.Errorf("Could not load save game file '%v': %v", path, err)
     }
@@ -370,6 +374,10 @@ func (loader *OriginalGameLoader) GetFS() system.WriteableFS {
 
 // we assume the reader is still compressed
 func (loader *OriginalGameLoader) LoadNewReader(readerOriginal io.Reader) error {
+    return loader.loadNewReader(readerOriginal, loader.atTitle)
+}
+
+func (loader *OriginalGameLoader) loadNewReader(readerOriginal io.Reader, seedRecovery bool) error {
     var serializedGame gamelib.SerializedGame
     if err := serialize.Decode(readerOriginal, &serializedGame); err != nil {
         log.Printf("Error: unable to decode save game: %v", err)
@@ -379,6 +387,9 @@ func (loader *OriginalGameLoader) LoadNewReader(readerOriginal io.Reader) error 
     newGame := gamelib.MakeGameFromSerialized(loader.Cache, loader.Music, loader.Settings, &serializedGame)
     if newGame == nil {
         return fmt.Errorf("Unable to restore game data")
+    }
+    if seedRecovery {
+        newGame.RequestRecovery()
     }
     select {
         case loader.NewGame <- newGame:
@@ -573,6 +584,7 @@ func initializeCampaign(magic *MagicGame, settings setup.NewGameSettings, humanW
     game.Model.CurrentPlayer = 0
     game.StartPlayerTurn(human)
     if game.Sample { game.PrepareCompany(human) }
+    game.RequestRecovery()
 
     // game.DoNextTurn()
     return game, nil

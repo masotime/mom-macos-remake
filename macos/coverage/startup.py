@@ -90,7 +90,7 @@ func StartupKey(key ebiten.Key) bool {
     ])
     inject(game/"ui/ui.go", [
         ("keys := inpututil.AppendJustPressedKeys(nil)", """keys := inpututil.AppendJustPressedKeys(nil)
-        for _, key:=range []ebiten.Key{ebiten.KeyEscape,ebiten.KeyTab,ebiten.KeyArrowDown,ebiten.KeyArrowUp,ebiten.KeyHome,ebiten.KeyEnd,ebiten.KeySpace,ebiten.KeyDelete,ebiten.KeyPageDown,ebiten.KeyEnter} {
+        for _, key:=range []ebiten.Key{ebiten.KeyEscape,ebiten.KeyTab,ebiten.KeyArrowDown,ebiten.KeyArrowUp,ebiten.KeyHome,ebiten.KeyEnd,ebiten.KeySpace,ebiten.KeyDelete,ebiten.KeyPageDown,ebiten.KeyEnter,ebiten.KeyF10} {
             if inputmanager.StartupInput=="key="+key.String() { keys=append(keys,key) }
         }"""),
         ("handled, err = ui.textField.HandleInputWithBounds(rect)", """handled, err = ui.textField.HandleInputWithBounds(rect)
@@ -158,7 +158,7 @@ func wizardDetails(w setup.WizardCustom) map[string]any {
 
 
 @contextmanager
-def session(path, *args, slot=None, folder=data, shared_home=None):
+def session(path, *args, slot=None, recovery=None, folder=data, shared_home=None):
     """Never touch Application Support. Only copies of archived saves are visible."""
     path = path.resolve()
     path.mkdir(parents=True)
@@ -167,6 +167,8 @@ def session(path, *args, slot=None, folder=data, shared_home=None):
     slots = (slot if isinstance(slot, tuple) else (slot,)) if slot else ()
     for i, file in enumerate(slots,1):
         shutil.copyfile(file, path/f"file{i}.magic-save")
+    if recovery:
+        shutil.copyfile(recovery, path/"autosave.magic-save")
     env = dict(os.environ, HOME=str(shared_home or path/"home"), TMPDIR=str(path/"home"), MOM_PLAYTEST_TITLE="1")
     serial = 0
 
@@ -780,20 +782,39 @@ def wizard_presets(out):
 
 
 def resume(out):
-    # The latest save occupies the second slot, the older save is selected manually.
-    with session(out/"continue",slot=(EARLY,LATE)) as s:
+    with session(out/"continue",slot=EARLY,recovery=LATE) as s:
         skip(s,"key=NumpadEnter")
         s(MENU,0,0,"",6,"with-saves")
         s("load",57,147,"left",15,"slots")
         s(MENU,0,0,"key=Escape",13,"escape")
         r=s("campaign",57,114,"left",25,"latest")
         check(r["turn"]==1354 and r["casting"]==["Spell of Mastery",39162,39285], "Continue used a different save")
+        recovery=out/"continue"/"autosave.magic-save"
+        check(digest(recovery)==digest(LATE), "Continue rewrote the checkpoint")
+        s("campaign",button="key=F10",ticks=8)
+        check(digest(recovery)!=digest(LATE), "F10 did not update the checkpoint")
+        quick = digest(recovery)
+        s("campaign",button="key=Escape",ticks=20)
+        s("campaign",62,46,"left",9)
+        r = s("campaign",97,177,"left",40)
+        check(r["turn"]==0 and digest(recovery)==quick, "Loading midgame overwrote the checkpoint")
+        s("campaign",button="key=Escape",ticks=20)
+        s("campaign",160,22,"left",18)
+        r = s("campaign",button="key=Escape",ticks=18)
+        check(r["turn"]==0, "Cancelling Load autosave changed the game")
+        s("campaign",180,22,"left",15)
+        r = s("campaign",118,116,"left",45)
+        check(r["turn"]==1354, "Load autosave did not restore the F10 snapshot")
+        s("campaign",button="key=Escape",ticks=20)
+        s(MENU,50,177,"left",45)
+        check(digest(recovery)!=quick, "Quit did not update the checkpoint")
     with session(out/"load",slot=(EARLY,LATE)) as s:
         skip(s,"key=Space")
         s("load",57,147,"left",15,"slots")
         s("load",106,45,"left",10,"selected")
         r=s("campaign",94,177,"left",22,"first")
         check(r["turn"]==0 and r["cities"][0][0]=="Alderkeep", "Load used a different save")
+        check((out/"load"/"autosave.magic-save").is_file(), "Title Load failed to initialize Continue")
     with session(out/"load-back") as s:
         skip(s,"key=Escape")
         s("load",57,147,"left",15,"empty")
@@ -886,7 +907,7 @@ CASES = {
     "preset": ("Built-in wizard", "Choose Merlin, High Men and a blue banner. Check the normal first turn."),
     "notices": ("Settings, help and warnings", "Open keyboard shortcuts, request incompatible books and inspect ability help. Try a locked Myrran race, then choose High Elves."),
     "cancel": ("Cancel and Quick Start", "Discard a draft, verify the next wizard is blank, leave with Escape and start a random game."),
-    "continue": ("Continue", "The second slot has the newest timestamp. Check that Continue restores turn 1,355 with Spell of Mastery in progress."),
+    "continue": ("Continue", "Continue restores turn 1,355 from the autosave with Spell of Mastery in progress. F10 updates that checkpoint and preserves the manual slot."),
     "load": ("Load", "Manually open the older first slot and check Alderkeep on turn one."),
     "load-back": ("Empty save list", "Use Back to return to the title. Reopen the empty list and use Quit to leave the app."),
     "sample": ("Explicit sample", "Only the -sample shortcut requests the Alderkeep demonstration."),

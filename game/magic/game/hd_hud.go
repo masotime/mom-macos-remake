@@ -189,7 +189,11 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 	paint(screen, art.leather, panel)
 	cx := v.center()
 	label(screen, game.Model.Plane.String(), cx, 50, 42, 280, true, gold)
-	label(screen, fmt.Sprintf("%s   ·   Turn %d", p.Wizard.Name, game.Model.TurnNumber+1), cx, 91, 29, 340, false, cream)
+	title := p.Wizard.Name
+	if game.Counter < v.savedUntil {
+		title = "Autosaved"
+	}
+	label(screen, fmt.Sprintf("%s   ·   Turn %d", title, game.Model.TurnNumber+1), cx, 91, 29, 340, false, cream)
 	v.drawInset(screen, world)
 	if v.pending != nil {
 		hdRule(screen, cx, 386, 378)

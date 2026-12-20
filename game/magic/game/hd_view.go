@@ -33,6 +33,7 @@ type hdMapLayer struct {
 }
 
 type hdView struct {
+	savedUntil                 uint64
 	pending                    *travelOrder
 	portrait                   *portraitClick
 	site                       hoverSite

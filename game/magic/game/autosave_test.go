@@ -37,7 +37,7 @@ func TestRecovery(t *testing.T) {
 	for range 3 {
 		next()
 	}
-	if gamemenu.LatestSave(g.GameLoader) != "" {
+	if _, ok := gamemenu.ContinueInfo(g.GameLoader); ok {
 		t.Fatal("early save")
 	}
 	g.EndOfTurn()
@@ -51,8 +51,8 @@ func TestRecovery(t *testing.T) {
 		<-g.Events
 	}
 	g.saveRecovery()
-	if path := gamemenu.LatestSave(g.GameLoader); path != gamemenu.RecoveryFile {
-		t.Fatal("Continue didn't select recovery", path)
+	if _, ok := gamemenu.ContinueInfo(g.GameLoader); !ok {
+		t.Fatal("Continue didn't select recovery")
 	}
 	raw, err := os.ReadFile(gamemenu.RecoveryFile)
 	if err != nil {
@@ -106,5 +106,52 @@ func TestAtomicSaveFailure(t *testing.T) {
 	}
 	if files, err := os.ReadDir("."); err != nil || len(files) != 1 {
 		t.Fatal("leaked staging file", files)
+	}
+}
+
+func TestContinueSeedQuicksaveAndQuit(t *testing.T) {
+	t.Chdir(t.TempDir())
+	g, p, _, _ := turnWorld()
+	g.GameLoader = &recoveryLoader{}
+	check := func(turn uint64) {
+		t.Helper()
+		raw, err := os.ReadFile(gamemenu.RecoveryFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var saved SerializedGame
+		if err := serialize.Decode(bytes.NewReader(raw), &saved); err != nil || saved.Turn != turn {
+			t.Fatal(err, saved.Turn, turn)
+		}
+	}
+	g.RequestRecovery()
+	g.saveRecovery()
+	check(0)
+	g.Model.TurnNumber = 1
+	g.movementAfterSpell = p
+	g.quickSave()
+	check(0)
+	g.movementAfterSpell = nil
+	g.saveRecovery()
+	check(1)
+	g.Counter = 500
+	g.Model.TurnNumber = 2
+	g.quickSave()
+	if g.hd.savedUntil <= g.Counter {
+		t.Fatal("missing save feedback")
+	}
+	check(2)
+	saver := &GameSaver{Game: g, FS: g.GameLoader.GetFS()}
+	g.Model.TurnNumber = 3
+	if err := saver.SaveToPath("file8.magic-save", "Named"); err != nil {
+		t.Fatal(err)
+	}
+	check(2)
+	if err := saver.SaveOnQuit(); err != nil {
+		t.Fatal(err)
+	}
+	check(3)
+	if meta, ok := g.GameLoader.LoadMetadata("file8.magic-save"); !ok || meta.Name != "Named" {
+		t.Fatal(meta, ok)
 	}
 }

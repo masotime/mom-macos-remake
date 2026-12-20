@@ -5577,6 +5577,8 @@ func (game *Game) MakeHudUI() *uilib.UI {
                                 game.ShowGrandVizierUI()
                             case keybindings.Get(keybinds.ActionMirror):
                                 game.ShowMirror()
+                            case keybindings.Get(keybinds.ActionQuickSave):
+                                game.quickSave()
                             case keybindings.Get(keybinds.ActionGameScreen), ebiten.KeyEscape:
                                 select {
                                     case game.Events <- &GameEventGameMenu{}:

@@ -94,7 +94,7 @@ func (p menuPainter) label(s string, r image.Rectangle, size float64, align font
 	return math.Round(x + k*w)
 }
 
-func (p menuPainter) background() {
+func (p menuPainter) background(hasRecovery bool) {
 	src := skin.Leather()
 	var op ebiten.DrawImageOptions
 	// Continue the outer leather pattern through the centered panel.
@@ -103,11 +103,31 @@ func (p menuPainter) background() {
 	op.Filter = ebiten.FilterLinear
 	op.ColorScale.ScaleAlpha(p.fade)
 	p.dst.DrawImage(src, &op)
-	p.label("Master of Magic", image.Rect(43, 3, 272, 30), 19, font.FontJustifyCenter, gold)
+	if hasRecovery {
+		p.label("Master of Magic", image.Rect(43, 1, 272, 16), 12, font.FontJustifyCenter, gold)
+	} else {
+		p.label("Master of Magic", image.Rect(43, 3, 272, 30), 19, font.FontJustifyCenter, gold)
+	}
 	p.box(image.Rect(39, 31, 276, 166), color.NRGBA{5, 20, 22, 205}, brass)
 	p.label("Slot", image.Rect(43, 32, 57, 43), 6.5, font.FontJustifyCenter, gold)
 	p.label("Saved game", image.Rect(60, 32, 165, 43), 6.5, font.FontJustifyLeft, gold)
 	p.label("Last saved", image.Rect(166, 32, 268, 43), 6.5, font.FontJustifyRight, gold)
+}
+
+func saveTimeLabel(stamp time.Time) string {
+	return stamp.Local().Format("Jan 2, 2006 · 3:04:05 PM")
+}
+
+func (p menuPainter) recovery(r image.Rectangle, name string, stamp time.Time) {
+	bg, edge := color.NRGBA{14, 52, 52, 255}, brass
+	if image.Pt(inputmanager.MousePosition()).In(scale.ScaleRect(r)) {
+		bg, edge = color.NRGBA{44, 102, 95, 255}, gold
+	}
+	p.box(r, bg, edge)
+	column := func(left, right int) image.Rectangle { return image.Rect(left, r.Min.Y, right, r.Max.Y) }
+	p.label("Load autosave", column(47, 98), 7, font.FontJustifyLeft, gold)
+	p.label(name, column(100, 196), 7, font.FontJustifyCenter, cream)
+	p.label(saveTimeLabel(stamp), column(198, 268), 6.2, font.FontJustifyRight, celadon)
 }
 
 func (p menuPainter) slot(r image.Rectangle, index int, name string, stamp time.Time, inside, selected, editing bool, tick uint64) {
@@ -132,7 +152,7 @@ func (p menuPainter) slot(r image.Rectangle, index int, name string, stamp time.
 		vector.FillRect(p.dst, float32(end+3), float32(scale.Scale(r.Min.Y+2)), 3, float32(scale.Scale(r.Dy()-4)), p.tint(cream), false)
 	}
 	if !stamp.IsZero() {
-		p.label(stamp.Format(time.RFC1123), column(164, 268), 6.2, font.FontJustifyRight, celadon)
+		p.label(saveTimeLabel(stamp), column(164, 268), 6.2, font.FontJustifyRight, celadon)
 	}
 }
 
