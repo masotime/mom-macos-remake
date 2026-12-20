@@ -44,9 +44,9 @@ func TestLandscapeSheets(t *testing.T) {
 }
 
 func TestReliefFootprint(t *testing.T) {
-	// Same hillside with two different source margins. A tiny fleck of
+	// Same silhouette with two different source margins. A tiny fleck of
 	// paint below the foot should not produce a vertical streak.
-	for _, profile := range []reliefFade{treeFade, peakFade, hillFade} {
+	for _, profile := range []reliefFade{treeFade, peakFade} {
 		src := image.NewNRGBA(image.Rect(0, 0, 170, 90))
 		for _, x := range []int{12, 102} {
 			for y := 10; y < 70; y++ {
@@ -62,7 +62,7 @@ func TestReliefFootprint(t *testing.T) {
 			t.Fatalf("unexpected painted extents %v %v", a, b)
 		}
 		crest := src.NRGBAAt(40, 10).A
-		if crest == 0 || (crest < 255) != (profile == hillFade) || src.NRGBAAt(40, 28).A != 255 {
+		if crest != 255 || src.NRGBAAt(40, 28).A != 255 {
 			t.Fatalf("unexpected crest or core fade with %+v", profile)
 		}
 		foot := src.NRGBAAt(40, 67).A

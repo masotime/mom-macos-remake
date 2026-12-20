@@ -14,12 +14,26 @@ The renderer places the transparent sheets over the surface in depth order. Each
 
 ## Rolling hills
 
-Both slope paintings were made from text with built-in ImageGen. The game samples the whole surface of each painting in world coordinates. The existing transparent terrain sheets supply occasional rock faces, flower spikes and waterfalls.
+Each plane has a painting of connected ridges and a continuous slope texture for broad interiors. The originals are full-resolution PNGs. The older hill cutouts on the relief sheets are retired.
 
 | Plane | Painting | Generation prompt |
 | --- | --- | --- |
 | Arcanus | [Grassy downland](../../../game/magic/maplib/hdart/downland.png) | [downland.txt](downland.txt) |
+| Arcanus | [Ridges](../../../game/magic/maplib/hdart/arcanus_hills.png) | [arcanus_hills.txt](arcanus_hills.txt) |
 | Myrror | [Flowering moorland](../../../game/magic/maplib/hdart/moorland.png) | [moorland.txt](moorland.txt) |
+| Myrror | [Ridges](../../../game/magic/maplib/hdart/myrror_hills.png) | [myrror_hills.txt](myrror_hills.txt) |
+
+The slope textures were made from text with ImageGen. For the two ridge sheets, the input was an original shaded layout rendered with those textures and light from the upper left. Each 5 × 5 sheet was painted as one landscape. To replace it, preserve the paths below, the bare ground at the upper left and the scale of the crossings. The [cell table](../../../game/magic/maplib/hd_hills.go) uses north = 8, east = 4, south = 2 and west = 1.
+
+```text
+ ┌┬──┐      6  7  5  5  3
+ ├┤•╷│     14 11  0  2 10
+ └┼╴││     12 15  1 10 10
+ •╵•││      0  8  0 10 10
+ ╶──┴┘      4  5  5 13  9
+```
+
+The two long runs on each axis provide six crossings for shared edges. Both halves of each join use the same crossing, chosen in world coordinates. For an isolated hill the three cells marked with dots provide different silhouettes. Inside a solid group the slope texture takes over at the shared corners.
 
 To check the [slope shader](../../../game/magic/maplib/hdart/hills.kage) in [Map Studio](../../studios/README.md#map-studio), start on grass. Paint a long north–south run of hills and add a side branch, an isolated hill and a mountain in the middle of the run. Remove one hill and undo. Check that the flanks follow the edit, that the brushwork stays fixed as you zoom, and that the magnifier agrees with the canvas. Repeat on the other plane. The terrain probe also renders these joins in the gameplay view at longitude zero.
 

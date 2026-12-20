@@ -1,0 +1,111 @@
+package maplib
+
+import (
+	"fmt"
+	"image"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib/hdart"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+)
+
+// Render the production hill layer alone. Alpha directly measures how
+// much ground survives, independently of the colors of either painting.
+func (m *Map) CoverageHills() {
+	const size = 48 // 16 by 16 neighborhoods, each three tiles across
+	world := Map{Map: terrain.MakeMap(size, size), Plane: m.Plane}
+	fog := make(data.FogMap, size)
+	grass := terrain.TileGrasslands1.Index(m.Plane)
+	hill := terrain.TileHills1.Index(m.Plane)
+	for x := range size {
+		fog[x] = make([]data.FogType, size)
+		for y := range size {
+			world.Map.Terrain[x][y] = grass
+			fog[x][y] = data.FogTypeVisible
+		}
+	}
+	// Centers start at longitude zero. Every other absent neighbor
+	// is really a hill hidden under fog and must behave like grass.
+	for mask := range 256 {
+		x, y := 3*(mask%16), 3*(mask/16)+1
+		world.Map.Terrain[x][y] = hill
+		for i, d := range [...]image.Point{{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {-1, -1}, {1, -1}, {1, 1}, {-1, 1}} {
+			a, b := world.WrapX(x+d.X), y+d.Y
+			if mask&(1<<i) != 0 {
+				world.Map.Terrain[a][b] = hill
+			} else if (mask/16+i)%2 == 0 {
+				world.Map.Terrain[a][b] = hill
+				fog[a][b] = data.FogTypeUnexplored
+			}
+		}
+	}
+	world.landscapeTexture()
+	defer world.landscape.texture.Deallocate()
+	var layer hillLayer
+	for _, w := range []int{20, 60} {
+		h := w * 9 / 10
+		dst := ebiten.NewImage(size*w, size*h)
+		var transform ebiten.GeoM
+		transform.Translate(1, 0)
+		transform.Scale(float64(w), float64(h))
+		layer.draw(dst, transform, &world, image.Rect(-1, 0, size-1, size), fog, getLandscape().variation, hdart.Landscape(m.Plane))
+		pixels := image.NewRGBA(dst.Bounds())
+		dst.ReadPixels(pixels.Pix)
+		dst.Deallocate()
+		for mask := range 256 {
+			x, y := (3*(mask%16)+1)*w, (3*(mask/16)+1)*h
+			bounds := image.Rect(x, y, x+w, y+h)
+			// A solid block has no pinholes anywhere between its four
+			// tile centers. Check this tile's quadrant of every block.
+			for i, neighbors := range [...]int{0x19, 0x23, 0x8c, 0x46} { // NW, NE, SW, SE
+				if mask&neighbors != neighbors {
+					continue
+				}
+				left, top := x+(i%2)*w/2, y+(i/2)*h/2
+				for a := left; a < left+w/2; a++ {
+					for b := top; b < top+h/2; b++ {
+						if pixels.RGBAAt(a, b).A != 255 {
+							panic(fmt.Sprintf("gap inside hill block %v mask %08b corner %d at %d,%d", m.Plane, mask, i, a, b))
+						}
+					}
+				}
+			}
+			for side, dir := range [...]image.Point{{0, -1}, {1, 0}, {0, 1}, {-1, 0}} {
+				// Scan the entire outer 5% at free edges. At a join
+				// require overlapping paint on opposite sides of
+				// the boundary, even where the crest wanders.
+				joined := mask&(1<<side) != 0
+				n, depth := w, h
+				if dir.X != 0 {
+					n, depth = h, w
+				}
+				for j := range (depth + 10) / 20 {
+					peak := uint8(0)
+					for i := range n {
+						p := image.Pt(x+i, y+j)
+						if dir.X != 0 {
+							p = image.Pt(x+j, y+i)
+						}
+						if dir.X > 0 {
+							p.X = bounds.Max.X - 1 - j
+						}
+						if dir.Y > 0 {
+							p.Y = bounds.Max.Y - 1 - j
+						}
+						alpha := pixels.RGBAAt(p.X, p.Y).A
+						if joined {
+							q := p.Add(dir.Mul(2*j + 1))
+							alpha = min(alpha, pixels.RGBAAt(q.X, q.Y).A)
+						}
+						peak = max(peak, alpha)
+					}
+					if !joined && peak != 0 || joined && peak < 200 {
+						panic(fmt.Sprintf("hill %v %dpx, neighborhood %08b, edge %d row %d: peak alpha %d", m.Plane, w, mask, side, j, peak))
+					}
+				}
+			}
+		}
+		fmt.Printf("HILLS %v %dpx 256 neighborhoods, 1024 edges passed\n", m.Plane, w)
+	}
+}

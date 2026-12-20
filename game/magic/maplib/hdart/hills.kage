@@ -3,9 +3,9 @@
 package main
 
 var WorldWidth float
-var OtherPlane float
 
-// Every field makes an integer number of turns around the world.
+// All world-space variation goes through an integer number of cycles
+// around the map, including on legacy worlds.
 func cycles(span float) float {
     return max(1, floor(WorldWidth/span+.5)) / WorldWidth
 }
@@ -14,81 +14,124 @@ func field(p vec2) vec3 {
     return imageSrc0UnsafeAt(imageSrc0Origin()+fract(p)*imageSrc0Size()).rgb-.5
 }
 
-func painted(p vec2) vec3 {
+// Interpolate the displacement, including where the noise texture wraps.
+// Rounding here puts steps in the painted ridgeline at high zoom.
+func drift(p vec2) vec3 {
+    q := p*imageSrc0Size()-.5
+    stride := 1./imageSrc0Size()
+    uv := (floor(q)+.5)*stride
+    a := mix(field(uv),field(uv+vec2(stride.x,0.)),fract(q.x))
+    b := mix(field(uv+vec2(0.,stride.y)),field(uv+stride),fract(q.x))
+    return mix(a,b,fract(q.y))
+}
+
+// Average across a screen pixel. Sheet coordinates are in cells of
+// the 5x5 painting. The continuous slope texture repeats across a block.
+func ink(p vec2, sheet bool) vec3 {
+    if sheet {
+        uv := clamp(p*.2,vec2(.001),vec2(.999))
+        return imageSrc2UnsafeAt(imageSrc0Origin()+uv*imageSrc2Size()).rgb
+    }
     return imageSrc1UnsafeAt(imageSrc0Origin()+fract(p)*imageSrc1Size()).rgb
 }
 
-// Four taps over a screen pixel keep the fine brushwork legible at
-// different map zooms and on the much smaller sidebar projection.
-func paint(p, footprint vec2) vec3 {
+func paint(p, footprint vec2, sheet bool) vec3 {
     a := footprint*vec2(.33,.161)
     b := footprint*vec2(-.161,.33)
-    return .25*(painted(p+a)+painted(p-a)+painted(p+b)+painted(p-b))
+    return .25*(ink(p+a,sheet)+ink(p-a,sheet)+ink(p+b,sheet)+ink(p-b,sheet))
 }
 
-func bilinear(t vec2, corners vec4) float {
-    return mix(mix(corners.x,corners.y,t.x),mix(corners.z,corners.w,t.x),t.y)
+// At a join both sides sample opposite halves of the SAME saddle,
+// even if the two cells are far apart on the sheet. Choose among six
+// crossings of the two long ranges in the relevant direction.
+func saddle(tile, local, f vec2, vertical bool) vec2 {
+    next := step(vec2(.5),local)
+    side := vec2(next.x,0.)
+    if vertical {
+        side = vec2(0.,next.y)
+    }
+    edge := floor(tile+side+.5)
+    edge.x = mod(edge.x,WorldWidth)
+    i := floor(6.*fract(dot(edge,vec2(.54533,.68251))))
+    k := 2.+mod(i,3.)
+    if vertical {
+        return vec2(3.+step(3.,i),k)+f-side
+    }
+    return vec2(k,4.*step(3.,i))+f-side
 }
 
-func Fragment(dst vec4, src vec2, color vec4, corners vec4) vec4 {
+// Distance to the summit or to an arm reaching a matching neighbor.
+func distanceToRidge(p, arms vec2) float {
+    d := abs(p-.5)
+    return min(length(d),min(mix(1.,d.y,arms.x),mix(1.,d.x,arms.y)))
+}
+
+// Every quadrant backed by three matching neighbors is solid from
+// center to center. Fade the coverage beyond the centers into the arms.
+func coverage(corners vec4, p vec2) float {
+    a := smoothstep(vec2(.12),vec2(.5),1.-p)
+    b := smoothstep(vec2(.12),vec2(.5),p)
+    return max(max(corners.x*a.x,corners.y*b.x)*a.y,max(corners.w*a.x,corners.z*b.x)*b.y)
+}
+
+func Fragment(dst vec4, src vec2, color vec4, links vec4) vec4 {
     p := color.xy
     local := color.zw
-    delta := vec2(dfdx(p.x),dfdy(p.y))
-    u := p*vec2(cycles(9),.132)
-    land := field(u)
-    grain := field(u*7.)
-    drift := field(u*2.+vec2(.55,.03))
+    delta := vec2(dfdx(p.x), dfdy(p.y))
+    uv := p*vec2(cycles(9),.132)
+    land := drift(uv)
+    fold := drift(uv*2.+vec2(.55,.03))
+    grain := field(uv*6.)
+    warp := .541*land.xy+.114*fold.yz+.01*grain.xy
+    f := local+clamp(warp,vec2(-.203),vec2(.203))*4.*local*(1.-local)
 
-    // Bend the contours without ever displacing a tile center. Along
-    // each shared edge the warp depends only on its world position.
-    warp := .44*land.xy+.164*drift.yz+.061*grain.xy
-    f := clamp(local+warp*4.*local*(1.-local),vec2(0),vec2(1))
-    t := smoothstep(vec2(0),vec2(1),f)
-    g := max(corners,vec4(0))
-    hills := step(vec4(.75),g)
-    // Carry the slope under a mountain flank, keeping the lighter
-    // halfway weight for the change of lighting at the join.
-    height := bilinear(t,g+(g-hills)*.5)
-    if hills.x == hills.w && hills.y == hills.z && hills.x != hills.y {
-        // Two hills touching at just one corner leave a low pass.
-        height -= 6.*t.x*(1.-t.x)*t.y*(1.-t.y)
-    }
-    // Keep mountain shoulders local to the hills they meet. Protect
-    // water using the unwarped distance to the neighboring channel.
-    wet := bilinear(smoothstep(vec2(0),vec2(1),local),max(-corners,vec4(0)))
-    cover := smoothstep(0.,.205,bilinear(t,hills))*(1.-smoothstep(.035,.3,wet+.043*land.x))
-    if cover <= 0. {
+    // Each channel carries an edge (NESW). A 2 also fills the preceding
+    // corner of a solid block. Diagonal contact alone leaves a pass.
+    sides := min(links,vec4(1))
+    corners := links-sides
+    arms := mix(sides.wx,sides.yz,step(vec2(.5),local))
+    inner := mix(mix(corners.x,corners.y,f.x),mix(corners.w,corners.z,f.x),f.y)
+    interior := smoothstep(.18,.65,inner)
+
+    // Reserve real ground around a free end. The undistorted limit
+    // holds even when surface variations push a tuft outwards.
+    gap := min(local,1.-local)
+    nearest := min(gap.x,gap.y)
+    crown := smoothstep(.0,.37,nearest)
+    allowance := .057*crown+.158*land.z-.018-.131*fold.z+.113*grain.x
+    d := distanceToRidge(local,arms)
+    rim := 1.-smoothstep(.307,.437,d)
+    slope := 1.-smoothstep(.154,.438,distanceToRidge(f,arms)-allowance)
+    alpha := max(rim*slope,interior)
+    solid := coverage(corners,local)
+    if max(alpha,solid) <= 0. {
         return vec4(0)
     }
 
-    // Crossfade two different scales and directions in broad patches.
-    // The pattern follows the land through bends, never the tile grid.
-    w1 := vec2(cycles(4),.231)
-    w2 := vec2(cycles(5.5),.196)
-    freq := 6.2831853*vec2(p.x/WorldWidth,p.y*.028)
-    off := .055*vec2(sin(freq.x*5.+freq.y*3.),sin(freq.x*4.-freq.y*3.))
-    off += .023*vec2(sin(freq.x*13.-p.y*.74),sin(freq.x*7.+p.y*1.53))
-    off += .029*land.yx
-    aUV := p*w1+vec2(.22,.77)+off+vec2(p.y*.016,0.)
-    bUV := p*w2+vec2(.59,.38)-off+vec2(p.y*.042,-p.x*cycles(28))
-    mask := smoothstep(-.013,.081,field(p*vec2(cycles(17),.055)+vec2(.56)).b+.13*drift.x)
-    // Only the transition between the two patterns needs both samples.
     var col vec3
-    if mask < 1. {
-        col = paint(aUV,w1*delta)
+    if interior < 1. {
+        col = paint(src-imageSrc0Origin()+f-local,delta,true)
+        vertical := gap.y < gap.x
+        if nearest < .146 && ((vertical && arms.y>0.) || (!vertical && arms.x>0.)) {
+            bridge := saddle(p-local,local,f,vertical)
+            w := (1.-smoothstep(.014,.146,nearest))*smoothstep(.0,.058,abs(gap.x-gap.y))
+            col = mix(col,paint(bridge,delta,true),w)
+        }
+        // Follow the painted edge of the brushwork down to individual
+        // tufts. The corner is bare ground in both paintings.
+        pigment := smoothstep(.012,.115,length(col-ink(vec2(.02),true)))
+        alpha = max(interior,alpha*mix(1.,pigment,smoothstep(.142,.291,d)))
     }
-    if mask > 0. {
-        col = mix(col,paint(bUV,w2*delta),mask)
+    alpha = max(alpha,solid)
+    // On broad hills the uninterrupted field takes over inside the
+    // range, avoiding a repeated cross and holes at every four-way join.
+    wash := .31*smoothstep(.035,.136,land.z-.51*fold.x+.18*grain.z)
+    if max(interior,wash)>0. {
+        freq := vec2(cycles(5),.242)
+        at := vec2(.174,.091)+p*freq+land.xy*.027+vec2(.023*p.y,-p.x*cycles(19))
+        col = mix(col,paint(at,delta*freq,false),max(interior,wash))
     }
-
-    // Light whole slopes, then let sunlit tufts reach a little further
-    // down into the actual meadow, sand or snow underneath.
-    grad := vec2(mix(g.y-g.x,g.w-g.z,t.y),mix(g.z-g.x,g.w-g.y,t.x))*(6.*f*(1.-f))
-    drawing := (col-.405)*vec3(1.23,1.21,1.13)+.403
-    drawing *= 1.+dot(grad,vec2(.113,.07))
-    drawing *= mix(vec3(1),vec3(.93,.914,1.054),OtherPlane)
-    value := dot(col,vec3(.27,.62,.11))
-    drawing += (1.-smoothstep(.05,.35,value))*.07
-    alpha := cover*smoothstep(.13,.85,height+.25*grain.z+.24*(value-.5))
-    return vec4(clamp(drawing,vec3(0),vec3(1))*alpha,alpha)
+    col = (col-.38)*vec3(1.116,1.11,1.05)+.408
+    col *= 1.+.20*land.y+.066*grain.x+.045*(crown-.5)
+    return vec4(clamp(col,vec3(0),vec3(1))*alpha,alpha)
 }

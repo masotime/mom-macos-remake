@@ -248,6 +248,20 @@ func (q *audit) terrain() {
 			"..DDH.....H.~~",
 			"...........~~~",
 		})
+		// Every directional hill form, rearranged from the art sheet.
+		ranges(33, []string{
+			"..............",
+			".H..H...HHHH..",
+			"...HHH..H..HH.",
+			"..H.H...H..H..",
+			"..H.H.HHHHH.H.",
+			"..HHH.H.H..HH.",
+			"..H.H...H.HH..",
+			".HH.HHHHH.HHH.",
+			".H....H...HHH.",
+			"..............",
+		})
+		m.CoverageHills()
 	}
 }
 

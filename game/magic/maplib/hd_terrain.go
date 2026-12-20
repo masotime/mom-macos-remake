@@ -256,7 +256,7 @@ func (m *Map) drawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter ui
 		}
 	}
 	paintRelief := func(target *ebiten.Image) {
-		art.hills.draw(target, transform, m, image.Rect(minX, minY, maxX, maxY), fog, art.variation, region.Slopes, myrror)
+		art.hills.draw(target, transform, m, image.Rect(minX, minY, maxX, maxY), fog, art.variation, region)
 		visit(func(x, y int) { art.drawRelief(target, transform, m, region, x, y, fog) })
 	}
 	if minimap {
@@ -328,19 +328,22 @@ func placement(w, h, n int) []byte {
 }
 
 func (m *Map) brush(x, y int, variants []*ebiten.Image) *ebiten.Image {
-	n := len(variants)
+	return variants[m.brushIndex(x, y, len(variants))]
+}
+
+func (m *Map) brushIndex(x, y, n int) int {
 	choices := m.landscape.styles[n]
 	if choices == nil {
 		choices = placement(m.Width(), m.Height(), n)
 		m.landscape.styles[n] = choices
 	}
-	return variants[choices[m.WrapX(x)+y*m.Width()]]
+	return int(choices[m.WrapX(x)+y*m.Width()])
 }
 
 func (art *landscapeArt) drawRelief(screen *ebiten.Image, geo ebiten.GeoM, m *Map, r *hdart.Region, x, y int, fog data.FogMap) {
 	k := m.landform(x, y)
 	switch k {
-	case terrain.Forest, terrain.Mountain, terrain.Hill, terrain.Swamp, terrain.Volcano, terrain.NatureNode, terrain.SorceryNode, terrain.ChaosNode, terrain.Desert, terrain.Tundra:
+	case terrain.Forest, terrain.Mountain, terrain.Swamp, terrain.Volcano, terrain.NatureNode, terrain.SorceryNode, terrain.ChaosNode, terrain.Desert, terrain.Tundra:
 	default:
 		return
 	}
@@ -386,13 +389,11 @@ func (art *landscapeArt) drawRelief(screen *ebiten.Image, geo ebiten.GeoM, m *Ma
 			site = EncounterTypeChaosNode
 		}
 		art.landmark(screen, geo, r, site, float64(x)+.5, float64(y)+.94)
-	case terrain.Mountain, terrain.Hill, terrain.Forest:
+	case terrain.Mountain, terrain.Forest:
 		patch := reliefPatch{screen, geo, r, x, y, seed, f, g, m.reliefEdges(x, y, k, fog)}
 		switch k {
 		case terrain.Forest:
 			patch.canopy(m)
-		case terrain.Hill:
-			patch.hill(m)
 		case terrain.Mountain:
 			patch.ridge(m)
 		}

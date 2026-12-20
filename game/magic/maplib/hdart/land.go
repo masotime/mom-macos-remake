@@ -8,8 +8,8 @@ import (
 )
 
 type Region struct {
-	Slopes                                            *ebiten.Image
-	Woods, Peaks, Hills, Marsh, Volcanoes, Sand, Snow []*ebiten.Image
+	Slopes, HillAtlas                          *ebiten.Image
+	Woods, Peaks, Marsh, Volcanoes, Sand, Snow []*ebiten.Image
 	landmarks
 }
 
@@ -66,12 +66,13 @@ var riftSites = sync.OnceValue(func() landmarks {
 	return sites
 })
 
-func region(slopes string, hills, lowlands [12]*ebiten.Image) *Region {
-	p := plate{file: slopes}
+func region(slopes, atlas string, uplands, lowlands [12]*ebiten.Image) *Region {
+	p, a := plate{file: slopes}, plate{file: atlas}
 	return &Region{
 		Slopes:    p.upload(p.read()),
+		HillAtlas: a.upload(a.read()),
 		landmarks: riftSites(),
-		Woods:     hills[0:4:4], Peaks: hills[4:8:8], Hills: hills[8:12:12],
+		Woods:     uplands[0:4:4], Peaks: uplands[4:8:8],
 		Marsh: lowlands[0:4:4], Volcanoes: lowlands[4:8:8],
 		Sand: lowlands[8:10:10], Snow: lowlands[10:12:12],
 	}
@@ -79,12 +80,11 @@ func region(slopes string, hills, lowlands [12]*ebiten.Image) *Region {
 
 var arcanus = sync.OnceValue(func() *Region {
 	base := features[0].prepareRelief()
-	r := region("downland", features[3].prepareRelief(), features[4].cut())
+	r := region("downland", "arcanus_hills", features[3].prepareRelief(), features[4].cut())
 	features[1].locations(&r.landmarks, 1, -1, 3, 4, 5, 6, 9, 10, 8)
 	other := features[2].locations(&r.landmarks, 0, 7)
 	r.Woods = append(r.Woods, base[:3]...)
 	r.Peaks = append(r.Peaks, base[3:5]...)
-	r.Hills = append(r.Hills, base[5:7]...)
 	r.Marsh = append(r.Marsh, base[7])
 	r.Volcanoes = append(r.Volcanoes, base[8])
 	r.Sand = append(r.Sand, other[3:6]...)
@@ -93,7 +93,7 @@ var arcanus = sync.OnceValue(func() *Region {
 })
 
 var myrror = sync.OnceValue(func() *Region {
-	return region("moorland", features[5].prepareRelief(), features[6].cut())
+	return region("moorland", "myrror_hills", features[5].prepareRelief(), features[6].cut())
 })
 
 func Landscape(plane data.Plane) *Region {

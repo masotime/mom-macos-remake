@@ -9,6 +9,13 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 )
 
+func (m *Map) knownLandform(x, y int, fog data.FogMap) terrain.TerrainType {
+	if y < 0 || y >= m.Height() || fog != nil && fog.GetFog(m.WrapX(x), y) == data.FogTypeUnexplored {
+		return terrain.Unknown
+	}
+	return m.landform(x, y)
+}
+
 // An open edge ends inside the tile. Equal terrain interlocks across the
 // whole edge. A hill runs only halfway up the shoulder of a mountain.
 type reliefEdges struct {
@@ -18,10 +25,7 @@ type reliefEdges struct {
 
 func (m *Map) reliefEdges(x, y int, kind terrain.TerrainType, fog data.FogMap) reliefEdges {
 	link := func(x, y int) float64 {
-		if y < 0 || y >= m.Height() || fog != nil && fog.GetFog(m.WrapX(x), y) == data.FogTypeUnexplored {
-			return 0
-		}
-		neighbor := m.landform(x, y)
+		neighbor := m.knownLandform(x, y, fog)
 		if neighbor == kind {
 			return 1
 		}
@@ -49,27 +53,6 @@ type reliefPatch struct {
 
 func (p *reliefPatch) paint(pic *ebiten.Image, x, y, w, h, light float64) {
 	paintFeature(p.dst, p.geo, pic, float64(p.x)+x, float64(p.y)+y+h/2, w, h, light)
-}
-
-// The continuous slope carries the shape of the range. Keep the
-// distinctive rock faces on isolated hills and at the ends of spurs.
-// Inside a range, vary their strength instead of stacking more crests
-// on every border between two hills.
-func (p *reliefPatch) hill(m *Map) {
-	opacity := .96
-	switch links := p.north + p.south + p.west + p.east; {
-	case links >= 1.5:
-		opacity = .28 + .45*p.g
-	case links > 0:
-		opacity = .62 + .21*p.g
-	}
-	x := float64(p.x) + .49 + .081*(p.east-p.west) + .18*(p.f-.5)
-	y := float64(p.y) + .47 + .056*(p.south-p.north) + .15*(p.g-.5)
-	w, h := .87+.28*p.g, .58+.19*p.f
-	pic := m.brush(p.x, p.y, p.art.Hills)
-	op := placeFeature(p.geo, pic, x, y+h/2, w, h)
-	op.ColorScale.ScaleAlpha(float32(opacity))
-	p.dst.DrawImage(pic, &op)
 }
 
 func (p *reliefPatch) ridge(m *Map) {

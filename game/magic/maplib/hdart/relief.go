@@ -7,13 +7,12 @@ import (
 )
 
 type reliefFade struct {
-	side, foot, crest float64 // fractions of the painted silhouette
+	side, foot float64 // fractions of the painted silhouette
 }
 
 var (
 	treeFade = reliefFade{side: .09, foot: .16}
 	peakFade = reliefFade{side: .18, foot: .34}
-	hillFade = reliefFade{side: .28, foot: .52, crest: .134}
 )
 
 // Size relief by its painted silhouette. The empty margins in the original
@@ -24,14 +23,12 @@ func (p plate) prepareRelief() [12]*ebiten.Image {
 	count := 3 * p.columns()
 	for i := range count {
 		box := p.box(i, im.Bounds())
-		if !p.three || i < 7 { // the last two cells of relief are marsh and volcano
-			profile := peakFade
-			if i < p.columns() {
-				profile = treeFade
-			} else if p.three && i >= 5 || !p.three && i >= 8 {
-				profile = hillFade
-			}
-			box = softenFoot(im, box, profile)
+		// Only woodland and peaks use cutouts. The last two cells
+		// on the three-column sheet are marsh and volcano.
+		if i < p.columns() {
+			box = softenFoot(im, box, treeFade)
+		} else if (p.three && i < 5) || (!p.three && i < 8) {
+			box = softenFoot(im, box, peakFade)
 		}
 		cells[i] = box
 	}
@@ -44,8 +41,7 @@ func (p plate) prepareRelief() [12]*ebiten.Image {
 }
 
 // Follow the lower silhouette so a high saddle fades as gradually as
-// the longer slope beside it. Hill details also fade into the continuous
-// slope above them. Treetops and mountain skylines remain sharp.
+// the longer slope beside it. Treetops and skylines remain sharp.
 func softenFoot(im *image.NRGBA, box image.Rectangle, profile reliefFade) image.Rectangle {
 	bottom := make([]int, box.Dx())
 	left, top, right, base := box.Max.X, box.Max.Y, box.Min.X, box.Min.Y
@@ -88,9 +84,6 @@ func softenFoot(im *image.NRGBA, box image.Rectangle, profile reliefFade) image.
 				continue
 			}
 			weight := flank * fade((floor-float64(y))/(float64(b.Dy())*profile.foot))
-			if profile.crest > 0 {
-				weight *= fade(float64(y-b.Min.Y) / (float64(b.Dy()) * profile.crest))
-			}
 			im.Pix[p] = uint8(float64(im.Pix[p])*weight + .5)
 		}
 	}
