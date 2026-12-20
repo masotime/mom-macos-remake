@@ -1667,6 +1667,7 @@ func TestRemoteUnitCastProjectile(test *testing.T) {
     type Expecter struct {
         HandleEvent func(RemoteEvent, uint64, string, *CombatModel)
         Assertions func(*testing.T, string)
+        CheckHealth func(*testing.T, string, int, int)
         Finished func() bool
     }
 
@@ -1764,6 +1765,8 @@ func TestRemoteUnitCastProjectile(test *testing.T) {
             expectedId = attackerModel.AttackingArmy.GetUnits()[1].Id
         }
 
+        target := attackerModel.GetUnitById(expectedId)
+        before := target.GetHealth()
         wait.Go(func() {
             for quit.Err() == nil {
                 select {
@@ -1789,20 +1792,17 @@ func TestRemoteUnitCastProjectile(test *testing.T) {
             counter += 1
         }
 
-        // now the remote side should receive a spell invocation event
-
-        // invoking the effect should send a damage event to the remote
-        // effect(defendingArmy.units[0])
-
         select {
             case <-time.After(500 * time.Millisecond):
             case <-finish:
         }
 
-        expecter.Assertions(test, spellName)
-
         cancel()
         wait.Wait()
+        expecter.Assertions(test, spellName)
+        if expecter.CheckHealth != nil {
+            expecter.CheckHealth(test, spellName, before, target.GetHealth())
+        }
     }
 
     enemyDamageUnitSpells := []string{
@@ -1819,7 +1819,7 @@ func TestRemoteUnitCastProjectile(test *testing.T) {
 
     makeHarmExpecter := func() Expecter {
         didCastSpell := false
-        didDamage := false
+        loss, indicator := 0, -1
         didFinishProjectile := false
 
         var harm Expecter
@@ -1833,13 +1833,17 @@ func TestRemoteUnitCastProjectile(test *testing.T) {
                 case RemoteDamageType:
                     event := event.(*RemoteDamageEvent)
                     if event.Id == expectedId {
-                        didDamage = true
+                        loss += event.Damage
+                    }
+                case RemoteDamageIndicatorType:
+                    event := event.(*RemoteDamageIndicatorEvent)
+                    if event.Id == expectedId {
+                        indicator = event.Damage
                     }
                 case RemoteHealType:
                     event := event.(*RemoteHealEvent)
                     if event.Id == expectedId && event.Heal > 0 {
-                        // not really damage but we can treat it as such for the purposes of this test
-                        didDamage = true
+                        loss -= event.Heal
                     }
                 case RemoteProjectileFinishedType:
                     didFinishProjectile = true
@@ -1847,14 +1851,22 @@ func TestRemoteUnitCastProjectile(test *testing.T) {
         }
 
         harm.Finished = func() bool {
-            return didCastSpell && didDamage && didFinishProjectile
+            return didCastSpell && didFinishProjectile
+        }
+
+        // Direct attacks can roll zero, in which case only the indicator is sent.
+        // Life Drain can transmit more damage than the target has HP left.
+        harm.CheckHealth = func(test *testing.T, spellName string, before, after int) {
+            lost := before - after
+            if min(before, loss) != lost {
+                test.Errorf("%s changed HP by %d locally, remote received %d", spellName, -lost, -loss)
+            }
+            if _, direct := directSpells[spellName]; direct && indicator != lost {
+                test.Errorf("%s indicator %d, actual damage %d", spellName, indicator, lost)
+            }
         }
 
         harm.Assertions = func(test *testing.T, spellName string) {
-            if !didDamage {
-                test.Errorf("Error: remote did not receive damage event for %v", spellName)
-            }
-
             if !didCastSpell {
                 test.Errorf("Error: remote did not receive cast spell for %v", spellName)
             }
