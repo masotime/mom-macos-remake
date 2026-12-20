@@ -73,6 +73,34 @@ func productionControl(t *testing.T, menu *ui.UI, x, y int) *ui.UIElement {
 	return nil
 }
 
+type corruptedMine struct{ productionValley }
+
+func (v corruptedMine) GetCatchmentArea(x, y int) map[image.Point]maplib.FullTile {
+	area := v.productionValley.GetCatchmentArea(x, y)
+	area[image.Pt(x+1, y)] = maplib.FullTile{Tile: terrain.TileHills1, Extras: map[maplib.ExtraKind]maplib.ExtraTile{
+		maplib.ExtraKindBonus:      &maplib.ExtraBonus{Bonus: data.BonusCoal},
+		maplib.ExtraKindCorruption: &maplib.ExtraCorruption{},
+	}}
+	return area
+}
+
+func TestMineralDiscountLabel(t *testing.T) {
+	c := budgetPlayer().FindCity(4, 5, data.PlaneArcanus)
+	c.ProducingBuilding, c.ProducingUnit = building.BuildingNone, units.HighMenSwordsmen
+	c.ProducingUnit.ProductionCostReduction = false
+	if r := projectReport(c); !slices.Contains(r.a, civicRow{"Mineral discount", "None"}) {
+		t.Fatalf("fixed price: %+v", r)
+	}
+	c.ProducingUnit.ProductionCostReduction = true
+	if r := projectReport(c); !slices.Contains(r.a, civicRow{"Mineral discount", "0%"}) {
+		t.Fatalf("no deposits: %+v", r)
+	}
+	c.CatchmentProvider = corruptedMine{}
+	if r := projectReport(c); !slices.Contains(r.a, civicRow{"Corrupted deposits  × 1", "0%"}) || !strings.Contains(r.note, "Purify") {
+		t.Fatalf("corrupted deposit: %+v", r)
+	}
+}
+
 // Exercise the longer recruitment column even when no local game data is installed.
 func TestProductionRecruitRows(t *testing.T) {
 	old := scale.HD

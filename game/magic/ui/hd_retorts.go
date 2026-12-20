@@ -53,7 +53,7 @@ func retortEffect(r data.Retort) string {
 	case data.RetortArtificer:
 		effect = "Start with Enchant Item and Create Artifact. Cast both at half cost. Salvage still returns half the item’s full value."
 	case data.RetortConjurer:
-		effect = "Summoning spells cost 25% less and gain 25% more research. Save 1 mana per 4 upkeep on each creature."
+		effect = "Summons cost 25% less and gain 25% more research. Pay 75% of combined creature upkeep, rounded down."
 	case data.RetortSageMaster:
 		effect = "Gain 25% more research toward every spell."
 	case data.RetortMyrran:

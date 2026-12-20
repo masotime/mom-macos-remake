@@ -94,7 +94,7 @@ func (a *account) add(name, origin string, change float64, expense bool, group s
 }
 
 // Modifiers on a combined amount stay in calculation order below the
-// subtotal on every page. Local effects such as Conjurer stay on the unit.
+// subtotal on every page.
 func (a *account) adjust(name, origin string, change float64, expense bool) {
 	a.record(&a.adjustments, accountEntry{name, origin, change, expense, ""})
 }
@@ -256,13 +256,11 @@ func (a *account) mana(p *player.Player, world EmpireEconomy) {
 	allocated, _, _ := p.PowerDistribution.Allocate(power)
 	a.earn("Power allocation", fmt.Sprintf("%.1f%% of %d power", p.PowerDistribution.Mana*100, power), allocated)
 	a.adjust("Mana Focusing", fmt.Sprintf("25%% of %d MP allocated", allocated), float64(p.ManaFromPower(power)-allocated), false)
+	creatures := 0
 	for u := range p.Units() {
-		cost := p.UnitManaUpkeep(u)
-		origin := unitOrigin(p, u)
-		if cost < u.GetUpkeepMana() {
-			origin += fmt.Sprintf(" · Conjurer saves %d", u.GetUpkeepMana()-cost)
-		}
-		a.upkeep(wagesGroup, "Army · "+units.DisplayName(u), origin, cost)
+		cost := u.GetUpkeepMana()
+		creatures += cost
+		a.upkeep(wagesGroup, "Army · "+units.DisplayName(u), unitOrigin(p, u), cost)
 		for _, spell := range u.GetUpkeepEnchantments() {
 			a.upkeep(unitGroup, "Unit · "+spell.Name(), units.DisplayName(u)+" · "+unitOrigin(p, u), spell.UpkeepMana())
 		}
@@ -274,6 +272,8 @@ func (a *account) mana(p *player.Player, world EmpireEconomy) {
 	for _, spell := range p.GlobalEnchantments.Values() {
 		a.upkeep(globalGroup, spell.String(), "Global enchantment", spell.UpkeepMana())
 	}
+	summons := p.SummonUpkeep(creatures)
+	a.adjust("Conjurer discount", fmt.Sprintf("Pay %d of %d MP for summons", summons, creatures), float64(creatures-summons), true)
 	upkeep := int(a.expenses)
 	due := p.ManaUpkeep(upkeep)
 	a.adjust("Channeler discount", fmt.Sprintf("Pay %d of %d MP upkeep", due, upkeep), float64(upkeep-due), true)

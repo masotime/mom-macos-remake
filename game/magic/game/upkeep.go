@@ -162,7 +162,7 @@ func (g *Game) payUpkeep(p *player.Player, roll func(int) int) []string {
 
 // Pick a category, advancing cyclically past any already tried. The
 // original groups losses by subject, rather than peeling off individual
-// spells. Re-evaluate the combined bill so Channeler rounding stays exact.
+// spells. Re-evaluate the combined bill after each loss for both discounts.
 func (g *Game) loseMagic(p *player.Player, roll func(int) int) []string {
 	var notices []string
 	roster := recruitmentList(p)
@@ -234,7 +234,7 @@ func (g *Game) loseMagic(p *player.Player, roll func(int) int) []string {
 				if !short() {
 					break
 				}
-				if u.GetRawUnit().Race != data.RaceFantastic || p.UnitManaUpkeep(u) <= 0 {
+				if u.GetRawUnit().Race != data.RaceFantastic || u.GetUpkeepMana() <= 0 {
 					continue
 				}
 				notices = append(notices, upkeepUnit(p, u)+" vanished for lack of mana.")

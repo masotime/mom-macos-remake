@@ -245,7 +245,8 @@ func TestCombinedManaUpkeep(t *testing.T) {
 	p.AddEnchantment(data.EnchantmentPlanarSeal)
 	var w budgetWorld
 	w.spells = []player.CityEnchantment{{City: p.FindCity(4, 5, data.PlaneArcanus), Enchantment: city.Enchantment{Enchantment: data.CityEnchantmentFamine, Owner: p.GetBanner()}}}
-	total := data.EnchantmentPlanarSeal.UpkeepMana() + data.CityEnchantmentFamine.UpkeepMana()
+	spells := data.EnchantmentPlanarSeal.UpkeepMana() + data.CityEnchantmentFamine.UpkeepMana()
+	creatures := 0
 	for i := 1; i <= 14; i++ {
 		kind := units.WarBear
 		kind.UpkeepMana = i
@@ -257,23 +258,24 @@ func TestCombinedManaUpkeep(t *testing.T) {
 		}
 		unit.AddEnchantment(data.UnitEnchantmentIronSkin)
 		p.AddUnit(unit)
-		want := (cost*3 + 3) / 4
-		if p.UnitManaUpkeep(unit) != want {
-			t.Fatalf("base %d, got %d want %d", i, p.UnitManaUpkeep(unit), want)
-		}
-		total += want + data.UnitEnchantmentIronSkin.UpkeepMana()
+		creatures += cost
+		spells += data.UnitEnchantmentIronSkin.UpkeepMana()
+		savings := (creatures + 3) / 4
+		total := creatures - savings + spells
 		expected := 11 - total/2 // 9 + 2 from Mana Focusing
 		if got := p.ManaPerTurn(9, w); got != expected {
 			t.Fatalf("total %d, got %d want %d", total, got, expected)
 		}
 		a := assertAccount(t, p, w, EmpireMana, expected)
-		if base, cost := a.subtotals(); base != 9 || cost != float64(total) {
-			t.Fatalf("Expected allocated mana and combined upkeep after local discounts, got %v / %v", base, cost)
+		if base, cost := a.subtotals(); base != 9 || cost != float64(creatures+spells) {
+			t.Fatalf("Expected allocated mana and undiscounted upkeep, got %v / %v", base, cost)
 		}
-		if len(a.adjustments) != 2 || a.adjustments[0].source != "Mana Focusing" ||
+		if len(a.adjustments) != 3 || a.adjustments[0].source != "Mana Focusing" ||
 			a.adjustments[0].expense || a.adjustments[0].change != 2 ||
-			a.adjustments[1].source != "Channeler discount" || !a.adjustments[1].expense ||
-			a.adjustments[1].change != float64(total-total/2) {
+			a.adjustments[1].source != "Conjurer discount" || !a.adjustments[1].expense ||
+			a.adjustments[1].change != float64(savings) ||
+			a.adjustments[2].source != "Channeler discount" || !a.adjustments[2].expense ||
+			a.adjustments[2].change != float64(total-total/2) {
 			t.Fatalf("Incorrect global adjustments for %d MP: %+v", total, a.adjustments)
 		}
 	}

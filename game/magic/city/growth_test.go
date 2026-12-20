@@ -305,11 +305,11 @@ func TestMineralQuote(t *testing.T) {
 	cursed := deposit(data.BonusCoal, false)
 	cursed.Extras[maplib.ExtraKindCorruption] = &maplib.ExtraCorruption{}
 	tiles[image.Pt(0, 1)] = cursed
-	if q := c.QuoteUnit(u); q.Coal != 0 || q.Cost() != 40 {
+	if q := c.QuoteUnit(u); q.Coal != 0 || q.Corrupted != 1 || q.Cost() != 40 {
 		t.Fatal(q)
 	}
 	u.ProductionCostReduction = false
-	if q := c.QuoteUnit(u); q.Eligible || q.Iron != 0 || q.Cost() != 50 {
+	if q := c.QuoteUnit(u); q.Eligible || q.Iron != 0 || q.Corrupted != 0 || q.Cost() != 50 {
 		t.Fatal(q)
 	}
 }

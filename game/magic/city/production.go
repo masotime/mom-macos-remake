@@ -12,6 +12,7 @@ import (
 // the buy order and the recruitment preview. Percent is before the cap.
 type UnitPrice struct {
 	Base, Coal, Iron, SharedLoss, Percent int
+	Corrupted                            int // disabled coal or iron deposits
 	Eligible, Dwarves, MinersGuild        bool
 }
 
@@ -30,6 +31,9 @@ func (c *City) QuoteUnit(unit *units.Unit) UnitPrice {
 		case data.BonusIronOre:
 			q.Iron++
 		default:
+			if tile.Corrupted() && tile.RawBonus().UnitReductionBonus() > 0 {
+				q.Corrupted++
+			}
 			continue
 		}
 		value := ore.UnitReductionBonus()

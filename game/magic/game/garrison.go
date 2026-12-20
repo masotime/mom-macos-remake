@@ -8,10 +8,14 @@ import (
 	"slices"
 )
 
-// Evict_Weakest_Unit uses the individual debit and level. Fame and
-// Channeler apply to the treasury as a whole, never to this comparison.
+// Keep the 1.31 eviction score, including the old individual Conjurer
+// weight. Actual upkeep discounts the army as a whole.
 func garrisonValue(p *player.Player, u units.StackUnit) int {
-	cost := u.GetUpkeepGold()*p.Economy().Wages/100 + p.UnitManaUpkeep(u)
+	mana := u.GetUpkeepMana()
+	if p.Wizard.RetortEnabled(data.RetortConjurer) {
+		mana -= mana / 4
+	}
+	cost := u.GetUpkeepGold()*p.Economy().Wages/100 + mana
 	for _, e := range u.GetUpkeepEnchantments() {
 		cost += e.UpkeepMana()
 	}

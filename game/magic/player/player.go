@@ -991,28 +991,25 @@ func (player *Player) TotalUnitUpkeepFood() int {
     return total
 }
 
-// UnitManaUpkeep covers the creature after undead status and Conjurer.
-// Magic on the creature is separate. Channeler applies to the final bill.
-func (player *Player) UnitManaUpkeep(unit units.StackUnit) int {
-    cost := unit.GetUpkeepMana()
+// SummonUpkeep applies Conjurer once to the army's creature subtotal
+// (including Torin and any undead surcharge), before spell upkeep.
+func (player *Player) SummonUpkeep(total int) int {
     if player.Wizard.RetortEnabled(data.RetortConjurer) {
-        cost -= cost / 4
+        return total * 3 / 4
     }
-    return cost
+    return total
 }
 
 func (player *Player) TotalUnitUpkeepMana() int {
-    total := 0
-
+    creatures, spells := 0, 0
     for unit := range player.Units() {
-        total += player.UnitManaUpkeep(unit)
-
+        creatures += unit.GetUpkeepMana()
         for _, enchantment := range unit.GetUpkeepEnchantments() {
-            total += enchantment.UpkeepMana()
+            spells += enchantment.UpkeepMana()
         }
     }
 
-    return total
+    return player.SummonUpkeep(creatures) + spells
 }
 
 func (player *Player) IncreaseCastingSkillProgress(amount int) {
@@ -1325,7 +1322,7 @@ func (player *Player) TotalEnchantmentUpkeep(cityEnchantmentsProvider CityEnchan
     return upkeep
 }
 
-// ManaUpkeep halves the combined cost just once, after all per-unit discounts.
+// ManaUpkeep applies Channeler after Conjurer and all spell upkeep.
 func (player *Player) ManaUpkeep(total int) int {
     if player.Wizard.RetortEnabled(data.RetortChanneler) {
         total /= 2

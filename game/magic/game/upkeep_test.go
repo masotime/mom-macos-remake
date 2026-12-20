@@ -115,6 +115,36 @@ func TestUpkeepLocations(t *testing.T) {
 	}
 }
 
+func TestConjurerSettlement(t *testing.T) {
+	g, p, rival := supplyFixture()
+	for _, owner := range []*player.Player{p, rival} {
+		for i := range 5 {
+			recruit(owner, units.MagicSpirit, i+1)
+		}
+		if manaBill(owner, g.Model) != 5 {
+			t.Fatal("expected five ordinary one-mana payments")
+		}
+		owner.Wizard.Retorts = []data.Retort{data.RetortConjurer}
+		owner.Mana = 4
+		if lost := g.settleUpkeep(owner, 0, nil); len(lost) > 0 || owner.Mana != 1 {
+			t.Fatalf("expected to pay 3 mana for five spirits, left %d, lost %v", owner.Mana, lost)
+		}
+	}
+	// With two mana the first loss still leaves four spirits costing
+	// three. Stop at three survivors. At zero mana, one can survive.
+	for _, tc := range []struct{ mana, survivors int }{{2, 3}, {0, 1}} {
+		p.Mana = tc.mana
+		g.settleUpkeep(p, 0, func(int) int { return 3 })
+		if p.UnitCount() != tc.survivors || p.Mana != 0 {
+			t.Fatalf("%d mana left %d spirits and %d mana", tc.mana, p.UnitCount(), p.Mana)
+		}
+	}
+	p.AddUnit(hero.MakeHeroSimple(hero.HeroTorin))
+	if got := p.TotalUnitUpkeepMana(); got != 9 {
+		t.Fatalf("Torin and one spirit should cost floor(13 × 3/4), got %d", got)
+	}
+}
+
 func TestProtectedUpkeepAndAI(t *testing.T) {
 	g, p, rival := supplyFixture()
 	recruit(p, units.Trireme, 1)

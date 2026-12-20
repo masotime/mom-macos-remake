@@ -77,13 +77,19 @@ func projectReport(c *city.City) civicReport {
 	if c.ProducingBuilding == building.BuildingNone {
 		q := c.QuoteUnit(&c.ProducingUnit)
 		r.a = append(r.a, civicRow{"Base cost", strconv.Itoa(q.Base)})
+		if q.Corrupted > 0 {
+			r.a = append(r.a, civicRow{fmt.Sprintf("Corrupted deposits  × %d", q.Corrupted), "0%"})
+		}
 		switch {
 		case !q.Eligible:
-			r.a = append(r.a, civicRow{"Mineral discount", "Ineligible"})
+			r.a = append(r.a, civicRow{"Mineral discount", "None"})
 			r.note = "This unit does not receive discounts from coal or iron."
 		case q.Iron+q.Coal == 0:
 			r.a = append(r.a, civicRow{"Mineral discount", "0%"})
 			r.note = "There is no usable coal or iron in this city's working area."
+			if q.Corrupted > 0 {
+				r.note = "Purify the corrupted coal or iron to restore its discount."
+			}
 		default:
 			for _, ore := range []struct {
 				kind  data.BonusType

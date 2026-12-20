@@ -29,3 +29,11 @@ The [order preview](../../game/magic/game/move_order.go) warns about current cro
 Classic [omits the tactical cast from the combat stat pass](combat.md#accuracy-by-spell-source). HD applies the same weapon benefit from either cast. The unit bypasses Weapon Immunity and gains ten percentage points to hit in melee and with ordinary missiles. Throws and magical attacks keep their existing accuracy. Holy Arms cannot add a second copy.
 
 The combat cast costs no continuing upkeep. It lasts until dispelled or the battle ends. Dispelling that temporary effect removes both benefits unless the unit still has another source. The existing 1.31 behavior for dispelling a pre-battle cast is unchanged. See [combat effects](../../game/magic/combat/model.go) and [source and dispel checks](../../game/magic/combat/attacks_test.go).
+
+## Conjurer upkeep
+
+The [Classic formula](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/CITYCALC.c#L614-L621) charges each creature separately, rounding its payment up. Confirmed in the English 1.31 executable at file offsets `0x9681f–0x96836`. The multiply by three, add three and integer division by four leave each one-mana summon at full cost.
+
+HD adds creature mana costs after the undead surcharge, including Torin. [Conjurer](../../game/magic/player/player.go) charges 75% of this subtotal, rounding the payment down once. Add unit, city and global enchantments at full cost. Channeler then halves the combined bill, rounding down again. Five one-mana spirits cost three. With another four mana of enchantments and both retorts, the payment is three. One spirit alone costs zero with Conjurer.
+
+The same rule applies to rivals, monthly settlement, shortage warnings and combat reserves. The [mana ledger](../../game/magic/cityview/empire.go) itemizes gross costs and gives each discount its own line. Spell prices, research, Time Stop and the [Classic garrison eviction score](../../game/magic/game/garrison.go) keep their previous rules. See [settlement](../../game/magic/game/upkeep_test.go) and [combined discounts](../../game/magic/cityview/empire_test.go).

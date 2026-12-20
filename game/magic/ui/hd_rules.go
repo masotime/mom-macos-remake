@@ -45,7 +45,7 @@ func ruleDescription(e help.HelpEntry) string {
 			case data.RetortFamous:
 				text += " Each point of fame covers one gold of army wages per turn. The discount ends when wages reach zero."
 			case data.RetortConjurer:
-				text += " Summon Hero, Summon Champion, Incarnation and Animate Dead receive no discount."
+				text += " The casting and research bonuses exclude Summon Hero, Summon Champion, Incarnation and Animate Dead. Upkeep includes Torin but excludes enchantments. Apply Channeler last."
 			case data.RetortMyrran:
 				text += " Your fortress starts on Myrror even if you choose an Arcanian race."
 			case data.RetortRunemaster:
