@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -118,6 +119,8 @@ type landscapeGrid struct {
 	texture *ebiten.Image
 	pixels  []byte
 	styles  map[int][]byte
+	columns [][]int
+	inset   minimapLayer
 }
 
 func terrainColor(kind terrain.TerrainType) (byte, byte, byte) {
@@ -144,11 +147,22 @@ func (m *Map) landform(x, y int) terrain.TerrainType {
 func (m *Map) landscapeTexture() *ebiten.Image {
 	w, h := m.Width(), m.Height()
 	if m.landscape == nil || m.landscape.texture.Bounds().Size() != image.Pt(w, h) {
-		m.landscape = &landscapeGrid{texture: ebiten.NewImage(w, h), pixels: make([]byte, 4*w*h), styles: make(map[int][]byte)}
+		m.landscape = &landscapeGrid{
+			texture: ebiten.NewImage(w, h), pixels: make([]byte, 4*w*h),
+			styles: make(map[int][]byte), columns: make([][]int, w),
+		}
 	}
 	pixels := m.landscape.pixels
 	dirty := false
 	for x, col := range m.Map.Terrain {
+		// Even edits that leave the ground color unchanged (e.g. grass to
+		// forest) require new relief. Check the live IDs, including direct
+		// edits that bypass the terrain-changing spell and Studio helpers.
+		if slices.Equal(m.landscape.columns[x], col) {
+			continue
+		}
+		m.landscape.columns[x] = append(m.landscape.columns[x][:0], col...)
+		m.landscape.inset.valid = false
 		for y, tile := range col {
 			i := 4 * (y*w + x)
 			depth, river, climate := terrainColor(terrain.GetTile(tile).TerrainType())
@@ -168,6 +182,16 @@ func (m *Map) landscapeTexture() *ebiten.Image {
 // of unseen features on large planes. The caller still applies the fog mask
 // over the continuous ground and water shader.
 func (m *Map) DrawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter uint64, fog data.FogMap) {
+	m.drawHDLandscape(screen, geom, counter, fog, false)
+}
+
+// DrawHDMinimap draws the fixed whole-plane sidebar projection. Scrolling
+// views and the full-size atlas use DrawHDLandscape and never evict it.
+func (m *Map) DrawHDMinimap(screen *ebiten.Image, geom ebiten.GeoM, counter uint64, fog data.FogMap) {
+	m.drawHDLandscape(screen, geom, counter, fog, true)
+}
+
+func (m *Map) drawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter uint64, fog data.FogMap, minimap bool) {
 	art := getLandscape()
 
 	// Original tile geometry stays authoritative for placements, cursor
@@ -204,38 +228,59 @@ func (m *Map) DrawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter ui
 	}
 	screen.DrawTrianglesShader(vertices[:], []uint16{0, 1, 2, 1, 2, 3}, art.surface, &opts)
 	region := hdart.Landscape(m.Plane)
-	// Paint north to south so a foreground ridge can overlap its neighbor.
 	art.corruption.tiles = art.corruption.tiles[:0]
-	for y := minY; y < maxY; y++ {
-		for x := minX; x < maxX; x++ {
-			if fog != nil && fog.GetFog(m.WrapX(x), y) == data.FogTypeUnexplored {
-				continue
-			}
-			art.drawRelief(screen, transform, m, region, x, y, fog)
+	drawExtras := func(target *ebiten.Image, x, y int) {
+		extras := m.ExtraMap[image.Pt(m.WrapX(x), y)]
+		if len(extras) == 0 {
+			return
 		}
-	}
-	for y := minY; y < maxY; y++ {
-		for x := minX; x < maxX; x++ {
-			tx := m.WrapX(x)
-			if fog != nil && fog.GetFog(tx, y) == data.FogTypeUnexplored {
-				continue
-			}
-			extras := m.ExtraMap[image.Pt(tx, y)]
-			if len(extras) == 0 {
-				continue
-			}
-			for _, kind := range ExtraDrawOrder {
-				extra := extras[kind]
-				if extra == nil {
-					continue
-				}
+		for _, kind := range ExtraDrawOrder {
+			if extra := extras[kind]; extra != nil {
 				if kind == ExtraKindCorruption {
 					art.corruption.tiles = append(art.corruption.tiles, image.Pt(x, y))
-					continue
+				} else {
+					art.drawExtra(target, transform, region, x, y, extra, counter)
 				}
-				art.drawExtra(screen, transform, region, x, y, extra, counter)
 			}
 		}
+	}
+	// Paint north to south so a foreground ridge can overlap its neighbor.
+	visit := func(draw func(int, int)) {
+		for y := minY; y < maxY; y++ {
+			for x := minX; x < maxX; x++ {
+				if fog == nil || fog.GetFog(m.WrapX(x), y) != data.FogTypeUnexplored {
+					draw(x, y)
+				}
+			}
+		}
+	}
+	if minimap {
+		cache := &m.landscape.inset
+		if cache.refresh(m, viewport, transform, fog) {
+			visit(func(x, y int) {
+				art.drawRelief(cache.layer, transform, m, region, x, y, fog)
+			})
+			visit(func(x, y int) {
+				mark, ok := cache.markers[image.Pt(m.WrapX(x), y)]
+				if !ok {
+					return
+				}
+				if mark.live {
+					cache.positions = append(cache.positions, image.Pt(x, y))
+				} else {
+					drawExtras(cache.layer, x, y)
+				}
+			})
+		}
+		var op ebiten.DrawImageOptions
+		op.GeoM.Translate(float64(viewport.Min.X), float64(viewport.Min.Y))
+		screen.DrawImage(cache.layer, &op)
+		for _, p := range cache.positions {
+			drawExtras(screen, p.X, p.Y)
+		}
+	} else {
+		visit(func(x, y int) { art.drawRelief(screen, transform, m, region, x, y, fog) })
+		visit(func(x, y int) { drawExtras(screen, x, y) })
 	}
 	// Weather the finished terrain and its resources together. Settlements,
 	// armies, node lights and the fog mask still draw above this pass.

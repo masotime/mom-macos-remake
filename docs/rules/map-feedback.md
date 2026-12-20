@@ -82,6 +82,14 @@ On the [overland map](../../game/magic/game/hd_settlement.go), roofs, tree house
 
 Check the [terrain probe](../../macos/coverage/probe_terrain.go.txt) at `Z05`–`Z07` and `Z21`–`Z24` for outposts, the five city sizes, walls, fortresses, Flying Fortress and zoom. `TestEverySettlement` checks the plain and outlined art for all 36 cells.
 
+## Sidebar minimap cache
+
+Each plane keeps a [transparent layer](../../game/magic/maplib/hd_minimap.go) at the sidebar's double-resolution projection. The ground shader still animates water beneath the cached slopes, vegetation, encounters, towers and resources. Tiles with roads or corruption draw live, including any deposit between the road and the corruption effect. [Fog, towns and the draggable viewport](../../game/magic/game/hd_minimap.go) follow. Opening an advisor or a scrolling list leaves the sidebar cache intact.
+
+Moving sight between visible and explored squares only changes fog. Revealing or concealing a square can change the outline of a neighboring ridge or forest, so it rebuilds the layer. The renderer compares terrain IDs and marker values, including edits made in place. Clearing a node, opening a tower or replacing grass with forest can change the picture even if the ground color stays the same. See [TestMinimapLayer](../../game/magic/maplib/hd_minimap_test.go) for these transitions, resizing and reload.
+
+For a timing comparison, draw the same full-plane inset through `DrawHDLandscape` and `DrawHDMinimap` with the same fog, advancing the counter each frame. After six warm-up frames, the median CPU time to submit terrain and fog over 43 frames fell from 0.52 to 0.05 ms on a 60 × 40 campaign and from 5.86 to 0.24 ms with a fully explored 200 × 150 legacy map. These are local timings for a steady view. They exclude GPU readback and the rest of the game. On both planes and both sizes, 68 comparisons of the cached layer against a forced repaint matched after warm-up. The extra compositing pass changed the final image by at most three levels per 8-bit channel.
+
 ## Corruption and deposits
 
 [Corruption](../../game/magic/maplib/hd_corruption.go) darkens the finished terrain, including roads and any resource. The [shader](../../game/magic/maplib/hdart/corruption.kage) drains color from the ground and adds fine violet veins. A plain dark tint looked like fog, while full desaturation obscured the difference between gold and iron. The center of each deposit retains more color. Units, city labels, node lights and fog draw above the damage.

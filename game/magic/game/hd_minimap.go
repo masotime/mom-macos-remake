@@ -132,7 +132,7 @@ func (v *hdView) drawInset(dst *ebiten.Image, world *Overworld) {
 		v.mini = ebiten.NewImage(size.X, size.Y)
 	}
 	tiles := image.Rect(0, 0, world.Map.Width(), world.Map.Height())
-	drawInsetTerrain(v.mini, world, tiles, &v.miniFog)
+	drawInsetTerrain(v.mini, world, tiles, &v.miniFog, world.Map.DrawHDMinimap)
 	paint(dst, v.mini, m)
 	overlay := dst.SubImage(m).(*ebiten.Image)
 	drawInsetCities(overlay, world, tiles)
@@ -164,7 +164,7 @@ func (game *Game) drawListMap(dst *ebiten.Image, x, y int, plane data.Plane, fog
 		}
 	}
 	tiles := bounds(x-10, y-7, 21, 15)
-	drawInsetTerrain(v.listMap, &world, tiles, &v.listFog)
+	drawInsetTerrain(v.listMap, &world, tiles, &v.listFog, world.Map.DrawHDLandscape)
 	drawInsetCities(v.listMap, &world, tiles)
 	paint(dst, v.listMap, dst.Bounds())
 	frame(dst, dst.Bounds(), brass, 2)
@@ -174,7 +174,11 @@ func (world *Overworld) knowsCity(c *citylib.City) bool {
 	return world.Fog == nil || world.Fog.GetFog(c.X, c.Y) != data.FogTypeUnexplored
 }
 
-func drawInsetTerrain(mini *ebiten.Image, world *Overworld, tiles image.Rectangle, mist *hdFog) {
+// Only the sidebar has a fixed projection that repeats every frame. The
+// atlas and scrolling list maps share its projection math and fog pass.
+type insetPainter func(*ebiten.Image, ebiten.GeoM, uint64, data.FogMap)
+
+func drawInsetTerrain(mini *ebiten.Image, world *Overworld, tiles image.Rectangle, mist *hdFog, draw insetPainter) {
 	m := mini.Bounds()
 	mini.Fill(ink)
 	sx, sy := float64(m.Dx())/float64(tiles.Dx()), float64(m.Dy())/float64(tiles.Dy())
@@ -182,7 +186,7 @@ func drawInsetTerrain(mini *ebiten.Image, world *Overworld, tiles image.Rectangl
 	var geo ebiten.GeoM
 	geo.Translate(-float64(tiles.Min.X)*tw, -float64(tiles.Min.Y)*th)
 	geo.Scale(sx/scale.Scale(tw), sy/scale.Scale(th))
-	world.Map.DrawHDLandscape(mini, geo, world.Counter, world.Fog)
+	draw(mini, geo, world.Counter, world.Fog)
 	// Fog must cover every unseen pixel before any town marker is drawn.
 	if world.Fog != nil {
 		mist.paint(mini, world, geo, tiles.Min.X, tiles.Min.Y, tiles.Dx(), tiles.Dy())

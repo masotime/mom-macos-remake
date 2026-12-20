@@ -227,7 +227,7 @@ func (game *Game) hdAtlas(yield coroutine.YieldFunc) {
 			page = ebiten.NewImage(b.Dx(), b.Dy())
 			explored = 0
 			world := Overworld{Map: m, Fog: fog, Counter: game.Counter}
-			drawInsetTerrain(page, &world, image.Rect(0, 0, w, h), &hdFog{})
+			drawInsetTerrain(page, &world, image.Rect(0, 0, w, h), &hdFog{}, world.Map.DrawHDLandscape)
 			entries, explored = game.atlasEntries(plane, &world)
 			for pt, e := range entries {
 				atlasGlyph(page, atlasCell(pt, w, h).Sub(b.Min), e.mark, chartColor(e.banner))
