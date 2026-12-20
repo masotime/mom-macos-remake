@@ -43,6 +43,35 @@ func TestLandscapeSheets(t *testing.T) {
 	}
 }
 
+func TestReliefFootprint(t *testing.T) {
+	// Same hillside with two different source margins. A tiny fleck of
+	// paint below the foot should not produce a vertical streak.
+	for _, trees := range []bool{false, true} {
+		src := image.NewNRGBA(image.Rect(0, 0, 170, 90))
+		for _, x := range []int{12, 102} {
+			for y := 10; y < 70; y++ {
+				for dx := range 56 {
+					src.SetNRGBA(x+dx, y, color.NRGBA{22, 33, 44, 255})
+				}
+			}
+		}
+		src.SetNRGBA(41, 73, color.NRGBA{22, 33, 44, 150})
+		a := softenFoot(src, image.Rect(0, 0, 80, 90), trees)
+		b := softenFoot(src, image.Rect(80, 0, 170, 90), trees)
+		if a.Dx() != b.Dx() || a.Min.X >= 12 || a.Max.X > 80 || b.Min.X < 80 {
+			t.Fatalf("unexpected painted extents %v %v", a, b)
+		}
+		if src.NRGBAAt(40, 10).A != 255 || src.NRGBAAt(40, 45).A != 255 {
+			t.Fatal("skyline or core softened")
+		}
+		foot := src.NRGBAAt(40, 67).A
+		if foot == 0 || foot >= src.NRGBAAt(40, 62).A || src.NRGBAAt(40, 69).A >= foot ||
+			src.NRGBAAt(12, 50).A >= 255 || src.NRGBAAt(41, 67).A != foot {
+			t.Fatal("expected continuous fading across the flank and foot")
+		}
+	}
+}
+
 func TestEverySettlement(t *testing.T) {
 	seen := map[*ebiten.Image]bool{}
 	mapped := map[*ebiten.Image]bool{}

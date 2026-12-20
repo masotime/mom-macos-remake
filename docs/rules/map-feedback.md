@@ -66,6 +66,16 @@ The [equipment shader](../../game/magic/unitview/hd_material.kage) combines a br
 
 [Adamantium ore](../../game/magic/maplib/hdart/bonuses.go) uses rose facets in its stone matrix on both planes and in Map Studio. Compare it beside a red gem and purple quork crystal. Only the green areas inside that mineral cell change. All outlines and equipment finishes are prepared once from the existing artwork. Check TestSiteContour, TestMapContours, TestAdamantiumFacets, TestMineralEdge and TestEquipmentFinishes.
 
+## Ranges and forests
+
+The reconstructed 1.31 [mountain](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L3476-L3646) and [hill](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L3825-L3997) passes build neighborhood masks and look up a graphic. [Forests](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L4078-L4097) get random variants. The HD renderer extends the idea of connected terrain to mixed woods and the foothills of mountains.
+
+The [map renderer](../../game/magic/maplib/hd_relief.go) reads current terrain across the four edges, including longitude zero. A diagonal alone never bridges a gap. Only a fully known block of four matching tiles fills its shared corner. The same rendering runs on both planes, in Map Studio and in the map picker. No map generation, save data or movement rules change.
+
+The [art preparation](../../game/magic/maplib/hdart/relief.go) measures painted silhouettes once. Soft flanks and a taper along the foot blend into the land while preserving sharp summits and treetops. Terrain no longer casts the oval shadow used for raised markers.
+
+Compare `Z29` and `Z30` in the [terrain probe](../../macos/coverage/probe_terrain.go.txt) for single tiles, bends, branches, diagonal gaps and a continuous forest across the world seam. `TestReliefEdges` covers all 16 edge arrangements on both planes. `TestReliefBoundaries` checks exploration, the poles, mixed foothills and older map widths. `TestReliefFootprint` checks the edge treatment.
+
 ## Settlement outlines
 
 On the [overland map](../../game/magic/game/hd_settlement.go), roofs, tree houses, stockades and floating islands have a thin gold edge inside a dark contour. A transparent margin keeps the original building size, banner position and nameplate. The [settlement sheets](../../game/magic/maplib/hdart/sheets.go) retain the plain painting for the capture dialog.

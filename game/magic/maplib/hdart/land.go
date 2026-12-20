@@ -75,8 +75,8 @@ func region(hills, lowlands [12]*ebiten.Image) *Region {
 }
 
 var arcanus = sync.OnceValue(func() *Region {
-	base := features[0].cut()
-	r := region(features[3].cut(), features[4].cut())
+	base := features[0].prepareRelief()
+	r := region(features[3].prepareRelief(), features[4].cut())
 	features[1].locations(&r.landmarks, 1, -1, 3, 4, 5, 6, 9, 10, 8)
 	other := features[2].locations(&r.landmarks, 0, 7)
 	r.Woods = append(r.Woods, base[:3]...)
@@ -90,7 +90,7 @@ var arcanus = sync.OnceValue(func() *Region {
 })
 
 var myrror = sync.OnceValue(func() *Region {
-	return region(features[5].cut(), features[6].cut())
+	return region(features[5].prepareRelief(), features[6].cut())
 })
 
 func Landscape(plane data.Plane) *Region {

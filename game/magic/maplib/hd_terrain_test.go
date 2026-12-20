@@ -60,6 +60,77 @@ func TestReliefPlacement(t *testing.T) {
 	}
 }
 
+func TestReliefEdges(t *testing.T) {
+	// Deliberately disagree with the art encoded in the original tile IDs.
+	// The renderer must follow the live neighbors after a spell or studio edit.
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		for _, pair := range [][2]terrain.Tile{
+			{terrain.TileMountain_1111, terrain.TileMountain1},
+			{terrain.TileHills_1111, terrain.TileHills1},
+			{terrain.TileForest2, terrain.TileForest3},
+		} {
+			m := Map{Map: terrain.MakeMap(3, 3), Plane: plane}
+			m.Map.Terrain[1][1] = pair[0].Index(plane)
+			m.Map.Terrain[2][0] = pair[1].Index(plane)
+			for mask := range 16 {
+				arms := [4]float64{}
+				for i, p := range [...]image.Point{{0, 1}, {2, 1}, {1, 0}, {1, 2}} {
+					tile := terrain.TileGrasslands1
+					if mask&(1<<i) != 0 {
+						tile, arms[i] = pair[1], 1
+					}
+					m.Map.Terrain[p.X][p.Y] = tile.Index(plane)
+				}
+				want := reliefEdges{arms[0], arms[1], arms[2], arms[3], arms[1]+arms[2] == 2}
+				if got := m.reliefEdges(1, 1, m.landform(1, 1), nil); got != want {
+					t.Fatalf("plane %v terrain %v mask %04b: got %+v, want %+v", plane, pair[0].TerrainType(), mask, got, want)
+				}
+			}
+		}
+	}
+}
+
+func TestReliefBoundaries(t *testing.T) {
+	for _, width := range []int{60, 200} {
+		m := Map{Map: terrain.MakeMap(3, width)}
+		fog := make(data.FogMap, width)
+		for x := range fog {
+			fog[x] = make([]data.FogType, m.Height())
+		}
+		set := func(x, y int, tile terrain.Tile) {
+			m.Map.Terrain[m.WrapX(x)][y] = tile.Index(m.Plane)
+		}
+		set(-1, 0, terrain.TileMountain1)
+		set(-1, 1, terrain.TileMountain1)
+		set(0, 0, terrain.TileMountain1)
+		set(0, 1, terrain.TileMountain1)
+		set(0, 2, terrain.TileHills1)
+		set(1, 1, terrain.TileForest1)
+		fog[0][1] = data.FogTypeVisible
+		if got := m.reliefEdges(0, 1, terrain.Mountain, fog); got != (reliefEdges{}) {
+			t.Fatalf("unexplored neighbors changed a visible silhouette: %+v", got)
+		}
+		fog[width-1][0], fog[width-1][1] = data.FogTypeVisible, data.FogTypeExplored
+		fog[0][2] = data.FogTypeExplored
+		for _, x := range []int{-width, 0, width} {
+			if got := m.reliefEdges(x, 1, terrain.Mountain, fog); got != (reliefEdges{west: 1, south: .5}) {
+				t.Fatalf("incorrect flank at longitude %d: %+v", x, got)
+			}
+			if m.reliefEdges(x-1, 1, terrain.Mountain, fog).interior {
+				t.Fatal("a hidden diagonal filled the corner")
+			}
+		}
+		fog[0][0] = data.FogTypeVisible
+		if !m.reliefEdges(-1, 1, terrain.Mountain, fog).interior {
+			t.Fatal("expected continuous mountains across the seam")
+		}
+		if m.reliefEdges(0, 0, terrain.Mountain, nil).north != 0 ||
+			m.reliefEdges(0, 2, terrain.Hill, nil) != (reliefEdges{north: .5}) {
+			t.Fatal("relief crossed a pole or lost a foothill")
+		}
+	}
+}
+
 func TestHDLandmarks(t *testing.T) {
 	visited := map[*ebiten.Image]bool{}
 	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {

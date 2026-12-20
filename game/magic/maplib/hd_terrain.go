@@ -60,8 +60,8 @@ func loadLandscape() (*landscapeArt, error) {
 	art.meadow = images["meadow"]
 	art.ocean = images["ocean"]
 	art.variation = ebiten.NewImageFromImage(landscapeNoise())
-	// A soft contact shadow seats isolated relief and small resources in the
-	// landscape. Stretch the same alpha gradient to fit each item's footprint.
+	// Only raised markers (sites and resources) cast a shadow. Terrain
+	// feathers directly into the ground and neighboring slopes.
 	shadow := image.NewNRGBA(image.Rect(0, 0, 96, 96))
 	for y := range shadow.Bounds().Dy() {
 		for x := range shadow.Bounds().Dx() {
@@ -211,7 +211,7 @@ func (m *Map) DrawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter ui
 			if fog != nil && fog.GetFog(m.WrapX(x), y) == data.FogTypeUnexplored {
 				continue
 			}
-			art.drawRelief(screen, transform, m, region, x, y)
+			art.drawRelief(screen, transform, m, region, x, y, fog)
 		}
 	}
 	for y := minY; y < maxY; y++ {
@@ -284,7 +284,7 @@ func (m *Map) brush(x, y int, variants []*ebiten.Image) *ebiten.Image {
 	return variants[choices[m.WrapX(x)+y*m.Width()]]
 }
 
-func (art *landscapeArt) drawRelief(screen *ebiten.Image, geo ebiten.GeoM, m *Map, r *hdart.Region, x, y int) {
+func (art *landscapeArt) drawRelief(screen *ebiten.Image, geo ebiten.GeoM, m *Map, r *hdart.Region, x, y int, fog data.FogMap) {
 	k := m.landform(x, y)
 	switch k {
 	case terrain.Forest, terrain.Mountain, terrain.Hill, terrain.Swamp, terrain.Volcano, terrain.NatureNode, terrain.SorceryNode, terrain.ChaosNode, terrain.Desert, terrain.Tundra:
@@ -333,27 +333,13 @@ func (art *landscapeArt) drawRelief(screen *ebiten.Image, geo ebiten.GeoM, m *Ma
 			site = EncounterTypeChaosNode
 		}
 		art.landmark(screen, geo, r, site, float64(x)+.5, float64(y)+.94)
-		return
-	}
-	paintFeature(screen, geo, art.shadow, cx+.06, cy+.054, 1.33, .60, 1)
-	switch k {
-	case terrain.Forest, terrain.Mountain:
-		variants := r.Woods
-		w, h := 1.03+.14*g, .97+.20*f
-		if k == terrain.Mountain {
-			variants = r.Peaks
-			w, h = 1.14+.16*f, 1.07+.32*g
+	case terrain.Mountain, terrain.Hill, terrain.Forest:
+		patch := reliefPatch{screen, geo, r, x, y, seed, f, g, m.reliefEdges(x, y, k, fog)}
+		if k == terrain.Forest {
+			patch.canopy(m)
+		} else {
+			patch.ridge(m, k)
 		}
-		// A second rank connects adjacent canopies and saddle points.
-		if m.landform(x-1, y) == k {
-			paintFeature(screen, geo, variants[int(seed)%len(variants)], cx-.50, cy-.095, .85+.13*f, .82+.12*g, .84)
-		}
-		if y > 0 && m.landform(x, y-1) == k {
-			paintFeature(screen, geo, variants[int(seed>>8)%len(variants)], cx+.12, cy-.57, .96, .88, .90)
-		}
-		paintFeature(screen, geo, m.brush(x, y, variants), cx, cy, w, h, brightness)
-	case terrain.Hill:
-		paintFeature(screen, geo, m.brush(x, y, r.Hills), cx, cy, 1.10+.09*f, .99+.16*g, brightness)
 	case terrain.Swamp:
 		paintFeature(screen, geo, m.brush(x, y, r.Marsh), cx, cy, 1+.15*f, .86+.23*g, brightness)
 	case terrain.Volcano:
