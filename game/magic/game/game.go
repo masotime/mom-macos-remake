@@ -395,6 +395,7 @@ type Game struct {
 
     // a function that is invoked at each new turn, useful for tests
     TurnHook func()
+    cityList citylistview.Position
     recoveryDue bool
     recoveryWarning bool
 }
@@ -901,7 +902,7 @@ func (game *Game) doCityListView(yield coroutine.YieldFunc) {
             game.Camera.Center(city.X, city.Y)
         }
 
-        view := citylistview.MakeCityListScreen(game.Cache, game.Model.GetHumanPlayer(), drawMinimap, selectCity)
+        view := game.cityList.Open(game.Cache, game.Model.GetHumanPlayer(), drawMinimap, selectCity)
 
         setDrawer(func (screen *ebiten.Image){
             view.Draw(screen)

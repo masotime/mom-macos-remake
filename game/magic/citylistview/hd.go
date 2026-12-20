@@ -42,12 +42,24 @@ func listText(dst *ebiten.Image, s string, r image.Rectangle, px float64, tint c
 func listLine(dst *ebiten.Image, y int) {
 	vector.FillRect(dst, scale.Scale(float32(27)), scale.Scale(float32(y)), scale.Scale(float32(270)), 2, brass, false)
 }
-func drawColumns(dst *ebiten.Image, values [7]string, top, bottom int, c color.Color) {
+func drawColumns(dst *ebiten.Image, values [7]string, top, bottom int, c color.Color, header *Position) {
 	for i, value := range values {
 		centered := i >= 2 && i != 5
 		r := image.Rect(columns[i], top, columns[i+1], bottom)
 		if !centered {
 			r.Min.X += 2
+		}
+		if header != nil && header.column == i {
+			x := scale.Scale(float32(r.Max.X) - 3)
+			y := scale.Scale(float32(top+bottom) / 2)
+			d := scale.Scale(float32(1))
+			if header.descending {
+				d = -d
+			}
+			for _, side := range []float32{-2, 2} {
+				vector.StrokeLine(dst, x+scale.Scale(side), y+d, x, y-d, scale.Scale(float32(.7)), gold, true)
+			}
+			r.Max.X -= 5
 		}
 		listText(dst, value, r, 6.6, c, centered)
 	}
@@ -62,14 +74,14 @@ func drawHDRow(dst *ebiten.Image, r image.Rectangle, city *citylib.City, selecte
 	} else if city.WorkRemaining() > 0 && city.WorkProductionRate() <= 0 {
 		turns = "Stalled"
 	}
-	drawColumns(dst, [7]string{city.Name, city.Race.String(), cityview.PopulationText(city.Population), fmt.Sprint(surplus), fmt.Sprint(int(city.WorkProductionRate())), city.ProducingString(), turns}, r.Min.Y, r.Max.Y, cream)
+	drawColumns(dst, [7]string{city.Name, city.Race.String(), cityview.PopulationText(city.Population), fmt.Sprint(surplus), fmt.Sprint(int(city.WorkProductionRate())), city.ProducingString(), turns}, r.Min.Y, r.Max.Y, cream, nil)
 }
 func (view *CityListScreen) drawHD(dst *ebiten.Image, c *citylib.City, tick uint64) {
 	uilib.DrawHDPanel(dst, image.Rect(0, 0, 320, 200), 1)
 	listText(dst, "Cities of "+view.Player.Wizard.Name, image.Rect(28, 1, 296, 15), 10.5, gold, true)
-	drawColumns(dst, [7]string{"Name", "Race", "Pop.", "Gold", "Prod.", "Producing", "Turns"}, 15, 26, gold)
+	drawColumns(dst, [7]string{"Name", "Race", "Pop.", "Gold", "Prod.", "Producing", "Turns"}, 15, 26, gold, view.Position)
 	listLine(dst, 26)
-	for i := range 9 {
+	for i := range maxRows {
 		y := 28 + 14*i
 		shade := color.RGBA{9, 30, 32, 255}
 		if i%2 == 0 {

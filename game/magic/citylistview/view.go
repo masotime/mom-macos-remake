@@ -3,9 +3,7 @@ package citylistview
 import (
     "log"
     "fmt"
-    "cmp"
     "slices"
-    "strings"
     "maps"
     "image"
     "image/color"
@@ -41,10 +39,14 @@ type CityListScreen struct {
     BuildScreenUpdate func()
     DrawMinimap func(*ebiten.Image, int, int, data.Plane, uint64)
     DoSelectCity func(*citylib.City)
-    FirstRow int
+    *Position
 }
 
 func MakeCityListScreen(cache *lbx.LbxCache, player *playerlib.Player, drawMinimap func(*ebiten.Image, int, int, data.Plane, uint64), selectCity func(*citylib.City)) *CityListScreen {
+    return new(Position).Open(cache, player, drawMinimap, selectCity)
+}
+
+func (p *Position) Open(cache *lbx.LbxCache, player *playerlib.Player, drawMinimap func(*ebiten.Image, int, int, data.Plane, uint64), selectCity func(*citylib.City)) *CityListScreen {
     view := &CityListScreen{
         Cache: cache,
         Player: player,
@@ -52,7 +54,7 @@ func MakeCityListScreen(cache *lbx.LbxCache, player *playerlib.Player, drawMinim
         State: CityListScreenStateRunning,
         DrawMinimap: drawMinimap,
         DoSelectCity: selectCity,
-        FirstRow: 0,
+        Position: p,
     }
 
     view.UI = view.MakeUI()
@@ -135,61 +137,28 @@ func (view *CityListScreen) MakeUI() *uilib.UI {
 
     highlightColor := util.PremultiplyAlpha(color.RGBA{R: 255, G: 255, B: 255, A: 90})
 
-    type SortKind int
-    const (
-        SortKindName SortKind = iota
-        SortKindRace
-        SortKindPopulation
-        SortKindGold
-        SortKindProduction
-        SortKindProducing
-        SortKindTime
-    )
+    cities := slices.Collect(maps.Values(view.Player.Cities))
+    view.sort(cities)
+    view.FirstRow = clampRow(view.FirstRow, len(cities))
+    var refreshRows func()
 
-    sortAscending := true
-
-    const maxRows = 9
-
-    makeCityRows := func(sortKind SortKind) []*uilib.UIElement {
+    makeCityRows := func() []*uilib.UIElement {
         var newRows []*uilib.UIElement
-        cities := slices.Collect(maps.Values(view.Player.Cities))
-        slices.SortFunc(cities, func(a *citylib.City, b *citylib.City) int {
-            // to swap sort direction simpler swap the values being sorted
-            if !sortAscending {
-                a, b = b, a
-            }
-
-            switch sortKind {
-                case SortKindName: return strings.Compare(a.Name, b.Name)
-                case SortKindRace: return strings.Compare(a.Race.String(), b.Race.String())
-                case SortKindPopulation: return cmp.Compare(a.Citizens(), b.Citizens())
-                case SortKindGold: return cmp.Compare(a.GoldSurplus(), b.GoldSurplus())
-                case SortKindProduction: return cmp.Compare(int(a.WorkProductionRate()), int(b.WorkProductionRate()))
-                case SortKindProducing: return strings.Compare(a.ProducingString(), b.ProducingString())
-                case SortKindTime: return cmp.Compare(a.ProducingTurnsLeft(), b.ProducingTurnsLeft())
-                default:
-                    return strings.Compare(a.Name, b.Name)
-            }
-        })
-
-        y := 28
-        rowCount := 0
-        for i, city := range cities {
-
-            if i < view.FirstRow {
-                continue
-            }
-
-            if highlightedCity == nil {
+        visible := cities[view.FirstRow:min(len(cities), view.FirstRow + maxRows)]
+        highlightedCity = nil
+        for row, city := range visible {
+            if row == 0 || (view.selected != nil && city.GetPlanePoint() == *view.selected) {
                 highlightedCity = city
             }
-
+            y := 28 + row * 14
             goldSurplus := city.GoldSurplus()
 
             elementY := float64(y)
             newRows = append(newRows, &uilib.UIElement{
                 Rect: image.Rect(28, int(elementY), 296, int(elementY) + 14),
                 LeftClickRelease: func(element *uilib.UIElement){
+                    point := city.GetPlanePoint()
+                    view.selected = &point
                     view.DoSelectCity(city)
                     view.State = CityListScreenStateDone
                 },
@@ -199,6 +168,8 @@ func (view *CityListScreen) MakeUI() *uilib.UI {
                     view.BuildScreenUpdate = func(){
                         city.ProducingBuilding = buildScreen.ProducingBuilding
                         city.ProducingUnit = buildScreen.ProducingUnit
+                        view.sort(cities)
+                        refreshRows()
                     }
                 },
                 Inside: func(element *uilib.UIElement, x int, y int){
@@ -230,54 +201,49 @@ func (view *CityListScreen) MakeUI() *uilib.UI {
                     normalFont.PrintRight(screen, (x + 258), elementY, scale.ScaleAmount, ebiten.ColorScale{}, fmt.Sprintf("%v", city.ProducingTurnsLeft()))
                 },
             })
-
-            y += 14
-
-            rowCount += 1
-            if rowCount >= maxRows {
-                break
-            }
         }
-
         return newRows
     }
 
-    currentSortKind := SortKindName
-    cityRows := makeCityRows(currentSortKind)
+    cityRows := makeCityRows()
+    refreshRows = func() {
+        ui.RemoveElements(cityRows)
+        cityRows = makeCityRows()
+        ui.AddElements(cityRows)
+    }
 
-    makeSortButton := func (x int, y int, width int, height int, sortKind SortKind) *uilib.UIElement {
-        rect := image.Rect(x, y, x + width, y + height)
-        return &uilib.UIElement{
-            Rect: rect,
-            LeftClick: func(element *uilib.UIElement){
-                if currentSortKind != sortKind {
-                    currentSortKind = sortKind
-                } else {
-                    sortAscending = !sortAscending
-                }
-
-                ui.RemoveElements(cityRows)
-                cityRows = makeCityRows(currentSortKind)
-                ui.AddElements(cityRows)
-            },
-            /* For debugging
-            Draw: func(element *uilib.UIElement, screen *ebiten.Image) {
-                util.DrawRect(screen, scale.ScaleRect(rect), color.NRGBA{R: 255, A: 255})
-            },
-            */
+    scroll := func(delta int) {
+        row := clampRow(view.FirstRow + delta, len(cities))
+        if row != view.FirstRow {
+            view.FirstRow = row
+            refreshRows()
         }
     }
 
     var elements []*uilib.UIElement
-
-    elements = append(elements, makeSortButton(28, 15, 25, 8, SortKindName))
-    elements = append(elements, makeSortButton(85, 15, 25, 8, SortKindRace))
-    elements = append(elements, makeSortButton(132, 15, 18, 8, SortKindPopulation))
-    elements = append(elements, makeSortButton(152, 15, 20, 8, SortKindGold))
-    elements = append(elements, makeSortButton(174, 15, 17, 8, SortKindProduction))
-    elements = append(elements, makeSortButton(194, 15, 45, 8, SortKindProducing))
-    elements = append(elements, makeSortButton(268, 15, 22, 8, SortKindTime))
-
+    for column := range len(columns) - 1 {
+        elements = append(elements, &uilib.UIElement{
+            Rect: image.Rect(columns[column], 15, columns[column+1], 26),
+            LeftClick: func(*uilib.UIElement) {
+                if view.column == column {
+                    view.descending = !view.descending
+                }
+                view.column = column
+                view.sort(cities)
+                refreshRows()
+            },
+        })
+    }
+    elements = append(elements, &uilib.UIElement{
+        Rect: image.Rect(28, 28, 296, 28 + 14 * maxRows),
+        Scroll: func(_ *uilib.UIElement, _, dy float64) {
+            if dy > 0 {
+                scroll(-1)
+            } else if dy < 0 {
+                scroll(1)
+            }
+        },
+    })
     elements = append(elements, cityRows...)
 
     makeButton := func (x int, y int, normal *ebiten.Image, clickImage *ebiten.Image, action func()) *uilib.UIElement {
@@ -321,25 +287,8 @@ func (view *CityListScreen) MakeUI() *uilib.UI {
     upArrows, _ := view.ImageCache.GetImages("armylist.lbx", 1)
     downArrows, _ := view.ImageCache.GetImages("armylist.lbx", 2)
 
-    scrollUpFunc := func(){
-        if view.FirstRow > 0 {
-            view.FirstRow -= 1
-            ui.RemoveElements(cityRows)
-            cityRows = makeCityRows(currentSortKind)
-            ui.AddElements(cityRows)
-        }
-    }
-
-    totalCities := len(slices.Collect(maps.Values(view.Player.Cities)))
-
-    scrollDownFunc := func(){
-        if view.FirstRow < totalCities - maxRows {
-            view.FirstRow += 1
-            ui.RemoveElements(cityRows)
-            cityRows = makeCityRows(currentSortKind)
-            ui.AddElements(cityRows)
-        }
-    }
+    scrollUpFunc := func(){ scroll(-1) }
+    scrollDownFunc := func(){ scroll(1) }
 
     elements = append(elements, makeButton(11, 27, upArrows[0], upArrows[1], scrollUpFunc))
     elements = append(elements, makeButton(299, 27, upArrows[0], upArrows[1], scrollUpFunc))
