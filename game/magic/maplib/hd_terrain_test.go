@@ -19,6 +19,7 @@ func TestLandscapeShader(t *testing.T) {
 	influenceShader()
 	trackShader()
 	corruptionShader()
+	hillShader()
 }
 
 func TestPlanetSite(t *testing.T) {

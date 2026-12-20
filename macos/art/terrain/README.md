@@ -1,6 +1,6 @@
 # Overworld terrain
 
-The five text files in this folder and the nine later prompts below record the artwork generated with ImageGen. The [embedded PNG originals](../../../game/magic/maplib/hdart/) are the sources used at runtime. No image service is needed to build or play.
+The text files in this folder and the later prompts linked below record the artwork generated with ImageGen. The [PNG originals](../../../game/magic/maplib/hdart/) are the sources for development and packaging. No image service is needed to build or play.
 
 The [map renderer](../../../game/magic/maplib/hd_terrain.go) keeps the game's logical tile positions. It sends a grid of water depth, river locations and climate to the [Kage shader](../../../game/magic/maplib/hdart/landscape.kage). That shader blends the meadow and ocean textures in world coordinates. Rivers and coastlines follow this grid, with some variation along the banks. The rendered bank is an approximation. The tile under the cursor still determines movement.
 
@@ -11,6 +11,17 @@ The renderer places the transparent sheets over the surface in depth order. Each
 | [Relief](relief.txt) | 3 × 3 | Woodland, mountains, hills, marsh and volcano |
 | [Sites](sites.txt) | 3 × 3 | Encounters, towers and magic nodes |
 | [Resources](resources.txt) | 4 × 3 | Eleven resource bonuses in game enum order. The last cell retains the unused tree illustration |
+
+## Rolling hills
+
+Both slope paintings were made from text with built-in ImageGen. The game samples the whole surface of each painting in world coordinates. The existing transparent terrain sheets supply occasional rock faces, flower spikes and waterfalls.
+
+| Plane | Painting | Generation prompt |
+| --- | --- | --- |
+| Arcanus | [Grassy downland](../../../game/magic/maplib/hdart/downland.png) | [downland.txt](downland.txt) |
+| Myrror | [Flowering moorland](../../../game/magic/maplib/hdart/moorland.png) | [moorland.txt](moorland.txt) |
+
+To check the [slope shader](../../../game/magic/maplib/hdart/hills.kage) in [Map Studio](../../studios/README.md#map-studio), start on grass. Paint a long north–south run of hills and add a side branch, an isolated hill and a mountain in the middle of the run. Remove one hill and undo. Check that the flanks follow the edit, that the brushwork stays fixed as you zoom, and that the magnifier agrees with the canvas. Repeat on the other plane. The terrain probe also renders these joins in the gameplay view at longitude zero.
 
 ## Additions after the campaign
 

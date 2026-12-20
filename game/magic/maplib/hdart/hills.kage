@@ -1,0 +1,94 @@
+//kage:unit pixels
+
+package main
+
+var WorldWidth float
+var OtherPlane float
+
+// Every field makes an integer number of turns around the world.
+func cycles(span float) float {
+    return max(1, floor(WorldWidth/span+.5)) / WorldWidth
+}
+
+func field(p vec2) vec3 {
+    return imageSrc0UnsafeAt(imageSrc0Origin()+fract(p)*imageSrc0Size()).rgb-.5
+}
+
+func painted(p vec2) vec3 {
+    return imageSrc1UnsafeAt(imageSrc0Origin()+fract(p)*imageSrc1Size()).rgb
+}
+
+// Four taps over a screen pixel keep the fine brushwork legible at
+// different map zooms and on the much smaller sidebar projection.
+func paint(p, footprint vec2) vec3 {
+    a := footprint*vec2(.33,.161)
+    b := footprint*vec2(-.161,.33)
+    return .25*(painted(p+a)+painted(p-a)+painted(p+b)+painted(p-b))
+}
+
+func bilinear(t vec2, corners vec4) float {
+    return mix(mix(corners.x,corners.y,t.x),mix(corners.z,corners.w,t.x),t.y)
+}
+
+func Fragment(dst vec4, src vec2, color vec4, corners vec4) vec4 {
+    p := color.xy
+    local := color.zw
+    delta := vec2(dfdx(p.x),dfdy(p.y))
+    u := p*vec2(cycles(9),.132)
+    land := field(u)
+    grain := field(u*7.)
+    drift := field(u*2.+vec2(.55,.03))
+
+    // Bend the contours without ever displacing a tile center. Along
+    // each shared edge the warp depends only on its world position.
+    warp := .44*land.xy+.164*drift.yz+.061*grain.xy
+    f := clamp(local+warp*4.*local*(1.-local),vec2(0),vec2(1))
+    t := smoothstep(vec2(0),vec2(1),f)
+    g := max(corners,vec4(0))
+    hills := step(vec4(.75),g)
+    // Carry the slope under a mountain flank, keeping the lighter
+    // halfway weight for the change of lighting at the join.
+    height := bilinear(t,g+(g-hills)*.5)
+    if hills.x == hills.w && hills.y == hills.z && hills.x != hills.y {
+        // Two hills touching at just one corner leave a low pass.
+        height -= 6.*t.x*(1.-t.x)*t.y*(1.-t.y)
+    }
+    // Keep mountain shoulders local to the hills they meet. Protect
+    // water using the unwarped distance to the neighboring channel.
+    wet := bilinear(smoothstep(vec2(0),vec2(1),local),max(-corners,vec4(0)))
+    cover := smoothstep(0.,.205,bilinear(t,hills))*(1.-smoothstep(.035,.3,wet+.043*land.x))
+    if cover <= 0. {
+        return vec4(0)
+    }
+
+    // Crossfade two different scales and directions in broad patches.
+    // The pattern follows the land through bends, never the tile grid.
+    w1 := vec2(cycles(4),.231)
+    w2 := vec2(cycles(5.5),.196)
+    freq := 6.2831853*vec2(p.x/WorldWidth,p.y*.028)
+    off := .055*vec2(sin(freq.x*5.+freq.y*3.),sin(freq.x*4.-freq.y*3.))
+    off += .023*vec2(sin(freq.x*13.-p.y*.74),sin(freq.x*7.+p.y*1.53))
+    off += .029*land.yx
+    aUV := p*w1+vec2(.22,.77)+off+vec2(p.y*.016,0.)
+    bUV := p*w2+vec2(.59,.38)-off+vec2(p.y*.042,-p.x*cycles(28))
+    mask := smoothstep(-.013,.081,field(p*vec2(cycles(17),.055)+vec2(.56)).b+.13*drift.x)
+    // Only the transition between the two patterns needs both samples.
+    var col vec3
+    if mask < 1. {
+        col = paint(aUV,w1*delta)
+    }
+    if mask > 0. {
+        col = mix(col,paint(bUV,w2*delta),mask)
+    }
+
+    // Light whole slopes, then let sunlit tufts reach a little further
+    // down into the actual meadow, sand or snow underneath.
+    grad := vec2(mix(g.y-g.x,g.w-g.z,t.y),mix(g.z-g.x,g.w-g.y,t.x))*(6.*f*(1.-f))
+    drawing := (col-.405)*vec3(1.23,1.21,1.13)+.403
+    drawing *= 1.+dot(grad,vec2(.113,.07))
+    drawing *= mix(vec3(1),vec3(.93,.914,1.054),OtherPlane)
+    value := dot(col,vec3(.27,.62,.11))
+    drawing += (1.-smoothstep(.05,.35,value))*.07
+    alpha := cover*smoothstep(.13,.85,height+.25*grain.z+.24*(value-.5))
+    return vec4(clamp(drawing,vec3(0),vec3(1))*alpha,alpha)
+}

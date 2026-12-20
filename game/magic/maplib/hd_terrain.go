@@ -24,6 +24,7 @@ var landscapeAssets embed.FS
 type landscapeArt struct {
 	surface                          *ebiten.Shader
 	meadow, ocean, variation, shadow *ebiten.Image
+	hills                            hillLayer
 	corruption                       corruptionLayer
 }
 
@@ -254,12 +255,14 @@ func (m *Map) drawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter ui
 			}
 		}
 	}
+	paintRelief := func(target *ebiten.Image) {
+		art.hills.draw(target, transform, m, image.Rect(minX, minY, maxX, maxY), fog, art.variation, region.Slopes, myrror)
+		visit(func(x, y int) { art.drawRelief(target, transform, m, region, x, y, fog) })
+	}
 	if minimap {
 		cache := &m.landscape.inset
 		if cache.refresh(m, viewport, transform, fog) {
-			visit(func(x, y int) {
-				art.drawRelief(cache.layer, transform, m, region, x, y, fog)
-			})
+			paintRelief(cache.layer)
 			visit(func(x, y int) {
 				mark, ok := cache.markers[image.Pt(m.WrapX(x), y)]
 				if !ok {
@@ -279,7 +282,7 @@ func (m *Map) drawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter ui
 			drawExtras(screen, p.X, p.Y)
 		}
 	} else {
-		visit(func(x, y int) { art.drawRelief(screen, transform, m, region, x, y, fog) })
+		paintRelief(screen)
 		visit(func(x, y int) { drawExtras(screen, x, y) })
 	}
 	// Weather the finished terrain and its resources together. Settlements,
@@ -287,12 +290,17 @@ func (m *Map) drawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter ui
 	art.corruption.draw(screen, transform, m, fog, art.variation)
 }
 
-func paintFeature(screen *ebiten.Image, transform ebiten.GeoM, feature *ebiten.Image, x, y, w, h, brightness float64) {
+func placeFeature(transform ebiten.GeoM, feature *ebiten.Image, x, y, w, h float64) ebiten.DrawImageOptions {
 	var opts ebiten.DrawImageOptions
 	opts.Filter = ebiten.FilterLinear
 	opts.GeoM.Scale(w/float64(feature.Bounds().Dx()), h/float64(feature.Bounds().Dy()))
 	opts.GeoM.Translate(x-w/2, y-h)
 	opts.GeoM.Concat(transform)
+	return opts
+}
+
+func paintFeature(screen *ebiten.Image, transform ebiten.GeoM, feature *ebiten.Image, x, y, w, h, brightness float64) {
+	opts := placeFeature(transform, feature, x, y, w, h)
 	v := float32(brightness)
 	opts.ColorScale.Scale(v, v, v, 1)
 	screen.DrawImage(feature, &opts)
@@ -380,10 +388,13 @@ func (art *landscapeArt) drawRelief(screen *ebiten.Image, geo ebiten.GeoM, m *Ma
 		art.landmark(screen, geo, r, site, float64(x)+.5, float64(y)+.94)
 	case terrain.Mountain, terrain.Hill, terrain.Forest:
 		patch := reliefPatch{screen, geo, r, x, y, seed, f, g, m.reliefEdges(x, y, k, fog)}
-		if k == terrain.Forest {
+		switch k {
+		case terrain.Forest:
 			patch.canopy(m)
-		} else {
-			patch.ridge(m, k)
+		case terrain.Hill:
+			patch.hill(m)
+		case terrain.Mountain:
+			patch.ridge(m)
 		}
 	case terrain.Swamp:
 		paintFeature(screen, geo, m.brush(x, y, r.Marsh), cx, cy, 1+.15*f, .86+.23*g, brightness)

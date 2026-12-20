@@ -205,10 +205,23 @@ func (q *audit) terrain() {
 
 		// Center the joins on longitude zero. Isolated forms, a diagonal
 		// gap, an elbow, branches and a dense stand should all read at once.
-		reset()
-		q.Camera.Center(0, 20)
-		key := map[rune]terrain.Tile{'M': terrain.TileMountain1, 'H': terrain.TileHills1, 'F': terrain.TileForest1}
-		for y, row := range []string{
+		key := map[rune]terrain.Tile{
+			'M': terrain.TileMountain1, 'H': terrain.TileHills1, 'F': terrain.TileForest1,
+			'~': terrain.TileShore1_00000001, 'R': terrain.TileRiver0001, 'D': terrain.TileAllDesert1,
+		}
+		ranges := func(n int, rows []string) {
+			reset()
+			q.Camera.Center(0, 20)
+			for y, row := range rows {
+				for x, symbol := range row {
+					if tile, ok := key[symbol]; ok {
+						put(x-7, y+t, tile)
+					}
+				}
+			}
+			q.wide(fmt.Sprintf("Z%02d", n+which), func(dst *ebiten.Image) { q.drawHD(dst, &w, nil) })
+		}
+		ranges(29, []string{
 			"..............",
 			".M..MMMMM..M..",
 			"......M.M...M.",
@@ -219,14 +232,22 @@ func (q *audit) terrain() {
 			".F..FFFF...FF.",
 			"...FFFFFFFFFF.",
 			"..............",
-		} {
-			for x, symbol := range row {
-				if tile, ok := key[symbol]; ok {
-					put(x-7, y+t, tile)
-				}
-			}
-		}
-		q.wide(fmt.Sprintf("Z%02d", 29+which), func(dst *ebiten.Image) { q.drawHD(dst, &w, nil) })
+		})
+
+		// Long north-south slopes beside open meadow and a shoreline,
+		// with a junction crossing the wrapping meridian.
+		ranges(31, []string{
+			"...........~~~",
+			".H..H..HH..H~~",
+			"....H..H...H~~",
+			"..R.H..H..FH~~",
+			"..R.HHHHH.FH~~",
+			"..R.H..M...H~~",
+			"..R.H..H..HHH~",
+			"...DH..H...HH~",
+			"..DDH.....H.~~",
+			"...........~~~",
+		})
 	}
 }
 

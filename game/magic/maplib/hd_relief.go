@@ -51,55 +51,56 @@ func (p *reliefPatch) paint(pic *ebiten.Image, x, y, w, h, light float64) {
 	paintFeature(p.dst, p.geo, pic, float64(p.x)+x, float64(p.y)+y+h/2, w, h, light)
 }
 
-func (p *reliefPatch) ridge(m *Map, kind terrain.TerrainType) {
-	hill := kind == terrain.Hill
+// The continuous slope carries the shape of the range. Keep the
+// distinctive rock faces on isolated hills and at the ends of spurs.
+// Inside a range, vary their strength instead of stacking more crests
+// on every border between two hills.
+func (p *reliefPatch) hill(m *Map) {
+	opacity := .96
+	switch links := p.north + p.south + p.west + p.east; {
+	case links >= 1.5:
+		opacity = .28 + .45*p.g
+	case links > 0:
+		opacity = .62 + .21*p.g
+	}
+	x := float64(p.x) + .49 + .081*(p.east-p.west) + .18*(p.f-.5)
+	y := float64(p.y) + .47 + .056*(p.south-p.north) + .15*(p.g-.5)
+	w, h := .87+.28*p.g, .58+.19*p.f
+	pic := m.brush(p.x, p.y, p.art.Hills)
+	op := placeFeature(p.geo, pic, x, y+h/2, w, h)
+	op.ColorScale.ScaleAlpha(float32(opacity))
+	p.dst.DrawImage(pic, &op)
+}
+
+func (p *reliefPatch) ridge(m *Map) {
 	pics := p.art.Peaks
 	w, h := 1.12, .99+.15*p.g
-	if hill {
-		pics = p.art.Hills
-		w, h = 1.06, .64+.14*p.g
-	}
 	center := m.brush(p.x, p.y, pics)
 	if p.interior {
 		p.paint(pics[int(p.seed>>3)%len(pics)], 1+.13*(p.f-.5), .02, 1.11, .94*h, .80)
 	}
 	// Break up straight rows with a lower saddle. Don't repeat the
 	// silhouette of either summit in the gap between them.
-	saddle := func(dx, dy int, joined float64, n uint32) *ebiten.Image {
-		band := pics
-		if joined < 1 {
-			band = p.art.Hills
+	saddle := func(dx, dy int, n uint32) *ebiten.Image {
+		other := m.brush(p.x+dx, p.y+dy, pics)
+		i := int(n) % len(pics)
+		for pics[i] == center || pics[i] == other {
+			i = (i + 1) % len(pics)
 		}
-		other := m.brush(p.x+dx, p.y+dy, band)
-		i := int(n) % len(band)
-		for band[i] == center || band[i] == other {
-			i = (i + 1) % len(band)
-		}
-		return band[i]
+		return pics[i]
 	}
 	// The eastward saddle sits behind both summits. A northward
 	// saddle overlaps the previous row, covering its grassy foot.
-	if p.north > 0 {
-		ht := .81 + .10*p.g
-		if hill || p.north < 1 {
-			ht = .67 + .12*p.g
-		}
-		p.paint(saddle(0, -1, p.north, p.seed>>11), .5+.25*(p.f-.5), .11*(p.g-.5), .89+.16*p.g, ht, .81+.11*p.f)
+	if p.north == 1 {
+		p.paint(saddle(0, -1, p.seed>>11), .5+.25*(p.f-.5), .11*(p.g-.5), .89+.16*p.g, .81+.10*p.g, .81+.11*p.f)
 	}
-	if p.east > 0 {
-		ht := .72 + .18*p.f
-		if hill || p.east < 1 {
-			ht = .54 + .12*p.f
-		}
-		p.paint(saddle(1, 0, p.east, p.seed>>7), 1+.09*(p.g-.5), .47+.13*p.g, 1.16, ht, .85+.10*p.g)
+	if p.east == 1 {
+		p.paint(saddle(1, 0, p.seed>>7), 1+.09*(p.g-.5), .47+.13*p.g, 1.16, .72+.18*p.f, .85+.10*p.g)
 	}
 	cx := .5 + .075*(p.east-p.west) + .115*(p.f-.5)
-	cy := .5 + .07*(p.south-p.north) + .11*(p.g-.5)
+	cy := .5 + .07*(p.south-p.north) + .11*(p.g-.5) - .068
 	w += .17 * (p.west + p.east)
 	h += .14 * (p.north + p.south)
-	if !hill {
-		cy -= .068
-	}
 	p.paint(center, cx, cy, w, h, .95+.075*p.f)
 }
 
