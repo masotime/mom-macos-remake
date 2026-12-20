@@ -21,6 +21,46 @@ func TestPaymentsAtTurnBoundary(t *testing.T) {
 	}
 }
 
+func TestPendingCastBreakdown(t *testing.T) {
+	for _, tc := range []struct {
+		name                          string
+		cost, paid, stock, net, skill int
+		thisTurn, nextTurn            int
+	}{
+		{"fresh order", 40, 0, 130, 0, 7, 7, 0},
+		{"complete with new skill", 40, 24, 100, 0, 7, 7, 9},
+		{"finish with old skill", 40, 35, 100, 0, 7, 5, 0},
+		{"upkeep reduces payment", 40, 14, 7, -4, 7, 3, 0},
+		{"income allows completion", 15, 0, 0, 15, 7, 7, 8},
+		{"cannot afford final pass", 15, 0, 0, 14, 7, 7, 0},
+		{"no current skill", 9, 0, 100, 0, 0, 0, 9},
+		{"no funds", 40, 10, 2, -2, 7, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := MakePlayer(setup.WizardCustom{}, true, 3, 3, nil, &NoGlobalEnchantments{})
+			p.CastingSkillPower = 91 // ten skill next turn
+			p.OrderSpell(spellbook.Spell{Name: "Estimate", OverrideCost: tc.cost})
+			p.Mana, p.RemainingCastingSkill, p.CastingSpellProgress = tc.stock, tc.skill, tc.paid
+			f := p.ForecastCasting(0, tc.net)
+			if f.Cost != tc.cost || f.Paid != tc.paid || f.ThisTurn != tc.thisTurn || f.NextTurn != tc.nextTurn || f.OutOfMana != (tc.net+tc.stock <= 0) {
+				t.Fatalf("forecast %+v", f)
+			}
+			if p.Mana != tc.stock || p.RemainingCastingSkill != tc.skill || p.CastingSpellProgress != tc.paid {
+				t.Fatal("opening the summary spent resources")
+			}
+			p.Mana += tc.net
+			done := p.AdvanceCasting()
+			if p.CastingSpellProgress != f.Paid+f.ThisTurn+f.NextTurn || p.RemainingCastingSkill != 10-f.NextTurn || done != (p.CastingSpellProgress == tc.cost) {
+				t.Fatalf("forecast %+v disagrees with %d paid and %d skill left", f, p.CastingSpellProgress, p.RemainingCastingSkill)
+			}
+		})
+	}
+	// Income is capped at 32,000 before a 3,000-mana expense.
+	if n := CastingFunds(30000, 4000, 1000); n != 29000 {
+		t.Fatal(n)
+	}
+}
+
 func TestMagicOrderAndCancellation(t *testing.T) {
 	p := MakePlayer(setup.WizardCustom{}, true, 3, 3, nil, &NoGlobalEnchantments{})
 	p.CastingSkillPower = 91

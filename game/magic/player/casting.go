@@ -5,7 +5,10 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
 
-const ReserveLimit = 30000
+const (
+	ReserveLimit    = 30000
+	CollectionLimit = 32000 // temporary headroom before upkeep and spell payments
+)
 
 // One-off awards are capped immediately. Monthly income has its own
 // temporary headroom until the upkeep phase.
@@ -22,6 +25,31 @@ func CastingPayment(cost, mana, remaining, fortress, next int) (int, int) {
 		return cost, next - need
 	}
 	return paid, next
+}
+
+// CastingFunds caps income before upkeep, in the same order as collection.
+func CastingFunds(stock, income, net int) int {
+	return max(0, min(CollectionLimit, stock+income)-(income-net))
+}
+
+// CastingForecast separates mana already paid from the two prospective
+// payments. Only the first can be made with the ending turn's skill.
+type CastingForecast struct {
+	Cost, Paid, ThisTurn, NextTurn int
+	OutOfMana                      bool
+}
+
+func (p *Player) ForecastCasting(power, netMana int) CastingForecast {
+	if !p.CastingSpell.Valid() {
+		return CastingForecast{}
+	}
+	cost := p.ComputeEffectiveSpellCost(p.CastingSpell, true)
+	paid := min(cost, max(0, p.CastingSpellProgress))
+	mana := CastingFunds(p.Mana, p.ManaFromPower(power), netMana)
+	next := p.SkillAfterTraining(p.CastingSkillPerTurn(power))
+	amount, left := CastingPayment(cost-paid, mana, p.RemainingCastingSkill, p.FortressSkill(), next)
+	topUp := next - left
+	return CastingForecast{Cost: cost, Paid: paid, ThisTurn: amount - topUp, NextTurn: topUp, OutOfMana: mana == 0}
 }
 
 func (p *Player) OrderSpell(spell spellbook.Spell) {

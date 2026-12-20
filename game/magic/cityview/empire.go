@@ -282,10 +282,11 @@ func (a *account) mana(p *player.Player, world EmpireEconomy) {
 		a.note = "Mana Short halts power generation. Upkeep still applies."
 	}
 	if spell := p.CastingSpell; spell.Valid() {
-		left := p.RemainingSpellCost()
-		next := p.SkillAfterTraining(p.CastingSkillPerTurn(power))
-		cost, _ := player.CastingPayment(left, min(32767, p.Mana+a.net()), p.RemainingCastingSkill, p.FortressSkill(), next)
-		a.note = fmt.Sprintf("%s   ·   %d MP remaining   ·   Up to %d MP next turn after upkeep", spell.Name, left, cost)
+		f := p.ForecastCasting(power, a.net())
+		a.note = fmt.Sprintf("%s   ·   %d of %d MP paid   ·   +%d this turn", spell.DisplayName(), f.Paid, f.Cost, f.ThisTurn)
+		if f.NextTurn > 0 {
+			a.note += fmt.Sprintf("   ·   +%d next turn", f.NextTurn)
+		}
 	}
 }
 

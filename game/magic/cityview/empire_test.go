@@ -313,7 +313,15 @@ func TestFortressCasters(t *testing.T) {
 			t.Fatalf("unexpected fortress contribution %+v", h)
 		}
 	}
+	p.Mana, p.RemainingCastingSkill = 100, 7
+	p.OrderSpell(spellbook.Spell{Name: "Estimate", OverrideCost: 25})
+	if f := p.ForecastCasting(9, 0); f.ThisTurn != 11 || f.NextTurn != 14 {
+		t.Fatalf("missing fortress skill or top-up: %+v", f)
+	}
 	p.UpdateUnitLocation(stack.Units()[0], c.X, c.Y, data.PlaneMyrror)
+	if f := p.ForecastCasting(9, 0); f.ThisTurn != 9 || f.NextTurn != 0 {
+		t.Fatalf("stale fortress forecast: %+v", f)
+	}
 	a = assertAccount(t, p, budgetWorld{}, EmpireSkill, 0)
 	if len(a.casting.heroes) != 1 || a.casting.fortress != 2 {
 		t.Fatal("hero on the opposite plane still contributes")

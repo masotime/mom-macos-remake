@@ -322,6 +322,7 @@ type CastPlayer struct {
     castingSkill int
     fortressSkill int
     training int
+    manaIncome int
     manaPerTurn int
     mana int
 }
@@ -5277,6 +5278,7 @@ func (game *Game) ShowSpellBookCastUI(yield coroutine.YieldFunc, player *playerl
         castingSkill: player.ComputeCastingSkill(),
         fortressSkill: player.FortressSkill(),
         training: player.CastingSkillPerTurn(power),
+        manaIncome: player.ManaFromPower(power),
         manaPerTurn: player.ManaPerTurn(power, game.Model),
         mana: player.Mana,
     }

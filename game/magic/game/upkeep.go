@@ -116,7 +116,7 @@ func collectIncome(p *player.Player, power int) {
 }
 
 func afterCollection(p *player.Player, power int) (int, int) {
-	return max(0, min(32000, p.Gold+p.GoldIncome())), min(32000, p.Mana+p.ManaFromPower(power))
+	return max(0, min(player.CollectionLimit, p.Gold+p.GoldIncome())), min(player.CollectionLimit, p.Mana+p.ManaFromPower(power))
 }
 
 // Random events intervene between collection and maintenance.

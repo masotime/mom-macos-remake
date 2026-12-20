@@ -22,7 +22,7 @@ func (c *CastPlayer) CastEstimate(cost int, active bool) (int, bool) {
 		if c.player != nil && c.training > 0 {
 			next = c.player.SkillAfterTraining(t * c.training)
 		}
-		mana = min(32767, mana+c.manaPerTurn)
+		mana = player.CastingFunds(mana, c.manaIncome, c.manaPerTurn)
 		if mana <= 0 && c.manaPerTurn <= 0 {
 			return -1, true
 		}

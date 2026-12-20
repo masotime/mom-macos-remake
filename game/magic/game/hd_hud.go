@@ -351,27 +351,18 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 		}
 	} else {
 		incomeY := 631
-		if sp := p.CastingSpell; sp.Valid() {
-			// Retain the event line, even when a conjunction starts mid-cast.
-			incomeY = 589
-			cost := p.ComputeEffectiveSpellCost(sp, true)
-			committed := min(max(0, p.CastingSpellProgress), max(0, cost))
-			label(screen, sp.Name, cx, 903, 32, 362, true, gold)
-			label(screen, fmt.Sprintf("%d / %d MP", committed, cost), cx, 947, 29, 362, false, cream)
-			gauge := bounds(cx-153, 978, 306, 9)
-			fill(screen, gauge, color.RGBA{20, 51, 57, 255})
-			width := gauge.Dx() * committed / max(1, cost)
-			if width > 0 {
-				fill(screen, bounds(gauge.Min.X, gauge.Min.Y, width, gauge.Dy()), celadon)
-			}
-			frame(screen, gauge, brass, 1)
-		}
-		label(screen, "Realm income", cx, incomeY, 38, 372, true, gold)
-		mana := p.ManaPerTurn(game.Model.ComputePower(p), game.Model)
+		power := game.Model.ComputePower(p)
+		mana := p.ManaPerTurn(power, game.Model)
 		if p.HasEnchantment(data.EnchantmentTimeStop) {
 			// The turn engine charges this fee separately during Time Stop.
 			mana = -data.EnchantmentTimeStop.UpkeepMana()
 		}
+		if sp := p.CastingSpell; sp.Valid() {
+			// Retain the event line, even when a conjunction starts mid-cast.
+			incomeY = 589
+			drawCastingProgress(screen, cx, sp.DisplayName(), p.ForecastCasting(power, mana))
+		}
+		label(screen, "Realm income", cx, incomeY, 38, 372, true, gold)
 		for i, gain := range []int{p.GoldPerTurn(), mana, p.FoodPerTurn()} {
 			kind := cityview.EmpireResource(i)
 			r := v.incomeRow(kind, p.CastingSpell.Valid())
@@ -392,6 +383,36 @@ func (game *Game) drawHD(screen *ebiten.Image, world *Overworld, task *hdMapTask
 		hdButton(screen, stop, "Stop route", false, true)
 	}
 	hdButton(screen, capital, "Capital", false, p.FindFortressCity() != nil)
+}
+
+func drawCastingProgress(dst *ebiten.Image, cx int, name string, f player.CastingForecast) {
+	byEnd := f.Paid + f.ThisTurn
+	label(dst, name, cx, 905, 32, 362, true, gold)
+	label(dst, fmt.Sprintf("%d / %d MP   ·   %d left", byEnd, f.Cost, f.Cost-byEnd), cx, 941, 29, 362, false, cream)
+	gauge := bounds(cx-153, 963, 306, 10)
+	fill(dst, gauge, color.RGBA{20, 51, 57, 255})
+	// A different color keeps the forecast distinct from banked mana.
+	paid := gauge.Dx() * f.Paid / max(1, f.Cost)
+	end := gauge.Dx() * byEnd / max(1, f.Cost)
+	if paid > 0 {
+		fill(dst, bounds(gauge.Min.X, gauge.Min.Y, paid, gauge.Dy()), gold)
+	}
+	if end > paid {
+		fill(dst, bounds(gauge.Min.X+paid, gauge.Min.Y, end-paid, gauge.Dy()), celadon)
+	}
+	frame(dst, gauge, brass, 1)
+	note := fmt.Sprintf("+%d this turn", f.ThisTurn)
+	switch {
+	case f.Paid == f.Cost:
+		note = "Fully paid"
+	case f.NextTurn > 0:
+		note += fmt.Sprintf("  ·  +%d next turn", f.NextTurn)
+	case f.OutOfMana:
+		note = "Waiting for mana"
+	case f.ThisTurn == 0:
+		note = "No skill left this turn"
+	}
+	label(dst, note, cx, 994, 26, 362, false, celadon)
 }
 
 func (v *hdView) highlight(screen *ebiten.Image, game *Game, world *Overworld, point image.Point) {
