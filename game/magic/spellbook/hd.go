@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/help"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
@@ -460,18 +461,25 @@ func drawCastPage(dst *ebiten.Image, p Page, side int, hover, current Spell, spe
 			detail = "Cost depends on selected powers"
 			price = "Variable"
 		}
+		const detailSize = 6.1
 		line := image.Rect(x+18, y+10, x+99, y+19)
 		if blocked == "" {
-			skin.Text(dst, detail, line, 6.1, detailInk, a)
+			skin.Text(dst, detail, line, detailSize, detailInk, a)
 		} else {
-			// Keep hard limits distinct from an affordable cast's upkeep warning.
-			badge := line
-			badge.Max.X = min(line.Max.X, line.Min.X+skin.LabelWidth(blocked, 6.5)+5)
-			skin.Fill(dst, badge, burgundy, a)
-			skin.Center(dst, blocked, badge, 6.5, skin.Cream, a)
-			line.Min.X = badge.Max.X + 3
-			if line.Dx() >= skin.LabelWidth(sp.Magic.String(), 6) {
-				skin.Text(dst, sp.Magic.String(), line, 6, secondaryInk, a)
+			// Underline only the hard limit. An upkeep warning still permits a cast.
+			reason := line
+			reason.Max.X = min(line.Max.X, line.Min.X+skin.LabelWidth(blocked, detailSize))
+			skin.Text(dst, blocked, reason, detailSize, burgundy, a)
+			rule := burgundy
+			rule.A = uint8(180 * a)
+			r := scale.ScaleRect(reason)
+			vector.FillRect(dst, float32(r.Min.X), float32(r.Max.Y-scale.Scale(1)),
+				float32(r.Dx()), max(1, scale.Scale(float32(.3))), rule, true)
+
+			line.Min.X = reason.Max.X + 2
+			school := "·  " + sp.Magic.String()
+			if line.Dx() >= skin.LabelWidth(school, detailSize) {
+				skin.Text(dst, school, line, detailSize, secondaryInk, a)
 			}
 		}
 		skin.SpellGems(dst, image.Rect(x+101, y+11, x+121, y+18), int(sp.Rarity)+1, a)
