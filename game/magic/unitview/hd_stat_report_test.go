@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
@@ -94,6 +95,13 @@ func TestEquipmentFinishes(t *testing.T) {
 	}
 	for _, w := range []data.WeaponBonus{data.WeaponMagic, data.WeaponMythril, data.WeaponAdamantium} {
 		metal := metals[w]
+		archers := units.MakeOverworldUnit(units.Longbowmen, 0, 0, data.PlaneArcanus)
+		archers.SetWeaponBonus(w)
+		for row, want := range []*ebiten.Image{metal.blade, metal.bow, metal.armor} {
+			if _, icon, _ := RecruitStat(archers, row); icon == nil || icon != want {
+				t.Errorf("%s recruitment row %d missed its equipment finish", units.WeaponName(w), row)
+			}
+		}
 		catapult := units.MakeOverworldUnit(units.Catapult, 0, 0, data.PlaneArcanus)
 		catapult.SetWeaponBonus(w)
 		mages := units.MakeOverworldUnit(units.HighMenMagician, 0, 0, data.PlaneArcanus)

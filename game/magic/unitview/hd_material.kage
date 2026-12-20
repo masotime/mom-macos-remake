@@ -3,20 +3,52 @@
 package main
 
 var Tint vec3
+var Part float
 var Glow float
 
-// Sample coverage around the painted edge, including the bowstring.
-// Bound checks keep neighboring medals out of the halo.
-func ring(p vec2, r float) float {
-    x, y := vec2(r,0), vec2(0,r)
-    u, v := (x+y)*.707, (x-y)*.707
-    return (imageSrc0At(p+x).a+imageSrc0At(p-x).a+
-        imageSrc0At(p+y).a+imageSrc0At(p-y).a+
-        imageSrc0At(p+u).a+imageSrc0At(p-u).a+
-        imageSrc0At(p+v).a+imageSrc0At(p-v).a)/8
+// The weapon badges use separate atlas cells. Work in cell-local coordinates
+// so the contours follow the artwork at any resolution.
+func metal(p vec2) float {
+    c := imageSrc0At(p)
+    uv := (p-imageSrc0Origin())/imageSrc0Size()
+    if Part == 1 {
+        // Both blades run along a diagonal. Protect the warmer quillons
+        // and their inlay where they overlap the top of the blade.
+        d := uv.y-uv.x
+        steel := max(smoothstep(.015,.08,d), smoothstep(-.025,.025,c.b-c.r))
+        return c.a*smoothstep(-.187,-.127,d)*steel
+    }
+    if Part == 2 {
+        // The arrowhead has a V-shaped notch above the gold ferrule.
+        d := uv.x-uv.y+.83*abs(uv.x+uv.y-1.052)
+        return c.a*step(.724,uv.x)*smoothstep(.538,.554,d)*smoothstep(-.34,-.14,c.b-c.r)
+    }
+    if Part == 3 {
+        // Rim light on the leading edge of a boulder.
+        v := uv-vec2(.657,.436)
+        return c.a*smoothstep(.213,.275,length(v))*smoothstep(-.04,.12,v.x-v.y)
+    }
+    // Follow the peaked top and taper of the shield rim. Exclude the red
+    // field where it meets the gold, leaving the crest and boss untouched.
+    x := abs(uv.x-.5)
+    y := max(0,uv.y-.31)
+    rim := max(x+.54*y*y+.4*y*y*y-.273, .097+.435*x-uv.y)
+    return c.a*smoothstep(-.044,-.013,rim)*smoothstep(.26,.43,c.g/max(.01,c.r))
 }
 
 func Fragment(dst vec4, p vec2, color vec4) vec4 {
+    // First pass packs coverage and a horizontal blur into one texture.
+    // The second completes the Gaussian bloom only around the lit parts.
+    if Part > 0 {
+        sum, weight := 0., 0.
+        for i := -9; i <= 9; i++ {
+            t := float(i)
+            w := exp(-.06*t*t)
+            sum += w*metal(p+vec2(2*t,0))
+            weight += w
+        }
+        return vec4(metal(p),sum/weight,0,1)
+    }
     art := imageSrc0At(p)
     lum := dot(art.rgb,vec3(.25,.6,.15))/max(.001,art.a)
     if Glow == 0 {
@@ -24,9 +56,18 @@ func Fragment(dst vec4, p vec2, color vec4) vec4 {
         gold := lum*(.28+.84*Tint)+.24*Tint-.06
         return vec4(clamp(gold,vec3(0),vec3(1))*art.a,art.a)
     }
-    // Keep the fine metalwork and let the strongest reflections go white.
+    mask := imageSrc1At(p).r
     core := (.14+1.16*lum)*Tint + smoothstep(.49,.94,lum)*vec3(.21,.69,.39)
-    spread := .40*ring(p,5)+.38*ring(p,10)+.22*ring(p,18)
-    halo := min(1,spread*Glow)*(1-art.a)
-    return vec4(min(vec3(1),core)*art.a+Tint*halo, art.a+halo)
+    if Tint.g == 1 {
+        core = vec3(.09+.52*lum+.47*smoothstep(.16,.96,lum))
+    }
+    sum, weight := 0., 0.
+    for i := -9; i <= 9; i++ {
+        t := float(i)
+        w := exp(-.06*t*t)
+        sum += w*imageSrc1At(p+vec2(0,2*t)).g
+        weight += w
+    }
+    halo := min(1,sum/weight*Glow)*(1-art.a)
+    return vec4(mix(art.rgb,min(vec3(1),core)*art.a,mask)+Tint*halo, art.a+halo)
 }
