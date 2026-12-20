@@ -101,7 +101,8 @@ func TestBattleEntryShortfall(t *testing.T) {
 		banished       bool
 		want           string
 	}{
-		{5, 8, false, ""}, {4, 8, false, "Short 1 skill"}, {5, 7, false, "Short 1 MP"}, {1, 6, false, "Short 4 skill and 2 MP"},
+		{5, 8, false, ""}, {4, 8, false, "Short 1 skill"}, {5, 7, false, "Short 1 mana"},
+		{1, 6, false, "Short 2 mana and 4 skill"}, {260, 0, false, "Short 8 mana"},
 		{5, 8, true, "Banished"}, {0, 0, true, "Banished"},
 	} {
 		b.Skill, b.Reserve, b.Exiled = c.skill, c.reserve, c.banished

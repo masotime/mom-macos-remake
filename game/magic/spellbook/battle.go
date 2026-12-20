@@ -103,11 +103,11 @@ func (b BattleBook) blockedBy(s Spell) string {
 	mana := max(0, (need*b.Range.Numerator+b.Range.Denominator-1)/b.Range.Denominator-b.Reserve)
 	switch {
 	case skill > 0 && mana > 0:
-		return fmt.Sprintf("Short %d skill and %d MP", skill, mana)
+		return fmt.Sprintf("Short %d mana and %d skill", mana, skill)
 	case skill > 0:
 		return fmt.Sprintf("Short %d skill", skill)
 	case mana > 0:
-		return fmt.Sprintf("Short %d MP", mana)
+		return fmt.Sprintf("Short %d mana", mana)
 	}
 	return ""
 }

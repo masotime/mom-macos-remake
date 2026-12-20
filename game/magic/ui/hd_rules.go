@@ -62,7 +62,7 @@ func ruleDescription(e help.HelpEntry) string {
 		body = "A web has 12 strength. A trapped unit tries to break free once per round. It can move next round after breaking free, but stays grounded. Dispelling Web restores flight from magic or Demon Wings. Natural flyers stay grounded for this battle."
 	case 0x904c29353c52d2f1, 0x847e855733188368:
 		title = "HOLY WEAPON"
-		body = "Cast on the world map to bypass Weapon Immunity and add 10 percentage points to hit in melee or with ordinary ranged attacks. In 1.31 a cast during combat spends mana but gives neither benefit."
+		body = "Bypasses Weapon Immunity and adds 10 percentage points to hit in melee and with ordinary ranged attacks. A combat cast lasts for this battle. Holy Arms grants the same effect and the bonuses do not stack."
 	case 0x582a05745b11c1dc, 0xd7d72bff0af34eab:
 		title = "HEROISM"
 		body = "Raise a unit to at least Elite or a hero to Commander. Warlord and Crusade each add one rank after promotion, even in battle. Earned experience stays the same. The lasting spell ends at 120 earned experience."

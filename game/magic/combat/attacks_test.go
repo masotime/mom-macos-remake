@@ -128,7 +128,13 @@ func TestHolyWeaponSource(t *testing.T) {
 	if !u.HasEnchantment(data.UnitEnchantmentHolyWeapon) {
 		t.Fatal("missing combat enchantment")
 	}
-	check(30, false)
+	check(40, true)
+	if got := u.attackChance(d, artifact.MagicShot, 2, false); got != 30 {
+		t.Fatalf("magic shot received the weapon bonus: %d", got)
+	}
+	if len(u.Unit.GetUpkeepEnchantments()) != 0 {
+		t.Fatal("battlefield cast added permanent upkeep")
+	}
 	u.dispelEnchantment(data.UnitEnchantmentHolyWeapon)
 	check(30, false)
 	u.Unit.AddEnchantment(data.UnitEnchantmentHolyWeapon)
@@ -139,6 +145,22 @@ func TestHolyWeaponSource(t *testing.T) {
 	p.AddEnchantment(data.EnchantmentHolyArms)
 	u.Unit.SetGlobalEnchantmentProvider(p.MakeUnitEnchantmentProvider())
 	check(40, true)
+	// A duplicate cast cannot stack with Holy Arms.
+	u.AddEnchantment(data.UnitEnchantmentHolyWeapon)
+	check(40, true)
+	if len(u.Enchantments) != 0 {
+		t.Fatal("Holy Arms allowed a duplicate cast")
+	}
+}
+
+func TestHolyWeaponBattleEnds(t *testing.T) {
+	m := strategicFixture(true, units.HighMenBowmen, units.HighMenSpearmen)
+	u := m.AttackingArmy.units[0]
+	m.CreateHolyWeaponProjectileEffect()(u)
+	m.AttackingArmy.Cleanup()
+	if u.Unit.HasEnchantment(data.UnitEnchantmentHolyWeapon) || u.Unit.GetToHitMelee() != 30 {
+		t.Fatal("temporary Holy Weapon survived the battle")
+	}
 }
 
 func TestMetalFiresWeaponFlag(t *testing.T) {

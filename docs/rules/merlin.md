@@ -110,6 +110,8 @@ The commit column and [inspection index](../../macos/playtest/merlin_checks.tsv)
 
 ### Classic behavior left intact
 
+This section records the campaign build. [Tactical Holy Weapon](deviations.md#holy-weapon-in-battle) changed after this run.
+
 - [Holy Weapon cast in battle](combat.md#accuracy-by-spell-source) costs mana and shows an enchantment but grants no accuracy or magical weapon flag. Casting it before the battle works. The distinction is in the [base stats](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/COMBINIT.c#L664-L696) and [combat pass](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/COMBINIT.c#L730-L911).
 - [Manual Dispel Evil](combat.md#human-and-automatic-spell-targets) worked against ordinary Shamans on T226. [Cracks Call](combat.md#ground-effects-and-persistent-hazards) could affect a ship. A Slinger's ranged attack could carry [Immolation](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L14015-L14056) on T484. Kept these exceptions.
 - Food capacity is a component of [growth](economy.md#growth-and-food). At 18,430 people and capacity 12,000, Arairia still had +10 growth on T432. The [classic formula](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/CITYCALC.c#L2568-L2612) allows this.

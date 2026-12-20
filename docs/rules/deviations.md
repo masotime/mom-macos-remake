@@ -23,3 +23,9 @@ See [commonBonus](../../game/magic/combat/battle_stats.go), [UnderNodeInfluence]
 The HD player can order a march that will arrive on a later turn even if the destination would be over nine today. The former planner rejected it on the initial click. Treat this as a deliberate change in order acceptance. The nine-unit limit still applies to every actual entry, including at both ends of a route through a tower.
 
 The [order preview](../../game/magic/game/move_order.go) warns about current crowding. If the whole march fits in today's movement, the order flashes red before moving or splitting any units. On a later turn the army stops and flashes at the blocked step if the square is still full. It can enter if the garrison made room. There is no reservation. Intervening stacks, terrain, transport berths, Earth Gates and AI planning keep their existing limits. See the [movement checks](movement.md#marching-to-a-crowded-square).
+
+## Holy Weapon in battle
+
+Classic [omits the tactical cast from the combat stat pass](combat.md#accuracy-by-spell-source). HD applies the same weapon benefit from either cast. The unit bypasses Weapon Immunity and gains ten percentage points to hit in melee and with ordinary missiles. Throws and magical attacks keep their existing accuracy. Holy Arms cannot add a second copy.
+
+The combat cast costs no continuing upkeep. It lasts until dispelled or the battle ends. Dispelling that temporary effect removes both benefits unless the unit still has another source. The existing 1.31 behavior for dispelling a pre-battle cast is unchanged. See [combat effects](../../game/magic/combat/model.go) and [source and dispel checks](../../game/magic/combat/attacks_test.go).

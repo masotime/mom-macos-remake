@@ -1015,10 +1015,10 @@ func (unit *ArmyUnit) HasAbility(ability data.AbilityType) bool {
     return false
 }
 
-// 1.31 records a tactical Holy Weapon, so it can be displayed, dispelled
-// and checked for duplicates. Only regular stats read its accuracy bonus.
+// Include temporary effects in the shared stat calculation. In particular,
+// HD lets a tactical Holy Weapon grant the same bonuses as an overland cast.
 func (unit *ArmyUnit) AppliesToUnitStats(enchantment data.UnitEnchantment) bool {
-    return enchantment != data.UnitEnchantmentHolyWeapon && slices.Contains(unit.Enchantments, enchantment)
+    return slices.Contains(unit.Enchantments, enchantment)
 }
 
 func (unit *ArmyUnit) HasEnchantment(enchantment data.UnitEnchantment) bool {

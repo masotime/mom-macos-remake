@@ -68,7 +68,7 @@ func TestStudyRules(t *testing.T) {
 		index      int
 		name, hint string
 	}{
-		{124, "Holy Weapon", "before battle"},
+		{124, "Holy Weapon", "Bypasses Weapon Immunity"},
 		{130, "Heroism", "Warlord and Crusade"},
 	} {
 		content := studyDescription(test.name, descs[test.index])

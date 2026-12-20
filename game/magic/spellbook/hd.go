@@ -247,7 +247,7 @@ func studyDescription(name, original string) string {
 	switch name {
 	case "Holy Weapon":
 		if key := sha256.Sum256([]byte(original)); binary.BigEndian.Uint64(key[:]) == 0x2a36e4598307de07 {
-			return "Cast before battle for magical weapons and +10% to hit. Casting during battle gives no bonus."
+			return "Bypasses Weapon Immunity. Adds 10 points to hit in melee and with ordinary ranged attacks."
 		}
 	case "Heroism":
 		if key := sha256.Sum256([]byte(original)); binary.BigEndian.Uint64(key[:]) == 0x7243b098f78d780d {
@@ -408,13 +408,9 @@ func drawCastPage(dst *ebiten.Image, p Page, side int, hover, current Spell, spe
 		if overland && sp.Name == current.Name {
 			cost = max(0, caster.ComputeEffectiveSpellCost(current, true)-spent)
 		}
-		if sp.Name == hover.Name || sp.Name == current.Name {
-			skin.Fill(dst, box, pageHighlight, a)
-			skin.Outline(dst, box, skin.Brass, a)
-		} else if i > 0 {
-			skin.Line(dst, x+3, y-1, 116, a*.63)
-		}
-		ink, detailInk := skin.Ink, secondaryInk
+		ink, detailInk, priceInk := skin.Ink, secondaryInk, burgundy
+		iconAlpha := a
+		blocked := ""
 		detail := sp.Magic.String()
 		price := manaQuote(sp, cost)
 		if overland {
@@ -438,22 +434,24 @@ func drawCastPage(dst *ebiten.Image, p Page, side int, hover, current Spell, spe
 				}
 			}
 			if !available {
-				ink = secondaryInk
+				blocked = "Unavailable"
 				if book, ok := caster.(BattleBook); ok {
-					detail = sp.Magic.String() + "  ·  " + book.blockedBy(sp)
-					detailInk = burgundy
-				} else {
-					detail += "  ·  Unavailable"
+					blocked = book.blockedBy(sp)
 				}
+				ink = color.NRGBA{113, 96, 81, 255}
+				priceInk = ink
+				iconAlpha *= .46
 			}
 		}
-		// Classic still consumes the cast. Keep the price, any charges,
-		// skill and upkeep warnings visible alongside this caveat.
-		if !overland && sp.Name == "Holy Weapon" {
-			detail += "  ·  No combat bonus"
-			detailInk = burgundy
+		if sp.Name == hover.Name || sp.Name == current.Name {
+			if blocked == "" {
+				skin.Fill(dst, box, pageHighlight, a)
+			}
+			skin.Outline(dst, box, skin.Brass, a)
+		} else if i > 0 {
+			skin.Line(dst, x+3, y-1, 116, a*.63)
 		}
-		skin.Icon(dst, skin.Charm(sp.Name, skin.School(sp.Magic)), x+2, y+3, 13, a)
+		skin.Icon(dst, skin.Charm(sp.Name, skin.School(sp.Magic)), x+2, y+3, 13, iconAlpha)
 		skin.Text(dst, sp.DisplayName(), image.Rect(x+18, y, x+92, y+11), 8.5, ink, a)
 		if overland && current.Name == sp.Name {
 			price = fmt.Sprintf("%d MP", cost)
@@ -462,9 +460,22 @@ func drawCastPage(dst *ebiten.Image, p Page, side int, hover, current Spell, spe
 			detail = "Cost depends on selected powers"
 			price = "Variable"
 		}
-		skin.Text(dst, detail, image.Rect(x+18, y+10, x+99, y+19), 6.1, detailInk, a)
+		line := image.Rect(x+18, y+10, x+99, y+19)
+		if blocked == "" {
+			skin.Text(dst, detail, line, 6.1, detailInk, a)
+		} else {
+			// Keep hard limits distinct from an affordable cast's upkeep warning.
+			badge := line
+			badge.Max.X = min(line.Max.X, line.Min.X+skin.LabelWidth(blocked, 6.5)+5)
+			skin.Fill(dst, badge, burgundy, a)
+			skin.Center(dst, blocked, badge, 6.5, skin.Cream, a)
+			line.Min.X = badge.Max.X + 3
+			if line.Dx() >= skin.LabelWidth(sp.Magic.String(), 6) {
+				skin.Text(dst, sp.Magic.String(), line, 6, secondaryInk, a)
+			}
+		}
 		skin.SpellGems(dst, image.Rect(x+101, y+11, x+121, y+18), int(sp.Rarity)+1, a)
-		skin.Center(dst, price, image.Rect(x+93, y, x+121, y+11), 7, burgundy, a)
+		skin.Center(dst, price, image.Rect(x+93, y, x+121, y+11), 7, priceInk, a)
 	}
 }
 
