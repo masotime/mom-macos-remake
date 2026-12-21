@@ -212,9 +212,12 @@ func (m *Map) drawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter ui
 	if minY >= maxY {
 		return
 	}
+	// Pass map coordinates independently of the source texture. An undo or
+	// reload can place the grid elsewhere in the atlas, losing precision
+	// if the shader has to subtract its origin after interpolation.
 	vertex := func(x, y int) ebiten.Vertex {
 		dx, dy := transform.Apply(float64(x), float64(y))
-		return ebiten.Vertex{DstX: float32(dx), DstY: float32(dy), SrcX: float32(x), SrcY: float32(y)}
+		return ebiten.Vertex{DstX: float32(dx), DstY: float32(dy), ColorR: float32(x), ColorG: float32(y)}
 	}
 	vertices := [4]ebiten.Vertex{vertex(minX, minY), vertex(maxX, minY), vertex(minX, maxY), vertex(maxX, maxY)}
 	myrror := float32(0)

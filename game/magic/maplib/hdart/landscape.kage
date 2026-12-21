@@ -54,7 +54,7 @@ func coast(p vec2, drift vec2, radius float) float {
 }
 
 func Fragment(dst vec4,src vec2,color vec4) vec4 {
-    p := src - imageSrc0Origin()
+    p := color.xy
     // Repeat the texture an integral number of times around the whole world.
     w := imageSrc0Size().x
     u := p * vec2(max(1, floor(w/10 + 0.5))/w,0.1)

@@ -1,6 +1,7 @@
 package maplib
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 
@@ -22,6 +23,7 @@ func (m *Map) CoverageRanges() {
 		}
 	}
 	m.coverageHighlands()
+	m.coverageRestore()
 }
 
 // Check overlapping blocks as a single surface at a fractional camera
@@ -263,4 +265,43 @@ func (m *Map) coverageHighlands() {
 		}
 		fmt.Printf("HIGHLANDS %v %gpx 81 solid combinations and %d visible vents passed\n", m.Plane, w, vents)
 	}
+}
+
+// Reopening a Studio layout or undoing a stroke restores a draft with a
+// new terrain texture. The same camera and tick should give the same view
+// even when the two grids occupy different parts of the graphics atlas.
+func (m *Map) coverageRestore() {
+	draft := BlankDraft(m.Data, false)
+	paint := func(x, y int, k terrain.TerrainType) {
+		changed, err := draft.Paint(m.Plane, image.Pt(x, y), MapBrush{Layer: PaintTerrain, Ground: k})
+		if err != nil || !changed {
+			panic(fmt.Sprintf("cannot paint %v at %d,%d: %v", k, x, y, err))
+		}
+	}
+	paint(34, 19, terrain.Hill)
+	paint(35, 19, terrain.Volcano)
+	paint(34, 20, terrain.Volcano)
+	paint(35, 20, terrain.Mountain)
+	original := draft.Snapshot()
+	frame := ebiten.NewImage(974, 672)
+	defer frame.Deallocate()
+	render := func(d *MapDraft) []byte {
+		frame.Clear()
+		d.Maps[m.Plane].DrawHDRegion(frame, 32.34, 18.07, 5.44, 4.17, 0)
+		pix := make([]byte, 4*frame.Bounds().Dx()*frame.Bounds().Dy())
+		frame.ReadPixels(pix)
+		return pix
+	}
+	before := render(draft)
+	defer draft.Maps[m.Plane].landscape.texture.Deallocate()
+	paint(35, 19, terrain.Grass)
+	if bytes.Equal(before, render(draft)) {
+		panic("removing a volcano did not change the rendered map")
+	}
+	restored := original.RestoreDraft(m.Data)
+	if !bytes.Equal(before, render(restored)) {
+		panic(fmt.Sprintf("terrain shifted on %v after restoring the draft", m.Plane))
+	}
+	restored.Maps[m.Plane].landscape.texture.Deallocate()
+	fmt.Printf("RESTORE %v mixed slopes restored after erasing a volcano\n", m.Plane)
 }

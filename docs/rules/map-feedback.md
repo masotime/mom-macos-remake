@@ -90,6 +90,8 @@ Use the [terrain probe](../../macos/coverage/probe_terrain.go.txt) to compare Ar
 
 The [map tests](../../game/magic/maplib/hd_ranges_test.go) check all 256 neighborhoods for each terrain on each plane, plus live edits, hidden neighbors, wrapping and the polar limits of a dense 200 × 150 legacy plane. The [GPU check](../../macos/coverage/ranges.go.txt) scans the outer 5% of each side for clear ground or overlapping paint. At 20 and 60 pixels per tile it checks every interior pixel of each solid quadrant for full opacity. It also checks overlapping blocks, a real clearing and the wrap at fractional zoom and camera offset. The mixed highland sweep covers all 81 assignments of four tiles to three terrain types at widths of 12, 20, 58.5 and 113.25 pixels per tile on each plane. It checks for gaps between centers and for visible lava at every volcanic summit.
 
+The same check erases one crater, restores the Map Studio layout and compares both views at the same camera position and tick. The ground shader now takes map coordinates directly. This keeps the grass and coastline still when undo or reload moves the terrain texture within the graphics atlas.
+
 ## Settlement outlines
 
 On the [overland map](../../game/magic/game/hd_settlement.go), roofs, tree houses, stockades and floating islands have a thin gold edge inside a dark contour. A transparent margin keeps the original building size, banner position and nameplate. The [settlement sheets](../../game/magic/maplib/hdart/sheets.go) retain the plain painting for the capture dialog.
