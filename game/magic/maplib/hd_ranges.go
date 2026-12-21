@@ -108,8 +108,7 @@ func highland(kind terrain.TerrainType) int {
 func (m *Map) reliefShape(x, y int, kind terrain.TerrainType, fog data.FogMap) (int, [4]float32) {
 	sides := [...]image.Point{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}
 	elevated := highland(kind) != 0
-	link := func(p image.Point) float32 {
-		other := m.knownLandform(x+p.X, y+p.Y, fog)
+	link := func(other terrain.TerrainType) float32 {
 		if elevated {
 			return float32(highland(other))
 		}
@@ -121,18 +120,28 @@ func (m *Map) reliefShape(x, y int, kind terrain.TerrainType, fog data.FogMap) (
 	var links [4]float32
 	mask := 0
 	for i, side := range sides {
-		links[i] = link(side)
+		other := m.knownLandform(x+side.X, y+side.Y, fog)
+		links[i] = link(other)
 		if links[i] != 0 {
 			mask |= 8 >> i
+		} else if kind == terrain.Hill || kind == terrain.Mountain {
+			// Open sides can change the color of the painted grass on a
+			// slope. Keep these codes out of the actual connectivity mask.
+			switch other {
+			case terrain.Desert:
+				links[i] = 16
+			case terrain.Tundra:
+				links[i] = 32
+			}
 		}
 	}
 	// Pack two 2-bit codes per edge, side first, then the preceding
 	// corner (NW, NE, SE, SW). Zero means absent or hidden.
 	for i, side := range sides {
 		prev := (i + 3) % 4
-		if links[i] != 0 && links[prev] != 0 {
+		if mask&(8>>i) != 0 && mask&(8>>prev) != 0 {
 			corner := side.Add(sides[prev])
-			links[i] += 4 * link(corner)
+			links[i] += 4 * link(m.knownLandform(x+corner.X, y+corner.Y, fog))
 		}
 	}
 	return mask, links
@@ -176,7 +185,7 @@ func (layer *rangeLayer) build(m *Map, geo ebiten.GeoM, tiles image.Rectangle, f
 			default:
 				cell = m.ridgeCell(wx, y, mask)
 			}
-			layer.meshes[batch].add(geo, x, y, wx, material, cell, links)
+			layer.meshes[batch].add(geo, float64(x), float64(y), float64(wx), material, cell, links)
 		}
 	}
 }
@@ -188,9 +197,9 @@ func (mesh *rangeMesh) reset() {
 
 // Keep local, wrapped world and painting coordinates separate. The east
 // edge of the last tile interpolates to width, then restarts at zero.
-func (mesh *rangeMesh) add(geo ebiten.GeoM, x, y, wx, material, cell int, links [4]float32) {
-	vertex := func(u, v int) ebiten.Vertex {
-		dx, dy := geo.Apply(float64(x+u), float64(y+v))
+func (mesh *rangeMesh) add(geo ebiten.GeoM, x, y, wx float64, material, cell int, links [4]float32) {
+	vertex := func(u, v float64) ebiten.Vertex {
+		dx, dy := geo.Apply(x+u, y+v)
 		return ebiten.Vertex{
 			DstX: float32(dx), DstY: float32(dy),
 			SrcX: float32(material), SrcY: float32(cell),
@@ -204,16 +213,22 @@ func (mesh *rangeMesh) add(geo ebiten.GeoM, x, y, wx, material, cell int, links 
 	mesh.indices = append(mesh.indices, n, n+1, n+2, n+1, n+2, n+3)
 }
 
-func (layer *rangeLayer) draw(dst *ebiten.Image, geo ebiten.GeoM, m *Map, tiles image.Rectangle, fog data.FogMap, art *landscapeArt, region *hdart.Region) {
-	layer.build(m, geo, tiles, fog)
+// Both the ridge paintings and the ground between them use the same
+// scale, lighting and wrapped field of texture coordinates.
+func terrainPaint(m *Map, art *landscapeArt, region *hdart.Region) ebiten.DrawTrianglesShaderOptions {
 	other := float32(0)
 	if m.Plane == data.PlaneMyrror {
 		other = 1
 	}
-	op := ebiten.DrawTrianglesShaderOptions{
-		Images:   [4]*ebiten.Image{art.variation, nil, nil, region.Passes},
+	return ebiten.DrawTrianglesShaderOptions{
+		Images:   [4]*ebiten.Image{art.variation, region.Ground, region.Foothills, region.Passes},
 		Uniforms: map[string]any{"WorldWidth": float32(m.Width()), "OtherPlane": other},
 	}
+}
+
+func (layer *rangeLayer) draw(dst *ebiten.Image, geo ebiten.GeoM, m *Map, tiles image.Rectangle, fog data.FogMap, art *landscapeArt, region *hdart.Region) {
+	layer.build(m, geo, tiles, fog)
+	op := terrainPaint(m, art, region)
 	for i, sheet := range region.Ranges {
 		mesh := &layer.meshes[i]
 		if len(mesh.indices) == 0 {

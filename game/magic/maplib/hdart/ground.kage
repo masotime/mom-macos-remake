@@ -1,0 +1,83 @@
+// All world-space variation goes through an integer number of cycles
+// around the map, including on legacy worlds.
+func cycles(span float) float {
+    return max(1, floor(WorldWidth/span+.5)) / WorldWidth
+}
+
+func field(p vec2) vec3 {
+    return imageSrc0UnsafeAt(imageSrc0Origin()+floor(fract(p)*imageSrc0Size())+.5).rgb-.5
+}
+
+// Interpolate the displacement, including where the noise texture wraps.
+// Rounding here puts steps in the painted ridgeline at high zoom.
+func drift(p vec2) vec3 {
+    q := p*imageSrc0Size()-.5
+    stride := 1./imageSrc0Size()
+    uv := (floor(q)+.5)*stride
+    a := mix(field(uv),field(uv+vec2(stride.x,0.)),fract(q.x))
+    b := mix(field(uv+vec2(0.,stride.y)),field(uv+stride),fract(q.x))
+    return mix(a,b,fract(q.y))
+}
+
+// Filter inside each cell to avoid taking any taps from a different
+// material. Ground (1) and Passes (3) have four cells. Foothills (2)
+// has nine. Coordinates in Kage are relative to the first image.
+func tap(cell, uv vec2, sheet int) vec3 {
+    at := cell+.012+.976*clamp(uv,vec2(0.),vec2(1.))
+    if sheet == 2 {
+        return imageSrc2UnsafeAt(imageSrc0Origin()+at*imageSrc2Size()/3.).rgb
+    }
+    if sheet == 3 {
+        return imageSrc3UnsafeAt(imageSrc0Origin()+at*imageSrc3Size()*.5).rgb
+    }
+    return imageSrc1UnsafeAt(imageSrc0Origin()+at*imageSrc1Size()*.5).rgb
+}
+
+func sample(cell, uv, pixel vec2, sheet int) vec3 {
+    a := pixel*vec2(.33,.161)
+    b := pixel*vec2(-.161,.33)
+    return .25*(tap(cell,uv+a,sheet)+tap(cell,uv-a,sheet)+tap(cell,uv+b,sheet)+tap(cell,uv-b,sheet))
+}
+
+// Crossfade opposite margins in world coordinates. Mirroring would
+// invert the lighting and make trees grow upside down.
+func strip(cell, uv, pixel vec2, sheet int) vec3 {
+    a := sample(cell,uv,pixel,sheet)
+    if uv.x < .15 {
+        return mix(sample(cell,uv+vec2(.85,0.),pixel,sheet),a,smoothstep(.0,.15,uv.x))
+    }
+    return a
+}
+
+func ground(cell, at, pixel vec2, sheet int) vec3 {
+    uv := .85*fract(at)
+    a := strip(cell,uv,pixel,sheet)
+    if uv.y < .15 {
+        return mix(strip(cell,uv+vec2(0.,.85),pixel,sheet),a,smoothstep(.0,.15,uv.y))
+    }
+    return a
+}
+
+// World-anchored interiors. A full block carries one painting across
+// the shared corner. Dunes use the same field to the edge of the sand.
+func material(kind float, p, delta vec2, land vec3) vec3 {
+    cell := vec2(mod(kind-1.,2.),step(3.,kind))
+    pitch := vec2(cycles(3.9),.253)
+    if kind == 1. {
+        pitch = vec2(cycles(3.05),.327)
+    } else if kind == 2. {
+        pitch = vec2(cycles(3.6),.278)
+    } else if kind == 4. {
+        pitch = vec2(cycles(3.1),.32)
+    }
+    at := p*pitch + vec2(.163,.402) + land.xy*.058 + vec2(.013*p.y,-p.x*cycles(30))
+    return ground(cell,at,.85*pitch*delta,1)
+}
+
+// The four quadrants of Passes show the three different pairs of
+// highlands, plus the cooled basalt between adjacent volcanic vents.
+func slopes(cell, p, delta vec2, land vec3) vec3 {
+    pitch := vec2(cycles(2.38),.423)
+    at := p*pitch+vec2(.13,.572)+land.xy*.058+vec2(.023*p.y,-p.x*cycles(19))
+    return ground(cell,at,.85*pitch*delta,3)
+}

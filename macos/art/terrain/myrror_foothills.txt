@@ -1,0 +1,16 @@
+Use case: stylized-concept
+Asset type: opaque square world map ground texture atlas for a high definition, hand-painted fantasy strategy game.
+Repaint my supplied sheet for its twilight sister world of deep teal grass, obsidian, sapphire mountains and violet crystals. Preserve ALL its precise divisions, scale, small clumps, detail and brushwork. NINE continuous textures, 3 columns by 3 rows of exact equal squares, each touching its neighbors with NO margins, NO gaps or grid lines. Boundaries are exactly 1/3 and 2/3 across and down. Each kind of ground completely fills the corresponding square to the edges. Keep the bird's eye view with the same warm upper-left raking light. Crisp intricate miniature details. Maintain the sunlit clarity and brightness of the original, with cool blue shadows.
+TOP ROW, from left to right
+1. Turquoise-green alpine meadow with small blue slate ledges and mounds of silvery blue granite fragments, mint highlights on deep teal grass, flecks of violet heather.
+2. Bright emerald and blue-green grass growing between the cracked smoky indigo basalt, dark purple broken obsidian boulders, a few subtle purple veins and copper glints. Half grass.
+3. Smooth pale amber and pale mauve beach shingle with tumbled light grey gneiss rocks on a luminous pearly sand.
+MIDDLE ROW, from left to right
+4. Soft pale sage sand with celadon and cream dune ripples beneath little ledges of warm grey weathered sandstone, subtle golden highlights. No greenery.
+5. Low blue granite ledges with a few tiny violet crystalline seams alongside small dark blue evergreens and bright turquoise and yellow-green leafy tree crowns on deep green teal turf.
+6. Luminous pearly white snow with pale lilac and blue shadows and dark blue granite outcrops buried in the snow.
+BOTTOM ROW, from left to right
+7. Marsh with teal puddles between tufts of dusky purple heather, olive reeds and mossy stones, no trees.
+8. Small scattered blue-green willows and little clumps of bright teal shrubbery, cyan-green grass, light sand, cool pale grey pebbles, no visible river.
+9. Many angular little fragments of cool blue slate, smoky purple and indigo basalt flecked with a few tiny amethyst veins, all stone, no lava.
+Preserve the nine squares with sharp cuts between textures, full bleed to the edges. Bright high contrast painterly detail, uniform scale. No large mountains, sky or horizon, no letters, labels, borders, framing, symbols, people or manmade features.

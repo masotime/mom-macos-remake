@@ -3,10 +3,12 @@ package maplib
 import (
 	"bytes"
 	"fmt"
+	"image"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/camera"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib/hdart"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 )
@@ -19,7 +21,7 @@ func (m *Map) CoverageCoast() {
 	if art == nil {
 		panic("HD terrain unavailable")
 	}
-	code, err := landscapeAssets.ReadFile("hdart/landscape.kage")
+	code, err := mapShaderCode("landscape")
 	if err != nil {
 		panic(err)
 	}
@@ -27,7 +29,12 @@ func (m *Map) CoverageCoast() {
 	if at < 0 {
 		panic("review mask instrumentation")
 	}
-	code = append(bytes.Clone(code[:at]), []byte("_ = result\n return vec4(step(0, border),step(0, depth),0,1)\n}\n")...)
+	// Replace only the fragment's return, keeping the shared coast functions.
+	end := bytes.IndexByte(code[at:], '\n')
+	if end < 0 {
+		panic("missing return in coast shader")
+	}
+	code = bytes.Replace(code, code[at:at+end], []byte("_ = result\n return vec4(step(0, border),step(0, depth),0,1)"), 1)
 	shader, err := ebiten.NewShader(code)
 	if err != nil {
 		panic(err)
@@ -57,6 +64,19 @@ func (m *Map) CoverageCoast() {
 			patch.Map.Terrain[x][y] = i.Index(m.Plane)
 		}
 	}
+	// Put a range on every dry tile. Its painted foot must stay on
+	// the land side of the original beach, even in diagonal coves.
+	raised := Map{Map: terrain.MakeMap(h, w), Plane: m.Plane, Data: m.Data}
+	for x := range w {
+		for y := range h {
+			id := patch.Map.Terrain[x][y]
+			if !terrain.GetTile(id).IsWater() {
+				id = highlandTiles[(x+y)%len(highlandTiles)].Index(m.Plane)
+			}
+			raised.Map.Terrain[x][y] = id
+		}
+	}
+	var mesh rangeMesh
 	for _, width := range []float64{50, 75, 100, 150} {
 		height := .9 * width
 		dx, dy := int(w*width), int(h*height)
@@ -67,7 +87,15 @@ func (m *Map) CoverageCoast() {
 		patch.DrawLayer1(camera.MakeCamera(), 0, nil, surface, g, nil)
 		pixels := make([]byte, dx*dy*4)
 		surface.ReadPixels(pixels)
+		surface.Clear()
+		var geo ebiten.GeoM
+		geo.Translate(3, 0)
+		geo.Scale(width, height)
+		mesh.drawFoothills(surface, geo, &raised, image.Rect(-3, 0, w-3, h), nil, art, hdart.Landscape(m.Plane))
+		rocks := make([]byte, len(pixels))
+		surface.ReadPixels(rocks)
 		surface.Deallocate()
+		painted := 0
 		wrong, inside := 0, 0
 		furthest := 0.
 		for y := range dy {
@@ -75,6 +103,12 @@ func (m *Map) CoverageCoast() {
 				off := (y*dx + x) * 4
 				if pixels[off+3] != 255 || pixels[off] != pixels[off+1] {
 					panic(fmt.Sprintf("bad mask %d %d: %v", x, y, pixels[off:off+4]))
+				}
+				if rocks[off+3] > 0 {
+					if pixels[off] != 0 {
+						panic(fmt.Sprintf("%v %g rock in water at %d,%d (alpha %d)", m.Plane, width, x, y, rocks[off+3]))
+					}
+					painted++
 				}
 				i, j := (float64(x)+.5)/width, (float64(y)+.5)/height
 				tile := patch.Map.Terrain[patch.WrapX(int(i)-3)][int(j)]
@@ -89,6 +123,10 @@ func (m *Map) CoverageCoast() {
 				}
 			}
 		}
+		if painted == 0 {
+			panic("missing shore foothills")
+		}
+		fmt.Printf("BEACH %v %gpx %d slope pixels clear of water\n", m.Plane, width, painted)
 		fmt.Printf("COAST %v %g %d %d %d %.6f\n", m.Plane, width, dx*dy, wrong, inside, furthest)
 	}
 }

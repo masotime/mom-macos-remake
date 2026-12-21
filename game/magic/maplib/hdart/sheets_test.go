@@ -47,7 +47,7 @@ func TestRangePaintings(t *testing.T) {
 	seen := map[*ebiten.Image]bool{}
 	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
 		r := Landscape(plane)
-		for _, sheet := range append(r.Ranges[:], r.Ground, r.Slopes, r.Passes) {
+		for _, sheet := range append(r.Ranges[:], r.Ground, r.Slopes, r.Passes, r.Foothills) {
 			if sheet == nil || seen[sheet] {
 				t.Fatalf("missing or repeated terrain painting for %v", plane)
 			}

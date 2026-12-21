@@ -8,9 +8,9 @@ import (
 )
 
 type Region struct {
-	Slopes, Ground, Passes *ebiten.Image
-	Ranges                 [5]*ebiten.Image // hills, forest, mountains, swamp, calderas
-	Snow                   []*ebiten.Image
+	Slopes, Ground, Passes, Foothills *ebiten.Image
+	Ranges                            [5]*ebiten.Image // hills, forest, mountains, swamp, calderas
+	Snow                              []*ebiten.Image
 	landmarks
 }
 
@@ -77,6 +77,7 @@ func region(slopes, plane string, lowlands [12]*ebiten.Image) *Region {
 			painting(plane + "_vents"),
 		},
 		Ground:    painting(plane + "_ground"),
+		Foothills: painting(plane + "_foothills"),
 		landmarks: riftSites(),
 		Passes:    painting(plane + "_passes"),
 		Snow:      lowlands[10:12:12],

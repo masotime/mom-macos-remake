@@ -25,6 +25,7 @@ type landscapeArt struct {
 	surface                          *ebiten.Shader
 	meadow, ocean, variation, shadow *ebiten.Image
 	ranges                           rangeLayer
+	foothills                        rangeMesh
 	corruption                       corruptionLayer
 }
 
@@ -41,8 +42,46 @@ var getLandscape = sync.OnceValue(func() *landscapeArt {
 // and tactical water. Callers must not modify or dispose of it.
 func OceanTexture() *ebiten.Image { return getLandscape().ocean }
 
+// Kage has no imports. Link the shared sampling and shoreline functions
+// here so the ground and the foothills cannot disagree on the waterline.
+func mapShaderCode(name string) ([]byte, error) {
+	files := []string{name}
+	switch name {
+	case "landscape":
+		files = append(files, "coastline")
+	case "ranges":
+		files = append(files, "ground")
+	case "foothills":
+		files = append(files, "ground", "coastline")
+	}
+	var code []byte
+	for _, part := range files {
+		source, err := landscapeAssets.ReadFile("hdart/" + part + ".kage")
+		if err != nil {
+			return nil, err
+		}
+		code = append(code, source...)
+		code = append(code, '\n')
+	}
+	return code, nil
+}
+
+func mapShader(name string) func() *ebiten.Shader {
+	return sync.OnceValue(func() *ebiten.Shader {
+		code, err := mapShaderCode(name)
+		if err != nil {
+			panic(err)
+		}
+		shader, err := ebiten.NewShader(code)
+		if err != nil {
+			panic(err)
+		}
+		return shader
+	})
+}
+
 func loadLandscape() (*landscapeArt, error) {
-	code, err := landscapeAssets.ReadFile("hdart/landscape.kage")
+	code, err := mapShaderCode("landscape")
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +296,9 @@ func (m *Map) drawHDLandscape(screen *ebiten.Image, geom ebiten.GeoM, counter ui
 		}
 	}
 	paintRelief := func(target *ebiten.Image) {
-		art.ranges.draw(target, transform, m, image.Rect(minX, minY, maxX, maxY), fog, art, region)
+		tiles := image.Rect(minX, minY, maxX, maxY)
+		art.foothills.drawFoothills(target, transform, m, tiles, fog, art, region)
+		art.ranges.draw(target, transform, m, tiles, fog, art, region)
 	}
 	if minimap {
 		cache := &m.landscape.inset

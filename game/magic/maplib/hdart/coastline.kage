@@ -1,0 +1,33 @@
+// Round convex and concave corners in tile space. At each intersection
+// the four nearest tile centers define which quadrants are water. Use
+// only the IsWater bit here so shallow shores and deep water meet land at
+// the same coordinate. Positive distance is water.
+func roundedCorner(d vec2, radius float) float {
+    q:=radius-d
+    return radius-length(max(q,vec2(0)))-min(max(q.x,q.y),0)
+}
+
+func coast(f vec2, sources vec4, n vec3, speckle float) float {
+    a,b,h,d:=sources.x,sources.y,sources.z,sources.w
+    drift:=n.xy*.275+n.zz*.086+speckle*.062
+    radius:=.268+.054*n.z
+    wet:=a+b+h+d
+    if wet==0 {return -.5}
+    if wet==4 {return .5}
+    // Keep the normal perturbation bounded near a corner. Radius .29
+    // cuts .085 from each axis at the deepest point of an isolated tip.
+    v:=f-.5
+    vary:=mix(.011,.088,smoothstep(.117,.29,max(abs(v.x),abs(v.y))))
+    if wet==2 && a!=d {vary=.078}
+    v+=drift*vary/sqrt(vary*vary+drift*drift)
+    across:=vec2(b+d-a-h,h+d-a-b)
+    if wet==2 {
+        if a==d {
+            q:=vec2(v.x,v.y*(2*a-1))
+            return max(roundedCorner(q,.17),roundedCorner(-q,.17))
+        }
+        return .5*dot(across,v)
+    }
+    polarity:=2-wet
+    return polarity*roundedCorner(v*across*polarity,radius)
+}

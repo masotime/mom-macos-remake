@@ -14,7 +14,7 @@ The renderer places the transparent sheets over the surface in depth order. Each
 
 ## Connected terrain
 
-Each plane has four directional paintings, one continuous slope texture, four ground textures and the two [volcanic range sheets](#volcanic-ranges). These full-resolution PNGs replace the old hill, mountain, woodland, marsh and dune cutouts. Links below lead to the art prompts.
+Each plane has four directional paintings, one continuous slope texture, four ground textures, two [volcanic range sheets](#volcanic-ranges) and a [foothill sheet](#foothills). These full-resolution PNGs replace the old hill, mountain, woodland, marsh and dune cutouts. Links below lead to the art prompts.
 
 | Painting | Arcanus | Myrror |
 | --- | --- | --- |
@@ -51,6 +51,25 @@ In [Map Studio](../../studios/README.md#map-studio), start on grass. For each te
 ImageGen painted Arcanus from text and used those sheets as the starting images for Myrror. The upper two quadrants of each slope sheet join hills to mountains and hills to volcanoes. The lower two join mountains to volcanoes and volcanoes to each other. The [shader](../../../game/magic/maplib/hdart/ranges.kage) blends the slopes in world coordinates, so both sides of a pass share the same rock formations. All nine cells on each transparent summit sheet depict a single eruption. Adjacent volcanoes get different summits, including across the map seam.
 
 In Map Studio, extend a hill into a mountain and then a volcano. Add a second row in the opposite order. Look for a continuous slope between rows and a distinct crater on each volcanic tile. Paint grass over one summit, undo, then switch planes and repeat. See [the coverage cases](../../../docs/rules/map-feedback.md#ranges-and-forests) for the compact coastal example.
+
+### Foothills
+
+| Plane | Source painting | ImageGen prompt |
+| --- | --- | --- |
+| Arcanus | [Granite and basalt](../../../game/magic/maplib/hdart/arcanus_foothills.png) | [Arcanus](arcanus_foothills.txt) |
+| Myrror | [Violet and blue stone](../../../game/magic/maplib/hdart/myrror_foothills.png) | [Myrror](myrror_foothills.txt) |
+
+The built-in ImageGen tool painted Arcanus from text and used that sheet as the reference for Myrror. The nine 418 × 418 cells are ground textures. Keep the same order, light and scale when replacing them.
+
+| Left | Center | Right |
+| --- | --- | --- |
+| Granite in grass | Basalt in grass | Rocky beach |
+| Sandstone | Wooded slope | Glacial rubble |
+| Marsh | River bank | Loose stone |
+
+The [foothill pass](../../../game/magic/maplib/hdart/foothills.kage) crosses the tile boundary under the raised ridge. It mixes the exposed rock with the adjoining ground. The two shaders share [texture sampling](../../../game/magic/maplib/hdart/ground.kage), and both the foothills and the landscape use the same [waterline](../../../game/magic/maplib/hdart/coastline.kage).
+
+In Map Studio, start on grass. Paint four volcanoes in a square. Extend one corner with a mountain, then change the ground next to it to forest, desert and tundra in turn. Look for trees, sandstone and snow replacing the grassy foot of the mountain. Try a river and an inlet. The water should stay clear and all four craters should stay visible. Try the same edits at the horizontal wrap on both planes. See [Z43–Z46](../../../docs/rules/map-feedback.md#ranges-and-forests).
 
 ## Additions after the campaign
 

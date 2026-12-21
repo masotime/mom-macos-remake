@@ -3,26 +3,11 @@ package maplib
 import (
 	"image"
 	"math"
-	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 )
-
-func mapShader(name string) func() *ebiten.Shader {
-	return sync.OnceValue(func() *ebiten.Shader {
-		code, err := landscapeAssets.ReadFile("hdart/" + name + ".kage")
-		if err != nil {
-			panic(err)
-		}
-		shader, err := ebiten.NewShader(code)
-		if err != nil {
-			panic(err)
-		}
-		return shader
-	})
-}
 
 var influenceShader = mapShader("node")
 

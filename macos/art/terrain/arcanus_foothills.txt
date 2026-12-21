@@ -1,0 +1,17 @@
+Use case: stylized-concept
+Asset type: square terrain material atlas for a hand-painted high definition fantasy strategy game's overland map, ultra high resolution, opaque.
+Create precisely NINE different full-bleed ground textures in a perfectly regular 3 columns by 3 rows grid. Equal square cells touching directly. Razor-cut boundaries precisely at 1/3 and 2/3 of the width and height, NO margins, no grid lines, no type, no symbols. Each cell is filled to all four edges by a continuous surface seen from far above, high bird's eye orthographic with a slight tilt to see sunlit rock faces. Same scale throughout. These are the gentle lower slopes BELOW tall mountains. Show many scattered small outcrops, gravel fans, clumps and shelves embedded in the surrounding terrain. Spread the detail organically over the entire cell. About 6-9 distinct clusters across and 6-9 deep, plus much finer scree and grass textures. No isolated central feature, no exposed background, no big mountains, no clouds, no peaks, no strong vertical cliffs.
+Beautifully detailed miniature landscape painting in vivid gouache, crystalline detail, crisp warm light from the upper left skimming over low rocks, cool shadow flecks, broken highlights, lush painterly color. No horizon, no cast shadows beyond the ground, no roads, paths, watercourses or manmade features, no seams within cells.
+TOP ROW, from left to right
+1. Vivid chartreuse and olive green alpine grass with low silver-gray granite ribs and gravel outwash fans, patches of wildflowers. Mostly green grass with intermittent sunlit pale ledges.
+2. Rich lively moss green turf growing in amongst dark rust and charcoal volcanic basalt debris, clusters of fractured black boulders and reddish talus cascading over grassy slopes, half green. No lava.
+3. Beach shingle. Pale gold sand, little clusters of warm gray weather-beaten granite rocks and drifts of smooth pebbles embedded in sand. No water.
+MIDDLE ROW, from left to right
+4. Low crumbling honey-ochre desert sandstone strata and burnt orange fragments among windblown apricot dune sand and fine ripples. No greenery.
+5. Low rocky slopes with broken bands of little dark spruce trees, deciduous crowns, light golden grassy slopes and low granite ledges intermingling. Tiny conifers against the bright turf.
+6. Pale blue glacial moraine. Granite boulders half buried in luminous pearly white snow, patches of powder clinging to the stone. Mainly snow.
+BOTTOM ROW, from left to right
+7. Boggy green turf with scattered mossy stones, yellow-green rushes and dark blue-green puddles. No trees.
+8. Riparian grassland, lush yellow green meadow with little clumps of shrubs, sand, pale rounded boulders, gravel bars and tiny willow trees, no visible river.
+9. Weathered talus. Lots of varied small angular cool gray and warm brown broken rocks with rust highlights, gravel slides and stratified scree. All stone, no vegetation, no lava.
+All nine squares use a consistent overhead view of gently sloping ground, no lettering or dividers.

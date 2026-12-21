@@ -1,0 +1,131 @@
+//kage:unit pixels
+
+package main
+
+var WorldWidth float
+var OtherPlane float
+var WorldHeight float
+
+// The nine lowland paintings use a finer scale than the upper slopes.
+func foothill(cell float, p, delta vec2, land vec3) vec3 {
+    band := vec2(mod(cell,3.),floor(cell/3.))
+    pitch := vec2(cycles(1.68),.602)
+    at := p*pitch+vec2(.153,.62)+land.xy*.078+vec2(.024*p.y,-p.x*cycles(24))
+    return ground(band,at,.85*pitch*delta,2)
+}
+
+func mask(ids vec4, k float) vec4 {
+    return 1.-step(vec4(.5),abs(ids-k))
+}
+
+// A patch spans four tile centers. Keep the headwaters and fog clear.
+// Along the sea, follow the same perturbed beach as the ground shader.
+func bank(p, f vec2, ids vec4) float {
+    protected := mask(ids,9.)+mask(ids,-1.)
+    a := smoothstep(vec2(.247),vec2(.486),1.-f)
+    b := smoothstep(vec2(.247),vec2(.486),f)
+    cover := max(max(protected.x*a.x,protected.y*b.x)*a.y,max(protected.z*a.x,protected.w*b.x)*b.y)
+    wet := mask(ids,8.)
+    if dot(wet,vec4(1.)) > 0. {
+        uv := p*vec2(cycles(10),.1)
+        depth := coast(f,wet,field(uv*2.),field(uv*7.).z)
+        cover = max(cover,smoothstep(-.135,-.042,depth))
+    }
+    return 1.-cover
+}
+
+func Fragment(dst vec4, src vec2, color vec4, packed vec4) vec4 {
+    p := color.xy
+    f := color.zw
+    delta := vec2(dfdx(p.x),dfdy(p.y))
+    if p.y < 0. || p.y >= WorldHeight { return vec4(0) }
+    // footMaterial codes at the NW, NE, SW and SE centers respectively.
+    ids := floor(packed+.5)
+    high := step(vec4(.5),ids)*(1.-step(vec4(3.5),ids))
+    r := smoothstep(vec2(0),vec2(1),f)
+    weights := vec4(1.-r.x,r.x,1.-r.x,r.x)*vec4(1.-r.y,1.-r.y,r.y,r.y)
+    elevation := dot(weights,high)
+    if elevation <= .002 || elevation >= .999 { return vec4(0) }
+
+    // Interpolate rock and ground separately. Two diagonal summits
+    // must not get a saddle that neither of their sides supports.
+    low := weights*(1.-high)/(1.-elevation)
+    rock := weights*high/elevation
+    if high.x == high.w && high.y == high.z {
+        summits := weights*high
+        elevation = max(max(summits.x,summits.y),max(summits.z,summits.w))
+    }
+    hill := dot(mask(ids,1.),rock)
+    volcano := dot(mask(ids,3.),rock)
+    sand := dot(mask(ids,4.),low)
+    forest := dot(mask(ids,5.),low)
+    snow := dot(mask(ids,6.),low)
+    bog := dot(mask(ids,7.),low)
+    shore := dot(mask(ids,8.),low)
+    river := dot(mask(ids,9.),low)
+    meadow := dot(mask(ids,0.)+mask(ids,-1.),low)
+
+    // Run spurs a little farther down the sunlit face. The bias goes
+    // to zero at the centers where the next patch takes over.
+    uv := p*vec2(cycles(9),.132)
+    land := drift(uv)
+    fold := drift(uv*2.+vec2(.55,.03))
+    grain := field(uv*6.)
+    hollow := drift(p*vec2(cycles(6),.198)+vec2(.182,.813))
+    grit := .38*land.y+.49*fold.x-.25*grain.x+.148*field(uv*19.).y+.58*hollow.z
+    face := mix(high.x-high.z,high.y-high.w,r.x)*4.*f.y*(1.-f.y)
+    offset := min(f,1.-f)
+    height := elevation+grit+.128*face-.182*smoothstep(.181,.5,min(offset.x,offset.y))-.054
+
+    // Meet the continuous dunes, canopy and marsh paintings on the
+    // low side. Leave the center of every real grass clearing open.
+    continuous := sand+forest+bog
+    alpha := mix(smoothstep(.204,.825,height),smoothstep(.002,.024,elevation),smoothstep(.115,.71,continuous))
+    alpha = max(alpha,(shore+river)*smoothstep(.053,.54,height))
+    alpha *= mix(smoothstep(.057,.346,elevation),1.,continuous)
+    alpha = max(alpha,snow*smoothstep(.018,.384,elevation))
+    alpha *= (1.-smoothstep(.948,1.,elevation))*bank(p,f,ids)
+    if alpha <= .001 { return vec4(0) }
+
+    // Expose scattered granite ribs or dark basalt through the grass,
+    // using the painted outcrops themselves to break up the silhouette.
+    var col vec3
+    if meadow+river > 0. {
+        turf := foothill(0.,p,delta,land)
+        if volcano > 0. { turf = mix(turf,foothill(1.,p,delta,land),volcano) }
+        outcrop := clamp(1.626*mix(turf.b-.287,.105+turf.r-turf.g,volcano),-.244,.55)
+        height += outcrop*.18*meadow
+        // Bring individual ribs into the meadow. Break up the
+        // perimeter without painting over a clearing or headwater.
+        alpha = clamp(alpha+(1.-alpha)*alpha*(outcrop-.064)*meadow*3.87,0.,1.)
+        col += meadow*turf
+        if river > 0. { col += river*mix(turf,foothill(7.,p,delta,land),.62) }
+    }
+    if shore > 0. { col += shore*foothill(2.,p,delta,land)*.784 }
+    if snow > 0. {
+        ice := mix(vec3(.713,.796,.858),vec3(.777,.693,.838),OtherPlane)
+        moraine := foothill(5.,p,delta,land)*.926
+        col += snow*mix(ice,moraine,smoothstep(.181,.582,height))
+    }
+    if continuous > 0. {
+        join := 1.-smoothstep(.159,.708,height)
+        if sand > 0. {
+            dry := mix(vec3(.811,.545,.295),vec3(.598,.675,.54),OtherPlane)
+            dunes := mix(material(4.,p,delta,land),dry,.45)
+            col += sand*mix(foothill(3.,p,delta,land)*.886,dunes,join)
+        }
+        if forest > 0. { col += forest*mix(foothill(4.,p,delta,land),material(1.,p,delta,land),join) }
+        if bog > 0. { col += bog*mix(foothill(6.,p,delta,land),material(3.,p,delta,land),join) }
+    }
+
+    // Use finer stone below the ridgeline. Keep hills mostly grassy.
+    scree := smoothstep(.705,1.138,height)*(1.-hill)*.86
+    if scree > 0. {
+        talus := foothill(8.,p,delta,land)
+        if volcano > 0. { talus = mix(talus,slopes(vec2(0.,1.),p,delta,land)*.86,volcano) }
+        col = mix(col,talus,scree)
+    }
+    col *= .937+.084*face+.212*land.y+.084*grain.x
+    alpha *= 1.-.73*hill*(meadow+shore+river)
+    return vec4(clamp(col,vec3(0.),vec3(1.))*alpha,alpha)
+}
