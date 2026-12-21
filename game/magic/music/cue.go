@@ -204,6 +204,8 @@ func (m *Music) PushDiscovery() *CuePlayer {
 		m.PlaySong(SongLearnSpell)
 		return nil
 	}
+	// The seekable film takes over from the background without PlaySong.
+	log.Printf("Playing song %v repeat=false queue=%d source=discovery", SongLearnSpell, len(m.songQueue))
 	m.volumeMutex.Lock()
 	defer m.volumeMutex.Unlock()
 	m.cue = cue

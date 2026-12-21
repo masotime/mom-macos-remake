@@ -100,6 +100,8 @@ type MagicGame struct {
 
     Settings *settingslib.Settings
     Music *musiclib.Music
+    lastFocusCheck time.Time
+    focused bool
 
     Config GameConfig
 }
@@ -998,10 +1000,25 @@ func (game *MagicGame) Update() error {
     inputmanager.Update()
 
     if ebiten.IsWindowBeingClosed() {
+        // Flush the last readings before cancelling the coroutine. A screen
+        // unwinding a deferred PopSong must not restart the map music on exit.
+        if game.Music != nil {
+            game.Music.ClearSongQueue()
+        }
         game.MainCoroutine.Stop()
-    }
-
-    if game.Music != nil {
+    } else if game.Music != nil {
+        // Query the window on the game thread. A music worker waiting on
+        // the window could deadlock when Stop waits for that worker.
+        if now := time.Now(); now.Sub(game.lastFocusCheck) >= time.Second {
+            focused := ebiten.IsFocused()
+            if game.lastFocusCheck.IsZero() || game.focused != focused {
+                log.Printf("Music window_focused=%t", focused)
+            }
+            if !game.lastFocusCheck.IsZero() && now.Sub(game.lastFocusCheck) >= 2*time.Second {
+                log.Printf("Music window_check_gap=%v", now.Sub(game.lastFocusCheck).Round(time.Millisecond))
+            }
+            game.lastFocusCheck, game.focused = now, focused
+        }
         game.Music.Update()
     }
     err := game.MainCoroutine.Run()

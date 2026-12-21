@@ -23,6 +23,16 @@ func supportForEdition(edition string) (string, error) {
     return filepath.Join(root, name), nil
 }
 
+// Keep the evidence from a dropout through one restart, even if the player
+// relaunches before reporting it. A second instance gets its own file, too.
+func openSessionLog(support string) (*os.File, error) {
+    latest := filepath.Join(support, "Latest.log")
+    if err := os.Rename(latest, filepath.Join(support, "Previous.log")); err != nil && !os.IsNotExist(err) {
+        log.Printf("Unable to rotate game log: %v", err)
+    }
+    return os.OpenFile(latest, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+}
+
 // Finder launches an app with no useful working directory. Keep the existing
 // relative save slots in Application Support. Command-line builds are unchanged.
 func configureMacBundle(config *GameConfig) error {
@@ -43,8 +53,7 @@ func configureMacBundle(config *GameConfig) error {
     if err := os.MkdirAll(saves, 0700); err != nil {
         return err
     }
-    // Keep one launch's diagnostics, including the driver actually in use.
-    if file, err := os.OpenFile(filepath.Join(support, "Latest.log"), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600); err == nil {
+    if file, err := openSessionLog(support); err == nil {
         log.SetOutput(io.MultiWriter(os.Stderr, file))
     } else {
         log.Printf("Unable to open game log: %v", err)

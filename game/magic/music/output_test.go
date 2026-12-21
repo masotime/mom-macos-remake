@@ -116,16 +116,17 @@ func TestMidiPlayerWritesSafeFloat32Output(t *testing.T) {
 		synth.MasterVolume = gain
 		sequencer := meltysynth.NewMidiFileSequencer(synth)
 		sequencer.PlayXMI(midifile, false)
-		player := MidiPlayer{Sequencer: sequencer}
+		player := MidiPlayer{Sequencer: sequencer, meter: &signalMeter{}}
 		pcm := make([]byte, 8192*8)
 		n, err := player.Read(pcm)
 		if err != nil || n != len(pcm) {
 			t.Fatalf("Read = %d, %v", n, err)
 		}
-		rawPeak := float64(0)
+		var rawPeak, energy float64
 		for i := range player.Left {
 			left := math.Float32frombits(binary.LittleEndian.Uint32(pcm[i*8:]))
 			right := math.Float32frombits(binary.LittleEndian.Uint32(pcm[i*8+4:]))
+			energy += float64(left*left + right*right)
 			if math.IsNaN(float64(left)) || math.IsNaN(float64(right)) || math.Abs(float64(left)) > 1 || math.Abs(float64(right)) > 1 {
 				t.Fatalf("unsafe serialized sample at gain %v: %v/%v", gain, left, right)
 			}
@@ -139,6 +140,9 @@ func TestMidiPlayerWritesSafeFloat32Output(t *testing.T) {
 		}
 		if rawPeak == 0 {
 			t.Fatal("test produced no audio")
+		}
+		if player.meter.frames.Load() != int64(n/stereoBytes) || player.meter.energy.Load() != uint64(energy*energyScale) {
+			t.Fatal("music diagnostics did not measure the actual post-limiter output")
 		}
 	}
 }

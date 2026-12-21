@@ -22,6 +22,29 @@ The previous campaign could stop a newly loaded campaign's score because they sh
 
 Checked with a muted background instance of the Mac app using a disposable copy of the turn-zero campaign. The player clock advanced through two complete loops after reload. A held summoning cue resumed the score after about 29 seconds, and a held discovery cue after about 21 seconds. Also checked early dismissal and all six overland tracks through 15 minutes each of offline synthesis. See [queue regressions](../../game/magic/music/queue_test.go). These checks do not identify the exact cause of a past pause or simulate a sleeping Mac.
 
+### Investigating a music dropout
+
+Note the local time of the gap and whether sound effects continued. In the HD Mac app, check [the current and previous launch](../../game/magic/bundle.go) before restarting twice.
+
+```sh
+cd "$HOME/Library/Application Support/Master of Magic HD"
+grep -E 'Music |Playing song|could not play midi|soundfont' Previous.log Latest.log
+```
+
+[Looping music diagnostics](../../game/magic/music/diagnostics.go) sample once per second. A line covers up to 15 checks in chronological order. Changes in state, volume or loop count, a delayed check and stopping the song flush the history early. `pos` is the position in the score, `loop` counts repeats, and `clock` is the player's elapsed time. Compare that clock with `rendered`, the cumulative stereo frames requested at 44,100 Hz. Some buffering ahead is normal. Ebitengine can extrapolate its clock while the buffer is unchanged.
+
+| Log evidence | Interpretation |
+| --- | --- |
+| `rms_dBFS`, `tail_dBFS` | Stereo level after limiting and before the music volume control. The tail covers the partial interval at stop. `zero` is below the meter's precision. `-` means no new samples were requested. |
+| `quiet` | At least three seconds of generated music below −70 dBFS. Short musical rests remain in the history. |
+| `no-reads` or `clock-stalled` | The output stopped requesting frames, or the player clock failed to advance despite new frames. |
+| `muted`, `paused`, `not-ready`, `waiting-for-audio` | Check player volume, playback state and audio initialization. `stop` records an intentional end or handoff. |
+| `window_focused`, `window_check_gap`, `check` | Correlate focus changes or gaps in the game loop with the music worker's own check interval. |
+
+When the clock, frame count, levels and volume all look normal, check the system output path at the same time. The game cannot confirm what reached the speakers. These local diagnostics save no audio and send nothing over the network.
+
+The last logged music change before the 10–30 second dropout report was from battle track 103 to map track 101. The earlier log recorded the song request only. Replaying the transition gave a roughly 23 dB drop between the last full battle interval and the opening of 101, with musical signal still present. The cause of the reported silence remains open. The [diagnostic tests](../../game/magic/music/diagnostics_test.go) cover missing reads, silent samples, a stalled clock and recovery. The six tracks 99–104 produced byte-identical stereo output through a loop with diagnostics enabled.
+
 ## Earth Lore and Enchant Road
 
 [Earth Lore](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Spells130.c#L559-L660) explores the classic [12 by 10 viewport](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoX/src/MOM_DEF.h#L301-L306). The remaster keeps its existing approximation of the [partly visible fringe](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MainScr_Maps.c#L1503-L1596) with whole cells, giving 14 by 12. It explores terrain without granting sight of armies. [Enchant Road](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Spells130.c#L1932-L1978) reaches two tiles each way, giving 5 by 5. The HD target follows the pointer and requires an [explored center for roads](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/SCastScr.c#L966-L995).

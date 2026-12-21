@@ -264,6 +264,9 @@ func (music *Music) IsMusicEnabled() bool {
 }
 
 func (music *Music) SetMusicEnabled(enabled bool) {
+    if music.Enabled != enabled {
+        log.Printf("Music enabled=%t", enabled)
+    }
     music.Enabled = enabled
 
     if !enabled {
@@ -435,7 +438,7 @@ func (music *Music) PlaySong(index Song, options... PlayOptions){
         return
     }
 
-    log.Printf("Playing song %v", index)
+    log.Printf("Playing song %v repeat=%t queue=%d", index, index.repeat(), len(music.songQueue))
     music.Stop()
     if !index.repeat() && music.activeSong() > 0 {
         progress := make(chan PlaybackProgress, 1)
@@ -467,7 +470,10 @@ func (music *Music) PlaySong(index Song, options... PlayOptions){
     go func(){
         defer music.wait.Done()
 
-        for !audio.IsReady() {
+        for polls := 0; !audio.IsReady(); polls++ {
+            if polls == 20 {
+                log.Printf("Music song=%d state=waiting-for-audio", index)
+            }
             select {
                 case <-music.done.Done():
                     return
@@ -475,7 +481,7 @@ func (music *Music) PlaySong(index Song, options... PlayOptions){
             }
         }
 
-        err := playMidi(song, index.repeat(), music.done, soundFont, music.GetVolume(), musicEvents, options)
+        err := playMidi(song, index, music.done, soundFont, music.GetVolume(), musicEvents, options)
         if err != nil {
             log.Printf("Error: could not play midi %v: %v", index, err)
         }
@@ -501,6 +507,7 @@ type MidiPlayer struct {
     Sequencer *meltysynth.MidiFileSequencer
     Left []float32
     Right []float32
+    meter *signalMeter // live music only
 }
 
 func (player *MidiPlayer) Read(p []byte) (int, error) {
@@ -518,11 +525,13 @@ func (player *MidiPlayer) Read(p []byte) (int, error) {
     // actually generate the audio
     player.Sequencer.Render(left, right)
 
-    // log.Printf("Wrote midi samples %v", midiSamples)
-
     // write left and right channels to p
+    var energy float64
     for i := 0; i < samples; i++ {
         leftSample, rightSample := limitStereo(left[i], right[i])
+        if player.meter != nil {
+            energy += float64(leftSample*leftSample + rightSample*rightSample)
+        }
         v := math.Float32bits(leftSample)
         p[i*8] = byte(v)
         p[i*8+1] = byte(v >> 8)
@@ -536,6 +545,9 @@ func (player *MidiPlayer) Read(p []byte) (int, error) {
         p[i*8+7] = byte(v >> 24)
     }
 
+    if player.meter != nil {
+        player.meter.add(samples, energy)
+    }
     n := samples * 4 * 2
 
     return n, nil
@@ -631,10 +643,14 @@ func (music *Music) RenderCue(index Song, ticks int) ([]byte, error) {
 }
 
 // FIXME: replace smf.SMF with meltysynth.MidiFile
-func playMidi(song *smf.SMF, repeat bool, done context.Context, soundFont *meltysynth.SoundFont, volume float64, events chan MusicEvent, options []PlayOptions) error {
+func playMidi(song *smf.SMF, index Song, done context.Context, soundFont *meltysynth.SoundFont, volume float64, events chan MusicEvent, options []PlayOptions) error {
+    repeat := index.repeat()
     midiPlayer, midi, err := startSequence(song, repeat, soundFont, options)
     if err != nil {
         return err
+    }
+    if repeat {
+        midiPlayer.meter = &signalMeter{}
     }
     player, err := audio.Context.NewPlayerF32(midiPlayer)
     if err != nil {
@@ -668,6 +684,16 @@ func playMidi(song *smf.SMF, repeat bool, done context.Context, soundFont *melty
     }
     reportProgress()
 
+    var diagnostics playbackLog
+    var checks <-chan time.Time
+    if midiPlayer.meter != nil {
+        diagnostics = playbackLog{song: index, meter: midiPlayer.meter, lastCheck: time.Now()}
+        log.Printf("Music song=%d state=start duration=%v volume=%.3f", index, playback.Duration().Round(time.Millisecond), volume)
+        ticker := time.NewTicker(time.Second)
+        defer ticker.Stop()
+        checks = ticker.C
+    }
+
     quit := false
     for !quit {
         select {
@@ -675,6 +701,8 @@ func playMidi(song *smf.SMF, repeat bool, done context.Context, soundFont *melty
                 quit = true
             case <-progressTicks:
                 reportProgress()
+            case <-checks:
+                diagnostics.check(time.Now(), playbackProgress(playback, player.Position()), player.IsPlaying(), audio.IsReady(), player.Volume())
             case event := <-events:
                 switch e := event.(type) {
                     case MusicEventSetVolume:
@@ -683,6 +711,9 @@ func playMidi(song *smf.SMF, repeat bool, done context.Context, soundFont *melty
         }
     }
 
+    if midiPlayer.meter != nil {
+        diagnostics.stop(player.Position())
+    }
     player.Close()
 
     return nil
