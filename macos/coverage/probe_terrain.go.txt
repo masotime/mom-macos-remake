@@ -208,6 +208,7 @@ func (q *audit) terrain() {
 		key := map[rune]terrain.Tile{
 			'M': terrain.TileMountain1, 'H': terrain.TileHills1, 'F': terrain.TileForest1, 'S': terrain.TileSwamp1,
 			'~': terrain.TileShore1_00000001, 'R': terrain.TileRiver0001, 'D': terrain.TileAllDesert1, 'V': terrain.TileVolcano,
+			'T': terrain.TileTundra,
 		}
 		ranges := func(n int, rows []string) {
 			reset()
@@ -315,6 +316,32 @@ func (q *audit) terrain() {
 			".HVVVMHMMMHH.~",
 			".HMHVVVVHMVV.~",
 			".............~",
+		})
+		// Four vents between a grassy plain and two peaks, then a
+		// comparison across dunes, trees, snow, coast, river and bog.
+		ranges(43, []string{
+			"~~~~~~~~~~~~~~",
+			"~TTT~~~~~~FFFF",
+			"~RRHRFT.~.FF..",
+			"~RHHRMHFT~....",
+			"~~.MRVVM.~.VV.",
+			"~~HMHVV.~~.VM.",
+			"~~.~..M~~~....",
+			"~~~~~~~~~~.MM.",
+			"...VVV.....MM.",
+			"..............",
+		})
+		ranges(45, []string{
+			"DDDDDTFFFFTTTT",
+			"DMVVDFMMFFTMMT",
+			"DDMVDFMVFFTVVT",
+			"DDDDDFFFFFTTTT",
+			"~~~~~~~~~~~~~~",
+			"~MVV~.MM...VV~",
+			"~VMV~.MRRRRVM~",
+			"~~~~~RRR..RRR~",
+			"SSVVMSSMVMSSSS",
+			"SSSSSSSSSSSSSS",
 		})
 		m.CoverageRanges()
 	}

@@ -23,6 +23,7 @@ func (m *Map) CoverageRanges() {
 		}
 	}
 	m.coverageHighlands()
+	m.coverageFoothills()
 	m.coverageRestore()
 }
 
@@ -304,4 +305,85 @@ func (m *Map) coverageRestore() {
 	}
 	restored.Maps[m.Plane].landscape.texture.Deallocate()
 	fmt.Printf("RESTORE %v mixed slopes restored after erasing a volcano\n", m.Plane)
+}
+
+// Inspect the layer between the base and the ridge. Look for a slope
+// on all four sides, while preserving fog, river and open tile centers.
+// Column zero crosses the horizontal wrap.
+func (m *Map) coverageFoothills() {
+	low := [...]terrain.Tile{
+		terrain.TileGrasslands1, terrain.TileAllDesert1, terrain.TileForest1, terrain.TileTundra,
+		terrain.TileSwamp1, terrain.TileOcean, terrain.TileLake, terrain.TileShore1_00000001,
+		terrain.TileRiver0001, terrain.TileGrasslands1, // Repeat grass behind fog in the last column.
+	}
+	const w, h = 3 * len(low), 3 * len(highlandTiles)
+	world := Map{Map: terrain.MakeMap(h, w), Plane: m.Plane}
+	fog := make(data.FogMap, w)
+	for x := range w {
+		col := world.WrapX(x - 1)
+		fog[col] = make([]data.FogType, h)
+		for y := range h {
+			id := low[x/3]
+			fog[col][y] = data.FogTypeVisible
+			if x%3 == 1 && y%3 == 1 {
+				id = highlandTiles[y/3]
+			} else if x/3 == len(low)-1 {
+				fog[col][y] = data.FogTypeUnexplored
+			}
+			world.Map.Terrain[col][y] = id.Index(m.Plane)
+		}
+	}
+	const dx, dy = 60, 54
+	dst := ebiten.NewImage(dx*w, dy*h)
+	defer dst.Deallocate()
+	var mesh rangeMesh
+	var geo ebiten.GeoM
+	geo.Translate(1, 0)
+	geo.Scale(dx, dy)
+	mesh.drawFoothills(dst, geo, &world, image.Rect(-1, 0, w-1, h), fog, getLandscape(), hdart.Landscape(m.Plane))
+	pix := image.NewRGBA(dst.Bounds())
+	dst.ReadPixels(pix.Pix)
+	for row, peak := range highlandTiles {
+		for col, ground := range low {
+			x, y := (3*col+1)*dx+dx/2, (3*row+1)*dy+dy/2
+			for _, dir := range []image.Point{{0, -1}, {1, 0}, {0, 1}, {-1, 0}} {
+				samples := 0
+				for i := range min(dx, dy) / 2 {
+					px, py := x+dir.X*i, y+dir.Y*i
+					if pix.RGBAAt(px, py).A > 0 {
+						samples++
+					}
+				}
+				if samples == 0 {
+					panic(fmt.Sprintf("missing %v %v slope %v against %v", m.Plane, peak.TerrainType(), dir, ground.TerrainType()))
+				}
+			}
+		}
+	}
+	for x := range w {
+		for y := range h {
+			if x%3 == 1 && y%3 == 1 {
+				continue
+			}
+			inner := image.Rect(x*dx, y*dy, (x+1)*dx, (y+1)*dy)
+			// An actual patch of grass may have rocky margins.
+			// Rivers and hidden cells must be entirely clear.
+			kind := world.knownLandform(x-1, y, fog)
+			switch kind {
+			case terrain.Grass:
+				inner = inner.Inset(dx / 3)
+			case terrain.Unknown, terrain.River:
+			default:
+				continue
+			}
+			for py := inner.Min.Y; py < inner.Max.Y; py++ {
+				for px := inner.Min.X; px < inner.Max.X; px++ {
+					if a := pix.RGBAAt(px, py).A; a != 0 {
+						panic(fmt.Sprintf("%v foothill in protected %v tile %d,%d at %d,%d (alpha %d)", m.Plane, kind, x, y, px, py, a))
+					}
+				}
+			}
+		}
+	}
+	fmt.Printf("FOOTHILLS %v %d sides, clearings, rivers and fog passed\n", m.Plane, len(low)*len(highlandTiles)*4)
 }

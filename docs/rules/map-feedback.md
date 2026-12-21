@@ -76,6 +76,12 @@ The [shader](../../game/magic/maplib/hdart/ranges.kage) samples the two halves o
 
 Free edges taper into the underlying ground. Sand uses continuous dunes with rounded margins. For **every filled 2 × 2**, both adjoining sides and the diagonal contribute to the shared corner, including mixed highlands. The whole rectangle between the four tile centers is opaque, including where several rectangles overlap. A real clearing inside a ring stays open. The game, map picker and Map Studio use the same [artwork](../../macos/art/terrain/README.md#connected-terrain). The sidebar caches it with the rest of the relief.
 
+### Where a range ends
+
+The [foothill layer](../../game/magic/maplib/hd_foothills.go) samples the four tile centers around each corner. Only corners touching both high and low ground need a patch. Each patch extends across the boundary, so scattered stone can blend into the adjoining tile while the raised ridge stays clear of its free edges. A hill has a lighter foot than a mountain. A volcanic vent keeps its own outline above the basalt.
+
+The [shader](../../game/magic/maplib/hdart/foothills.kage) uses [nine materials per plane](../../macos/art/terrain/README.md#foothills). Grass grows between granite outcrops and broken basalt. Sandstone, glacial rubble, trees and marshy ground meet their respective terrain. Hills and mountains also recolor exposed grass near sand and snow. The river channel and unexplored tiles stay clear. The [shoreline](../../game/magic/maplib/hdart/coastline.kage) uses the same water mask for both the beach and the rocks, including coasts that cross longitude zero or meet the first or last map row.
+
 Use the [terrain probe](../../macos/coverage/probe_terrain.go.txt) to compare Arcanus and Myrror. Odd frames show Arcanus.
 
 | Frames | What to check |
@@ -87,10 +93,14 @@ Use the [terrain probe](../../macos/coverage/probe_terrain.go.txt) to compare Ar
 | Z37–38 | One-tile runs that bend and broaden into overlapping blocks |
 | Z39–40 | Lone cones, volcanic chains, mixed passes in both directions and a ring around open grass |
 | Z41–42 | A coastal bend with three vents, snow and hills at longitude zero, plus overlapping mixed blocks |
+| Z43–44 | Four vents on grass with connecting hills, mountains and a narrow rocky beach, plus open plains |
+| Z45–46 | Mountain and volcanic slopes against desert, forest, tundra, coast, river and marsh |
 
-The [map tests](../../game/magic/maplib/hd_ranges_test.go) check all 256 neighborhoods for each terrain on each plane, plus live edits, hidden neighbors, wrapping and the polar limits of a dense 200 × 150 legacy plane. The [GPU check](../../macos/coverage/ranges.go.txt) scans the outer 5% of each side for clear ground or overlapping paint. At 20 and 60 pixels per tile it checks every interior pixel of each solid quadrant for full opacity. It also checks overlapping blocks, a real clearing and the wrap at fractional zoom and camera offset. The mixed highland sweep covers all 81 assignments of four tiles to three terrain types at widths of 12, 20, 58.5 and 113.25 pixels per tile on each plane. It checks for gaps between centers and for visible lava at every volcanic summit.
+The [map tests](../../game/magic/maplib/hd_ranges_test.go) check all 256 neighborhoods for each terrain on each plane, plus live edits, hidden neighbors, wrapping and the polar limits of a dense 200 × 150 legacy plane. The [GPU check](../../macos/coverage/ranges.go.txt) scans the outer 5% of each raised ridge for clear ground or overlapping paint. At 20 and 60 pixels per tile it checks every interior pixel of each solid quadrant for full opacity. It also checks overlapping blocks, a real clearing and the wrap at fractional zoom and camera offset. The mixed highland sweep covers all 81 assignments of four tiles to three terrain types at widths of 12, 20, 58.5 and 113.25 pixels per tile on each plane. It checks for gaps between centers and for visible lava at every volcanic summit.
 
-The same check erases one crater, restores the Map Studio layout and compares both views at the same camera position and tick. The ground shader now takes map coordinates directly. This keeps the grass and coastline still when undo or reload moves the terrain texture within the graphics atlas.
+The [foothill tests](../../game/magic/maplib/hd_foothills_test.go) cover offscreen summits, terrain changes behind fog, world wrapping and the independence of climate and ridge direction. The GPU check isolates the new layer on 120 sides per plane. It checks for paint under each slope and clear pixels over rivers, unexplored tiles and the centers of grass tiles. The [coast check](../../macos/coverage/coast.go.txt) raises every dry tile in its shoreline test and rejects any new rock pixel over water at 50, 75, 100 and 150 pixels per tile.
+
+The terrain probe erases one crater, restores the Map Studio layout and compares both views at the same camera position and tick. The ground shader now takes map coordinates directly. This keeps the grass and coastline still when undo or reload moves the terrain texture within the graphics atlas.
 
 ## Settlement outlines
 
