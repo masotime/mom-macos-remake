@@ -11,11 +11,11 @@ import (
 
 var rangeShader = mapShader("ranges")
 
-// One batch per directional painting. Sand only uses the continuous
-// ground texture, so it can share the hill batch. Every batch draws
-// disjoint tiles. Snowdrifts, nodes and volcanoes go above the terrain.
+// One batch per relief painting. Dunes only use Ground, so they share
+// the forest batch. The batches cover disjoint tiles. Snowdrifts and
+// nodes go above the terrain.
 type rangeLayer struct {
-	meshes  [4]rangeMesh
+	meshes  [rangeDesert]rangeMesh
 	details []reliefDetail
 }
 
@@ -58,23 +58,48 @@ func (m *Map) knownLandform(x, y int, fog data.FogMap) terrain.TerrainType {
 	return m.landform(x, y)
 }
 
-// Matches Region.Ranges for 0–3 and the four quadrants of Ground
-// for 1–4. Hills have their own continuous slope painting.
+// The first five slots match hdart.Region.Ranges. Desert uses a
+// continuous painting only. Keep these in sync with ranges.kage.
+const (
+	rangeHill = iota
+	rangeForest
+	rangeMountain
+	rangeSwamp
+	rangeVolcano
+	rangeDesert
+)
+
 func reliefMaterial(kind terrain.TerrainType) int {
 	switch kind {
 	case terrain.Hill:
-		return 0
+		return rangeHill
 	case terrain.Forest:
-		return 1
+		return rangeForest
 	case terrain.Mountain:
-		return 2
+		return rangeMountain
 	case terrain.Swamp:
-		return 3
+		return rangeSwamp
+	case terrain.Volcano:
+		return rangeVolcano
 	case terrain.Desert:
-		return 4
+		return rangeDesert
 	default:
 		return -1
 	}
+}
+
+// Hills, mountains and volcanoes share a ridgeline. Each side of
+// a pass needs the other side's rock type to paint the same slope.
+func highland(kind terrain.TerrainType) int {
+	switch kind {
+	case terrain.Hill:
+		return 1
+	case terrain.Mountain:
+		return 2
+	case terrain.Volcano:
+		return 3
+	}
+	return 0
 }
 
 // Use the live terrain, even when an edit or an old save leaves an
@@ -82,22 +107,32 @@ func reliefMaterial(kind terrain.TerrainType) int {
 // opens an edge. It only fills the inside of a solid 2x2 block.
 func (m *Map) reliefShape(x, y int, kind terrain.TerrainType, fog data.FogMap) (int, [4]float32) {
 	sides := [...]image.Point{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}
+	elevated := highland(kind) != 0
+	link := func(p image.Point) float32 {
+		other := m.knownLandform(x+p.X, y+p.Y, fog)
+		if elevated {
+			return float32(highland(other))
+		}
+		if kind == other {
+			return 1
+		}
+		return 0
+	}
 	var links [4]float32
 	mask := 0
 	for i, side := range sides {
-		if m.knownLandform(x+side.X, y+side.Y, fog) == kind {
-			links[i] = 1
+		links[i] = link(side)
+		if links[i] != 0 {
 			mask |= 8 >> i
 		}
 	}
-	// 2 marks a shared corner preceding that edge (NW, NE, SE, SW).
+	// Pack two 2-bit codes per edge, side first, then the preceding
+	// corner (NW, NE, SE, SW). Zero means absent or hidden.
 	for i, side := range sides {
 		prev := (i + 3) % 4
 		if links[i] != 0 && links[prev] != 0 {
 			corner := side.Add(sides[prev])
-			if m.knownLandform(x+corner.X, y+corner.Y, fog) == kind {
-				links[i] = 2
-			}
+			links[i] += 4 * link(corner)
 		}
 	}
 	return mask, links
@@ -121,7 +156,7 @@ func (layer *rangeLayer) build(m *Map, geo ebiten.GeoM, tiles image.Rectangle, f
 		for x := tiles.Min.X; x < tiles.Max.X; x++ {
 			kind := m.knownLandform(x, y, fog)
 			switch kind {
-			case terrain.Tundra, terrain.Volcano, terrain.NatureNode, terrain.SorceryNode, terrain.ChaosNode:
+			case terrain.Tundra, terrain.NatureNode, terrain.SorceryNode, terrain.ChaosNode:
 				layer.details = append(layer.details, reliefDetail{x: x, y: y, kind: kind})
 				continue
 			}
@@ -131,9 +166,15 @@ func (layer *rangeLayer) build(m *Map, geo ebiten.GeoM, tiles image.Rectangle, f
 			}
 			wx := m.WrapX(x)
 			mask, links := m.reliefShape(wx, y, kind, fog)
-			batch, cell := 0, 0
-			if kind != terrain.Desert {
-				batch, cell = material, m.ridgeCell(wx, y, mask)
+			batch, cell := material, 0
+			switch material {
+			case rangeVolcano:
+				// The summit stays visible even inside a solid block.
+				cell = m.brushIndex(wx, y, 9)
+			case rangeDesert:
+				batch = rangeForest
+			default:
+				cell = m.ridgeCell(wx, y, mask)
 			}
 			layer.meshes[batch].add(geo, x, y, wx, material, cell, links)
 		}
@@ -170,13 +211,19 @@ func (layer *rangeLayer) draw(dst *ebiten.Image, geo ebiten.GeoM, m *Map, tiles 
 		other = 1
 	}
 	op := ebiten.DrawTrianglesShaderOptions{
-		Images:   [4]*ebiten.Image{art.variation, region.Slopes, nil, region.Ground},
+		Images:   [4]*ebiten.Image{art.variation, nil, nil, region.Passes},
 		Uniforms: map[string]any{"WorldWidth": float32(m.Width()), "OtherPlane": other},
 	}
 	for i, sheet := range region.Ranges {
 		mesh := &layer.meshes[i]
 		if len(mesh.indices) == 0 {
 			continue
+		}
+		// Each batch needs either the continuous hillside or a
+		// quadrant of Ground, leaving the fourth sampler for Passes.
+		op.Images[1] = region.Ground
+		if i == rangeHill {
+			op.Images[1] = region.Slopes
 		}
 		op.Images[2] = sheet
 		dst.DrawTrianglesShader32(mesh.vertices, mesh.indices, rangeShader(), &op)

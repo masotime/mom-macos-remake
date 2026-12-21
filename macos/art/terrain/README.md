@@ -8,13 +8,13 @@ The renderer places the transparent sheets over the surface in depth order. Each
 
 | Sheet | Columns × rows | Contents |
 | --- | --- | --- |
-| [Relief](relief.txt) | 3 × 3 | Woodland, mountains, hills, marsh and volcano |
+| [Relief](relief.txt) | 3 × 3 | Original woodland, mountains, hills, marsh and volcano. Retained as a development reference |
 | [Sites](sites.txt) | 3 × 3 | Encounters, towers and magic nodes |
 | [Resources](resources.txt) | 4 × 3 | Eleven resource bonuses in game enum order. The last cell retains the unused tree illustration |
 
 ## Connected terrain
 
-Each plane has four directional paintings, one continuous slope texture and a sheet of four ground textures. These full-resolution PNGs replace the old hill, mountain, woodland, marsh and dune cutouts. Links below lead to the art prompts.
+Each plane has four directional paintings, one continuous slope texture, four ground textures and the two [volcanic range sheets](#volcanic-ranges). These full-resolution PNGs replace the old hill, mountain, woodland, marsh and dune cutouts. Links below lead to the art prompts.
 
 | Painting | Arcanus | Myrror |
 | --- | --- | --- |
@@ -39,14 +39,25 @@ For the directional sheets, the guide was an original shaded layout with light f
 
 The two long runs on each axis provide six crossings for shared edges. Both halves of each join use the same crossing, chosen in world coordinates. The three cells marked with dots provide different isolated silhouettes. Continuous paintings fill the interiors of all solid groups, including dunes, which use only the ground sheet.
 
-In [Map Studio](../../studios/README.md#map-studio), start on grass. For each terrain, paint a north–south run, an isolated tile, a 2 × 2 block and a ring with a real grass square in the center. Extend the block into a staircase with overlapping squares. The staircase should be solid throughout, the ring open and the free edges clear. Erase one corner, undo and zoom in. Check that the brushwork follows edits, stays fixed while zooming and agrees with the magnifier. Repeat on the other plane. [Z29–Z38](../../../docs/rules/map-feedback.md#ranges-and-forests) cover the same joins on the gameplay map.
+In [Map Studio](../../studios/README.md#map-studio), start on grass. For each terrain, paint a north–south run, an isolated tile, a 2 × 2 block and a ring with a real grass square in the center. Extend the block into a staircase with overlapping squares. The staircase should be solid throughout, the ring open and the free edges clear. Erase one corner, undo and zoom in. Check that the brushwork follows edits, stays fixed while zooming and agrees with the magnifier. Repeat on the other plane. [Z29–Z42](../../../docs/rules/map-feedback.md#ranges-and-forests) cover the same joins on the gameplay map.
+
+### Volcanic ranges
+
+| Sheet | Arcanus | Myrror |
+| --- | --- | --- |
+| Connecting slopes | [Painting](../../../game/magic/maplib/hdart/arcanus_passes.png) · [Prompt](arcanus_passes.txt) | [Painting](../../../game/magic/maplib/hdart/myrror_passes.png) · [Prompt](myrror_passes.txt) |
+| Erupting summits | [Painting](../../../game/magic/maplib/hdart/arcanus_vents.png) · [Prompt](arcanus_vents.txt) | [Painting](../../../game/magic/maplib/hdart/myrror_vents.png) · [Prompt](myrror_vents.txt) |
+
+ImageGen painted Arcanus from text and used those sheets as the starting images for Myrror. The upper two quadrants of each slope sheet join hills to mountains and hills to volcanoes. The lower two join mountains to volcanoes and volcanoes to each other. The [shader](../../../game/magic/maplib/hdart/ranges.kage) blends the slopes in world coordinates, so both sides of a pass share the same rock formations. All nine cells on each transparent summit sheet depict a single eruption. Adjacent volcanoes get different summits, including across the map seam.
+
+In Map Studio, extend a hill into a mountain and then a volcano. Add a second row in the opposite order. Look for a continuous slope between rows and a distinct crater on each volcanic tile. Paint grass over one summit, undo, then switch planes and repeat. See [the coverage cases](../../../docs/rules/map-feedback.md#ranges-and-forests) for the compact coastal example.
 
 ## Additions after the campaign
 
 | Sheets and prompts | New cells | Purpose |
 | --- | ---: | --- |
-| [Highlands](../prompts/highlands.txt) and [marshes](../prompts/marshes.txt) | 24 | Arcanus. Only volcanoes and snow from marshes remain in use |
-| [Faewood](../prompts/faewood.txt) and [nether](../prompts/nether.txt) | 24 | Myrror. Only volcanoes and snow from nether remain in use |
+| [Highlands](../prompts/highlands.txt) and [marshes](../prompts/marshes.txt) | 24 | Arcanus. Only snow from marshes remain in use |
+| [Faewood](../prompts/faewood.txt) and [nether](../prompts/nether.txt) | 24 | Myrror. Only snow from nether remain in use |
 | [Crossings](../prompts/crossings.txt) | 9 | Arcanus landmarks, sand and snow. The superseded tower art stays on the sheet |
 | [Rift](../prompts/rift.txt) | 12 | Myrror sites and the guarded and open tower pair used on both planes |
 | [Boroughs](../prompts/boroughs.txt), [arbours](../prompts/arbours.txt) and [stockades](../prompts/stockades.txt) | 36 | Each architecture has an outpost, five sizes with and without walls and an island base |

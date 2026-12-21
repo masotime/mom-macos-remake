@@ -13,10 +13,15 @@ import (
 // Render the production terrain ranges alone. Alpha directly measures how
 // much ground survives, independently of the colors of either painting.
 func (m *Map) CoverageRanges() {
-	for _, tile := range []terrain.Tile{terrain.TileHills1, terrain.TileMountain1, terrain.TileForest1, terrain.TileSwamp1, terrain.TileAllDesert1} {
-		m.coverageRange(tile)
+	for _, tile := range []terrain.Tile{terrain.TileHills1, terrain.TileMountain1, terrain.TileForest1, terrain.TileSwamp1, terrain.TileAllDesert1, terrain.TileVolcano} {
+		m.coverageRange(tile, false)
 		m.coverageBlocks(tile)
+		switch tile.TerrainType() {
+		case terrain.Hill, terrain.Mountain, terrain.Volcano:
+			m.coverageRange(tile, true)
+		}
 	}
+	m.coverageHighlands()
 }
 
 // Check overlapping blocks as a single surface at a fractional camera
@@ -80,8 +85,13 @@ func (m *Map) coverageBlocks(tile terrain.Tile) {
 	fmt.Printf("BLOCKS %v %v overlapping blocks, wrap and clearing passed\n", tile.TerrainType(), m.Plane)
 }
 
-func (m *Map) coverageRange(tile terrain.Tile) {
-	kind := tile.TerrainType()
+var highlandTiles = [...]terrain.Tile{terrain.TileHills1, terrain.TileMountain1, terrain.TileVolcano}
+
+func (m *Map) coverageRange(tile terrain.Tile, mixed bool) {
+	kind := tile.TerrainType().String()
+	if mixed {
+		kind += " mixed"
+	}
 	const size = 48 // 16 by 16 neighborhoods, each three tiles across
 	world := Map{Map: terrain.MakeMap(size, size), Plane: m.Plane}
 	fog := make(data.FogMap, size)
@@ -101,10 +111,15 @@ func (m *Map) coverageRange(tile terrain.Tile) {
 		world.Map.Terrain[x][y] = id
 		for i, d := range [...]image.Point{{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {-1, -1}, {1, -1}, {1, 1}, {-1, 1}} {
 			a, b := world.WrapX(x+d.X), y+d.Y
+			neighbor := id
+			if mixed {
+				// Alternate materials on both sides of the seam and under fog.
+				neighbor = highlandTiles[(mask/4+i)%len(highlandTiles)].Index(m.Plane)
+			}
 			if mask&(1<<i) != 0 {
-				world.Map.Terrain[a][b] = id
+				world.Map.Terrain[a][b] = neighbor
 			} else if (mask/16+i)%2 == 0 {
-				world.Map.Terrain[a][b] = id
+				world.Map.Terrain[a][b] = neighbor
 				fog[a][b] = data.FogTypeUnexplored
 			}
 		}
@@ -176,5 +191,76 @@ func (m *Map) coverageRange(tile terrain.Tile) {
 			}
 		}
 		fmt.Printf("RANGES %v %v %dpx 256 neighborhoods, 1024 edges passed\n", kind, m.Plane, w)
+	}
+}
+
+// Lay out all 3^4 combinations on grass with a tile between blocks.
+// The first column straddles longitude zero. The checks use the screen
+// positions of the four tile centers, independently of the shader.
+func (m *Map) coverageHighlands() {
+	const n = 27
+	world := Map{Map: terrain.MakeMap(n, n), Plane: m.Plane}
+	for _, col := range world.Map.Terrain {
+		for y := range col {
+			col[y] = terrain.TileGrasslands1.Index(m.Plane)
+		}
+	}
+	for combo := range 81 {
+		x, y := 3*(combo%9)-1, 3*(combo/9)
+		code := combo
+		for i := range 4 {
+			world.Map.Terrain[world.WrapX(x+i%2)][y+i/2] = highlandTiles[code%3].Index(m.Plane)
+			code /= 3
+		}
+	}
+	world.landscapeTexture()
+	defer world.landscape.texture.Deallocate()
+	var layer rangeLayer
+	for _, w := range []float64{12, 20, 58.5, 113.25} {
+		h := w * .9
+		var geo ebiten.GeoM
+		geo.Translate(1, 0)
+		geo.Scale(w, h)
+		geo.Translate(.37, .21)
+		dst := ebiten.NewImage(int(n*w)+1, int(n*h)+1)
+		layer.draw(dst, geo, &world, image.Rect(-1, 0, n-1, n), nil, getLandscape(), hdart.Landscape(m.Plane))
+		pixels := image.NewRGBA(dst.Bounds())
+		dst.ReadPixels(pixels.Pix)
+		dst.Deallocate()
+		vents := 0
+		for combo := range 81 {
+			x, y := 3*(combo%9)-1, 3*(combo/9)
+			cx, cy := geo.Apply(float64(x)+.5, float64(y)+.5)
+			for j := int(cy + .5); float64(j)+.5 < cy+h; j++ {
+				for i := int(cx + .5); float64(i)+.5 < cx+w; i++ {
+					if a := pixels.RGBAAt(i, j).A; a != 255 {
+						panic(fmt.Sprintf("%v highland block %d at %gpx has a hole at %d,%d (alpha %d)", m.Plane, combo, w, i, j, a))
+					}
+				}
+			}
+			for i := range 4 {
+				tile := world.Map.Terrain[world.WrapX(x+i%2)][y+i/2]
+				if tile != terrain.TileVolcano.Index(m.Plane) {
+					continue
+				}
+				a, b := cx+float64(i%2)*w, cy+float64(i/2)*h
+				// A solid surface alone could bury the crater. Require
+				// visible incandescent lava in the summit area of each.
+				lava := 0
+				for py := int(b - .31*h); py < int(b+.22*h); py++ {
+					for px := int(a - .27*w); px < int(a+.27*w); px++ {
+						c := pixels.RGBAAt(px, py)
+						if c.R > 210 && c.G > 52 && c.B < 112 && int(c.R)-int(c.G) > 32 {
+							lava++
+						}
+					}
+				}
+				if lava == 0 {
+					panic(fmt.Sprintf("%v buried volcano %d in block %d at %gpx", m.Plane, i, combo, w))
+				}
+				vents++
+			}
+		}
+		fmt.Printf("HIGHLANDS %v %gpx 81 solid combinations and %d visible vents passed\n", m.Plane, w, vents)
 	}
 }

@@ -8,9 +8,9 @@ import (
 )
 
 type Region struct {
-	Slopes, Ground  *ebiten.Image
-	Ranges          [4]*ebiten.Image // hills, forest, mountains, swamp
-	Volcanoes, Snow []*ebiten.Image
+	Slopes, Ground, Passes *ebiten.Image
+	Ranges                 [5]*ebiten.Image // hills, forest, mountains, swamp, calderas
+	Snow                   []*ebiten.Image
 	landmarks
 }
 
@@ -48,7 +48,6 @@ func (p plate) locations(r *landmarks, order ...int) [12]*ebiten.Image {
 }
 
 var features = [...]plate{
-	{file: "relief", three: true, ys: [2]int{418, 825}, xs: [3][3]int{2: {418, 830}}},
 	{file: "sites", three: true, ys: [2]int{430, 831}},
 	{file: "crossings", three: true, ys: [2]int{574, 916}, xs: [3][3]int{0: {418, 837}}},
 	{file: "marshes", ys: [2]int{362, 724}},
@@ -61,7 +60,7 @@ var features = [...]plate{
 // other sites without changing the Myrror set or uploading a second tower.
 var riftSites = sync.OnceValue(func() landmarks {
 	var sites landmarks
-	features[5].locations(&sites, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, OpenTower)
+	features[4].locations(&sites, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, OpenTower)
 	return sites
 })
 
@@ -72,29 +71,28 @@ func region(slopes, plane string, lowlands [12]*ebiten.Image) *Region {
 	}
 	return &Region{
 		Slopes: painting(slopes),
-		Ranges: [4]*ebiten.Image{
+		Ranges: [5]*ebiten.Image{
 			painting(plane + "_hills"), painting(plane + "_groves"),
 			painting(plane + "_peaks"), painting(plane + "_bogs"),
+			painting(plane + "_vents"),
 		},
 		Ground:    painting(plane + "_ground"),
 		landmarks: riftSites(),
-		Volcanoes: lowlands[4:8:8],
+		Passes:    painting(plane + "_passes"),
 		Snow:      lowlands[10:12:12],
 	}
 }
 
 var arcanus = sync.OnceValue(func() *Region {
-	base := features[0].cut()
-	r := region("downland", "arcanus", features[3].cut())
-	features[1].locations(&r.landmarks, 1, -1, 3, 4, 5, 6, 9, 10, 8)
-	other := features[2].locations(&r.landmarks, 0, 7)
-	r.Volcanoes = append(r.Volcanoes, base[8])
+	r := region("downland", "arcanus", features[2].cut())
+	features[0].locations(&r.landmarks, 1, -1, 3, 4, 5, 6, 9, 10, 8)
+	other := features[1].locations(&r.landmarks, 0, 7)
 	r.Snow = append(r.Snow, other[6:9]...)
 	return r
 })
 
 var myrror = sync.OnceValue(func() *Region {
-	return region("moorland", "myrror", features[4].cut())
+	return region("moorland", "myrror", features[3].cut())
 })
 
 func Landscape(plane data.Plane) *Region {

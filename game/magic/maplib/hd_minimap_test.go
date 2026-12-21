@@ -75,6 +75,12 @@ func TestMinimapLayer(t *testing.T) {
 	fog = nil
 	check("full exploration", true)
 	check("no fog", false)
+	m.Map.Terrain[2][0] = terrain.TileMountain1.Index(m.Plane)
+	m.Map.Terrain[0][0] = terrain.TileHills1.Index(m.Plane)
+	check("pass across the seam", true)
+	m.Map.Terrain[2][0] = terrain.TileVolcano.Index(m.Plane)
+	check("volcano replaces mountain", true)
+	check("stable mixed highlands", false)
 	transform.Translate(1, 0)
 	check("changed projection, same size", true)
 	transform.Scale(2, 2)

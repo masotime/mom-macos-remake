@@ -317,6 +317,14 @@ func placement(w, h, n int) []byte {
 			if n >= 4 && ((col > 0 && k == result[i-1]) || (i >= w && k == result[i-w]) || (col == w-1 && k == result[i-col])) {
 				continue
 			}
+			// Up to five positions can already be assigned (above and
+			// to either side, left and the wrapping right neighbor).
+			if n >= 6 && i >= w {
+				row := i - col - w
+				if k == result[row+(col+w-1)%w] || k == result[row+(col+1)%w] {
+					continue
+				}
+			}
 			result[i] = k
 			break
 		}
@@ -375,8 +383,6 @@ func (art *landscapeArt) drawRelief(screen *ebiten.Image, geo ebiten.GeoM, m *Ma
 			site = EncounterTypeChaosNode
 		}
 		art.landmark(screen, geo, r, site, float64(x)+.5, float64(y)+.94)
-	case terrain.Volcano:
-		paintFeature(screen, geo, m.brush(x, y, r.Volcanoes), cx, cy, 1.03+.14*g, .96+.31*f, 1)
 	}
 }
 

@@ -40,7 +40,7 @@ func TestPlanetSite(t *testing.T) {
 
 func TestReliefPlacement(t *testing.T) {
 	for _, w := range []int{5, 48, 60, 61} {
-		for n := 2; n <= 7; n++ {
+		for n := 2; n <= 9; n++ {
 			grid := placement(w, 40, n)
 			if !bytes.Equal(grid, placement(w, 40, n)) {
 				t.Fatal("placements changed on reload")
@@ -55,6 +55,13 @@ func TestReliefPlacement(t *testing.T) {
 				}
 				if n >= 4 && (v == grid[east] || i >= w && v == grid[i-w]) {
 					t.Fatalf("repeated form %d at %d/%d, width %d", v, i%w, i/w, w)
+				}
+				if n >= 6 && i >= w {
+					for _, dx := range []int{-1, 1} {
+						if grid[(i/w-1)*w+(i+w+dx)%w] == v {
+							t.Fatalf("repeated diagonal variant %d at %d/%d, width %d", v, i%w, i/w, w)
+						}
+					}
 				}
 			}
 		}
@@ -84,21 +91,21 @@ func TestReliefBoundaries(t *testing.T) {
 		fog[width-1][0], fog[width-1][1] = data.FogTypeVisible, data.FogTypeExplored
 		fog[0][2] = data.FogTypeExplored
 		for _, x := range []int{-width, 0, width} {
-			if got, _ := m.reliefShape(x, 1, terrain.Mountain, fog); got != 0b0001 {
+			if got, _ := m.reliefShape(x, 1, terrain.Mountain, fog); got != 0b0011 {
 				t.Fatalf("incorrect flank at longitude %d: %+v", x, got)
 			}
-			if _, joins := m.reliefShape(x-1, 1, terrain.Mountain, fog); joins[1] != 1 {
+			if _, joins := m.reliefShape(x-1, 1, terrain.Mountain, fog); joins[1] != 2 {
 				t.Fatal("a hidden diagonal filled the corner")
 			}
 		}
 		fog[0][0] = data.FogTypeVisible
-		if _, joins := m.reliefShape(-1, 1, terrain.Mountain, fog); joins[1] != 2 {
+		if _, joins := m.reliefShape(-1, 1, terrain.Mountain, fog); joins[1] != 10 {
 			t.Fatal("expected continuous mountains across the seam")
 		}
 		rock, _ := m.reliefShape(0, 0, terrain.Mountain, nil)
 		hill, _ := m.reliefShape(0, 2, terrain.Hill, nil)
-		if rock&0b1000 != 0 || hill != 0 {
-			t.Fatal("relief crossed a pole or linked unlike terrain")
+		if rock&0b1000 != 0 || hill != 0b1000 {
+			t.Fatal("relief crossed a pole or missed an uphill connection")
 		}
 	}
 }

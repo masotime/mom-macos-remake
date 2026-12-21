@@ -207,7 +207,7 @@ func (q *audit) terrain() {
 		// gap, an elbow, branches and a dense stand should all read at once.
 		key := map[rune]terrain.Tile{
 			'M': terrain.TileMountain1, 'H': terrain.TileHills1, 'F': terrain.TileForest1, 'S': terrain.TileSwamp1,
-			'~': terrain.TileShore1_00000001, 'R': terrain.TileRiver0001, 'D': terrain.TileAllDesert1,
+			'~': terrain.TileShore1_00000001, 'R': terrain.TileRiver0001, 'D': terrain.TileAllDesert1, 'V': terrain.TileVolcano,
 		}
 		ranges := func(n int, rows []string) {
 			reset()
@@ -287,6 +287,34 @@ func (q *audit) terrain() {
 			".H..M..F..S..D",
 			".HH.MM.FF.SS.D",
 			"..............",
+		})
+		// A straight range on each axis, a lone cone and a diagonal
+		// gap, all three passes, a volcanic ring and a mixed block.
+		ranges(39, []string{
+			"..............",
+			".HHMMVVVVVHH..",
+			"...........M..",
+			".V..HHM.M..V..",
+			"..V.HVV.V..V..",
+			"....VVM.H..V..",
+			".VVV.......V..",
+			".V.V.MMVVHHM..",
+			".VVV..........",
+			"..............",
+		})
+		// Coastal bend across the meridian, then a chain of overlapping
+		// squares with alternating rock types and open shoulders.
+		ranges(41, []string{
+			"~~~~~~~~~~~~~~",
+			"~~~~HHHF~~~~~~",
+			"~~~~HHFF~~.V.~",
+			"~~~~DHVV~~.V.~",
+			"~~~RRHVM~~.H.~",
+			"~~~~FHMM~~.M.~",
+			"~~~~~~~~~~.V.~",
+			".HVVVMHMMMHH.~",
+			".HMHVVVVHMVV.~",
+			".............~",
 		})
 		m.CoverageRanges()
 	}

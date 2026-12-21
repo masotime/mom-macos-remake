@@ -75,34 +75,37 @@ func coverage(corners vec4, p vec2) float {
     return max(max(corners.x*a.x,corners.y*b.x)*a.y,max(corners.w*a.x,corners.z*b.x)*b.y)
 }
 
-// One quadrant per material. Filter inside the gutter so taps never
-// pick up a neighboring texture at very small map scales.
-func tap(cell, uv vec2) vec3 {
+// Ground and Passes use one quadrant per material. Filter inside the
+// gutter so taps never pick up neighboring textures at low zoom.
+func tap(cell, uv vec2, pass bool) vec3 {
     at := .5*(cell+.012+.976*clamp(uv,vec2(0.),vec2(1.)))
-    return imageSrc3UnsafeAt(imageSrc0Origin()+at*imageSrc3Size()).rgb
+    if pass {
+        return imageSrc3UnsafeAt(imageSrc0Origin()+at*imageSrc3Size()).rgb
+    }
+    return imageSrc1UnsafeAt(imageSrc0Origin()+at*imageSrc1Size()).rgb
 }
 
-func sample(cell, uv, pixel vec2) vec3 {
+func sample(cell, uv, pixel vec2, pass bool) vec3 {
     a := pixel*vec2(.33,.161)
     b := pixel*vec2(-.161,.33)
-    return .25*(tap(cell,uv+a)+tap(cell,uv-a)+tap(cell,uv+b)+tap(cell,uv-b))
+    return .25*(tap(cell,uv+a,pass)+tap(cell,uv-a,pass)+tap(cell,uv+b,pass)+tap(cell,uv-b,pass))
 }
 
 // Crossfade opposite margins in world coordinates. Mirroring would
 // invert the lighting and make trees grow upside down.
-func strip(cell, uv, pixel vec2) vec3 {
-    a := sample(cell,uv,pixel)
+func strip(cell, uv, pixel vec2, pass bool) vec3 {
+    a := sample(cell,uv,pixel,pass)
     if uv.x < .15 {
-        return mix(sample(cell,uv+vec2(.85,0.),pixel),a,smoothstep(.0,.15,uv.x))
+        return mix(sample(cell,uv+vec2(.85,0.),pixel,pass),a,smoothstep(.0,.15,uv.x))
     }
     return a
 }
 
-func ground(cell, at, pixel vec2) vec3 {
+func ground(cell, at, pixel vec2, pass bool) vec3 {
     uv := .85*fract(at)
-    a := strip(cell,uv,pixel)
+    a := strip(cell,uv,pixel,pass)
     if uv.y < .15 {
-        return mix(strip(cell,uv+vec2(0.,.85),pixel),a,smoothstep(.0,.15,uv.y))
+        return mix(strip(cell,uv+vec2(0.,.85),pixel,pass),a,smoothstep(.0,.15,uv.y))
     }
     return a
 }
@@ -120,7 +123,7 @@ func material(kind float, p, delta vec2, land vec3) vec3 {
         pitch = vec2(cycles(3.1),.32)
     }
     at := p*pitch + vec2(.163,.402) + land.xy*.058 + vec2(.013*p.y,-p.x*cycles(30))
-    return ground(cell,at,.85*pitch*delta)
+    return ground(cell,at,.85*pitch*delta,false)
 }
 
 func dunes(p, local, f, delta, arms vec2, sides, corners vec4, land, fold, grain vec3) vec4 {
@@ -155,7 +158,113 @@ func dunes(p, local, f, delta, arms vec2, sides, corners vec4, land, fold, grain
     return vec4(clamp(col,vec3(0),vec3(1))*alpha,alpha)
 }
 
-func Fragment(dst vec4, src vec2, color vec4, links vec4) vec4 {
+// Encode hill, mountain and volcano in separate channels. A missing
+// neighbor contributes no material, including under unexplored fog.
+func rock(kind float) vec3 {
+    return max(vec3(0.),1.-abs(vec3(kind)-vec3(1.,2.,3.)))
+}
+
+// Interpolate the four visible summits around the fragment. Close to
+// a real pass, both tiles paint the same material in world coordinates.
+// A bend with no fourth tile may only see the two sides of each join.
+func geology(kind float, local vec2, edges, diagonals vec4) vec4 {
+    q := step(vec2(.5),local)
+    side := mix(edges.wx,edges.yz,q)
+    diag := mix(mix(diagonals.x,diagonals.y,q.x),mix(diagonals.w,diagonals.z,q.x),q.y)
+    offset := abs(local-.5)
+    allow := min(side,vec2(1.))
+    if diag < .5 {
+        allow *= smoothstep(vec2(.0),vec2(.171),.5-offset.yx)
+    }
+    w := smoothstep(vec2(.052),vec2(.948),offset)*allow
+    mixIn := smoothstep(vec2(.075),vec2(.485),offset)*allow
+    changed := mixIn*min(abs(side-kind),vec2(1.))
+    fraction := max(changed.x,changed.y)
+    if diag > .5 && diag != kind {
+        fraction = max(fraction,mixIn.x*mixIn.y)
+    }
+    if fraction <= 0. { return vec4(0) }
+    row := mix(rock(kind),rock(side.x),w.x)
+    other := mix(rock(side.y),rock(diag),w.x)
+    return vec4(mix(row,other,w.y),fraction)
+}
+
+// The four quadrants of Passes show the three different pairs of
+// highlands, plus the cooled basalt between adjacent volcanic vents.
+func slopes(cell, p, delta vec2, land vec3) vec3 {
+    pitch := vec2(cycles(2.38),.423)
+    at := p*pitch+vec2(.13,.572)+land.xy*.058+vec2(.023*p.y,-p.x*cycles(19))
+    return ground(cell,at,.85*pitch*delta,true)
+}
+
+func passColor(weights vec3, p, delta vec2, land vec3) vec3 {
+    // Favor the two strongest materials. Across a grass-to-basalt
+    // slope, show some granite outcrops before reaching dark cinders.
+    pairs := weights.xxy*weights.yzz
+    pairs *= pairs
+    meadow := .72*smoothstep(.411,.746,weights.x)
+    pairs.x += pairs.y*meadow
+    pairs.y *= 1.-meadow
+    pairs /= max(.000001,dot(pairs,vec3(1)))
+    var col vec3
+    if pairs.x > .0 { col += pairs.x*slopes(vec2(0.),p,delta,land) }
+    if pairs.y > .0 { col += pairs.y*slopes(vec2(1.,0.),p,delta,land) }
+    if pairs.z > .0 { col += pairs.z*slopes(vec2(0.,1.),p,delta,land) }
+    return col
+}
+
+func ventTap(cell, q vec2) vec4 {
+    uv := (cell+clamp(q,vec2(.008),vec2(.992)))/3.
+    return imageSrc2UnsafeAt(imageSrc0Origin()+uv*imageSrc2Size())
+}
+
+// One active summit per volcanic tile. Feather the lower scree and the
+// flanks that meet a saddle. Leave the lip and rising smoke sharp.
+func caldera(cell float, local, delta vec2, land, grain vec3, arms vec2) vec4 {
+    foot := min(local,1.-local)
+    if min(foot.x,foot.y) <= .051 { return vec4(0) }
+    index := vec2(mod(cell,3.),floor(cell/3.))
+    size := vec2(1.061,1.114)
+    offset := local-.5
+    tilt := vec2(fract(cell*.731+.102),fract(cell*.413))-.5
+    rel := offset+land.xy*.159+.06*tilt
+    uv := vec2(.5,.475)+rel*size
+    a := delta*size*vec2(.33,.161)
+    b := delta*size*vec2(-.161,.33)
+    vent := .25*(ventTap(index,uv+a)+ventTap(index,uv-a)+ventTap(index,uv+b)+ventTap(index,uv-b))
+    // Keep lava legible when a narrow flow and dark rock fall
+    // into the same screen pixel. Full-size vents need no bloom.
+    heat := smoothstep(.017,.064,delta.x)*smoothstep(.14,.445,vent.r-vent.b)
+    vent.rgb = min(vec3(vent.a),vent.rgb+heat*vec3(.39,.138,0.))
+    edge := min(uv,1.-uv)
+    fade := smoothstep(.012,.085,min(edge.x,edge.y))*smoothstep(.051,.148,min(foot.x,foot.y))
+    r := length(vec2(rel.x,(rel.y-.037)*1.135))
+    wear := smoothstep(.252,.455,r+.16*grain.x+.11*land.z)
+    fade *= 1.-wear*smoothstep(.276,.573,uv.y)
+    shoulder := max(arms.x*abs(offset.x),arms.y*abs(offset.y))
+    // Taper the sides, but never erode the crater lip to make a north pass.
+    lip := 1.-smoothstep(.128,.279,length(uv-vec2(.5,.327)))
+    return vent*fade*(1.-(1.-lip)*smoothstep(.171,.407,shoulder+.193*grain.y))
+}
+
+// A narrow crest joins the adjoining peaks, widening below each
+// summit. Bound the erosion so there is always rock across a pass,
+// and keep the outer 5% of each exposed side clear.
+func rockSide(local, f, arms vec2, land, fold, grain vec3, d float) float {
+    q := local-.5
+    offset := abs(q)
+    noise := .19*land.z-.182*fold.z+.177*grain.y
+    summit := q+land.xy*.152
+    summit.x *= 1.07-.75*summit.y
+    summit.y *= 1.06
+    rim := length(summit)-noise*.72
+    width := abs(mix(local,f,.826)-.5)+.10*smoothstep(vec2(.102),vec2(.49),offset.yx)
+    bridge := min(mix(1.,width.y,arms.x),mix(1.,width.x,arms.y))-noise
+    edge := min(min(bridge,rim),d*1.64+.044)
+    return (1.-smoothstep(.218,.412,edge))*(1.-smoothstep(.318,.447,d))
+}
+
+func Fragment(dst vec4, src vec2, color vec4, packed vec4) vec4 {
     p := color.xy
     local := color.zw
     delta := vec2(dfdx(p.x), dfdy(p.y))
@@ -166,15 +275,18 @@ func Fragment(dst vec4, src vec2, color vec4, links vec4) vec4 {
     warp := .541*land.xy+.114*fold.yz+.01*grain.xy
     f := local+clamp(warp,vec2(-.203),vec2(.203))*4.*local*(1.-local)
 
-    // Each channel carries an edge (NESW). A 2 also fills the preceding
-    // corner of a solid block. Diagonal contact alone leaves a pass.
-    sides := min(links,vec4(1))
-    corners := links-sides
+    // Each NESW channel holds an edge and the preceding corner.
+    links := floor(packed+.5)
+    edges := mod(links,4.)
+    diagonals := floor(links*.25)
+    sides := min(edges,vec4(1))
+    corners := min(diagonals,vec4(1))
     arms := mix(sides.wx,sides.yz,step(vec2(.5),local))
     source := floor(src-imageSrc0Origin()+.5)
     hill := source.x == 0.
     peaks := source.x == 2.
-    if source.x == 4. {
+    volcano := source.x == 4.
+    if source.x == 5. {
         return dunes(p,local,f,delta,arms,sides,corners,land,fold,grain)
     }
 
@@ -184,10 +296,11 @@ func Fragment(dst vec4, src vec2, color vec4, links vec4) vec4 {
     // Let individual crowns and peaks occupy more of the available
     // space without moving the center of a shared crossing.
     offset := abs(local-.5)
+    original := f
     if peaks {
         f = mix(local,f,.62)
         f = mix(vec2(.5),f,.836+.164*smoothstep(vec2(.364),vec2(.5),offset))
-    } else if !hill {
+    } else if !hill && !volcano {
         f = mix(local,f,.831)
         f = mix(vec2(.5),f,.885+.115*smoothstep(vec2(.252),vec2(.5),offset))
     }
@@ -206,12 +319,19 @@ func Fragment(dst vec4, src vec2, color vec4, links vec4) vec4 {
         rim = 1.-smoothstep(.345,.443,d)
     }
     alpha := max(rim*slope,interior)
-    if max(alpha,solid) <= 0. {
+    if max(alpha,solid) <= 0. && d > .449 && !volcano {
         return vec4(0)
     }
 
     var col vec3
-    if interior < 1. {
+    if volcano {
+        // The basalt layer only extends toward other highlands.
+        shoulders := max(arms.x*offset.x,arms.y*offset.y)
+        alpha = rockSide(local,original,arms,land,fold,grain,d)*smoothstep(.008,.295,shoulders)
+        if max(alpha,solid) > 0. {
+            col = slopes(vec2(1.),p,delta,land)
+        }
+    } else if interior < 1. {
         col = paint(cell+f,delta,true)
         vertical := gap.y < gap.x
         if nearest < .146 && ((vertical && arms.y>0.) || (!vertical && arms.x>0.)) {
@@ -238,9 +358,6 @@ func Fragment(dst vec4, src vec2, color vec4, links vec4) vec4 {
         alpha = max(interior,alpha*mix(1.,pigment,fade))
         interior = max(interior,solid*(1.-pigment))
     }
-    // Apply this last. No variation or edge fade may open a hole
-    // between the four tile centers, even at a wrapping longitude.
-    alpha = max(alpha,solid)
     if hill {
         wash := .31*smoothstep(.035,.136,land.z-.51*fold.x+.18*grain.z)
         if max(interior,wash) > 0. {
@@ -248,13 +365,26 @@ func Fragment(dst vec4, src vec2, color vec4, links vec4) vec4 {
             at := vec2(.174,.091)+p*freq+land.xy*.027+vec2(.023*p.y,-p.x*cycles(19))
             col = mix(col,paint(at,delta*freq,false),max(interior,wash))
         }
-    } else if interior > 0. {
+    } else if !volcano && interior > 0. {
         fill := material(source.x,p,delta,land)
         if peaks {
             tint := mix(vec3(.076,.025,-.057),vec3(-.03,-.051,.076),OtherPlane)
             fill += tint*(1.-fill.r)
         }
         col = mix(col,fill,interior)
+    }
+    if hill || peaks || volcano {
+        // Material indices 0, 2 and 4 use edge codes 1, 2 and 3.
+        rockMix := geology(1.+source.x*.5,local,edges,diagonals)
+        if rockMix.w > 0. {
+            joint := passColor(rockMix.xyz,p,delta,land)
+            // Disturb the blend inside the slope, keeping both ends fixed.
+            noise := .71*land.z+.5*fold.z+.37*grain.y+.37*(joint.r-col.r)
+            w := rockMix.w
+            blend := smoothstep(.014,.996,w+noise*4.*w*(1.-w))
+            col = mix(col,joint,blend)
+            alpha = mix(alpha,rockSide(local,original,arms,land,fold,grain,d),w)
+        }
     }
     if source.x == 3. {
         // Keep standing water distinct from the grass on Arcanus.
@@ -264,5 +394,12 @@ func Fragment(dst vec4, src vec2, color vec4, links vec4) vec4 {
     }
     col = (col-.38)*vec3(1.116,1.11,1.05)+.408
     col *= 1.+.20*land.y+.066*grain.x+.045*(crown-.5)
-    return vec4(clamp(col,vec3(0),vec3(1))*alpha,alpha)
+    // No edge fade may open a gap between four tile centers.
+    alpha = max(alpha,solid)
+    result := vec4(clamp(col,vec3(0),vec3(1))*alpha,alpha)
+    if volcano {
+        vent := caldera(source.y,local,delta,land,grain,arms)
+        result = vent+result*(1.-vent.a)
+    }
+    return result
 }

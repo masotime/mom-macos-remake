@@ -500,7 +500,7 @@ game/magic/maplib/hd_terrain.go	landscapeArt.drawRelief	1	native 1	6361b593421c3
 game/magic/maplib/hd_terrain.go	loadLandscape	6	HD art 2 / native 3 / shader 1	a158595e7f9d2558d0772b6b
 game/magic/maplib/hd_terrain.go	paintFeature	1	native 1	eb540789ec191b491d2e6348
 game/magic/maplib/hdart/edge.go	outlined	1	composition 1	62f592ba010cc66018225651
-game/magic/maplib/hdart/land.go	region	6	HD art 6	7c141cf170da12884c8378f4
+game/magic/maplib/hdart/land.go	region	8	HD art 8	d3b363c9e667419a484c29c7
 game/magic/maplib/hdart/sheets.go	plate.cutFrom	1	native 1	74b20b36fe7157763c37cc90
 game/magic/maplib/hdart/sheets.go	plate.pixels	1	composition 1	55d33564450ad23afb0a6079
 game/magic/maplib/hdart/sheets.go	plate.upload	1	native 1	a269a46f40b4e8b591b59e8e
