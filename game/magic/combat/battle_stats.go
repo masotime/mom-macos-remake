@@ -185,9 +185,6 @@ func (u *ArmyUnit) armorPower(n int, t *units.StatTrace) int {
 		return 0
 	}
 	n += u.commonBonus(t) + t.Add("Holy Bonus", u.GetHolyBonusModifier())
-	if u.Unit.HasEnchantment(data.UnitEnchantmentChaosChannelsDemonSkin) {
-		n += t.Add("Demon Skin", 3)
-	}
 	if u.HasCurse(data.UnitCurseVertigo) {
 		n += t.Add("Vertigo", -1)
 	}

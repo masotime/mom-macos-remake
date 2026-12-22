@@ -690,7 +690,7 @@ func (unit *OverworldUnit) ResistanceEnchantmentBonus(enchantment data.UnitEncha
 func (unit *OverworldUnit) DefenseEnchantmentBonus(enchantment data.UnitEnchantment) int {
     switch enchantment {
         case data.UnitEnchantmentBlackChannels: return 1
-        case data.UnitEnchantmentChaosChannelsDemonSkin: return 3
+        case data.UnitEnchantmentChaosChannelsDemonSkin: return 2
         case data.UnitEnchantmentHolyArmor: return 2
         case data.UnitEnchantmentIronSkin: return 5
         case data.UnitEnchantmentStoneSkin:

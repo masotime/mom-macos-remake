@@ -8,7 +8,74 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
+	"github.com/kazzmir/master-of-magic/lib/optional"
 )
+
+func TestEntangleBeforeAttackerActs(t *testing.T) {
+	m, u := movementField(units.HighMenSpearmen)
+	u.Unit.AddEnchantment(data.UnitEnchantmentFlight)
+	m.Events = make(chan CombatEvent, 4)
+	m.NextTurn()
+	m.Turn = TeamDefender
+	m.NextUnit()
+	defender := m.DefendingArmy.units[0]
+	if m.SelectedUnit != defender || !m.CanMoveTo(u, 8, 5, false) {
+		t.Fatal("expected defender to go first and a three-step route before the cast")
+	}
+	remaining := defender.MovesLeft
+	cast := false
+	m.CastEnchantment(m.DefendingArmy, nil, data.CombatEnchantmentEntangle, func(ok bool) { cast = ok })
+	if !cast || !defender.MovesLeft.Equals(remaining) {
+		t.Fatal("cast failed or affected the caster's own troops")
+	}
+	m.DoneTurn()
+	if m.CurrentTurn != 1 || m.SelectedUnit != u || !u.MovesLeft.Equals(fraction.FromInt(2)) ||
+		m.CanMoveTo(u, 8, 5, false) || !m.CanMoveTo(u, 7, 5, false) {
+		t.Fatalf("first enemy turn: round %d, %v moves, speed %v", m.CurrentTurn, u.MovesLeft, u.GetMovementSpeed())
+	}
+	m.NextTurn()
+	if !u.MovesLeft.Equals(fraction.FromInt(2)) {
+		t.Fatal("penalty should apply exactly once on subsequent rounds", u.MovesLeft)
+	}
+	m.DefendingArmy.RemoveEnchantment(data.CombatEnchantmentEntangle)
+	m.NextTurn()
+	if !u.MovesLeft.Equals(fraction.FromInt(3)) {
+		t.Fatal("penalty survived dispel", u.MovesLeft)
+	}
+}
+
+func TestEntangleStopsSlowUnitsAndNewSummons(t *testing.T) {
+	m, u := movementField(units.HighMenSpearmen)
+	m.NextTurn()
+	m.AddEnchantment(m.DefendingArmy.Player, data.CombatEnchantmentEntangle)
+	if !u.MovesLeft.IsZero() || m.ChooseNextUnit(TeamAttacker) != nil {
+		t.Error("one-move enemy still eligible for orders")
+	}
+	newcomer := m.addNewUnit(m.AttackingArmy.Player, 7, 5, units.PhantomBeast, units.FacingDown, true)
+	if newcomer == nil || !newcomer.MovesLeft.Equals(fraction.FromInt(1)) {
+		t.Fatal("summon bypassed Entangle on arrival")
+	}
+	newcomer.MovesLeft = fraction.Make(1, 2)
+	m.DefendingArmy.RemoveEnchantment(data.CombatEnchantmentEntangle)
+	m.AddEnchantment(m.DefendingArmy.Player, data.CombatEnchantmentEntangle)
+	if !newcomer.MovesLeft.Equals(fraction.Make(1, 2)) || !u.MovesLeft.IsZero() {
+		t.Fatal("recasting changed movement already below the limit")
+	}
+}
+
+func TestRemoteEntangleUsesCurrentController(t *testing.T) {
+	m, u := movementField(units.HighMenSpearmen)
+	m.AttackingArmy.Id, m.DefendingArmy.Id = 1, 2
+	m.NextTurn()
+	d := m.DefendingArmy.units[0]
+	u.setConfusionAction(ConfusionActionEnemyControl)
+	d.setConfusionAction(ConfusionActionEnemyControl)
+	event := &RemoteAddArmyEnchantmentEvent{Type: RemoteAddArmyEnchantmentType, ArmyId: m.AttackingArmy.Id, Enchantment: data.CombatEnchantmentEntangle}
+	m.HandleRemoteEvent(optional.Empty[SpellSystem](), optional.Empty[AddDamageIndicators](), event)
+	if !u.MovesLeft.IsZero() || !d.MovesLeft.Equals(fraction.FromInt(1)) {
+		t.Fatalf("movement after remote cast: enemy %v, ally %v", u.MovesLeft, d.MovesLeft)
+	}
+}
 
 func TestRoundWebAndSelection(t *testing.T) {
 	m := strategicFixture(true, units.Pegasai, units.Pegasai)

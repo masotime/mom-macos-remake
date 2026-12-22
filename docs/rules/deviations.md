@@ -37,3 +37,15 @@ The [Classic formula](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafa
 HD adds creature mana costs after the undead surcharge, including Torin. [Conjurer](../../game/magic/player/player.go) charges 75% of this subtotal, rounding the payment down once. Add unit, city and global enchantments at full cost. Channeler then halves the combined bill, rounding down again. Five one-mana spirits cost three. With another four mana of enchantments and both retorts, the payment is three. One spirit alone costs zero with Conjurer.
 
 The same rule applies to rivals, monthly settlement, shortage warnings and combat reserves. The [mana ledger](../../game/magic/cityview/empire.go) itemizes gross costs and gives each discount its own line. Spell prices, research, Time Stop and the [Classic garrison eviction score](../../game/magic/game/garrison.go) keep their previous rules. See [settlement](../../game/magic/game/upkeep_test.go) and [combined discounts](../../game/magic/cityview/empire_test.go).
+
+## Demon Skin
+
+The 1.31 Chaos Channels description promises +2 defense. The original game adds three on the map, then [applies the same mutation twice in battle](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/COMBINIT.c#L1478-L1485) for +6.
+
+HD grants +2 once in the [unit calculation](../../game/magic/units/overworld.go). The [battle calculation](../../game/magic/combat/battle_stats.go) inherits it. Existing enchanted units use the same rule when loaded. Other armor sources still stack normally. [Regression check](../../game/magic/combat/mutations_test.go) covers the map, battle, Mithril, inspection totals and removal.
+
+## Entangle on the casting turn
+
+In 1.31 the [cast](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L10760-L10785) leaves movement unchanged until [both armies refresh](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L2435-L2456). A defender can cast before the attacker moves and still give the attacker a full turn.
+
+In HD a successful [cast](../../game/magic/combat/model.go) immediately caps each enemy's remaining moves at its normal allowance minus one, with a minimum of zero. A three-move flyer can move two squares that turn. A one-move unit can still retaliate. Enemy summons arrive with the same limit. Current control determines the affected side, including under Confusion. Recasting cannot restore spent moves. [Round tests](../../game/magic/combat/round_test.go) cover the first enemy turn, cached paths, later rounds, summons, dispel and remote casts.

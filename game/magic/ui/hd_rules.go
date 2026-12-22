@@ -54,9 +54,12 @@ func ruleDescription(e help.HelpEntry) string {
 			return text
 		}
 	}
-	// Keep the catalog's target, price, upkeep and spell classification.
+	// Keep the catalog metadata except for Entangle's incorrect target.
 	var title, body string
 	switch key {
+	case 0xcfc17c3cfdc34afe, 0xe21bde91d4833f63:
+		title = "ENTANGLE"
+		body = "Immediately reduces each enemy unit’s movement allowance by 1, including flying units. The penalty applies each round and to new summons. Units with no movement left can still strike back when attacked."
 	case 0xa91b00bb0b3ca2b7, 0x7690d88b73c46f49:
 		title = "WEB"
 		body = "A web has 12 strength. A trapped unit tries to break free once per round. It can move next round after breaking free, but stays grounded. Dispelling Web restores flight from magic or Demon Wings. Natural flyers stay grounded for this battle."
@@ -80,5 +83,9 @@ func ruleDescription(e help.HelpEntry) string {
 	if !strings.EqualFold(e.Headline, title) {
 		return e.Text
 	}
-	return e.Text[:strings.LastIndexByte(e.Text, '\x14')+1] + body
+	header := e.Text[:strings.LastIndexByte(e.Text, '\x14')+1]
+	if title == "ENTANGLE" {
+		header = strings.Replace(header, "flying units", "all enemy units", 1)
+	}
+	return header + body
 }

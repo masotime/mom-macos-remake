@@ -2230,6 +2230,13 @@ func (model *CombatModel) AddEnchantment(player ArmyPlayer, enchantment data.Com
 
     if !model.GetArmyForPlayer(player).AddEnchantment(enchantment) { return false }
     model.refreshBattleStats()
+    if enchantment == data.CombatEnchantmentEntangle {
+        // Both sides received their moves at the start of the round. Cap
+        // outstanding orders now without refunding spent moves on a recast.
+        for _, u := range model.controlledUnits(model.GetOppositeArmyForPlayer(player)) {
+            u.MovesLeft = u.MovesLeft.Min(u.GetMovementSpeed())
+        }
+    }
     return true
 }
 
@@ -2253,7 +2260,6 @@ func (model *CombatModel) addNewUnit(player ArmyPlayer, x int, y int, unit units
         Moving: false,
         X: x,
         Y: y,
-        MovesLeft: fraction.FromInt(unit.MovementSpeed),
         LastTurn: model.CurrentTurn-1,
         Summoned: summoned,
         awaitingStats: summoned,
@@ -2276,6 +2282,8 @@ func (model *CombatModel) addNewUnit(player ArmyPlayer, x int, y int, unit units
         model.AttackingArmy.units = append(model.AttackingArmy.units, &newUnit)
     }
 
+    // Entangle depends on the side that controls the new arrival.
+    newUnit.MovesLeft = newUnit.GetMovementSpeed()
     army := model.GetArmy(&newUnit)
     model.recordSummon(army, &newUnit, slot)
     return &newUnit
@@ -4510,10 +4518,9 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
 
         case RemoteAddArmyEnchantmentType:
             event := event.(*RemoteAddArmyEnchantmentEvent)
-            army := model.GetArmyById(event.ArmyId)
-            enchantment := event.Enchantment
-            army.AddEnchantment(enchantment)
-            model.refreshBattleStats()
+            if army := model.GetArmyById(event.ArmyId); army != nil {
+                model.AddEnchantment(army.Player, event.Enchantment)
+            }
 
         case RemoteRemoveUnitEnchantmentType:
             event := event.(*RemoteRemoveUnitEnchantmentEvent)
