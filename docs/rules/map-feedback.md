@@ -12,6 +12,10 @@ In an isolated copy of Freya’s tenth turn, the cast revealed all 16 previously
 
 ## Detect Magic
 
+When a rival enchants a visible unit, the [notice](../../game/magic/game/hd_detect.go) points to its square and stays there until you click or press Escape, Enter or Space. It chooses the side that covers fewer known towns and visible armies. The gold marker sits under the town name and spell effect. The portrait and name identify the recipient even when a town or another unit covers it. The game [records the target at cast time](../../game/magic/game/spell_reports.go) so a recall, transformation or invisibility cannot disclose a new location. [Sight, contact and Enemy Spells](dispels.md) still determine what the player learns.
+
+In the [witness check](../../macos/coverage/README.md#detect-magic-on-the-map-and-in-a-town), compare the active spell in WU062 with the held notice in WU150. For a manual check, dismiss with Escape after the animation stops. Check for a single history entry and the original plane, zoom and camera. [Layout tests](../../game/magic/game/spell_reports_test.go) cover both sides of the target and the first and last rows.
+
 Rival [unit, hero, champion and item arrivals](../../game/magic/game/game.go) now play the same 0–400 sequence as a personal summon. They used to skip to tick 300. Reporting still requires Detect Magic, contact and Enemy Spells. The visitor starts below the circle, the caster raises a hand, and the report waits for acknowledgement. No rival coordinates or private item or hero details are added. The [Studio](../../macos/studios/README.md#summoning) can preview this full report or jump to the release for development. Check `TestSummoningControls` and `TestReportHold`.
 
 The [campaign checks](../../macos/coverage/probe_ceremonies.go.txt) assert a start at tick zero. With the packaged Mac movies, all 14 wizards plus a repeat of Merlin rendered at ticks 1, 52 and 600. A new click at 605 closed each report on release at 606. Compare the Sky Drake just emerging at `CM08-018` with its full arrival at `CM08-188` and the held report at `CM08-600`.

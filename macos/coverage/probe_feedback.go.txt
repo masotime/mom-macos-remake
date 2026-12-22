@@ -38,9 +38,9 @@ func init() {
 	probes["battlehelp"] = (*audit).battleHelp
 	probes["finds"] = (*audit).finds
 	probes["returning"] = (*audit).returning
-	// These two need a specific campaign roster. Keep the ordinary
-	// no-argument suite runnable on its historical starting save.
+	// Keep focused roster checks out of the historical comparison suite.
 	if os.Getenv("MOM_PROBES") != "" {
+		probes["garrison"] = (*audit).garrison
 		probes["metals"] = (*audit).metals
 		probes["nodecast"] = (*audit).nodecast
 	}
@@ -900,6 +900,75 @@ func (q *audit) metals() {
 		u := units.MakeOverworldUnit(units.Longbowmen, 0, 0, data.PlaneArcanus)
 		u.SetWeaponBonus(w)
 		show(u, fmt.Sprintf("WM%d", i), false)
+	}
+}
+
+// Hover the first and last columns and the second row, then leave the
+// grid and inspect a guard. Use the actual town update and draw loops.
+func (q *audit) garrison() {
+	defer panelSession()()
+	p := q.Model.GetHumanPlayer()
+	c := testTown(p.FindFortressCity(), false)
+	selected, stacks := p.SelectedStack, p.Stacks
+	defer func() { p.SelectedStack, p.Stacks = selected, stacks }()
+	var guards []units.StackUnit
+	for i, raw := range []units.Unit{units.HighElfSwordsmen, units.Longbowmen, units.OrcShamans, units.Pegasai, units.DraconianHalberdiers, units.HighMenMagician, units.Berserkers, units.Catapult, units.WarMammoths} {
+		u := units.MakeOverworldUnitFromUnit(raw, c.X, c.Y, c.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
+		switch i {
+		case 4:
+			u.SetBusy(units.BusyStatusPatrol)
+		case 8:
+			u.SetBusy(units.BusyStatusStasis)
+		}
+		guards = append(guards, u)
+	}
+	p.SelectedStack = nil
+	stack := player.MakeUnitStackFromUnits(guards)
+	p.Stacks = []*player.UnitStack{stack}
+	open := func(y coroutine.YieldFunc) { q.doCityScreen(y, c, p, building.BuildingNone) }
+	advance(open, func(t int) bool {
+		switch t {
+		case 1:
+			panelPoint(225, 110, "")
+		case 16:
+			q.window("GH01")
+			panelPoint(309, 110, "")
+		case 32:
+			q.window("GH02")
+			panelPoint(282, 129, "")
+		case 48:
+			q.window("GH03")
+			panelPoint(308, 129, "")
+		case 50:
+			q.window("GH04")
+			panelPoint(309, 110, "right")
+		case 51:
+			panelPoint(309, 110, "")
+		case 70:
+			q.window("GH05")
+			return true
+		}
+		return false
+	})
+	if p.SelectedStack != nil || guards[4].GetBusy() != units.BusyStatusPatrol || guards[8].GetBusy() != units.BusyStatusStasis {
+		panic("inspecting the garrison changed a selection or order")
+	}
+	advance(open, func(t int) bool {
+		switch t {
+		case 5:
+			panelPoint(309, 110, "left")
+		case 6:
+			panelPoint(309, 110, "up")
+		default:
+			panelPoint(309, 110, "")
+		}
+		if t > 12 {
+			panic("clicking the guard did not leave town")
+		}
+		return false
+	})
+	if p.SelectedStack != stack || guards[4].GetBusy() != units.BusyStatusPatrol {
+		panic("clicking a guard must select its stack and retain patrol")
 	}
 }
 

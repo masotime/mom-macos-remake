@@ -71,19 +71,30 @@ var ritualShader = sync.OnceValue(func() *ebiten.Shader {
 })
 
 func (game *Game) drawRitual(dst *ebiten.Image, tileX, tileY, index int, name string, tick, duration int, report *GameEventUnitSpell) {
+	m := game.Model.CurrentMap()
+	cam := game.hd.project(game.Camera, m.Height())
+	x := cam.X + m.XDistance(cam.X, tileX)
+	tile := game.hd.tileRect(cam, x, tileY)
+	var world Overworld
+	if report != nil {
+		// The reported unit may be inside a named town. Highlight the ground
+		// before drawing its occupants. Let the ring pass over the pointer.
+		world = game.currentOverworld()
+		center := tile.Min.Add(tile.Max).Div(2).Sub(game.hd.mapRect().Min)
+		size := tile.Dy() - 4
+		world.castMarker = bounds(center.X-size/2, center.Y-size/2, size, size)
+		game.drawMapLayer(dst, &world, nil, game.HudUI)
+	}
 	// A modal may have taken over input while the spell was in flight.
 	// Its backing map still owns the effect and the same camera transform.
 	if game.hd.backdrop != nil {
 		dst = game.hd.backdrop
 	}
-	m := game.Model.CurrentMap()
-	cam := game.hd.project(game.Camera, m.Height())
-	x := cam.X + m.XDistance(cam.X, tileX)
-	tile := game.hd.tileRect(cam, x, tileY)
+	field := dst.SubImage(game.hd.mapRect()).(*ebiten.Image)
 	if report != nil {
-		game.drawDetectedUnit(dst, report, tile)
+		world.drawDetectedUnit(field, report, tile)
 	}
-	drawCastAura(dst.SubImage(game.hd.mapRect()).(*ebiten.Image), tile, tick, duration, index, name)
+	drawCastAura(field, tile, tick, duration, index, name)
 }
 
 func drawCastAura(dst *ebiten.Image, tile image.Rectangle, tick, duration, index int, name string) {

@@ -39,7 +39,7 @@ game/game.go	(GetCityImage|Overworld.DrawFog|Overworld.DrawMinimap)	*	upstream	w
 game/game.go	Game.GetWizardAnimal	source	upstream	notices,fizzle	Shared Classic familiar helper. HD notices and counterspells use the new familiar art.
 game/hd_advisors.go	.*	draw	native	council	Fades a full resolution vector chart with live name labels.
 game/hd_art.go	.*	draw	native	watch	Filtered compositing of HD world art or a scaled full panel.
-game/hd_detect\.go	Game\.drawDetectedUnit	region	native	witness	Crop the leather caption bar from the HD sheet and clip the selection border to the overland viewport.
+game/hd_detect\.go	Overworld\.drawDetectedUnit	region	native	witness	Crop the HD leather sheet for the notice beside the target. The pointer, portrait and text share the map clip.
 game/hd_fog.go	.*	draw	native	terrain,works	Live visibility mask and edge treatment from explored tiles.
 game/hd_founding\.go	DrawFounding	region	native	notices	Clip the crew to the far side of the HD wagon while the first figure steps out.
 game/hd_founding\.go	buildDwelling	*	native	notices	Reveal the painted OutpostDwelling in bands, then draw the full house with linear filtering.
@@ -75,7 +75,6 @@ maplib/map.go	Map.DrawMinimap	*	upstream	watch,works,roster	Army, city, world, s
 maplib/map.go	Map\.(DrawLayer2|DrawLayer2Internal|DrawTileLayer2)	*	native	terrain,works	Second-layer dispatch includes node influence and construction previews. ExtraMagicNode has an HD branch and no other extra draws archive pixels here.
 maplib/map\.go	Map\.DrawLayer1	helper	native	terrain,works	Draw HD node lights over the landscape and behind labels through the second layer visitor.
 mastery/hd.go	.*	*	native	crown,ending	Full-frame laboratory, warning, spiral and globes textured from the live planes.
-mastery/mastery.go	.*	source	timing	crown,ending	Original animation lengths and the cinematic timeline remain. The warning, vortex and finale have HD drawers including the standalone winner.
 mouse/mouse.go	.*	*	upstream	pointers	MagicGame.Draw returns before drawing the Classic cursor. HD uses the Mac pointer and the tactical cursor layer.
 scale/scale.go	.*	draw	bridge		Shared coordinate transform for both editions. Each caller's source pixels are reviewed at the call site.
 settings/settings.go	.*	source	layout	preferences	Original panel and button bounds for display options and commands. HD draws the settings panel, keys and decisions separately.
@@ -139,7 +138,6 @@ combat/hd_.*	.*	region	native	fields,siege,orders,muster	The figure cells, groun
 game/game.go	Game.confirmLairEncounter	animation	native	sites	EncounterArtOn selects the plane and site artwork.
 game/hd_settlement.go	razeOptions	animation	native	choices	The single-frame animation carries the painted town.
 game/hd_(ritual|watch)\.go	.*	region	native	rituals,watch	Overland clip region or a section of the HD leather.
-mastery/mastery.go	.*	animation	timing	crown,ending	Timeline lengths for the spell and end sequences. The HD screens select the mastery renderer before entering the Classic draw.
 spellbook/spell.go	MakeSpellBookCastUI	region	upstream	books,study,grimoire,library	Noise bands belong to the Classic paper renderer. The HD book returns before composing them.
 spellbook/spell.go	ShowSpellBook	animation	timing	study,grimoire,library	Discovery frames for the Classic half-page renderer. HD shows its own discovery in the study book.
 summon/hd.go	.*	region	native	arrivals	Clip the arriving guest to the magic circle and the wizard to the chamber frame.

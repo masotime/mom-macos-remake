@@ -1285,9 +1285,21 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
                         ui.AddGroup(unitview.MakeUnitContextMenu(cityScreen.LbxCache, ui, useUnit, disband))
                     },
                     Draw: func(element *uilib.UIElement, screen *ebiten.Image) {
+                        hovered := ui.TooltipElement == element && cityScreen.BuildScreen == nil && ui.GetHighestLayerValue() == element.Layer
                         if scale.HD {
                             drawGarrison(screen, element.Rect, useUnit)
+                            if hovered {
+                                drawGarrisonHover(screen, element.Rect, useUnit)
+                            }
                             return
+                        }
+                        if hovered {
+                            // Keep the Classic name beside Units and off both rows of figures.
+                            name := units.DisplayName(useUnit)
+                            face := cityScreen.Fonts.SmallFont
+                            width := face.MeasureTextWidth(name, 1)
+                            size := min(1.0, 78 / max(1.0, width))
+                            face.PrintDropShadow(screen, scale.Scale(315 - width * size), scale.Scale(95.0), scale.Scale(size), ebiten.ColorScale{}, name)
                         }
                         var options colorm.DrawImageOptions
                         var matrix colorm.ColorM

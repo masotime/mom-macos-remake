@@ -1600,6 +1600,9 @@ func (game *Game) showOutpost(yield coroutine.YieldFunc, city *citylib.City, sta
                     quit = true
                 },
                 Tooltip: func(element *uilib.UIElement) (string, *font.Font) {
+                    if scale.HD {
+                        return cityview.GarrisonLabel(unit), fonts.SmallFont
+                    }
                     return units.DisplayName(unit), fonts.SmallFont
                 },
                 Draw: func(element *uilib.UIElement, screen *ebiten.Image){
@@ -6818,6 +6821,7 @@ type Overworld struct {
     FogBlack *ebiten.Image
     mist *hdFog
     fitViewport bool // The town inset already has its own placement and scale.
+    castMarker image.Rectangle // Local map pixels below town labels and army portraits.
     drawRoute func(*Overworld)
 }
 
@@ -6849,6 +6853,9 @@ func (overworld *Overworld) DrawOverworld(screen *ebiten.Image, geom ebiten.GeoM
     animationTick := overworld.Counter / 8
     if scale.HD { animationTick = overworld.Counter }
     overworld.Map.DrawLayer1(overworld.Camera, animationTick, overworld.ImageCache, screen, geom, overworld.Fog)
+    if !overworld.castMarker.Empty() {
+        drawSelectionBorder(screen, overworld.castMarker, overworld.Counter)
+    }
 
     convertTileCoordinates := func(x int, y int) (int, int) {
         outX := x * tileWidth
@@ -7115,8 +7122,7 @@ func (game *Game) Draw(screen *ebiten.Image){
     }
 }
 
-func (game *Game) DrawGame(screen *ebiten.Image){
-
+func (game *Game) currentOverworld() Overworld {
     var cities []*citylib.City
     var citiesMiniMap []maplib.MiniMapCity
     var stacks []*playerlib.UnitStack
@@ -7154,7 +7160,7 @@ func (game *Game) DrawGame(screen *ebiten.Image){
     }
     */
 
-    overworld := Overworld{
+    return Overworld{
         Camera: game.Camera,
         Counter: useCounter,
         Map: game.Model.CurrentMap(),
@@ -7167,7 +7173,10 @@ func (game *Game) DrawGame(screen *ebiten.Image){
         Fog: fog,
         ShowAnimation: game.State == GameStateUnitMoving,
     }
+}
 
+func (game *Game) DrawGame(screen *ebiten.Image){
+    overworld := game.currentOverworld()
     if scale.HD {
         game.drawMapLayer(screen, &overworld, nil, game.HudUI)
         return

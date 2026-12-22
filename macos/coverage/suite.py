@@ -64,7 +64,7 @@ AFTER_ONLY={"founding","accounts","fieldorders","tribute","holdout","ground","sc
 # registered for focused runs, outside the fixed before/after comparison.
 FOCUSED = {
     "actors", "apparition", "autocast", "battlehelp", "buildturn", "census",
-    "chamber", "corruption", "detected", "familiars", "finds", "firelight", "idle", "income",
+    "chamber", "corruption", "detected", "familiars", "finds", "firelight", "garrison", "idle", "income",
     "leaves", "metals", "names", "nodecast", "owners", "phantoms", "raising",
     "returning", "townorder", "victors", "witness",
 }

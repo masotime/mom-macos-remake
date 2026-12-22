@@ -4,8 +4,30 @@ import (
 	"image"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
+
+func TestGarrisonLabel(t *testing.T) {
+	guard := units.MakeOverworldUnit(units.HighElfSwordsmen, 0, 0, data.PlaneArcanus)
+	for status, want := range map[units.BusyStatus]string{
+		units.BusyStatusNone:   "High Elf Swordsmen",
+		units.BusyStatusPatrol: "High Elf Swordsmen  ·  On patrol",
+		units.BusyStatusStasis: "High Elf Swordsmen  ·  Stasis",
+	} {
+		guard.SetBusy(status)
+		if got := GarrisonLabel(guard); got != want || guard.GetBusy() != status {
+			t.Errorf("hovering %v guard gave %q, want %q", status, got, want)
+		}
+	}
+	h := hero.MakeHeroSimple(hero.HeroBrax)
+	h.SetName("Stonehand")
+	if got := GarrisonLabel(h); got != "Stonehand" {
+		t.Fatal("lost hero name", got)
+	}
+}
 
 func TestPlotCaptionBox(t *testing.T) {
 	for _, origin := range []image.Point{image.Pt(4, 101), image.Pt(56, 43)} {

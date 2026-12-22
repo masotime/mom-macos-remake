@@ -68,6 +68,7 @@ type GameEventUnitSpell struct {
 	Spell          spellbook.Spell
 	Animation      int
 	Caster, Target string
+	Portrait       units.UnitId
 }
 
 func (g *Game) observeUnitSpell(caster *player.Player, target units.StackUnit, spell spellbook.Spell, animation int) *GameEventUnitSpell {
@@ -82,6 +83,7 @@ func (g *Game) observeUnitSpell(caster *player.Player, target units.StackUnit, s
 	return &GameEventUnitSpell{
 		Pos:   data.PlanePoint{X: target.GetX(), Y: target.GetY(), Plane: target.GetPlane()},
 		Spell: spell, Animation: animation, Caster: observedCaster(h, caster), Target: units.DisplayName(target),
+		Portrait: target.GetRawUnit().GetId(),
 	}
 }
 

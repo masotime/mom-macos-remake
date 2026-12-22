@@ -90,6 +90,27 @@ func drawCityButton(screen *ebiten.Image, r image.Rectangle, label string, enabl
 func drawGarrison(screen *ebiten.Image, r image.Rectangle, u units.StackUnit) {
 	drawTownUnit(screen, r, u, true)
 }
+
+// GarrisonLabel describes the two orders that dim a friendly portrait.
+// Scouted towns only disclose the visible unit's name.
+func GarrisonLabel(u units.StackUnit) string {
+	name := units.DisplayName(u)
+	switch u.GetBusy() {
+	case units.BusyStatusPatrol:
+		return name + "  ·  On patrol"
+	case units.BusyStatusStasis:
+		return name + "  ·  Stasis"
+	}
+	return name
+}
+
+func drawGarrisonHover(dst *ebiten.Image, cell image.Rectangle, u units.StackUnit) {
+	// The space beside Units stays clear even with two full rows. A floating
+	// tooltip over the second row would hide the portraits in the first.
+	skin.Outline(dst, cell, skin.Gold, 1)
+	skin.Center(dst, GarrisonLabel(u), image.Rect(235, 92, 315, 101), 6.8, skin.Cream, 1)
+}
+
 func drawTownUnit(screen *ebiten.Image, r image.Rectangle, u units.StackUnit, showStatus bool) {
 	pic := skin.UnitPortrait(u)
 	area := scale.ScaleRect(r).Inset(5)

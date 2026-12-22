@@ -114,6 +114,8 @@ python3 macos/with_go_cache.py python3 macos/coverage/render.py \
   --load "$CHECK_SAVE" --out "$out" witness
 ```
 
+Compare WU062 and WU150. The notice should point at the visible recipient's square during the ritual and stay up afterward. Check the pictured unit against its name, especially inside a town. The tile outline must leave the nameplate and the spell clear. To check Escape manually, wait until the effect ends, dismiss it and confirm the previous map view returns. The automated run uses a click.
+
 The [source register](routes.tsv) includes both comparison and focused probes. The [comparison suite](suite.py) keeps the latter separate because some need particular saves. A reference to a focused probe in the review does not count as a recorded block in a comparison run.
 
 ### Towns, books, summons and conquest
@@ -123,6 +125,7 @@ The [focused HD checks](probe_feedback.go.txt) drive the same controls as the ga
 | Group and frame prefix | What to look for |
 | --- | --- |
 | `census` CI | Click population and race at the capital. Capacity, growth and racial yields open separately without reassigning workers. |
+| `garrison` GH | Use a town with a fortress. GH01–03 show the first guard, a patrolling guard at the far right and a guard in Stasis on the second row. GH04 clears the name and border over an empty slot. GH05 opens the patrolling guard's card. A separate left click must select the stack and leave the patrol order intact. |
 | [`corruption`](probe_town_magic.go.txt) BL | Compare clean and damaged rows of all eleven bonuses on five kinds of ground on each plane. Check the two towers on the right and the clipped views before and after purification. The run also verifies that damage on the far side of the map seam only changes a visible edge once explored. |
 | [`townorder`](probe_town_magic.go.txt) TO | Run alone on a quiet human turn with a capital. The probe stages a paid Gaia's Blessing and a flying stack with a one-tile order. It clicks the town, checks the stack stays put during the scene, dismisses the scene and checks the move finishes. All changes are in memory. |
 | `raising` RI | Spell window, guild, wall and waterfront in a crowded town. Watch the foundation rise and the ring light up. The extra buildings exist only during this check. |

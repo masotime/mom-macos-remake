@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/settings"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -179,11 +181,52 @@ func TestDetectUnitSpell(t *testing.T) {
 			}
 			if tc.want {
 				e, ok := (<-g.Events).(*GameEventUnitSpell)
-				if !ok || e.Target != "Orc Swordsmen" || e.Pos.Plane != z || e.Animation != 2 || e.Spell != spell || strings.Contains(e.caption(), "Raven") != tc.contact {
+				if !ok || e.Target != "Orc Swordsmen" || e.Portrait != units.OrcSwordsmen.GetId() || e.Pos.Plane != z || e.Animation != 2 || e.Spell != spell || strings.Contains(e.caption(), "Raven") != tc.contact {
 					t.Fatal(e)
 				}
 			}
 		})
+	}
+}
+
+func TestDetectedUnitBox(t *testing.T) {
+	field := new(hdView).mapRect()
+	var world Overworld
+	for _, x := range []int{field.Min.X, field.Dx()/2 - 75, field.Max.X - 150} {
+		for _, y := range []int{field.Min.Y, 700, field.Max.Y - 135} {
+			tile := bounds(x, y, 150, 135)
+			for _, width := range []int{580, 850} {
+				box := world.detectedUnitBox(field, tile, data.PlanePoint{}, width)
+				cy := (tile.Min.Y + tile.Max.Y) / 2
+				if !box.In(field) || box.Overlaps(tile.Inset(-tile.Dx()/2)) || cy-21 < box.Min.Y || cy+21 >= box.Max.Y {
+					t.Errorf("notice %v does not fit beside tile %v", box, tile)
+				}
+			}
+		}
+	}
+}
+
+func TestDetectedUnitBoxRespectsSightAcrossSeam(t *testing.T) {
+	g, h, rival, _ := conquestFixture()
+	g.Model.ArcanusMap = &maplib.Map{Map: terrain.MakeMap(6, 6)}
+	pos := data.PlanePoint{X: 5, Y: 1, Plane: data.PlaneArcanus}
+	field, tile := g.hd.mapRect(), bounds(975, 700, 150, 135)
+	onRight := func() bool {
+		world := g.currentOverworld()
+		return world.detectedUnitBox(field, tile, pos, 650).Min.X > tile.Max.X
+	}
+	city := conquestTown(rival, 0, false)
+	rival.AddUnit(units.MakeOverworldUnitFromUnit(units.OrcSpearmen, 4, 1, pos.Plane, rival.GetBanner(), rival.MakeExperienceInfo(), rival.MakeUnitEnchantmentProvider()))
+	if !onRight() {
+		t.Fatal("an undiscovered town affected the notice")
+	}
+	h.ExploreFogSquare(city.X, city.Y, 0, pos.Plane)
+	if onRight() {
+		t.Fatal("covered an explored town to avoid a hidden army")
+	}
+	h.LiftFogSquare(4, 1, 0, pos.Plane)
+	if !onRight() {
+		t.Fatal("visible stack did not count when choosing between sides")
 	}
 }
 

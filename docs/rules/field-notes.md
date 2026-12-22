@@ -81,5 +81,6 @@ Run `TestRightClickOrders` and `TestCombatOutline` in the combat and unitview pa
 
 ## Town purchases, stack travel and combat effects
 
+- Hover a [garrison portrait](../../game/magic/cityview/hd_panel.go) to see its name beside **Units**. A gold outline marks the slot. **On patrol** and **Stasis** explain dimmed guards, including in friendly outpost tooltips. The [garrison check](../../macos/coverage/README.md#towns-books-summons-and-conquest) covers both rows, clearing the hover, opening the unit card and selecting the stack without cancelling patrol.
 - **Buy** shows cost, available gold, and the remainder or shortfall. [TestRushQuote](../../game/magic/cityview/hd_build_test.go) covers exact funds and an insufficient balance. See [travel and terrain](movement.md#seeing-the-active-movement-bonus) for the immediate stack bonus, how the moving group is chosen and mineral outlines.
 - See [combat effects](combat-effects.md) for the 1.31 references, lasting outlines, spell and attack effects, and regression commands. The [Combat Studio controls](../../macos/studios/README.md#combat-effects) let you compare outcomes directly without revisiting a dungeon.

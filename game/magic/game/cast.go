@@ -1799,9 +1799,8 @@ func (game *Game) animateMapCast(yield coroutine.YieldFunc, tileX, tileY, animat
         frames = mapCastFrames(game.Cache, animationIndex)
         start := game.Counter
         duration := frames*6 - int(start%6)
-        if report != nil { oldDrawer = game.DrawGame }
         game.pushMapDrawer(func(screen *ebiten.Image) {
-            oldDrawer(screen)
+            if report == nil { oldDrawer(screen) }
             game.drawRitual(screen, tileX, tileY, animationIndex, spellName, int(game.Counter-start), duration, report)
         })
     } else {
