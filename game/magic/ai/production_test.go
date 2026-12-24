@@ -6,7 +6,10 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -129,6 +132,55 @@ func TestProductionMenuCaps(t *testing.T) {
 		}
 		if !test.basic && roster[0].Index != 17-test.n {
 			t.Fatal("roster truncation before sort")
+		}
+	}
+}
+
+type governorWorld struct {
+	armySurveyWorld
+	turn uint64
+}
+
+func (w governorWorld) GetTurnNumber() uint64 { return w.turn }
+
+func TestGovernorOnHumanHomeLandmass(t *testing.T) {
+	rival, human := testPlayer(), testPlayer()
+	human.Human = true
+	home := human.AddCity(testCity("Capital", 1, 1))
+	home.AddBuilding(building.BuildingFortress)
+	grass := terrain.TileGrasslands1.Index(data.PlaneArcanus)
+	m := &maplib.Map{Map: terrain.MakeMap(8, 6), Data: &terrain.TerrainData{Tiles: make([]terrain.TerrainTile, grass+1)}}
+	m.Data.Tiles[grass].Tile = terrain.TileGrasslands1
+	for _, x := range []int{1, 2, 5} {
+		m.Map.Terrain[x][1] = grass
+	}
+	w := governorWorld{armySurveyWorld: armySurveyWorld{
+		m:              m,
+		stubAIServices: &stubAIServices{enemies: []*player.Player{human}},
+	}}
+	rival.AddUnit(units.MakeOverworldUnit(units.HighMenSpearmen, 2, 1, data.PlaneArcanus))
+	town := rival.AddCity(city.MakeCity("Forward", 2, 1, data.RaceHighMen, make(building.BuildingInfos, 36), m, nil, rival))
+	town.Population = 3000
+	for _, tc := range []struct {
+		turn      uint64
+		fort, die int
+		want      building.Building
+	}{
+		{200, 1, 30, building.BuildingTradeGoods},
+		{201, 1, 15, building.BuildingBarracks},
+		{200, 5, 15, building.BuildingBarracks},
+	} {
+		human.RemoveCity(home)
+		w.turn, home.X = tc.turn, tc.fort
+		human.AddCity(home)
+		town.ProducingBuilding = building.BuildingNone
+		var dice []int
+		chooseProject(rival, town, w, func(n int) int {
+			dice = append(dice, n)
+			return 0
+		})
+		if len(dice) == 0 || dice[0] != tc.die || town.ProducingBuilding != tc.want {
+			t.Fatalf("turn %d home %d: rolls %v, project %v", w.turn, home.X, dice, town.ProducingBuilding)
 		}
 	}
 }

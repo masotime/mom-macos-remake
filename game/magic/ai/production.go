@@ -116,6 +116,7 @@ func productionMenu(roster []units.Unit, structures []building.Building) ([]unit
 
 type townNeeds struct {
 	troops, settler, engineer, vizier bool
+	humanHomeland                     bool
 	turn, transports                  int
 	objective                         player.Objective
 }
@@ -160,6 +161,7 @@ func assessTown(p *player.Player, c *city.City, world player.AIServices, guards 
 				continue
 			}
 			if capital := enemy.FindFortressCity(); capital != nil && capital.Plane == c.Plane && land.Contains(image.Pt(capital.X, capital.Y)) {
+				needs.humanHomeland = true
 				die = 30
 			}
 		}
@@ -236,11 +238,15 @@ func chooseProject(p *player.Player, c *city.City, world player.AIServices, roll
 	guards := len(c.GetGarrison())
 	needs := assessTown(p, c, world, guards, roll)
 	options := c.ComputePossibleBuildings(false)
-	for i, b := range []building.Building{building.BuildingBarracks, building.BuildingBuildersHall, building.BuildingShrine, building.BuildingSmithy, building.BuildingGranary} {
-		if guards > i && options.Contains(b) {
-			c.ProducingBuilding = b
-			c.ProducingUnit = units.UnitNone
-			return
+	// Through turn 200 the human home continent gets both the d30
+	// troop roll and a free choice before any automatic construction.
+	if !needs.humanHomeland {
+		for i, b := range []building.Building{building.BuildingBarracks, building.BuildingBuildersHall, building.BuildingShrine, building.BuildingSmithy, building.BuildingGranary} {
+			if guards > i && options.Contains(b) {
+				c.ProducingBuilding = b
+				c.ProducingUnit = units.UnitNone
+				return
+			}
 		}
 	}
 	// The 1.31 loop checks this town's project once per owned town.
