@@ -839,7 +839,7 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
 
     group.AddElement(makeCityScapeElement(cityScreen.LbxCache, group, cityScreen.City, &help, &cityScreen.ImageCache, sellBuilding, cityScreen.Buildings, newBuilding, 4, 101, cityScreen.Fonts, cityScreen.Player, &getAlpha))
 
-    buyAmount := cityScreen.City.RushCost()
+    buyAmount := rushOffer(cityScreen.City)
     canBuy := buyAmount > 0 && buyAmount <= cityScreen.Player.Gold
     buyButtons, _ := cityScreen.ImageCache.GetImages("backgrnd.lbx", 7)
     if !canBuy {
@@ -869,7 +869,9 @@ func (cityScreen *CityScreen) MakeUI(newBuilding buildinglib.Building) *uilib.UI
             group := uilib.MakeGroup()
 
             yes := func(){
-                cityScreen.City.BuyProduction(&cityScreen.Player.Gold)
+                if buyAmount > 0 && rushOffer(cityScreen.City) == buyAmount {
+                    cityScreen.City.BuyProduction(&cityScreen.Player.Gold)
+                }
                 cityScreen.UI = cityScreen.MakeUI(buildinglib.BuildingNone)
                 ui.RemoveGroup(group)
             }

@@ -65,6 +65,15 @@ func drawProject(dst *ebiten.Image, c *city.City, tick uint64) {
 	}
 }
 
+// The player's Buy control is disabled when next month's output will
+// finish the project. AI governors use the raw price and their own rules.
+func rushOffer(c *city.City) int {
+	if c.ProducingTurnsLeft() < 2 {
+		return 0
+	}
+	return c.RushCost()
+}
+
 func projectReport(c *city.City) civicReport {
 	cost := c.ProjectCost()
 	remaining := c.WorkRemaining()
@@ -132,9 +141,10 @@ func projectReport(c *city.City) civicReport {
 		{"Production per turn", strconv.Itoa(work)},
 		{"Turns to finish", turns},
 	}
-	if remaining > 0 {
-		gold := c.RushCost()
+	if gold := rushOffer(c); gold > 0 {
 		r.b = append(r.b, civicRow{"Gold per point", strconv.Itoa(gold / remaining)}, civicRow{"Rush cost", fmt.Sprintf("%d gold", gold)})
+	} else if remaining > 0 {
+		r.b = append(r.b, civicRow{"Rush cost", "Not needed"})
 	} else {
 		r.b = append(r.b, civicRow{"Fully funded", "Next turn"})
 	}

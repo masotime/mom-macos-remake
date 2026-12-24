@@ -2,6 +2,7 @@ package cityview
 
 import (
 	"cmp"
+	"fmt"
 	"image"
 	"os"
 	"slices"
@@ -411,5 +412,30 @@ func TestProjectNames(t *testing.T) {
 		if u.DisplayName() == u.Race.String()+" "+u.Name && (first != u.Race.String() || last != u.Name) {
 			t.Errorf("race split %q %q", first, last)
 		}
+	}
+}
+
+func TestNoPlayerRushForLastTurn(t *testing.T) {
+	c := budgetPlayer().FindCity(4, 5, data.PlaneArcanus)
+	c.ProducingBuilding, c.ProducingUnit = building.BuildingNone, units.HighMenSwordsmen
+	c.Workers, c.Farmers = 2, 2
+	work := int(c.WorkProductionRate())
+	if work < 1 || c.ProjectCost() <= work {
+		t.Fatalf("bad setup: %d of %d", work, c.ProjectCost())
+	}
+	c.Production = float32(c.ProjectCost() - work)
+	if c.RushCost() == 0 || c.ProducingTurnsLeft() != 1 {
+		t.Fatal("last production turn must still have a raw price")
+	}
+	if r := projectReport(c); !slices.Contains(r.b, civicRow{"Rush cost", "Not needed"}) {
+		t.Fatalf("unnecessary gold offer: %+v", r.b)
+	}
+	c.Production--
+	if r := projectReport(c); !slices.Contains(r.b, civicRow{"Rush cost", fmt.Sprintf("%d gold", c.RushCost())}) {
+		t.Fatalf("missing two-turn quote: %+v", r.b)
+	}
+	c.Workers, c.Farmers = 0, 0
+	if r := projectReport(c); !slices.Contains(r.b, civicRow{"Rush cost", fmt.Sprintf("%d gold", c.RushCost())}) {
+		t.Fatalf("missing stalled quote: %+v", r.b)
 	}
 }
