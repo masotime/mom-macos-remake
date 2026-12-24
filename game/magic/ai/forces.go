@@ -261,11 +261,7 @@ func ReviewForces(p *player.Player, w player.AIServices, magic data.MagicSetting
 		return nil
 	}
 	gold, food := projectedIncome(p)
-	expense := p.ManaUpkeep(p.TotalUnitUpkeepMana() + p.TotalEnchantmentUpkeep(w))
-	mana := p.ManaFromPower(w.ComputePower(p)) - p.Economy().Upkeep(expense)
-	if p.HasEnchantment(data.EnchantmentTimeStop) {
-		mana = -data.EnchantmentTimeStop.UpkeepMana()
-	}
+	mana := projectedMana(p, w)
 	if gold >= 0 && food >= 0 && mana >= 0 && countSettlerPipeline(p) < 2 && (w.GetTurnNumber() <= 200 || countEngineers(p) < 2) {
 		return nil
 	}

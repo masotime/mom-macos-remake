@@ -47,6 +47,16 @@ func projectedIncome(p *player.Player) (gold, food int) {
 	return gold + player.GoldFromFood(food), food
 }
 
+// The forecast for both army cuts and spell orders scales the whole
+// mana expense after retorts. It does not change the monthly debit.
+func projectedMana(p *player.Player, world player.AIServices) int {
+	if p.HasEnchantment(data.EnchantmentTimeStop) {
+		return -data.EnchantmentTimeStop.UpkeepMana()
+	}
+	expense := p.ManaUpkeep(p.TotalUnitUpkeepMana() + p.TotalEnchantmentUpkeep(world))
+	return p.ManaFromPower(world.ComputePower(p)) - p.Economy().Upkeep(expense)
+}
+
 func reviewTaxes(p *player.Player, turn int, world player.AIServices, roll func(int) int) {
 	gold, food := projectedIncome(p)
 	step := p.TaxRate.Multiply(fraction.FromInt(2)).ToInt()

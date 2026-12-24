@@ -1,11 +1,14 @@
 package ai
 
 import (
+	"testing"
+
+	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
-	"testing"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 func TestClassicDraw(t *testing.T) {
@@ -68,5 +71,50 @@ func TestPlannerRealmsAndUpkeep(t *testing.T) {
 	h.AddEnchantment(data.EnchantmentNaturesWrath)
 	if a.adjust(spellbook.Spell{Magic: data.DeathMagic}, 19) != 0 || a.adjust(spellbook.Spell{Magic: data.ChaosMagic}, 21) != 7 || a.adjust(spellbook.Spell{Magic: data.ChaosMagic}, 50) != 25 {
 		t.Fatal("suppression thresholds")
+	}
+}
+
+type orderEconomy struct {
+	player.NoGlobalEnchantments
+	level data.DifficultySetting
+}
+
+func (e *orderEconomy) GetDifficulty() data.DifficultySetting { return e.level }
+
+func TestSpellOrderUsesProjectedUpkeep(t *testing.T) {
+	p := testPlayer()
+	settings := &orderEconomy{level: data.DifficultyAverage}
+	p.GlobalEnchantmentsProvider = settings
+	p.Wizard.Banner = data.BannerGreen
+	home := testCity("Home", 2, 3)
+	home.AddBuilding(building.BuildingFortress)
+	p.AddCity(home)
+	p.AddUnit(units.MakeOverworldUnit(units.WarBear, 3, 3, data.PlaneArcanus))
+	s := spellbook.SpellOfMastery
+	s.Eligibility = spellbook.EligibilityOverlandOnly
+	s.CastCost = 5000
+	p.KnownSpells.AddSpell(s)
+	world := &stubAIServices{}
+	pick := func() bool { return ChooseOrder(p, world, func(n int) int { return n - 1 }).IsSpellOfMastery() }
+	p.Mana = 1010
+	if p.ManaPerTurn(0, world) != -2 {
+		t.Fatal("the actual bill must remain two mana")
+	}
+	if !pick() {
+		t.Fatal("Average projects one mana upkeep, leaving exactly 100 for the order")
+	}
+	p.Mana--
+	if pick() {
+		t.Fatal("a tenth of reserves should round down before upkeep")
+	}
+	p.Mana++
+	settings.level = data.DifficultyIntro
+	if pick() {
+		t.Fatal("at full upkeep the order is out of reach")
+	}
+	settings.level = data.DifficultyAverage
+	p.AddEnchantment(data.EnchantmentTimeStop)
+	if pick() {
+		t.Fatal("Time Stop should project the spell's full upkeep")
 	}
 }

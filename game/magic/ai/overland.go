@@ -687,7 +687,7 @@ func ChooseOrder(p *player.Player, world player.AIServices, roll func(int) int) 
 	a := makePlan(p, world, roll)
 	w := a.groups()
 	s := a.pick(classicDraw(w[:], roll))
-	if s.Valid() && s.CastCost/50 <= p.Mana/10+p.ManaPerTurn(world.ComputePower(p), world) {
+	if s.Valid() && s.CastCost/50 <= p.Mana/10+projectedMana(p, world) {
 		return s
 	}
 	return spellbook.Spell{}
