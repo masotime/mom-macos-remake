@@ -95,19 +95,28 @@ func TestRivalLairMargin(t *testing.T) {
 	g, _, p, _ := turnWorld()
 	p.LiftFogAll(data.PlaneArcanus)
 	controller := ai.MakeEnemy2AI()
-	a := armyMember(p, units.OrcSwordsmen, 2)
-	armyMember(p, units.OrcSwordsmen, 2)
+	a := armyMember(p, units.OrcBowmen, 2)
+	armyMember(p, units.OrcBowmen, 2)
 	pt := image.Pt(3, 4)
-	e := &maplib.ExtraEncounter{Units: []units.Unit{units.OrcSwordsmen, units.OrcSwordsmen}}
+	e := &maplib.ExtraEncounter{Units: []units.Unit{units.OrcBowmen, units.OrcBowmen}}
 	g.Model.ArcanusMap.ExtraMap[pt] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindEncounter: e}
 	check := func(expect bool) {
 		t.Helper()
 		o := orderFor(t, controller.Update(p, g.Model), a)
 		if (o != nil && o.Target == pt) != expect || controller.ConfirmEncounter(p.FindStackByUnit(a), e) != expect {
-			t.Fatalf("disagree about %d guards, order %+v", len(e.Units), o)
+			t.Fatalf("health %d, guards %d, want attack %v, order %+v", a.GetHealth(), len(e.Units), expect, o)
 		}
 	}
 	check(true)
-	e.Units = append(e.Units, units.OrcSwordsmen)
+	// Two guards score 22. The attackers must beat floor(22 * 3 / 4).
+	// Four surviving bowmen contribute 7, three contribute 5. The
+	// second, undamaged unit contributes 11 in either case.
+	a.AdjustHealth(-2)
+	check(true)
+	a.AdjustHealth(-1)
+	check(false)
+	a.AdjustHealth(3)
+	check(true)
+	e.Units = append(e.Units, units.OrcBowmen)
 	check(false)
 }
