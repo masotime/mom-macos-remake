@@ -497,6 +497,22 @@ func createArtifactPool(lbxCache *lbx.LbxCache) *artifact.Catalog {
     return artifact.MakeCatalog(artifacts)
 }
 
+// Intro clears the event switch on both entry paths. Scope that reset
+// to the campaign so a later game can still use the menu preferences.
+func campaignPreferences(base *settingslib.Settings, difficulty data.DifficultySetting, saved *settingslib.SerializedSettings) *settingslib.Settings {
+    if base == nil {
+        return nil
+    }
+    if difficulty == data.DifficultyIntro {
+        local := *base
+        saved.Apply(&local)
+        local.RandomEvents = false
+        return &local
+    }
+    saved.Apply(base)
+    return base
+}
+
 func MakeGame(lbxCache *lbx.LbxCache, music *musiclib.Music, gameSettings *settingslib.Settings, settings setup.NewGameSettings) *Game {
     return MakeGameOnMap(lbxCache, music, gameSettings, settings, nil)
 }
@@ -522,14 +538,15 @@ func MakeGameOnMap(lbxCache *lbx.LbxCache, music *musiclib.Music, gameSettings *
         return nil
     }
 
+    gameSettings = campaignPreferences(gameSettings, settings.Difficulty, nil)
     return MakeGameWithModel(lbxCache, music, gameSettings, func (lbxCache *lbx.LbxCache, events chan GameEvent) *GameModel {
         return makeGameModelOnMap(terrainData, settings, data.PlaneArcanus, events, heroNames, allSpells, createArtifactPool(lbxCache), buildingInfo, layout)
     })
 }
 
 func MakeGameFromSerialized(lbxCache *lbx.LbxCache, music *musiclib.Music, gameSettings *settingslib.Settings, serializedGame *SerializedGame) *Game {
-    if serializedGame != nil {
-        serializedGame.Preferences.Apply(gameSettings)
+    if serializedGame == nil {
+        return nil
     }
 
     heroNames := herolib.ReadNamesPerWizard(lbxCache)
@@ -552,6 +569,7 @@ func MakeGameFromSerialized(lbxCache *lbx.LbxCache, music *musiclib.Music, gameS
         return nil
     }
 
+    gameSettings = campaignPreferences(gameSettings, serializedGame.Settings.Difficulty, serializedGame.Preferences)
     game := MakeGameWithModel(lbxCache, music, gameSettings, func (lbxCache *lbx.LbxCache, events chan GameEvent) *GameModel {
         return MakeModelFromSerialized(serializedGame, events, heroNames, allSpells, createArtifactPool(lbxCache), buildingInfo, terrainData)
     })

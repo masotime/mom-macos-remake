@@ -17,6 +17,8 @@ All divisions drop fractions. The first three measures each scale to 200 only if
 
 ## Event selection and consequences
 
+Intro disables new event rolls at campaign start and on reload. Existing timers still run. See [the two entry paths](byte-match.md#intro-difficulty-and-entry-paths).
+
 The [wiki event overview](https://masterofmagic.fandom.com/wiki/Event) explains the delay, the five attempts, the effect of relative strength and the two duration rules. Cross-check [Determine_Event](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/EVENTS.c#L225), [Get_Event_Victim](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/EVENTS.c#L1727), [event processing](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/EVENTS.c#L669), [initialization](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/INITGAME.c#L1877) and the [campaign implementation](../../game/magic/game/event_roll.go).
 
 | Previously | Applied in the campaign |

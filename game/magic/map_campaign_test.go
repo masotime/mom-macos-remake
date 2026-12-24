@@ -200,3 +200,33 @@ func TestMapStudioCampaign(t *testing.T) {
 		}
 	}
 }
+
+func TestIntroEventSwitch(t *testing.T) {
+	magic := mapTestGame(t)
+	td, err := terrain.ReadCampaignTerrain(magic.Cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout := maplib.BlankDraft(td, false).Snapshot()
+	w := setup.WizardCustom{Name: "Merlin", Base: data.WizardMerlin, Race: data.RaceHighMen, Banner: data.BannerBlue}
+	w.AddMagicLevel(data.LifeMagic, 5)
+	w.AddMagicLevel(data.NatureMagic, 5)
+	for _, difficulty := range []data.DifficultySetting{data.DifficultyIntro, data.DifficultyAverage} {
+		options := setup.NewGameSettings{Difficulty: difficulty, Magic: data.MagicSettingNormal, Opponents: 1}
+		g, err := initializeCampaign(magic, options, w, layout)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if g.Settings.RandomEvents != (difficulty != data.DifficultyIntro) || !magic.Settings.RandomEvents {
+			t.Errorf("%v new campaign events %v, menu %v", difficulty, g.Settings.RandomEvents, magic.Settings.RandomEvents)
+		}
+		// A human can toggle the option. Intro resets it on load even
+		// when it was enabled, while other difficulties keep the choice.
+		g.Settings.RandomEvents = difficulty == data.DifficultyIntro
+		g.Settings.EnemySpells = false
+		loaded := reloadTestGame(t, g)
+		if loaded.Settings.RandomEvents || loaded.Settings.EnemySpells {
+			t.Errorf("%v reload events %v, enemy spells %v", difficulty, loaded.Settings.RandomEvents, loaded.Settings.EnemySpells)
+		}
+	}
+}
