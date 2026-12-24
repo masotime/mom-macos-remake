@@ -53,6 +53,20 @@ func (g *Game) dispelGlobal(caster *player.Player, action spellbook.Spell, stren
 	return true
 }
 
+func (m *GameModel) canTargetDisenchant(p *player.Player, x, y int, plane data.Plane) bool {
+	if !p.IsTileExplored(x, y, plane) {
+		return false
+	}
+	city, _ := m.FindCity(x, y, plane)
+	// Towns and armies qualify even without active spells. An empty
+	// node qualifies only when Warp Node is active.
+	if city != nil || p.FindStack(x, y, plane) != nil || m.visibleEnemyArmy(p, x, y, plane) != nil {
+		return true
+	}
+	node := m.GetMap(plane).GetMagicNode(x, y)
+	return node != nil && node.Warped
+}
+
 // The same spell can act on a warped node, a town, and several split
 // stacks. Each eligible effect gets a separate roll on the 250 scale.
 func (m *GameModel) disenchant(caster *player.Player, spell spellbook.Spell, x, y int, plane data.Plane, roll func(int) int) int {

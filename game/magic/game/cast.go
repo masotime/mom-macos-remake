@@ -1538,8 +1538,6 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
     game.pushTask(&overworld, ui, task)
     defer game.PopDrawer()
 
-    entityInfo := game.Model.ComputeCityStackInfo()
-
     for !quit {
         overworld.Counter += 1
 
@@ -1647,14 +1645,7 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                         }
 
                     case LocationTypeDisenchant:
-                        // return if the tile has a stack, town, or is a magic node
-
-                        if !player.IsTileExplored(tileX, tileY, game.Model.Plane) { break }
-                        stack := entityInfo.FindStack(tileX, tileY, game.Model.Plane)
-                        if player.FindStack(tileX, tileY, game.Model.Plane) != nil || player.ObserveEnemyOn(stack, game.Model.Plane) != nil ||
-                           entityInfo.FindCity(tileX, tileY, game.Model.Plane) != nil ||
-                           overworld.Map.GetMagicNode(tileX, tileY) != nil {
-
+                        if game.Model.canTargetDisenchant(player, tileX, tileY, game.Model.Plane) {
                             return tileX, tileY, false
                         }
 

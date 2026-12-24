@@ -121,3 +121,44 @@ func TestMonthlyMeteorUsesNightshade(t *testing.T) {
 		t.Fatal("exposed outpost")
 	}
 }
+
+func TestDisenchantTargets(t *testing.T) {
+	m, rival, _ := raidWorld()
+	p := m.GetHumanPlayer()
+	at := func(x int, plane data.Plane) bool { return m.canTargetDisenchant(p, x, 4, plane) }
+	for _, z := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		node := &maplib.ExtraMagicNode{MeldingWizard: rival, Warped: true}
+		m.GetMap(z).ExtraMap[image.Pt(3, 4)] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindMagicNode: node}
+		if at(3, z) {
+			t.Fatal("unexplored node revealed")
+		}
+		p.ExploreFogSquare(3, 4, 1, z)
+		if !at(3, z) || at(4, z) {
+			t.Fatal("only the warped node should be eligible")
+		}
+		node.Warped = false
+		if at(3, z) {
+			t.Fatal("an ordinary node is not a dispel target")
+		}
+		rival.AddUnit(units.MakeOverworldUnit(units.OrcSpearmen, 3, 4, z))
+		if at(3, z) {
+			t.Fatal("army revealed through fog")
+		}
+		p.LiftFogSquare(3, 4, 1, z)
+		if !at(3, z) {
+			t.Fatal("visible army on ordinary node was ignored")
+		}
+		rival.FindStack(3, 4, z).Units()[0].AddEnchantment(data.UnitEnchantmentInvisibility)
+		if at(3, z) {
+			t.Fatal("invisible army revealed")
+		}
+		p.AddUnit(units.MakeOverworldUnit(units.OrcSpearmen, 4, 4, z))
+		if !at(4, z) {
+			t.Fatal("friendly unit was ignored")
+		}
+	}
+	p.ExploreFogSquare(0, 4, 1, data.PlaneArcanus)
+	if !at(0, data.PlaneArcanus) {
+		t.Fatal("known town was ignored")
+	}
+}
