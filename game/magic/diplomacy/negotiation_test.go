@@ -193,3 +193,32 @@ func TestBothWizardsNeedBooksToOfferRealmSpells(t *testing.T) {
 		t.Fatal("shared realm did not enable tribute")
 	}
 }
+
+func TestThreatStartsWarBeforeInterestLoss(t *testing.T) {
+	n := bargaining()
+	n.invading, n.defending = 75, 240
+	r := n.opinion
+	r.ActionStrength = -3
+	n.threaten(func(die int) int { return die - 1 })
+	if r.ActionStrength != -8 || r.Threats != 1 || r.Treaty != data.TreatyWar {
+		t.Fatal("missing threat reaction", r)
+	}
+	if r.TreatyInterest != -300 || r.PeaceInterest != -230 || r.TradeInterest != -300 {
+		t.Fatal("lost audience cost when war started", r)
+	}
+	if n.mirror.TreatyInterest != -200 || n.mirror.PeaceInterest != -130 || n.mirror.TradeInterest != -200 {
+		t.Fatal("charged both parties for the demand", n.mirror)
+	}
+}
+
+func TestEndingAgreementAtAudience(t *testing.T) {
+	for _, kind := range []data.TreatyType{data.TreatyPact, data.TreatyAlliance} {
+		n := bargaining()
+		n.you.SignTreaty(n.rival, kind)
+		n.endAgreement()
+		r := n.opinion
+		if r.Treaty != data.TreatyNone || r.Threats != 0 || r.TreatyInterest != -300 || r.TradeInterest != -300 || r.PeaceInterest != -300 || n.mirror.TreatyInterest != -200 {
+			t.Fatal(kind, r, n.mirror)
+		}
+	}
+}

@@ -126,14 +126,14 @@ func (m *audienceMenu) pressure() {
 	m.page("What do you intend to do?")
 	m.AddItem("Demand tribute", true, func() {
 		m.page("A threat may provoke war.")
-		m.AddItem("Make the demand", true, func() { m.reply(m.threaten()) })
+		m.AddItem("Make the demand", true, func() { m.reply(m.threaten(dice.IntN)) })
 		m.addExit("Back", m.pressure)
 	})
 	if m.opinion.Treaty == data.TreatyPact || m.opinion.Treaty == data.TreatyAlliance {
 		m.AddItem("Break our treaty", true, func() {
 			m.page("End your agreement with " + m.rival.Wizard.Name + "?")
 			m.AddItem("Break treaty", true, func() {
-				m.you.BreakTreaty(m.rival)
+				m.endAgreement()
 				m.reply("Our agreement is over.")
 			})
 			m.addExit("Back", m.pressure)

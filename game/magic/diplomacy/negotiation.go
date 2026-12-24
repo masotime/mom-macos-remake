@@ -279,30 +279,37 @@ func (n negotiation) exchange(choice exchange, give spellbook.Spell) bool {
 	return true
 }
 
-func (n negotiation) threaten() string {
-	r := n.opinion
-	score := r.HiddenRelation + n.rival.Personality.Modifier() + n.militaryModifier(true) + 2 + dice.IntN(100) + dice.IntN(100)
-	n.directChange(-1 - dice.IntN(15))
-	r.TreatyInterest = -120
-	r.Threats++
+func (n negotiation) endAgreement() {
+	n.you.BreakTreaty(n.rival)
 	n.adjustInterests(100)
+}
+
+func (n negotiation) threaten(roll func(int) int) string {
+	// The audience charges the human after any war or treaty reset.
+	defer n.adjustInterests(100)
+	r := n.opinion
+	score := r.HiddenRelation + n.rival.Personality.Modifier() + n.militaryModifier(true) + 2 + roll(100) + roll(100)
+	r.ActionStrength -= 1 + roll(5)
+	r.Threats++
+	n.directChange(-1 - roll(15))
+	r.TreatyInterest = -120
 	switch {
 	case score < 0:
 		n.you.DeclareWar(n.rival)
 		return "You have gone too far. We are at war."
 	case score >= 200:
 		if spells := offers(n.rival, n.you, 0, 1); len(spells) > 0 {
-			r.PeaceCounter = 6 + dice.IntN(15)
+			r.PeaceCounter = 6 + roll(15)
 			n.you.LearnSpell(spells[0])
 			return fmt.Sprintf("I will teach you %s in exchange for peace.", spells[0].DisplayName())
 		}
 	case score >= 90:
-		amount := (3 + dice.IntN(8)) * n.turn / 25 * 25
+		amount := (3 + roll(8)) * n.turn / 25 * 25
 		if amount > n.rival.Gold {
 			amount = n.rival.Gold / 4
 		}
 		if amount > 0 {
-			r.PeaceCounter = 6 + dice.IntN(15)
+			r.PeaceCounter = 6 + roll(15)
 			n.you.AddGold(amount)
 			return fmt.Sprintf("Take %d gold and leave my people in peace.", amount)
 		}
