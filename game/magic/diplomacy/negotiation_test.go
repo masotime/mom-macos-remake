@@ -73,6 +73,25 @@ func TestTreatyThresholdAndConsideration(t *testing.T) {
 	}
 }
 
+func TestProposingPeace(t *testing.T) {
+	for _, interest := range []int{180, -240} {
+		n := bargaining()
+		r := n.opinion
+		r.Treaty, n.mirror.Treaty = data.TreatyWar, data.TreatyWar
+		r.TreatyInterest, r.TradeInterest, r.PeaceInterest = interest, 40, -interest
+		answer := n.consider(peace, nil)
+		if answer.accepted != (interest > 0) {
+			t.Fatalf("peace should use treaty interest (%d)", interest)
+		}
+		if answer.accepted && !n.sign(peace, nil, answer) {
+			t.Fatal("accepted peace")
+		}
+		if spent := interest - r.TreatyInterest; spent < 51 || spent > 80 || r.TradeInterest != 10 || r.PeaceInterest != -interest-30 {
+			t.Errorf("interest after peace proposal (%d) = %+v", interest, r)
+		}
+	}
+}
+
 func TestPeaceAndWar(t *testing.T) {
 	n := bargaining()
 	n.you.DeclareWar(n.rival)

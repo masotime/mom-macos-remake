@@ -135,6 +135,10 @@ func (n negotiation) consider(kind proposal, target *player.Player) response {
 		score = n.proposalScore(difficulty, 1+dice.IntN(100))
 		n.adjustInterests(10)
 		n.opinion.TreatyInterest -= 21 + dice.IntN(30)
+		if kind == peace {
+			// Propose_Treaty collects two extra audience penalties even on refusal.
+			n.adjustInterests(20)
+		}
 	}
 	if score >= 0 {
 		return response{accepted: true}

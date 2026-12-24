@@ -46,7 +46,6 @@ func (p *Player) SignTreaty(other *Player, treaty data.TreatyType) {
 	for _, r := range []*Relationship{a, b} {
 		r.Treaty = treaty
 		r.Hostility = HostilityNone
-		r.WarningCounter = 0
 	}
 	if p.IsHuman() && other.IsAI() {
 		other.clearTreatyOrders()

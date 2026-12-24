@@ -50,6 +50,10 @@ func TestBorderIncidents(t *testing.T) {
 	if !n.you.ProtectedFrom(n.rival) {
 		t.Fatal("ended pact before third turn")
 	}
+	n.you.SignTreaty(n.rival, data.TreatyAlliance)
+	if n.opinion.WarningCounter != 2 {
+		t.Fatal("upgrading the pact erased ongoing border warnings")
+	}
 	if borderIncident(w, n.rival, n.you, true) == "" || n.you.ProtectedFrom(n.rival) {
 		t.Fatal("ignored prolonged violation")
 	}
