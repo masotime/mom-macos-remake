@@ -83,12 +83,27 @@ func TestCloseAttack(t *testing.T) {
 }
 
 func TestSiegeBlockedGate(t *testing.T) {
+	// Normally the gate takes priority over the sheltered target. Also
+	// exercise HD's fallback by making the guard unattractive to attack.
+	t.Run("guard preferred", func(t *testing.T) { checkBlockedGate(t, false) })
+	t.Run("guard blocks preferred target", func(t *testing.T) { checkBlockedGate(t, true) })
+}
+
+func checkBlockedGate(t *testing.T, reinforced bool) {
 	m, u, x, y := siegeField(units.Colossus, 4)
 	u.RangedAttacks = 0
-	guard := fieldOpponent(m, units.Colossus, x, y)
+	kind := units.Colossus
+	if reinforced {
+		kind.Defense = 60
+	}
+	guard := fieldOpponent(m, kind, x, y)
 	target := fieldOpponent(m, units.Warlocks, x, y-1)
 	u.previousTarget = target
-	if m.chooseOpponent(u, m.DefendingArmy, false, false) != target {
+	want := guard
+	if reinforced {
+		want = target
+	}
+	if m.chooseOpponent(u, m.DefendingArmy, false, false) != want {
 		t.Fatal("target scores", m.targetPriority(u, guard, false), m.targetPriority(u, target, false))
 	}
 	actions := &trackAction{}

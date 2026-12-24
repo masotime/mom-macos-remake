@@ -1757,6 +1757,9 @@ func TestRemoteUnitCastProjectile(test *testing.T) {
         }
 
         target := attackerModel.GetUnitById(expectedId)
+        if spellName == "Berserk" {
+            prepareBerserk(attackerModel, target)
+        }
         before := target.GetHealth()
         wait.Go(func() {
             for quit.Err() == nil {

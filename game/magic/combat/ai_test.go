@@ -146,3 +146,33 @@ func TestStalledRaider(t *testing.T) {
 		t.Fatal("stalled neutrals")
 	}
 }
+
+func TestTacticalThreatAndWalls(t *testing.T) {
+	m, u := movementField(units.StormGiant)
+	d := fieldOpponent(m, units.ChaosSpawn, 15, 5)
+	if got := m.targetPriority(u, d, false); got != 9 {
+		t.Errorf("gaze underestimated, got %d", got)
+	}
+
+	m, u = movementField(units.HighMenSpearmen)
+	createCityWall(m.Tiles, TownCenterX, TownCenterY, 4)
+	d = fieldOpponent(m, units.HighMenSpearmen, TownCenterX, TownCenterY)
+	if got := m.targetPriority(u, d, false); got != -20 {
+		t.Errorf("inner city melee target scored %d", got)
+	}
+	if got := m.targetPriority(d, u, false); got == -20 {
+		t.Error("wall also penalized defender")
+	}
+}
+
+func TestMeldPriorityByBackdrop(t *testing.T) {
+	m, spirit := movementField(units.MagicSpirit)
+	d := fieldOpponent(m, units.GreatDrake, 15, 5)
+	base := m.targetPriority(d, spirit, false)
+	for _, z := range []ZoneEncounter{ZoneChaosNode, ZoneFallenTemple} {
+		m.Zone.Encounter = z
+		if got := m.targetPriority(d, spirit, false); got != base+3 {
+			t.Errorf("backdrop %v: got %d, want %d", z, got, base+3)
+		}
+	}
+}

@@ -165,11 +165,21 @@ func TestBattleSpellRevival(t *testing.T) {
 	}
 }
 
+func prepareBerserk(m *CombatModel, u *ArmyUnit) {
+	d := m.DefendingArmy.units[0]
+	m.setTileUnit(d.X, d.Y, nil)
+	d.X, d.Y = u.X, u.Y-1
+	m.setTileUnit(d.X, d.Y, d)
+	u.previousTarget, u.MovesLeft = d, fraction.FromInt(1)
+}
+
 func retailCastField(all spellbook.Spells, s spellbook.Spell) (*CombatModel, *Army) {
 	m := planningField(all)
 	a := m.AttackingArmy
 	town := &city.City{Buildings: set.NewSet(building.BuildingFortress)}
 	switch s.Name {
+	case "Berserk":
+		prepareBerserk(m, a.units[0])
 	case "Wall of Fire", "Wall of Darkness":
 		a = m.DefendingArmy
 		m.Zone.City = town
@@ -388,5 +398,43 @@ func TestHeroTacticalRace(t *testing.T) {
 	b.KilledUnits = []*ArmyUnit{torin}
 	if len(m.deadTargets(b, false)) != 0 {
 		t.Error("Raise Dead only accepts normal races")
+	}
+}
+
+func TestBerserkNeedsAnAttackTarget(t *testing.T) {
+	m, u := movementField(units.HighMenSpearmen)
+	s := spellbook.Spell{Name: "Berserk"}
+	if u.targetRating(s, true) >= 0 {
+		t.Error("accepted without an attack target")
+	}
+	u.previousTarget = u
+	if u.targetRating(s, true) >= 0 {
+		t.Error("accepted own square")
+	}
+	u.previousTarget = fieldOpponent(m, units.HighMenBowmen, 8, 5)
+	u.MovesLeft = fraction.FromInt(1)
+	if u.targetRating(s, true) >= 0 {
+		t.Error("accepted a distant attack")
+	}
+	u.MovesLeft = fraction.Make(3, 2)
+	if u.targetRating(s, true) < 0 {
+		t.Error("rejected at the half-move boundary")
+	}
+}
+
+func TestHealingUsesRemainingAttacks(t *testing.T) {
+	_, u := movementField(units.HighMenBowmen)
+	u.TakeDamage(3, DamageNormal)
+	heal := spellbook.Spell{Name: "Healing"}
+	u.RangedAttacks = 1
+	with := u.targetRating(heal, true)
+	u.UseRangeAttack()
+	if delta := with - u.targetRating(heal, true); delta != 3*u.GetRangedAttackPower() || delta == 0 {
+		t.Errorf("last shot should reduce the healing priority, got difference %d", delta)
+	}
+	_, u = movementField(units.ChaosSpawn)
+	u.TakeDamage(3, DamageNormal)
+	if got := u.targetRating(heal, true); got != 3*(1+4) {
+		t.Errorf("healing ignored Doom Gaze, got %d", got)
 	}
 }

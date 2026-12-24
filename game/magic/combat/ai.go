@@ -109,6 +109,16 @@ func (m *CombatModel) holdWalls(u *ArmyUnit) bool {
 // Target_Unit_Value uses the defense pool, not a rolled combat result.
 // Wall of Fire is the exception: simulate one exposed figure without
 // actually applying the damage.
+// The original ranged field also holds thrown, breath and gaze attacks.
+// A spent missile attack leaves that field empty.
+func (u *ArmyUnit) rangedThreat() int {
+	if u.CanRangeAttack() {
+		return u.GetRangedAttackPower()
+	}
+	_, power := u.shortRange()
+	return power
+}
+
 func (m *CombatModel) targetPriority(u, d *ArmyUnit, shoot bool) int {
 	strength, kind, damage := u.GetMeleeAttackPower(), artifact.Melee, units.DamageMeleePhysical
 	if shoot {
@@ -124,9 +134,11 @@ func (m *CombatModel) targetPriority(u, d *ArmyUnit, shoot bool) int {
 		score -= 10
 	}
 	if score > 0 {
-		if u.controller() == TeamDefender && m.Zone.GetMagic() != data.MagicNone && d.HasAbility(data.AbilityMeld) {
+		// The 1.31 backdrop threshold includes fallen temples.
+		nodeOrTemple := m.Zone.GetMagic() != data.MagicNone || m.Zone.Encounter == ZoneFallenTemple
+		if u.controller() == TeamDefender && nodeOrTemple && d.HasAbility(data.AbilityMeld) {
 			score += 3
-		} else if u.GetDefense()/2 > max(d.GetMeleeAttackPower(), d.GetRangedAttackPower()) {
+		} else if u.GetDefense()/2 > max(d.GetMeleeAttackPower(), d.rangedThreat()) {
 			score -= 10
 		}
 	}
@@ -134,7 +146,7 @@ func (m *CombatModel) targetPriority(u, d *ArmyUnit, shoot bool) int {
 		score += 10
 	}
 	if !shoot && u.controller() == TeamAttacker {
-		if !u.CanTraverseWall() && m.ContainsWall(d.X, d.Y) {
+		if !u.CanTraverseWall() && m.InsideCityWall(d.X, d.Y) && !m.Tiles[d.Y][d.X].WallDestroyed {
 			if m.IsCityWallGate(d.X, d.Y) {
 				score += 5
 			} else {
@@ -142,8 +154,7 @@ func (m *CombatModel) targetPriority(u, d *ArmyUnit, shoot bool) int {
 			}
 		}
 		if !u.IsFlying() && !u.CanTeleport() && m.InsideWallOfFire(d.X, d.Y) && !m.InsideWallOfFire(u.X, u.Y) {
-			dice := defenseDice(u, units.DamageFire, DamageSourceSpell, DamageModifiers{})
-			if ComputeRoll(5, 30)-ComputeRoll(dice, u.ToDefend(DamageModifiers{})) > 1 {
+			if fire(5, true).damage(u, ComputeRoll) > 1 {
 				score = -20
 			}
 		}

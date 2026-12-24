@@ -90,14 +90,16 @@ func (u *ArmyUnit) targetRating(s spellbook.Spell, friendly bool) int {
 			if u.GetRealm() == data.DeathMagic || u.GetDamage() <= 2 {
 				return -1
 			}
-			return u.GetDamage() * (u.GetMeleeAttackPower() + u.GetRangedAttackPower())
+			return u.GetDamage() * (u.GetMeleeAttackPower() + u.rangedThreat())
 		case "Word of Recall", "Recall Hero":
 			if u.Summoned || s.Name == "Recall Hero" && !u.Unit.IsHero() || s.Name == "Word of Recall" && u.Unit.GetRawUnit().StrategicCost() < 200 {
 				return -1
 			}
 			return u.battleValue() * u.GetMaxHealth() / max(1, u.GetHealth())
 		case "Berserk":
-			if u.Unit.IsHero() {
+			// The spell planner compares tile distance directly with half-moves.
+			d := u.previousTarget
+			if u.Unit.IsHero() || d == nil || d == u || distanceTo(u.X, u.Y, d) > u.MovesLeft.Add(u.MovesLeft).ToInt() {
 				return -1
 			}
 		case "Heroism":
@@ -226,7 +228,7 @@ func (u *ArmyUnit) targetRating(s spellbook.Spell, friendly bool) int {
 		}
 		v := u.battleValue()
 		if s.Name == "Warp Creature" {
-			v = (u.GetMeleeAttackPower() + u.GetRangedAttackPower()) * u.Figures()
+			v = (u.GetMeleeAttackPower() + u.rangedThreat()) * u.Figures()
 		}
 		return (v*chance + 9) / 10
 	}
