@@ -160,7 +160,7 @@ func makePlayerData(id int, game *gamelib.Game, player *playerlib.Player) Player
         CastingCostRemaining: uint16(max(0, player.ComputeEffectiveSpellCost(player.CastingSpell, true) - player.CastingSpellProgress)),
         CastingCostOriginal: uint16(player.ComputeEffectiveSpellCost(player.CastingSpell, true)),
         CastingSpellIndex: uint16(player.CastingSpell.Index),
-        NominalSkill: uint16(player.ComputeCastingSkill()),
+        NominalSkill: uint16(player.NominalCastingSkill()),
         SkillLeft: uint16(player.RemainingCastingSkill),
         TaxRate: uint16(player.TaxRate.Multiply(fraction.FromInt(2)).ToInt()),
         SpellRanks: createSpellRanks(player),

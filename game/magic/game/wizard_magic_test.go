@@ -122,3 +122,23 @@ func TestSubversionReport(t *testing.T) {
 		t.Fatal(ok, msg)
 	}
 }
+
+func TestUnmindingReadsTrainingAfterLifeDrain(t *testing.T) {
+	g, victim, caster, _ := conquestFixture()
+	victim.CastingSkillPower = 21
+	victim.RemainingCastingSkill = 3
+	victim.TrainFromLifeDrain(12)
+	if victim.ComputeCastingSkill() != 6 || victim.ComputeCombatCastingSkill() != 5 {
+		t.Errorf("live skill %d, battle budget %d", victim.ComputeCastingSkill(), victim.ComputeCombatCastingSkill())
+	}
+	for _, power := range []int{21, 13} {
+		ok, _ := g.attackWizard(caster, victim, "Cruel Unminding", func(int) int { return 0 })
+		if !ok || victim.CastingSkillPower != power || victim.ComputeCombatCastingSkill() != 5 || victim.RemainingCastingSkill != 3 {
+			t.Errorf("want %d training, 5 nominal and 3 left, got %d/%d/%d", power, victim.CastingSkillPower, victim.ComputeCombatCastingSkill(), victim.RemainingCastingSkill)
+		}
+	}
+	victim.AdvanceCasting()
+	if victim.ComputeCombatCastingSkill() != 4 || victim.RemainingCastingSkill != 4 {
+		t.Error("next turn failed to refresh skill")
+	}
+}

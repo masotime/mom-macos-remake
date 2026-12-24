@@ -5124,6 +5124,7 @@ func (game *Game) ShowApprenticeUI(yield coroutine.YieldFunc, player *playerlib.
     })
     defer game.PopDrawer()
 
+    player.RefreshNominalSkill()
     power := game.Model.ComputePower(player)
     spellbook.ShowSpellBook(yield, game.Cache, player.ResearchPoolSpells, player.KnownSpells, player.ResearchCandidateSpells, player.ResearchingSpell, player.ResearchProgress, player.SpellResearchPerTurn(power), player.ComputeOverworldCastingSkill(), spellbook.Spell{}, false, nil, player, &newDrawer)
 }
@@ -5148,6 +5149,7 @@ func (game *Game) ResearchNewSpell(yield coroutine.YieldFunc, player *playerlib.
     defer game.PopDrawer()
 
     if len(player.ResearchCandidateSpells.Spells) > 0 {
+        player.RefreshNominalSkill()
         power := game.Model.ComputePower(player)
         spellbook.ShowSpellBook(yield, game.Cache, player.ResearchPoolSpells, player.KnownSpells, player.ResearchCandidateSpells, spellbook.Spell{}, 0, player.SpellResearchPerTurn(power), player.ComputeOverworldCastingSkill(), learned, true, &player.ResearchingSpell, player, &newDrawer, discoveryClock(cue))
     }
@@ -5289,6 +5291,7 @@ func (game *Game) ShowSpellBookCastUI(yield coroutine.YieldFunc, player *playerl
     // don't show this spell in the spellbook, it will be cast automatically
     overlandSpells.RemoveSpell(overlandSpells.FindByName("Spell of Return"))
 
+    player.RefreshNominalSkill()
     power := game.Model.ComputePower(player)
     castPlayer := CastPlayer{
         player: player,

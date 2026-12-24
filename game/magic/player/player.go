@@ -397,7 +397,7 @@ type Player struct {
 
     // total power points put into the casting skill
     CastingSkillPower int
-    trainingFromDrain int // Included in power, credited to nominal skill at rollover
+    pendingTraining int // Signed change since the last refresh of nominal battle skill
     // how much casting skill remains in this turn
     RemainingCastingSkill int
 
@@ -1136,8 +1136,7 @@ func (player *Player) FortressSkillSources(visit func(name string, skill, contri
     return base
 }
 
-func (player *Player) trainedSkill() int {
-    power := player.CastingSkillPower - player.trainingFromDrain
+func trainedSkill(power int) int {
     if power <= 0 {
         return 0
     }
@@ -1145,12 +1144,26 @@ func (player *Player) trainedSkill() int {
 }
 
 func (player *Player) TrainFromLifeDrain(points int) {
-    player.trainingFromDrain += points
+    player.pendingTraining += points
     player.CastingSkillPower += points
 }
 
+// RefreshNominalSkill snapshots training for the next battle. This never
+// replenishes the current turn's overland pool or an ongoing battle.
+func (player *Player) RefreshNominalSkill() {
+    player.pendingTraining = 0
+}
+
 func (player *Player) ComputeCastingSkill() int {
-    skill := player.trainedSkill()
+    return player.skillAt(player.CastingSkillPower)
+}
+
+func (player *Player) NominalCastingSkill() int {
+    return player.skillAt(player.CastingSkillPower - player.pendingTraining)
+}
+
+func (player *Player) skillAt(power int) int {
+    skill := trainedSkill(power)
     if player.Wizard.RetortEnabled(data.RetortArchmage) {
         skill += 10
     }
@@ -1162,20 +1175,21 @@ func (player *Player) ComputeCombatCastingSkill() int {
     if player.IsNeutral() || player.InExile() {
         return 0
     }
-    return player.ComputeCastingSkill()
+    return player.NominalCastingSkill()
 }
 
 // Cruel Unminding resets progress to the threshold for the reduced skill.
 // The ten free Archmage points are independent of skill investment.
 func (player *Player) ReduceCastingSkill(reduceBy int) int {
-    skill := player.trainedSkill()
+    skill := trainedSkill(player.CastingSkillPower)
     if reduceBy <= 0 || skill == 0 {
         return 0
     }
     // DOS always writes at least the one point needed for skill 1.
     left := max(1, skill - reduceBy)
-    player.trainingFromDrain = 0
-    player.CastingSkillPower = left*(left-1) + 1
+    power := left*(left-1) + 1
+    player.pendingTraining += power - player.CastingSkillPower
+    player.CastingSkillPower = power
     return skill - left
 }
 

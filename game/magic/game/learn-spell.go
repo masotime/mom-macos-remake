@@ -140,6 +140,7 @@ func (game *Game) doLearnSpell(yield coroutine.YieldFunc, player *playerlib.Play
     defer game.PopDrawer()
 
     power := game.Model.ComputePower(player)
+    player.RefreshNominalSkill()
     // show new spell being learned
     spellbook.ShowSpellBook(yield, game.Cache, player.ResearchPoolSpells, player.KnownSpells, player.ResearchCandidateSpells, spellbook.Spell{}, 0, player.SpellResearchPerTurn(power), player.ComputeCastingSkill(), learnedSpell, false, nil, player, &newDrawer, discoveryClock(cue))
 }

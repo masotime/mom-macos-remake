@@ -124,3 +124,26 @@ func TestCastTargetReload(t *testing.T) {
 		t.Fatal("lost the preselected unit")
 	}
 }
+
+func TestSpellTrainingRefreshAndSave(t *testing.T) {
+	p := MakePlayer(setup.WizardCustom{Banner: data.BannerBlue}, true, 2, 2, nil, nil)
+	p.CastingSkillPower, p.RemainingCastingSkill = 21, 2
+	p.TrainFromLifeDrain(12)
+	for i, want := range []int{6, 4} {
+		s := SerializePlayer(p)
+		if i == 0 && (s.TrainingFromDrain != 12 || s.UnmindingLoss != 0) {
+			t.Fatal("legacy drain field changed")
+		}
+		p, _, _ = ReconstructPlayer(&s, nil, spellbook.Spells{}, nil, nil)
+		if p.ComputeCastingSkill() != want || p.ComputeCombatCastingSkill() != 5 || p.RemainingCastingSkill != 2 {
+			t.Fatalf("load %d lost live or nominal skill", i)
+		}
+		if i == 0 {
+			p.ReduceCastingSkill(2)
+		}
+	}
+	p.RefreshNominalSkill()
+	if p.ComputeCombatCastingSkill() != 4 || p.RemainingCastingSkill != 2 {
+		t.Fatal("book refresh charged or refunded a spell")
+	}
+}
