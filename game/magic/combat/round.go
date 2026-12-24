@@ -75,11 +75,12 @@ func (m *CombatModel) callLightning(opposing *Army, roll func(int) int) {
 		if target == nil {
 			return
 		}
-		hurt := lightning(8, data.NatureMagic).damage(target, ComputeRoll)
+		damage := lightning(8, data.NatureMagic).damage(target, ComputeRoll)
+		hurt := min(damage, target.GetHealth())
 		m.cues.show("Lightning Bolt", target, hurt)
-		target.TakeDamage(hurt, DamageNormal)
+		target.TakeDamage(damage, DamageNormal)
 		m.RemoteCreateLightningBolt(target)
-		m.RemoteDamage(target, DamageNormal, hurt)
+		m.RemoteDamage(target, DamageNormal, damage)
 		m.RemoteDamageIndicator(target, hurt)
 		if target.GetHealth() <= 0 {
 			m.KillUnit(target)

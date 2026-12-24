@@ -97,7 +97,7 @@ func (m *CombatModel) vortexDamage(v *MagicVortex, indicators AddDamageIndicator
 				if u.IsMagicImmune(data.ChaosMagic) {
 					continue
 				}
-				damage = min(5, u.GetHealth())
+				damage = 5
 			} else if roll(3) == 0 {
 				damage = lightning(5, data.ChaosMagic).damage(u, dice)
 			} else {
@@ -111,10 +111,11 @@ func (m *CombatModel) vortexDamage(v *MagicVortex, indicators AddDamageIndicator
 				q.launch(name, image.Pt(v.X, v.Y), image.Pt(u.X, u.Y))
 			}
 			// The central hit ignores defense but is recorded as normal damage.
+			hurt := min(damage, u.GetHealth())
 			u.TakeDamage(damage, DamageNormal)
 			m.RemoteDamage(u, DamageNormal, damage)
-			indicators.AddDamageIndicator(u, damage)
-			m.RemoteDamageIndicator(u, damage)
+			indicators.AddDamageIndicator(u, hurt)
+			m.RemoteDamageIndicator(u, hurt)
 			if u.GetHealth() <= 0 {
 				m.KillUnit(u)
 			}

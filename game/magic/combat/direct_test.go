@@ -318,3 +318,33 @@ func TestImmolationAndWallUseFireball(t *testing.T) {
 		}
 	}
 }
+
+func TestSpellDamageBeforeHealthCap(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	u := m.DefendingArmy.units[1]
+	u.TakeDamage(4, DamageUndead)
+	doom := spellbook.Spell{Name: "Doom Bolt", Magic: data.ChaosMagic, SpellType: 4}
+	// The AI tries the spell at strength 25. Two HP remain on the bowmen.
+	if got := u.targetRating(doom, false); got != 123 {
+		t.Errorf("Doom Bolt rating %d, want 25 + 100 - 2", got)
+	}
+	m.CreateDoomBoltProjectileEffect(&FakeDamageIndicators{})(u)
+	if u.NormalDamage != 10 || u.DeathReason() != DamageNormal {
+		t.Errorf("ten normal damage should outweigh four drained HP, got %d normal", u.NormalDamage)
+	}
+	if len(m.Log) == 0 || m.Log[0].Text != "High Men Bowmen take 2 damage. HP now 0" {
+		t.Errorf("show the actual HP loss, got %v", m.Log)
+	}
+}
+
+func TestNoInjuryBonusForZeroSpellDamage(t *testing.T) {
+	troop := units.HighMenSpearmen
+	troop.Resistance = 14
+	m := strategicFixture(true, units.HighMenSpearmen, troop)
+	u := m.DefendingArmy.units[0]
+	u.TakeDamage(3, DamageNormal)
+	drain := spellbook.Spell{Name: "Life Drain", Magic: data.DeathMagic, SpellType: 22}
+	if got := u.targetRating(drain, false); got != 0 {
+		t.Errorf("a zero damage estimate should score zero, got %d", got)
+	}
+}

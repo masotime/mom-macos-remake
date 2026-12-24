@@ -196,7 +196,11 @@ func (u *ArmyUnit) targetRating(s spellbook.Spell, friendly bool) int {
 		}
 	}
 	if s.SpellType == 4 || s.SpellType == 22 {
-		return 100 - u.GetHealth() + estimateHit(s, u)
+		damage := estimateHit(s, u)
+		if damage > 0 {
+			damage += 100 - u.GetHealth()
+		}
+		return damage
 	}
 	if s.Name == "Mind Storm" {
 		return u.battleValue()

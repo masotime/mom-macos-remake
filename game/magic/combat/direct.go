@@ -60,8 +60,9 @@ func (i impact) modifiers() DamageModifiers {
 	return DamageModifiers{Magic: i.realm, ArmorPiercing: i.piercing, Illusion: i.illusion}
 }
 
-// Each pulse starts with its own attack roll. A figure hit by overflow
-// gets another defense roll. An area pulse ends at its first figure.
+// Return the full roll for AI scoring and cause of death. Only HP loss
+// and indicators are capped at current health. Overflow gets a fresh
+// defense roll, while an area pulse ends at its first figure.
 func (i impact) damage(u UnitDamage, roll func(int, int) int) int {
 	if u.IsMagicImmune(i.realm) || u.GetHealth() <= 0 {
 		return 0
@@ -112,7 +113,7 @@ func (i impact) damage(u UnitDamage, roll func(int, int) int) int {
 		}
 		total += n
 	}
-	return min(u.GetHealth(), max(0, total))
+	return max(0, total)
 }
 
 // StormDamage applies the same figure and armor rules as a tactical
@@ -134,9 +135,10 @@ func StormDamage(u UnitDamage, spell string, roll func(int) int) int {
 	default:
 		return 0
 	}
-	return shot.damage(u, func(strength, chance int) int {
+	damage := shot.damage(u, func(strength, chance int) int {
 		return combatRoll(strength, chance, roll)
 	})
+	return min(damage, u.GetHealth())
 }
 
 func (m *CombatModel) outcomeVisible(u *ArmyUnit) bool {
