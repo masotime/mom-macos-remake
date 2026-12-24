@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
-
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
@@ -451,4 +451,27 @@ func TestDOSVolcanoPower(t *testing.T) {
 	m.ArcanusMap = roundTrip(data.PlaneArcanus)
 	m.MyrrorMap = roundTrip(data.PlaneMyrror)
 	verify()
+}
+
+func TestLegacyForge(t *testing.T) {
+	items := make([]*artifact.Artifact, 138)
+	for i := 132; i <= 137; i++ {
+		items[i] = &artifact.Artifact{Cost: 400 + i}
+	}
+	for owner, slot := range []int{137, 135, 134, 133, 132} {
+		for _, name := range []string{"Enchant Item", "Create Artifact"} {
+			p := &player.Player{CastingSpell: spellbook.Spell{Name: name, Magic: data.ArcaneMagic}, CastingCost: 35}
+			p.Wizard.Retorts = []data.Retort{data.RetortArtificer}
+			restoreForge(p, owner, items, 72)
+			if p.CreateArtifact != items[slot] || p.CastingSpell.OverrideCost != items[slot].Cost ||
+				p.CastingCost != (items[slot].Cost+1)/2 || p.RemainingSpellCost() != 72 {
+				t.Fatal(name, owner, p.CreateArtifact, p.CastingCost, p.RemainingSpellCost())
+			}
+		}
+	}
+	p := &player.Player{CastingSpell: spellbook.Spell{Name: "Enchant Item"}}
+	restoreForge(p, 0, items[:137], 7)
+	if p.CastingSpell.Valid() || p.CreateArtifact != nil {
+		t.Fatal("truncated item table used the scratch record")
+	}
 }

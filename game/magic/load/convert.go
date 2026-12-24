@@ -861,22 +861,11 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         HeroPool: saveGame.heroPool(playerIndex),
         VaultEquipment: vaultEquipment,
         Vanquished: playerData.DefeatedWizards,
-        // FIXME: CreateArtifact
         ArcanusFog: arcanusFog,
         MyrrorFog: myrrorFog,
     }
 
-    if player.CastingSpell.Valid() && (player.CastingSpell.Name == "Create Artifact" || player.CastingSpell.Name == "Enchant Item") {
-        // the artifact being created is the last one. not sure about enemy wizards
-        if len(artifacts) > 0 && artifacts[len(artifacts)-1] != nil {
-            last := artifacts[len(artifacts)-1]
-            player.CreateArtifact = last
-            if player.CastingCost == 0 {
-                player.CastingSpellProgress = max(0, last.Cost - int(playerData.CastingCostRemaining))
-            }
-            player.CastingSpell.OverrideCost = last.Cost
-        }
-    }
+    restoreForge(&player, playerIndex, artifacts, int(playerData.CastingCostRemaining))
 
     if saveGame.Fortresses[playerIndex].Active == 0 {
         player.Banished = player.CastingSpell.Name == "Spell of Return"

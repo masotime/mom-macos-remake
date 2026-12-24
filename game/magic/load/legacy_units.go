@@ -7,9 +7,32 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
+
+// DOS reserves slot 137 for the human and 135 through 132 for rivals.
+// Slot 136 is the random item workspace. Its price can leak into the
+// human's initial cost, so trust the saved balance for the amount owed.
+func restoreForge(p *player.Player, owner int, items []*artifact.Artifact, remaining int) {
+	if p.CastingSpell.Name != "Enchant Item" && p.CastingSpell.Name != "Create Artifact" {
+		return
+	}
+	slot := 136 - owner
+	if owner == 0 {
+		slot = 137
+	}
+	if owner < 0 || owner > 4 || slot >= len(items) || items[slot] == nil {
+		// Never award another wizard's design from a damaged record.
+		p.InterruptCastingSpell()
+		return
+	}
+	p.CreateArtifact = items[slot]
+	p.CastingSpell.OverrideCost = p.CreateArtifact.Cost
+	p.CastingCost = max(remaining, spellbook.ComputeSpellCost(&p.Wizard, p.CastingSpell, true, false))
+	p.CastingSpellProgress = p.CastingCost - remaining
+}
 
 // The DOS unit record holds one 32-bit enchantment mask. Read it in
 // bit order for normal troops, neutral guards and heroes alike.
