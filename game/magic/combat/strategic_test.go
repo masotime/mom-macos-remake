@@ -113,3 +113,32 @@ func TestStrategicMutualLoss(t *testing.T) {
 		t.Fatalf("simultaneous defeat %v", m.FinishState)
 	}
 }
+
+func TestStrategicEldritchWeapon(t *testing.T) {
+	for _, tc := range []struct {
+		raw     units.Unit
+		missile bool
+	}{
+		{units.HighMenBowmen, true},
+		{units.Catapult, false},
+		{units.Warship, false},
+		{units.HighMenMagician, false},
+	} {
+		m := strategicFixture(true, tc.raw, units.HighMenSpearmen)
+		u := m.AttackingArmy.units[0]
+		melee, ranged := u.strategicStrength(false), u.strategicStrength(true)
+		if ranged == 0 {
+			t.Fatalf("%s has no ranged attack", tc.raw.Name)
+		}
+		u.Unit.AddEnchantment(data.UnitEnchantmentEldritchWeapon)
+		if tc.missile {
+			ranged = ranged * 5 / 4
+		}
+		if got := u.strategicStrength(true); got != ranged {
+			t.Errorf("%s ranged rating %d, want %d", tc.raw.Name, got, ranged)
+		}
+		if got := u.strategicStrength(false); got != melee*5/4 {
+			t.Errorf("%s melee rating %d, want %d", tc.raw.Name, got, melee*5/4)
+		}
+	}
+}

@@ -315,3 +315,34 @@ func TestGazeImmunityAndUnderlyingDamage(t *testing.T) {
 		t.Fatal("Righteousness defense", dice)
 	}
 }
+
+func TestBlackChannelsOnRaisedGaze(t *testing.T) {
+	for _, tc := range []struct {
+		raw    units.Unit
+		rating int
+	}{
+		{units.Basilisk, 620},
+		{units.Gorgon, 1020},
+	} {
+		m := strategicFixture(true, tc.raw, units.HighMenSpearmen)
+		a := m.AttackingArmy.units[0]
+		a.Unit.SetUndead()
+		kind, base := a.shortRange()
+		save := touchPenalty(a, kind)
+		a.Unit.AddEnchantment(data.UnitEnchantmentBlackChannels)
+		if _, n := a.shortRange(); base != 1 || n != 2 || touchPenalty(a, kind) != save {
+			t.Errorf("%s gaze power %d -> %d, save penalty %d -> %d", tc.raw.Name, base, n, save, touchPenalty(a, kind))
+		}
+		if got := a.strategicStrength(false); got != tc.rating {
+			t.Errorf("%s rating %d, want %d", tc.raw.Name, got, tc.rating)
+		}
+		m.AttackingArmy.AddEnchantment(data.CombatEnchantmentDarkness)
+		if _, n := a.shortRange(); n != 3 {
+			t.Errorf("%s gaze in darkness %d, want 3", tc.raw.Name, n)
+		}
+		a.Curses = append(a.Curses, data.UnitCurseShatter)
+		if _, n := a.shortRange(); n != 1 {
+			t.Errorf("%s gaze after Shatter %d, want 1", tc.raw.Name, n)
+		}
+	}
+}

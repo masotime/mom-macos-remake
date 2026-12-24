@@ -194,7 +194,13 @@ func (u *ArmyUnit) shortRange() (data.AbilityType, int) {
 	for _, ability := range []data.AbilityType{data.AbilityStoningGaze, data.AbilityDeathGaze} {
 		if u.HasAbility(ability) {
 			raw := u.Unit.GetRawUnit()
-			return ability, u.attackPower(raw.BaseGazeStrength()+u.commonBonus(nil)+u.Model.GetLeadershipBonus(u)/2, nil)
+			power := raw.BaseGazeStrength()
+			// Raised creatures can receive Black Channels. The extra
+			// ranged point strengthens the strike, leaving the save alone.
+			if u.HasEnchantment(data.UnitEnchantmentBlackChannels) {
+				power++
+			}
+			return ability, u.attackPower(power+u.commonBonus(nil)+u.Model.GetLeadershipBonus(u)/2, nil)
 		}
 	}
 	return data.AbilityNone, 0

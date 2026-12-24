@@ -147,13 +147,19 @@ func (m *CombatModel) doThrowAttack(u, d *ArmyUnit) ([]int, bool) {
 	return rolls, len(rolls) > 0
 }
 
+// The combat and strategic rolls both read the power on the specific attack.
+func (u *ArmyUnit) eldritchAttack(kind artifact.Attack) bool {
+	return (kind == artifact.Melee || kind == artifact.Thrown || kind == artifact.Missile) &&
+		(u.retained.eldritch || u.HasEnchantment(data.UnitEnchantmentEldritchWeapon))
+}
+
 func (u *ArmyUnit) strikeModifiers(d *ArmyUnit, kind artifact.Attack) DamageModifiers {
 	mods := DamageModifiers{
 		WallDefense:          u.Model.ComputeWallDefense(u, d),
 		ArmorPiercing:        u.attackAbility(kind, data.AbilityArmorPiercing, data.ItemAbilityLightning),
 		Illusion:             u.attackAbility(kind, data.AbilityIllusion, data.ItemAbilityPhantasmal),
 		NegateWeaponImmunity: u.CanNegateWeaponImmunity(),
-		EldritchWeapon:       (kind == artifact.Melee || kind == artifact.Thrown || kind == artifact.Missile) && (u.retained.eldritch || u.HasEnchantment(data.UnitEnchantmentEldritchWeapon)),
+		EldritchWeapon:       u.eldritchAttack(kind),
 		Unblockable:          d.IsAsleep() || u.itemPower(kind, data.ItemAbilityChaos),
 	}
 	switch kind {

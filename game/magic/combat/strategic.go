@@ -69,7 +69,7 @@ func (u *ArmyUnit) strategicStrength(ranged bool) int {
 	if !ranged && u.HasAbility(data.AbilityFirstStrike) {
 		total = total * 5 / 4
 	}
-	if u.HasEnchantment(data.UnitEnchantmentEldritchWeapon) {
+	if u.eldritchAttack(kind) {
 		total = total * 5 / 4
 	}
 	switch special {
