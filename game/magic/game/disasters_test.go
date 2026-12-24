@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
@@ -12,6 +13,47 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
+
+func TestCallTheVoidOrder(t *testing.T) {
+	m, _, _ := raidWorld()
+	p := m.Players[0]
+	c := p.GetCities()[0]
+	c.Population = 3500
+	c.Buildings.Insert(building.BuildingBarracks)
+	drake := armyMember(p, units.GreatDrake, c.X)
+	world := m.ArcanusMap
+	world.Map.Terrain[4][2] = terrain.TileOcean.Index(world.Plane)
+	draws := 0
+	killed, _, lost := m.callTheVoid(c, p, func(n int) int {
+		draws++
+		switch {
+		case draws <= 25:
+			if n != 2 || drake.GetDamage() != 0 {
+				t.Fatalf("terrain draw %d used d%d after %d damage", draws, n, drake.GetDamage())
+			}
+			if draws == 1 || draws == 2 || draws == 6 {
+				return 0
+			}
+			return 1
+		case draws <= 27:
+			if n != 2 || drake.GetDamage() != 10 {
+				t.Fatalf("population draw %d used d%d after %d damage", draws, n, drake.GetDamage())
+			}
+			return draws - 26
+		default:
+			if n != 100 {
+				t.Fatalf("expected a building roll, got d%d", n)
+			}
+			return 49
+		}
+	})
+	if world.HasCorruption(4, 2) || !world.HasCorruption(4, 3) || !world.HasCorruption(5, 2) || world.HasCorruption(4, 4) {
+		t.Fatal("terrain must roll before checking water and sweep by column")
+	}
+	if draws != 28 || killed != 1 || c.Population != 2500 || len(lost) != 1 {
+		t.Fatalf("%d draws, %d killed, %d people, lost %v", draws, killed, c.Population, lost)
+	}
+}
 
 func TestGlobalLandAttempts(t *testing.T) {
 	m, p, _ := raidWorld()

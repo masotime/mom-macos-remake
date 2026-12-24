@@ -131,6 +131,32 @@ func TestRivalTerrainAttackOffsets(t *testing.T) {
 	}
 }
 
+func TestChangeTerrainUnownedVolcano(t *testing.T) {
+	td := campaignMovementData(t)
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		for _, reload := range []bool{false, true} {
+			m, _, _ := raidWorld()
+			m.ArcanusMap.Data, m.MyrrorMap.Data = td, td
+			m.GetMap(plane).Map.Terrain[3][5] = terrain.TileVolcano.Index(plane)
+			if reload {
+				m = roundTripFieldwork(t, m)
+			}
+			g := Game{Model: m}
+			spell := spellbook.Spell{Name: "Change Terrain"}
+			target := m.terrainTarget(spell, data.PlanePoint{X: 3, Y: 5, Plane: plane})
+			g.applyTerrainMagic(m.GetHumanPlayer(), spell, target)
+			check := func(world *maplib.Map) {
+				t.Helper()
+				if world.GetTile(3, 5).Tile.TerrainType() != terrain.Mountain || world.HasVolcano(3, 5) {
+					t.Fatalf("%v (loaded %v): Change Terrain left a volcano", plane, reload)
+				}
+			}
+			check(m.GetMap(plane))
+			check(roundTripFieldwork(t, m).GetMap(plane))
+		}
+	}
+}
+
 func TestAttackTerrainAndCooling(t *testing.T) {
 	m, p, _ := raidWorld()
 	p.Wizard.Banner = data.BannerGreen

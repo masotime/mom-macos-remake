@@ -223,10 +223,10 @@ func (g *Game) tryEvent(kind RandomEventType, p *player.Player, roll func(int) i
 		if turn < 150 {
 			return nil, nil
 		}
-		people, troops, buildings := m.doCallTheVoid(town, p)
+		people, troops, buildings := m.callTheVoid(town, p, roll)
 		e = MakeGreatMeteorEvent(turn, town.Name, people, troops, len(buildings))
 	case RandomEventEarthquake:
-		people, troops, buildings := m.DoEarthquake(town, p)
+		people, troops, buildings := m.earthquake(town, p, roll)
 		e = MakeEarthquakeEvent(turn, town.Name, people, troops, len(buildings))
 		e.silent = people+troops+len(buildings) == 0
 	case RandomEventDiplomaticMarriage:

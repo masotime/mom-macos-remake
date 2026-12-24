@@ -87,11 +87,7 @@ func (m *GameModel) coolVolcanoes(roll func(int) int) {
 		for x, col := range w.Map.Terrain {
 			for y, index := range col {
 				if terrain.GetTile(index).TerrainType() == terrain.Volcano && roll(100) < 2 {
-					if w.HasVolcano(x, y) {
-						w.RemoveVolcano(x, y)
-					} else {
-						w.Map.SetTerrainAt(x, y, terrain.Mountain, w.Data, w.Plane)
-					}
+					w.RemoveVolcano(x, y)
 				}
 			}
 		}

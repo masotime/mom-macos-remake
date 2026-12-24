@@ -1352,10 +1352,11 @@ func (mapObject *Map) HasVolcano(x int, y int) bool {
 }
 
 func (mapObject *Map) RemoveVolcano(x int, y int) {
-    _, exists := mapObject.ExtraMap[image.Pt(x, y)][ExtraKindVolcano]
-    if exists {
-        delete(mapObject.ExtraMap[image.Pt(x, y)], ExtraKindVolcano)
-
+    // Map Studio and older worlds can have volcanic terrain without
+    // an ownership record. Only a real volcano becomes a mountain.
+    x = mapObject.WrapX(x)
+    delete(mapObject.ExtraMap[image.Pt(x, y)], ExtraKindVolcano)
+    if y >= 0 && y < mapObject.Height() && terrain.GetTile(mapObject.Map.Terrain[x][y]).TerrainType() == terrain.Volcano {
         mapObject.Map.SetTerrainAt(x, y, terrain.Mountain, mapObject.Data, mapObject.Plane)
     }
 }

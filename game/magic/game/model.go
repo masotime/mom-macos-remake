@@ -636,38 +636,32 @@ func (model *GameModel) earthquake(city *citylib.City, player *playerlib.Player,
 }
 
 func (model *GameModel) doCallTheVoid(city *citylib.City, player *playerlib.Player) (int, int, []buildinglib.Building) {
-    // https://masterofmagic.fandom.com/wiki/Call_the_Void
+    return model.callTheVoid(city, player, dice.IntN)
+}
 
-    destroyedBuildings := city.DamageBuildings(50, dice.IntN)
+func (model *GameModel) callTheVoid(city *citylib.City, player *playerlib.Player, roll func(int) int) (int, int, []buildinglib.Building) {
+    // Both the spell and the Great Meteor event roll by column. A water
+    // square consumes its coin flip before the terrain check in 1.31.
+    world := model.GetMap(city.Plane)
+    for dx := -2; dx <= 2; dx++ {
+        x := world.WrapX(city.X + dx)
+        for y := max(0, city.Y - 2); y <= min(world.Height() - 1, city.Y + 2); y++ {
+            if roll(2) == 0 && world.GetTile(x, y).Tile.IsLand() {
+                world.SetCorruption(x, y)
+            }
+        }
+    }
 
+    killedUnits := model.strikeArmy(player, player.ArmyAt(city.X, city.Y, city.Plane), "Call the Void", roll)
     killedCitizens := 0
     for range city.Citizens() - 1 {
-        if dice.IntN(2) == 0 {
-            killedCitizens += 1
+        if roll(2) == 0 {
+            killedCitizens++
         }
     }
-
+    destroyedBuildings := city.DamageBuildings(50, roll)
     city.Population -= killedCitizens * 1000
-
-    killedUnits := model.strikeArmy(player, player.ArmyAt(city.X, city.Y, city.Plane), "Call the Void", dice.IntN)
     model.afterTownAttack(player, city)
-    mapUse := model.GetMap(city.Plane)
-
-    // corrupt surrouding tiles
-    for dx := -2; dx <= 2; dx++ {
-        for dy := -2; dy <= 2; dy++ {
-            cx := mapUse.WrapX(city.X + dx)
-            cy := city.Y + dy
-            if cy < 0 || cy >= mapUse.Height() {
-                continue
-            }
-
-            if mapUse.GetTile(cx, cy).Tile.IsLand() && dice.IntN(2) == 0 {
-                mapUse.SetCorruption(cx, cy)
-            }
-        }
-    }
-
     return killedCitizens, killedUnits, destroyedBuildings
 }
 
