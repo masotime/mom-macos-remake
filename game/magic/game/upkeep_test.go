@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -145,16 +146,61 @@ func TestConjurerSettlement(t *testing.T) {
 	}
 }
 
+func TestUnpaidHeroDismissal(t *testing.T) {
+	g, p, _ := supplyFixture()
+	h := hero.MakeHeroSimple(hero.HeroBrax)
+	if !p.AddHero(h, 3, 1, data.PlaneArcanus) {
+		t.Fatal("could not hire hero")
+	}
+	h.Equipment[0] = &artifact.Artifact{Type: artifact.ArtifactTypeSword}
+	h.AddExperience(69)
+	if warn := g.upkeepWarning(p); !strings.Contains(warn, "gold") || !strings.Contains(warn, "equipment") {
+		t.Errorf("no warning for unpaid hero: %s", warn)
+	}
+	// The newest unit is now a transport. Food cannot evict either one.
+	recruit(p, units.Trireme, 1)
+	p.Gold = p.TotalUnitUpkeepGold()
+	if lost := g.payUpkeep(p, nil); len(lost) != 0 || h.Status != hero.StatusEmployed || p.Gold != 0 {
+		t.Fatal("food shortage removed a hero or transport", lost)
+	}
+	lost := g.payUpkeep(p, nil)
+	if len(lost) != 1 || !strings.Contains(lost[0], "gold") || p.UnitCount() != 1 || p.FreeHeroSlots() != 6 {
+		t.Fatal("wrong wage losses", lost)
+	}
+	if h.Status != hero.StatusAvailable || h.Equipment[0] != nil || h.GetExperience() != 60 {
+		t.Fatal("unpaid hero should return to the hiring pool without gear at base rank")
+	}
+}
+
+func TestWagesUseFameAtAssessment(t *testing.T) {
+	g, p, _ := supplyFixture()
+	suppliedTown(g, p, 3, 4, 4)
+	for i := range 2 {
+		recruit(p, units.HighMenSwordsmen, i+1)
+	}
+	h := hero.MakeHeroSimple(hero.HeroBrax)
+	if !h.AddAbility(data.AbilityLegendary) || !p.AddHero(h, 3, 1, data.PlaneArcanus) || p.TotalUnitUpkeepGold() != 1 {
+		t.Fatal("expected four wages less three Fame")
+	}
+	lost := g.payUpkeep(p, nil)
+	if len(lost) != 1 || h.Status != hero.StatusAvailable || p.UnitCount() != 2 || p.Gold != 0 || p.TotalUnitUpkeepGold() != 2 {
+		t.Fatalf("losing Fame should affect the next bill, got %v, gold %d", lost, p.Gold)
+	}
+}
+
 func TestProtectedUpkeepAndAI(t *testing.T) {
 	g, p, rival := supplyFixture()
 	recruit(p, units.Trireme, 1)
 	h := hero.MakeHeroSimple(hero.HeroBrax)
-	p.AddUnit(h)
+	if !h.AddAbility(data.AbilityNoble) || !p.AddHero(h, 2, 1, data.PlaneArcanus) {
+		t.Fatal("expected a Noble hero")
+	}
 	recruit(rival, units.HighMenSwordsmen, 1)
 	rival.Mana, rival.Gold, rival.Fame = 0, 0, 0
 	recruit(rival, units.MagicSpirit, 2)
 	for _, w := range []*player.Player{p, rival} {
-		if lost := g.settleUpkeep(w, 0, nil); len(lost) != 0 || w.UnitCount() != 2 || w.Gold != 0 || w.Mana != 0 {
+		// Check the shortfall after collection, without the Noble's 10 gold of income.
+		if lost := g.payUpkeep(w, nil); len(lost) != 0 || w.UnitCount() != 2 || w.Gold != 0 || w.Mana != 0 {
 			t.Fatal(w.GetBanner(), lost, w.UnitCount())
 		}
 	}

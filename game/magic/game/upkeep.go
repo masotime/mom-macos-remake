@@ -12,10 +12,10 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
-// The ordinary troops who can be dismissed for food or wages. Check
-// the original type because Chaos Channels does not waive upkeep.
+// Both shortfalls exempt ships and native summons. Only food also
+// exempts heroes. Use the original type even after Chaos Channels.
 func canDismiss(u units.StackUnit) bool {
-	return !u.IsHero() && u.GetRawUnit().Race != data.RaceFantastic && !u.IsTransport() && !u.IsUndead()
+	return u.GetRawUnit().Race != data.RaceFantastic && !u.IsTransport() && !u.IsUndead()
 }
 
 func manaBill(p *player.Player, world *GameModel) int {
@@ -54,7 +54,7 @@ func (g *Game) upkeepShortfall(p *player.Player) (gold, food, mana int) {
 		if u.GetUpkeepGold() > 0 {
 			gold = max(0, wages-cash)
 		}
-		if u.GetUpkeepFood() > 0 {
+		if !u.IsHero() && u.GetUpkeepFood() > 0 {
 			food = max(0, -netFood)
 		}
 	}
@@ -86,6 +86,14 @@ func (g *Game) upkeepWarning(p *player.Player) string {
 	msg := "Upkeep may fall short by " + strings.Join(needs, ", ") + "."
 	if gp+food > 0 {
 		msg += " The newest eligible troops disband first."
+	}
+	if gp > 0 {
+		for _, h := range p.Heroes {
+			if h != nil && h.GetUpkeepGold() > 0 {
+				msg += " Unpaid heroes leave with their equipment."
+				break
+			}
+		}
 	}
 	if mp > 0 {
 		msg += " Spells or summons may be lost."
@@ -122,34 +130,39 @@ func afterCollection(p *player.Player, power int) (int, int) {
 // Random events intervene between collection and maintenance.
 func (g *Game) payUpkeep(p *player.Player, roll func(int) int) []string {
 	var notices []string
+	wages := p.TotalUnitUpkeepGold()
 	if p.IsHuman() {
 		shortage := -p.FoodPerTurn()
-		if shortage > 0 || p.Gold < p.TotalUnitUpkeepGold() {
+		if shortage > 0 || p.Gold < wages {
 			roster := recruitmentList(p)
 			for _, u := range slices.Backward(roster) {
 				if shortage <= 0 {
 					break
 				}
-				if !canDismiss(u) || u.GetUpkeepFood() <= 0 {
+				if u.IsHero() || !canDismiss(u) || u.GetUpkeepFood() <= 0 {
 					continue
 				}
 				shortage -= u.GetUpkeepFood()
 				notices = append(notices, upkeepUnit(p, u)+" disbanded for lack of food.")
 				p.RemoveUnit(u)
 			}
+			// Assess Fame after food losses. Losing a Legendary hero
+			// only changes the discount on future bills.
+			wages = p.TotalUnitUpkeepGold()
 			for _, u := range slices.Backward(roster) {
-				if p.Gold >= p.TotalUnitUpkeepGold() {
+				if p.Gold >= wages {
 					break
 				}
 				if !canDismiss(u) || u.GetUpkeepGold() <= 0 || p.FindStackByUnit(u) == nil {
 					continue
 				}
+				wages = max(0, wages-u.GetUpkeepGold())
 				notices = append(notices, upkeepUnit(p, u)+" disbanded for lack of gold.")
-				p.RemoveUnit(u)
+				p.DismissUnit(u)
 			}
 		}
 	}
-	p.Gold = max(0, p.Gold-p.TotalUnitUpkeepGold())
+	p.Gold = max(0, p.Gold-wages)
 	if p.IsHuman() && p.Mana < manaBill(p, g.Model) {
 		notices = append(notices, g.loseMagic(p, roll)...)
 	}
