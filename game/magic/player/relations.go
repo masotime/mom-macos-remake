@@ -182,7 +182,14 @@ func (p *Player) react(actor *Player, amount int, turn uint64, difficulty int, p
 	if p == actor || p.IsHuman() || p.IsNeutral() || actor.IsNeutral() || amount == 0 || p.Defeated || actor.Defeated {
 		return
 	}
-	r, back := p.reaction(actor), actor.reaction(p)
+	// The actor's contact bit gates an incident. An imported campaign
+	// can have one-way contact. Looking up the observer's record must
+	// not turn a private reaction into a meeting.
+	back := actor.PlayerRelations[p]
+	if back == nil {
+		return
+	}
+	r := p.reaction(actor)
 	unmodified := r.scaledChange(amount, p.Personality)
 	delta := unmodified
 	if actor.Wizard.RetortEnabled(data.RetortCharismatic) {

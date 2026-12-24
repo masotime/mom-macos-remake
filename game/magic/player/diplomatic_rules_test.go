@@ -35,7 +35,7 @@ func TestOriginalStartingRelations(t *testing.T) {
 	}
 }
 
-func TestUnmetRelationsSurviveRewardsAndSave(t *testing.T) {
+func TestUnmetRelationsKeepBaselineThroughRewardsAndSave(t *testing.T) {
 	a, b := testDiplomats()
 	a.Wizard.SetMagicLevel(data.LifeMagic, 3)
 	b.Wizard.SetMagicLevel(data.DeathMagic, 1)
@@ -61,8 +61,31 @@ func TestUnmetRelationsSurviveRewardsAndSave(t *testing.T) {
 	}
 	restored.AwarePlayer(a)
 	r := restored.PlayerRelations[a]
-	if r.StartingRelation != -20 || r.VisibleRelation != 0 {
-		t.Fatalf("reward rerolled or save lost reaction: %+v", r)
+	if r.StartingRelation != -20 || r.VisibleRelation != -20 || r.PeaceInterest != 0 || r.TradeInterest != 0 {
+		t.Fatalf("pre-contact spell or book reward changed the saved baseline: %+v", r)
+	}
+}
+
+func TestReactionChecksActorsContact(t *testing.T) {
+	for _, contacted := range []bool{false, true} {
+		actor, observer := testDiplomats()
+		if contacted {
+			actor.AwarePlayer(observer)
+		} else {
+			observer.AwarePlayer(actor)
+		}
+		observer.AdjustDiplomaticRelation(actor, -20, 50, 2)
+		if actor.IsAwareOf(observer) != contacted || observer.IsAwareOf(actor) == contacted {
+			t.Fatal("incident created reciprocal contact")
+		}
+		r := observer.reaction(actor)
+		want := 0
+		if contacted {
+			want = -20
+		}
+		if r.VisibleRelation != want || r.TradeInterest != want || actor.reaction(observer).VisibleRelation != want {
+			t.Errorf("actor has contact %v, got %+v", contacted, r)
+		}
 	}
 }
 
@@ -141,6 +164,7 @@ func TestRealmSpecificReaction(t *testing.T) {
 	if b.GlobalReaction(data.EnchantmentTranquility) != -20 || b.GlobalReaction(data.EnchantmentChaosSurge) != 0 {
 		t.Fatal("chaos reactions")
 	}
+	a.AwarePlayer(b)
 	b.ReactToGlobal(a, data.EnchantmentTranquility, true, 40, 2)
 	if b.reaction(a).VisibleRelation != -4 {
 		t.Errorf("maintenance penalty %+v", b.reaction(a))

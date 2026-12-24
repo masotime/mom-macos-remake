@@ -22,6 +22,7 @@ func TestMasteryOrderAndMaintenance(t *testing.T) {
 	} {
 		g, caster, observer, _ := conquestFixture()
 		caster.Human = false
+		caster.AwarePlayer(observer)
 		if tc.charisma {
 			caster.Wizard.EnableRetort(data.RetortCharismatic)
 		}
@@ -37,7 +38,6 @@ func TestMasteryOrderAndMaintenance(t *testing.T) {
 			t.Fatal("unexpected order, duplicate warning or premature contact")
 		}
 		observer.AwarePlayer(caster)
-		caster.AwarePlayer(observer)
 		r, back := observer.PlayerRelations[caster], caster.PlayerRelations[observer]
 		if r.VisibleRelation != tc.start || r.TradeInterest != tc.start || r.PeaceInterest != -12 {
 			t.Errorf("order %+v, got %+v", tc, r)
@@ -54,6 +54,26 @@ func TestMasteryOrderAndMaintenance(t *testing.T) {
 		if r.VisibleRelation != tc.month {
 			t.Fatal("continued after interruption")
 		}
+	}
+}
+
+func TestUnknownMasteryCasterStillWarns(t *testing.T) {
+	g, caster, observer, _ := conquestFixture()
+	caster.Human = false
+	g.orderRivalSpell(caster, spellbook.Spell{Name: "Spell of Mastery", Magic: data.ArcaneMagic, CastCost: 5000})
+	g.Model.reactToMaintainedMagic()
+	if len(g.Events) != 1 || caster.IsAwareOf(observer) || observer.IsAwareOf(caster) {
+		t.Fatal("a Mastery warning must not create contact")
+	}
+	caster.AwarePlayer(observer)
+	observer.AwarePlayer(caster)
+	r := observer.PlayerRelations[caster]
+	if r.VisibleRelation != 0 || r.TradeInterest != 0 || r.PeaceInterest != 0 {
+		t.Fatalf("got pre-contact penalty %+v", r)
+	}
+	g.Model.reactToMaintainedMagic()
+	if r.VisibleRelation != -25 {
+		t.Errorf("monthly penalty after contact %d, want -25", r.VisibleRelation)
 	}
 }
 
