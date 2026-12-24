@@ -109,15 +109,15 @@ func TestTributeAndSpells(t *testing.T) {
 	b := spellbook.Spell{Name: "Test B", Magic: data.NatureMagic, ResearchCost: 150}
 	n.you.KnownSpells.AddSpell(a)
 	n.rival.KnownSpells.AddSpell(b)
-	if spellValue(n.you, b) != 225 {
+	if n.you.SpellTradeValue(b) != 225 {
 		t.Error("unknown")
 	}
 	n.you.ResearchPoolSpells.AddSpell(b)
-	if spellValue(n.you, b) != 150 {
+	if n.you.SpellTradeValue(b) != 150 {
 		t.Error("pool")
 	}
 	n.you.ResearchCandidateSpells.AddSpell(b)
-	if spellValue(n.you, b) != 135 {
+	if n.you.SpellTradeValue(b) != 135 {
 		t.Error("candidate")
 	}
 	choices := n.exchanges()
@@ -149,5 +149,19 @@ func TestThirdPartyRequests(t *testing.T) {
 	}
 	if !n.sign(attackRival, other, response{accepted: true}) || other.PlayerRelations[n.rival].Treaty != data.TreatyWar {
 		t.Fatal("third party war")
+	}
+}
+
+func TestBothWizardsNeedBooksToOfferRealmSpells(t *testing.T) {
+	n := bargaining()
+	s := spellbook.Spell{Name: "Gift", Magic: data.NatureMagic, ResearchCost: 30}
+	n.you.KnownSpells.AddSpell(s)
+	n.rival.Wizard.AddMagicLevel(s.Magic, 2)
+	if hasOffer(n.you, n.rival) || len(offers(n.you, n.rival, 0, 1)) != 0 || n.giveSpell(s) || n.rival.KnownSpells.Contains(s) {
+		t.Fatal("offered a spell from a realm with no books on the giver's side")
+	}
+	n.you.Wizard.AddMagicLevel(s.Magic, 1)
+	if !hasOffer(n.you, n.rival) || !n.giveSpell(s) || !n.rival.KnownSpells.Contains(s) {
+		t.Fatal("shared realm did not enable tribute")
 	}
 }

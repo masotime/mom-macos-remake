@@ -304,3 +304,40 @@ func TestReturnFortressScouting(t *testing.T) {
 		}
 	}
 }
+
+func TestConquestSpellDraws(t *testing.T) {
+	_, winner, loser, _ := conquestFixture()
+	winner.Wizard.AddMagicLevel(data.DeathMagic, 1)
+	loser.Wizard.AddMagicLevel(data.DeathMagic, 3)
+	for _, s := range []spellbook.Spell{
+		{Name: "Third", Magic: data.DeathMagic, Index: 3},
+		{Name: "Too rare", Magic: data.DeathMagic, Index: 25, Rarity: spellbook.SpellRarityRare},
+		{Name: "First", Magic: data.DeathMagic, Index: 1},
+		{Name: "Other realm", Magic: data.ChaosMagic, Index: 81},
+	} {
+		loser.KnownSpells.AddSpell(s)
+	}
+	draws := 0
+	got := drawConquestSpells(winner, loser, func(n int) int {
+		draws++
+		if draws <= 100 {
+			if n != 3 {
+				t.Fatalf("first stage die %d, want three shared-realm slots", n)
+			}
+			if draws == 1 {
+				return 2 // a rejected rarity still uses a trial
+			}
+			return draws % 2
+		}
+		if n != 2 || draws > 103 {
+			t.Fatalf("loot draw %d, d%d", draws, n)
+		}
+		if draws == 103 {
+			return 0
+		}
+		return 1 // repeat the first selection once
+	})
+	if draws != 103 || len(got) != 2 || got[0] != "Third" || got[1] != "First" || !winner.KnownSpells.FindByName("First").Valid() {
+		t.Fatalf("got %v from %d draws", got, draws)
+	}
+}

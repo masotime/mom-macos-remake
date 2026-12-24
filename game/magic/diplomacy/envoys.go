@@ -238,9 +238,9 @@ func positiveEnvoy(human, rival *player.Player) *Envoy {
 		if value >= 0 {
 			divisor = max(50, 20000/(value+200))
 		}
-		threshold := int(uint8(100 * int(uint8(spellValue(rival, wants[0]))) / divisor))
+		threshold := int(uint8(100 * int(uint8(rival.SpellTradeValue(wants[0]))) / divisor))
 		for _, payment := range offers(rival, human, threshold, 10) {
-			if int(uint8(spellValue(human, payment))) <= threshold {
+			if int(uint8(human.SpellTradeValue(payment))) <= threshold {
 				r.TradeInterest = 0
 				rival.PlayerRelations[human].TradeInterest = 0
 				return &Envoy{Rival: rival, wanted: wants[0], spell: payment}
@@ -385,7 +385,7 @@ func (m *audienceMenu) welcome(e *Envoy) {
 			m.showOffer(e.wanted, e.spell)
 		}
 		m.AddItem("Yes", true, func() {
-			if canOffer(m.you, m.rival, e.wanted) && canOffer(m.rival, m.you, e.spell) {
+			if m.you.CanOfferSpell(m.rival, e.wanted) && m.rival.CanOfferSpell(m.you, e.spell) {
 				m.you.LearnSpell(e.spell)
 				m.rival.LearnSpell(e.wanted)
 			}
@@ -402,7 +402,7 @@ func (m *audienceMenu) welcome(e *Envoy) {
 				m.rival.Gold -= e.gold
 				m.you.AddGold(e.gold)
 			}
-			if e.spell.Valid() && canOffer(m.rival, m.you, e.spell) {
+			if e.spell.Valid() && m.rival.CanOfferSpell(m.you, e.spell) {
 				m.you.LearnSpell(e.spell)
 			}
 		}

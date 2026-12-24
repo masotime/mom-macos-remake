@@ -2,7 +2,6 @@ package diplomacy
 
 import (
 	"fmt"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -171,7 +170,7 @@ func (n negotiation) sign(kind proposal, target *player.Player, answer response)
 		n.you.Gold -= answer.gold
 		n.rival.AddGold(answer.gold)
 	case answer.spell.Valid():
-		if !canOffer(n.you, n.rival, answer.spell) {
+		if !n.you.CanOfferSpell(n.rival, answer.spell) {
 			return false
 		}
 		n.rival.LearnSpell(answer.spell)
@@ -225,7 +224,7 @@ func (n negotiation) giveGold(i, roll int) bool {
 }
 
 func (n negotiation) giveSpell(s spellbook.Spell) bool {
-	if !canOffer(n.you, n.rival, s) {
+	if !n.you.CanOfferSpell(n.rival, s) {
 		return false
 	}
 	n.rival.LearnSpell(s)
@@ -240,35 +239,9 @@ func (n negotiation) giveSpell(s spellbook.Spell) bool {
 	return true
 }
 
-func canOffer(from, to *player.Player, s spellbook.Spell) bool {
-	return from.KnownSpells.Contains(s) && !to.KnownSpells.Contains(s) && to.Wizard.CanAcquireSpell(s)
-}
-func spellValue(to *player.Player, s spellbook.Spell) int {
-	if !to.Wizard.CanAcquireSpell(s) {
-		return -1
-	}
-	cost := s.ResearchCost
-	switch {
-	case to.KnownSpells.Contains(s):
-		return 0
-	case to.ResearchCandidateSpells.Contains(s):
-		return cost - cost/10
-	case to.ResearchPoolSpells.Contains(s):
-		return cost
-	default:
-		return cost + cost/2
-	}
-}
-
 func offers(from, to *player.Player, minimum, count int) []spellbook.Spell {
-	var pool []spellbook.Spell
-	for _, s := range from.KnownSpells.Spells {
-		if !to.KnownSpells.Contains(s) && spellValue(to, s) >= minimum {
-			pool = append(pool, s)
-		}
-	}
-	rand.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
-	return pool[:min(count, len(pool))]
+	list := from.ExchangeSpells(to, minimum, dice.IntN)
+	return list[:min(count, len(list))]
 }
 
 type exchange struct {
@@ -280,7 +253,7 @@ func (n negotiation) exchanges() []exchange {
 	var choices []exchange
 	for _, s := range offers(n.rival, n.you, 0, 10) {
 		// The counteroffer threshold is stored in one byte by DOS 1.31.
-		price := int(uint8(spellValue(n.you, s)))
+		price := int(uint8(n.you.SpellTradeValue(s)))
 		payments := offers(n.you, n.rival, price, 4)
 		if len(payments) > 0 {
 			choices = append(choices, exchange{s, payments})
@@ -299,7 +272,7 @@ func (n negotiation) exchanges() []exchange {
 }
 
 func (n negotiation) exchange(choice exchange, give spellbook.Spell) bool {
-	if !slices.Contains(choice.payments, give) || !canOffer(n.you, n.rival, give) || !canOffer(n.rival, n.you, choice.receive) {
+	if !slices.Contains(choice.payments, give) || !n.you.CanOfferSpell(n.rival, give) || !n.rival.CanOfferSpell(n.you, choice.receive) {
 		return false
 	}
 	n.you.LearnSpell(choice.receive)

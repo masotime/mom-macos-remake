@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"math/rand/v2"
 	"slices"
 	"strings"
 
@@ -13,7 +12,6 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
-	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
@@ -211,18 +209,22 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 }
 
 func conquestSpells(winner, loser *player.Player) []string {
-	var eligible []spellbook.Spell
-	for _, s := range loser.KnownSpells.Spells {
-		if s.Magic != data.ArcaneMagic && loser.Wizard.MagicLevel(s.Magic) == 0 {
+	return drawConquestSpells(winner, loser, dice.IntN)
+}
+
+func drawConquestSpells(winner, loser *player.Player, roll func(int) int) []string {
+	if winner.IsNeutral() || loser.IsNeutral() {
+		return nil
+	}
+	pool := loser.ExchangeSpells(winner, 0, roll)
+	var names []string
+	for len(names) < min(2, len(pool)) {
+		i := roll(len(pool))
+		s := pool[i]
+		if !s.Valid() {
 			continue
 		}
-		if winner.Wizard.CanAcquireSpell(s) && !winner.KnownSpells.Contains(s) {
-			eligible = append(eligible, s)
-		}
-	}
-	rand.Shuffle(len(eligible), func(i, j int) { eligible[i], eligible[j] = eligible[j], eligible[i] })
-	var names []string
-	for _, s := range eligible[:min(2, len(eligible))] {
+		pool[i].Name = ""
 		winner.LearnSpell(s)
 		names = append(names, s.DisplayName())
 	}

@@ -23,10 +23,12 @@ func TestOfferEligibility(t *testing.T) {
 	if hasOffer(a, b) {
 		t.Fatal("trade without books")
 	}
+	a.Wizard.AddMagicLevel(data.NatureMagic, 1)
 	b.Wizard.AddMagicLevel(data.NatureMagic, 1)
 	if !hasOffer(a, b) || hasOffer(b, a) {
 		t.Fatal("one-way tribute")
 	}
+	b.Wizard.AddMagicLevel(data.SorceryMagic, 2)
 	b.KnownSpells.AddSpell(spellbook.Spell{Name: "Flight", Magic: data.SorceryMagic, Rarity: spellbook.SpellRarityRare})
 	a.Wizard.AddMagicLevel(data.SorceryMagic, 1)
 	if hasOffer(b, a) {
