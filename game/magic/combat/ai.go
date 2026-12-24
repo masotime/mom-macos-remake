@@ -289,9 +289,6 @@ func doAIMovementPathfinding(m *CombatModel, actions AIUnitActionsInterface, u *
 			actions.MeleeAttack(u, target)
 			return true
 		}
-		if u.IsIslandBound() {
-			return false
-		}
 		if u.CanTeleport() {
 			return m.blinkToward(actions, u, target)
 		}
@@ -306,7 +303,7 @@ func doAIMovementPathfinding(m *CombatModel, actions AIUnitActionsInterface, u *
 			return true
 		}
 	}
-	if u.IsIslandBound() || u.CanTeleport() {
+	if u.CanTeleport() {
 		return false
 	}
 	// A preferred target behind a closed gate can have no legal

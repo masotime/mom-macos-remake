@@ -11,6 +11,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/fraction"
 	"github.com/kazzmir/master-of-magic/lib/set"
 )
 
@@ -154,5 +155,37 @@ func TestSiteGeneration(t *testing.T) {
 	roads := sample(7, 25, CombatLandscapeGrass, BattleSite{Roads: [9]bool{false, false, false, false, true, true}})
 	if roads[boardPoint(10, 10)] != 1 || roads[boardPoint(12, 10)] != 1 {
 		t.Fatal("missing approach")
+	}
+}
+
+func TestWalkingOnFloatingIsland(t *testing.T) {
+	m := strategicFixture(true, units.Trireme, units.HighMenSpearmen)
+	d := m.DefendingArmy
+	d.Island = true
+	u := d.units[0]
+	u.OnFloatingIsland = true
+	m = MakeCombatModel(spellbook.Spells{}, d, m.AttackingArmy, CombatLandscapeWater, data.PlaneArcanus, ZoneType{Site: &BattleSite{}}, data.MagicNone, 2, 2, make(chan CombatEvent, 100), nil)
+	defer d.Cleanup()
+	defer m.AttackingArmy.Cleanup()
+	u.MovesLeft = fraction.FromInt(2)
+	from, deck, sea := boardPoint(8, 12), boardPoint(7, 12), boardPoint(8, 13)
+	if image.Pt(u.X, u.Y) != from || !m.GetTile(deck.X, deck.Y).Island || m.GetTile(sea.X, sea.Y).Island {
+		t.Fatalf("bad starting squares %v", image.Pt(u.X, u.Y))
+	}
+	if !m.CanMoveTo(u, deck.X, deck.Y, false) || m.CanMoveTo(u, sea.X, sea.Y, true) || u.CanFollowPath([]image.Point{from, sea}, true) {
+		t.Fatal("a walking passenger can change deck squares, never enter open water")
+	}
+	actions := &trackAction{}
+	if !m.approach(u, actions, func(p image.Point) bool { return p == deck }) || len(actions.path) != 1 || actions.path[0] != deck {
+		t.Fatalf("deck path %v", actions.path)
+	}
+	m.MoveUnit(u, deck.X, deck.Y)
+	m.MoveUnit(u, sea.X, sea.Y)
+	if image.Pt(u.X, u.Y) != deck || !u.MovesLeft.Equals(fraction.Make(3, 2)) {
+		t.Fatalf("deck step should cost half a move, left %v", u.MovesLeft)
+	}
+	u.Unit.AddEnchantment(data.UnitEnchantmentFlight)
+	if u.IsIslandBound() || !m.CanMoveTo(u, sea.X, sea.Y, true) {
+		t.Fatal("new Flight must let a passenger leave the deck")
 	}
 }

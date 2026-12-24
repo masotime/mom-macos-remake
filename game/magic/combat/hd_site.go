@@ -219,7 +219,7 @@ func (c *CombatScreen) groundHint(dst *ebiten.Image) {
 		return
 	}
 	cost := u.travel().terrain(t)
-	if cost == 0 || u.IsIslandBound() {
+	if cost == 0 {
 		label += "  ·  Blocked"
 	} else if !u.CanTeleport() {
 		label += fmt.Sprintf("  ·  %g MP", float64(cost)/2)

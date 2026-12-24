@@ -752,7 +752,7 @@ func (unit *ArmyUnit) CanSee(other *ArmyUnit) bool {
 // Walking troops can fight from a Floating Island. Check movement types
 // at the time of the order because a combat spell can confer Flight.
 func (unit *ArmyUnit) IsIslandBound() bool {
-    return unit.OnFloatingIsland && !unit.IsFlying() && !unit.IsSwimmer() && !unit.HasAbility(data.AbilityNonCorporeal)
+    return unit.OnFloatingIsland && !unit.IsFlying() && !unit.CanTeleport() && !unit.IsSwimmer() && !unit.HasAbility(data.AbilityNonCorporeal)
 }
 
 func (unit *ArmyUnit) IsSwimmer() bool {
@@ -2184,7 +2184,7 @@ func (model *CombatModel) ContainsMagicVortex(x int, y int) bool {
 }
 
 func (model *CombatModel) CanMoveTo(unit *ArmyUnit, x int, y int, infiniteMovement bool) bool {
-    if unit.IsIslandBound() || model.ContainsMagicVortex(x, y) {
+    if !model.IsInsideMap(x, y) || model.ContainsMagicVortex(x, y) {
         return false
     }
 
@@ -5904,10 +5904,6 @@ func (model *CombatModel) MoveUnit(mover *ArmyUnit, targetX int, targetY int) bo
     if mover.GetHealth() <= 0 {
         return true
     }
-    if mover.IsIslandBound() {
-        return false
-    }
-
     if !model.IsInsideMap(targetX, targetY) {
         return false
     }

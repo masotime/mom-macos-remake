@@ -63,15 +63,20 @@ func (v battleTravel) step(left fraction.Fraction, from, to image.Point) (fracti
 }
 
 func (u *ArmyUnit) CanFollowPath(path pathfinding.Path, infiniteMovement bool) bool {
-	if u.IsIslandBound() || len(path) == 0 {
+	if len(path) == 0 {
 		return false
-	}
-	if infiniteMovement {
-		return true
 	}
 	v := u.travel()
 	left := u.MovesLeft
 	for i := 1; i < len(path); i++ {
+		if infiniteMovement {
+			// Planning beyond this turn still needs valid ground. The
+			// deck costs half a move and open sea has no walking cost.
+			if v.terrain(v.field.GetTile(path[i].X, path[i].Y)) == 0 {
+				return false
+			}
+			continue
+		}
 		var ok bool
 		if left, ok = v.step(left, path[i-1], path[i]); !ok {
 			return false
