@@ -9,13 +9,20 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
 
 func TestRetailHeroTemplates(t *testing.T) {
-	_, cache := retail131(t)
+	unitsExe, cache := retail131(t)
+	slots := [4][]artifact.ArtifactSlot{
+		{artifact.ArtifactSlotMeleeWeapon, artifact.ArtifactSlotArmor, artifact.ArtifactSlotJewelry},
+		{artifact.ArtifactSlotRangedWeapon, artifact.ArtifactSlotArmor, artifact.ArtifactSlotJewelry},
+		{artifact.ArtifactSlotAnyWeapon, artifact.ArtifactSlotArmor, artifact.ArtifactSlotJewelry},
+		{artifact.ArtifactSlotMagicWeapon, artifact.ArtifactSlotJewelry, artifact.ArtifactSlotJewelry},
+	}
 	exe, err := os.ReadFile(filepath.Join(os.Getenv("MOM_DATA"), "MAGIC.EXE"))
 	if os.IsNotExist(err) {
 		t.Skip("missing template executable")
@@ -34,6 +41,10 @@ func TestRetailHeroTemplates(t *testing.T) {
 		r := exe[0x27ae0+18*i:][:18]
 		ty := getHeroType(uint8(i))
 		h := hero.MakeHeroSimple(ty)
+		class := unitsExe[0x2963c+36*i+15]
+		if got := h.GetArtifactSlots(); !slices.Equal(got, slots[class]) {
+			t.Errorf("%d %s slots %v, want %v", i, h.Name, got, slots[class])
+		}
 		if int(r[0]) != ty.RandomAbilityCount() || r[0] != 0 && int(r[2]) != int(ty.RandomAbilityType()) {
 			t.Errorf("%d %s extra abilities %d/%d, want %d/%d", i, h.Name, ty.RandomAbilityCount(), ty.RandomAbilityType(), r[0], r[2])
 		}

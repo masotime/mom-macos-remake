@@ -455,3 +455,57 @@ func checkUnitTraits(u units.Unit, r []byte, check func(string, any, any)) {
 		}
 	}
 }
+
+// The spell record's effect number indexes a separate price table. A
+// Summoning Circle is a building and Spell Ward has five realm-specific slots.
+func TestRetailEnchantmentUpkeep(t *testing.T) {
+	exe, cache := retail131(t)
+	book, err := spellbook.ReadSpellsFromCache(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cities [25]data.CityEnchantment
+	var globals [24]data.Enchantment
+	for _, s := range book.OverlandSpells().Spells {
+		switch s.SpellType {
+		case 2, 3:
+			if s.Name != "Summoning Circle" {
+				cities[s.Summoned] = data.GetCityEnchantmentByName(s.Name)
+			}
+		case 5:
+			if s.Name == "Spell Ward" {
+				copy(cities[s.Summoned:], []data.CityEnchantment{data.CityEnchantmentNatureWard,
+					data.CityEnchantmentSorceryWard, data.CityEnchantmentChaosWard,
+					data.CityEnchantmentLifeWard, data.CityEnchantmentDeathWard})
+			}
+		case 9:
+			globals[s.Summoned] = data.GetEnchantmentByName(s.Name)
+		}
+	}
+	check := func(table string, offset, i, got int) {
+		t.Helper()
+		want := int(binary.LittleEndian.Uint16(exe[0x294a0+offset+2*i:]))
+		if got != want {
+			t.Errorf("%s effect %d upkeep %d, want %d", table, i, got, want)
+		}
+	}
+	for i, e := range unitFlags {
+		if e == data.UnitEnchantmentNone {
+			t.Errorf("missing unit effect %d", i)
+		}
+		check("unit", 0x1f18, i, e.UpkeepMana())
+	}
+	for i, e := range cities {
+		if e == data.CityEnchantmentNone {
+			t.Errorf("missing city effect %d", i)
+		}
+		check("city", 0x1f58, i, e.UpkeepMana())
+	}
+	check("nightshade", 0x1f58, len(cities), 0)
+	for i, e := range globals {
+		if e == data.EnchantmentNone {
+			t.Errorf("missing world effect %d", i)
+		}
+		check("world", 0x1f8c, i, e.UpkeepMana())
+	}
+}

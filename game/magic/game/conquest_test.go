@@ -361,3 +361,17 @@ func TestConquestSpellDraws(t *testing.T) {
 		t.Fatalf("got %v from %d draws", got, draws)
 	}
 }
+
+func TestCityCurseBilledToCaster(t *testing.T) {
+	g, a, b, _ := conquestFixture()
+	c := conquestTown(b, 1, false)
+	c.AddEnchantment(data.CityEnchantmentPestilence, a.GetBanner())
+	c.AddEnchantment(data.CityEnchantmentWallOfFire, b.GetBanner())
+	if x, y := a.TotalEnchantmentUpkeep(g.Model), b.TotalEnchantmentUpkeep(g.Model); x != 5 || y != 2 {
+		t.Fatalf("attacker pays %d, defender pays %d, want 5 and 2", x, y)
+	}
+	c.CancelEnchantment(data.CityEnchantmentPestilence, a.GetBanner())
+	if x, y := a.TotalEnchantmentUpkeep(g.Model), b.TotalEnchantmentUpkeep(g.Model); x != 0 || y != 2 {
+		t.Fatalf("after dispel attacker pays %d, defender pays %d, want 0 and 2", x, y)
+	}
+}
