@@ -12,6 +12,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
@@ -183,6 +184,71 @@ func TestRetailUnits(t *testing.T) {
 	}
 	if len(roster) > 0 {
 		t.Errorf("unmapped units %v", roster)
+	}
+}
+
+// Compare the overland target filter to the raw type flags, without
+// passing through the game's conversion of innate abilities.
+func TestRetailOverlandEnchantments(t *testing.T) {
+	exe, cache := retail131(t)
+	book, err := spellbook.ReadSpellsFromCache(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := 0
+	for _, s := range book.OverlandSpells().Spells {
+		if s.SpellType != 1 && s.SpellType != 15 {
+			continue
+		}
+		e := s.GetUnitEnchantment()
+		if e == data.UnitEnchantmentNone {
+			t.Fatalf("missing overland effect for %s", s.Name)
+		}
+		for i := range 198 {
+			raw := units.FromRoster(i)
+			if raw.IsNone() {
+				continue
+			}
+			record := exe[0x2963c+36*i:][:36]
+			flags := binary.LittleEndian.Uint16(record[30:])
+			innate := false
+			switch e {
+			case data.UnitEnchantmentImmolation:
+				innate = record[28]&8 != 0
+			case data.UnitEnchantmentCloakOfFear:
+				innate = record[28]&32 != 0
+			case data.UnitEnchantmentTrueSight:
+				innate = record[26]&8 != 0
+			case data.UnitEnchantmentMagicImmunity:
+				innate = record[26]&32 != 0
+			case data.UnitEnchantmentPlanarTravel:
+				innate = flags&4 != 0
+			case data.UnitEnchantmentInvisibility:
+				innate = flags&64 != 0
+			case data.UnitEnchantmentWraithForm:
+				innate = flags&0x800 != 0
+			case data.UnitEnchantmentWindWalking:
+				innate = flags&0x1000 != 0
+			case data.UnitEnchantmentRegeneration:
+				innate = flags&0x2000 != 0
+			}
+			u := units.MakeOverworldUnit(raw, 0, 0, data.PlaneArcanus)
+			check := func(mode string, want bool) {
+				cases++
+				if units.AcceptsOverlandSpell(u, s) != want {
+					t.Errorf("%s on %s slot %d (%s), want allowed=%t", s.Name, raw.Name, i, mode, want)
+				}
+			}
+			normalOnly := s.SpellType == 15 || e == data.UnitEnchantmentBlackChannels
+			check("base", !innate && (!normalOnly || flags&1 == 0))
+			u.SetUndead()
+			check("undead", !innate && s.SpellType != 15)
+			u.AddEnchantment(e)
+			check("duplicate", false)
+		}
+	}
+	if cases != 31*196*3 {
+		t.Fatalf("unexpected coverage of overland enchantments: %d checks", cases)
 	}
 }
 

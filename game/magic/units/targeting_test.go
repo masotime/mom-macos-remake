@@ -40,24 +40,33 @@ func TestOverlandRestrictions(t *testing.T) {
 }
 
 func TestChaosMutation(t *testing.T) {
+	wings := data.UnitEnchantmentChaosChannelsDemonWings
+	breath := data.UnitEnchantmentChaosChannelsFireBreath
+	skin := data.UnitEnchantmentChaosChannelsDemonSkin
 	for _, tc := range []struct {
 		raw   Unit
-		count int
-	}{{BarbarianSpearmen, 3}, {HighMenBowmen, 2}, {DraconianBowmen, 1}, {DraconianSpearmen, 1}, {Trireme, 2}} {
+		faces []int
+		want  data.UnitEnchantment
+	}{
+		{BarbarianSpearmen, []int{0}, wings},
+		{BarbarianSpearmen, []int{1}, breath},
+		{BarbarianSpearmen, []int{2}, skin},
+		{HighMenBowmen, []int{1, 0}, wings},
+		{DraconianBowmen, []int{0, 1, 2}, skin},
+		{DraconianSpearmen, []int{1, 0, 2}, skin},
+		{Trireme, []int{0, 1}, breath},
+	} {
 		u := MakeOverworldUnit(tc.raw, 0, 0, data.PlaneArcanus)
-		for i := range tc.count {
-			choice := ChaosMutation(u, func(n int) int {
-				if n != tc.count {
-					t.Fatalf("%s got %d choices", tc.raw.Name, n)
-				}
-				return i
-			})
-			if choice == data.UnitEnchantmentChaosChannelsDemonWings && (tc.raw.Sailing || tc.raw.Flying) {
-				t.Fatal("wings")
+		i := 0
+		got := ChaosMutation(u, func(n int) int {
+			if n != 3 || i == len(tc.faces) {
+				t.Fatalf("%s unexpected d%d at draw %d", tc.raw.Name, n, i+1)
 			}
-			if choice == data.UnitEnchantmentChaosChannelsFireBreath && tc.raw.RangedAttackPower > 0 {
-				t.Fatal("breath")
-			}
+			i++
+			return tc.faces[i-1]
+		})
+		if got != tc.want || i != len(tc.faces) {
+			t.Errorf("%s rolled %v, got %v in %d draws, want %v", tc.raw.Name, tc.faces, got, i, tc.want)
 		}
 	}
 	u := MakeOverworldUnit(BarbarianSpearmen, 0, 0, data.PlaneArcanus)

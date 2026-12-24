@@ -249,7 +249,7 @@ func (unit *OverworldUnit) GetUpkeepEnchantments() []data.UnitEnchantment {
 func (unit *OverworldUnit) GetEnchantments() []data.UnitEnchantment {
     out := slices.Clone(unit.Enchantments)
 
-    if unit.GetRace() != data.RaceFantastic && unit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentHolyArms) {
+    if unit.GetRace() != data.RaceFantastic && unit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentHolyArms) && !slices.Contains(out, data.UnitEnchantmentHolyWeapon) {
         out = append(out, data.UnitEnchantmentHolyWeapon)
     }
 

@@ -1,6 +1,8 @@
 package units
 
 import (
+	"slices"
+
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
@@ -13,7 +15,10 @@ func AcceptsOverlandSpell(u StackUnit, s spellbook.Spell) bool {
 		return false
 	}
 	e := s.GetUnitEnchantment()
-	if e != data.UnitEnchantmentNone && u.HasEnchantment(e) {
+	// The 1.31 target check reads the unit's own enchantment bits.
+	// Item powers disappear with the item and global grants can lapse.
+	spells := u.GetUpkeepEnchantments()
+	if e != data.UnitEnchantmentNone && slices.Contains(spells, e) {
 		return false
 	}
 	raw := u.GetRawUnit()
@@ -29,11 +34,11 @@ func AcceptsOverlandSpell(u StackUnit, s spellbook.Spell) bool {
 	case "Eldritch Weapon", "Flame Blade", "Holy Weapon", "Holy Armor", "Heroism":
 		return normal
 	case "Stone Skin":
-		return !u.HasEnchantment(data.UnitEnchantmentIronSkin)
+		return !slices.Contains(spells, data.UnitEnchantmentIronSkin)
 	case "Resist Elements":
-		return !u.HasEnchantment(data.UnitEnchantmentElementalArmor)
+		return !slices.Contains(spells, data.UnitEnchantmentElementalArmor)
 	case "Resist Magic":
-		return !u.HasEnchantment(data.UnitEnchantmentWraithForm)
+		return !slices.Contains(spells, data.UnitEnchantmentWraithForm)
 	case "Immolation":
 		return !raw.HasAbility(data.AbilityImmolation)
 	case "Cloak of Fear":
@@ -56,16 +61,23 @@ func AcceptsOverlandSpell(u StackUnit, s spellbook.Spell) bool {
 	return s.SpellType != 15 || normal
 }
 
-// Choose once a legal target is known. The original re-rolls until it draws
-// an eligible mutation. Throwing occupies the same slot as breath.
+// The nine-bit die has 171 wing, 171 breath and 170 skin outcomes.
+// Retry a blocked face on the same die to preserve the odds and draw order.
 func ChaosMutation(u StackUnit, roll func(int) int) data.UnitEnchantment {
 	raw := u.GetRawUnit()
-	choices := []data.UnitEnchantment{data.UnitEnchantmentChaosChannelsDemonSkin}
-	if !raw.Flying && !raw.Sailing {
-		choices = append(choices, data.UnitEnchantmentChaosChannelsDemonWings)
+	for {
+		switch roll(3) {
+		case 0:
+			if !raw.Flying && !raw.Sailing {
+				return data.UnitEnchantmentChaosChannelsDemonWings
+			}
+		case 1:
+			// Breath can replace a weak thrown attack, but no other ranged special.
+			if raw.RangedAttackPower == 0 && raw.BaseGazeStrength() == 0 && !raw.HasAbility(data.AbilityFireBreath) && !raw.HasAbility(data.AbilityLightningBreath) && raw.GetAbilityValue(data.AbilityThrown) <= 3 {
+				return data.UnitEnchantmentChaosChannelsFireBreath
+			}
+		case 2:
+			return data.UnitEnchantmentChaosChannelsDemonSkin
+		}
 	}
-	if raw.RangedAttackPower == 0 && !raw.HasAbility(data.AbilityFireBreath) && !raw.HasAbility(data.AbilityLightningBreath) && raw.GetAbilityValue(data.AbilityThrown) <= 3 {
-		choices = append(choices, data.UnitEnchantmentChaosChannelsFireBreath)
-	}
-	return choices[roll(len(choices))]
 }
