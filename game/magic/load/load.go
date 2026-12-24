@@ -2169,9 +2169,7 @@ func loadPremadeItems(reader io.Reader) ([]byte, error) {
         return nil, err
     }
 
-    // I think data is just an array of 0's and 1's where a 1 at some index means that premade item is available
-    // TODO: parse data
-
+    // Keep DOS used-item flags intact for binary round trips.
     return data, nil
 }
 

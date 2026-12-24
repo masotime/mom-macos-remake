@@ -302,17 +302,14 @@ func (encounterType EncounterType) LbxIndex() int {
 }
 
 func randomEncounterType() EncounterType {
-    all := []EncounterType{
-        EncounterTypeLair,
-        EncounterTypeCave,
-        EncounterTypeAncientTemple,
+    // DOS site IDs 4 through 10 in die order. The first face occurs
+    // once more than the others per 512 outcomes.
+    all := [...]EncounterType{
+        EncounterTypeCave, EncounterTypeDungeon, EncounterTypeAncientTemple,
+        EncounterTypeAbandonedKeep, EncounterTypeLair, EncounterTypeRuins,
         EncounterTypeFallenTemple,
-        EncounterTypeRuins,
-        EncounterTypeAbandonedKeep,
-        EncounterTypeDungeon,
     }
-
-    return all[rand.N(len(all))]
+    return all[dice.IntN(len(all))]
 }
 
 // lair, plane tower, etc and also the initial enemies on nodes

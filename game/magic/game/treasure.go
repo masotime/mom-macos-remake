@@ -3,7 +3,6 @@ package game
 import (
     "fmt"
     "slices"
-    "math/rand/v2"
 
     "github.com/kazzmir/master-of-magic/game/magic/artifact"
     "github.com/kazzmir/master-of-magic/game/magic/dice"
@@ -265,7 +264,7 @@ func (game *Game) rollArtifact(w setup.WizardCustom, limit int, crafting string)
     pool := game.Model.ArtifactPool
     if pool != nil && pool.Len() > 0 {
         for range 50 {
-            index := rand.IntN(pool.Len())
+            index := dice.IntN(pool.Len())
             a := pool.Slots[index]
             if !pool.IsAvailable(index) || a == nil || limit > 0 && (a.Cost < limit/2 || a.Cost > limit) {
                 continue

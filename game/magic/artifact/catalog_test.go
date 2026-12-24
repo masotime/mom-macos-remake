@@ -269,3 +269,13 @@ func TestFilterPowersForTypeDropsIncompatible(test *testing.T) {
         test.Errorf("expected only the attack bonus to remain, got %+v", item.Powers)
     }
 }
+
+func TestDOSItemFlags(test *testing.T) {
+    catalog := MakeCatalog([]Artifact{sampleSword("Unused", 1), sampleSword("Gone", 2)})
+    catalog.ApplyAvailabilityBitmap([]byte{0, 1})
+    for _, pool := range []*Catalog{catalog, ReconstructCatalog(catalog.Serialize(), catalog.AvailableMask(), spellbook.Spells{})} {
+        if !pool.IsAvailable(0) || pool.IsAvailable(1) {
+            test.Fatalf("DOS flags mark used items, native mask marks available ones: %v", pool.AvailableMask())
+        }
+    }
+}

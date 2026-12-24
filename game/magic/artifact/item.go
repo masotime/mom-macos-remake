@@ -6,10 +6,10 @@ import (
     "slices"
     "cmp"
     "log"
-    "math/rand/v2"
     _ "log"
 
     "github.com/kazzmir/master-of-magic/lib/lbx"
+    "github.com/kazzmir/master-of-magic/game/magic/dice"
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
@@ -409,7 +409,7 @@ func MakeRandomItem(cache *lbx.LbxCache, target int, minor bool) Artifact {
 
     // random number between min and max inclusive
     randRange := func(min, max int) int {
-        return rand.N(max - min + 1) + min
+        return dice.IntN(max - min + 1) + min
     }
 
     chooseImage := func(kind ArtifactType) int {
@@ -432,8 +432,11 @@ func MakeRandomItem(cache *lbx.LbxCache, target int, minor bool) Artifact {
                             ArtifactTypeStaff, ArtifactTypeWand, ArtifactTypeMisc, ArtifactTypeShield,
                             ArtifactTypeChain, ArtifactTypePlate }
 
+    if target == 0 {
+        target = 800 + 100*dice.IntN(10)
+    }
     artifact := Artifact{
-        Type: types[rand.N(len(types))],
+        Type: types[dice.IntN(len(types))],
         CatalogIndex: NotPremade,
     }
 
@@ -442,9 +445,7 @@ func MakeRandomItem(cache *lbx.LbxCache, target int, minor bool) Artifact {
         return Artifact{}
     }
 
-    if target == 0 {
-        target = 800 + 100*rand.N(10)
-    }
+    artifact.Image = chooseImage(artifact.Type)
     maxPowers := 3
     switch artifact.Type {
         case ArtifactTypeSword, ArtifactTypeMace, ArtifactTypeStaff, ArtifactTypeWand:
@@ -453,31 +454,41 @@ func MakeRandomItem(cache *lbx.LbxCache, target int, minor bool) Artifact {
     if minor {
         maxPowers = 2
     }
-    var powers []Power
+    var slots [33]Power
+    eligible := false
     for power, kinds := range compatibilities {
         if minor && costs[power] > 200 { continue }
-        if power.Type >= PowerTypeAttack && power.Type <= PowerTypeResistance && kinds.Contains(artifact.Type) {
-            powers = append(powers, power)
+        if power.Index >= 0 && power.Index < len(slots) && kinds.Contains(artifact.Type) {
+            slots[power.Index] = power
+            eligible = true
         }
     }
-    for len(powers) > 0 && len(artifact.Powers) < maxPowers {
-        next := powers[rand.N(len(powers))]
-        artifact.AddPower(next)
-        if calculateCost(&artifact, costs) > target {
-            break
-        }
-        powers = slices.DeleteFunc(powers, func(p Power) bool { return p.Type == next.Type })
-    }
-    if len(artifact.Powers) == 0 {
+    if !eligible {
         return Artifact{}
     }
-
-    artifact.Image = chooseImage(artifact.Type)
+    artifact.rollBasicPowers(slots, costs, target, maxPowers, dice.IntN)
 
     artifact.Cost = calculateCost(&artifact, costs)
     artifact.Name = getName(&artifact, "")
 
     return artifact
+}
+
+// Roll the original power indices. An incompatible or repeated group
+// consumes a draw. Keep the first power that pushes the cost over budget.
+func (item *Artifact) rollBasicPowers(slots [33]Power, costs map[Power]int, budget, limit int, roll func(int) int) {
+    for attempt := 1; ; attempt++ {
+        power := slots[roll(len(slots))]
+        if power.Type != PowerTypeNone && !hasPower(power.Type, item.Powers) {
+            item.AddPower(power)
+            if len(item.Powers) >= limit || calculateCost(item, costs) > budget {
+                return
+            }
+        }
+        if attempt > 50 && len(item.Powers) > 0 {
+            return
+        }
+    }
 }
 
 func GetItemConversionMaps() (map[byte]ArtifactSlot, map[byte]ArtifactType, map[uint32]data.ItemAbility) {

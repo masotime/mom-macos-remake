@@ -1098,9 +1098,8 @@ func (saveGame *SaveGame) Convert(cache *lbx.LbxCache, music *musiclib.Music, se
     game.Model.GrandVizier = saveGame.GrandVizier == 1
 
     artifacts := saveGame.convertArtifacts(game.AllSpells())
-    // DOS saves store a 250-byte mask of which ITEMDATA slots are still
-    // available; apply that first, then also award anything already in play
-    // (name match) so a missing/zero mask still drops found premade items.
+    // Start with DOS's permanent used flags, then account for items
+    // currently in play even when importing an incomplete mask.
     game.Model.ArtifactPool.ApplyAvailabilityBitmap(saveGame.PremadeItems)
     // artifacts that are in the game are removed from the pool
     // because the ones in the pool are the ones not found yet.

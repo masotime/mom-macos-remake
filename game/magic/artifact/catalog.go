@@ -151,16 +151,16 @@ func (catalog *Catalog) Replace(index int, item *Artifact) {
     slot.CatalogIndex = index
 }
 
-// ApplyAvailabilityBitmap applies the 250-byte DOS save mask (1 = still
-// available). Shorter or empty slices are ignored so a missing field does
-// not wipe the catalog.
+// ApplyAvailabilityBitmap decodes the DOS used-item flags. A one means
+// the item has already been awarded, even if it was later destroyed.
+// Native saves store the opposite convention in AvailableMask.
 func (catalog *Catalog) ApplyAvailabilityBitmap(bits []byte) {
     if catalog == nil || len(bits) == 0 {
         return
     }
 
     for i := 0; i < len(catalog.Slots) && i < len(bits); i++ {
-        catalog.available[i] = bits[i] != 0
+        catalog.available[i] = bits[i] != 1
     }
 }
 

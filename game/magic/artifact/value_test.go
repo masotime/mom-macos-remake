@@ -69,3 +69,40 @@ func TestCraftingChoices(t *testing.T) {
 		t.Fatal("missing slot after removal")
 	}
 }
+
+func TestRandomItemPowerRolls(t *testing.T) {
+	var table [33]Power
+	table[1] = Power{Index: 1, Type: PowerTypeAttack, Amount: 2}
+	table[2] = Power{Index: 2, Type: PowerTypeAttack, Amount: 3}
+	table[9] = Power{Index: 9, Type: PowerTypeDefense, Amount: 4}
+	cost := map[Power]int{table[1]: 100, table[2]: 200, table[9]: 400}
+	for _, tc := range []struct {
+		defenseAt, budget, draws, powers int
+	}{
+		{4, 199, 2, 1},  // base plus first power exceeds target
+		{4, 200, 4, 2},  // exact price permits another draw
+		{51, 900, 51, 2},
+		{52, 900, 51, 1},
+	} {
+		item := Artifact{Type: ArtifactTypeSword}
+		draws := 0
+		item.rollBasicPowers(table, cost, tc.budget, 2, func(n int) int {
+			draws++
+			if n != 33 || draws > tc.draws {
+				t.Fatalf("unexpected roll %d of d%d", draws, n)
+			}
+			switch draws {
+			case 1:
+				return 32 // incompatible
+			case 2:
+				return 1
+			case tc.defenseAt:
+				return 9
+			}
+			return 2 // same group
+		})
+		if draws != tc.draws || len(item.Powers) != tc.powers || item.Powers[0] != table[1] {
+			t.Errorf("%+v got %v in %d draws", tc, item.Powers, draws)
+		}
+	}
+}

@@ -61,14 +61,16 @@ func TestHoardRolls(t *testing.T) {
 		rolls  []int
 		want   TreasurePlan
 	}{
-		{460, EncounterTypeCave, []int{0, 19, 0, 1, 8, 19}, TreasurePlan{Gold: 220, Mana: 60}},
-		{400, EncounterTypeDungeon, []int{36}, TreasurePlan{Prisoner: true}},
-		{1359, EncounterTypeCave, []int{16, 0, 16, 0, 16, 26}, TreasurePlan{Items: []int{400, 400, 550}}},
-		{250, EncounterTypeCave, []int{19, 16}, TreasurePlan{SpellRank: 3}},
+		// Too expensive item, prisoner, spell and book rolls leave the budget intact.
+		{50, EncounterTypeCave, []int{4, 9, 11, 1, 13, 3, 1, 19}, TreasurePlan{Gold: 50}},
+		{460, EncounterTypeCave, []int{0, 19, 0, 1, 2, 19}, TreasurePlan{Gold: 220, Mana: 60}},
+		{400, EncounterTypeDungeon, []int{9}, TreasurePlan{Prisoner: true}},
+		{1359, EncounterTypeCave, []int{4, 0, 7, 0, 8, 26}, TreasurePlan{Items: []int{400, 400, 550}}},
+		{250, EncounterTypeCave, []int{10, 1, 12, 0}, TreasurePlan{SpellRank: 3}},
 		{50, EncounterTypePlaneTower, []int{3}, TreasurePlan{SpellRank: 4}},
 		{50, EncounterTypePlaneTower, []int{0, 0, 19}, TreasurePlan{SpellRank: 1, Gold: 100}},
-		{1200, EncounterTypeCave, []int{0, 9, 52}, TreasurePlan{Picks: 1}},
-		{2400, EncounterTypeCave, []int{16, 0, 52}, TreasurePlan{Picks: 2}},
+		{1200, EncounterTypeCave, []int{0, 9, 13, 0}, TreasurePlan{Picks: 1}},
+		{2400, EncounterTypeCave, []int{6, 0, 14, 3}, TreasurePlan{Picks: 2}},
 	} {
 		p := rollTreasure(c.site, c.budget, encounterDice(t, c.rolls...))
 		if !reflect.DeepEqual(*p, c.want) {

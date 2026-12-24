@@ -134,47 +134,39 @@ func rollTreasure(site EncounterType, budget int, roll func(int) int) *TreasureP
 		budget += 100 - 50*p.SpellRank*p.SpellRank
 	}
 	for budget >= 50 {
-		// Each of the 15 faces has four outcomes for the spell rank.
-		// Remove unqualified outcomes instead of rerolling them indefinitely.
-		item, hero, ranks, special := 0, 0, 0, 0
-		if budget >= 300 && len(p.Items) < 3 {
-			item = 20
-		}
-		if budget >= 400 && !p.Prisoner {
-			hero = 4
-		}
-		if p.SpellRank < 4 && p.Picks == 0 {
-			for ranks < 4 && 50*(ranks+1)*(ranks+1) <= budget {
-				ranks++
-			}
-		}
-		if budget >= 1000 {
-			special = 8
-		}
-		choice := roll(16 + item + hero + 3*ranks + special)
-		switch {
-		case choice < 16:
-			amount := min(1+roll(20), budget/10) * 10
-			if choice < 8 {
-				p.Gold += amount
-			} else {
-				p.Mana += amount
-			}
+		// The first two faces of the 15-sided die are more frequent.
+		// Rejected purchases reroll this die without spending treasure.
+		switch roll(15) {
+		case 0, 1:
+			p.Gold += min(1+roll(20), budget/10) * 10
 			budget -= 200
-		case choice < 16+item:
-			price := min(400+100*roll(27), budget/10*10)
-			p.Items = append(p.Items, price)
-			budget -= price
-		case choice < 16+item+hero:
-			p.Prisoner = true
-			budget -= 1000
-		case choice < 16+item+hero+3*ranks:
-			rank := 1 + (choice-16-item-hero)/3
-			p.SpellRank = min(4, p.SpellRank+rank)
-			budget -= 50 * rank * rank
-		default:
-			p.Picks = min(2, budget/1000)
-			budget -= 3000
+		case 2, 3:
+			p.Mana += min(1+roll(20), budget/10) * 10
+			budget -= 200
+		case 4, 5, 6, 7, 8:
+			if budget >= 300 && len(p.Items) < 3 {
+				price := min(400+100*roll(27), budget/10*10)
+				p.Items = append(p.Items, price)
+				budget -= price
+			}
+		case 9:
+			if budget >= 400 && !p.Prisoner {
+				p.Prisoner = true
+				budget -= 1000
+			}
+		case 10, 11, 12:
+			rank := 1 + roll(4)
+			cost := 50 * rank * rank
+			if cost <= budget && p.SpellRank < 4 && p.Picks == 0 {
+				p.SpellRank = min(4, p.SpellRank+rank)
+				budget -= cost
+			}
+		case 13, 14:
+			roll(4) // Both branches award two picks at 3,000 or more.
+			if budget >= 1000 {
+				p.Picks = min(2, budget/1000)
+				budget -= 3000
+			}
 		}
 	}
 	if p.Picks != 0 {

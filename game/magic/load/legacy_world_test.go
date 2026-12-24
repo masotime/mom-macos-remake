@@ -127,6 +127,11 @@ func TestRetailSaveConversion(t *testing.T) {
 
 func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 	human := m.GetHumanPlayer()
+	for i, used := range save.PremadeItems {
+		if used == 1 && m.ArtifactPool.IsAvailable(i) {
+			t.Fatalf("used item %d returned to the catalog", i)
+		}
+	}
 	for plane, flags := range [][][]uint8{save.ArcanusMapSquareFlags, save.MyrrorMapSquareFlags} {
 		world := m.GetMap(data.Plane(plane))
 		for x, column := range flags {
