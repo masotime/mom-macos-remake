@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -42,6 +44,55 @@ func TestRetreatShipsAndNoExit(t *testing.T) {
 	moves, lost = m.planRetreat(p, s, []units.StackUnit{passenger})
 	if lost != 1 || len(moves) != 0 || ship.GetHealth() != 0 || passenger.GetHealth() == 0 {
 		t.Fatal("trapped ship or recall")
+	}
+}
+
+func TestDefendingPassengerCanReachShore(t *testing.T) {
+	m, p, _ := raidWorld()
+	ship := armyMember(p, units.Trireme, 5)
+	passenger := armyMember(p, units.OrcSpearmen, 5)
+	s := p.FindStackByUnit(ship)
+	ship.AdjustHealth(-ship.GetHealth())
+	m.ArcanusMap.Map.Terrain[5][4] = 0
+	m.ArcanusMap.Map.Terrain[4][3] = 0
+	moves, lost := m.planRetreat(p, s, nil)
+	if lost != 0 || len(moves) != 1 || moves[0].unit != passenger || moves[0].to != image.Pt(5, 3) {
+		t.Fatalf("defender should skip open water and flee onto land: %v lost %d", moves, lost)
+	}
+	completeRetreat(p, s, moves)
+	if passenger.GetHealth() <= 0 || passenger.GetY() != 3 {
+		t.Fatal("passenger drowned before reaching shore")
+	}
+}
+
+func TestRetreatBerths(t *testing.T) {
+	for _, wind := range []bool{false, true} {
+		m, p, _ := raidWorld()
+		sail := armyMember(p, units.Trireme, 5)
+		p.AddHero(hero.MakeHeroSimple(hero.HeroBrax), 5, 4, m.Plane)
+		armyMember(p, units.OrcSpearmen, 5)
+		armyMember(p, units.OrcSwordsmen, 5)
+		neighbor := armyMember(p, units.Trireme, 4)
+		p.UpdateUnitLocation(neighbor, 4, 3, m.Plane)
+		m.ArcanusMap.Map.Terrain[4][3] = 0
+		if wind {
+			neighbor.AddEnchantment(data.UnitEnchantmentWindWalking)
+		}
+		moves, lost := m.planRetreat(p, p.FindStackByUnit(sail), nil)
+		if lost != 0 || len(moves) != 4 {
+			t.Fatalf("retreat: %v lost %d", moves, lost)
+		}
+		aboard := 0
+		for _, move := range moves {
+			if move.to == image.Pt(4, 3) {
+				aboard++
+			}
+		}
+		// One fleeing Trireme and two berths, unless the waiting
+		// fleet grants Wind Walking. The fourth unit can reach land.
+		if wind && aboard != 4 || !wind && aboard != 3 {
+			t.Fatalf("wind %v: %d at sea", wind, aboard)
+		}
 	}
 }
 

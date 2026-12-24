@@ -39,10 +39,12 @@ func (m *CombatModel) retreatPrompt(army *Army) string {
 	protected := m.protectedRetreat(army)
 	var trapped, heroes, troops int
 	var name string
-	for _, u := range army.units {
-		switch die := escapeDie(u, protected); die {
+	canRun := false
+	assess := func(u *ArmyUnit, die int) {
+		canRun = canRun || die != 1
+		switch die {
 		case 0:
-			continue
+			return
 		case 1:
 			trapped++
 			name = units.DisplayName(u.Unit)
@@ -54,11 +56,17 @@ func (m *CombatModel) retreatPrompt(army *Army) string {
 			}
 		}
 	}
-	canRun := trapped < len(army.units)
+	for _, u := range army.units {
+		assess(u, escapeDie(u, protected))
+	}
 	for _, u := range army.deployed {
-		if u.uninvolved {
-			trapped++
-			name = units.DisplayName(u.Unit)
+		if !u.uninvolved {
+			continue
+		}
+		if army.Player.IsHuman() {
+			assess(u, escapeDie(u, protected))
+		} else {
+			assess(u, 1)
 		}
 	}
 	if trapped == 1 {
@@ -77,6 +85,10 @@ func (m *CombatModel) retreatPrompt(army *Army) string {
 	}
 	if army == m.DefendingArmy && m.CampaignDifficulty != nil && canRun {
 		message += " Defenders also need a safe nearby tile to survive."
+	} else if m.Landscape == CombatLandscapeWater && canRun && slices.ContainsFunc(army.deployed, func(u *ArmyUnit) bool {
+		return u.uninvolved && u.Unit.IsLandWalker()
+	}) {
+		message += " Passengers still need a way to cross water."
 	}
 	return message
 }

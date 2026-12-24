@@ -71,8 +71,13 @@ func (m *GameModel) planRetreat(p *player.Player, s *player.UnitStack, recalled 
 			if !water && slices.ContainsFunc(pending, func(u units.StackUnit) bool { return u.IsSailing() }) {
 				continue
 			}
-			// Allocate carriers before passengers when the destination is almost full.
+			// A waiting Wind Walker can help, but only ships retreating
+			// to this square supply berths. Every land passenger uses one.
+			berths, wind := 0, false
 			if water {
+				wind = slices.ContainsFunc(present, func(u units.StackUnit) bool {
+					return u.HasAbility(data.AbilityWindWalking)
+				})
 				priority := func(u units.StackUnit) int {
 					if u.HasAbility(data.AbilityWindWalking) {
 						return 0
@@ -91,8 +96,18 @@ func (m *GameModel) planRetreat(p *player.Player, s *player.UnitStack, recalled 
 				if len(present) >= data.MaxUnitsInStack {
 					return false
 				}
-				if water && u.IsLandWalker() && len(player.MakeUnitStackFromUnits(append(present, u)).Stranded()) > 0 {
-					return false
+				if water && !wind {
+					switch {
+					case u.HasAbility(data.AbilityWindWalking):
+						wind = true
+					case u.IsTransport():
+						berths += int(u.GetAbilityValue(data.AbilityTransport))
+					case u.IsLandWalker():
+						if berths == 0 {
+							return false
+						}
+						berths--
+					}
 				}
 				moves = append(moves, escapeMove{u, image.Pt(cx, cy)})
 				present = append(present, u)

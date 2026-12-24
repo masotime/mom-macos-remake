@@ -2,6 +2,7 @@ package combat
 
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"slices"
 )
@@ -103,7 +104,10 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 		}
 		if u.uninvolved {
 			u.Model, u.Team = m, side
-			if !won {
+			// The human Flee command also marks passengers and docked
+			// ships as fleeing. The computer leaves those slots behind.
+			escaping := fled && army.Player.IsHuman() && canEscape(u, m.protectedRetreat(army), dice.IntN)
+			if !won && !escaping {
 				u.Unit.AdjustHealth(-u.GetHealth())
 				if fled {
 					m.DiedWhileFleeing++

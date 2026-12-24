@@ -245,3 +245,32 @@ func TestAIRequiresAttackPower(t *testing.T) {
 		t.Fatal("raw attack check ignored short-range power")
 	}
 }
+
+func TestHumanRetreatIncludesPassengers(t *testing.T) {
+	for _, defending := range []bool{false, true} {
+		m := strategicFixture(true, units.Trireme, units.Trireme)
+		army, state := m.AttackingArmy, CombatStateAttackerFlee
+		if defending {
+			m.AttackingArmy.Player, m.DefendingArmy.Player = m.DefendingArmy.Player, m.AttackingArmy.Player
+			army, state = m.DefendingArmy, CombatStateDefenderFlee
+		}
+		passenger := units.MakeOverworldUnit(units.OrcSpearmen, 1, 1, data.PlaneArcanus)
+		h := hero.MakeHeroSimple(hero.HeroBrax)
+		army.AddNoncombatant(passenger)
+		army.AddNoncombatant(h)
+		difficulty := data.DifficultyAverage
+		m.CampaignDifficulty = &difficulty
+		msg := m.retreatPrompt(army)
+		if strings.Contains(msg, "trapped") || !strings.Contains(msg, "25%") || !strings.Contains(msg, "50%") {
+			t.Errorf("passengers should risk the same rolls as active fighters: %s", msg)
+		}
+		difficulty = data.DifficultyEasy
+		if msg := m.retreatPrompt(army); strings.Contains(msg, "trapped") || strings.Contains(msg, "%") {
+			t.Error(msg)
+		}
+		army.Fled = true
+		if got := m.FinalState(); got != state || passenger.GetHealth() <= 0 || h.GetHealth() <= 0 || m.DiedWhileFleeing != 0 {
+			t.Errorf("protected retreat %v, survivors %d/%d, losses %d", got, passenger.GetHealth(), h.GetHealth(), m.DiedWhileFleeing)
+		}
+	}
+}

@@ -4774,11 +4774,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
     if landscape == combat.CombatLandscapeWater {
         lostAttackers := resolveFleet(attackerStack, recalledAttackers)
-        lostDefenders := resolveFleet(defenderStack, recalledDefenders)
         defeatedAttackers += lostAttackers
-        defeatedDefenders += lostDefenders
         if state == combat.CombatStateAttackerFlee { combatModel.DiedWhileFleeing += lostAttackers }
-        if state == combat.CombatStateDefenderFlee { combatModel.DiedWhileFleeing += lostDefenders }
     }
 
     attackerStack.ExhaustMoves()
@@ -4788,6 +4785,10 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         combatModel.DiedWhileFleeing += lost
         defeatedDefenders += lost
         for _, group := range groups { defer completeRetreat(defender, group, moves) }
+    } else if landscape == combat.CombatLandscapeWater {
+        // Fleeing defenders test support at the destination above. Even
+        // after losing a carrier, a passenger can escape onto nearby land.
+        defeatedDefenders += resolveFleet(defenderStack, recalledDefenders)
     }
 
     previousAttackerFame, previousDefenderFame := attacker.Fame, defender.Fame
