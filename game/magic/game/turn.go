@@ -265,6 +265,7 @@ func (g *Game) prepareRivals() {
 		}
 		if _, ok := p.AIBehavior.(*ai.Enemy2AI); ok && !m.GetAggressiveAI() {
 			p.ReviewHostility(m.TurnNumber, m.Players)
+			ai.ReviewMagicStrategy(p, m, dice.IntN)
 		}
 		hadOrder := p.CastingSpell.Valid()
 		g.StartPlayerTurn(p)

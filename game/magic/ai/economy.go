@@ -20,7 +20,7 @@ func (ai *Enemy2AI) ManageRealm(p *player.Player, world player.AIServices) {
 	if pickResearch && len(p.ResearchCandidateSpells.Spells) > 0 {
 		p.AIMagic.ReviewShares = 0
 	}
-	reviewMagic(p, turn, others, dice.IntN)
+	reviewShares(p, turn, dice.IntN)
 	if pickResearch {
 		chooseResearch(p, others, world.ComputePower(p), dice.IntN)
 	}
@@ -106,16 +106,16 @@ func balanceReserves(p *player.Player, turn int, roll func(int) int) {
 	switch {
 	case p.Mana < p.Gold/5:
 		if p.Gold > 100 {
-			p.Mana += p.Gold / 4
+			p.AddMana(p.Gold / 4)
 			p.Gold -= p.Gold / 2
 		}
 	case p.Gold < p.Mana/4:
 		if p.Mana > 100 {
-			p.Gold += p.Mana / 4
+			p.AddGold(p.Mana / 4)
 			p.Mana -= p.Mana / 2
 		}
 	case turn < 100 && p.Mana > 50:
-		p.Gold += p.Mana / 4
+		p.AddGold(p.Mana / 4)
 		p.Mana -= p.Mana / 2
 	}
 }
@@ -123,35 +123,74 @@ func balanceReserves(p *player.Player, turn int, roll func(int) int) {
 const (
 	favorResearch = 1
 	favorSkill    = 2
+	favorSummons  = 3
 	hostileMagic  = 4
 	disruptWizard = 5
 	favorMana     = 6
 )
 
-func magicStrategy(p *player.Player, others []*player.Player) int {
-	// The two "behind on spells" branches in 1.31 both set true.
-	// This overwrites the earlier skill and troop assessments.
-	strategy := favorResearch
-	counter := p.KnownSpells.FindByName("Spell Blast").Valid() || p.KnownSpells.FindByName("Drain Power").Valid() || p.KnownSpells.FindByName("Cruel Unminding").Valid()
-	for _, other := range others {
-		r, _ := p.GetDiplomaticRelation(other)
-		if r != nil && r.Hostility >= player.HostilityWarlike {
-			strategy = hostileMagic
-		}
-		if counter && other.IsHuman() && (other.CastingSpell.IsSpellOfMastery() || (r != nil && r.Hostility == player.HostilityAnnoyed && p.CastingSpell.CastCost >= 250)) {
-			return disruptWizard
-		}
-	}
-	return strategy
+// Strategy compares upkeep after Fame and mana discounts, before the
+// additional difficulty adjustment used on the economy report.
+func strategicUpkeep(p *player.Player, world player.CityEnchantmentsProvider) int {
+	mana := p.ManaUpkeep(p.TotalUnitUpkeepMana() + p.TotalEnchantmentUpkeep(world))
+	return p.TotalUnitUpkeepGold() + 2*mana
 }
 
-func reviewMagic(p *player.Player, turn int, others []*player.Player, roll func(int) int) {
+func magicStrategy(p *player.Player, world player.AIServices) int {
+	var human *player.Player
+	atWar := false
+	for _, other := range world.GetEnemies(p) {
+		if other.IsNeutral() {
+			continue
+		}
+		r, _ := p.GetDiplomaticRelation(other)
+		if r != nil && r.Hostility >= player.HostilityWarlike {
+			atWar = true
+		}
+		if other.IsHuman() {
+			human = other
+			// 1.31 checks the human's Mastery, but the rival's own spell
+			// for the second test, using Cruel Unminding's base cost.
+			if other.CastingSpell.IsSpellOfMastery() || (r != nil && r.Hostility >= player.HostilityAnnoyed && p.CastingSpell.CastCost >= 250) {
+				for _, name := range []string{"Spell Blast", "Drain Power", "Cruel Unminding"} {
+					if p.KnownSpells.FindByName(name).Valid() {
+						return disruptWizard
+					}
+				}
+			}
+		}
+	}
+	if atWar {
+		return hostileMagic
+	}
+	// The second DOS comparison tests 3/4 of this same count against
+	// itself, so only the absolute threshold can select research.
+	if len(p.KnownSpells.Spells) < 20 {
+		return favorResearch
+	}
+	skill := p.ComputeCastingSkill()
+	if skill < 20 || (human != nil && skill < human.ComputeCastingSkill()*3/2) {
+		return favorSkill
+	}
+	if human != nil && strategicUpkeep(p, world) < strategicUpkeep(human, world) {
+		return favorSummons
+	}
+	return 0
+}
+
+// ReviewMagicStrategy runs after hostility changes, before a completed spell
+// clears the current order. The chosen strategy also affects the next order.
+func ReviewMagicStrategy(p *player.Player, world player.AIServices, roll func(int) int) {
 	plan := &p.AIMagic
 	plan.ReviewStrategy--
 	if plan.ReviewStrategy <= 0 {
 		plan.ReviewStrategy = 16 + roll(10)
-		plan.Strategy = magicStrategy(p, others)
+		plan.Strategy = magicStrategy(p, world)
 	}
+}
+
+func reviewShares(p *player.Player, turn int, roll func(int) int) {
+	plan := &p.AIMagic
 	plan.ReviewShares--
 	if plan.ReviewShares > 0 {
 		return

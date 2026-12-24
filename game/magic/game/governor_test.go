@@ -52,6 +52,7 @@ func TestGovernorTaxesAndResume(t *testing.T) {
 	p.ResearchPoolSpells.AddSpell(spellbook.Spell{Name: "Earth Lore", Index: 1})
 	p.Gold, p.Mana = 20, 20
 	for _, want := range []fraction.Fraction{fraction.Make(3, 2), fraction.FromInt(2), fraction.FromInt(2)} {
+		ai.ReviewMagicStrategy(p, m, func(int) int { return 0 })
 		gov.ManageRealm(p, m)
 		if !p.TaxRate.Equals(want) || c.Rebels != c.ComputeUnrest() || c.Workers+c.Rebels+c.Farmers != c.Citizens() {
 			t.Fatalf("rate %v, want %v, %d rebels", p.TaxRate, want, c.Rebels)

@@ -279,7 +279,7 @@ func (a *spellPlan) groups() [categories]int {
 	if a.node {
 		w[summon] += 30
 	}
-	if p.AIMagic.Strategy == 3 {
+	if p.AIMagic.Strategy == favorSummons {
 		w[summon] += 30
 	}
 	if p.Wizard.RetortEnabled(data.RetortConjurer) || p.Wizard.RetortEnabled(data.RetortChanneler) {
