@@ -7,6 +7,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
@@ -57,6 +58,63 @@ func TestBorderIncidents(t *testing.T) {
 	}
 	if borderIncident(w, n.rival, n.you, true) == "" || n.you.ProtectedFrom(n.rival) {
 		t.Fatal("ignored prolonged violation")
+	}
+}
+
+func alliedPair(n negotiation) (*player.Player, *player.Player) {
+	a := player.MakePlayer(setup.WizardCustom{Banner: data.BannerBlue}, false, 4, 4, nil, nil)
+	b := player.MakePlayer(setup.WizardCustom{Name: "Last", Banner: data.BannerYellow}, false, 4, 4, nil, nil)
+	n.you.SignTreaty(a, data.TreatyAlliance)
+	n.you.SignTreaty(b, data.TreatyAlliance)
+	return a, b
+}
+
+func TestEnvoyRequiresEndingAnAlliance(t *testing.T) {
+	for _, accept := range []bool{false, true} {
+		n := bargaining()
+		first, last := alliedPair(n)
+		n.rival.DeclareWar(first)
+		n.rival.DeclareWar(last)
+		m := testAudience(t, n)
+		m.welcome(&Envoy{Rival: n.rival, wizards: []*player.Player{n.you, n.rival, first, last}, treaty: data.TreatyPact})
+		if len(m.Items) != 2 || m.Items[0].Text != "End alliance" {
+			t.Fatal("proposal skipped the alliance condition")
+		}
+		if accept {
+			m.Items[0].Action()
+			if n.you.ProtectedFrom(last) || !n.you.ProtectedFrom(first) || n.opinion.Treaty != data.TreatyNone {
+				t.Fatal("should break just the last qualifying alliance")
+			}
+			m.Items[0].Action()
+			if n.opinion.Treaty != data.TreatyPact {
+				t.Fatal("lost the original offer")
+			}
+		} else {
+			m.Items[1].Action()
+			if !n.you.ProtectedFrom(last) || n.opinion.VisibleRelation != -100 || n.mirror.VisibleRelation != -100 || n.opinion.TreatyInterest != -10 {
+				t.Fatalf("refusal: %+v", n.opinion)
+			}
+		}
+	}
+}
+
+func TestConflictingComputerAlliances(t *testing.T) {
+	for _, lower := range []bool{false, true} {
+		n := bargaining()
+		a, b := alliedPair(n)
+		a.DeclareWar(b)
+		n.rival.SignTreaty(a, data.TreatyAlliance)
+		n.rival.SignTreaty(b, data.TreatyAlliance)
+		order := []*player.Player{n.you, n.rival, a, b}
+		if lower {
+			order[1], order[2] = order[2], order[1]
+		}
+		breakConflictingAlliances(order)
+		for _, ally := range []*player.Player{a, b} {
+			if !n.you.ProtectedFrom(ally) || n.rival.ProtectedFrom(ally) != lower {
+				t.Errorf("unexpected treaty, lower ally = %v", lower)
+			}
+		}
 	}
 }
 

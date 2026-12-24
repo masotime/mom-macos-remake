@@ -27,6 +27,7 @@ type Envoy struct {
 	spell    spellbook.Spell
 	wanted   spellbook.Spell
 	payments []spellbook.Spell
+	wizards  []*player.Player
 }
 
 func active(p *player.Player) bool {
@@ -391,25 +392,12 @@ func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
 				continue
 			}
 			betweenComputers(a, b, world)
+			breakConflictingAlliances(players)
 			needForWar(world, human, a, b, dice.IntN)
 			borderIncident(world, b, a, trespassing(world, b, a))
 		}
 	}
-	for _, a := range players {
-		if !active(a) || a.IsHuman() {
-			continue
-		}
-		for b, r := range a.PlayerRelations {
-			if r.Treaty != data.TreatyAlliance || b.IsHuman() || !active(b) {
-				continue
-			}
-			for c, war := range a.PlayerRelations {
-				if b != c && !c.IsHuman() && active(c) && war.Treaty == data.TreatyWar {
-					b.DeclareWar(c)
-				}
-			}
-		}
-	}
+	joinWars(players)
 	if !human.IsHuman() || !active(human) {
 		return nil
 	}
@@ -422,6 +410,7 @@ func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
 		r := human.PlayerRelations[rival]
 		old := r.Treaty
 		if envoy := responseToPlayer(human, rival, int(world.GetTurnNumber())); envoy != nil {
+			envoy.wizards = players
 			events = append(events, envoy)
 			continue
 		}
@@ -444,12 +433,83 @@ func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
 	return events
 }
 
+// The order of declarations matters when one ally joins several wars.
+func joinWars(players []*player.Player) {
+	for _, a := range players {
+		if !active(a) || a.IsHuman() {
+			continue
+		}
+		for _, b := range players {
+			if !hasTreaty(a, b, data.TreatyAlliance) || b.IsHuman() || !active(b) {
+				continue
+			}
+			for _, c := range players {
+				if c != a && c != b && !c.IsHuman() && active(c) && hasTreaty(c, a, data.TreatyWar) && !hasTreaty(c, b, data.TreatyWar) {
+					b.DeclareWar(c)
+				}
+			}
+		}
+	}
+}
+
+func hasTreaty(a, b *player.Player, kind data.TreatyType) bool {
+	r := a.PlayerRelations[b]
+	return r != nil && r.Treaty == kind
+}
+
+// 1.31 checks the whole group after each computer meeting. Both allies
+// must be later in player order than the wizard in the middle (B163).
+func breakConflictingAlliances(wizards []*player.Player) {
+	for i, middle := range wizards {
+		if middle.IsHuman() || middle.IsNeutral() {
+			continue
+		}
+		for _, a := range wizards[i+1:] {
+			if a.IsHuman() || !hasTreaty(middle, a, data.TreatyAlliance) {
+				continue
+			}
+			for _, b := range wizards[i+1:] {
+				if !b.IsHuman() && hasTreaty(a, b, data.TreatyWar) && hasTreaty(middle, b, data.TreatyAlliance) {
+					middle.BreakTreaty(a)
+					middle.BreakTreaty(b)
+					break
+				}
+			}
+		}
+	}
+}
+
 func (m *audienceMenu) welcome(e *Envoy) {
 	if e.Notice != "" {
 		m.page(e.Notice)
 		m.addExit("Continue", m.exit)
 		return
 	}
+	// Recheck alliances at the audience, since an earlier envoy can
+	// change them. DOS asks about the last conflicting ally in slot order.
+	var ally *player.Player
+	for _, other := range e.wizards {
+		if other != m.rival && hasTreaty(m.you, other, data.TreatyAlliance) && hasTreaty(m.rival, other, data.TreatyWar) {
+			ally = other
+		}
+	}
+	if ally != nil {
+		m.page("First, end your alliance with " + ally.Wizard.Name + ".")
+		m.AddItem("End alliance", true, func() {
+			m.you.BreakTreaty(ally)
+			m.incomingOffer(e)
+		})
+		m.addExit("Refuse (Hate)", func() {
+			m.opinion.VisibleRelation, m.mirror.VisibleRelation = -100, -100
+			m.adjustInterests(10)
+			m.exit()
+		})
+		return
+	}
+	m.incomingOffer(e)
+}
+
+func (m *audienceMenu) incomingOffer(e *Envoy) {
 	// A proposal may include several pages and a second offer. Charge
 	// the audience once, on the final answer, including a refusal.
 	finish := func() {
