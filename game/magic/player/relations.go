@@ -47,6 +47,15 @@ func (p *Player) PrepareRelations(other *Player) {
 	other.reaction(p)
 }
 
+// RestoreRelation initializes one direction during import. A saved
+// opinion can predate contact and must stay out of the audience list.
+func (p *Player) RestoreRelation(other *Player, known bool, r Relationship) {
+	*p.reaction(other) = r
+	if known {
+		p.AwarePlayer(other)
+	}
+}
+
 func (p *Player) reaction(other *Player) *Relationship {
 	if r := p.PlayerRelations[other]; r != nil {
 		return r

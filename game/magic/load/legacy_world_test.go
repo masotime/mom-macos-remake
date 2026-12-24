@@ -1,6 +1,7 @@
 package load
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -249,8 +250,14 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 				if i == j || expected.Diplomacy.Contacted[j] == 0 {
 					continue
 				}
-				if r, ok := p.GetDiplomaticRelation(other); !ok || int(r.Hostility) != int(expected.Hostility[j]) {
+				r, ok := p.GetDiplomaticRelation(other)
+				if !ok || int(r.Hostility) != int(expected.Hostility[j]) {
 					t.Fatal("hostility", i, j)
+				}
+				d := expected.Diplomacy
+				if r.ActionStrength != int(d.Strength[j]) || r.PendingAction != (d.Action[j] != 0) ||
+					r.WarningCounter != int(d.WarningProgress[j]) || r.Threats != int(d.Threats[j]) {
+					t.Fatal("diplomatic incident", i, j)
 				}
 			}
 			if save.Fortresses[i].Active == 0 {
@@ -473,5 +480,39 @@ func TestLegacyForge(t *testing.T) {
 	restoreForge(p, 0, items[:137], 7)
 	if p.CastingSpell.Valid() || p.CreateArtifact != nil {
 		t.Fatal("truncated item table used the scratch record")
+	}
+}
+
+func TestLegacyIncident(t *testing.T) {
+	var row [306]byte
+	row[1], row[48+1] = 1, 1          // contact and pact
+	row[54+2], row[54+3] = 0xe1, 0xff // -31
+	row[66+1] = 8
+	row[294+1], row[300+1] = 1, 2 // offense and border warnings
+	row[42+2] = 19                // saved opinion before contact
+	d, err := loadDiplomacy(bytes.NewReader(row[:]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var encoded bytes.Buffer
+	if err := writeDiplomacy(&encoded, &d); err != nil || !bytes.Equal(encoded.Bytes(), row[:]) {
+		t.Fatal("diplomacy layout", err)
+	}
+
+	p := &player.Player{Wizard: setup.WizardCustom{Banner: data.BannerRed}}
+	q := &player.Player{Wizard: setup.WizardCustom{Banner: data.BannerGreen}}
+	r := &player.Player{Wizard: setup.WizardCustom{Banner: data.BannerBlue}}
+	rec := &PlayerData{Diplomacy: d, PeaceDuration: make([]uint8, NumPlayers)}
+	setupRelations(p, 0, rec, []*player.Player{p, q, r})
+	a := p.PlayerRelations[q]
+	if a == nil || a.Treaty != data.TreatyPact || !a.PendingAction || a.ActionStrength != -31 || a.Threats != 1 || a.WarningCounter != 2 {
+		t.Error("lost prior warnings or incident", a)
+	}
+	if p.IsAwareOf(r) || q.IsAwareOf(p) {
+		t.Fatal("import made contact")
+	}
+	p.AwarePlayer(r)
+	if p.PlayerRelations[r].VisibleRelation != 19 {
+		t.Fatal("reset pre-contact opinion")
 	}
 }

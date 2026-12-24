@@ -200,7 +200,7 @@ func writeDiplomacy(writer io.Writer, data *DiplomacyData) error {
         return err
     }
 
-    err = writeSlice(writer, data.Unknown6)
+    err = writeSlice(writer, data.Threats)
     if err != nil {
         return err
     }

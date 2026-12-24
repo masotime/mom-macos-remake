@@ -1031,53 +1031,29 @@ func setupRelations(player *playerlib.Player, index int, playerData *PlayerData,
         return data.TreatyNone
     }
 
-    // log.Printf("Setting up relations for player %v: %+v", index, playerData.Diplomacy)
-
-    for contactIndex, contacted := range playerData.Diplomacy.Contacted {
-        if contacted == 0 {
+    d := &playerData.Diplomacy
+    for j, other := range allPlayers {
+        if j == index || j >= len(d.Contacted) || other.IsNeutral() {
             continue
         }
-
-        if contactIndex != index && contactIndex < len(allPlayers) {
-            otherPlayer := allPlayers[contactIndex]
-            player.AwarePlayer(otherPlayer)
-            relation, ok := player.GetDiplomaticRelation(otherPlayer)
-            if ok {
-
-                relation.TreatyInterest = int(playerData.Diplomacy.TreatyInterest[contactIndex])
-                relation.TradeInterest = int(playerData.Diplomacy.TradeInterest[contactIndex])
-                relation.PeaceInterest = int(playerData.Diplomacy.PeaceInterest[contactIndex])
-                relation.StartingRelation = int(playerData.Diplomacy.DefaultRelations[contactIndex])
-                relation.VisibleRelation = int(playerData.Diplomacy.VisibleRelations[contactIndex])
-                relation.HiddenRelation = int(playerData.Diplomacy.HiddenRelations[contactIndex])
-                relation.PeaceCounter = int(playerData.PeaceDuration[contactIndex])
-                if contactIndex < len(playerData.Hostility) { relation.Hostility = playerlib.Hostility(playerData.Hostility[contactIndex]) }
-                relation.Treaty = convertTreatyType(playerData.Diplomacy.DiplomacyStatus[contactIndex])
-
-                /*
-                Treaty data.TreatyType
-                // from -100 to +100, where -100 means this player hates the other, and +100 means this player loves the other
-                StartingRelation int
-                VisibleRelation int
-
-                // these values indicate how likely the player will be to accept a treaty or trade
-                TreatyInterest int
-                TradeInterest int
-                PeaceInterest int
-
-                // how many turns since a peace treaty has been made with this player. While this value is above 0
-                // the owner will not perform any hostile actions
-                PeaceCounter int
-
-                // how hostile this player is to the other
-                Hostility Hostility
-
-                // how many times this player has been warned about their actions
-                WarningCounter int
-                */
-
-            }
+        r := playerlib.Relationship{
+            Treaty: convertTreatyType(d.DiplomacyStatus[j]),
+            TreatyInterest: int(d.TreatyInterest[j]),
+            TradeInterest: int(d.TradeInterest[j]),
+            PeaceInterest: int(d.PeaceInterest[j]),
+            StartingRelation: int(d.DefaultRelations[j]),
+            VisibleRelation: int(d.VisibleRelations[j]),
+            HiddenRelation: int(d.HiddenRelations[j]),
+            PeaceCounter: int(playerData.PeaceDuration[j]),
+            PendingAction: d.Action[j] != 0,
+            ActionStrength: int(d.Strength[j]),
+            Threats: int(d.Threats[j]),
+            WarningCounter: int(d.WarningProgress[j]),
         }
+        if j < len(playerData.Hostility) {
+            r.Hostility = playerlib.Hostility(playerData.Hostility[j])
+        }
+        player.RestoreRelation(other, d.Contacted[j] != 0, r)
     }
 }
 

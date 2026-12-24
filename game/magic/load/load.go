@@ -380,7 +380,7 @@ type DiplomacyData struct {
     Unknown3 []int8  // 90 bytes, unknown
     Unknown4 []int8  // 30 bytes, unknown
     Unknown5 []int8  // 6 bytes, unknown
-    Unknown6 []int8  // 6 bytes, unknown
+    Threats []int8   // offense warnings, separate from border WarningProgress
 }
 
 func loadDiplomacy(reader io.Reader) (DiplomacyData, error) {
@@ -498,7 +498,7 @@ func loadDiplomacy(reader io.Reader) (DiplomacyData, error) {
         return DiplomacyData{}, err
     }
 
-    out.Unknown6, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
+    out.Threats, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
     if err != nil {
         return DiplomacyData{}, err
     }
