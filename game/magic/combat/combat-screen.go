@@ -2826,13 +2826,11 @@ func (combat *CombatScreen) GetMagicVortexMoveTile(yield coroutine.YieldFunc, vo
     }
 }
 
-func (combat *CombatScreen) UpdateMagicVortexes(yield coroutine.YieldFunc, actions *AIUnitActions) {
+func (combat *CombatScreen) UpdateMagicVortexes(yield coroutine.YieldFunc, actions AIUnitActionsInterface) {
     // no selected unit while moving vortexes
     selectedUnit := combat.Model.SelectedUnit
     combat.Model.SelectedUnit = nil
     defer func(){
-        // FIXME: the selected unit could have been killed here while moving the vortex
-        // check if it is still alive before restoring it?
         combat.Model.resumeAfterVortex(selectedUnit)
     }()
 
@@ -2951,6 +2949,13 @@ func (combat *CombatScreen) Update(yield coroutine.YieldFunc) CombatState {
         }
     }
 
+    actions := AIUnitActions{yield: yield, combat: combat}
+    combat.Model.moveRoundVortices = func() {
+        combat.finishCues(yield)
+        combat.UpdateMagicVortexes(yield, &actions)
+    }
+    defer func() { combat.Model.moveRoundVortices = nil }()
+
     combat.UpdateMouseState()
 
     mouseX, mouseY := inputmanager.MousePosition()
@@ -2968,12 +2973,6 @@ func (combat *CombatScreen) Update(yield coroutine.YieldFunc) CombatState {
 
     updates := combat.resolveCast(yield)
 
-    actions := AIUnitActions{
-        yield: yield,
-        combat: combat,
-    }
-
-    combat.UpdateMagicVortexes(yield, &actions)
     if stopped { return CombatStateRunning }
 
     if combat.UI.GetHighestLayerValue() > 0 || mouseY >= scale.Scale(hudY) {

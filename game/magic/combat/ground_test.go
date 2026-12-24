@@ -220,3 +220,39 @@ func TestVortexDirectedHit(t *testing.T) {
 		t.Fatalf("missed central hit, previous %v, damage %d", v.previous, u.GetDamage())
 	}
 }
+
+func TestVortexBeforeRegeneration(t *testing.T) {
+	t.Run("simulation", func(t *testing.T) { checkVortexOrder(t, false) })
+	t.Run("battlefield", func(t *testing.T) { checkVortexOrder(t, true) })
+}
+
+func checkVortexOrder(t *testing.T, screen bool) {
+	m := planningField(spellbook.Spells{})
+	if screen {
+		s := &CombatScreen{Model: m}
+		m.moveRoundVortices = func() {
+			if m.SelectedUnit != nil {
+				t.Error("unit selected before the vortex")
+			}
+			s.UpdateMagicVortexes(nil, &ProxyActions{Model: m})
+		}
+	}
+	// Force every first step onto the wounded spearmen.
+	m.Tiles = [][]Tile{{{}, {}}}
+	u := m.AttackingArmy.units[0]
+	u.X, u.Y = 1, 0
+	m.setTileUnit(u.X, u.Y, u)
+	m.Tiles[0][1].InsideTown = true
+	u.AddEnchantment(data.UnitEnchantmentRegeneration)
+	u.TakeDamage(u.GetHealth()-5, DamageNormal)
+	v := &MagicVortex{Team: TeamDefender, Moved: true}
+	m.MagicVortexes = []*MagicVortex{v}
+	m.NextTurn()
+	// Steps one and three hit the town. The dead attacker adds no damage.
+	if m.CollateralDamage != 10 {
+		t.Errorf("town damage %d, want 10", m.CollateralDamage)
+	}
+	if u.GetHealth() != 0 || m.GetUnit(1, 0) != nil || !v.Moved || v.X != 1 {
+		t.Fatalf("expected the vortex to kill before recovery, hp %d, moved %v, x %d", u.GetHealth(), v.Moved, v.X)
+	}
+}

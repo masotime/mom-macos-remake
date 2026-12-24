@@ -126,6 +126,19 @@ func (m *CombatModel) NextTurn() {
 			}
 		}
 	}
+	// Lightning and Wrack precede vortexes. A lethal hit must resolve
+	// before checking town occupancy, refreshing bonuses or regenerating.
+	if len(m.MagicVortexes) != 0 {
+		if m.moveRoundVortices != nil {
+			m.moveRoundVortices()
+		} else if m.Remote == nil {
+			actions := &ProxyActions{Model: m}
+			for _, v := range m.MagicVortexes {
+				m.MoveMagicVortex(v, actions, &FakeDamageIndicators{}, false, 0, 0)
+				v.Moved = true
+			}
+		}
+	}
 	m.refreshBonuses()
 	for _, team := range teams {
 		army := m.GetArmyForTeam(team)

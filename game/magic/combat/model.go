@@ -1776,6 +1776,7 @@ type CombatModel struct {
     Log []CombatLogEvent
     Observer CombatObservers
     cues *effectTrack
+    moveRoundVortices func() // bound while the battle screen can accept a directed step
 
     // cached location of city wall gate
     CityWallGate image.Point
