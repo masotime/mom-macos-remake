@@ -608,6 +608,7 @@ type ArmyUnit struct {
     CurrentPath pathfinding.Path
 
     LastTurn int
+    waiting bool
 
     // enchantments applied to the unit during combat, usually by a spell
     Enchantments []data.UnitEnchantment
@@ -1154,6 +1155,7 @@ func (unit *ArmyUnit) ResetTurnData(model *CombatModel) {
 }
 
 func (unit *ArmyUnit) resetTurnStats() {
+    unit.waiting = false
     unit.refreshBattleStats()
     unit.MovesLeft = unit.GetMovementSpeed()
     unit.Paths = make(map[image.Point]pathfinding.Path)
@@ -2035,9 +2037,16 @@ func computeMoves(x1 int, y1 int, x2 int, y2 int) fraction.Fraction {
  * the unit's LastTurn is less than the current turn
  */
 func (model *CombatModel) ChooseNextUnit(team Team) *ArmyUnit {
+    return model.chooseAfter(team, model.SelectedUnit)
+}
+
+func (model *CombatModel) chooseAfter(team Team, previous *ArmyUnit) *ArmyUnit {
     army, index := model.GetArmyForTeam(team), &model.TurnAttacker
     if team == TeamDefender { index = &model.TurnDefender }
     available := model.controlledUnits(army)
+    if model.Remote == nil && !army.IsAI() {
+        return model.nearestReady(available, previous)
+    }
     for range available {
         u := available[*index % len(available)]
         *index = (*index + 1) % len(available)
@@ -2434,14 +2443,16 @@ func (model *CombatModel) DoneTurn() {
 }
 
 func (model *CombatModel) NextUnit() {
+    previous := model.SelectedUnit
     model.SelectedUnit = nil
     for model.CurrentTurn <= MAX_TURNS && model.IsTeamAlive(TeamDefender) && model.IsTeamAlive(TeamAttacker) {
         for range 2 {
             if model.Turn == TeamAttacker && model.stuckRaid() { return }
-            if u := model.ChooseNextUnit(model.Turn); u != nil {
+            if u := model.chooseAfter(model.Turn, previous); u != nil {
                 model.SelectedUnit = u
                 return
             }
+            previous = nil
             model.Turn = oppositeTeam(model.Turn)
         }
         // Both armies can be immobilized for more than one turn.

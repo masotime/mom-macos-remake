@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
@@ -84,5 +86,59 @@ func TestRightClickOrders(t *testing.T) {
 	foe.ConfusionAction, foe.MovesLeft = ConfusionActionEnemyControl, fraction.FromInt(1)
 	if s.inspectOnRightClick(foe) || m.SelectedUnit != foe {
 		t.Fatal("orders must follow control, including visible borrowed units")
+	}
+}
+
+func TestNearestAfterWaitAndDone(t *testing.T) {
+	m, first := movementField(units.HighMenSpearmen)
+	m.CurrentTurn, m.Turn = 1, TeamAttacker
+	add := func(x, y int) *ArmyUnit {
+		u := m.AttackingArmy.AddUnit(units.MakeOverworldUnit(units.HighMenSwordsmen, 1, 1, data.PlaneArcanus))
+		u.Model, u.Team, u.X, u.Y, u.MovesLeft = m, TeamAttacker, x, y, fraction.FromInt(1)
+		m.setTileUnit(x, y, u)
+		return u
+	}
+	far, near, tied := add(10, 12), add(6, 6), add(5, 6)
+	m.NextUnit()
+	if m.SelectedUnit != first {
+		t.Fatal("expected first company")
+	}
+	m.waitUnit()
+	if m.SelectedUnit != near {
+		t.Fatal("take the first deployment slot at the nearest distance, including diagonals")
+	}
+	m.DoneTurn()
+	if m.SelectedUnit != tied {
+		t.Fatal("completed company or previously waiting neighbor got another turn")
+	}
+	m.waitUnit()
+	if m.SelectedUnit != far {
+		t.Fatal("a waiting company took priority over an available one")
+	}
+	m.DoneTurn()
+	if m.SelectedUnit != tied || !first.MovesLeft.Equals(fraction.FromInt(3)) {
+		t.Fatal("return to the nearest waiting company with moves intact")
+	}
+	m.waitUnit()
+	if m.SelectedUnit != first {
+		t.Fatal("wait flags did not reset together")
+	}
+}
+
+func TestRightClickSkipsNoOne(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	m.AttackingArmy.Player.(*playerlib.Player).Human = true
+	m.Turn, m.CurrentTurn = TeamAttacker, 3
+	first, near, far := m.AttackingArmy.units[0], m.AttackingArmy.units[1], m.AttackingArmy.units[2]
+	first.X, near.X, far.X = 13, 6, 5
+	first.Y, near.Y, far.Y = 10, 10, 10
+	m.SelectedUnit = first
+	screen := CombatScreen{Model: m}
+	if screen.inspectOnRightClick(far) || m.SelectedUnit != far {
+		t.Fatal("right click did not directly select the requested company")
+	}
+	m.DoneTurn()
+	if m.SelectedUnit != near {
+		t.Fatal("switching directly should leave every other company ready")
 	}
 }

@@ -73,7 +73,7 @@ The four groups captured 51 frames at 1440p with no legacy bitmap draws in the t
 
 ## Giving combat orders
 
-Right-click a ready ally to select it, then right-click the same ally to inspect it. [Selection](../../game/magic/combat/selection.go) advances through the Wait queue. This preserves partial moves, invalidates stale paths and uses the existing network events. A visible enemy or unavailable ally goes straight to inspection. Both the hover panel and the card indicate a spent turn. The game reserves grayscale for Black Sleep.
+Right-click a ready ally to select it, then right-click the same ally to inspect it. [Selection](../../game/magic/combat/selection.go) switches directly in a local battle, preserving partial moves and clearing stale paths. Peers continue to exchange the same Next events. A visible enemy or unavailable ally goes straight to inspection. Both the hover panel and the card indicate a spent turn. The game reserves grayscale for Black Sleep.
 
 The [1.31 selection of outline colors](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L7176-L7344) and [description of unit enchantments](https://masterofmagic.fandom.com/wiki/Unit_Enchantment) explain the realm glow. The [HD renderer](../../game/magic/unitview/hd_contour.go) uses that priority, with warm orange for friendly Chaos and an additional faster crimson pulse for a curse. With both present, look at the inner edge and foot ring for the friendly effect. Invisible figures stay translucent when revealed and lose their outlines. Hidden enemy figures cannot be inspected by right-clicking an apparently empty tile.
 

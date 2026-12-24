@@ -57,13 +57,17 @@ func (s *CombatScreen) inspectOnRightClick(u *ArmyUnit) bool {
 		return true
 	}
 
-	// Use the same round-robin cursor, path invalidation and network
-	// events as Wait. Check membership and readiness BEFORE advancing so
-	// clicking a spent or removed company can't end the side's turn.
 	army := m.controlledUnits(m.GetArmyForTeam(m.Turn))
 	if !slices.Contains(army, u) {
 		return true
 	}
+	if m.Remote == nil {
+		// A direct selection doesn't give Wait orders to intervening units.
+		u.Paths = nil
+		m.SelectedUnit = u
+		return false
+	}
+	// The network protocol advances peers with individual Next events.
 	for range army {
 		if m.RemoteNextUnit(m.SelectedUnit) != nil {
 			return false
@@ -74,4 +78,48 @@ func (s *CombatScreen) inspectOnRightClick(u *ArmyUnit) bool {
 		}
 	}
 	return true
+}
+
+func (m *CombatModel) waitUnit() {
+	if m.SelectedUnit == nil {
+		return
+	}
+	if m.Remote == nil {
+		m.SelectedUnit.waiting = true
+	} else {
+		m.RemoteNextUnit(m.SelectedUnit)
+	}
+	m.NextUnit()
+}
+
+// The human handoff takes the closest ready unit, breaking ties by slot.
+// Once everyone left has waited, pick the closest and release all waits.
+func (m *CombatModel) nearestReady(group []*ArmyUnit, previous *ArmyUnit) *ArmyUnit {
+	var best *ArmyUnit
+	bestDistance := 0
+	for _, u := range group {
+		if u.LastTurn >= m.CurrentTurn {
+			continue
+		}
+		if !u.hasAction() {
+			u.LastTurn = m.CurrentTurn
+			continue
+		}
+		distance := 0
+		if previous != nil {
+			distance = max(abs(previous.X-u.X), abs(previous.Y-u.Y))
+		}
+		if best == nil || (best.waiting && !u.waiting) || (best.waiting == u.waiting && distance < bestDistance) {
+			best, bestDistance = u, distance
+		}
+	}
+	if best != nil {
+		if best.waiting {
+			for _, u := range group {
+				u.waiting = false
+			}
+		}
+		best.Paths = nil
+	}
+	return best
 }
