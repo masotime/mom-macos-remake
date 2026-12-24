@@ -118,6 +118,7 @@ func TestRetailUnits(t *testing.T) {
 		}
 		cost := int(binary.LittleEndian.Uint16(r[10:]))
 		check("value", u.StrategicCost(), cost)
+		checkUnitTraits(u, r, check)
 		if i < 35 {
 			check("race", u.Race, data.RaceHero)
 			if i == 34 {
@@ -367,5 +368,90 @@ func TestRetailMissiles(t *testing.T) {
 	}
 	if shooters != 68 || len(checked) != 11*8 {
 		t.Fatalf("checked %d shooters and %d animations", shooters, len(checked))
+	}
+}
+
+// Compare the base template before promotions, magic, items or random
+// hero powers. A zero placeholder skips a display or multi-bit field.
+func checkUnitTraits(u units.Unit, r []byte, check func(string, any, any)) {
+	value := func(a data.AbilityType) int { return int(u.GetAbilityValue(a)) }
+	check("figures", u.Count, int(r[21]))
+	check("hits", u.HitPoints, int(r[18]))
+	check("melee", u.MeleeAttackPower, int(r[2]))
+	check("ammo", u.RangedAttacks, int(r[5]))
+	check("hit bonus", value(data.AbilityToHit), 10*int(r[6]))
+	check("defense", u.Defense, int(r[7]))
+	check("resistance", u.Resistance, int(r[8]))
+	check("half moves", 2*u.MovementSpeed, int(r[9]))
+	check("transport", value(data.AbilityTransport), int(r[20]))
+	check("scout", max(1, value(data.AbilityScouting)), int(r[19]))
+	crew := 0
+	if u.HasAbility(data.AbilityConstruction) {
+		crew = 1
+		if u.Race == data.RaceDwarf {
+			crew++
+		}
+	}
+	check("construction", crew, int(r[22]))
+	check("sailing", u.Sailing, r[24]&2 != 0)
+	check("flying", u.Flying, r[24]&8 != 0)
+	// Ships and spirits can cross water without a natural swim flag.
+	traveler := units.MakeOverworldUnit(u, 0, 0, data.PlaneArcanus)
+	check("water travel", !traveler.IsLandWalker(), r[24]&14 != 0 || r[31]&8 != 0)
+	check("fantastic", u.Race == data.RaceFantastic, r[30]&1 != 0)
+	if u.Race != data.RaceHero {
+		check("caster", value(data.AbilityCaster), int(r[27]>>5&3)*20)
+	}
+	check("demons", value(data.AbilitySummonDemons), int(r[27]>>3&3))
+
+	flags := func(offset int, abilities ...data.AbilityType) {
+		word := binary.LittleEndian.Uint16(r[offset:])
+		for bit, a := range abilities {
+			if a == data.AbilityNone {
+				continue
+			}
+			active := u.HasAbility(a)
+			if a == data.AbilityForester || a == data.AbilityMountaineer {
+				active = active || u.HasAbility(data.AbilityPathfinding)
+			}
+			check(fmt.Sprintf("trait %d.%d", offset, bit), active, word&(1<<bit) != 0)
+		}
+	}
+	flags(24, 0, 0, 0, 0, data.AbilityTeleporting, data.AbilityForester, data.AbilityMountaineer, data.AbilityMerging)
+	flags(26, data.AbilityFireImmunity, data.AbilityStoningImmunity, data.AbilityMissileImmunity,
+		data.AbilityIllusionsImmunity, data.AbilityColdImmunity, data.AbilityMagicImmunity,
+		data.AbilityDeathImmunity, data.AbilityPoisonImmunity, data.AbilityWeaponImmunity, 0, data.AbilityLucky)
+	flags(28, data.AbilityHealingSpell, data.AbilityFireballSpell, data.AbilityDoomBoltSpell,
+		data.AbilityImmolation, data.AbilityWebSpell, data.AbilityCauseFear, data.AbilityResistanceToAll, data.AbilityHolyBonus)
+	flags(30, 0, data.AbilityLargeShield, data.AbilityPlaneShift, data.AbilityWallCrusher, data.AbilityHealer,
+		data.AbilityCreateOutpost, data.AbilityInvisibility, data.AbilityCreateUndead, data.AbilityLongRange,
+		0, data.AbilityMeld, data.AbilityNonCorporeal, data.AbilityWindWalking, data.AbilityRegeneration,
+		data.AbilityPurify, data.AbilityNegateFirstStrike)
+	flags(32, data.AbilityArmorPiercing, data.AbilityFirstStrike, data.AbilityPoisonTouch, data.AbilityLifeSteal,
+		0, 0, data.AbilityIllusion, data.AbilityStoningTouch, 0, 0, 0, data.AbilityDispelEvil)
+
+	// Breath, throws and gazes reuse the ranged attack byte. The
+	// resistance modifier is a different signed byte, even on gazes.
+	ranged := u.RangedAttackPower
+	switch r[4] {
+	case 100:
+		ranged = value(data.AbilityThrown)
+	case 101:
+		ranged = value(data.AbilityFireBreath)
+	case 102:
+		ranged = value(data.AbilityLightningBreath)
+	case 103, 104, 105:
+		ranged = u.BaseGazeStrength()
+	}
+	check("ranged or special", ranged, int(r[3]))
+	for _, a := range []data.AbilityType{data.AbilityResistanceToAll, data.AbilityHolyBonus, data.AbilityPoisonTouch,
+		data.AbilityLifeSteal, data.AbilityStoningTouch, data.AbilityDeathGaze, data.AbilityStoningGaze} {
+		if u.HasAbility(a) {
+			mod := int(int8(r[23]))
+			if mod < 0 && a != data.AbilityLifeSteal {
+				mod = -mod
+			}
+			check("special modifier", value(a), mod)
+		}
 	}
 }
