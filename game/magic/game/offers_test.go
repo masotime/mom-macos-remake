@@ -80,6 +80,10 @@ func TestMercenaryThresholds(t *testing.T) {
 		t.Errorf("per-unit rounding %d, %v", price, ok)
 	}
 	p.Gold++
+	if _, ok := mercenaryPrice(p, 30, 15, 2, 3); ok {
+		t.Error("must have more than the undiscounted quote")
+	}
+	p.Gold++
 	if _, ok := mercenaryPrice(p, 29, 15, 2, 3); ok {
 		t.Error("early human offer")
 	}
@@ -100,6 +104,25 @@ func TestMercenaryThresholds(t *testing.T) {
 	arcanus := [2]bool{true, false}
 	if mercenaryAllowed(&units.DwarfSwordsmen, arcanus) || !mercenaryAllowed(&units.HighMenSwordsmen, arcanus) || mercenaryAllowed(&units.DraconianSettlers, [2]bool{true, true}) {
 		t.Error("mercenary plane or type")
+	}
+}
+
+func TestMercenaryDrawLimit(t *testing.T) {
+	for _, success := range []int{1, 20, 21} {
+		rolls := 0
+		u := rollMercenary([2]bool{true, false}, func(n int) int {
+			if n != 198 {
+				t.Fatalf("draw from %d roster slots", n)
+			}
+			rolls++
+			if rolls == success {
+				return units.HighMenSwordsmen.Index
+			}
+			return 72 // retired
+		})
+		if rolls != min(success, 20) || (success <= 20 && !u.Equals(units.HighMenSwordsmen)) || (success > 20 && !u.IsNone()) {
+			t.Errorf("valid draw %d, got %q after %d attempts", success, u.Name, rolls)
+		}
 	}
 }
 

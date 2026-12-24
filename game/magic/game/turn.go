@@ -71,11 +71,19 @@ func (g *Game) payBills(p *player.Player) {
 	}
 }
 
+// Before either hiring roll, even the human needs space for a full
+// three-unit band below the rival limit. Check once per wizard.
+func (m *GameModel) canOfferHires() bool {
+	return m.worldUnitCount() < rivalUnitLimit-3
+}
+
 func (g *Game) makeOffers(p *player.Player) {
 	if !p.Defeated && !p.Banished && !p.IsNeutral() && p.FindFortressCity() != nil {
 		g.maybeBuyFromMerchant(p)
-		g.maybeHireMercenaries(p)
-		g.maybeHireHero(p)
+		if g.Model.canOfferHires() {
+			g.maybeHireMercenaries(p)
+			g.maybeHireHero(p)
+		}
 	}
 }
 

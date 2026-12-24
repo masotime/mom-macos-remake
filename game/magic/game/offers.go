@@ -159,7 +159,7 @@ func mercenaryRoll(roll int) int {
 func mercenaryPrice(p *player.Player, turn uint64, production, level, count int) (int, bool) {
 	full := (production * (3 + level) / 2) * count
 	price := offerPrice(p, full)
-	available := turn >= 30 && p.Gold >= full
+	available := turn >= 30 && p.Gold > full
 	if p.IsAI() {
 		available = available && turn >= 50 && p.Gold/2 >= price
 	}
@@ -194,6 +194,17 @@ func mercenaryAllowed(u *units.Unit, planes [2]bool) bool {
 	return planes[data.PlaneArcanus]
 }
 
+// Each rejected draw uses one attempt, including the retired roster slots.
+func rollMercenary(planes [2]bool, roll func(int) int) units.Unit {
+	for range 20 {
+		u := units.FromRoster(roll(198))
+		if !u.IsNone() && mercenaryAllowed(&u, planes) {
+			return u
+		}
+	}
+	return units.UnitNone
+}
+
 func (game *Game) maybeHireMercenaries(p *player.Player) {
 	fame := p.GetFame()
 	if game.Model.TurnNumber < 30 || dice.IntN(100) >= offerChance(p, 1+fame/20) {
@@ -205,28 +216,23 @@ func (game *Game) maybeHireMercenaries(p *player.Player) {
 	}
 	planes := game.mercenaryPlanes(p)
 	level := mercenaryRoll(dice.IntN(100) + 1 + fame)
-	// Draw with rejection, including the two unused catalog slots.
-	for range 19 {
-		i := dice.IntN(198)
-		u := units.FromRoster(i)
-		if u.IsNone() || !mercenaryAllowed(&u, planes) {
-			continue
-		}
-		count := mercenaryRoll(dice.IntN(100) + 1 + fame)
-		price, ok := mercenaryPrice(p, game.Model.TurnNumber, u.ProductionCost, level, count)
-		if !ok || !p.CanRecruit(count) {
-			return
-		}
-		var recruits []*units.OverworldUnit
-		for range count {
-			recruit := units.MakeOverworldUnitFromUnit(u, fortress.X, fortress.Y, fortress.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
-			recruit.AddExperience(units.NormalExperienceLevel(level).ExperienceRequired(false, false))
-			recruits = append(recruits, recruit)
-		}
-		select {
-		case game.Events <- &GameEventHireMercenaries{Cost: price, Units: recruits, Player: p}:
-		default:
-		}
+	u := rollMercenary(planes, dice.IntN)
+	if u.IsNone() {
 		return
+	}
+	count := mercenaryRoll(dice.IntN(100) + 1 + fame)
+	price, ok := mercenaryPrice(p, game.Model.TurnNumber, u.ProductionCost, level, count)
+	if !ok || !p.CanRecruit(count) {
+		return
+	}
+	var recruits []*units.OverworldUnit
+	for range count {
+		recruit := units.MakeOverworldUnitFromUnit(u, fortress.X, fortress.Y, fortress.Plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider())
+		recruit.AddExperience(units.NormalExperienceLevel(level).ExperienceRequired(false, false))
+		recruits = append(recruits, recruit)
+	}
+	select {
+	case game.Events <- &GameEventHireMercenaries{Cost: price, Units: recruits, Player: p}:
+	default:
 	}
 }

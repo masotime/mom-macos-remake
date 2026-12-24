@@ -118,7 +118,15 @@ func TestRecruitmentAndSummoningLimits(t *testing.T) {
 			n.Stacks = append(n.Stacks, player.MakeUnitStackFromUnits([]units.StackUnit{u}))
 		}
 	}
-	add(950)
+	add(946)
+	if !m.canOfferHires() {
+		t.Fatal("last hiring roll suppressed")
+	}
+	add(1)
+	if m.canOfferHires() || !m.canSummon(p) || !h.CanRecruit(3) {
+		t.Fatal("947 units should block paid offers only")
+	}
+	add(3)
 	if !p.CanRecruit(1) || p.CanRecruit(2) || m.canSummon(p) || m.canSummon(n) {
 		t.Fatal("rival boundary")
 	}

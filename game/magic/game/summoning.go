@@ -30,22 +30,26 @@ func circleReturnNotice(p *player.Player) string {
 	return ""
 }
 
-// Count the active roster exactly once, across all owners and both
-// planes. Create_Unit permits equality, while summoning requires a
-// spare slot after the summon. Lair guards and tactical summons are
-// temporary occupants of the reserved end of the classic unit table.
-func (m *GameModel) RecruitmentSlots(p *player.Player) int {
-	slots := 951
-	if p.IsHuman() {
-		slots = 981
-	}
+// Count live units of every owner on both planes. Temporary lair guards
+// and tactical summons occupy separate reserved slots in the classic game.
+func (m *GameModel) worldUnitCount() int {
+	count := 0
 	for _, w := range m.Players {
-		slots -= w.UnitCount()
-		if slots <= 0 {
-			return 0
-		}
+		count += w.UnitCount()
 	}
-	return slots
+	return count
+}
+
+const rivalUnitLimit = 950
+
+// Create_Unit permits equality, while summoning requires a spare slot
+// after the summon.
+func (m *GameModel) RecruitmentSlots(p *player.Player) int {
+	limit := rivalUnitLimit
+	if p.IsHuman() {
+		limit = 980
+	}
+	return max(0, limit+1-m.worldUnitCount())
 }
 
 func (m *GameModel) canSummon(p *player.Player) bool {
