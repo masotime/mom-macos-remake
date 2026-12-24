@@ -69,7 +69,7 @@ func TestAIProposalThresholds(t *testing.T) {
 	n.opinion.VisibleRelation = -80
 	n.rival.Personality = player.Chaotic
 	for range 100 {
-		needForWar(sampleWorld{turn: 99}, n.you, n.you, n.rival)
+		needForWar(sampleWorld{turn: 99}, n.you, n.you, n.rival, func(int) int { return 0 })
 	}
 	if n.opinion.Treaty != data.TreatyNone {
 		t.Fatal("premature war check")
@@ -81,7 +81,7 @@ func TestAIProposalThresholds(t *testing.T) {
 		t.Fatal("incorrect truce countdown")
 	}
 	for range 100 {
-		needForWar(sampleWorld{turn: 112}, n.you, n.you, n.rival)
+		needForWar(sampleWorld{turn: 112}, n.you, n.you, n.rival, func(int) int { return 0 })
 	}
 	if n.opinion.Treaty != data.TreatyNone {
 		t.Fatal("war during peace")
@@ -141,5 +141,30 @@ func TestPeaceAfterIncident(t *testing.T) {
 	}
 	if considerPeace(r, 0, 1, best) || considerPeace(r, 0, 0, best) {
 		t.Fatal("positive and absent incidents must not bypass peace interest")
+	}
+}
+
+func TestIndependentMilitaryChecks(t *testing.T) {
+	for _, tc := range []struct {
+		turn  uint64
+		peace int
+		aim   player.Objective
+		want  data.TreatyType
+	}{
+		{99, 0, player.Militarist, data.TreatyPact},
+		{100, 1, player.Militarist, data.TreatyPact},
+		{100, 0, player.Pragmatist, data.TreatyNone},
+		{100, 0, player.Militarist, data.TreatyWar},
+	} {
+		n := fortressBargaining()
+		n.you.SignTreaty(n.rival, data.TreatyPact)
+		n.rival.Personality, n.rival.Objective = player.Maniacal, tc.aim
+		n.opinion.VisibleRelation, n.mirror.VisibleRelation = -10, -10
+		n.opinion.PeaceCounter = tc.peace
+		w := sampleWorld{World: fortressWorld{}, turn: tc.turn}
+		needForWar(w, n.you, n.you, n.rival, func(int) int { return 0 })
+		if n.opinion.Treaty != tc.want {
+			t.Fatalf("%+v got %v", tc, n.opinion.Treaty)
+		}
 	}
 }

@@ -26,14 +26,18 @@ func (fortressWorld) FindStacksOnContinent(_, _ int, _ data.Plane, p *player.Pla
 	return p.Stacks
 }
 
-func TestBargainingIncludesSummonsAndTheChosen(t *testing.T) {
+func fortressBargaining() negotiation {
 	n := bargaining()
 	fortress := city.MakeCity("Capital", 2, 2, data.RaceHighMen, nil, nil, nil, nil)
 	fortress.AddBuilding(building.BuildingFortress)
 	n.rival.AddCity(fortress)
 	n.you.AddUnit(units.MakeOverworldUnit(units.WarBear, 3, 1, data.PlaneArcanus))
 	n.rival.Stacks = []*player.UnitStack{player.MakeUnitStackFromUnits([]units.StackUnit{hero.MakeHeroSimple(hero.HeroTorin)})}
-	n = newNegotiation(n.you, n.rival, 1405, fortressWorld{})
+	return newNegotiation(n.you, n.rival, 1405, fortressWorld{})
+}
+
+func TestBargainingIncludesSummonsAndTheChosen(t *testing.T) {
+	n := fortressBargaining()
 	if n.invading != 70 || n.defending != 600 {
 		t.Fatalf("fortress pressure %d against %d", n.invading, n.defending)
 	}

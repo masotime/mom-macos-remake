@@ -89,7 +89,7 @@ func warCount(p *player.Player) int {
 	return n
 }
 
-func moveTowardsWar(target, rival *player.Player, difficulty int) {
+func moveTowardsWar(target, rival *player.Player, difficulty int, roll func(int) int) {
 	r := target.PlayerRelations[rival]
 	if r.PeaceCounter > 0 || r.Treaty == data.TreatyWar {
 		return
@@ -102,26 +102,29 @@ func moveTowardsWar(target, rival *player.Player, difficulty int) {
 		return
 	}
 	expansion := rival.Objective == player.Expansionist
-	if (r.Treaty == data.TreatyAlliance && (dice.IntN(4) == 0 || expansion && dice.IntN(2) == 0)) ||
-		(r.Treaty == data.TreatyPact && (dice.IntN(2) == 0 || expansion)) {
+	if (r.Treaty == data.TreatyAlliance && (roll(4) == 0 || expansion && roll(2) == 0)) ||
+		(r.Treaty == data.TreatyPact && (roll(2) == 0 || expansion)) {
 		rival.BreakTreaty(target)
 		r.VisibleRelation = min(30, r.VisibleRelation)
 		rival.PlayerRelations[target].VisibleRelation = r.VisibleRelation
 	}
 }
 
-func needForWar(world DiplomaticWorld, human, target, rival *player.Player) {
+func needForWar(world DiplomaticWorld, human, target, rival *player.Player, roll func(int) int) {
 	r := target.PlayerRelations[rival]
 	if r == nil || r.Treaty == data.TreatyWar || r.PeaceCounter > 0 || target.IsHuman() && world.GetTurnNumber() < 100 {
 		return
 	}
 	level := int(world.GetDifficulty())
-	if rival.Personality == player.Chaotic && dice.IntN(300) < level {
+	if rival.Personality == player.Chaotic && roll(300) < level {
 		rival.DeclareWar(target)
 		return
 	}
+	// The military, alliance and opinion checks are independent. An
+	// earlier attempt can fail or just dissolve a pact, leaving the
+	// next check free to act on the new treaty status.
 	for i := range 2 {
-		if dice.IntN(20) != 0 {
+		if roll(20) != 0 {
 			continue
 		}
 		if i == 0 && (rival.Personality == player.Lawful || (rival.Objective != player.Militarist && rival.Objective != player.Expansionist)) {
@@ -129,21 +132,25 @@ func needForWar(world DiplomaticWorld, human, target, rival *player.Player) {
 		}
 		n := newNegotiation(target, rival, 1400, world)
 		if n.militaryModifier(true)+r.VisibleRelation+r.HiddenRelation+rival.Personality.Modifier() <= -150 {
-			moveTowardsWar(target, rival, level)
-			return
+			moveTowardsWar(target, rival, level, roll)
+			if r.Treaty == data.TreatyWar {
+				return
+			}
 		}
 	}
 	for ally, relation := range human.PlayerRelations {
 		if relation.Treaty != data.TreatyWar || ally == rival || r.Treaty == data.TreatyAlliance {
 			continue
 		}
-		if partner := rival.PlayerRelations[ally]; partner != nil && partner.Treaty == data.TreatyAlliance && dice.IntN(10) == 0 {
-			moveTowardsWar(target, rival, level)
-			return
+		if partner := rival.PlayerRelations[ally]; partner != nil && partner.Treaty == data.TreatyAlliance && roll(10) == 0 {
+			moveTowardsWar(target, rival, level, roll)
+			if r.Treaty == data.TreatyWar {
+				return
+			}
 		}
 	}
-	if level >= 2 && warCount(human) < level && r.VisibleRelation < -30 && dice.IntN(15) < -r.VisibleRelation/10 {
-		moveTowardsWar(target, rival, level)
+	if level >= 2 && warCount(human) < level && r.VisibleRelation < -30 && roll(15) < -r.VisibleRelation/10 {
+		moveTowardsWar(target, rival, level, roll)
 	}
 }
 
@@ -355,7 +362,7 @@ func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
 				continue
 			}
 			betweenComputers(a, b, world)
-			needForWar(world, human, a, b)
+			needForWar(world, human, a, b, dice.IntN)
 			borderIncident(world, b, a, trespassing(world, b, a))
 		}
 	}
@@ -390,7 +397,7 @@ func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
 			continue
 		}
 		if r.Treaty == old {
-			needForWar(world, human, human, rival)
+			needForWar(world, human, human, rival, dice.IntN)
 		}
 		var notice string
 		if r.Treaty != old {
