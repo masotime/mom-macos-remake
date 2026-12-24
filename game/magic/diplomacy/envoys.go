@@ -20,12 +20,13 @@ type DiplomaticWorld interface {
 // An envoy is presented only after the world has finished its bookkeeping.
 // An offer cannot spend or teach anything until the human accepts it.
 type Envoy struct {
-	Rival  *player.Player
-	Notice string
-	treaty data.TreatyType
-	gold   int
-	spell  spellbook.Spell
-	wanted spellbook.Spell
+	Rival    *player.Player
+	Notice   string
+	treaty   data.TreatyType
+	gold     int
+	spell    spellbook.Spell
+	wanted   spellbook.Spell
+	payments []spellbook.Spell
 }
 
 func active(p *player.Player) bool {
@@ -216,14 +217,14 @@ func borderIncident(world DiplomaticWorld, rival, visitor *player.Player, violat
 	return ""
 }
 
-func positiveEnvoy(human, rival *player.Player) *Envoy {
+func positiveEnvoy(human, rival *player.Player, roll func(int) int) *Envoy {
 	r := human.PlayerRelations[rival]
 	score := r.HiddenRelation + r.VisibleRelation + rival.Personality.Modifier()
 	var proposal *Envoy
-	if r.Treaty == data.TreatyNone && r.VisibleRelation > 15 && score+1+dice.IntN(100)+r.TreatyInterest >= 50 {
+	if r.Treaty == data.TreatyNone && r.VisibleRelation > 15 && score+1+roll(100)+r.TreatyInterest >= 50 {
 		proposal = &Envoy{Rival: rival, treaty: data.TreatyPact}
 	}
-	if (r.Treaty == data.TreatyPact || proposal != nil) && r.VisibleRelation > 50 && score+1+dice.IntN(100)+r.TreatyInterest >= 100 {
+	if (r.Treaty == data.TreatyPact || proposal != nil) && r.VisibleRelation > 50 && score+1+roll(100)+r.TreatyInterest >= 100 {
 		proposal = &Envoy{Rival: rival, treaty: data.TreatyAlliance}
 	}
 	if proposal != nil {
@@ -232,32 +233,60 @@ func positiveEnvoy(human, rival *player.Player) *Envoy {
 	if r.Treaty == data.TreatyWar {
 		return nil
 	}
-	if wants := offers(human, rival, 0, 1); len(wants) > 0 {
-		modifier := r.TradeInterest
-		if modifier > 0 {
-			modifier = min(30, modifier/5)
-		}
-		if r.Treaty == data.TreatyAlliance {
-			modifier += 25
-		}
-		value := r.HiddenRelation + r.VisibleRelation/2 + rival.Personality.Modifier() + 2*modifier - 250 + 1 + dice.IntN(100)
-		divisor := 100 - value
-		if value >= 0 {
-			divisor = max(50, 20000/(value+200))
-		}
-		threshold := int(uint8(100 * int(uint8(rival.SpellTradeValue(wants[0]))) / divisor))
-		for _, payment := range offers(rival, human, threshold, 10) {
-			if int(uint8(human.SpellTradeValue(payment))) <= threshold {
-				r.TradeInterest = 0
-				rival.PlayerRelations[human].TradeInterest = 0
-				return &Envoy{Rival: rival, wanted: wants[0], spell: payment}
-			}
+	if score+1+roll(100) >= 25 {
+		if offer, found := rivalExchange(human, rival, roll); found {
+			return offer
 		}
 	}
 	if r.VisibleRelation > 0 && r.Treaty == data.TreatyNone && population(human) > population(rival) {
 		return &Envoy{Rival: rival, treaty: data.TreatyPact}
 	}
 	return nil
+}
+
+// A qualifying spell outside the six candidates still rules out a fallback pact.
+func rivalExchange(human, rival *player.Player, roll func(int) int) (*Envoy, bool) {
+	r := human.PlayerRelations[rival]
+	modifier := r.TradeInterest
+	if modifier > 0 {
+		modifier = min(30, modifier/5)
+	}
+	if r.Treaty == data.TreatyAlliance {
+		modifier += 25
+	}
+	// 1.31 includes the interest adjustment and -125 twice.
+	value := r.HiddenRelation + r.VisibleRelation/2 + rival.Personality.Modifier() + 2*modifier - 250 + 1 + roll(100)
+	divisor := 100 - value
+	if value >= 0 {
+		divisor = max(50, 20000/(value+200))
+	}
+	wants := human.ExchangeSpells(rival, 0, roll)
+	if len(wants) == 0 {
+		return nil, false
+	}
+	threshold := int(uint8(100 * int(uint8(rival.SpellTradeValue(wants[0]))) / divisor))
+	// The minimum uses the full cost. The second comparison uses a
+	// byte. Any match spends both interests, but only matches among
+	// the first six candidates can fill the four menu slots.
+	found := false
+	var payments []spellbook.Spell
+	for i, s := range rival.ExchangeSpells(human, threshold, roll) {
+		if int(uint8(human.SpellTradeValue(s))) <= threshold {
+			found = true
+			if i < 6 && len(payments) < 4 {
+				payments = append(payments, s)
+			}
+		}
+	}
+	if !found {
+		return nil, false
+	}
+	r.TradeInterest = 0
+	rival.PlayerRelations[human].TradeInterest = 0
+	if len(payments) == 0 {
+		return nil, true
+	}
+	return &Envoy{Rival: rival, wanted: wants[0], payments: payments}, true
 }
 
 // A sufficiently angry response to an incident normally starts with a
@@ -328,7 +357,7 @@ func responseToPlayer(human, rival *player.Player, turn int) *Envoy {
 			r.Threats = 0
 			return nil
 		}
-		if offer := positiveEnvoy(human, rival); offer != nil {
+		if offer := positiveEnvoy(human, rival, dice.IntN); offer != nil {
 			if offer.wanted.Valid() {
 				return offer
 			}
@@ -436,18 +465,7 @@ func (m *audienceMenu) welcome(e *Envoy) {
 		m.exit()
 	}
 	if e.wanted.Valid() {
-		m.page("Trade " + e.wanted.DisplayName() + " for " + e.spell.DisplayName() + "?")
-		if scale.HD {
-			m.showOffer(e.wanted, e.spell)
-		}
-		m.AddItem("Yes", true, func() {
-			if m.you.CanOfferSpell(m.rival, e.wanted) && m.rival.CanOfferSpell(m.you, e.spell) {
-				m.you.LearnSpell(e.spell)
-				m.rival.LearnSpell(e.wanted)
-			}
-			finish()
-		})
-		m.addExit("Decline", finish)
+		m.welcomeExchange(e, finish)
 		return
 	}
 	name := map[data.TreatyType]string{data.TreatyPact: "a wizard pact", data.TreatyAlliance: "an alliance", data.TreatyNone: "peace"}[e.treaty]
@@ -486,4 +504,38 @@ func (m *audienceMenu) welcome(e *Envoy) {
 		m.AddItem("Accept", true, func() { accept(true) })
 		m.addExit("Decline", finish)
 	})
+}
+
+func (m *audienceMenu) welcomeExchange(e *Envoy, finish func()) {
+	var choose func()
+	compare := func(payment spellbook.Spell) {
+		m.page("Trade " + e.wanted.DisplayName() + " for " + payment.DisplayName() + "?")
+		if scale.HD {
+			m.showOffer(e.wanted, payment)
+		}
+		m.AddItem("Yes", true, func() {
+			if m.you.CanOfferSpell(m.rival, e.wanted) && m.rival.CanOfferSpell(m.you, payment) {
+				m.you.LearnSpell(payment)
+				m.rival.LearnSpell(e.wanted)
+			}
+			finish()
+		})
+		if len(e.payments) > 1 {
+			m.addExit("Back", choose)
+		} else {
+			m.addExit("Decline", finish)
+		}
+	}
+	choose = func() {
+		m.page("What will you take for " + e.wanted.DisplayName() + "?")
+		for _, payment := range e.payments {
+			m.addSpell(payment, func() { compare(payment) })
+		}
+		m.addExit("Decline", finish)
+	}
+	if len(e.payments) == 1 {
+		compare(e.payments[0])
+	} else {
+		choose()
+	}
 }

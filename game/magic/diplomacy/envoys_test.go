@@ -74,7 +74,7 @@ func TestIncomingProposalCosts(t *testing.T) {
 				e.Notice = "Hello"
 			case "trade":
 				e.wanted = spellbook.Spell{Name: "A", Magic: data.ArcaneMagic}
-				e.spell = spellbook.Spell{Name: "B", Magic: data.ArcaneMagic}
+				e.payments = []spellbook.Spell{{Name: "B", Magic: data.ArcaneMagic}}
 			case "incentive":
 				e.gold, n.rival.Gold = 25, 50
 			case "reject peace", "accept peace", "friendly peace":
@@ -131,6 +131,62 @@ func TestIncomingProposalCosts(t *testing.T) {
 	}
 }
 
+func TestRivalSpellChoices(t *testing.T) {
+	n := bargaining()
+	n.rival.Personality = player.Maniacal
+	want := spellbook.Spell{Name: "Wanted", Magic: data.ArcaneMagic, Index: 1, ResearchCost: 100}
+	n.you.KnownSpells.AddSpell(want)
+	var counter []spellbook.Spell
+	for i, price := range []int{50, 51, 306, 50, 50, 50, 50} {
+		s := spellbook.Spell{Name: string(rune('A' + i)), Magic: data.ArcaneMagic, Index: i + 2, ResearchCost: price}
+		n.you.ResearchPoolSpells.AddSpell(s)
+		n.rival.KnownSpells.AddSpell(s)
+		counter = append(counter, s)
+	}
+
+	// A mood roll of 25 permits trade. At a price roll of 50 the wanted
+	// spell is valued at 150 / 3. The last comparison uses only a byte.
+	offer := func(mood int) *Envoy {
+		index := 0
+		return positiveEnvoy(n.you, n.rival, func(size int) int {
+			if size == 100 {
+				value := mood
+				mood = 50
+				return value - 1
+			}
+			if size == 1 {
+				return 0
+			}
+			i := index % size
+			index++
+			return i
+		})
+	}
+	if e := offer(24); e != nil {
+		t.Fatal("offered a trade below the mood threshold")
+	}
+	e := offer(25)
+	if e == nil || len(e.payments) != 4 || e.payments[1].Name != counter[2].Name || e.payments[3].Name != counter[4].Name {
+		t.Fatalf("trade options: %+v", e)
+	}
+
+	m := testAudience(t, n)
+	m.welcome(e)
+	if len(m.Items) != 5 {
+		t.Fatalf("choices and decline: %d", len(m.Items))
+	}
+	m.Items[0].Action()
+	m.Items[1].Action() // back from comparison
+	if n.opinion.TradeInterest != 0 || len(m.Items) != 5 {
+		t.Fatal("changing selection settled the trade")
+	}
+	m.Items[2].Action()
+	m.Items[0].Action() // accept
+	if !n.you.KnownSpells.Contains(counter[3]) || n.you.KnownSpells.Contains(counter[0]) || !n.rival.KnownSpells.Contains(want) || n.opinion.TreatyInterest != -10 {
+		t.Fatal("expected only the selected pair to be exchanged once")
+	}
+}
+
 func TestAIProposalThresholds(t *testing.T) {
 	if computerTreaty(data.TreatyNone, 150) != data.TreatyNone || computerTreaty(data.TreatyNone, 151) != data.TreatyAlliance || computerTreaty(data.TreatyAlliance, 151) != data.TreatyPact {
 		t.Fatal("DOS computer treaty thresholds")
@@ -138,7 +194,7 @@ func TestAIProposalThresholds(t *testing.T) {
 	n := bargaining()
 	n.opinion.VisibleRelation = 65
 	n.opinion.TreatyInterest = 100
-	e := positiveEnvoy(n.you, n.rival)
+	e := positiveEnvoy(n.you, n.rival, func(int) int { return 0 })
 	if e == nil || e.treaty != data.TreatyAlliance || n.opinion.Treaty != data.TreatyNone {
 		t.Fatal("proposal or premature commitment")
 	}
