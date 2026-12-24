@@ -217,17 +217,39 @@ func (m *CombatModel) castUnitSpell(system SpellSystem, u *ArmyUnit) bool {
 	return u.Casted
 }
 
+func (a *Army) automaticPlacement(s spellbook.Spell) bool {
+	switch s.Name {
+	case "Raise Dead":
+		// Player Auto uses the existing safe tile picker for the human side.
+		return !a.Player.IsHuman() && a.IsAI()
+	case "Animate Dead", "Summon Demon":
+		return true
+	}
+	return a.IsAI()
+}
+
 func (m *CombatModel) summonAllowed(a *Army, s spellbook.Spell) bool {
 	switch s.Name {
 	case "Raise Dead", "Animate Dead":
-		return m.summonRoom(a, true)
+		if !m.summonRoom(a, true) {
+			return false
+		}
 	case "Summon Demons", "Summon Demon", "Earth Elemental", "Phantom Warriors", "Phantom Beast", "Air Elemental", "Fire Elemental":
-		return m.summonRoom(a, false)
+		if !m.summonRoom(a, false) {
+			return false
+		}
+	default:
+		return true
+	}
+	if a.automaticPlacement(s) {
+		_, ok := m.summonSquare(m.GetTeamForArmy(a), nil)
+		return ok
 	}
 	return true
 }
 
-func (m *CombatModel) chooseRevival(a *Army, targets []*ArmyUnit, action string, selectTarget func(*ArmyUnit)) {
+func (m *CombatModel) chooseRevival(a *Army, animate bool, selectTarget func(*ArmyUnit)) {
+	targets := m.deadTargets(a, animate)
 	switch {
 	case len(targets) == 0:
 		if !a.IsAI() {
@@ -236,10 +258,22 @@ func (m *CombatModel) chooseRevival(a *Army, targets []*ArmyUnit, action string,
 	case len(targets) == 1:
 		selectTarget(targets[0])
 	case a.IsAI():
+		if !a.Player.IsHuman() && !animate {
+			for _, unit := range m.battleSlots() {
+				if slices.Contains(targets, unit) {
+					selectTarget(unit)
+					return
+				}
+			}
+		}
 		selectTarget(slices.MaxFunc(targets, func(x, y *ArmyUnit) int {
 			return cmp.Compare(x.GetMaxHealth()+x.GetMeleeAttackPower()+x.GetRangedAttackPower(), y.GetMaxHealth()+y.GetMeleeAttackPower()+y.GetRangedAttackPower())
 		}))
 	default:
+		action := "Revive"
+		if animate {
+			action = "Animate"
+		}
 		m.Events <- &CombatSelectTargets{Title: "Select a unit to " + action, Targets: targets, Select: selectTarget, Army: a}
 	}
 }

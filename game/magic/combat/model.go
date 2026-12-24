@@ -3537,15 +3537,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
         case "Fire Elemental":
             model.DoSummoningSpell(spellSystem, army, spell, standardSummonUnit(units.FireElemental))
         case "Summon Demon":
-            // the position is automatically chosen for the user
-            x, y, err := model.FindEmptyTile(MapSideMiddle)
-            if err == nil {
-                model.AddProjectile(spellSystem.CreateSummoningCircle(x, y).asSpell(spell.Name))
-                model.RemoteSummoningCircle(x, y)
-                model.summonUnit(army, x, y, units.Demon, units.FacingDown, true)
-                model.RemoteSummonUnit(army, x, y, units.Demon)
-                castedCallback(true)
-            }
+            model.DoSummoningSpell(spellSystem, army, spell, standardSummonUnit(units.Demon))
         case "Disenchant Area", "Disenchant True":
             // show some animation and play sound
 
@@ -3779,8 +3771,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
 
             castedCallback(true)
         case "Raise Dead":
-            targets := model.deadTargets(army, false)
-            model.chooseRevival(army, targets, "Revive", func(killedUnit *ArmyUnit){
+            model.chooseRevival(army, false, func(killedUnit *ArmyUnit){
                 model.placeSummon(spellSystem, army, spell, killedUnit, func(x int, y int){
                     killedUnit.Model = model
                     army.RaiseDeadUnit(killedUnit, x, y)
@@ -3791,20 +3782,13 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
                 })
             })
         case "Animate Dead":
-            targets := model.deadTargets(army, true)
-            model.chooseRevival(army, targets, "Animate", func(killedUnit *ArmyUnit){
-                x, y, err := model.FindEmptyTile(model.GetSideForPlayer(army.Player))
-                if err != nil {
-                    log.Warn("Unable to find empty tile to animate unit")
-                    return
-                }
-                model.AddProjectile(spellSystem.CreateSummoningCircle(x, y).asSpell(spell.Name))
-                model.RemoteSummoningCircle(x, y)
-                model.doAnimateDeadUnit(army, killedUnit, x, y)
-                model.RemoteAnimateDeadUnit(army, killedUnit, x, y)
-                castedCallback(true)
+            model.chooseRevival(army, true, func(killedUnit *ArmyUnit){
+                model.placeSummon(spellSystem, army, spell, killedUnit, func(x int, y int){
+                    model.doAnimateDeadUnit(army, killedUnit, x, y)
+                    model.RemoteAnimateDeadUnit(army, killedUnit, x, y)
+                    castedCallback(true)
+                })
             })
-
         case "Bless", "Heroism", "Holy Armor", "Holy Weapon", "Invulnerability", "Lionheart", "Righteousness",
              "True Sight", "Elemental Armor", "Giant Strength", "Iron Skin", "Regeneration", "Resist Elements", "Stone Skin",
              "Flight", "Guardian Wind", "Haste", "Invisiblity", "Magic Immunity", "Resist Magic", "Spell Lock",
@@ -4091,6 +4075,12 @@ func (model *CombatModel) placeSummon(spellSystem SpellSystem, army *Army, spell
         model.AddProjectile(spellSystem.CreateSummoningCircle(x, y).asSpell(spell.Name))
         model.RemoteSummoningCircle(x, y)
         onTarget(x, y)
+    }
+    if army.automaticPlacement(spell) {
+        if p, ok := model.summonSquare(model.GetTeamForArmy(army), dice.IntN); ok {
+            place(p.X, p.Y)
+        }
+        return
     }
     model.requestTile(army, CombatEventSelectTile{Spell: spell, CanTarget: allowed, SelectTile: place, Revival: revival})
 }

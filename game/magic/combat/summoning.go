@@ -67,10 +67,10 @@ func (m *CombatModel) recordSummon(army *Army, u *ArmyUnit, slot int) {
 	m.UnitRecords++
 }
 
-// The Demon Lord uses a 3x3 area just inside its side of the center.
+// Automatic summons and revivals share a 3x3 area on their side of center.
 // DOS keeps rolling a pair until it finds an opening. Detect a blocked
 // area first so there is no endless loop and the charge can be kept.
-func (m *CombatModel) demonSquare(side Team, roll func(int) int) (image.Point, bool) {
+func (m *CombatModel) summonSquare(side Team, roll func(int) int) (image.Point, bool) {
 	square := func(col, row int) image.Point {
 		x := 8 + col
 		if side == TeamAttacker {
@@ -90,7 +90,7 @@ func (m *CombatModel) demonSquare(side Team, roll func(int) int) (image.Point, b
 	if len(open) == 0 {
 		return image.Point{}, false
 	}
-	if len(open) == 1 {
+	if roll == nil || len(open) == 1 { // The planner only checks availability.
 		return open[0], true
 	}
 	// Rejection preserves the two separate, slightly biased d3 rolls.
@@ -112,7 +112,7 @@ func (m *CombatModel) summonDemon(system SpellSystem, a *Army, cast func(bool)) 
 		}
 		return
 	}
-	p, ok := m.demonSquare(m.GetTeamForArmy(a), dice.IntN)
+	p, ok := m.summonSquare(m.GetTeamForArmy(a), dice.IntN)
 	if !ok {
 		if !a.IsAI() {
 			m.Events <- &CombatEventMessage{Message: "The Demon needs a free square near the center of the battlefield."}

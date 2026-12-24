@@ -79,7 +79,7 @@ func TestBlockedDemonPlacement(t *testing.T) {
 			m.setTileUnit(x, y, u)
 		}
 	}
-	if _, ok := m.demonSquare(TeamAttacker, func(int) int { t.Fatal("retrying a blocked area"); return 0 }); ok {
+	if _, ok := m.summonSquare(TeamAttacker, func(int) int { t.Fatal("retrying a blocked area"); return 0 }); ok {
 		t.Fatal("no space")
 	}
 	m.InvokeSpell(&ProxySpellSystem{Model: m}, m.AttackingArmy, u, makeSummonDemonSpell(), func(bool) { t.Fatal("spent blocked cast") })
@@ -90,7 +90,7 @@ func TestBlockedDemonPlacement(t *testing.T) {
 		t.Fatal("missing blocked notice")
 	}
 	m.setTileUnit(12, 15, nil)
-	if p, ok := m.demonSquare(TeamAttacker, func(int) int { return 0 }); !ok || p.X != 12 || p.Y != 15 {
+	if p, ok := m.summonSquare(TeamAttacker, func(int) int { return 0 }); !ok || p.X != 12 || p.Y != 15 {
 		t.Fatal("only open square")
 	}
 }
@@ -159,5 +159,49 @@ func TestDirectInnateActions(t *testing.T) {
 	hurt.TakeDamage(3, DamageNormal)
 	if caster.SpellCharges[heal] != 1 || m.castUnitSpell(&ProxySpellSystem{Model: m}, caster) || caster.SpellCharges[heal] != 0 || hurt.GetDamage() != 3 || caster.MovesLeft.IsZero() {
 		t.Fatal("1.31 AI discards innate Healing and continues")
+	}
+}
+
+func TestAutomaticSummonZone(t *testing.T) {
+	for _, side := range []Team{TeamAttacker, TeamDefender} {
+		for _, s := range []spellbook.Spell{
+			{Name: "Phantom Warriors", Magic: data.SorceryMagic, CastCost: 10},
+			{Name: "Raise Dead", Magic: data.LifeMagic, CastCost: 35},
+			{Name: "Animate Dead", Magic: data.DeathMagic, CastCost: 50},
+		} {
+			m := planningField(spellbook.Spells{})
+			a := m.GetArmyForTeam(side)
+			first, second := a.units[0], a.units[1]
+			if s.Name != "Phantom Warriors" {
+				for _, u := range []*ArmyUnit{second, first} {
+					u.TakeDamage(u.GetHealth(), DamageNormal)
+					m.KillUnit(u)
+					if s.Name == "Animate Dead" {
+						break
+					}
+				}
+			}
+			// Only one vacancy remains in the caster's 3x3 block.
+			cy := 15
+			if side == TeamDefender {
+				cy = 12
+			}
+			for x := 11; x <= 13; x++ {
+				for y := cy - 1; y <= cy+1; y++ {
+					m.setTileUnit(x, y, a.units[0])
+				}
+			}
+			if _, ok := m.castingTarget(a, s); ok {
+				t.Errorf("%v %s planned with no space", side, s.Name)
+			}
+			m.setTileUnit(12, cy, nil)
+			m.InvokeSpell(&ProxySpellSystem{Model: m}, a, nil, s, func(bool) {})
+			got := m.GetUnit(12, cy)
+			if got == nil || !a.Casted || got.Team != side {
+				t.Errorf("%v %s missed the open square", side, s.Name)
+			} else if s.Name == "Raise Dead" && got != first {
+				t.Error("AI should raise the first eligible unit in deployment order")
+			}
+		}
 	}
 }
