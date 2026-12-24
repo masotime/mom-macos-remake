@@ -264,10 +264,15 @@ func (n negotiation) exchanges() []exchange {
 	if len(choices) > 0 {
 		n.adjustInterests(10)
 		n.opinion.TradeInterest -= 21 + dice.IntN(50)
-	} else {
-		n.adjustInterests(30)
 	}
 	return choices
+}
+
+// Closing the whole exchange costs interest even when no pair was available.
+// A generous payment can overwrite trade interest, so cap it after that reaction.
+func (n negotiation) finishExchange() {
+	n.adjustInterests(30)
+	n.opinion.TradeInterest = min(50, n.opinion.TradeInterest)
 }
 
 func (n negotiation) exchange(choice exchange, give spellbook.Spell) bool {

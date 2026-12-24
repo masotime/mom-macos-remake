@@ -172,6 +172,7 @@ func (m *audienceMenu) tribute() {
 func (m *audienceMenu) trade() {
 	choices := m.exchanges()
 	if len(choices) == 0 {
+		m.finishExchange()
 		m.reply("I see no exchange that would suit us both.")
 		return
 	}
@@ -188,7 +189,9 @@ func (m *audienceMenu) trade() {
 							m.showOffer(give, choice.receive)
 						}
 						m.AddItem("Yes", true, func() {
-							if m.exchange(choice, give) {
+							traded := m.exchange(choice, give)
+							m.finishExchange()
+							if traded {
 								m.reply("We have an agreement.")
 							} else {
 								m.reply("That exchange is no longer possible.")
@@ -200,7 +203,10 @@ func (m *audienceMenu) trade() {
 				m.addExit("Back", choose)
 			})
 		}
-		m.addExit("Back", m.main)
+		m.addExit("Back", func() {
+			m.finishExchange()
+			m.main()
+		})
 	}
 	choose()
 }

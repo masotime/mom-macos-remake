@@ -8,8 +8,10 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -179,6 +181,62 @@ func TestTributeAndSpells(t *testing.T) {
 	}
 	if n.opinion.VisibleRelation != 19 {
 		t.Fatalf("more valuable gift with Charismatic: %+v", n.opinion)
+	}
+}
+
+func TestExchangeInterestOnExit(t *testing.T) {
+	old := scale.HD
+	scale.HD = true
+	t.Cleanup(func() { scale.HD = old })
+
+	for _, path := range []string{"none", "back", "even", "generous"} {
+		t.Run(path, func(t *testing.T) {
+			n := bargaining()
+			n.rival.Personality = player.Lawful
+			r := n.opinion
+			cost := 100
+			if path == "generous" {
+				cost = 200
+				n.mirror.TradeInterest = 120
+			}
+			if path == "none" {
+				r.TradeInterest = 120
+			} else {
+				n.you.KnownSpells.AddSpell(spellbook.Spell{Name: "A", Magic: data.ArcaneMagic, ResearchCost: cost})
+				n.rival.KnownSpells.AddSpell(spellbook.Spell{Name: "B", Magic: data.ArcaneMagic, ResearchCost: 100})
+			}
+			m := audienceMenu{
+				Talk:        &Talk{UI: &ui.UI{Elements: make(map[ui.UILayer][]*ui.UIElement)}},
+				negotiation: n,
+				speak:       func() {},
+			}
+			m.trade()
+			if path == "none" {
+				if r.TradeInterest != 50 || r.TreatyInterest != -30 || r.PeaceInterest != -30 {
+					t.Fatalf("no matches: %+v", r)
+				}
+				return
+			}
+			if len(m.Items) != 2 {
+				t.Fatal("expected a single pair of spells")
+			}
+			if path == "back" {
+				back := m.Elements[len(m.Elements)-1]
+				back.Escape(back)
+			} else {
+				m.Items[0].Action() // receive
+				m.Items[0].Action() // pay
+				m.Items[0].Action() // confirm
+			}
+			if path == "generous" {
+				// The reaction copies the partner's two interests before the final charge.
+				if r.TradeInterest != 50 || r.TreatyInterest != -25 || r.PeaceInterest != -60 {
+					t.Fatalf("generous offer: %+v", r)
+				}
+			} else if r.TradeInterest < -110 || r.TradeInterest > -61 || r.TreatyInterest != -40 || r.PeaceInterest != -40 {
+				t.Fatalf("closing the exchange: %+v", r)
+			}
+		})
 	}
 }
 
