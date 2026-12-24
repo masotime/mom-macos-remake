@@ -118,3 +118,46 @@ func TestSpellOrderUsesProjectedUpkeep(t *testing.T) {
 		t.Fatal("Time Stop should project the spell's full upkeep")
 	}
 }
+
+func TestOrderWeightsUseKnownGroupsBeforeCastEligibility(t *testing.T) {
+	for _, s := range []spellbook.Spell{
+		{Name: "Healing", AiGroup: 18, Eligibility: spellbook.EligibilityCombatOnly},
+		{Name: "Mass Invisibility", AiGroup: 75, Eligibility: spellbook.EligibilityCombatOnly},
+	} {
+		p := testPlayer()
+		p.KnownSpells.AddSpell(s)
+		plan := makePlan(p, &stubAIServices{}, func(int) int { return 0 })
+		plan.turn = 50
+		if got := plan.groups()[support]; got != 100 {
+			t.Errorf("%s support weight %d, want 100", s.Name, got)
+		}
+		if plan.has(s.Name) || plan.pick(support).Valid() {
+			t.Errorf("%s should never be cast on the overland map", s.Name)
+		}
+	}
+}
+
+func TestTranquilityDiscouragesChaosOrders(t *testing.T) {
+	p, rival := testPlayer(), testPlayer()
+	a := spellPlan{p: p, others: []*player.Player{rival}}
+	rival.AddEnchantment(data.EnchantmentTranquility)
+	for _, tc := range []struct {
+		name       string
+		magic      data.MagicType
+		base, want int
+	}{
+		{"Eldritch Weapon", data.ChaosMagic, 15, 0},
+		{"Flame Blade", data.ChaosMagic, 30, 10},
+		{"Chaos Rift", data.ChaosMagic, 100, 50},
+		{"Corruption", data.ChaosMagic, 8, 8},
+		{"Pestilence", data.DeathMagic, 175, 175},
+	} {
+		if got := a.adjust(spellbook.Spell{Name: tc.name, Magic: tc.magic}, tc.base); got != tc.want {
+			t.Errorf("%s has weight %d, want %d", tc.name, got, tc.want)
+		}
+	}
+	p.AddEnchantment(data.EnchantmentNaturesWrath)
+	if got := a.adjust(spellbook.Spell{Magic: data.ChaosMagic}, 30); got != 10 {
+		t.Errorf("stacked global deterrents applied more than once, weight %d", got)
+	}
+}

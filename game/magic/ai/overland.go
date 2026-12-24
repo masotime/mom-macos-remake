@@ -87,10 +87,14 @@ func makePlan(p *player.Player, w player.AIServices, roll func(int) int) *spellP
 	}
 	a.moreMyrran = myrran > 0
 	for _, s := range p.KnownSpells.Spells {
-		if !s.Valid() || !s.Eligibility.CanCastInOverland() {
+		if !s.Valid() {
 			continue
 		}
-		a.known[s.Name] = s
+		if s.Eligibility.CanCastInOverland() {
+			a.known[s.Name] = s
+		}
+		// 1.31 weighs categories by group membership. Even combat-only
+		// Healing and Mass Invisibility contribute to the support draw.
 		if s.AiGroup > 0 && s.AiGroup < len(a.flags) {
 			a.flags[s.AiGroup] = true
 		}
@@ -612,7 +616,11 @@ func (a *spellPlan) adjust(s spellbook.Spell, w int) int {
 		if s.Name == "Corruption" {
 			return w
 		}
-		if a.active(data.EnchantmentNaturesWrath) || s.Magic == data.DeathMagic && a.active(data.EnchantmentLifeForce) {
+		counter := data.EnchantmentLifeForce
+		if s.Magic == data.ChaosMagic {
+			counter = data.EnchantmentTranquility
+		}
+		if a.active(data.EnchantmentNaturesWrath) || a.active(counter) {
 			if w < 20 {
 				return 0
 			}
