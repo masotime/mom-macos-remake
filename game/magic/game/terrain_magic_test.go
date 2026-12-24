@@ -264,6 +264,24 @@ func TestLoreFrameAndFog(t *testing.T) {
 	}
 }
 
+func TestAreaSpellCenters(t *testing.T) {
+	m, _, _ := raidWorld()
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		w := Overworld{Map: m.GetMap(plane), Fog: m.Players[0].GetFog(plane)}
+		for _, fog := range []data.FogType{data.FogTypeUnexplored, data.FogTypeExplored, data.FogTypeVisible} {
+			for _, y := range []int{0, w.Map.Height() - 1} {
+				w.Fog[w.Map.Width()-1][y] = fog
+				for _, x := range []int{-1, w.Map.Width() - 1, 2*w.Map.Width() - 1} {
+					if !w.canAimArea("Earth Lore", x, y) ||
+						w.canAimArea("Enchant Road", x, y) != (fog != data.FogTypeUnexplored) {
+						t.Fatalf("plane %v, center (%d,%d), fog %v", plane, x, y, fog)
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestRoadPreviewMatchesWrappedCast(t *testing.T) {
 	g, w := navigationWorld()
 	m := g.Model.ArcanusMap

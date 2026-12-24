@@ -19,7 +19,7 @@ type areaPreview struct {
 	tiles              image.Rectangle
 	unknown            int
 	roads              []image.Point
-	knownCenter, ready bool
+	validCenter, ready bool
 }
 
 func (v *hdView) previewArea(name string, cam camera.Camera, w *Overworld, cursor image.Point) areaPreview {
@@ -33,7 +33,7 @@ func (v *hdView) previewArea(name string, cam camera.Camera, w *Overworld, curso
 	p := areaPreview{
 		target:      at,
 		tiles:       terrainSpellArea(name, at.X, at.Y, w.Map.Height()),
-		knownCenter: w.Fog.GetFog(w.Map.WrapX(at.X), at.Y) != data.FogTypeUnexplored,
+		validCenter: w.canAimArea(name, at.X, at.Y),
 	}
 	for col := p.tiles.Min.X; col < min(p.tiles.Max.X, p.tiles.Min.X+w.Map.Width()); col++ {
 		x := w.Map.WrapX(col)
@@ -54,7 +54,7 @@ func (v *hdView) previewArea(name string, cam camera.Camera, w *Overworld, curso
 		p.ready = p.unknown > 0
 	} else {
 		// A road in the fog must never change the targeting feedback.
-		p.ready = p.knownCenter && (len(p.roads) > 0 || p.unknown > 0)
+		p.ready = p.validCenter && (len(p.roads) > 0 || p.unknown > 0)
 	}
 	return p
 }
@@ -77,7 +77,7 @@ func (v *hdView) drawAreaSpell(dst *ebiten.Image, name string, w *Overworld, cur
 			if p.unknown == 1 {
 				summary = "1 new tile"
 			}
-		case !p.knownCenter:
+		case !p.validCenter:
 			summary, hint = "Unexplored center", "Point to a square you have explored."
 		case !p.ready:
 			summary, hint = "No new roads", "Choose an area with ordinary roads."

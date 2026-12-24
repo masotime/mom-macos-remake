@@ -13,6 +13,13 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
+// Only Earth Lore can be aimed at an unexplored center. Enchant Road
+// may still affect unknown squares within its footprint.
+func (w *Overworld) canAimArea(name string, x, y int) bool {
+	return y >= 0 && y < w.Map.Height() &&
+		(name == "Earth Lore" || w.Fog.GetFog(w.Map.WrapX(x), y) != data.FogTypeUnexplored)
+}
+
 // Keep the footprint continuous across the seam. Wrap only the squares
 // being read or changed. Earth Lore shifts at a pole like the DOS viewport.
 // Enchant Road stays on the selected square and clips the outer rows.

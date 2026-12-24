@@ -1572,7 +1572,9 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                         if spell.Name == "Earth Lore" {
                             return overworld.Map.WrapX(game.Camera.X), game.Camera.Y, false
                         }
-                        return tileX, tileY, false
+                        if overworld.canAimArea(spell.Name, tileX, tileY) {
+                            return tileX, tileY, false
+                        }
                     case LocationTypeLand:
                         if tileY >= 0 && tileY < overworld.Map.Height() {
                             tileX = overworld.Map.WrapX(tileX)
