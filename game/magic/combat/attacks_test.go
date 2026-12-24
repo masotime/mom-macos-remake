@@ -220,3 +220,28 @@ func TestArmyWeaponsAfterChaosChannels(t *testing.T) {
 		}
 	}
 }
+
+func TestFangJewelryStrengthensFireBreath(t *testing.T) {
+	m := strategicFixture(true, units.HeroFang, units.HighMenSwordsmen)
+	u, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+	h := hero.MakeHeroSimple(hero.HeroFang)
+	u.Unit = h
+	fire := data.AbilityFireBreath
+	base := h.GetAbilityValue(fire)
+	h.Equipment[0] = &artifact.Artifact{Type: artifact.ArtifactTypeSword, Powers: []artifact.Power{
+		{Type: artifact.PowerTypeAttack, Amount: 4},
+	}}
+	h.Equipment[2] = &artifact.Artifact{Type: artifact.ArtifactTypeMisc, Powers: []artifact.Power{
+		{Type: artifact.PowerTypeAttack, Amount: 2},
+	}}
+	d.AddCurse(data.UnitCurseBlackSleep)
+	// Sleep removes the hit roll. Only the jewelry should add dice.
+	rolls := u.strikeRolls(d, artifact.Breath, 0, u.Figures(), int(u.GetAbilityValue(fire)), false)
+	if base != 5 || h.GetFireBreathValue() != 7 || len(rolls) != 1 || rolls[0] != 7 {
+		t.Fatalf("base %v, card %d, breath rolls %v", base, h.GetFireBreathValue(), rolls)
+	}
+	h.AddEnchantment(data.UnitEnchantmentChaosChannelsFireBreath)
+	if got := u.GetAbilityValue(fire); got != 2 {
+		t.Fatalf("mutation should replace natural breath, got %v", got)
+	}
+}

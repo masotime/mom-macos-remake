@@ -725,7 +725,9 @@ func (hero *Hero) GetFireBreathValue() int {
     }
 
     level := hero.GetHeroExperienceLevel()
-    return int(fireBreath.Value) + level.ToInt()
+    power := int(fireBreath.Value) + level.ToInt()
+    for _, item := range hero.Equipment { power += item.StrengthFor(artifact.Breath) }
+    return power
 }
 
 func (hero *Hero) GetAbilityValue(ability data.AbilityType) float32 {
