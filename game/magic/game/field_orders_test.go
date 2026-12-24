@@ -128,3 +128,110 @@ func TestRoadPartyKeepsIntermediateLegs(t *testing.T) {
 		t.Fatal("jumped to work site")
 	}
 }
+
+func TestSettlersWithoutGarrison(t *testing.T) {
+	g, _, p, _ := turnWorld()
+	p.LiftFogAll(data.PlaneArcanus)
+	home := p.GetCities()[0]
+	if s := p.FindStack(home.X, home.Y, home.Plane); s != nil {
+		t.Fatal("expected an unguarded town")
+	}
+	settler := armyMember(p, units.OrcSettlers, 9)
+	orders := ai.MakeEnemy2AI().Update(p, g.Model)
+	o := orderFor(t, orders, settler)
+	if o == nil || o.Action != ai.March || len(o.Route) == 0 || !g.Model.IsSettlableLocation(o.Target.X, o.Target.Y, home.Plane) {
+		t.Fatalf("empty town stalled settlers or sent them away from a legal site: %+v", o)
+	}
+	g.applyFieldOrder(p, o)
+	path := p.FindStackByUnit(settler).CurrentPath
+	if len(path) == 0 || path[len(path)-1] != o.Target {
+		t.Errorf("order did not reach the stack: %v", path)
+	}
+}
+
+func TestFieldPurifiers(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		kind string
+		want image.Point
+	}{
+		{"unguarded node", "node", image.Pt(10, 3)},
+		{"cleared site", "site", image.Pt(10, 3)},
+		{"guarded node", "guards", image.Pt(2, 4)},
+		{"unseen node", "fog", image.Pt(2, 4)},
+		{"enemy town", "enemy", image.Pt(2, 4)},
+		{"enemy army at node", "escort", image.Pt(2, 4)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			g, h, p, _ := turnWorld()
+			z := data.PlaneArcanus
+			p.LiftFogAll(z)
+			w := g.Model.ArcanusMap
+			priest := armyMember(p, units.HighMenPriest, 12)
+			site := image.Pt(10, 4)
+			extra := map[maplib.ExtraKind]maplib.ExtraTile{}
+			if tt.kind != "enemy" && tt.kind != "site" {
+				extra[maplib.ExtraKindMagicNode] = &maplib.ExtraMagicNode{}
+			}
+			if tt.kind == "guards" || tt.kind == "site" {
+				e := &maplib.ExtraEncounter{Type: maplib.EncounterTypeCave}
+				if tt.kind == "guards" {
+					e.Units = []units.Unit{units.OrcSpearmen}
+				}
+				extra[maplib.ExtraKindEncounter] = e
+			}
+			w.ExtraMap[site] = extra
+			if tt.kind == "fog" {
+				p.GetFog(z)[10][4] = data.FogTypeUnexplored
+			}
+			if tt.kind == "escort" {
+				armyMember(h, units.OrcSpearmen, 10)
+			}
+			if tt.kind == "enemy" {
+				w.SetCorruption(6, 3)
+			}
+			w.SetCorruption(2, 4)
+			w.SetCorruption(10, 3)
+			o := orderFor(t, ai.MakeEnemy2AI().Update(p, g.Model), priest)
+			if o == nil || o.Action != ai.March || o.Target != tt.want {
+				t.Errorf("wanted %v, got %+v", tt.want, o)
+			}
+		})
+	}
+}
+
+func TestPurifierDispatch(t *testing.T) {
+	for _, tt := range []struct {
+		name                   string
+		escort, near, standing bool
+		want                   ai.FieldAction
+	}{
+		{"corner", false, true, false, ai.March},
+		{"idle off site", false, false, true, 0},
+		{"stay with escort", true, true, false, 0},
+		{"start here first", false, true, true, ai.Cleanse},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			g, _, p, _ := turnWorld()
+			p.LiftFogAll(data.PlaneArcanus)
+			priest := armyMember(p, units.HighMenPriest, 10)
+			if tt.escort {
+				armyMember(p, units.OrcSpearmen, 10)
+			}
+			if tt.near {
+				g.Model.ArcanusMap.SetCorruption(2, 2)
+			}
+			if tt.standing {
+				g.Model.ArcanusMap.SetCorruption(10, 4)
+			}
+			o := orderFor(t, ai.MakeEnemy2AI().Update(p, g.Model), priest)
+			if !tt.near || tt.escort {
+				if o != nil && (o.Action == ai.Cleanse || o.Target == image.Pt(2, 2)) {
+					t.Errorf("unexpected purification: %+v", o)
+				}
+			} else if o == nil || o.Action != tt.want || (o.Action == ai.March && o.Target != image.Pt(2, 2)) {
+				t.Errorf("purification order: %+v", o)
+			}
+		})
+	}
+}

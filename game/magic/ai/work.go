@@ -82,35 +82,70 @@ func (f *fieldPlan) meld(s *player.UnitStack, u units.StackUnit) {
 func (f *fieldPlan) purify(s *player.UnitStack, party []units.StackUnit) {
 	z, here := s.Plane(), at(s)
 	m := f.w.GetMap(z)
-	if m.HasCorruption(here.X, here.Y) {
+	// Only single idle field units leave for a new assignment. Keep
+	// the HD ability to work in place without breaking up a garrison.
+	land := f.land.at(here.X, here.Y, z)
+	standing := m.HasCorruption(here.X, here.Y)
+	if land == nil || (!standing && (s.Size() != 1 || f.unguardedSite(here, z))) {
+		return
+	}
+	// The continent list is in map order. Scan the sparse extras and
+	// sort valid jobs instead of depending on city or map iteration order.
+	var jobs []image.Point
+	for pt := range m.ExtraMap {
+		if !m.HasCorruption(pt.X, pt.Y) || f.land.at(pt.X, pt.Y, z) != land || !f.eligible(pt, z) {
+			continue
+		}
+		if _, owner := f.w.FindCity(pt.X, pt.Y, z); owner != nil && owner != f.p {
+			continue
+		}
+		if f.nearUnguardedSite(pt, z) {
+			jobs = append(jobs, pt)
+		}
+	}
+	if len(jobs) > 0 && standing {
 		f.order(s, party, Cleanse, here, nil, "Purify")
 		return
 	}
-	if f.p.FindCity(here.X, here.Y, z) != nil {
-		return
-	}
-	land := f.land.at(here.X, here.Y, z)
-	if land == nil {
-		return
-	}
-	// Search the original five-by-five neighborhood, including corners.
-	// Prefer corruption around the first affected friendly settlement.
-	for _, c := range f.p.GetCities() {
-		if c.Plane != z {
-			continue
+	slices.SortFunc(jobs, func(a, b image.Point) int {
+		if a.Y != b.Y {
+			return a.Y - b.Y
 		}
-		for dy := -2; dy <= 2; dy++ {
-			for dx := -2; dx <= 2; dx++ {
-				pt := image.Pt(m.WrapX(c.X+dx), c.Y+dy)
-				if f.land.at(pt.X, pt.Y, z) != land || !m.HasCorruption(pt.X, pt.Y) || !f.eligible(pt, z) {
-					continue
-				}
-				if f.send(s, party, pt, "Reach corruption") {
-					return
-				}
+		return a.X - b.X
+	})
+	for _, pt := range jobs {
+		if f.send(s, party, pt, "Reach corruption") {
+			return
+		}
+	}
+}
+
+// A site without enemy strength is a friendly town, unguarded node
+// or empty encounter. Use only the wizard's explored map.
+func (f *fieldPlan) unguardedSite(pt image.Point, z data.Plane) bool {
+	if !f.p.IsExplored(pt.X, pt.Y, z) || f.blocked[square(pt, z)] {
+		return false
+	}
+	if _, owner := f.w.FindCity(pt.X, pt.Y, z); owner != nil {
+		return owner == f.p
+	}
+	m := f.w.GetMap(z)
+	if e := m.GetEncounter(pt.X, pt.Y); e != nil {
+		return len(e.Units) == 0
+	}
+	return m.HasMagicNode(pt.X, pt.Y)
+}
+
+func (f *fieldPlan) nearUnguardedSite(pt image.Point, z data.Plane) bool {
+	m := f.w.GetMap(z)
+	for y := max(0, pt.Y-2); y <= min(pt.Y+2, m.Height()-1); y++ {
+		for x := pt.X - 2; x <= pt.X+2; x++ {
+			if f.unguardedSite(image.Pt(m.WrapX(x), y), z) {
+				return true
 			}
 		}
 	}
+	return false
 }
 
 func (f *fieldPlan) connect(s *player.UnitStack, party []units.StackUnit) {

@@ -42,14 +42,9 @@ func (f *fieldPlan) settle(s *player.UnitStack, u units.StackUnit) {
 		return
 	}
 
-	// Leave a garrison before sending another settler out on this island.
+	// DOS checks the sizes of existing groups only. An undefended
+	// city creates no group and cannot block expansion on the island.
 	land := f.land.army(u)
-	for _, c := range f.p.Cities {
-		if c.Plane == z && land != nil && f.land.at(c.X, c.Y, z) == land && f.p.FindStack(c.X, c.Y, z) == nil {
-			f.assigned[u] = true
-			return
-		}
-	}
 	eligible := func(pt image.Point) bool {
 		if f.blocked[square(pt, z)] {
 			return false
