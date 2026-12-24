@@ -3,6 +3,7 @@ package player
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 // An active peace timer is an undertaking by the other wizard not to
@@ -18,6 +19,25 @@ func (p *Player) treatyPair(other *Player) (*Relationship, *Relationship) {
 	return p.PlayerRelations[other], other.PlayerRelations[p]
 }
 
+// A treaty with the human forces the AI to give its troops fresh orders.
+// Engineering orders live on each builder and survive even in an escort
+// stack. Stasis is a spell, not an order the commander can cancel.
+func (p *Player) clearTreatyOrders() {
+	for _, stack := range p.Stacks {
+		for _, unit := range stack.Units() {
+			raw := unit.GetRawUnit()
+			if raw.HasAbility(data.AbilityConstruction) {
+				continue
+			}
+			stack.CurrentPath = nil
+			unit.SetBuildRoadPath(nil)
+			if unit.GetBusy() != units.BusyStatusStasis {
+				unit.SetBusy(units.BusyStatusNone)
+			}
+		}
+	}
+}
+
 func (p *Player) SignTreaty(other *Player, treaty data.TreatyType) {
 	if p == other || p.IsNeutral() || other.IsNeutral() || treaty == data.TreatyWar {
 		return
@@ -27,6 +47,11 @@ func (p *Player) SignTreaty(other *Player, treaty data.TreatyType) {
 		r.Treaty = treaty
 		r.Hostility = HostilityNone
 		r.WarningCounter = 0
+	}
+	if p.IsHuman() && other.IsAI() {
+		other.clearTreatyOrders()
+	} else if other.IsHuman() && p.IsAI() {
+		p.clearTreatyOrders()
 	}
 	if treaty != data.TreatyNone {
 		return

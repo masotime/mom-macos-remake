@@ -10,6 +10,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/serialize"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -255,4 +256,24 @@ func TestPatrolAppearsMidMarch(t *testing.T) {
 	if m.checkMarch(p, s, 0, m.ComputeCityStackInfo()) || s.X() != x.X || s.Y() != x.Y {
 		t.Fatal("surrounded army marched through a patrol")
 	}
+}
+
+func TestCampaignTreatyOrders(t *testing.T) {
+	campaignMarches(t, func(t *testing.T, m *GameModel, plane data.Plane) {
+		at := emptyLane(t, m, plane)
+		i := slices.IndexFunc(m.Players, func(p *player.Player) bool { return p.IsAI() && !p.IsNeutral() && !p.Defeated })
+		if i < 0 {
+			i = len(m.Players)
+			m.AddPlayer(setup.WizardCustom{Name: "Neighbor", Race: data.RaceOrc, Banner: data.BannerGreen}, false)
+		}
+		rival := m.Players[i]
+		rival.AddUnit(units.MakeOverworldUnit(units.Sprites, at.X, at.Y, plane))
+		rival.FindStack(at.X, at.Y, plane).CurrentPath = pathfinding.Path{{at.X + 1, at.Y}}
+		m.GetHumanPlayer().SignTreaty(rival, data.TreatyPact)
+		m = roundTripFieldwork(t, m)
+		s := m.Players[i].FindStack(at.X, at.Y, plane)
+		if s == nil || len(s.CurrentPath) != 0 || !m.GetHumanPlayer().ProtectedFrom(m.Players[i]) {
+			t.Fatalf("treaty or canceled order lost on %v", plane)
+		}
+	})
 }
