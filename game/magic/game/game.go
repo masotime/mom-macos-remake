@@ -1022,6 +1022,7 @@ func (game *Game) showAudience(yield coroutine.YieldFunc, event *GameEventDiplom
     if player.Banished || player.Defeated || enemy.Banished || enemy.Defeated {
         return
     }
+    playerlib.ClampTreatyInterests(game.Model.Players)
     logic, draw := diplomacy.ShowAudience(game.Cache, player, enemy, 1400 + int(game.Model.TurnNumber / 12), game.Model, event.Envoy)
     if logic == nil || draw == nil { return }
 

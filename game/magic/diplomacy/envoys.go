@@ -343,6 +343,7 @@ func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
 	if !human.IsHuman() || !active(human) {
 		return nil
 	}
+	player.ClampTreatyInterests(players)
 	var events []*Envoy
 	for _, rival := range players {
 		if rival == human || !active(rival) || !human.IsAwareOf(rival) || !rival.IsAwareOf(human) {

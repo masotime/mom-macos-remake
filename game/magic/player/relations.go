@@ -63,22 +63,41 @@ func (p *Player) reaction(other *Player) *Relationship {
 	return r
 }
 
-func (r *Relationship) recoverInterest() {
+// ClampTreatyInterests runs before proposal selection and whenever a
+// diplomatic audience opens. Monthly recovery then works on those values.
+func ClampTreatyInterests(players []*Player) {
+	clamp := func(r *Relationship) {
+		r.TreatyInterest = max(-200, min(120, r.TreatyInterest))
+	}
+	for _, p := range players {
+		for _, r := range p.PlayerRelations {
+			clamp(r)
+		}
+		for _, r := range p.unmetRelations {
+			clamp(r)
+		}
+	}
+}
+
+func (r *Relationship) recoverInterest(towardRival bool, roll func(int) int) {
 	advance := func(value int) int {
 		if value < 100 {
 			value += 10
 		}
-		if value < 0 {
-			value += 1 + dice.IntN(5)
+		if towardRival && value < 0 {
+			value += 1 + roll(5)
 		}
-		if value < 50 {
-			value += 1 + dice.IntN(5)
+		if towardRival && value < 50 {
+			value += 1 + roll(5)
 		}
 		return value
 	}
-	r.TreatyInterest = max(-200, min(120, advance(r.TreatyInterest)))
+	r.TreatyInterest = advance(r.TreatyInterest)
 	r.TradeInterest = advance(r.TradeInterest)
-	r.PeaceInterest = max(-200, min(200, advance(r.PeaceInterest)))
+	r.PeaceInterest = advance(r.PeaceInterest)
+	if towardRival {
+		r.PeaceInterest = max(-200, min(200, r.PeaceInterest))
+	}
 }
 
 func (r *Relationship) drift(turn uint64, roll, amount int) int {
@@ -136,8 +155,10 @@ func (p *Player) DriftWith(other *Player, turn uint64) {
 // Negotiation interest recovers after proposals. Truces tick earlier, after movement.
 func (p *Player) RecoverInterestWith(other *Player) {
 	if p.diplomaticPair(other) {
-		p.reaction(other).recoverInterest()
-		other.reaction(p).recoverInterest()
+		// Both sides get +10 below 100. The extra d5 rolls and the
+		// peace cap start at column 1, skipping only the human target.
+		p.reaction(other).recoverInterest(other.IsAI(), dice.IntN)
+		other.reaction(p).recoverInterest(p.IsAI(), dice.IntN)
 	}
 }
 

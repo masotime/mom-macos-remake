@@ -245,3 +245,42 @@ func TestPassiveTreatyGains(t *testing.T) {
 		}
 	}
 }
+
+func TestInterestRegrowthDependsOnColumn(t *testing.T) {
+	human, rival := testDiplomats()
+	for _, reversed := range []bool{false, true} {
+		a, b := human.reaction(rival), rival.reaction(human)
+		for _, r := range []*Relationship{a, b} {
+			r.TreatyInterest, r.TradeInterest, r.PeaceInterest = -40, 35, -240
+		}
+		if reversed {
+			rival.RecoverInterestWith(human)
+		} else {
+			human.RecoverInterestWith(rival)
+		}
+		if b.TreatyInterest != -30 || b.TradeInterest != 45 || b.PeaceInterest != -230 {
+			t.Errorf("human column got extra recovery: %d, %d, %d", b.TreatyInterest, b.TradeInterest, b.PeaceInterest)
+		}
+		if a.TreatyInterest < -28 || a.TreatyInterest > -20 || a.TradeInterest < 46 || a.TradeInterest > 50 || a.PeaceInterest != -200 {
+			t.Errorf("rival column recovery: %d, %d, %d", a.TreatyInterest, a.TradeInterest, a.PeaceInterest)
+		}
+		if human.IsAwareOf(rival) || rival.IsAwareOf(human) {
+			t.Fatal("recovery made contact")
+		}
+	}
+}
+
+func TestTreatyClampPrecedesRecovery(t *testing.T) {
+	human, rival := testDiplomats()
+	human.AwarePlayer(rival)
+	a, b := human.reaction(rival), rival.reaction(human)
+	a.TreatyInterest, b.TreatyInterest, a.TradeInterest = 135, -220, 135
+	ClampTreatyInterests([]*Player{human, rival})
+	if a.TreatyInterest != 120 || b.TreatyInterest != -200 || a.TradeInterest != 135 || rival.IsAwareOf(human) {
+		t.Fatal("treaty clamp affected other fields or missed one-way contact")
+	}
+	human.RecoverInterestWith(rival)
+	if b.TreatyInterest != -190 {
+		t.Fatalf("lower bound must be applied before monthly recovery, got %d", b.TreatyInterest)
+	}
+}
