@@ -61,3 +61,56 @@ func TestTreatyResetsOnlyRivalOrders(t *testing.T) {
 		}
 	}
 }
+
+func TestConfirmedAttackEndsAgreementBeforeBattle(t *testing.T) {
+	for _, tc := range []struct {
+		treaty data.TreatyType
+		hidden int
+	}{{data.TreatyPact, 10}, {data.TreatyAlliance, 20}} {
+		human, rival := makeContactPlayers()
+		rival.Personality = player.Peaceful
+		human.SignTreaty(rival, tc.treaty)
+		ours, theirs := human.PlayerRelations[rival], rival.PlayerRelations[human]
+		ours.VisibleRelation, theirs.VisibleRelation = 0, 0
+		before := theirs.HiddenRelation
+		model := GameModel{Players: []*player.Player{human, rival}}
+		model.confirmedAttack(human, rival)
+		if ours.Treaty != data.TreatyNone || theirs.Treaty != data.TreatyNone {
+			t.Errorf("attack under %v immediately set %v/%v", tc.treaty, ours.Treaty, theirs.Treaty)
+		}
+		if !ours.PendingAction || ours.ActionStrength != -40 || ours.VisibleRelation != theirs.VisibleRelation || theirs.VisibleRelation > -41 || theirs.VisibleRelation < -60 {
+			t.Errorf("wrong pre-battle reaction for %v: incident %d, relations %d/%d", tc.treaty, ours.ActionStrength, ours.VisibleRelation, theirs.VisibleRelation)
+		}
+		// Retail subtracts a negative penalty in the defender's ledger.
+		if got := theirs.HiddenRelation - before; got != tc.hidden {
+			t.Errorf("hidden adjustment %d, want %d", got, tc.hidden)
+		}
+	}
+}
+
+func TestConfirmedAttackDuringPeaceHasNoPactPenalty(t *testing.T) {
+	human, rival := makeContactPlayers()
+	human.SignTreaty(rival, data.TreatyNone)
+	model := GameModel{Players: []*player.Player{human, rival}}
+	r := human.PlayerRelations[rival]
+	before, timer := r.VisibleRelation, r.PeaceCounter
+	model.confirmedAttack(human, rival)
+	if r.Treaty != data.TreatyNone || r.VisibleRelation != before || r.PeaceCounter != timer || r.PendingAction {
+		t.Fatal("a peace timer alone is not a broken pact")
+	}
+}
+
+func TestTreatyBreachAndCityCaptureAreSeparate(t *testing.T) {
+	g, human, rival, _ := conquestFixture()
+	conquestTown(rival, 0, true)
+	town := conquestTown(rival, 3, false)
+	human.SignTreaty(rival, data.TreatyPact)
+	g.Model.confirmedAttack(human, rival)
+	if human.PlayerRelations[rival].Treaty != data.TreatyNone {
+		t.Fatal("pact breach skipped the battle outcome")
+	}
+	g.takeCity(human, rival, town, cityCaptured)
+	if human.PlayerRelations[rival].Treaty != data.TreatyWar || rival.PlayerRelations[human].Treaty != data.TreatyWar {
+		t.Fatal("taking a full city after a breach should cause war")
+	}
+}

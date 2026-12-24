@@ -24,9 +24,28 @@ func (model *GameModel) protectedTarget(attacker *player.Player, x, y int, plane
 	return nil
 }
 
+func attackTreaty(attacker, defender *player.Player) data.TreatyType {
+	if r := defender.PlayerRelations[attacker]; r != nil && (r.Treaty == data.TreatyPact || r.Treaty == data.TreatyAlliance) {
+		return r.Treaty
+	}
+	return data.TreatyNone
+}
+
+func (model *GameModel) confirmedAttack(attacker, defender *player.Player) {
+	// A peace counter protects against AI action. Only pacts and alliances
+	// count as broken agreements here. A city capture can declare war later.
+	if attackTreaty(attacker, defender) != data.TreatyNone {
+		defender.AdjustDiplomaticRelation(attacker, -40, model.TurnNumber, int(model.GetDifficulty()))
+		defender.BreakTreaty(attacker)
+	}
+}
+
 func (game *Game) confirmTreatyBreach(yield coroutine.YieldFunc, other *player.Player) bool {
 	done, accept := false, false
-	message := fmt.Sprintf("Attacking %s will break your agreement and start a war. Proceed?", other.Wizard.Name)
+	message := fmt.Sprintf("You are at peace with %s. Attacking may lead to war. Proceed?", other.Wizard.Name)
+	if treaty := attackTreaty(game.Model.GetHumanPlayer(), other); treaty != data.TreatyNone {
+		message = fmt.Sprintf("Attacking %s will break your %s and may lead to war. Proceed?", other.Wizard.Name, treaty)
+	}
 	game.HudUI.AddElements(ui.MakeConfirmDialogWithLayer(game.HudUI, game.Cache, &game.ImageCache, 1, message, true,
 		func() { done = true; accept = true }, func() { done = true }))
 	for !done {

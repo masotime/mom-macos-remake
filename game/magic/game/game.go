@@ -3598,7 +3598,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
                     stopMoving = true
                     break quitMoving
                 }
-                player.DeclareWar(other)
+                game.Model.confirmedAttack(player, other)
             }
             stepsTaken = i + 1
 
