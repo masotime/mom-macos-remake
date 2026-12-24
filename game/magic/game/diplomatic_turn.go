@@ -63,12 +63,33 @@ func (model *GameModel) AdvanceDiplomacy() {
 			p.DriftWith(other, turn)
 		}
 	}
-	for _, offer := range diplomacy.Negotiate(model, model.Players) {
-		select {
-		case model.Events <- &GameEventDiplomacy{Envoy: offer, Player: model.Players[0], Enemy: offer.Rival}:
-		default:
+	model.deliverEnvoys(diplomacy.Negotiate(model, model.Players))
+}
+
+// Offers are resolved on the game event loop. The monthly recovery runs
+// after the last answer, including changes to third parties' treaties.
+func (model *GameModel) deliverEnvoys(offers []*diplomacy.Envoy) {
+	pending := len(offers)
+	if pending == 0 {
+		model.recoverInterest()
+		return
+	}
+	finish := func() {
+		pending--
+		if pending == 0 {
+			model.recoverInterest()
 		}
 	}
+	for _, offer := range offers {
+		select {
+		case model.Events <- &GameEventDiplomacy{Envoy: offer, Player: model.Players[0], Enemy: offer.Rival, afterAudience: finish}:
+		default:
+			finish()
+		}
+	}
+}
+
+func (model *GameModel) recoverInterest() {
 	for i, p := range model.Players {
 		for _, other := range model.Players[i+1:] {
 			p.RecoverInterestWith(other)

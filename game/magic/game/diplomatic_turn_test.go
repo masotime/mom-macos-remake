@@ -4,8 +4,42 @@ import (
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/diplomacy"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
+
+func TestInterestAfterLastAudience(t *testing.T) {
+	for _, capacity := range []int{0, 1, 2} {
+		g, human, rival, _ := conquestFixture()
+		human.AwarePlayer(rival)
+		r := human.PlayerRelations[rival]
+		r.TreatyInterest = 100
+		r.TradeInterest = 50
+		g.Model.Events = make(chan GameEvent, capacity)
+		g.Model.deliverEnvoys([]*diplomacy.Envoy{{Rival: rival}, {Rival: rival}})
+		for i := range capacity {
+			if r.TradeInterest != 50 {
+				t.Fatal("interest recovered before the last reply")
+			}
+			e := (<-g.Model.Events).(*GameEventDiplomacy)
+			if i == 0 {
+				r.TreatyInterest -= 30
+			}
+			if e.afterAudience == nil {
+				t.Fatal("missing continuation")
+			}
+			e.afterAudience()
+		}
+		if r.TradeInterest != 60 || (capacity > 0 && r.TreatyInterest != 80) {
+			t.Errorf("capacity %d: %+v", capacity, r)
+		}
+		r.TradeInterest = 50
+		g.Model.deliverEnvoys(nil)
+		if r.TradeInterest != 60 {
+			t.Fatal("quiet month skipped recovery")
+		}
+	}
+}
 
 func TestMasteryOrderAndMaintenance(t *testing.T) {
 	for _, tc := range []struct {

@@ -99,6 +99,7 @@ type GameEventMagicView struct {
 
 type GameEventDiplomacy struct {
     Envoy *diplomacy.Envoy
+    afterAudience func()
     Player *playerlib.Player
     Enemy *playerlib.Player
 }
@@ -1036,6 +1037,9 @@ func (game *Game) doDiplomacy(yield coroutine.YieldFunc, player *playerlib.Playe
 }
 
 func (game *Game) showAudience(yield coroutine.YieldFunc, event *GameEventDiplomacy) {
+    if event.afterAudience != nil {
+        defer event.afterAudience()
+    }
     player, enemy := event.Player, event.Enemy
     if player.Banished || player.Defeated || enemy.Banished || enemy.Defeated {
         return
