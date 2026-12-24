@@ -1022,10 +1022,18 @@ func (game *Game) showAudience(yield coroutine.YieldFunc, event *GameEventDiplom
     if player.Banished || player.Defeated || enemy.Banished || enemy.Defeated {
         return
     }
+    humanStudy, rivalStudy := player.ResearchingSpell, enemy.ResearchingSpell
     playerlib.ClampTreatyInterests(game.Model.Players)
     logic, draw := diplomacy.ShowAudience(game.Cache, player, enemy, 1400 + int(game.Model.TurnNumber / 12), game.Model, event.Envoy)
     if logic == nil || draw == nil { return }
 
+    // Close the audience before opening the research book.
+    defer func() {
+        game.Model.recheckStudy(enemy, rivalStudy)
+        if game.Model.recheckStudy(player, humanStudy) {
+            game.ResearchNewSpell(yield, player, spellbook.Spell{})
+        }
+    }()
     game.PushDrawer(func (screen *ebiten.Image){
         draw(screen)
     })
@@ -4580,8 +4588,11 @@ func (game *Game) ApplyTreasure(yield coroutine.YieldFunc, player *playerlib.Pla
                 }
                 game.Model.ArtifactPool.Award(prize.Artifact)
             case *TreasureSpell:
+                study := player.ResearchingSpell
                 player.LearnSpell(prize.Spell)
-                if player.IsHuman() {
+                if game.Model.recheckStudy(player, study) {
+                    game.ResearchNewSpell(yield, player, prize.Spell)
+                } else if player.IsHuman() {
                     game.doLearnSpell(yield, player, prize.Spell)
                 }
             case *TreasureSpellbook:

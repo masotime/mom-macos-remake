@@ -198,7 +198,7 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 		g.Events <- &GameEventShowBanish{Attacker: attacker, Defender: defender, Outcome: outcome}
 	}
 	if !attacker.IsNeutral() && (!defender.IsHuman() || !canReturn) {
-		spells := conquestSpells(attacker, defender)
+		spells := g.Model.conquestSpells(attacker, defender)
 		if attacker.IsHuman() && len(spells) > 0 {
 			g.Events <- &GameEventScroll{Title: "Captured spells", Text: "You recovered " + strings.Join(spells, " and ") + "."}
 		}
@@ -208,8 +208,13 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 	}
 }
 
-func conquestSpells(winner, loser *player.Player) []string {
-	return drawConquestSpells(winner, loser, dice.IntN)
+func (m *GameModel) conquestSpells(winner, loser *player.Player) []string {
+	study := winner.ResearchingSpell
+	names := drawConquestSpells(winner, loser, dice.IntN)
+	if winner.IsAI() {
+		m.recheckStudy(winner, study)
+	}
+	return names
 }
 
 func drawConquestSpells(winner, loser *player.Player, roll func(int) int) []string {
@@ -240,7 +245,7 @@ func (m *GameModel) resignInExile(winner, loser *player.Player) {
 	if !winner.IsNeutral() {
 		winner.AddMana(loser.Mana / 2)
 		winner.Fame += 5
-		conquestSpells(winner, loser)
+		m.conquestSpells(winner, loser)
 	}
 	for _, p := range m.Players {
 		if p != winner && p != loser {

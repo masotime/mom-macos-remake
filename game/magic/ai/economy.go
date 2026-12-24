@@ -15,18 +15,23 @@ func (ai *Enemy2AI) ManageRealm(p *player.Player, world player.AIServices) {
 		return
 	}
 	turn := int(world.GetTurnNumber())
-	others := world.GetEnemies(p)
 	pickResearch := p.ResearchingSpell.Invalid() && !p.MagicSuspended()
 	if pickResearch && len(p.ResearchCandidateSpells.Spells) > 0 {
 		p.AIMagic.ReviewShares = 0
 	}
 	reviewShares(p, turn, dice.IntN)
 	if pickResearch {
-		chooseResearch(p, others, world.ComputePower(p), dice.IntN)
+		ChooseResearch(p, world)
 	}
 	balanceReserves(p, turn, dice.IntN)
 	reviewTaxes(p, turn, world, dice.IntN)
 	ai.ManageProduction(p, world)
+}
+
+// ChooseResearch also runs when a trade or reward completes the active
+// study between turns. Reuse the same priorities without rerunning taxes.
+func ChooseResearch(p *player.Player, world player.AIServices) {
+	chooseResearch(p, world.GetEnemies(p), world.ComputePower(p), dice.IntN)
 }
 
 // The computer uses the projected ledger. In particular, difficulty scales

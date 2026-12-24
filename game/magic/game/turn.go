@@ -8,6 +8,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
 
 func (m *GameModel) stoppedBy() *player.Player {
@@ -17,6 +18,21 @@ func (m *GameModel) stoppedBy() *player.Player {
 		}
 	}
 	return nil
+}
+
+// recheckStudy runs after an external source of knowledge. It returns
+// true only when the human needs a new choice. An unrelated discovery
+// must never reset a project or open the research picker.
+func (m *GameModel) recheckStudy(p *player.Player, previous spellbook.Spell) bool {
+	if previous.Invalid() || p.ResearchingSpell.Valid() || !p.KnownSpells.Contains(previous) ||
+		len(p.ResearchCandidateSpells.Spells) == 0 || p.Defeated || p.IsNeutral() {
+		return false
+	}
+	if p.IsHuman() {
+		return true
+	}
+	ai.ChooseResearch(p, m)
+	return false
 }
 
 func (g *Game) fundMagic(p *player.Player) {

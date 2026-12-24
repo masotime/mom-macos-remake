@@ -266,3 +266,43 @@ func TestStudyCompletionRoute(t *testing.T) {
 		}
 	}
 }
+
+func TestRivalFindsCurrentStudy(t *testing.T) {
+	g, _, rival, _ := turnWorld()
+	study := spellbook.Spell{Index: 2, Name: "Resist Elements", Magic: data.NatureMagic, ResearchCost: 40}
+	next := spellbook.Spell{Index: 4, Name: "Giant Strength", Magic: data.NatureMagic, ResearchCost: 80}
+	rival.ResearchingSpell, rival.ResearchProgress = study, 27
+	for _, spell := range []spellbook.Spell{study, next} {
+		rival.ResearchPoolSpells.AddSpell(spell)
+		rival.ResearchCandidateSpells.AddSpell(spell)
+	}
+	g.ApplyTreasure(nil, rival, Treasure{Treasures: []TreasureItem{&TreasureSpell{Spell: study}}})
+	if rival.ResearchingSpell.Name != next.Name || rival.ResearchProgress != 0 || len(g.Events) > 0 {
+		t.Fatalf("replacement %q, progress %d, events %d", rival.ResearchingSpell.Name, rival.ResearchProgress, len(g.Events))
+	}
+}
+
+func TestTradeOrRewardReplacesOnlyTheActiveStudy(t *testing.T) {
+	g, p, _, _ := turnWorld()
+	study := spellbook.Spell{Index: 2, Name: "Resist Elements", Magic: data.NatureMagic, ResearchCost: 40}
+	other := spellbook.Spell{Index: 4, Name: "Giant Strength", Magic: data.NatureMagic, ResearchCost: 80}
+	last := spellbook.Spell{Index: 5, Name: "Web", Magic: data.NatureMagic, ResearchCost: 60}
+	for _, spell := range []spellbook.Spell{study, other, last} {
+		p.ResearchCandidateSpells.AddSpell(spell)
+		p.ResearchPoolSpells.AddSpell(spell)
+	}
+	p.ResearchingSpell, p.ResearchProgress = study, 17
+	p.LearnSpell(other)
+	if g.Model.recheckStudy(p, study) || p.ResearchingSpell.Name != study.Name || p.ResearchProgress != 17 {
+		t.Fatal("unrelated spell interrupted study")
+	}
+	p.LearnSpell(study)
+	if !g.Model.recheckStudy(p, study) || p.ResearchProgress != 0 || !p.ResearchCandidateSpells.Contains(last) {
+		t.Fatal("missing immediate research choice")
+	}
+	p.ResearchingSpell = last
+	p.LearnSpell(last)
+	if g.Model.recheckStudy(p, last) {
+		t.Fatal("empty research picker")
+	}
+}
