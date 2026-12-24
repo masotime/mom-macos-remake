@@ -1530,7 +1530,7 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
     if scale.HD && combat.Model.Remote == nil {
         auto.Tooltip = func(_ *uilib.UIElement) (string, *font.Font) {
             if combat.ButtonsDisabled || combat.Model.GetArmyForPlayer(player).Auto { return "", nil }
-            return "Auto can spend mana and send heroes into melee. Click or press Esc to take over. Hold Control and click Auto for this unit only.", nil
+            return "Auto uses unit spells and saves your wizard's mana. Click or press Esc to take over. Control-click for this unit only.", nil
         }
     }
     elements = append(elements, auto)

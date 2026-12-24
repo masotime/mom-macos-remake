@@ -140,7 +140,7 @@ A wizard can still browse and inspect spells at zero mana. [Disabled entries](..
 
 ## Taking back control
 
-[Original Auto combat](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L1606-L1624) listens for a left click anywhere or Escape. The player could set Auto in the remake and had no way to turn it off. The issue became particularly costly on [turn 250](campaign.md#issues-and-rechecks). Auto can spend a wizard’s reserve and commit a hero to melee after exhausting ranged attacks.
+[Original Auto combat](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L1606-L1624) listens for a left click anywhere or Escape. The player could set Auto in the remake and had no way to turn it off. The issue became particularly costly on [turn 250](campaign.md#issues-and-rechecks). That version of Auto spent the wizard’s reserve. [Auto now leaves wizard casting to the player](byte-match.md#auto-combat-and-battlefield-light). Units still use spells, consume charges and can enter melee after exhausting their shots.
 
 [Input handling](../../game/magic/combat/combat-screen.go) catches the gesture both at the next command and inside multi-frame actions. Complete an action already underway. Keep any mana spent or damage dealt. [Check control again](../../game/magic/combat/model.go) before the unit spends another move. Keep the existing Control-click for a single unit and explain it on hover. Preserve modal choices, multiplayer restrictions and AI turns. [Regression coverage](../../game/magic/combat/auto_test.go) includes both sides and an attack interrupted with two moves remaining.
 

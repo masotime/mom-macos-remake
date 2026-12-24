@@ -180,6 +180,10 @@ func retailCastField(all spellbook.Spells, s spellbook.Spell) (*CombatModel, *Ar
 	switch s.Name {
 	case "Berserk":
 		prepareBerserk(m, a.units[0])
+	case "True Light":
+		m.DefendingArmy.units[0].Unit.SetUndead()
+	case "Darkness":
+		a.units[0].Unit.SetUndead()
 	case "Wall of Fire", "Wall of Darkness":
 		a = m.DefendingArmy
 		m.Zone.City = town
@@ -516,5 +520,55 @@ func TestDispelTargetPriority(t *testing.T) {
 	}
 	if got := m.assess(a).dispels; got != 4 {
 		t.Errorf("should count units, got %d", got)
+	}
+}
+
+func TestAutoLeavesHumanWizardInControl(t *testing.T) {
+	bolt := spellbook.Spell{Name: "Doom Bolt", Magic: data.ChaosMagic, CastCost: 40, SpellType: 4}
+	for _, side := range []Team{TeamAttacker, TeamDefender} {
+		m := planningField(spellbook.Spells{Spells: []spellbook.Spell{bolt}})
+		a := m.GetArmyForTeam(side)
+		p := a.Player.(*playerlib.Player)
+		p.Human, a.Auto = true, true
+		system := &ProxySpellSystem{Model: m}
+		p.KnownSpells.AddSpell(spellbook.Spell{Name: "Healing", CastCost: 10, SpellType: 5, Magic: data.LifeMagic})
+		a.units[0].TakeDamage(3, DamageNormal)
+		if m.doAiCast(system, a) || a.Casted || p.Mana != 500 || a.ManaPool != 250 {
+			t.Errorf("side %v spent wizard mana on Auto: %d, pool %d", side, p.Mana, a.ManaPool)
+		}
+		if side == TeamAttacker {
+			u := a.units[2]
+			charges := u.SpellCharges[bolt]
+			if !m.castUnitSpell(system, u) || u.SpellCharges[bolt] != charges-1 {
+				t.Error("Auto stopped using Warlocks' Doom Bolt")
+			}
+		}
+	}
+}
+
+func TestAutoLightTargets(t *testing.T) {
+	for _, name := range []string{"True Light", "Darkness"} {
+		m := planningField(spellbook.Spells{})
+		a := m.AttackingArmy
+		u := a.AddUnit(hero.MakeHeroSimple(hero.HeroBrax))
+		u.Team, u.Model = TeamAttacker, m
+		s := spellbook.Spell{Name: name, SpellType: 10}
+		u.SpellCharges = map[spellbook.Spell]int{s: 1}
+		if m.planCast(a, u, func(int) int { return 0 }).Valid() {
+			t.Errorf("would waste %s charge with no Life or Death troops", name)
+		}
+		torin := m.DefendingArmy.AddUnit(hero.MakeHeroSimple(hero.HeroTorin))
+		torin.Team, torin.Model = TeamDefender, m
+		if _, ok := m.castingTarget(a, s); !ok {
+			t.Errorf("%s missed Torin on opposite side", name)
+		}
+		m.DefendingArmy.RemoveUnit(torin)
+		if _, ok := m.castingTarget(a, s); ok {
+			t.Errorf("%s counted Torin after he left the field", name)
+		}
+		a.units[0].Unit.SetUndead()
+		if _, ok := m.castingTarget(a, s); !ok {
+			t.Errorf("%s missed friendly undead", name)
+		}
 	}
 }

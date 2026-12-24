@@ -89,6 +89,14 @@ func (m *CombatModel) castingTarget(a *Army, s spellbook.Spell) (*ArmyUnit, bool
 					return nil, false
 				}
 			}
+			// Charges use this eligibility check without scoring the spell.
+			if s.Name == "True Light" || s.Name == "Darkness" {
+				affected := func(u *ArmyUnit) bool {
+					realm := u.GetRealm()
+					return u.GetHealth() > 0 && (realm == data.LifeMagic || realm == data.DeathMagic)
+				}
+				return nil, slices.ContainsFunc(m.AttackingArmy.units, affected) || slices.ContainsFunc(m.DefendingArmy.units, affected)
+			}
 			return nil, true
 		case 19:
 			return nil, true
@@ -170,7 +178,8 @@ func (m *CombatModel) planCast(a *Army, u *ArmyUnit, roll func(int) int) spellbo
 }
 
 func (m *CombatModel) doAiCast(system SpellSystem, a *Army) bool {
-	if a.Casted || a.considered || !a.IsAI() {
+	// Auto delegates the human's units, leaving wizard casts to the player.
+	if a.Player.IsHuman() || a.Casted || a.considered || !a.IsAI() {
 		return false
 	}
 	a.considered = true
