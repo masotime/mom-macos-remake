@@ -1614,12 +1614,21 @@ func (player *Player) scoutKnown(x, y, sight int, plane data.Plane) {
 }
 
 func (player *Player) UpdateFogVisibility() {
-    // fog should have already been lifted when this enchantment was cast
-    if player.GlobalEnchantments.Contains(data.EnchantmentNatureAwareness) {
+    fogs := []data.FogMap{player.ArcanusFog, player.MyrrorFog}
+    // The cast explores both worlds. Rebuild live sight from the explored
+    // squares as well, since DOS saves record only exploration.
+    if player.HasEnchantment(data.EnchantmentNatureAwareness) {
+        for _, fog := range fogs {
+            for _, column := range fog {
+                for y, state := range column {
+                    if state == data.FogTypeExplored {
+                        column[y] = data.FogTypeVisible
+                    }
+                }
+            }
+        }
         return
     }
-
-    fogs := []data.FogMap{player.ArcanusFog, player.MyrrorFog}
 
     // reset all visible to explored
     for _, fog := range fogs {

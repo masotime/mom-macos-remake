@@ -73,3 +73,25 @@ func TestCanSeePlayerExploredCityIsHidden(test *testing.T) {
         test.Errorf("an explored but not currently visible city should not count as seeing the wizard")
     }
 }
+
+func TestNatureAwarenessRestoresSight(test *testing.T) {
+    // A DOS save has explored bits, with no separate record of live sight.
+    human := MakePlayer(setup.WizardCustom{Banner: data.BannerRed}, true, 8, 8, make(map[herolib.HeroType]string), nil)
+    human.ArcanusFog[2][3] = data.FogTypeExplored
+    human.MyrrorFog[5][1] = data.FogTypeExplored
+    human.AddEnchantment(data.EnchantmentNatureAwareness)
+    for range 2 {
+        human.UpdateFogVisibility()
+        if !human.IsVisible(2, 3, data.PlaneArcanus) || !human.IsVisible(5, 1, data.PlaneMyrror) {
+            test.Fatal("Nature Awareness left explored land hidden on reload")
+        }
+        if human.ArcanusFog[5][1] != data.FogTypeUnexplored || human.MyrrorFog[2][3] != data.FogTypeUnexplored {
+            test.Fatal("refresh uncovered unknown land")
+        }
+    }
+    human.RemoveEnchantment(data.EnchantmentNatureAwareness)
+    human.UpdateFogVisibility()
+    if human.ArcanusFog[2][3] != data.FogTypeExplored || human.MyrrorFog[5][1] != data.FogTypeExplored {
+        test.Fatal("dispelled Nature Awareness kept live sight")
+    }
+}
