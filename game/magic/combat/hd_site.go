@@ -211,6 +211,8 @@ func (c *CombatScreen) groundHint(dst *ebiten.Image) {
 		label = "Mud"
 	case t.Rough:
 		label = "Rough"
+	case t.Obstacles > 0:
+		label = "Obstacle"
 	case t.Road:
 		label = "Road"
 	case t.Island:

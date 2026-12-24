@@ -173,6 +173,7 @@ type Tile struct {
     // tree/rock on top, or -1 if nothing
     ExtraObject TileTop
     Mud, Rough, Road, Island bool
+    Obstacles int // extra walking cost in half-points, on otherwise open ground
     // whether to show fire on this tile
     Fire *set.Set[FireSide]
     // the counter when the fire was last activated
@@ -5911,7 +5912,7 @@ func (model *CombatModel) MoveUnit(mover *ArmyUnit, targetX int, targetY int) bo
     to := image.Pt(targetX, targetY)
     from := image.Pt(mover.X, mover.Y)
     remaining, ok := mover.travel().step(mover.MovesLeft, from, to)
-    if !ok || !model.TileIsEmpty(targetX, targetY) {
+    if !ok || !model.TileIsEmpty(targetX, targetY) || model.structureAt(targetX, targetY) {
         return false
     }
     model.setTileUnit(mover.X, mover.Y, nil)

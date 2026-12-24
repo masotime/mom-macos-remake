@@ -11,9 +11,9 @@ import (
 // Campaign battles get a battlefield tied to a world square. Editor and
 // multiplayer scenarios can still lay out custom maps on the full canvas.
 type BattleSite struct {
-	Hills    bool
-	Location string
-	Roads    [9]bool // NW through SE, centered on the combat square
+	Hills, Forest bool
+	Location      string
+	Roads         [9]bool // NW through SE, centered on the combat square
 }
 
 // Retain the settlement name even if the outcome destroys it. Standalone
@@ -45,6 +45,14 @@ func (m *CombatModel) prepareSite(x, y int) {
 		m.Tiles[TownCenterY-1][TownCenterX].ExtraObject = *old
 		*old = TileTop{Index: -1}
 	}
+	if m.Zone.City != nil && !m.Zone.ordinaryCity() {
+		p := boardPoint(6, 11)
+		pic := 17
+		if m.Zone.City.Outpost {
+			pic = 2
+		}
+		m.Tiles[p.Y][p.X].ExtraObject = TileTop{Lbx: "cmbtcity.lbx", Index: pic, Alignment: TileAlignBottom}
+	}
 	if m.Landscape == CombatLandscapeWater {
 		m.islandDecks()
 		return
@@ -60,11 +68,7 @@ func (m *CombatModel) prepareSite(x, y int) {
 			count = 20
 		}
 	}
-	var land [22][21]uint8
-	const (
-		rough = 1
-		dirt  = 2
-	)
+	var land battleGround
 	scatter := func(n, base, span int, kind uint8) {
 		for range n {
 			p := image.Pt(seed.IntN(21), seed.IntN(22))
@@ -74,51 +78,40 @@ func (m *CombatModel) prepareSite(x, y int) {
 				p = p.Add(headings[seed.IntN(4)])
 				p.X = min(20, max(0, p.X))
 				p.Y = min(21, max(0, p.Y))
-				land[p.Y][p.X] = kind
+				land[p.Y][p.X].kind = kind
 			}
 		}
 	}
 	scatter(count, 3, 8, rough)
 	scatter(8, 0, 4, dirt)
-	m.buildApproaches(&seed)
-	block := m.Zone.City != nil || m.Zone.Encounter != ZoneNone
+	m.buildApproaches(&seed, &land)
+	land.prepare(&seed, m)
+	land.obstacles(&seed, m)
 	for y, row := range land {
-		for x, t := range row {
+		for x, cell := range row {
 			pt := boardPoint(x, y)
 			tile := m.GetTile(pt.X, pt.Y)
 			if tile == nil {
 				continue
 			}
-			// Reserve boulders for costly squares. Trees remain decorative.
-			if tile.ExtraObject.Lbx == tile.Lbx && tile.ExtraObject.Index >= 53 {
-				tile.ExtraObject.Index -= 5
-			}
-			if tile.Road {
-				if tile.ExtraObject.Index >= 48 && tile.ExtraObject.Lbx != "cmbtcity.lbx" {
-					tile.ExtraObject.Index = -1
-				}
+			tile.Rough, tile.Road, tile.Obstacles = cell.kind == rough, cell.road, cell.obstacles
+			// Preserve towns and encounters. On the playable grid, a
+			// landscape prop should always mean higher walking cost.
+			if tile.ExtraObject.Lbx == "cmbtcity.lbx" || m.structureAt(pt.X, pt.Y) {
 				continue
 			}
-			if t != rough || block && x >= 5 && x <= 8 && y >= 10 && y <= 13 {
-				continue
-			}
-			nearDirt := false
-			for j := max(0, y-1); j <= min(y+1, 21); j++ {
-				for i := max(0, x-1); i <= min(x+1, 20); i++ {
-					if land[j][i] == dirt {
-						nearDirt = true
-					}
-				}
-			}
-			tile.Rough = !nearDirt
-			if tile.Rough {
+			tile.ExtraObject = TileTop{Index: -1}
+			switch {
+			case tile.Rough:
 				tile.ExtraObject = TileTop{Index: 53 + (3*x+y)%5, Lbx: tile.Lbx, Alignment: TileAlignMiddle}
+			case tile.Obstacles > 0:
+				tile.ExtraObject = TileTop{Index: cell.scenery, Lbx: tile.Lbx, Alignment: TileAlignMiddle}
 			}
 		}
 	}
 }
 
-func (m *CombatModel) buildApproaches(seed *dice.Seed) {
+func (m *CombatModel) buildApproaches(seed *dice.Seed, land *battleGround) {
 	r := m.Zone.Site.Roads
 	if !r[4] {
 		return
@@ -129,16 +122,13 @@ func (m *CombatModel) buildApproaches(seed *dice.Seed) {
 			continue
 		}
 		p := image.Pt(10, 10)
-		if m.Zone.City != nil {
+		if m.Zone.City != nil && !m.Zone.City.Outpost {
 			p = [4]image.Point{{7, 12}, {7, 11}, {6, 12}, {7, 12}}[i]
 		}
 		straight := 3 - i
 		previous, run := straight, 0
 		for p.In(image.Rect(0, 0, 21, 22)) {
-			pt := boardPoint(p.X, p.Y)
-			if tile := m.GetTile(pt.X, pt.Y); tile != nil {
-				tile.Road = true
-			}
+			land[p.Y][p.X].road = true
 			if !p.Add(headings[straight]).In(image.Rect(0, 0, 21, 22)) {
 				break
 			}
@@ -161,7 +151,9 @@ func (m *CombatModel) buildApproaches(seed *dice.Seed) {
 				previous = dir
 			}
 			run++
-			p = p.Add(headings[previous])
+			if next := p.Add(headings[previous]); next.In(image.Rect(0, 0, 21, 22)) {
+				p = next
+			}
 		}
 	}
 }
@@ -196,7 +188,7 @@ func (m *CombatModel) deploy(team Team) {
 			if slot == 2 && m.IsCityWallGate(10, 11) {
 				slot = 4
 			}
-			if slot == 9 && m.Zone.City == nil {
+			if slot == 9 && !m.Zone.ordinaryCity() {
 				slot++
 			}
 			row, step = 8, -1

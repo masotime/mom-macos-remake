@@ -9,7 +9,11 @@ import (
 )
 
 func combatSite(world *maplib.Map, x, y int) *combat.BattleSite {
-	site := &combat.BattleSite{Hills: world.GetTile(x, y).Tile.TerrainType() == terrain.Hill}
+	land := world.GetTile(x, y).Tile.TerrainType()
+	site := &combat.BattleSite{Hills: land == terrain.Hill, Forest: land == terrain.Forest || land == terrain.NatureNode}
+	if node := world.GetMagicNode(x, y); node != nil && node.Kind == maplib.MagicNodeNature {
+		site.Forest, site.Hills = true, false
+	}
 	switch {
 	case world.HasOpenTower(x, y):
 		site.Location = "Tower"

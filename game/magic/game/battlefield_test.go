@@ -40,6 +40,24 @@ func TestCombatLandscape(t *testing.T) {
 	}
 }
 
+func TestBattlefieldForest(t *testing.T) {
+	model, _, _ := raidWorld()
+	world := model.ArcanusMap
+	world.Map.Terrain[1][1] = 0
+	for _, tile := range []terrain.Tile{terrain.TileForest1, terrain.TileNatureForest, terrain.TileGrasslands1, terrain.TileHills1} {
+		world.Data.Tiles[0].Tile = tile
+		site := combatSite(world, 1, 1)
+		want := tile.TerrainType() == terrain.Forest || tile.TerrainType() == terrain.NatureNode
+		if site.Forest != want {
+			t.Errorf("forest for %v = %t", tile.TerrainType(), site.Forest)
+		}
+	}
+	world.ExtraMap[image.Pt(1, 1)] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindMagicNode: &maplib.ExtraMagicNode{Kind: maplib.MagicNodeNature}}
+	if site := combatSite(world, 1, 1); !site.Forest || site.Hills {
+		t.Errorf("nature site %+v", site)
+	}
+}
+
 func TestBattleLocation(t *testing.T) {
 	m, _, _ := raidWorld()
 	world := m.ArcanusMap

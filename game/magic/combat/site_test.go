@@ -189,3 +189,103 @@ func TestWalkingOnFloatingIsland(t *testing.T) {
 		t.Fatal("new Flight must let a passenger leave the deck")
 	}
 }
+
+// The 1.31 field at (0,0) has light and stacked obstacles. An obstacle
+// on otherwise open land can still be turned to mud, unlike rough terrain.
+func TestSeededWalkingCosts(t *testing.T) {
+	m := CombatModel{Zone: ZoneType{Site: &BattleSite{}}, Landscape: CombatLandscapeGrass, Tiles: makeTiles(30, 30, CombatLandscapeGrass, data.PlaneArcanus, ZoneType{})}
+	m.prepareSite(0, 0)
+	walk := battleTravel{field: &m}
+	air := battleTravel{field: &m, air: true}
+	var costs [5]int
+	for y, row := range m.Tiles {
+		for x := range row {
+			sq := m.GetTile(x, y)
+			if sq == nil {
+				continue
+			}
+			cost := walk.terrain(sq)
+			costs[cost]++
+			if air.terrain(sq) != 2 {
+				t.Errorf("flight slowed at %d,%d", x, y)
+			}
+			if (cost > 2) != (sq.ExtraObject.Index >= 48) {
+				t.Fatalf("obstacle cue at %d,%d does not match walking cost %d", x, y, cost)
+			}
+		}
+	}
+	if costs != [5]int{0, 0, 173, 14, 13} {
+		t.Errorf("walking costs %v", costs)
+	}
+	overlap := boardPoint(10, 14)
+	sq := m.GetTile(overlap.X, overlap.Y)
+	if sq.Rough || walk.terrain(sq) != 4 {
+		t.Fatal("two obstacles on open land should cost two points")
+	}
+	m.CreateEarthToMud(overlap.X, overlap.Y)
+	if walk.terrain(sq) != 12 {
+		t.Fatal("obstacles kept out mud")
+	}
+}
+
+func TestCampaignStronghold(t *testing.T) {
+	center := boardPoint(6, 11)
+	for _, tt := range []struct {
+		name  string
+		where ZoneType
+		want  bool
+	}{
+		{"castle", ZoneType{City: &city.City{Buildings: set.NewSet(building.BuildingFortress)}}, true},
+		{"village", ZoneType{City: &city.City{Buildings: set.MakeSet[building.Building]()}}, false},
+		{"outpost", ZoneType{City: &city.City{Outpost: true}}, true},
+		{"tower", ZoneType{Encounter: ZoneTower}, true},
+		{"wilderness", ZoneType{}, false},
+	} {
+		tt.where.Site = &BattleSite{}
+		m := CombatModel{Zone: tt.where}
+		if m.structureAt(center.X, center.Y) != tt.want || m.structureAt(center.X, center.Y+1) {
+			t.Errorf("wrong position at %s", tt.name)
+		}
+		if tt.want {
+			mm, u := movementField(units.HighMenSpearmen)
+			mm.Zone = tt.where
+			mm.setTileUnit(u.X, u.Y, nil)
+			u.X, u.Y = center.X+1, center.Y
+			mm.setTileUnit(u.X, u.Y, u)
+			if mm.CanMoveTo(u, center.X, center.Y, false) || mm.MoveUnit(u, center.X, center.Y) {
+				t.Errorf("walked into %s", tt.name)
+			}
+		}
+	}
+}
+
+func TestBattlefieldCostDistribution(t *testing.T) {
+	for _, test := range []struct {
+		x, y  int
+		plane data.Plane
+		zone  ZoneType
+		want  [5]int // index 0 blocked, otherwise half-points
+	}{
+		{57, 39, data.PlaneMyrror, ZoneType{Site: &BattleSite{}}, [5]int{0, 0, 173, 15, 12}},
+		{2, 3, data.PlaneArcanus, ZoneType{Site: &BattleSite{Forest: true}}, [5]int{0, 0, 172, 20, 8}},
+		{30, 20, data.PlaneArcanus, ZoneType{Encounter: ZoneNatureNode, Site: &BattleSite{Forest: true, Roads: [9]bool{0: true, 4: true}}}, [5]int{1, 10, 145, 25, 19}},
+	} {
+		m := CombatModel{Zone: test.zone, Plane: test.plane, Landscape: CombatLandscapeGrass, Tiles: makeTiles(30, 30, CombatLandscapeGrass, test.plane, test.zone)}
+		m.prepareSite(test.x, test.y)
+		var costs [5]int
+		for y, row := range m.Tiles {
+			for x := range row {
+				if tile := m.GetTile(x, y); tile != nil {
+					cost := battleTravel{field: &m}.terrain(tile)
+					if m.structureAt(x, y) {
+						cost = 0
+					}
+					costs[cost]++
+				}
+			}
+		}
+		if costs != test.want {
+			t.Errorf("at %d,%d: %v, want %v", test.x, test.y, costs, test.want)
+		}
+	}
+}

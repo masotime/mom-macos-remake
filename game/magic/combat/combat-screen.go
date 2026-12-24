@@ -4170,7 +4170,7 @@ func (combat *CombatScreen) NormalDraw(screen *ebiten.Image) {
         allDrawables = append(allDrawables, unitDrawable(unit))
     }
 
-    if combat.Model.Zone.City != nil && combat.Model.Zone.City.HasFortress() {
+    if combat.Model.Zone.Site == nil && combat.Model.Zone.City != nil && combat.Model.Zone.City.HasFortress() {
         allDrawables = append(allDrawables, fortressDrawable())
     }
 

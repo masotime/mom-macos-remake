@@ -40,7 +40,7 @@ func (v battleTravel) terrain(t *Tile) int {
 	case t.Rough:
 		return 4
 	default:
-		return 2
+		return 2 + t.Obstacles
 	}
 }
 
@@ -105,9 +105,15 @@ func (m *CombatModel) clearPaths() {
 	}
 }
 
+// An ordinary city can deploy a defender on the central square.
+// Outposts, fortresses and encounter structures reserve that spot.
+func (z ZoneType) ordinaryCity() bool {
+	return z.City != nil && !z.City.Outpost && (z.City.Buildings == nil || !z.City.HasFortress())
+}
+
 func (m *CombatModel) structureAt(x, y int) bool {
 	if m.Zone.Site != nil {
-		return image.Pt(x, y) == boardPoint(6, 11) && m.Zone.Encounter != ZoneNone
+		return image.Pt(x, y) == boardPoint(6, 11) && (m.Zone.Encounter != ZoneNone || (m.Zone.City != nil && !m.Zone.ordinaryCity()))
 	}
 	return x == TownCenterX && y == TownCenterY && m.Zone.Encounter != ZoneNone
 }
