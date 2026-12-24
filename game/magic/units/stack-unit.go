@@ -46,6 +46,7 @@ type StackUnit interface {
     MovementSpeedEnchantmentBonus(fraction.Fraction, []data.UnitEnchantment) fraction.Fraction
     HitPointsEnchantmentBonus(data.UnitEnchantment) int
 
+    IsChaosChanneled() bool
     IsUndead() bool
     SetUndead()
     GetBanner() data.BannerType

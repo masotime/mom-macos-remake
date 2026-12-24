@@ -1184,13 +1184,12 @@ func (city *City) GetWeaponBonus() data.WeaponBonus {
     return data.WeaponNone
 }
 
-// true if the unit can enter the city (e.g. not blocked by a ward)
+// Wards check the birth realm and each mutation independently. GetRealm
+// chooses a single realm for combat and can hide other grounds for exclusion.
 func (city *City) CanEnter(unit units.StackUnit) bool {
-    if city.IsProtectedAgainst(unit.GetRealm()) {
-        return false
-    }
-
-    return true
+    return !city.IsProtectedAgainst(unit.GetRawUnit().Realm) &&
+        !(unit.IsChaosChanneled() && city.IsProtectedAgainst(data.ChaosMagic)) &&
+        !(unit.IsUndead() && city.IsProtectedAgainst(data.DeathMagic))
 }
 
 // true if this city has a spell ward against the given magic
