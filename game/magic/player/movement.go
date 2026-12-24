@@ -155,6 +155,16 @@ func (p *Player) ArmyAt(x, y int, plane data.Plane) *UnitStack {
 	return CombinedArmy(p.FindAllStacks(x, y, plane))
 }
 
+// CanSummonIsland counts every formation on the landing square.
+func (p *Player) CanSummonIsland(world AIServices, x, y int, plane data.Plane) bool {
+	m := world.GetMap(plane)
+	if m == nil || !p.IsTileExplored(x, y, plane) || !m.IsWater(x, y) {
+		return false
+	}
+	_, owner := world.FindStack(x, y, plane)
+	return owner == nil || (owner == p && len(p.GetUnits(x, y, plane)) < data.MaxUnitsInStack)
+}
+
 // New recruits and arrivals must not inherit another company's destination.
 func (p *Player) StationaryStack(x, y int, plane data.Plane, except *UnitStack) *UnitStack {
 	for _, s := range p.Stacks {

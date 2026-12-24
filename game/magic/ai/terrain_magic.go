@@ -216,10 +216,7 @@ func island(p *player.Player, world player.AIServices, roll func(int) int) (data
 			for d := 1; d < 10; d++ {
 				for _, dir := range []image.Point{{1, 0}, {0, 1}, {-1, 0}, {0, -1}} {
 					x, y := m.WrapX(c.X+dir.X*d), c.Y+dir.Y*d
-					if !p.IsTileExplored(x, y, c.Plane) || !m.IsWater(x, y) {
-						continue
-					}
-					if stack, owner := world.FindStack(x, y, c.Plane); stack != nil && (owner != p || stack.Size() >= 9) {
+					if !p.CanSummonIsland(world, x, y, c.Plane) {
 						continue
 					}
 					return data.PlanePoint{X: x, Y: y, Plane: c.Plane}, true

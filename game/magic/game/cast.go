@@ -1586,23 +1586,9 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                             }
                         }
                     case LocationTypeEmptyWater:
-                        if tileY >= 0 && tileY < overworld.Map.Height() {
-                            tileX = overworld.Map.WrapX(tileX)
-                            if player.IsTileExplored(tileX, tileY, game.Model.Plane) {
-                                if overworld.Map.GetTile(tileX, tileY).Tile.IsWater() {
-                                    empty := true
-                                    for _, enemy := range game.Model.GetEnemies(player) {
-                                        if enemy.FindStack(tileX, tileY, game.Model.Plane) != nil {
-                                            empty = false
-                                            break
-                                        }
-                                    }
-
-                                    if empty {
-                                        return tileX, tileY, false
-                                    }
-                                }
-                            }
+                        tileX = overworld.Map.WrapX(tileX)
+                        if player.CanSummonIsland(game.Model, tileX, tileY, game.Model.Plane) {
+                            return tileX, tileY, false
                         }
                     case LocationTypeFriendlyCity:
                         city := player.FindCity(tileX, tileY, game.Model.Plane)

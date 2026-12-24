@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
@@ -75,9 +76,17 @@ func (game *Game) crossPlanes(stack *player.UnitStack, owner *player.Player) {
 	game.discoverWizards(nil)
 }
 
-// The Plane Shift spell targets the entire stack, regardless of selection.
+// The spell selects a square. One square may have several groups with
+// different orders. Check all of them before changing anyone's orders.
 func (game *Game) PlaneShift(stack *player.UnitStack, owner *player.Player) error {
-	if err := game.checkPlaneShift(stack, owner); err != nil {
+	if stack == nil || stack.IsEmpty() {
+		return errors.New("There are no units to shift.")
+	}
+	groups := owner.RegisteredAt(stack.X(), stack.Y(), stack.Plane())
+	if !slices.Contains(groups, stack) {
+		return errors.New("The selected army is no longer here.")
+	}
+	if err := game.checkPlaneShift(player.CombinedArmy(groups), owner); err != nil {
 		if _, reached := err.(landingFailure); reached && owner.IsHuman() {
 			// 1.31 briefly shows the far side even on a failed cast.
 			// Set_Square_Explored_Flags only marks the center on row zero.
@@ -88,6 +97,11 @@ func (game *Game) PlaneShift(stack *player.UnitStack, owner *player.Player) erro
 			owner.ExploreFogSquare(stack.X(), stack.Y(), radius, stack.Plane().Opposite())
 		}
 		return err
+	}
+	for _, other := range groups {
+		if other != stack {
+			owner.MergeStacks(stack, other)
+		}
 	}
 	game.crossPlanes(stack, owner)
 	return nil

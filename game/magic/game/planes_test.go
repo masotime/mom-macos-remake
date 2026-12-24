@@ -14,6 +14,50 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
 
+func TestPlaneShiftSpellIncludesSeparateOrders(t *testing.T) {
+	for _, src := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m, _, _ := raidWorld()
+		p := m.GetHumanPlayer()
+		p.LiftFogSquare(3, 5, 1, src)
+		add := func(z data.Plane) units.StackUnit {
+			return p.AddUnit(units.MakeOverworldUnitFromUnit(units.OrcSpearmen, 3, 5, z, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+		}
+		a := add(src)
+		p.FindStackByUnit(a).CurrentPath = pathfinding.Path{{4, 5}}
+		b := add(src)
+		p.FindStackByUnit(b).CurrentPath = pathfinding.Path{{2, 5}}
+		for range 8 {
+			add(src.Opposite())
+		}
+		m = roundTripFieldwork(t, m)
+		g := Game{Model: m}
+		p = m.GetHumanPlayer()
+		groups := p.RegisteredAt(3, 5, src)
+		if len(groups) != 2 {
+			t.Fatal("expected two orders on one square")
+		}
+		p.SelectedStack = groups[1]
+		if err := g.PlaneShift(groups[0], p); err == nil {
+			t.Fatal("a spell must not move a subset of the target square")
+		}
+		if len(p.RegisteredAt(3, 5, src)) != 2 || len(groups[0].CurrentPath) != 1 || len(groups[1].CurrentPath) != 1 {
+			t.Fatal("failed spell changed the formations or orders")
+		}
+		p.RemoveUnit(p.FindStack(3, 5, src.Opposite()).Units()[0])
+		if err := g.PlaneShift(groups[0], p); err != nil {
+			t.Fatal(err)
+		}
+		if p.SelectedStack != groups[0] || len(p.SelectedStack.CurrentPath) != 0 || p.SelectedStack.Size() != 9 {
+			t.Fatal("arrival lost selection, retained old orders or left troops behind")
+		}
+		m = roundTripFieldwork(t, m)
+		p = m.GetHumanPlayer()
+		if p.FindStack(3, 5, src) != nil || p.ArmyAt(3, 5, src.Opposite()).Size() != 9 {
+			t.Fatal("split army lost across reload")
+		}
+	}
+}
+
 func TestFailedPlaneShiftExploration(t *testing.T) {
 	for _, z := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
 		for _, y := range []int{0, 7} {

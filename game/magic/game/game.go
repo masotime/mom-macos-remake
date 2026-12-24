@@ -4053,8 +4053,10 @@ func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player
                 case *playerlib.AIPlaneShiftDecision:
                     shift := decision.(*playerlib.AIPlaneShiftDecision)
                     if !separateFrozenUnits(game.Model, player, shift.Stack) { continue }
-                    if err := game.PlaneShift(shift.Stack, player); err == nil {
-                        shift.Stack.CurrentPath = nil
+                    // This is a movement order for one group. The spell
+                    // has its own square-wide target check in PlaneShift.
+                    if err := game.checkPlaneShift(shift.Stack, player); err == nil {
+                        game.crossPlanes(shift.Stack, player)
                     }
                 case *playerlib.AIProduceDecision:
                     produce := decision.(*playerlib.AIProduceDecision)

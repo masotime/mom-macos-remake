@@ -7,10 +7,40 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
+	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
+
+func TestFloatingIslandCapacity(t *testing.T) {
+	m, enemy, _ := raidWorld()
+	p := m.GetHumanPlayer()
+	z := data.PlaneArcanus
+	world := m.GetMap(z)
+	world.Map.Terrain[7][4], world.Map.Terrain[5][4] = 0, 0
+	p.LiftFogSquare(6, 4, 1, z)
+	armyMember(enemy, units.Trireme, 5)
+	if p.CanSummonIsland(m, 5, 4, z) || p.CanSummonIsland(m, 6, 4, z) || !p.CanSummonIsland(m, 7, 4, z) {
+		t.Fatal("enemy fleet, land or empty water misclassified")
+	}
+	ship := armyMember(p, units.Trireme, 7)
+	p.FindStackByUnit(ship).CurrentPath = pathfinding.Path{{8, 4}}
+	for range 7 {
+		armyMember(p, units.Trireme, 7)
+	}
+	if !p.CanSummonIsland(m, 7, 4, z) {
+		t.Fatal("one berth left on the square")
+	}
+	armyMember(p, units.Trireme, 7)
+	if p.CanSummonIsland(m, 7, 4, z) {
+		t.Fatal("nine ships in two formations already occupy the square")
+	}
+	if _, ok := ai.TileTarget(p, m, spellbook.Spell{Name: "Floating Island"}, func(int) int { return 0 }); ok {
+		t.Fatal("rival picker should also respect split fleets")
+	}
+}
 
 func TestEarthLoreSeamAndPoles(t *testing.T) {
 	for _, cy := range []int{0, 10, 19} {
@@ -131,8 +161,16 @@ func TestRivalTerrainAttackOffsets(t *testing.T) {
 	}
 }
 
+func spellTestTerrain() *terrain.TerrainData {
+	ts := make([]terrain.TerrainTile, terrain.MyrrorStart*2)
+	for i := range ts {
+		ts[i] = terrain.TerrainTile{TileIndex: i, Tile: terrain.GetTile(i)}
+	}
+	return terrain.MakeTerrainData(nil, ts)
+}
+
 func TestChangeTerrainUnownedVolcano(t *testing.T) {
-	td := campaignMovementData(t)
+	td := spellTestTerrain()
 	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
 		for _, reload := range []bool{false, true} {
 			m, _, _ := raidWorld()
@@ -164,11 +202,7 @@ func TestAttackTerrainAndCooling(t *testing.T) {
 	p.AwarePlayer(h)
 	h.AwarePlayer(p)
 	world := m.ArcanusMap
-	ts := make([]terrain.TerrainTile, terrain.MyrrorStart*2)
-	for i := range ts {
-		ts[i] = terrain.TerrainTile{TileIndex: i, Tile: terrain.GetTile(i)}
-	}
-	world.Data = terrain.MakeTerrainData(nil, ts)
+	world.Data = spellTestTerrain()
 	g := &Game{Model: m}
 	point := data.PlanePoint{X: 13, Y: 4}
 	r, _ := p.GetDiplomaticRelation(h)
