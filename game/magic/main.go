@@ -583,6 +583,11 @@ func initializeCampaign(magic *MagicGame, settings setup.NewGameSettings, humanW
         }
     }
 
+    // The opening draw precedes settlement. Rank it with the completed
+    // capitals' power and research, without drawing any new offers.
+    for _, p := range game.Model.Players {
+        p.OrderResearchCandidates()
+    }
     game.Model.CurrentPlayer = 0
     game.StartPlayerTurn(human)
     if game.Sample { game.PrepareCompany(human) }

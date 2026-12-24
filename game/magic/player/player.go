@@ -453,7 +453,7 @@ func MakePlayer(wizard setup.WizardCustom, human bool, mapWidth int, mapHeight i
         return fog
     }
 
-    spellOfMasteryCost := 60000
+    spellOfMasteryCost := baseMasteryResearch
     if wizard.MagicLevel(wizard.MostBooks()) >= 11 {
         spellOfMasteryCost -= 3000
     }
@@ -1065,6 +1065,13 @@ func (player *Player) refreshMasteryResearch() {
 }
 
 func (player *Player) UpdateResearchCandidates() {
+    player.DrawResearchCandidates()
+    player.OrderResearchCandidates()
+}
+
+// DrawResearchCandidates fills empty slots without discarding an existing offer.
+// The initial draw precedes capital placement, so its ranking happens separately.
+func (player *Player) DrawResearchCandidates() {
     player.refreshMasteryResearch()
     offers := &player.ResearchCandidateSpells
     remaining := player.ResearchPoolSpells.Copy()
@@ -1080,7 +1087,6 @@ func (player *Player) UpdateResearchCandidates() {
         offers.AddSpell(spell)
         remaining.RemoveSpell(spell)
     }
-    offers.SortByRarity()
 }
 
 func (player *Player) InitializeResearchableSpells(spells *spellbook.Spells) {

@@ -167,7 +167,7 @@ func (model *GameModel) AddPlayer(wizard setup.WizardCustom, human bool) *player
     if !human {
         addRivalSummons(newPlayer, model.allSpells, model.GetDifficulty())
     }
-    newPlayer.UpdateResearchCandidates()
+    newPlayer.DrawResearchCandidates()
 
     // log.Printf("Research spells: %v", newPlayer.ResearchPoolSpells)
 
@@ -441,6 +441,7 @@ func (model *GameModel) powerBase(player *playerlib.Player, report func(name, or
     nodes := 0
     for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
         world := model.GetMap(plane)
+        if world == nil { continue } // partial worlds during setup and import
         for _, node := range world.GetMeldedNodes(player) {
             amount := applyConjunction(node)
             nodes += int(amount)
