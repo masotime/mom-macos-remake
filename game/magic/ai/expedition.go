@@ -104,6 +104,13 @@ func (f *fieldPlan) expeditions() {
 }
 
 func (e *expedition) shortfalls() []*post {
+	// On settled islands, a strict ten-to-one cost lead is required
+	// for the smaller town guards and larger node guards. Overseas
+	// expeditions without a town still use their local target list.
+	contested := e.contested
+	if len(e.towns) > 0 {
+		contested = e.landmass.ownCost <= 10*e.landmass.foreignCost
+	}
 	var posts []*post
 	add := func(pt image.Point, want int, node bool) {
 		if s := e.p.ArmyAt(pt.X, pt.Y, e.z); s != nil {
@@ -115,7 +122,7 @@ func (e *expedition) shortfalls() []*post {
 	}
 	for _, c := range e.towns {
 		rate := 3
-		if !e.contested || c.Race == data.RaceDwarf || c.Race == data.RaceDraconian || c.Race == data.RaceTroll {
+		if !contested || c.Race == data.RaceDwarf || c.Race == data.RaceDraconian || c.Race == data.RaceTroll {
 			rate = 4
 		}
 		want := min(data.MaxUnitsInStack, 2+c.Citizens()/rate)
@@ -129,7 +136,7 @@ func (e *expedition) shortfalls() []*post {
 			continue
 		}
 		want := 8
-		if e.contested && e.p.FindStack(pt.X, pt.Y, e.z) != nil {
+		if contested && e.p.FindStack(pt.X, pt.Y, e.z) != nil {
 			want = 4
 		}
 		add(pt, want, true)

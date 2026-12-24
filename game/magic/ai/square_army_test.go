@@ -130,3 +130,45 @@ func TestSurveyLairAndLandValue(t *testing.T) {
 		t.Fatal(*b, want)
 	}
 }
+
+func TestContestedGarrisonUsesLandmassCosts(t *testing.T) {
+	p, other := testPlayer(), testPlayer()
+	c := p.AddCity(testCity("Town", 1, 2))
+	c.Population = 12000
+	add := func(owner *player.Player, unit units.Unit, x int) {
+		owner.AddUnit(units.MakeOverworldUnit(unit, x, 2, data.PlaneArcanus))
+	}
+	add(other, units.HighMenSpearmen, 2)
+	other.AddCity(testCity("Enemy", 2, 2))
+	add(p, units.HighMenSettlers, 3)
+	for i := range 10 {
+		add(p, units.HighMenSpearmen, 3+i/5)
+	}
+	check := func(want int) {
+		t.Helper()
+		land := continents{}
+		b := new(landBalance)
+		for x := 1; x <= 5; x++ {
+			land[data.PlanePoint{X: x, Y: 2}] = b
+		}
+		land.countArmies(p, []*player.Player{other})
+		e := expedition{fieldPlan: &fieldPlan{p: p, land: land}, landmass: b, towns: []*city.City{c}, m: &maplib.Map{Map: terrain.MakeMap(6, 6)}}
+		posts := e.shortfalls()
+		if len(posts) != 1 {
+			t.Fatalf("got %d posts, expected one", len(posts))
+		}
+		if posts[0].shortage != want {
+			t.Fatalf("garrison at %s wants %d, expected %d", c.Name, posts[0].shortage, want)
+		}
+	}
+	check(5) // The unseen garrison cannot affect the HD plan.
+	p.ArcanusFog[2][2] = data.FogTypeVisible
+	check(6) // Exactly ten times the opposing cost, excluding the settler.
+	c.Race = data.RaceDraconian
+	check(5)
+	c.Race = data.RaceHighMen
+	add(p, units.OrcEngineers, 5)
+	check(5) // More than ten times, including the engineer.
+	c.AddBuilding(building.BuildingFortress)
+	check(9)
+}

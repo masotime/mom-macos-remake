@@ -13,6 +13,7 @@ import (
 // Continents are separate on each plane. An absent entry represents ocean.
 type landBalance struct {
 	own, opposing, assets int
+	ownCost, foreignCost  int
 }
 type continents map[data.PlanePoint]*landBalance
 
@@ -133,22 +134,42 @@ func surveyLand(p *player.Player, w player.AIServices, magic data.MagicSetting) 
 	return out
 }
 
+// Landmass control uses the cost of the types, separately from the
+// tactical threat total. Settlers alone are omitted. A visible city
+// garrison, engineer or peaceful neighbor still counts here.
+func landmassCost(troops []units.StackUnit) int {
+	total := 0
+	for _, u := range troops {
+		raw := u.GetRawUnit()
+		if !raw.IsSettlers() {
+			total += raw.StrategicCost()
+		}
+	}
+	return total
+}
+
 func (land continents) countArmies(p *player.Player, rivals []*player.Player) {
 	for _, a := range ownArmies(p) {
 		if b := land[a.at]; b != nil {
 			b.own += ownStrength(a.troops) / 10
+			b.ownCost += landmassCost(a.troops)
 		}
 	}
 	// Enemy town garrisons are accounted for separately in 1.31.
 	// Combine visible field groups before truncating to tenths.
 	values := make(map[data.PlanePoint]int)
 	for _, other := range rivals {
-		if p.ProtectedFrom(other) {
-			continue
-		}
+		protected := p.ProtectedFrom(other)
 		for s, z := range p.ObservedPositions(other) {
 			pt := data.PlanePoint{X: s.X(), Y: s.Y(), Plane: z}
-			if land[pt] == nil || other.FindCity(pt.X, pt.Y, z) != nil {
+			b := land[pt]
+			if b == nil {
+				continue
+			}
+			if z == s.Plane() {
+				b.foreignCost += landmassCost(s.Units())
+			}
+			if protected || other.FindCity(pt.X, pt.Y, z) != nil {
 				continue
 			}
 			for _, u := range s.Units() {
