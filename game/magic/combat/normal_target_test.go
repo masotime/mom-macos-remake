@@ -130,3 +130,19 @@ func TestCurseFeedbackUsesTheActualSave(t *testing.T) {
 		t.Fatal("stale notice")
 	}
 }
+
+func TestMindStormAlreadyActive(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	a, b := m.AttackingArmy, m.DefendingArmy
+	a.Player.(*playerlib.Player).Human = true
+	s := spellbook.Spell{Name: "Mind Storm", SpellType: 14, Magic: data.SorceryMagic, CastCost: 35}
+	b.units[0].AddCurse(data.UnitCurseMindStorm)
+	m.InvokeSpell(&ProxySpellSystem{Model: m}, a, nil, s, func(bool) {})
+	if len(m.Events) != 1 {
+		t.Fatal("expected a target picker")
+	}
+	picker, ok := (<-m.Events).(*CombatEventSelectUnit)
+	if !ok || picker.CanTarget(b.units[0]) || !picker.CanTarget(b.units[1]) {
+		t.Fatal("Mind Storm should reject a duplicate")
+	}
+}

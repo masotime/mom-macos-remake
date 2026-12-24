@@ -54,24 +54,73 @@ func estimateHit(s spellbook.Spell, u *ArmyUnit) int {
 	return i.damage(u, ComputeRoll)
 }
 
-func (u *ArmyUnit) dispelValue(friendly bool) int {
-	v := 0
+// Area spells count affected troops once. Single-target dispels also
+// weigh the troop's combat value and the particular effects on it.
+func (u *ArmyUnit) canDispel(friendly bool) bool {
 	if friendly {
-		for _, curse := range u.GetCurses() {
-			if curse != data.UnitCurseCreatureBinding && curse != data.UnitCursePossession {
+		return slices.ContainsFunc(u.GetCurses(), func(c data.UnitEnchantment) bool {
+			return c != data.UnitCurseCreatureBinding && c != data.UnitCursePossession
+		})
+	}
+	return len(u.Enchantments) > 0 || len(u.Unit.GetUpkeepEnchantments()) > 0 ||
+		u.HasCurse(data.UnitCursePossession) || u.HasCurse(data.UnitCurseCreatureBinding) ||
+		u.ConfusionAction == ConfusionActionEnemyControl
+}
+
+func (u *ArmyUnit) dispelValue(friendly bool) int {
+	if !u.canDispel(friendly) {
+		return -1
+	}
+	v := u.battleValue()
+	if u.HasCurse(data.UnitCurseConfusion) && u.ConfusionAction != ConfusionActionEnemyControl {
+		v += 30
+	}
+	if friendly {
+		for _, c := range u.GetCurses() {
+			switch c {
+			case data.UnitCurseBlackSleep, data.UnitCurseMindStorm:
+				v += 40
+			case data.UnitCurseVertigo:
+				v += 20
+			case data.UnitCurseWarpCreatureMelee:
+				v += 15
+			case data.UnitCurseShatter, data.UnitCurseWeakness,
+				data.UnitCurseWarpCreatureDefense, data.UnitCurseWarpCreatureResistance:
 				v += 10
 			}
 		}
 	} else {
-		v = 10 * (len(u.Enchantments) + len(u.Unit.GetUpkeepEnchantments()))
-		if u.HasCurse(data.UnitCursePossession) || u.HasCurse(data.UnitCurseCreatureBinding) {
-			v += 70
+		// Exclude item powers and count an enchantment only once.
+		permanent := u.Unit.GetUpkeepEnchantments()
+		for e, points := range dispelBonuses {
+			if slices.Contains(u.Enchantments, e) || slices.Contains(permanent, e) {
+				v += points
+			}
+		}
+		for _, c := range []data.UnitEnchantment{data.UnitCursePossession, data.UnitCurseCreatureBinding} {
+			if u.HasCurse(c) {
+				v += 70
+			}
 		}
 	}
-	if v == 0 {
+	if v <= 0 {
 		return -1
 	}
 	return v
+}
+
+var dispelBonuses = map[data.UnitEnchantment]int{
+	data.UnitEnchantmentInvulnerability: 40,
+	data.UnitEnchantmentLionHeart:       30,
+	data.UnitEnchantmentMagicImmunity:   25,
+	data.UnitEnchantmentImmolation:      20,
+	data.UnitEnchantmentIronSkin:        20,
+	data.UnitEnchantmentGuardianWind:    10,
+	data.UnitEnchantmentCloakOfFear:     10,
+	data.UnitEnchantmentWraithForm:      10,
+	data.UnitEnchantmentStoneSkin:       10,
+	data.UnitEnchantmentInvisibility:    10,
+	data.UnitEnchantmentSpellLock:       -10,
 }
 
 // Return a negative rating for an unsuitable target. The live spell's

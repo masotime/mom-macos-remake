@@ -3614,7 +3614,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
 
         case "Mind Storm":
             selectable := func(target *ArmyUnit) bool {
-                if target != nil {
+                if target != nil && !target.HasCurse(data.UnitCurseMindStorm) {
                     if target.HasAbility(data.AbilityIllusionsImmunity) || target.HasAbility(data.AbilityMagicImmunity) {
                         return false
                     }

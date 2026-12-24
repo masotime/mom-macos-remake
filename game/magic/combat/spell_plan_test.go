@@ -438,3 +438,47 @@ func TestHealingUsesRemainingAttacks(t *testing.T) {
 		t.Errorf("healing ignored Doom Gaze, got %d", got)
 	}
 }
+
+func TestDarknessCountsAllShots(t *testing.T) {
+	for _, raw := range []units.Unit{units.HighMenBowmen, units.Warlocks, units.StoneGiant} {
+		m, _ := movementField(units.HighMenSpearmen)
+		m.DefendingArmy.units = nil
+		d := fieldOpponent(m, raw, 9, 5)
+		score := func() int {
+			b := m.assess(m.AttackingArmy)
+			b.mode = 3
+			return b.weight("Wall of Darkness", nil, 1)
+		}
+		before := score()
+		d.RangedAttacks = 0
+		if diff := before - score(); diff != 2*raw.RangedAttackPower || diff == 0 {
+			t.Errorf("%s: Wall of Darkness shot bonus %d", raw.Name, diff)
+		}
+	}
+}
+
+func TestDispelTargetPriority(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	a := m.AttackingArmy
+	u, v := a.units[0], m.DefendingArmy.units[0]
+	s := spellbook.Spell{Name: "Dispel Magic", SpellType: 18}
+	if got := u.targetRating(s, true); got >= 0 {
+		t.Error("would dispel an unaffected ally")
+	}
+	u.AddCurse(data.UnitCurseWeakness)
+	u.AddCurse(data.UnitCurseBlackSleep)
+	v.AddEnchantment(data.UnitEnchantmentLionHeart)
+	v.AddEnchantment(data.UnitEnchantmentSpellLock)
+	if got, want := u.targetRating(s, true), u.battleValue()+50; got != want {
+		t.Errorf("ally priority %d, want %d", got, want)
+	}
+	if got, want := v.targetRating(s, false), v.battleValue()+20; got != want {
+		t.Errorf("enemy priority %d, want %d", got, want)
+	}
+	for _, member := range a.units[1:] {
+		member.AddCurse(data.UnitCurseMindStorm)
+	}
+	if got := m.assess(a).dispels; got != 4 {
+		t.Errorf("should count units, got %d", got)
+	}
+}

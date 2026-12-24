@@ -8,11 +8,11 @@ import (
 
 // Threats shared by spells considered in a single casting decision.
 type battleSituation struct {
-	mode, allies, enemies, normal, ground, flying, fantastic, otherworldFigures                         int
-	vulnerableFigures, deathSpellFigures, vulnerable, largest, missiles, exposed, enchantments, dispels int
-	light, dark, chaos, wounded, ownRanged, theirRanged                                                 int
-	enemyMagic, leakable, walled, powerfulDefense                                                       bool
-	threats                                                                                             map[data.MagicType]int
+	mode, allies, enemies, normal, ground, flying, fantastic, otherworldFigures                                int
+	vulnerableFigures, deathSpellFigures, vulnerable, largest, missiles, shots, exposed, enchantments, dispels int
+	light, dark, chaos, wounded, ownRanged, theirRanged                                                        int
+	enemyMagic, leakable, walled, powerfulDefense                                                              bool
+	threats                                                                                                    map[data.MagicType]int
 }
 
 func battleMode(own, enemy int) int {
@@ -72,7 +72,7 @@ func (m *CombatModel) assess(army *Army) battleSituation {
 		if u.GetDamage() > 0 && u.GetRealm() != data.DeathMagic {
 			b.wounded++
 		}
-		if u.dispelValue(true) > 0 {
+		if u.canDispel(true) {
 			b.dispels++
 		}
 		if u.CanRangeAttack() {
@@ -88,8 +88,13 @@ func (m *CombatModel) assess(army *Army) battleSituation {
 		}
 	}
 	for _, u := range foes {
-		n, r := u.Figures(), u.GetRangedAttackPower()
-		if u.CastingSkill > 0 || u.GetRangedAttackDamageType() == units.DamageRangedMagical {
+		n, r := u.Figures(), 0
+		if u.CanRangeAttack() {
+			r = u.GetRangedAttackPower()
+			b.shots += r
+			b.theirRanged += r * n
+		}
+		if u.CastingSkill > 0 || (r > 0 && u.GetRangedAttackDamageType() == units.DamageRangedMagical) {
 			b.leakable = true
 		}
 		b.largest = max(b.largest, n)
@@ -105,9 +110,6 @@ func (m *CombatModel) assess(army *Army) battleSituation {
 			if effectiveResistance(u, data.LifeMagic) < 12 {
 				b.otherworldFigures += n
 			}
-		}
-		if u.CanRangeAttack() {
-			b.theirRanged += r * n
 		}
 		if u.GetRangedAttackDamageType() == units.DamageRangedPhysical {
 			b.missiles += r
@@ -128,7 +130,7 @@ func (m *CombatModel) assess(army *Army) battleSituation {
 		if u.HasEnchantment(data.UnitEnchantmentInvulnerability) {
 			b.powerfulDefense = true
 		}
-		if u.dispelValue(false) > 0 {
+		if u.canDispel(false) {
 			b.dispels++
 		}
 		switch u.GetRealm() {
@@ -272,7 +274,7 @@ func (b battleSituation) weight(name string, target *ArmyUnit, turn int) int {
 	case "Wall of Fire":
 		return attack * (1 + b.ground) / 2
 	case "Wall of Darkness":
-		return protect + 2*b.missiles
+		return protect + 2*b.shots
 	case "Stone Skin":
 		return protect + 15
 	case "Iron Skin":
