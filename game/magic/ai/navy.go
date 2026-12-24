@@ -24,7 +24,9 @@ func (f *fieldPlan) crossings() [2]*crossingPlan {
 			continue
 		}
 		var ships []units.StackUnit
-		need := ocean
+		// A field army can designate a staging coast even before
+		// the fleet is built.
+		need := ocean || len(free) >= stagingSize
 		for _, u := range free {
 			if ocean || u.IsTransport() || u.IsSailing() {
 				ships = append(ships, u)

@@ -235,3 +235,91 @@ func TestPurifierDispatch(t *testing.T) {
 		})
 	}
 }
+
+func TestSpiritControl(t *testing.T) {
+	for _, tc := range []struct {
+		name                               string
+		enemy, escort, here, upgrade, want bool
+	}{
+		{"secure", false, false, false, false, true},
+		{"contested", true, false, false, false, false},
+		{"guarded", true, true, false, false, true},
+		{"standing", true, false, true, false, true},
+		{"reinforce", true, false, false, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, h, p, _ := turnWorld()
+			p.LiftFogAll(data.PlaneArcanus)
+			at := image.Pt(13, 4)
+			n := &maplib.ExtraMagicNode{}
+			g.Model.ArcanusMap.ExtraMap[at] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindMagicNode: n}
+			x, what, action := 1, units.MagicSpirit, ai.March
+			if tc.enemy {
+				armyMember(h, units.OrcSwordsmen, 6)
+			}
+			if tc.escort {
+				armyMember(p, units.OrcSpearmen, at.X)
+			}
+			if tc.here {
+				x, action = at.X, ai.ClaimNode
+			}
+			if tc.upgrade {
+				n.MeldingWizard = p
+				what = units.GuardianSpirit
+			}
+			spirit := armyMember(p, what, x)
+			o := orderFor(t, ai.MakeEnemy2AI().Update(p, g.Model), spirit)
+			if (o != nil) != tc.want || o != nil && (o.Target != at || o.Action != action) {
+				t.Fatalf("spirit wanted order %v, got %+v", tc.want, o)
+			}
+		})
+	}
+}
+
+func TestSpiritIslandOrder(t *testing.T) {
+	for _, tc := range []struct {
+		from, to int
+		want     bool
+	}{{1, 8, false}, {8, 1, true}, {8, 9, false}, {3, 8, true}} {
+		g, _, p, _ := turnWorld()
+		p.LiftFogAll(data.PlaneArcanus)
+		m := g.Model.ArcanusMap
+		for _, x := range []int{3, 11} {
+			clear(m.Map.Terrain[x])
+		}
+		pt := image.Pt(tc.to, 4)
+		m.ExtraMap[pt] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindMagicNode: &maplib.ExtraMagicNode{}}
+		spirit := armyMember(p, units.MagicSpirit, tc.from)
+		o := orderFor(t, ai.MakeEnemy2AI().Update(p, g.Model), spirit)
+		if (o != nil) != tc.want || o != nil && (o.Target != pt || o.Action != ai.March) {
+			t.Errorf("from %d to %d wanted order %v, got %+v", tc.from, tc.to, tc.want, o)
+		}
+	}
+}
+
+func TestSpiritStaging(t *testing.T) {
+	// An outmatched army of eight can stage for the other coast. Seven
+	// cannot. The spirit is on the second island so sees the decision.
+	for _, size := range []int{7, 8} {
+		g, h, p, _ := turnWorld()
+		p.LiftFogAll(data.PlaneArcanus)
+		p.DeclareWar(h)
+		m := g.Model.ArcanusMap
+		for _, x := range []int{3, 11} {
+			clear(m.Map.Terrain[x])
+		}
+		pt := image.Pt(1, 4)
+		m.ExtraMap[pt] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindMagicNode: &maplib.ExtraMagicNode{}}
+		for range size {
+			armyMember(p, units.OrcSpearmen, 2)
+		}
+		for range 9 {
+			armyMember(h, units.Paladin, 13)
+		}
+		spirit := armyMember(p, units.MagicSpirit, 8)
+		o := orderFor(t, ai.MakeEnemy2AI().Update(p, g.Model), spirit)
+		if (o != nil) != (size == 8) || o != nil && (o.Target != pt || o.Action != ai.March) {
+			t.Errorf("staging with %d troops, got %+v", size, o)
+		}
+	}
+}

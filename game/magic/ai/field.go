@@ -47,6 +47,7 @@ type fieldPlan struct {
 	blocked   map[data.PlanePoint]bool
 	claimed   map[data.PlanePoint]bool
 	colonists []force
+	spirits   []force
 }
 
 // CampaignWorld adds the properties the strategic map needs. Isolated

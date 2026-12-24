@@ -12,8 +12,10 @@ import (
 
 // Continents are separate on each plane. An absent entry represents ocean.
 type landBalance struct {
-	own, opposing, assets int
-	ownCost, foreignCost  int
+	own, opposing, assets        int
+	ownCost, foreignCost         int
+	index                        int
+	settled, hasTargets, staging bool
 }
 type continents map[data.PlanePoint]*landBalance
 
@@ -23,6 +25,22 @@ func (c continents) at(x, y int, z data.Plane) *landBalance {
 func (c continents) army(u units.StackUnit) *landBalance {
 	return c.at(u.GetX(), u.GetY(), u.GetPlane())
 }
+func (b *landBalance) dominant() bool {
+	return b.ownCost > 10*b.foreignCost
+}
+
+// A spirit sees the initial rating of its own and later islands. Only
+// earlier ones have been through target selection. Sea groups go last.
+func (b *landBalance) openToSpirits(from *landBalance) bool {
+	if b == nil {
+		return false
+	}
+	if b.settled && b.dominant() {
+		return true
+	}
+	return (from == nil || b.index < from.index) && (!b.hasTargets || b.staging)
+}
+
 func (b *landBalance) margin() int {
 	diff := b.own - b.assets/10 - b.opposing
 	if diff > 0 {
@@ -90,8 +108,8 @@ func surveyLand(p *player.Player, w player.AIServices, magic data.MagicSetting) 
 		if m == nil || m.Map == nil {
 			continue
 		}
-		for _, land := range m.GetContinents() {
-			b := new(landBalance)
+		for index, land := range m.GetContinents() {
+			b := &landBalance{index: index}
 			for _, pt := range land.Values() {
 				out[data.PlanePoint{X: pt.X, Y: pt.Y, Plane: plane}] = b
 			}
@@ -114,6 +132,7 @@ func surveyLand(p *player.Player, w player.AIServices, magic data.MagicSetting) 
 	for _, town := range w.AllCities() {
 		if b := out[town.GetPlanePoint()]; b != nil {
 			if p.FindCity(town.X, town.Y, town.Plane) == town {
+				b.settled = true
 				b.assets = townValue(town, 2*int(w.GetTurnNumber()))
 			} else if p.GetFog(town.Plane).GetFog(town.X, town.Y) != data.FogTypeUnexplored {
 				b.assets = 0

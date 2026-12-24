@@ -17,7 +17,9 @@ func (f *fieldPlan) specialists() {
 		for _, s := range f.p.Stacks {
 			for _, u := range f.free(s) {
 				if u.HasAbility(data.AbilityMeld) && units.GuardianSpirit.Equals(u.GetRawUnit()) == guardian {
-					f.meld(s, u)
+					// Reserve their slots until the status of earlier islands is known.
+					f.assigned[u] = true
+					f.spirits = append(f.spirits, force{s: s, party: []units.StackUnit{u}})
 				}
 			}
 		}
@@ -57,6 +59,7 @@ func (f *fieldPlan) meld(s *player.UnitStack, u units.StackUnit) {
 	defer func() { f.assigned[u] = true }()
 	z, here := s.Plane(), at(s)
 	m := f.w.GetMap(z)
+	origin := f.land.army(u)
 	nodes := m.GetMagicNodeLocations()
 	slices.SortFunc(nodes, func(a, b image.Point) int { return nearestFirst(m, here, a, b) })
 	for _, pt := range nodes {
@@ -66,6 +69,9 @@ func (f *fieldPlan) meld(s *player.UnitStack, u units.StackUnit) {
 		}
 		n := m.GetMagicNode(pt.X, pt.Y)
 		if !n.CanMeld(f.p, u.GetRawUnit()) {
+			continue
+		}
+		if n.MeldingWizard != f.p && !f.land[loc].openToSpirits(origin) && len(f.p.RegisteredAt(pt.X, pt.Y, z)) == 0 {
 			continue
 		}
 		party := []units.StackUnit{u}

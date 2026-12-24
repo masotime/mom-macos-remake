@@ -13,6 +13,8 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
+const stagingSize = 8
+
 type force struct {
 	s        *player.UnitStack
 	party    []units.StackUnit
@@ -81,6 +83,9 @@ func (f *fieldPlan) expeditions() {
 	}
 	targets := f.targets()
 	for _, t := range targets {
+		if t.land != nil {
+			t.land.hasTargets = true
+		}
 		if e := provinces[t.land]; e != nil {
 			e.targets = append(e.targets, t)
 			e.contested = e.contested || t.town
@@ -96,6 +101,11 @@ func (f *fieldPlan) expeditions() {
 	for _, e := range list {
 		e.deploy(navy[e.z])
 	}
+	for _, spirit := range f.spirits {
+		u := spirit.party[0]
+		delete(f.assigned, u)
+		f.meld(spirit.s, u)
+	}
 	for _, n := range navy {
 		if n != nil {
 			n.sail(targets)
@@ -109,7 +119,7 @@ func (e *expedition) shortfalls() []*post {
 	// expeditions without a town still use their local target list.
 	contested := e.contested
 	if len(e.towns) > 0 {
-		contested = e.landmass.ownCost <= 10*e.landmass.foreignCost
+		contested = !e.landmass.dominant()
 	}
 	var posts []*post
 	add := func(pt image.Point, want int, node bool) {
@@ -217,9 +227,12 @@ func (e *expedition) rendezvous(drafts []force) (image.Point, bool) {
 func (e *expedition) deploy(n *crossingPlan) {
 	var drafts []force
 	total := 0
+	large, attacked := false, false
 	for _, a := range e.forces {
 		if !a.garrison {
+			large = large || len(a.party) >= stagingSize
 			if len(a.party) >= 2 && e.attack(a.s, a.party, e.targets) {
+				attacked = true
 				continue
 			}
 		}
@@ -228,6 +241,11 @@ func (e *expedition) deploy(n *crossingPlan) {
 		}
 		drafts = append(drafts, a)
 		total += len(a.party)
+	}
+	if large && !attacked && n != nil && n.target != nil && n.target.land != e.landmass {
+		if coast := n.byLand[e.landmass]; coast != nil && len(coast.shores) > 0 {
+			e.landmass.staging = true
+		}
 	}
 	if total == 0 {
 		return
