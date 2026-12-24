@@ -178,3 +178,45 @@ func TestMetalFiresWeaponFlag(t *testing.T) {
 		t.Fatal("only the weapon flag should persist")
 	}
 }
+
+func TestArmyWeaponsAfterChaosChannels(t *testing.T) {
+	for _, tc := range []struct {
+		raw              units.Unit
+		mutation         data.UnitEnchantment
+		undead, eligible bool
+	}{
+		{units.HighMenBowmen, data.UnitEnchantmentChaosChannelsDemonWings, false, true},
+		{units.HighMenSwordsmen, data.UnitEnchantmentChaosChannelsDemonSkin, false, true},
+		{units.HighMenSwordsmen, data.UnitEnchantmentChaosChannelsFireBreath, false, true},
+		{units.HighMenBowmen, data.UnitEnchantmentChaosChannelsDemonWings, true, false},
+		{units.HellHounds, data.UnitEnchantmentNone, false, false},
+	} {
+		m := strategicFixture(true, tc.raw, units.HighMenSpearmen)
+		u := m.AttackingArmy.units[0]
+		if tc.mutation != data.UnitEnchantmentNone {
+			u.Unit.AddEnchantment(tc.mutation)
+		}
+		if tc.undead {
+			u.Unit.SetUndead()
+		}
+		if u.GetRace() != data.RaceFantastic {
+			t.Fatal("expected a changed battle race or a fantastic creature")
+		}
+		melee, ranged, hit := u.GetMeleeAttackPower(), u.GetRangedAttackPower(), u.Accuracy(artifact.Melee, nil)
+		p := makeTestCombatPlayer(true)
+		p.AddEnchantment(data.EnchantmentHolyArms)
+		u.Unit.SetGlobalEnchantmentProvider(p.MakeUnitEnchantmentProvider())
+		m.AttackingArmy.AddEnchantment(data.CombatEnchantmentMetalFires)
+		m.refreshBattleStats()
+		if tc.eligible {
+			melee++
+			if ranged > 0 {
+				ranged++
+			}
+			hit += 10
+		}
+		if u.GetMeleeAttackPower() != melee || u.GetRangedAttackPower() != ranged || u.Accuracy(artifact.Melee, nil) != hit || u.HasEnchantment(data.UnitEnchantmentHolyWeapon) != tc.eligible {
+			t.Errorf("%s mutation %v undead %t got %d/%d at %d, want %d/%d at %d", tc.raw.Name, tc.mutation, tc.undead, u.GetMeleeAttackPower(), u.GetRangedAttackPower(), u.Accuracy(artifact.Melee, nil), melee, ranged, hit)
+		}
+	}
+}

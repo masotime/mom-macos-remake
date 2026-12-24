@@ -126,6 +126,12 @@ func (u *OverworldUnit) StatValue(k Stat, t *StatTrace) int {
 	return n
 }
 
+// ReceivesArmyWeapons follows the base creature flag used for Holy Arms
+// and Metal Fires. Chaos Channels changes the battle race, not that flag.
+func ReceivesArmyWeapons(u StackUnit) bool {
+	return !u.IsUndead() && u.GetRawUnit().Race != data.RaceFantastic
+}
+
 // 1.31 gives material accuracy to ordinary shots (including boulders),
 // never to thrown, magical, gaze or breath attacks.
 func weaponAttack(kind artifact.Attack) bool {

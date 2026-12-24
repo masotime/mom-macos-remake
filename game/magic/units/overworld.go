@@ -163,11 +163,13 @@ func (unit *OverworldUnit) hasUnitEnchantment(enchantment data.UnitEnchantment) 
     return slices.Contains(unit.Enchantments, enchantment) || (unit.ExtraEnchantments != nil && unit.ExtraEnchantments.AppliesToUnitStats(enchantment))
 }
 
+func (unit *OverworldUnit) hasHolyArms() bool {
+    return unit.GlobalEnchantments != nil && unit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentHolyArms) && ReceivesArmyWeapons(unit)
+}
+
 func (unit *OverworldUnit) HasEnchantment(enchantment data.UnitEnchantment) bool {
-    if unit.GetRace() != data.RaceFantastic && enchantment == data.UnitEnchantmentHolyWeapon {
-        if unit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentHolyArms) {
-            return true
-        }
+    if enchantment == data.UnitEnchantmentHolyWeapon && unit.hasHolyArms() {
+        return true
     }
 
     return unit.hasUnitEnchantment(enchantment)
@@ -249,7 +251,7 @@ func (unit *OverworldUnit) GetUpkeepEnchantments() []data.UnitEnchantment {
 func (unit *OverworldUnit) GetEnchantments() []data.UnitEnchantment {
     out := slices.Clone(unit.Enchantments)
 
-    if unit.GetRace() != data.RaceFantastic && unit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentHolyArms) && !slices.Contains(out, data.UnitEnchantmentHolyWeapon) {
+    if unit.hasHolyArms() && !slices.Contains(out, data.UnitEnchantmentHolyWeapon) {
         out = append(out, data.UnitEnchantmentHolyWeapon)
     }
 

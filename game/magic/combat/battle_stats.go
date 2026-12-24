@@ -203,7 +203,7 @@ func (u *ArmyUnit) armorPower(n int, t *units.StatTrace) int {
 }
 
 func (u *ArmyUnit) metalFires() bool {
-	return u.GetRace() != data.RaceFantastic && !u.HasEnchantment(data.UnitEnchantmentFlameBlade) && u.hasBattleBonus(data.CombatEnchantmentMetalFires)
+	return u.hasBattleBonus(data.CombatEnchantmentMetalFires) && units.ReceivesArmyWeapons(u.Unit) && !u.HasEnchantment(data.UnitEnchantmentFlameBlade)
 }
 
 func (u *ArmyUnit) attackPower(n int, t *units.StatTrace) int {
