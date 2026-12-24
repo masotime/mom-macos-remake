@@ -99,3 +99,88 @@ func TestWorldBudgets(t *testing.T) {
 		}
 	}
 }
+
+func TestDepositDice(t *testing.T) {
+	for _, tc := range []struct {
+		kind   terrain.TerrainType
+		myrror bool
+		bonus  data.BonusType
+		want   int
+	}{
+		{terrain.Hill, false, data.BonusIronOre, 173},
+		{terrain.Hill, true, data.BonusCoal, 52},
+		{terrain.Mountain, false, data.BonusCoal, 143},
+		{terrain.Mountain, true, data.BonusAdamantiumOre, 102},
+		{terrain.Desert, false, data.BonusGem, 342},
+		{terrain.Desert, true, data.BonusCrysxCrystal, 102},
+	} {
+		hits, draws := 0, 0
+		for raw := range 512 {
+			if rollDeposit(tc.kind, tc.myrror, func(n int) int {
+				draws++
+				return raw % n
+			}) == tc.bonus {
+				hits++
+			}
+		}
+		if hits != tc.want || draws != 512 {
+			t.Errorf("%v Myrror=%t %v: %d hits on %d draws, want %d on 512", tc.kind, tc.myrror, tc.bonus, hits, draws, tc.want)
+		}
+	}
+}
+
+func TestRiverMouthShoreBand(t *testing.T) {
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m := blankPlane(campaignTerrain(), plane, nil)
+		grass := terrain.TileGrasslands1.Index(plane)
+		for x := range m.Width() {
+			for y := range m.Height() {
+				m.Map.Terrain[x][y] = grass
+			}
+		}
+		// From (5,5) south to (5,8), rerolling a forbidden turn north.
+		run := func() bool {
+			steps := []int{0, 0, 0, 0, 0, 2, 0, 1}
+			return m.tryRiver(func(n int) int {
+				if len(steps) == 0 || steps[0] >= n {
+					t.Fatalf("%v unexpected river draw d%d, remaining %v", plane, n, steps)
+				}
+				v := steps[0]
+				steps = steps[1:]
+				return v
+			})
+		}
+		for _, tile := range []int{0x62, 0xa1} {
+			m.Map.Terrain[5][9] = terrain.GetTile(tile).Index(plane)
+			if run() || m.Map.Terrain[5][5] != grass {
+				t.Fatalf("%v accepted river beside shore %#x", plane, tile)
+			}
+		}
+		m.Map.Terrain[5][9] = terrain.GetTile(0x61).Index(plane)
+		if !run() || m.baseType(image.Pt(5, 8)) != terrain.River {
+			t.Fatalf("%v rejected valid mouth", plane)
+		}
+	}
+}
+
+func TestStoredRiverAndOreSurviveGenerationChanges(t *testing.T) {
+	// A small old map can have a river beside a shore variant which
+	// the current generator would reject. Loading must preserve it.
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		td := campaignTerrain()
+		old := terrain.MakeMap(9, 12)
+		old.Terrain[5][4] = terrain.TileHills1.Index(plane)
+		old.Terrain[6][4] = terrain.TileRiver0001.Index(plane)
+		old.Terrain[7][4] = terrain.GetTile(0x62).Index(plane)
+		original := ReconstructMap(SerializedMap{Map: old.Terrain, Width: 12, Height: 9}, td, nil, nil, plane)
+		original.SetBonus(5, 4, data.BonusCoal)
+		saved := SerializeMap(original)
+		for pass := range 2 {
+			m := ReconstructMap(saved, td, nil, nil, plane)
+			if m.GetBonusTile(5, 4) != data.BonusCoal || m.baseType(image.Pt(6, 4)) != terrain.River || m.supportsRiverMouth(image.Pt(6, 4)) {
+				t.Fatalf("%v pass %d changed a saved deposit or river mouth", plane, pass)
+			}
+			saved = SerializeMap(m)
+		}
+	}
+}

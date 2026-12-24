@@ -15,8 +15,9 @@ func (m *Map) FinishWorld(neutrals []image.Point) {
 	m.ConnectTowns(neutrals)
 	m.Map.ResolveTiles(m.Data, m.Plane)
 	for range 10 {
-		for range 2000 {
-			if m.tryRiver() {
+		// The condition tries the river once more on the final check.
+		for range 2001 {
+			if m.tryRiver(dice.IntN) {
 				break
 			}
 		}
@@ -42,7 +43,8 @@ func (m *Map) placeDeposits() {
 	}
 	for y := 0; y < m.Height(); y += step {
 		for x := 0; x < m.Width(); x += step {
-			p := image.Pt(x+1+dice.IntN(2*step), y+1+dice.IntN(2*step))
+			row := y + 1 + dice.IntN(2*step)
+			p := image.Pt(x+1+dice.IntN(2*step), row)
 			if !p.In(image.Rect(0, 0, m.Width(), m.Height())) || m.GetBonusTile(p.X, p.Y) != data.BonusNone ||
 				m.GetEncounter(p.X, p.Y) != nil || (m.CityProvider != nil && m.CityProvider.ContainsCity(p.X, p.Y, m.Plane)) {
 				continue
@@ -59,50 +61,69 @@ func (m *Map) placeDeposits() {
 				m.Map.Terrain[p.X][p.Y] = tile.Index(m.Plane)
 				kind = tile.TerrainType()
 			}
-			if b := rollDeposit(kind, myrror); b != data.BonusNone {
+			if b := rollDeposit(kind, myrror, dice.IntN); b != data.BonusNone {
 				m.SetBonus(p.X, p.Y, b)
 			}
 		}
 	}
 }
 
-func rollDeposit(kind terrain.TerrainType, myrror bool) data.BonusType {
+// Keep the original numbered faces. Each die is a nine-bit value
+// reduced modulo its size, so grouping ore by total weight changes odds.
+func rollDeposit(kind terrain.TerrainType, myrror bool, roll func(int) int) data.BonusType {
 	switch kind {
 	case terrain.Swamp:
 		return data.BonusNightshade
 	case terrain.Forest:
 		return data.BonusWildGame
 	case terrain.Desert:
-		n := dice.IntN(9)
+		n, offset := 9, 0
 		if myrror {
-			n = 5 + dice.IntN(5)
+			n, offset = 5, 5
 		}
-		if n < 6 {
+		switch roll(n) + 1 + offset {
+		case 7, 8, 9:
+			return data.BonusQuorkCrystal
+		case 10:
+			return data.BonusCrysxCrystal
+		default:
 			return data.BonusGem
 		}
-		if n == 9 {
-			return data.BonusCrysxCrystal
-		}
-		return data.BonusQuorkCrystal
 	case terrain.Mountain, terrain.Hill:
-		// Iron, silver, coal, gold, mithril, adamantium.
-		weights := [6]int{6, 4, 3, 4, 1, 0}
-		if kind == terrain.Mountain {
-			weights = [6]int{4, 3, 5, 3, 3, 0}
-		}
-		total := 18
+		n, offset := 18, 0
 		if myrror {
-			total = 10
-			weights = [6]int{1, 1, 1, 4, 2, 1}
-			if kind == terrain.Mountain {
-				weights = [6]int{1, 1, 1, 2, 3, 2}
-			}
+			n, offset = 10, 10
 		}
-		n := dice.IntN(total)
-		for i, b := range [...]data.BonusType{data.BonusIronOre, data.BonusSilverOre, data.BonusCoal, data.BonusGoldOre, data.BonusMithrilOre, data.BonusAdamantiumOre} {
-			n -= weights[i]
-			if n < 0 {
-				return b
+		face := roll(n) + 1 + offset
+		if kind == terrain.Hill {
+			switch face {
+			case 1, 2, 3, 4, 5, 11:
+				return data.BonusIronOre
+			case 6, 7, 8, 13:
+				return data.BonusSilverOre
+			case 9, 10, 12:
+				return data.BonusCoal
+			case 14, 15, 16, 17:
+				return data.BonusGoldOre
+			case 18, 19:
+				return data.BonusMithrilOre
+			case 20:
+				return data.BonusAdamantiumOre
+			}
+		} else {
+			switch face {
+			case 1, 2, 3, 11:
+				return data.BonusIronOre
+			case 4, 5, 12:
+				return data.BonusSilverOre
+			case 6, 7, 8, 9, 13:
+				return data.BonusCoal
+			case 10, 14, 15:
+				return data.BonusGoldOre
+			case 16, 17, 18:
+				return data.BonusMithrilOre
+			case 19, 20:
+				return data.BonusAdamantiumOre
 			}
 		}
 	}
@@ -138,8 +159,8 @@ func (m *Map) water(p image.Point) bool {
 	return terrain.GetTile(m.Map.Terrain[p.X][p.Y]).IsWater()
 }
 
-func (m *Map) tryRiver() bool {
-	p := image.Pt(5+dice.IntN(m.Width()-8), 5+dice.IntN(m.Height()-8))
+func (m *Map) tryRiver(roll func(int) int) bool {
+	p := image.Pt(5+roll(m.Width()-8), 5+roll(m.Height()-8))
 	if m.GetBonusTile(p.X, p.Y) != data.BonusNone {
 		return false
 	}
@@ -154,12 +175,14 @@ func (m *Map) tryRiver() bool {
 			}
 		}
 	}
-	downstream := dice.IntN(4)
+	downstream := roll(4)
 	path := []image.Point{p}
 	for attempt := 0; attempt < 30 && len(path) < 28; attempt++ {
 		d := downstream
-		if attempt > 0 && dice.IntN(2) == 0 {
-			d = (downstream + 3 + dice.IntN(3)) % 4
+		if roll(2) == 0 && attempt > 0 {
+			// Re-roll the opposite direction on the four-sided die.
+			for d = roll(4); d == (downstream+2)%4; d = roll(4) {
+			}
 		}
 		q := p.Add(compass[d])
 		if !q.In(image.Rect(1, 1, m.Width()-1, m.Height()-1)) || m.GetBonusTile(q.X, q.Y) != data.BonusNone {
@@ -181,7 +204,7 @@ func (m *Map) tryRiver() bool {
 		if !mouth {
 			continue
 		}
-		if len(path) < 4 {
+		if len(path) < 4 || !m.supportsRiverMouth(p) {
 			return false
 		}
 		for _, square := range path {
@@ -190,4 +213,17 @@ func (m *Map) tryRiver() bool {
 		return true
 	}
 	return false
+}
+
+// A river cannot end on or beside the second band of shore variants.
+// Check the end and its four direct neighbors before writing any tiles.
+func (m *Map) supportsRiverMouth(p image.Point) bool {
+	for _, offset := range starts {
+		q := p.Add(offset)
+		id := m.Map.Terrain[q.X][q.Y] % terrain.MyrrorStart
+		if id >= 0x62 && id <= 0xa1 {
+			return false
+		}
+	}
+	return true
 }

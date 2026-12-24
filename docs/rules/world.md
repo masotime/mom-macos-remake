@@ -11,13 +11,15 @@ Sources include the [community's strategy guide notes](https://masterofmagic.fan
 - [Map features](../../game/magic/maplib/world_features.go) follow settlement. Sample deposits by plane, include terrain conversions and skip occupied sites. Short direct routes between neutral towns require dry land all the way. Roads on Myrror are enchanted. Attempt ten rivers per plane. Reject out-of-bounds terrain edits instead of indexing outside a map.
 - The generator targets the original rules and distributions. It uses Go randomness, HD terrain adjacency and safe map bounds. It does not recreate DOS memory errors, each tile variant, or a matching seed. River mouths use the HD shoreline renderer. A sector that cannot accommodate a node expands its search after 2,000 attempts.
 
+[Dual-source audit](byte-match.md#scouting-gates-and-the-generated-world) covers deposits, river mouths and neutral defenders. Only fresh generation rolls these features. An old map keeps the original river path and resource squares, including river mouths beside a shore variant that would now block them.
+
 ## Settlements
 
 Compare [capitals](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L905) and [neutral towns](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/MAPGEN.c#L4949) with [settlement logic](../../game/magic/settlements.go) and [New Game](../../game/magic/main.go).
 
 - The previous capital picker only considered continents larger than 100 tiles and preferred the best of ten samples. Use pre-resource food capacity and spacing for all wizards. Start at 15 tiles between capitals and relax toward ten. Draw uniformly from eligible locations for each wizard. This retains already placed capitals when relaxing the distance. On a crowded map with no qualifying site the fallback maximizes separation.
 - Start with 4,000 residents, three assigned farmers, Smithy, Barracks, Builders Hall, fortress and summoning circle. Remove the radius-three exploration bonus. The separate developer valley still exists. It is excluded from campaign verification.
-- Ten undefended neutral settlements previously appeared on every enabled map. Each plane now makes up to 1,000 attempts for 15 towns, respecting towns, sites and fortresses. Continental race preference applies on three rolls out of four. Population depends on difficulty, with a larger settlement chance above Average. Grant the corresponding chain of buildings subject to race and prerequisites. Each four residents (thousands) give one melee and one ranged guard or another melee guard. Dark Elves lack the first group. Smaller towns may legitimately be undefended.
+- Ten undefended neutral settlements previously appeared on every enabled map. Each plane now makes up to 1,000 attempts for 15 towns, respecting towns, sites and fortresses. Continental race preference applies on three rolls out of four. Population depends on difficulty, with a larger settlement chance above Average. Grant the corresponding chain of buildings subject to race and prerequisites. Every 4,000 residents add a melee defender and a ranged defender. Towns without ranged troops get a second melee defender. Dark Elves only get the ranged group. Smaller towns may legitimately be undefended.
 
 ## Map Studio campaigns
 
