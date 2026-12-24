@@ -346,3 +346,37 @@ func TestBlackChannelsOnRaisedGaze(t *testing.T) {
 		}
 	}
 }
+
+func TestStrikeDefenseIntervals(t *testing.T) {
+	// No defense dice. Invulnerability prevents two hits at each block.
+	for _, tc := range []struct {
+		name  string
+		wound int
+		hits  []int
+		want  int
+	}{
+		{"one hit point left on first figure", 2, []int{4}, 2},
+		{"separate attacking figures", 0, []int{4, 4}, 4},
+		{"second block", 0, []int{6}, 3},
+		{"spill through second block", 2, []int{8}, 4},
+		{"lethal overkill", 2, []int{42}, 24},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			troop := units.HighMenSpearmen
+			troop.Count, troop.HitPoints, troop.Defense = 8, 3, 0
+			m := strategicFixture(true, units.HighMenSpearmen, troop)
+			a, d := m.AttackingArmy.units[0], m.DefendingArmy.units[0]
+			a.Unit.SetWeaponBonus(data.WeaponMagic) // bypass Weapon Immunity
+			d.TakeDamage(tc.wound, DamageNormal)
+			d.AddEnchantment(data.UnitEnchantmentInvulnerability)
+			var w wounds
+			w.strike(a, d, artifact.Melee, units.DamageMeleePhysical, tc.hits)
+			if w[DamageNormal] != tc.want {
+				t.Errorf("pending damage %d, want %d", w[DamageNormal], tc.want)
+			}
+			if got, want := w.commit(m, d), min(tc.want, 24-tc.wound); got != want || d.GetHealth() != 24-tc.wound-want {
+				t.Errorf("applied %d, want %d, health %d", got, want, d.GetHealth())
+			}
+		})
+	}
+}

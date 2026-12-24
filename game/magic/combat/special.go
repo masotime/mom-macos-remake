@@ -153,29 +153,38 @@ func (w *wounds) strike(a, d *ArmyUnit, kind artifact.Attack, typ units.Damage, 
 		mods.Magic = data.ChaosMagic
 		mods.ArmorPiercing = mods.ArmorPiercing || typ == units.DamageRangedMagical
 	}
-	// Damage from a new attack starts at the current front figure. The
-	// defender gets fresh defense rolls as that attack crosses each figure.
-	hp := d.GetFullHitPoints()
-	front := d.GetLeadUnitHealth()
+	amount := unitAttackDamage(d, rolls, typ, a.GetDamageSource(), mods, dice.IntN)
+	w[mods.DamageType] += amount
+	return min(amount, d.GetHealth())
+}
+
+// Each attacking figure starts its own sequence of defense rolls. After
+// a block, only damage beyond a full figure's HP can be blocked again.
+// Wounds on the front figure affect casualties when damage is committed.
+// Keep overkill here because it also counts toward the cause of death.
+func unitAttackDamage(d UnitDamage, rolls []int, typ units.Damage, source DamageSource, mods DamageModifiers, roll func(int) int) int {
+	hp := d.GetMaxHealth() / max(1, d.GetCount())
+	if hp <= 0 {
+		return 0
+	}
+	block := !mods.Unblockable && !d.IsAsleep()
+	defense, chance := 0, 0
+	if block {
+		defense, chance = defenseDice(d, typ, source, mods), d.ToDefend(mods)
+	}
 	amount := 0
-	for _, n := range rolls {
-		for n > 0 && amount < d.GetHealth() {
-			if !mods.Unblockable {
-				n = d.ReduceInvulnerability(n - ComputeDefense(d, typ, a.GetDamageSource(), mods))
+	for _, hits := range rolls {
+		for hits > 0 {
+			if block {
+				hits = d.ReduceInvulnerability(hits - combatRoll(defense, chance, roll))
 			}
-			if n <= 0 {
+			if hits <= 0 {
 				break
 			}
-			taken := min(front, n)
-			amount += taken
-			front -= taken
-			if front == 0 {
-				front = hp
-			}
-			n -= taken
+			amount += min(hp, hits)
+			hits -= hp
 		}
 	}
-	w[mods.DamageType] += amount
 	return amount
 }
 

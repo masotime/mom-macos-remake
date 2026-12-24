@@ -1270,12 +1270,15 @@ func areaDamage(unit UnitDamage, attackStrength int, damageType units.Damage, wa
     return min(totalDamage, unit.GetHealth())
 }
 
-// apply damage to lead figure, and if it dies then keep applying remaining damage to the next figure
-// FIXME: its possible that the damage can be passed to ComputeRoll() to determine how much actual damage is done
-// returns damage taken and the number of visible figures lost
+// ApplyDamage returns HP lost and the number of casualties. Single-target
+// spells and unit attacks have different rules for rolling defense again.
 func ApplyDamage(unit UnitDamage, damageRolls []int, damageType units.Damage, source DamageSource, modifiers DamageModifiers) (int, int) {
     isMagic := damageType == units.DamageRangedMagical || damageType == units.DamageFire || damageType == units.DamageCold
-    if source == DamageSourceSpell && isMagic && unit.HasAbility(data.AbilityMagicImmunity) {
+    if source != DamageSourceSpell {
+        hurt := unitAttackDamage(unit, damageRolls, damageType, source, modifiers, dice.IntN)
+        return min(hurt, unit.GetHealth()), unit.TakeDamage(hurt, modifiers.DamageType)
+    }
+    if isMagic && unit.HasAbility(data.AbilityMagicImmunity) {
         return 0, 0
     }
 
@@ -1283,7 +1286,7 @@ func ApplyDamage(unit UnitDamage, damageRolls []int, damageType units.Damage, so
     lost := 0
     for _, damage := range damageRolls {
         for damage > 0 && unit.GetHealth() > 0 {
-            if !modifiers.Unblockable && (source == DamageSourceSpell || !unit.IsAsleep()) {
+            if !modifiers.Unblockable {
                 defense := ComputeDefense(unit, damageType, source, modifiers)
                 damage = unit.ReduceInvulnerability(damage - defense)
             }
