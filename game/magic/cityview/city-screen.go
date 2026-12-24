@@ -2214,6 +2214,7 @@ func (cityScreen *CityScreen) PowerProducers() []ResourceUsage {
 }
 
 func (cityScreen *CityScreen) ResearchProducers() []ResourceUsage {
+    if !cityScreen.City.CanResearch() { return nil }
     var usage []ResourceUsage
 
     for _, building := range sortBuildings(cityScreen.City.Buildings.Values()) {
@@ -2228,7 +2229,7 @@ func (cityScreen *CityScreen) ResearchProducers() []ResourceUsage {
         }
     }
 
-    return usage
+    return balanceReport(usage, cityScreen.City.ResearchProduction(), "Difficulty")
 }
 
 func (cityScreen *CityScreen) CreateResourceIcons(maxPosition int, ui *uilib.UI) []*uilib.UIElement {

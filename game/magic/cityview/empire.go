@@ -311,7 +311,7 @@ func (a *account) research(p *player.Player, power int) {
 	_, allocated, _ := p.PowerDistribution.Allocate(power)
 	a.earn("Power allocation", fmt.Sprintf("%.1f%% of %d power", p.PowerDistribution.Research*100, power), allocated)
 	for _, c := range p.Cities {
-		if c.Outpost {
+		if !c.CanResearch() {
 			continue
 		}
 		raw := 0

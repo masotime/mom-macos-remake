@@ -844,8 +844,14 @@ func (city *City) MaximumCitySize() int {
     return min(MAX_CITY_CITIZENS, city.capacity().Total())
 }
 
+// A neutral town keeps its schools. They contribute once a wizard takes
+// the town. Mana Short suppresses power, but leaves these scholars working.
+func (city *City) CanResearch() bool {
+    return !city.Outpost && city.Citizens() > 0 && city.GetBanner() != data.BannerBrown
+}
+
 func (city *City) ResearchProduction() int {
-    if city.Outpost { return 0 }
+    if !city.CanResearch() { return 0 }
     research := 0
 
     for _, building := range city.Buildings.Values() {

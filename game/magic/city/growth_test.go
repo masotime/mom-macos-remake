@@ -313,3 +313,26 @@ func TestMineralQuote(t *testing.T) {
 		t.Fatal(q)
 	}
 }
+
+type neutralTownRuler struct{ *townRuler }
+
+func (*neutralTownRuler) GetBanner() data.BannerType { return data.BannerBrown }
+
+func TestResearchRequiresWizardAndTown(t *testing.T) {
+	c, owner, _ := economyTown()
+	index := c.BuildingInfo.GetBuildingIndex(building.BuildingLibrary)
+	c.BuildingInfo[index].Research = 2
+	c.AddBuilding(building.BuildingLibrary)
+	c.ReignProvider = &neutralTownRuler{owner}
+	if n := c.ResearchProduction(); n != 0 {
+		t.Fatalf("neutral library produced %d research", n)
+	}
+	c.ReignProvider = owner
+	if n := c.ResearchProduction(); n != 2 {
+		t.Fatalf("captured library produced %d research", n)
+	}
+	c.Population = 0
+	if n := c.ResearchProduction(); n != 0 {
+		t.Fatalf("empty settlement produced %d research", n)
+	}
+}
