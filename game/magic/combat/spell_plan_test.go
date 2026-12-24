@@ -329,6 +329,42 @@ func TestCombatAreaChoice(t *testing.T) {
 	}
 }
 
+func TestMudTargetsInBattlefieldOrder(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	m.Zone.Site = &BattleSite{}
+	a, d := m.AttackingArmy, m.DefendingArmy
+	mud := spellbook.Spell{Name: "Earth to Mud"}
+	place := func(u *ArmyUnit, x, y int) {
+		p := boardPoint(x, y)
+		u.X, u.Y = p.X, p.Y
+	}
+	for i, u := range a.units {
+		place(u, 15, 10+i)
+	}
+	d.units = d.units[:2]
+	place(d.units[0], 8, 10)
+	place(d.units[1], 8, 11)
+	check := func(x, y int) {
+		t.Helper()
+		p := boardPoint(x, y)
+		bx, by, ok := m.spellSquare(a, mud, nil)
+		if !ok || bx != p.X || by != p.Y {
+			t.Fatalf("mud target (%d,%d), ok %t, want %v", bx, by, ok, p)
+		}
+	}
+	// Equal scores. The earlier DOS row is farther right in HD.
+	check(8, 10)
+	place(d.units[1], 7, 12)
+	check(7, 11)
+	// Invisible ground troops still affect an area spell. Aimed attacks
+	// on that same unit must continue to require a visible target.
+	d.units[1].Unit.AddEnchantment(data.UnitEnchantmentInvisibility)
+	if a.sees(d.units[1]) {
+		t.Fatal("expected the second unit to be hidden")
+	}
+	check(7, 11)
+}
+
 func TestRecallGate(t *testing.T) {
 	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSpearmen)
 	a := m.AttackingArmy

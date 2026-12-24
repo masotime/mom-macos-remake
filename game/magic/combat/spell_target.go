@@ -316,7 +316,8 @@ func (m *CombatModel) DoAITargetUnitSpell(p ArmyPlayer, s spellbook.Spell, _ Tea
 // its destination. Disrupt must reach the actual fortifications even
 // when the attacking formation is far outside the walls.
 func (m *CombatModel) spellSquare(a *Army, s spellbook.Spell, eligible func(int, int) bool) (int, int, bool) {
-	if len(m.Tiles) == 0 || (s.Name == "Earth to Mud" && m.Landscape == CombatLandscapeWater) {
+	mud := s.Name == "Earth to Mud"
+	if len(m.Tiles) == 0 || (mud && m.Landscape == CombatLandscapeWater) {
 		return 0, 0, false
 	}
 	if s.Name == "Cracks Call" {
@@ -330,17 +331,19 @@ func (m *CombatModel) spellSquare(a *Army, s spellbook.Spell, eligible func(int,
 	}
 	type influence struct{ x, y, sign int }
 	var field []influence
-	if s.Name == "Magic Vortex" || s.Name == "Earth to Mud" {
+	if s.Name == "Magic Vortex" || mud {
 		for _, team := range []*Army{m.AttackingArmy, m.DefendingArmy} {
 			sign := -1
 			if team != a {
 				sign = 1
 			}
 			for _, u := range m.controlledUnits(team) {
-				if team != a && !a.sees(u) {
+				// Mud scores terrain under every susceptible unit, including
+				// invisible troops. It does not target the occupant directly.
+				if !mud && team != a && !a.sees(u) {
 					continue
 				}
-				if s.Name == "Earth to Mud" && (u.IsFlying() || u.CanTeleport() || u.HasAbility(data.AbilityMerging) || u.HasAbility(data.AbilityNonCorporeal)) {
+				if mud && (u.IsFlying() || u.CanTeleport() || u.HasAbility(data.AbilityNonCorporeal)) {
 					continue
 				}
 				field = append(field, influence{u.X, u.Y, sign})
@@ -375,7 +378,10 @@ func (m *CombatModel) spellSquare(a *Army, s spellbook.Spell, eligible func(int,
 			default:
 				v = 100 - max(abs(cx-x), abs(cy-y))
 			}
-			if v > best {
+			// Retail scans x then y. boardPoint rotates those axes to
+			// increasing HD y, then decreasing HD x.
+			earlier := y < by || (y == by && x > bx)
+			if v > best || (mud && v == best && v > 0 && earlier) {
 				best, bx, by = v, x, y
 			}
 		}
