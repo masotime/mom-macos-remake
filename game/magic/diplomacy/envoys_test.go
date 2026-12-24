@@ -3,6 +3,7 @@ package diplomacy
 import (
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
@@ -95,6 +96,34 @@ func TestEnvoyRequiresEndingAnAlliance(t *testing.T) {
 				t.Fatalf("refusal: %+v", n.opinion)
 			}
 		}
+	}
+}
+
+func TestOneWayComputerMeeting(t *testing.T) {
+	n := bargaining()
+	a, b := alliedPair(n)
+	for _, p := range []*player.Player{a, b} {
+		fort := city.MakeCity("Capital", 2, 2, data.RaceHighMen, nil, nil, nil, nil)
+		fort.AddBuilding(building.BuildingFortress)
+		p.AddCity(fort)
+	}
+	a.AwarePlayer(b)
+	r := a.PlayerRelations[b]
+	r.TreatyInterest, r.TradeInterest = -100, 0
+	world := sampleWorld{World: fortressWorld{}, turn: 100}
+	meetings := 0
+	computerDiplomacy(world, []*player.Player{n.you, a, b}, func(sides int) int {
+		if sides == 100 {
+			meetings++
+		}
+		// Trigger the military evaluation but no friendly incident.
+		if sides == 20 && r.TradeInterest == 0 {
+			return 1
+		}
+		return 0
+	})
+	if meetings != 1 || r.TradeInterest != -30 || b.IsAwareOf(a) {
+		t.Fatalf("meetings %d, trade %d, disclosed %t", meetings, r.TradeInterest, b.IsAwareOf(a))
 	}
 }
 

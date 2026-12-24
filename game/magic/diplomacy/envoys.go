@@ -54,10 +54,10 @@ func computerTreaty(current data.TreatyType, score int) data.TreatyType {
 	return data.TreatyAlliance
 }
 
-func betweenComputers(a, b *player.Player, world DiplomaticWorld) {
+func betweenComputers(a, b *player.Player, world DiplomaticWorld, roll func(int) int) {
 	difficulty := int(world.GetDifficulty())
 	r := a.PlayerRelations[b]
-	score := r.HiddenRelation + r.VisibleRelation + b.Personality.Modifier() + 1 + dice.IntN(100) + (4+dice.IntN(5))*difficulty
+	score := r.HiddenRelation + r.VisibleRelation + b.Personality.Modifier() + 1 + roll(100) + (4+roll(5))*difficulty
 	switch r.Treaty {
 	case data.TreatyPact:
 		score += 10
@@ -70,8 +70,8 @@ func betweenComputers(a, b *player.Player, world DiplomaticWorld) {
 	}
 	// The 1.31 bilateral spell trade gives each participant a spell they
 	// already know. Avoid changing either player's research pool here.
-	if dice.IntN(20) == 0 {
-		b.AdjustDiplomaticRelation(a, 6+dice.IntN(5), world.GetTurnNumber(), difficulty)
+	if roll(20) == 0 {
+		b.AdjustDiplomaticRelation(a, 6+roll(5), world.GetTurnNumber(), difficulty)
 	}
 	if r.Treaty == data.TreatyWar && r.PeaceInterest > 100 {
 		a.SignTreaty(b, data.TreatyNone)
@@ -132,7 +132,8 @@ func needForWar(world DiplomaticWorld, human, target, rival *player.Player, roll
 		if i == 0 && (rival.Personality == player.Lawful || (rival.Objective != player.Militarist && rival.Objective != player.Expansionist)) {
 			continue
 		}
-		n := newNegotiation(target, rival, 1400, world)
+		n := negotiation{you: target, rival: rival}
+		n.measureForces(world)
 		if n.militaryModifier(true)+r.VisibleRelation+r.HiddenRelation+rival.Personality.Modifier() <= -150 {
 			moveTowardsWar(target, rival, level, roll)
 			if r.Treaty == data.TreatyWar {
@@ -377,10 +378,7 @@ func responseToPlayer(human, rival *player.Player, turn int) *Envoy {
 }
 
 // Player numbers in the DOS diplomacy loops visit each ordered pair.
-func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
-	if len(players) < 2 || players[0].Banished {
-		return nil
-	}
+func computerDiplomacy(world DiplomaticWorld, players []*player.Player, roll func(int) int) {
 	human := players[0]
 	level := int(world.GetDifficulty())
 	for _, a := range players {
@@ -388,16 +386,24 @@ func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
 			continue
 		}
 		for _, b := range players {
-			if a == b || !active(b) || b.IsHuman() || !a.IsAwareOf(b) || !b.IsAwareOf(a) || dice.IntN(max(1, 15-2*level)) != 0 {
+			if a == b || !active(b) || b.IsHuman() || roll(max(1, 15-2*level)) != 0 || !a.IsAwareOf(b) {
 				continue
 			}
-			betweenComputers(a, b, world)
+			betweenComputers(a, b, world, roll)
 			breakConflictingAlliances(players)
-			needForWar(world, human, a, b, dice.IntN)
+			needForWar(world, human, a, b, roll)
 			borderIncident(world, b, a, trespassing(world, b, a))
 		}
 	}
 	joinWars(players)
+}
+
+func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
+	if len(players) < 2 || players[0].Banished {
+		return nil
+	}
+	human := players[0]
+	computerDiplomacy(world, players, dice.IntN)
 	if !human.IsHuman() || !active(human) {
 		return nil
 	}

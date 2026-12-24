@@ -27,20 +27,25 @@ func newNegotiation(you, rival *player.Player, year int, world World) negotiatio
 	n := negotiation{you: you, rival: rival, opinion: you.PlayerRelations[rival], mirror: rival.PlayerRelations[you], turn: max(1, 12*(year-1400))}
 	if world != nil {
 		n.turn = int(world.GetTurnNumber())
-		if fort := rival.FindFortressCity(); fort != nil {
-			army := func(p *player.Player) int {
-				value := 0
-				for _, s := range world.FindStacksOnContinent(fort.X, fort.Y, fort.Plane, p) {
-					for _, u := range s.Units() {
-						value += u.GetRawUnit().StrategicCost()
-					}
-				}
-				return value
-			}
-			n.invading, n.defending = army(you), army(rival)
-		}
+		n.measureForces(world)
 	}
 	return n
+}
+
+// A computer can compare armies without establishing reciprocal contact.
+func (n *negotiation) measureForces(world World) {
+	if fort := n.rival.FindFortressCity(); fort != nil {
+		army := func(p *player.Player) int {
+			value := 0
+			for _, s := range world.FindStacksOnContinent(fort.X, fort.Y, fort.Plane, p) {
+				for _, u := range s.Units() {
+					value += u.GetRawUnit().StrategicCost()
+				}
+			}
+			return value
+		}
+		n.invading, n.defending = army(n.you), army(n.rival)
+	}
 }
 
 func (n negotiation) militaryModifier(extortion bool) int {
