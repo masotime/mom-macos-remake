@@ -19,7 +19,7 @@ func (s *UnitStack) Travel() TravelMode {
 	for _, u := range s.units {
 		spirit := u.HasAbility(data.AbilityNonCorporeal)
 		allSpirits = allSpirits && spirit
-		allFlying = allFlying && u.IsFlying() && !spirit
+		allFlying = allFlying && u.IsFlying()
 		mode.Flying = mode.Flying || u.HasAbility(data.AbilityWindWalking) || u.IsFlying() && u.IsTransport()
 		mode.Sailing = mode.Sailing || u.IsSailing() && !u.IsFlying()
 		mode.Forester = mode.Forester || u.HasAbility(data.AbilityForester)

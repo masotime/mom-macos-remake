@@ -194,15 +194,18 @@ func (model *GameModel) HasEnchantment(enchantment data.Enchantment) bool {
     return false
 }
 
-// true if any alive player that is not the given one has the given enchantment enabled
 func (model *GameModel) HasRivalEnchantment(original *playerlib.Player, enchantment data.Enchantment) bool {
+    return model.RivalEnchantmentCount(original, enchantment) > 0
+}
+
+func (model *GameModel) RivalEnchantmentCount(original *playerlib.Player, enchantment data.Enchantment) int {
+    count := 0
     for _, player := range model.Players {
         if !player.Defeated && player != original && player.HasEnchantment(enchantment) {
-            return true
+            count++
         }
     }
-
-    return false
+    return count
 }
 
 func (model *GameModel) GetMap(plane data.Plane) *maplib.Map {

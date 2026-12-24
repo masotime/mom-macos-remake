@@ -288,7 +288,7 @@ type CityEnchantmentsProvider interface {
 // to get enchanments that affect the entire world
 type GlobalEnchantmentsProvider interface {
     HasEnchantment(enchantment data.Enchantment) bool
-    HasRivalEnchantment(player *Player, enchantment data.Enchantment) bool
+    RivalEnchantmentCount(player *Player, enchantment data.Enchantment) int
 }
 
 // default implementation
@@ -299,8 +299,8 @@ func (*NoGlobalEnchantments) HasEnchantment(enchantment data.Enchantment) bool {
     return false
 }
 
-func (*NoGlobalEnchantments) HasRivalEnchantment(player *Player, enchantment data.Enchantment) bool {
-    return false
+func (*NoGlobalEnchantments) RivalEnchantmentCount(player *Player, enchantment data.Enchantment) int {
+    return 0
 }
 
 type WizardPower struct {
@@ -762,8 +762,8 @@ func (provider *PlayerEnchantmentProvider) HasFriendlyEnchantment(enchantment da
     return provider.Player.GlobalEnchantments.Contains(enchantment)
 }
 
-func (provider *PlayerEnchantmentProvider) HasRivalEnchantment(enchantment data.Enchantment) bool {
-    return provider.Player.GlobalEnchantmentsProvider.HasRivalEnchantment(provider.Player, enchantment)
+func (provider *PlayerEnchantmentProvider) RivalEnchantmentCount(enchantment data.Enchantment) int {
+    return provider.Player.GlobalEnchantmentsProvider.RivalEnchantmentCount(provider.Player, enchantment)
 }
 
 func (player *Player) MakeUnitEnchantmentProvider() units.GlobalEnchantmentProvider {

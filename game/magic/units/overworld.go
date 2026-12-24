@@ -72,8 +72,8 @@ type GlobalEnchantmentProvider interface {
     HasFriendlyEnchantment(data.Enchantment) bool
     // true if any wizard has the enchantment active (useful for enchantments with negative effects)
     HasEnchantment(data.Enchantment) bool
-    // true if any wizard other than the owner has this enchantment active
-    HasRivalEnchantment(data.Enchantment) bool
+    // number of other wizards maintaining this enchantment
+    RivalEnchantmentCount(data.Enchantment) int
 }
 
 // a default empty implementation of GlobalEnchantmentProvider
@@ -82,8 +82,8 @@ func (*NoEnchantments) HasFriendlyEnchantment(enchantment data.Enchantment) bool
     return false
 }
 
-func (*NoEnchantments) HasRivalEnchantment(enchantment data.Enchantment) bool {
-    return false
+func (*NoEnchantments) RivalEnchantmentCount(enchantment data.Enchantment) int {
+    return 0
 }
 
 func (*NoEnchantments) HasEnchantment(enchantment data.Enchantment) bool {
@@ -597,6 +597,19 @@ func (unit *OverworldUnit) GetBaseMovementSpeed(overworld bool) int {
     return unit.Unit.GetMovementSpeed(overworld)
 }
 
+// Only the sign of the balance counts. One opposing Wind Mastery
+// cancels the owner's spell, two or more still slow the transport.
+func (unit *OverworldUnit) windMasterySpeed(moves fraction.Fraction) fraction.Fraction {
+    if !unit.IsTransport() { return moves }
+    rivals := unit.GlobalEnchantments.RivalEnchantmentCount(data.EnchantmentWindMastery)
+    if unit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentWindMastery) {
+        rivals--
+    }
+    if rivals > 0 { return moves.Multiply(fraction.Make(1, 2)) }
+    if rivals < 0 { return moves.Multiply(fraction.Make(3, 2)) }
+    return moves
+}
+
 // Combat applies item moves and Wind Mastery before the Flight and
 // mutation minima. Process the combined list once, so Haste is last.
 func (unit *OverworldUnit) CombatMovementSpeed(enchantments []data.UnitEnchantment) fraction.Fraction {
@@ -604,13 +617,7 @@ func (unit *OverworldUnit) CombatMovementSpeed(enchantments []data.UnitEnchantme
     for _, item := range unit.Parent.GetArtifacts() {
         if item != nil { base += item.MovementBonus() }
     }
-    moves := fraction.FromInt(base)
-    if unit.IsTransport() {
-        own := unit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentWindMastery)
-        rival := unit.GlobalEnchantments.HasRivalEnchantment(data.EnchantmentWindMastery)
-        if own && !rival { moves = fraction.Make(3 * base, 2) }
-        if rival && !own { moves = fraction.Make(base, 2) }
-    }
+    moves := unit.windMasterySpeed(fraction.FromInt(base))
     return unit.MovementSpeedEnchantmentBonus(moves, enchantments)
 }
 
@@ -621,19 +628,7 @@ func (unit *OverworldUnit) GetMovementSpeed(overworld bool) fraction.Fraction {
 
     base = unit.MovementSpeedEnchantmentBonus(base, unit.Enchantments)
 
-    modifier := fraction.FromInt(1)
-
-    if unit.IsTransport() {
-        if unit.GlobalEnchantments.HasFriendlyEnchantment(data.EnchantmentWindMastery) {
-            modifier = modifier.Add(fraction.Make(1, 2))
-        }
-
-        if unit.GlobalEnchantments.HasRivalEnchantment(data.EnchantmentWindMastery) {
-            modifier = modifier.Subtract(fraction.Make(1, 2))
-        }
-    }
-
-    return base.Multiply(modifier)
+    return unit.windMasterySpeed(base)
 }
 
 func (unit *OverworldUnit) GetProductionCost() int {

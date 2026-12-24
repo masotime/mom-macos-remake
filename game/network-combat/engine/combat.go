@@ -32,16 +32,7 @@ import (
 
 const networkCombatScenario = 6
 
-type noGlobalEnchantments struct {
-}
-
-func (*noGlobalEnchantments) HasEnchantment(enchantment data.Enchantment) bool {
-	return false
-}
-
-func (*noGlobalEnchantments) HasRivalEnchantment(player *player.Player, enchantment data.Enchantment) bool {
-	return false
-}
+type noGlobalEnchantments = player.NoGlobalEnchantments
 
 type BasicCatchment struct {
 }

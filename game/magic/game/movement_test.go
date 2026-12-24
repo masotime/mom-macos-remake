@@ -303,3 +303,78 @@ func TestJoinedPathfindersAfterLoad(t *testing.T) {
 		}
 	}
 }
+
+func TestFlyingSpiritsAfterLoad(t *testing.T) {
+	m, _, _ := raidWorld()
+	p := m.GetHumanPlayer()
+	planes := []data.Plane{data.PlaneArcanus, data.PlaneMyrror}
+	for _, plane := range planes {
+		add := func(x int, raw units.Unit) units.StackUnit {
+			return p.AddUnit(units.MakeOverworldUnitFromUnit(raw, x, 5, plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+		}
+		add(1, units.Wraith)
+		add(2, units.ShadowDemons)
+		add(2, units.SkyDrake)
+		add(3, units.Wraith)
+		add(3, units.MagicSpirit)
+		add(4, units.SkyDrake).AddEnchantment(data.UnitEnchantmentWraithForm)
+		m.GetMap(plane).SetRoad(6, 5, true)
+	}
+	for pass := 0; pass < 2; pass++ {
+		if pass == 1 {
+			m = roundTripFieldwork(t, m)
+		}
+		for _, plane := range planes {
+			for x := 1; x <= 4; x++ {
+				mode := m.GetHumanPlayer().FindStack(x, 5, plane).Travel()
+				// An all-spirit party with a grounded Magic Spirit still
+				// has Pathfinding and water travel instead of flight.
+				for y, want := range map[int]float64{4: 1, 5: 0} {
+					if x == 3 {
+						want = .5
+					}
+					cost, ok := stepCost(mode, player.TravelMode{}, m.GetMap(plane), 6, y)
+					if !ok || cost.ToFloat() != want {
+						t.Errorf("pass %d, %v, stack %d, y=%d, %+v cost %v ok %t, want %v", pass, plane, x, y, mode, cost, ok, want)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestWindMasteryBalance(t *testing.T) {
+	_, p, q, r := turnWorld()
+	r.Wizard.Banner = data.BannerGreen
+	hull := armyMember(p, units.Trireme, 3)
+	flying := armyMember(p, units.Trireme, 4)
+	flying.AddEnchantment(data.UnitEnchantmentFlight)
+	flying.AddEnchantment(data.UnitEnchantmentEndurance)
+	troop := armyMember(p, units.OrcSpearmen, 5)
+	check := func(speed, overland float64) {
+		t.Helper()
+		for _, world := range []bool{false, true} {
+			if v := hull.GetMovementSpeed(world).ToFloat(); v != speed {
+				t.Errorf("overland=%t, Trireme speed %v, want %v", world, v, speed)
+			}
+			want := 4.0
+			if world {
+				want = overland
+			}
+			if v := flying.GetMovementSpeed(world).ToFloat(); v != want {
+				t.Errorf("overland=%t, flying Trireme speed %v, want %v", world, v, want)
+			}
+			if v := troop.GetMovementSpeed(world).ToFloat(); v != 1 {
+				t.Errorf("overland=%t, Spearmen speed %v", world, v)
+			}
+		}
+	}
+	p.AddEnchantment(data.EnchantmentWindMastery)
+	check(3, 6)
+	q.AddEnchantment(data.EnchantmentWindMastery)
+	check(2, 4)
+	r.AddEnchantment(data.EnchantmentWindMastery)
+	check(1, 2)
+	p.RemoveEnchantment(data.EnchantmentWindMastery)
+	check(1, 2)
+}

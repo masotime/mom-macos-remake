@@ -273,16 +273,7 @@ func (basic *BasicCatchment) TileDistance(x1 int, y1 int, x2 int, y2 int) int {
     return int(math.Sqrt(float64(dx * dx + dy * dy)))
 }
 
-type noGlobalEnchantments struct {
-}
-
-func (*noGlobalEnchantments) HasEnchantment(enchantment data.Enchantment) bool {
-    return false
-}
-
-func (*noGlobalEnchantments) HasRivalEnchantment(player *player.Player, enchantment data.Enchantment) bool {
-    return false
-}
+type noGlobalEnchantments = player.NoGlobalEnchantments
 
 func makeScenario1(cache *lbx.LbxCache) *combat.CombatScreen {
     defendingPlayer := player.MakePlayer(setup.WizardCustom{

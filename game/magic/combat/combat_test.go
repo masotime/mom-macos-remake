@@ -1091,16 +1091,7 @@ func (model *CombatModel) CreateCracksCallProjectileEffect() func(*ArmyUnit) {
 
 }
 
-type noGlobalEnchantments struct {
-}
-
-func (*noGlobalEnchantments) HasEnchantment(enchantment data.Enchantment) bool {
-    return false
-}
-
-func (*noGlobalEnchantments) HasRivalEnchantment(player *playerlib.Player, enchantment data.Enchantment) bool {
-    return false
-}
+type noGlobalEnchantments = playerlib.NoGlobalEnchantments
 
 // run a full combat simulation
 func TestFullCombat(test *testing.T){
