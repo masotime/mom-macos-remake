@@ -184,11 +184,20 @@ func TestTributeAndSpells(t *testing.T) {
 	}
 }
 
-func TestExchangeInterestOnExit(t *testing.T) {
+func testAudience(t *testing.T, n negotiation) *audienceMenu {
+	t.Helper()
 	old := scale.HD
 	scale.HD = true
 	t.Cleanup(func() { scale.HD = old })
+	return &audienceMenu{
+		Talk:        &Talk{UI: &ui.UI{Elements: make(map[ui.UILayer][]*ui.UIElement)}},
+		negotiation: n,
+		speak:       func() {},
+		exit:        func() {},
+	}
+}
 
+func TestExchangeInterestOnExit(t *testing.T) {
 	for _, path := range []string{"none", "back", "even", "generous"} {
 		t.Run(path, func(t *testing.T) {
 			n := bargaining()
@@ -205,11 +214,7 @@ func TestExchangeInterestOnExit(t *testing.T) {
 				n.you.KnownSpells.AddSpell(spellbook.Spell{Name: "A", Magic: data.ArcaneMagic, ResearchCost: cost})
 				n.rival.KnownSpells.AddSpell(spellbook.Spell{Name: "B", Magic: data.ArcaneMagic, ResearchCost: 100})
 			}
-			m := audienceMenu{
-				Talk:        &Talk{UI: &ui.UI{Elements: make(map[ui.UILayer][]*ui.UIElement)}},
-				negotiation: n,
-				speak:       func() {},
-			}
+			m := testAudience(t, n)
 			m.trade()
 			if path == "none" {
 				if r.TradeInterest != 50 || r.TreatyInterest != -30 || r.PeaceInterest != -30 {

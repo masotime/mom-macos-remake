@@ -421,6 +421,20 @@ func (m *audienceMenu) welcome(e *Envoy) {
 		m.addExit("Continue", m.exit)
 		return
 	}
+	// A proposal may include several pages and a second offer. Charge
+	// the audience once, on the final answer, including a refusal.
+	finish := func() {
+		m.adjustInterests(10)
+		switch {
+		case e.wanted.Valid():
+			m.opinion.TradeInterest -= 21 + dice.IntN(30)
+		case e.treaty == data.TreatyNone:
+			m.opinion.PeaceInterest -= 51 + dice.IntN(50)
+		default:
+			m.opinion.TreatyInterest -= 21 + dice.IntN(30)
+		}
+		m.exit()
+	}
 	if e.wanted.Valid() {
 		m.page("Trade " + e.wanted.DisplayName() + " for " + e.spell.DisplayName() + "?")
 		if scale.HD {
@@ -431,9 +445,9 @@ func (m *audienceMenu) welcome(e *Envoy) {
 				m.you.LearnSpell(e.spell)
 				m.rival.LearnSpell(e.wanted)
 			}
-			m.exit()
+			finish()
 		})
-		m.addExit("Decline", m.exit)
+		m.addExit("Decline", finish)
 		return
 	}
 	name := map[data.TreatyType]string{data.TreatyPact: "a wizard pact", data.TreatyAlliance: "an alliance", data.TreatyNone: "peace"}[e.treaty]
@@ -449,7 +463,14 @@ func (m *audienceMenu) welcome(e *Envoy) {
 			}
 		}
 		m.you.SignTreaty(m.rival, e.treaty)
-		m.exit()
+		if e.treaty == data.TreatyNone {
+			// This bonus is specific to accepting the other wizard's peace offer.
+			if m.opinion.VisibleRelation < 80 {
+				m.directChange(20)
+			}
+			m.adjustInterests(20)
+		}
+		finish()
 	}
 	m.AddItem("Accept", true, func() { accept(false) })
 	m.addExit("Decline", func() {
@@ -459,10 +480,10 @@ func (m *audienceMenu) welcome(e *Envoy) {
 		case e.spell.Valid():
 			m.page("I will also teach you " + e.spell.DisplayName() + ".")
 		default:
-			m.exit()
+			finish()
 			return
 		}
 		m.AddItem("Accept", true, func() { accept(true) })
-		m.addExit("Decline", m.exit)
+		m.addExit("Decline", finish)
 	})
 }

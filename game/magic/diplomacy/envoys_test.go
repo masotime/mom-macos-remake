@@ -7,6 +7,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
@@ -56,6 +57,77 @@ func TestBorderIncidents(t *testing.T) {
 	}
 	if borderIncident(w, n.rival, n.you, true) == "" || n.you.ProtectedFrom(n.rival) {
 		t.Fatal("ignored prolonged violation")
+	}
+}
+
+func TestIncomingProposalCosts(t *testing.T) {
+	for _, path := range []string{"notice", "decline", "incentive", "trade", "reject peace", "accept peace", "friendly peace"} {
+		t.Run(path, func(t *testing.T) {
+			n := bargaining()
+			r := n.opinion
+			e := &Envoy{Rival: n.rival, treaty: data.TreatyPact}
+			m := testAudience(t, n)
+			exits := 0
+			m.exit = func() { exits++ }
+			switch path {
+			case "notice":
+				e.Notice = "Hello"
+			case "trade":
+				e.wanted = spellbook.Spell{Name: "A", Magic: data.ArcaneMagic}
+				e.spell = spellbook.Spell{Name: "B", Magic: data.ArcaneMagic}
+			case "incentive":
+				e.gold, n.rival.Gold = 25, 50
+			case "reject peace", "accept peace", "friendly peace":
+				r.Treaty, n.mirror.Treaty = data.TreatyWar, data.TreatyWar
+				r.VisibleRelation = -70
+				if path == "friendly peace" {
+					r.VisibleRelation = 40
+				}
+				e.treaty = data.TreatyNone
+			}
+			m.welcome(e)
+			if path == "incentive" {
+				m.Items[1].Action() // ask for more
+				if exits != 0 || r.TreatyInterest != 0 {
+					t.Fatal("charged before the final answer")
+				}
+			}
+			if path == "decline" || path == "trade" || path == "reject peace" {
+				m.Items[1].Action()
+			} else {
+				m.Items[0].Action()
+			}
+			if exits != 1 {
+				t.Fatalf("%d exits", exits)
+			}
+			a, b, c := r.TreatyInterest, r.TradeInterest, r.PeaceInterest
+			switch path {
+			case "notice":
+				if a != 0 || b != 0 || c != 0 {
+					t.Fatal("charged for a notice")
+				}
+			case "trade":
+				if a != -10 || b < -60 || b > -31 || c != -10 {
+					t.Errorf("trade: %+v", r)
+				}
+			case "decline", "incentive":
+				if a < -60 || a > -31 || b != -10 || c != -10 {
+					t.Errorf("pact: %+v", r)
+				}
+			case "reject peace":
+				if a != -10 || b != -10 || c < -110 || c > -61 || r.VisibleRelation != -70 {
+					t.Errorf("refusal: %+v", r)
+				}
+			default:
+				want := -10
+				if path == "friendly peace" {
+					want = 80
+				}
+				if a != -30 || b != -30 || c < -130 || c > -81 || r.VisibleRelation != want || n.mirror.VisibleRelation != want {
+					t.Errorf("peace: %+v", r)
+				}
+			}
+		})
 	}
 }
 
