@@ -96,3 +96,50 @@ func TestAIProposalThresholds(t *testing.T) {
 		t.Fatal("truce did not expire")
 	}
 }
+
+func TestOffenseEscalatesFromWarningToBrokenPactToWar(t *testing.T) {
+	n := bargaining()
+	n.you.SignTreaty(n.rival, data.TreatyPact)
+	r := n.opinion
+	r.TreatyInterest = -200
+	for i, want := range []data.TreatyType{data.TreatyPact, data.TreatyNone, data.TreatyWar} {
+		r.ActionStrength = -130 // guarantee the reaction and any war roll
+		responseToPlayer(n.you, n.rival, 10+i)
+		if r.Treaty != want || r.Threats != []int{1, 2, 1}[i] {
+			t.Fatalf("incident %d: treaty %v, threats %d", i+1, r.Treaty, r.Threats)
+		}
+	}
+}
+
+func TestOffenseCountsEvenWhenWarRollFails(t *testing.T) {
+	n := bargaining()
+	n.rival.Personality = player.Peaceful
+	r := n.opinion
+	r.TreatyInterest, r.VisibleRelation = -200, -74
+	r.ActionStrength, r.Threats = -1, 2
+	responseToPlayer(n.you, n.rival, 10)
+	if r.Treaty == data.TreatyWar || r.Threats != 3 {
+		t.Fatalf("failed war roll: treaty %v, threats %d", r.Treaty, r.Threats)
+	}
+	r.VisibleRelation, r.ActionStrength, r.Threats = -75, -130, 0
+	responseToPlayer(n.you, n.rival, 11)
+	if r.Treaty != data.TreatyWar {
+		t.Fatal("an already hostile wizard waited for another warning")
+	}
+}
+
+func TestPeaceAfterIncident(t *testing.T) {
+	r := &player.Relationship{Treaty: data.TreatyWar, VisibleRelation: -50, PeaceInterest: 20}
+	best := func(n int) int {
+		if n == 100 {
+			return 99
+		}
+		return 0
+	}
+	if !considerPeace(r, 0, -1, best) {
+		t.Fatal("an offense can prompt peace even below the ordinary willingness cutoff")
+	}
+	if considerPeace(r, 0, 1, best) || considerPeace(r, 0, 0, best) {
+		t.Fatal("positive and absent incidents must not bypass peace interest")
+	}
+}

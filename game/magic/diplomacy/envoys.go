@@ -253,36 +253,70 @@ func positiveEnvoy(human, rival *player.Player) *Envoy {
 	return nil
 }
 
+// A sufficiently angry response to an incident normally starts with a
+// warning. At -75 opinion even the first response goes straight to war.
+func respondToOffense(human, rival *player.Player, strength int, roll func(int) int) {
+	r := human.PlayerRelations[rival]
+	if r.VisibleRelation <= -75 {
+		rival.DeclareWar(human)
+		return
+	}
+	mood := r.HiddenRelation + r.VisibleRelation + rival.Personality.Modifier()
+	if mood+r.TreatyInterest-(1+roll(100)) > -100 {
+		return
+	}
+	r.Threats++
+	if r.Threats == 1 {
+		return
+	}
+	if r.Threats == 2 && r.Treaty != data.TreatyNone {
+		rival.BreakTreaty(human)
+		return
+	}
+	if 1+roll(100) < -(strength + rival.Personality.Modifier()/2) {
+		rival.DeclareWar(human)
+		r.Threats = 1
+	}
+}
+
+func considerPeace(r *player.Relationship, modifier, strength int, roll func(int) int) bool {
+	if strength == 0 {
+		return false
+	}
+	// Negative incidents use the offense gate even at war. Other
+	// reactions first test willingness to discuss a peace treaty.
+	if strength < 0 {
+		if r.Threats == 0 && 1+roll(75) >= -2*strength {
+			return false
+		}
+	} else if 31+roll(100) >= r.PeaceInterest {
+		return false
+	}
+	mood := r.HiddenRelation + r.VisibleRelation + modifier
+	return mood+1+roll(100)+r.PeaceInterest >= 50 && roll(8) == 0
+}
+
 func responseToPlayer(human, rival *player.Player, turn int) *Envoy {
 	r := human.PlayerRelations[rival]
 	v := r.ActionStrength
 	r.ActionStrength = 0
-	base := r.HiddenRelation + r.VisibleRelation + rival.Personality.Modifier()
-	if v < 0 && r.Treaty != data.TreatyWar && r.PeaceCounter == 0 && (r.Threats > 0 || 1+dice.IntN(75) < -2*v) {
-		if r.VisibleRelation <= -75 {
-			rival.DeclareWar(human)
-		} else if base+r.TreatyInterest-1-dice.IntN(100) <= -100 {
-			if r.Threats > 0 {
-				r.Threats++
-			}
-			if r.Threats > 2 || r.Treaty == data.TreatyNone {
-				if 1+dice.IntN(100) < -(v + rival.Personality.Modifier()/2) {
-					rival.DeclareWar(human)
-				}
-				r.Threats = 1
-			} else {
-				rival.BreakTreaty(human)
-			}
-		}
-		return nil
-	}
 	if r.Treaty == data.TreatyWar {
-		if v != 0 && 31+dice.IntN(100) < r.PeaceInterest && base+1+dice.IntN(100)+r.PeaceInterest >= 50 && dice.IntN(8) == 0 {
+		if considerPeace(r, rival.Personality.Modifier(), v, dice.IntN) {
 			return &Envoy{Rival: rival, treaty: data.TreatyNone}
 		}
 		return nil
 	}
-	if dice.IntN(100)+1 < 2*v+3 && dice.IntN(4) == 0 {
+	if v < 0 {
+		if r.PeaceCounter == 0 && (r.Threats > 0 || 1+dice.IntN(75) < -2*v) {
+			respondToOffense(human, rival, v, dice.IntN)
+		}
+		return nil
+	}
+	chance := 2 * v
+	if r.Threats == 0 {
+		chance += 3
+	}
+	if dice.IntN(100)+1 < chance && dice.IntN(4) == 0 {
 		if r.Threats > 0 {
 			r.Threats = 0
 			return nil
