@@ -1248,6 +1248,11 @@ func ApplyAreaDamage(unit UnitDamage, attackStrength int, damageType units.Damag
 }
 
 func areaDamage(unit UnitDamage, attackStrength int, damageType units.Damage, wallDefense int) int {
+    // Both Immolation and a Wall of Fire crossing use Fireball in 1.31.
+    // This includes immunity before rolling and Black Sleep's automatic hits.
+    if damageType == units.DamageImmolation && wallDefense == 0 {
+        return fire(attackStrength, true).damage(unit, ComputeRoll)
+    }
     totalDamage := 0
     health_per_figure := unit.GetMaxHealth() / unit.GetCount()
 

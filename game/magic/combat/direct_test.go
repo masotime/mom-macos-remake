@@ -297,3 +297,24 @@ func TestLifeDrainAgainstSkeletons(t *testing.T) {
 		t.Fatal("protections")
 	}
 }
+
+func TestImmolationAndWallUseFireball(t *testing.T) {
+	// Even perfect attack rolls couldn't inflict full damage through
+	// Invulnerability if the automatic hits from Black Sleep were missed.
+	for _, strength := range []int{4, 5} {
+		troop := units.HighMenSpearmen
+		troop.Count, troop.HitPoints = 4, 8
+		m := strategicFixture(true, units.HighMenSpearmen, troop)
+		u := m.DefendingArmy.units[0]
+		u.AddEnchantment(data.UnitEnchantmentInvulnerability)
+		u.AddCurse(data.UnitCurseBlackSleep)
+		want := strength * u.Figures()
+		if got := areaDamage(u, strength, units.DamageImmolation, 0); got != want {
+			t.Errorf("strength %d vs Black Sleep got %d, want %d", strength, got, want)
+		}
+		u.AddEnchantment(data.UnitEnchantmentRighteousness)
+		if got := areaDamage(u, strength, units.DamageImmolation, 0); got != 0 {
+			t.Errorf("strength %d vs Righteousness got %d", strength, got)
+		}
+	}
+}
