@@ -4,6 +4,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"testing"
 )
 
@@ -91,6 +92,31 @@ func TestRivalGlobalTarget(t *testing.T) {
 	g.doCastSpell(q, spellbook.Spell{Name: "Spell Binding", CastCost: 500, Magic: data.SorceryMagic})
 	if p.HasEnchantment(data.EnchantmentCrusade) || !q.HasEnchantment(data.EnchantmentCrusade) {
 		t.Fatal("rival did not take the spell")
+	}
+}
+
+func TestBindingTransfersWithoutRecastingHolyArms(t *testing.T) {
+	g, caster, owner, _ := conquestFixture()
+	u := units.MakeOverworldUnit(units.HighMenSwordsmen, 1, 1, data.PlaneArcanus)
+	caster.AddUnit(u)
+	u.AddEnchantment(data.UnitEnchantmentHolyWeapon)
+	owner.AddEnchantment(data.EnchantmentHolyArms)
+	// A zero resistance cost guarantees the transfer.
+	g.Model.allSpells.AddSpell(spellbook.Spell{Name: "Holy Arms", Magic: data.LifeMagic})
+	bind := spellbook.Spell{Name: "Spell Binding", Magic: data.SorceryMagic}
+	if !g.dispelGlobal(caster, bind, 500, owner, data.EnchantmentHolyArms) ||
+		owner.HasEnchantment(data.EnchantmentHolyArms) || !caster.HasEnchantment(data.EnchantmentHolyArms) {
+		t.Fatal("Holy Arms did not transfer")
+	}
+	caster.RemoveEnchantment(data.EnchantmentHolyArms)
+	if !u.HasEnchantment(data.UnitEnchantmentHolyWeapon) {
+		t.Error("stealing Holy Arms stripped an existing Holy Weapon")
+	}
+	caster.AddEnchantment(data.EnchantmentHolyArms)
+	g.ApplyGlobalEnchantment(data.EnchantmentHolyArms, caster)
+	caster.RemoveEnchantment(data.EnchantmentHolyArms)
+	if u.HasEnchantment(data.UnitEnchantmentHolyWeapon) {
+		t.Error("casting Holy Arms should still replace Holy Weapon")
 	}
 }
 

@@ -43,8 +43,9 @@ func (g *Game) dispelGlobal(caster *player.Player, action spellbook.Spell, stren
 	}
 	owner.RemoveEnchantment(e)
 	if action.Name == "Spell Binding" && !caster.HasEnchantment(e) {
+		// Binding transfers the ongoing effect. Only a fresh cast causes
+		// diplomatic reactions or replaces paid spells such as Holy Weapon.
 		caster.AddEnchantment(e)
-		g.ApplyGlobalEnchantment(e, caster)
 	}
 	for _, p := range g.Model.Players {
 		p.UpdateUnrest()
