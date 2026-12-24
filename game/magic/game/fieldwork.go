@@ -28,6 +28,15 @@ func constructionPoints(crew []units.StackUnit) int {
 	return total
 }
 
+// Construction uses a distinct two-month entry for the land marker
+// surviving on older maps. Its movement price still follows grassland.
+func roadMonthsAt(tile terrain.Tile, points int) int {
+	if points > 0 && tile.Index(data.PlaneArcanus) == terrain.IndexBugGrass {
+		return max(1, 2/points)
+	}
+	return roadMonths(tile.TerrainType(), points)
+}
+
 func roadMonths(kind terrain.TerrainType, points int) int {
 	if points <= 0 {
 		return 0
@@ -79,7 +88,7 @@ func (game *Game) ComputeRoadTime(path []image.Point, stack *player.UnitStack) i
 		}
 		if !world.ContainsRoad(pt.X, pt.Y) {
 			tile := world.GetTile(pt.X, pt.Y)
-			months += roadMonths(tile.Tile.TerrainType(), points)
+			months += roadMonthsAt(tile.Tile, points)
 			remaining = fraction.Zero()
 		}
 		prev = pt
@@ -121,7 +130,7 @@ func (game *Game) MaybeBuildRoads(stack *player.UnitStack, owner *player.Player)
 	stack.CurrentPath = nil
 	if route[0] == here {
 		tile := world.GetTile(here.X, here.Y)
-		turns := roadMonths(tile.Tile.TerrainType(), constructionPoints(crew))
+		turns := roadMonthsAt(tile.Tile, constructionPoints(crew))
 		if turns == 0 {
 			stack.SetBuildRoadPath(nil)
 			return false
@@ -178,11 +187,12 @@ func (m *GameModel) DoBuildRoads(p *player.Player) {
 		tile := world.GetTile(pt.X, pt.Y)
 		kind := tile.Tile.TerrainType()
 		points := constructionPoints(crew)
-		turns := roadMonths(kind, points)
+		turns := roadMonthsAt(tile.Tile, points)
 		done := turns == 0 || tile.HasRoad()
 		for _, u := range crew {
 			left := u.WorkTurns()
 			if left == 0 {
+				// The old score always used the terrain family, even for the land marker.
 				ratio := float64(roadMonths(kind, 1)) / float64(max(1, roadMonths(kind, 2)))
 				left = turns - oldWork(pt, p.RoadWorkArcanus, p.RoadWorkMyrror, ratio, points)
 			}

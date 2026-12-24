@@ -119,6 +119,39 @@ func TestPurifyInterrupted(t *testing.T) {
 	}
 }
 
+func TestLegacyRoadTime(t *testing.T) {
+	td := spellTestTerrain()
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m, _, _ := raidWorld()
+		m.ArcanusMap.Data, m.MyrrorMap.Data = td, td
+		m.GetMap(plane).Map.Terrain[4][5] = terrain.TileLand.Index(plane)
+		p := m.GetHumanPlayer()
+		p.AddUnit(units.MakeOverworldUnitFromUnit(units.OrcEngineers, 4, 5, plane, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+		m = roundTripFieldwork(t, m)
+		g := Game{Model: m}
+		p = m.GetHumanPlayer()
+		s := p.FindStack(4, 5, plane)
+		route := pathfinding.Path{{4, 5}}
+		if got := g.ComputeRoadTime(route, s); got != 2 {
+			t.Fatalf("%v: land marker estimate = %d months", plane, got)
+		}
+		s.Leader().SetBuildRoadPath(route)
+		if !g.MaybeBuildRoads(s, p) {
+			t.Fatalf("%v: could not start road", plane)
+		}
+		m.DoBuildRoads(p)
+		if m.GetMap(plane).ContainsRoad(4, 5) || s.Leader().WorkTurns() != 1 {
+			t.Fatalf("%v: expected one more month", plane)
+		}
+		m = roundTripFieldwork(t, m)
+		m.DoBuildRoads(m.GetHumanPlayer())
+		w := m.GetMap(plane)
+		if !w.ContainsRoad(4, 5) || w.Map.Terrain[4][5] != terrain.TileLand.Index(plane) {
+			t.Fatalf("%v: missing road or changed legacy terrain", plane)
+		}
+	}
+}
+
 func TestOldRoadSave(t *testing.T) {
 	m, _, _ := raidWorld()
 	p := m.Players[0]
