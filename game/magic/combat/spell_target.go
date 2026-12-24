@@ -22,7 +22,7 @@ func (m *CombatModel) normalTargetWarning(a *Army, spell spellbook.Spell) string
 		message = "No enemy normal units for " + spell.DisplayName() + "."
 	}
 	normal := func(u *ArmyUnit) bool {
-		return u.controller() == target && u.GetRace() != data.RaceFantastic
+		return u.controller() == target && !u.hasFantasticRace()
 	}
 	for _, side := range []*Army{m.AttackingArmy, m.DefendingArmy} {
 		if side != nil && (slices.ContainsFunc(side.deployed, normal) || slices.ContainsFunc(side.units, normal)) {
@@ -80,7 +80,7 @@ func (u *ArmyUnit) targetRating(s spellbook.Spell, friendly bool) int {
 	if u.GetHealth() <= 0 || !shouldAITargetUnit(u, s) {
 		return -1
 	}
-	fantastic := u.GetRace() == data.RaceFantastic
+	fantastic := u.hasFantasticRace()
 	if s.Name == "Dispel Magic" || s.Name == "Dispel Magic True" {
 		return u.dispelValue(friendly)
 	}
@@ -168,7 +168,7 @@ func (u *ArmyUnit) targetRating(s spellbook.Spell, friendly bool) int {
 			return -1
 		}
 	case "Possession":
-		if fantastic || u.Unit.IsHero() {
+		if fantastic {
 			return -1
 		}
 	case "Warp Wood":
@@ -356,7 +356,7 @@ func (u *ArmyUnit) canReceive(s spellbook.Spell) bool {
 	}
 	switch s.Name {
 	case "Eldritch Weapon", "Flame Blade", "Holy Weapon", "Holy Armor", "Heroism":
-		return u.GetRace() != data.RaceFantastic
+		return !u.hasFantasticRace()
 	case "Immolation":
 		return !u.HasAbility(data.AbilityImmolation)
 	case "Cloak of Fear":
@@ -372,5 +372,5 @@ func (u *ArmyUnit) canReceive(s spellbook.Spell) bool {
 	case "Regeneration":
 		return !u.HasAbility(data.AbilityRegeneration)
 	}
-	return s.SpellType != 15 || u.GetRace() != data.RaceFantastic
+	return s.SpellType != 15 || !u.hasFantasticRace()
 }

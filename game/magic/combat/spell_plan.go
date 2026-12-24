@@ -24,7 +24,7 @@ func (m *CombatModel) deadTargets(a *Army, animate bool) []*ArmyUnit {
 				if u.Unit.IsHero() || u.GetRealm() == data.DeathMagic || (team != a && u.HasAbility(data.AbilityMagicImmunity)) {
 					continue
 				}
-			} else if u.GetRace() == data.RaceFantastic {
+			} else if u.hasFantasticRace() {
 				continue
 			}
 			out = append(out, u)

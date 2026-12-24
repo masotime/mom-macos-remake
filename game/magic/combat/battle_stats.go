@@ -83,8 +83,21 @@ func (u *ArmyUnit) bonuses() armyBonuses {
 	return u.Model.armyBonuses(u.Model.GetArmyForTeam(side))
 }
 
+// 1.31 uses the battle race for targeting and Leadership. The Chosen
+// has Life race, but his base unit lacks the fantastic flag. Keep the
+// latter distinction for equipment, experience and weapon enchantments.
+func (u *ArmyUnit) hasFantasticRace() bool {
+	switch u.GetRace() {
+	case data.RaceFantastic:
+		return true
+	case data.RaceHero:
+		return u.GetRealm() == data.LifeMagic // Torin
+	}
+	return false
+}
+
 func (m *CombatModel) GetLeadershipBonus(u *ArmyUnit) int {
-	if u.GetRace() == data.RaceFantastic {
+	if u.hasFantasticRace() {
 		return 0
 	}
 	return u.bonuses().leadership

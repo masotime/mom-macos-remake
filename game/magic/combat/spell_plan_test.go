@@ -345,3 +345,48 @@ func TestRecallGate(t *testing.T) {
 		t.Fatal("1.31 checks the battlefield only for Recall Hero")
 	}
 }
+
+func TestHeroTacticalRace(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	a, b := m.AttackingArmy, m.DefendingArmy
+	a.Player.(*playerlib.Player).Human = true
+	brax := b.AddUnit(hero.MakeHeroSimple(hero.HeroBrax))
+	torin := b.AddUnit(hero.MakeHeroSimple(hero.HeroTorin))
+	for _, u := range []*ArmyUnit{brax, torin} {
+		u.Team, u.Model = TeamDefender, m
+	}
+	m.bonusesReady = true
+	m.bonuses[TeamDefender] = armyBonuses{leadership: 3}
+	if m.GetLeadershipBonus(brax) != 3 || m.GetLeadershipBonus(torin) != 0 {
+		t.Error("only the normal hero should receive Leadership")
+	}
+	heroism := spellbook.Spell{Name: "Heroism", SpellType: 15}
+	if !brax.canReceive(heroism) || torin.canReceive(heroism) {
+		t.Error("normal-unit enchantments should exclude the Chosen")
+	}
+
+	possession := spellbook.Spell{Name: "Possession", SpellType: 16, Magic: data.DeathMagic, CastCost: 35}
+	m.InvokeSpell(&ProxySpellSystem{Model: m}, a, nil, possession, func(bool) {})
+	if len(m.Events) != 1 {
+		t.Fatalf("expected target selection, got %d events", len(m.Events))
+	}
+	event, ok := (<-m.Events).(*CombatEventSelectUnit)
+	if !ok || !event.CanTarget(brax) || event.CanTarget(torin) {
+		t.Error("Possession should allow a normal hero")
+	}
+	// The AI skips normal-curse targets with ten or more resistance.
+	brax.AddCurse(data.UnitCurseMindStorm)
+	if brax.targetRating(possession, false) < 0 || torin.targetRating(possession, false) >= 0 {
+		t.Error("AI should distinguish hero races too")
+	}
+	m.CreatePossessionProjectileEffect(100)(brax)
+	if brax.Team != TeamAttacker || !brax.HasCurse(data.UnitCursePossession) {
+		t.Fatal("successful Possession did not switch control")
+	}
+
+	torin.TakeDamage(torin.GetHealth(), DamageNormal)
+	b.KilledUnits = []*ArmyUnit{torin}
+	if len(m.deadTargets(b, false)) != 0 {
+		t.Error("Raise Dead only accepts normal races")
+	}
+}

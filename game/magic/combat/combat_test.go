@@ -892,9 +892,9 @@ func TestLeadershipBonusMultiple(test *testing.T){
         test.Errorf("Error: valana melee attack power should be %d, got %d", units.HeroValana.MeleeAttackPower + 5 + leadershipBonus, valana.GetMeleeAttackPower())
     }
 
-    // base melee + 5 for lord, + 9 for supermight, + 3 for leadership from torin
-    if torin.GetMeleeAttackPower() != units.HeroTorin.MeleeAttackPower + 5 + 9 + leadershipBonus {
-        test.Errorf("Error: torin melee attack power should be %d, got %d", units.HeroTorin.MeleeAttackPower + 5 + 9 + leadershipBonus, torin.GetMeleeAttackPower())
+    // Torin supplies Leadership but his Life race excludes him from its bonus.
+    if want := units.HeroTorin.MeleeAttackPower + 5 + 9; torin.GetMeleeAttackPower() != want {
+        test.Errorf("Torin melee attack power should be %d, got %d", want, torin.GetMeleeAttackPower())
     }
 
 }

@@ -657,7 +657,7 @@ func (combat *CombatScreen) drawHDTarget(dst *ebiten.Image, x int, spell string,
 		} else if u := combat.Model.HighlightedUnit; u != nil && combat.IsUnitVisible(u) {
 			message, ink = "Cannot target "+units.DisplayName(u.Unit), skin.Negative
 			switch {
-			case spell == "Shatter" && u.GetRace() == data.RaceFantastic:
+			case (spell == "Shatter" || spell == "Possession") && u.hasFantasticRace():
 				message = "Normal units only"
 			case spell == "Shatter" && u.HasCurse(data.UnitCurseShatter):
 				message = "Already shattered"

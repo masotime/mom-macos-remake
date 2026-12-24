@@ -66,7 +66,7 @@ func (m *CombatModel) assess(army *Army) battleSituation {
 	b := battleSituation{allies: len(friends), enemies: len(foes), enchantments: len(enemy.Enchantments), threats: make(map[data.MagicType]int)}
 	total := 0
 	for _, u := range friends {
-		if u.GetRace() != data.RaceFantastic {
+		if !u.hasFantasticRace() {
 			b.normal++
 		}
 		if u.GetDamage() > 0 && u.GetRealm() != data.DeathMagic {
@@ -100,7 +100,7 @@ func (m *CombatModel) assess(army *Army) battleSituation {
 		} else if !u.CanTeleport() {
 			b.ground++
 		}
-		if u.GetRace() == data.RaceFantastic {
+		if u.hasFantasticRace() {
 			b.fantastic++
 			if effectiveResistance(u, data.LifeMagic) < 12 {
 				b.otherworldFigures += n

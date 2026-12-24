@@ -3358,7 +3358,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
 
     // only fantastic units are eligible
     targetFantastic := func (target *ArmyUnit) bool {
-        return target != nil && target.Unit.GetRace() == data.RaceFantastic
+        return target != nil && target.hasFantasticRace()
     }
 
     targetHero := func (target *ArmyUnit) bool {
@@ -3395,7 +3395,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
 
     targetFantasticDeathOrChaos := func (target *ArmyUnit) bool {
         realm := target.GetRealm()
-        if target.Unit.GetRace() == data.RaceFantastic && (realm == data.ChaosMagic || realm == data.DeathMagic) {
+        if target.hasFantasticRace() && (realm == data.ChaosMagic || realm == data.DeathMagic) {
             return true
         }
 
@@ -3595,7 +3595,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
                     return false
                 }
 
-                if target.Unit.GetRace() == data.RaceFantastic {
+                if target.hasFantasticRace() {
                     if target.HasAbility(data.AbilityIllusionsImmunity) {
                         return false
                     }
@@ -3677,7 +3677,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             })
         case "Shatter":
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, func (target *ArmyUnit) bool {
-                return target.GetRace() != data.RaceFantastic && !target.HasCurse(data.UnitCurseShatter)
+                return !target.hasFantasticRace() && !target.HasCurse(data.UnitCurseShatter)
             })
         case "Warp Creature":
             // Combat.c uses EnemyUnit here. Only the AI filters fantastic
@@ -3697,7 +3697,7 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             })
         case "Possession":
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, func (target *ArmyUnit) bool {
-                if target.Unit.IsHero() || target.GetRace() == data.RaceFantastic {
+                if target.hasFantasticRace() {
                     return false
                 }
 
