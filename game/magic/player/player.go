@@ -531,6 +531,22 @@ func (player *Player) FreeHeroSlots() int {
     return count
 }
 
+// EnchantmentRivals returns the wizard rows for global magic, in player
+// order. Active enchantments reveal their owner on these screens even
+// before contact. This does not unlock an audience or a wizard target.
+func (player *Player) EnchantmentRivals(players []*Player) []*Player {
+    var out []*Player
+    for _, other := range players {
+        if other == player || other.Defeated || other.IsNeutral() {
+            continue
+        }
+        if player.IsAwareOf(other) || other.GlobalEnchantments.Size() > 0 {
+            out = append(out, other)
+        }
+    }
+    return out
+}
+
 func (player *Player) GetKnownPlayers() []*Player {
     var out []*Player
 

@@ -338,6 +338,7 @@ func randomizeBookOrder(books int) []int {
 
 func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.Player, diplomacyAction DiplomacyAction) *uilib.UI {
     knownPlayers := player.GetKnownPlayers()
+    enchantmentRivals := player.EnchantmentRivals(enemies)
     slots := 4
     if scale.HD {
         knownPlayers = slices.DeleteFunc(knownPlayers, (*playerlib.Player).IsNeutral)
@@ -366,7 +367,7 @@ func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.
         Cache: magic.Cache,
         Draw: func(ui *uilib.UI, screen *ebiten.Image) {
             if scale.HD {
-                magic.drawHD(screen, player, knownPlayers)
+                magic.drawHD(screen, player, enchantmentRivals)
                 ui.StandardDraw(screen)
                 return
             }
@@ -970,7 +971,7 @@ func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.
             })
         }
 
-        for _, enemy := range knownPlayers {
+        for _, enemy := range enchantmentRivals {
             for _, enchantment := range enemy.GlobalEnchantments.Values() {
                 out = append(out, EnchantmentElement{
                     Enchantment: enchantment,
@@ -1021,7 +1022,7 @@ func (magic *MagicScreen) MakeUI(player *playerlib.Player, enemies []*playerlib.
                 rect = image.Rect(170, (yStart + i * useFont.Height()), 310, (yStart + (i + 1) * useFont.Height()))
             }
             owner := player.Wizard.Name
-            for _, rival := range knownPlayers {
+            for _, rival := range enchantmentRivals {
                 if rival.GetBanner() == enchantment.Banner {
                     owner = rival.Wizard.Name
                     break

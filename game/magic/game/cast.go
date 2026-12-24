@@ -853,8 +853,8 @@ func (game *Game) makeGlobalEnchantmentSelectionUI(caster *playerlib.Player, spe
 
     enabled := true
 
-    // FIXME: only show enchantments of known players?
-    for index, player := range caster.GetKnownPlayers() {
+    rivals := caster.EnchantmentRivals(game.Model.Players)
+    for index, player := range rivals {
         brokenCrystalPicture, _ := game.ImageCache.GetImage("magic.lbx", 51, 0)
         portrait, _ := game.ImageCache.GetImage("lilwiz.lbx", mirror.GetWizardPortraitIndex(player.Wizard.Base, player.GetBanner()), 0)
 
@@ -1010,9 +1010,9 @@ func (game *Game) makeGlobalEnchantmentSelectionUI(caster *playerlib.Player, spe
         }
     }
 
-    for i := range 4 - len(caster.GetKnownPlayers()) {
+    for i := range 4 - len(rivals) {
         crystalPicture, _ := game.ImageCache.GetImage("magic.lbx", 6, 0)
-        index := i + len(caster.GetKnownPlayers())
+        index := i + len(rivals)
         group.AddElement(&uilib.UIElement{
             Layer: 1,
             Draw: func(element *uilib.UIElement, screen *ebiten.Image){

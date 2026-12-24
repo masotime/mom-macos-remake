@@ -1,12 +1,15 @@
 package game
 
 import (
+	"image"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
+	"github.com/kazzmir/master-of-magic/game/magic/util"
 )
 
 func TestInspectWizardWhileTargeting(t *testing.T) {
@@ -72,6 +75,39 @@ func TestInspectWizardWhileTargeting(t *testing.T) {
 			}
 			if choose.Quit.Err() == nil {
 				t.Fatal("second escape did not cancel spell targeting")
+			}
+		})
+	}
+}
+
+func TestTargetGlobalWithoutContact(t *testing.T) {
+	for _, name := range []string{"Disjunction", "Disjunction True", "Spell Binding"} {
+		t.Run(name, func(t *testing.T) {
+			g, h, rival, neutral := conquestFixture()
+			h.AddEnchantment(data.EnchantmentTranquility)
+			neutral.AddEnchantment(data.EnchantmentAwareness)
+			s := spellbook.Spell{Name: name}
+			chosen := false
+			choose := func(e data.Enchantment, owner *player.Player, _ *string, _ image.Rectangle, _ *util.AlphaFadeFunc) {
+				chosen = owner == rival && e == data.EnchantmentHerbMastery
+			}
+			if _, _, cancel, err := g.hdEnchantmentSelection(h, s, choose); err == nil {
+				cancel()
+				t.Fatal("offered a friendly or neutral spell")
+			}
+			rival.AddEnchantment(data.EnchantmentHerbMastery)
+			group, _, cancel, err := g.hdEnchantmentSelection(h, s, choose)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cancel()
+			for _, entry := range group.Elements[1] {
+				if entry.Order == 1 && entry.LeftClick != nil {
+					entry.LeftClick(entry)
+				}
+			}
+			if !chosen || h.IsAwareOf(rival) || rival.IsAwareOf(h) {
+				t.Fatal("targeting a global should work without establishing diplomatic contact")
 			}
 		})
 	}

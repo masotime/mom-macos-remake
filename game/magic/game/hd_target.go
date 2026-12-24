@@ -269,7 +269,7 @@ func (game *Game) hdEnchantmentSelection(caster *player.Player, spell spellbook.
 	// Keep the list stable while a successful selection animates. Removing a
 	// spell from its owner must not move the next target under the pointer.
 	var list []globalChoice
-	for _, other := range caster.GetKnownPlayers() {
+	for _, other := range caster.EnchantmentRivals(game.Model.Players) {
 		for _, e := range slices.SortedFunc(slices.Values(other.GlobalEnchantments.Values()), cmp.Compare) {
 			list = append(list, globalChoice{e, other})
 		}

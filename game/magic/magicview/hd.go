@@ -87,7 +87,7 @@ func researchRate(p *playerlib.Player, power int) string {
 
 // Original controls use two targets per staff. The lock and the bar both
 // get a full-width pointer target. Do not change the share of a locked staff.
-func (m *MagicScreen) drawHD(dst *ebiten.Image, p *playerlib.Player, known []*playerlib.Player) {
+func (m *MagicScreen) drawHD(dst *ebiten.Image, p *playerlib.Player, enchantmentRivals []*playerlib.Player) {
 	uilib.DrawHDPanel(dst, image.Rect(0, 0, 320, 200), 1)
 	skin.Line(dst, 10, 60, 300, .8)
 	d := p.PowerDistribution
@@ -136,7 +136,7 @@ func (m *MagicScreen) drawHD(dst *ebiten.Image, p *playerlib.Player, known []*pl
 	skin.Center(dst, "Overland enchantments", image.Rect(165, 65, 308, 79), 8.4, skin.Gold, 1)
 	skin.Line(dst, 170, 79, 133, .7)
 	n := p.GlobalEnchantments.Size()
-	for _, e := range known {
+	for _, e := range enchantmentRivals {
 		n += e.GlobalEnchantments.Size()
 	}
 	if n == 0 {
