@@ -24,7 +24,7 @@ func TestRetreatSquareScan(t *testing.T) {
 	if lost != 0 || len(moves) != 2 || moves[0].to != image.Pt(13, 3) || moves[1].to != image.Pt(1, 3) {
 		t.Fatalf("wrapped retreat %v, %d", moves, lost)
 	}
-	completeRetreat(p, s, moves)
+	m.completeRetreat(p, s, moves)
 	if p.FindStackByUnit(u).Size() != 9 || p.SelectedStack != p.FindStackByUnit(u) || p.FindStackByUnit(v).Size() != 1 || !s.IsEmpty() || len(p.Stacks) != 2 {
 		t.Fatal("bad stack merge")
 	}
@@ -59,7 +59,7 @@ func TestDefendingPassengerCanReachShore(t *testing.T) {
 	if lost != 0 || len(moves) != 1 || moves[0].unit != passenger || moves[0].to != image.Pt(5, 3) {
 		t.Fatalf("defender should skip open water and flee onto land: %v lost %d", moves, lost)
 	}
-	completeRetreat(p, s, moves)
+	m.completeRetreat(p, s, moves)
 	if passenger.GetHealth() <= 0 || passenger.GetY() != 3 {
 		t.Fatal("passenger drowned before reaching shore")
 	}
@@ -109,5 +109,73 @@ func TestWithdrawOnTimeout(t *testing.T) {
 	withdrawAttackers(p, s, 2, 4, combat.CombatStateStalemate)
 	if u.GetX() != 2 {
 		t.Fatal("attacker still on occupied square")
+	}
+}
+
+func TestDefenderOrdersAfterCombat(t *testing.T) {
+	for _, human := range []bool{true, false} {
+		m, p, _ := raidWorld()
+		if human {
+			p = m.Players[0]
+		}
+		guard := armyMember(p, units.OrcSpearmen, 5)
+		cleric := armyMember(p, units.DarkElfPriests, 5)
+		builder := armyMember(p, units.OrcEngineers, 5)
+		held := armyMember(p, units.OrcSwordsmen, 5)
+		guard.SetBusy(units.BusyStatusPatrol)
+		cleric.SetBusy(units.BusyStatusPurify)
+		cleric.SetWorkTurns(1)
+		builder.SetBusy(units.BusyStatusBuildRoad)
+		builder.SetWorkTurns(2)
+		builder.SetBuildRoadPath([]image.Point{image.Pt(5, 5)})
+		held.SetBusy(units.BusyStatusStasis)
+		held.SetWorkTurns(1)
+		s := p.FindStackByUnit(guard)
+		battleArmy(p, s, combat.CombatLandscapeGrass)
+		if !human && (guard.GetBusy() != units.BusyStatusNone || cleric.GetBusy() != units.BusyStatusNone || len(builder.GetBuildRoadPath()) != 0) {
+			t.Error("computer defenders kept their orders at battle start")
+		}
+		if human && builder.WorkTurns() != 2 {
+			t.Error("interrupted construction before losing ground")
+		}
+		moves, lost := m.planRetreat(p, s, nil)
+		if lost != 0 || len(moves) != 4 {
+			t.Fatal("unexpected losses", lost)
+		}
+		m.completeRetreat(p, s, moves)
+		s = p.FindStackByUnit(guard)
+		if human && (guard.GetBusy() != units.BusyStatusPatrol || s.IsActive(guard) || cleric.GetBusy() != units.BusyStatusPurify || cleric.WorkTurns() != 1) {
+			t.Error("retreat cancelled patrol or purification")
+		}
+		if held.GetBusy() != units.BusyStatusStasis || held.WorkTurns() != 1 || s.IsActive(held) {
+			t.Error("retreat released stasis")
+		}
+		if builder.GetBusy() != units.BusyStatusNone || builder.WorkTurns() != 0 || len(builder.GetBuildRoadPath()) != 0 {
+			t.Error("retreat kept a road order")
+		}
+	}
+}
+
+func TestMarchAfterRetreat(t *testing.T) {
+	m, _, _ := raidWorld()
+	p := m.Players[0]
+	u := armyMember(p, units.OrcSpearmen, 5)
+	v := armyMember(p, units.OrcSwordsmen, 4)
+	p.UpdateUnitLocation(v, 4, 3, m.Plane)
+	s := p.FindStackByUnit(u)
+	p.SelectedStack = s
+	end := image.Pt(8, 4)
+	s.CurrentPath = []image.Point{image.Pt(6, 4), image.Pt(7, 4), end}
+	moves, lost := m.planRetreat(p, s, nil)
+	if lost != 0 {
+		t.Fatal(lost)
+	}
+	m.completeRetreat(p, s, moves)
+	s = p.FindStackByUnit(u)
+	if s.X() != 4 || s.Y() != 3 || p.SelectedStack != s || len(s.CurrentPath) == 0 || s.CurrentPath[len(s.CurrentPath)-1] != end || s.CurrentPath[0].X != 5 {
+		t.Fatalf("did not replot from retreat point: %v", s.CurrentPath)
+	}
+	if p.FindStackByUnit(v) == s || len(p.FindStackByUnit(v).CurrentPath) > 0 {
+		t.Error("standing guard adopted an unrelated route")
 	}
 }

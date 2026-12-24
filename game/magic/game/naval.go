@@ -26,6 +26,9 @@ func battleArmy(owner *player.Player, stack *player.UnitStack, landscape combat.
 	}
 	army.Island = island
 	for _, u := range stack.Units() {
+		if !owner.IsHuman() {
+			interruptOrders(u)
+		}
 		if floatingIsland(u) || !water && u.IsSailing() && !u.IsFlying() ||
 			water && u.IsLandWalker() && !island && !wind {
 			army.AddNoncombatant(u)

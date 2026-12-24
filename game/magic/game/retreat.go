@@ -38,7 +38,6 @@ func (m *GameModel) planRetreat(p *player.Player, s *player.UnitStack, recalled 
 	var pending []units.StackUnit
 	for _, u := range s.Units() {
 		if u.GetHealth() > 0 && !slices.Contains(recalled, u) {
-			u.SetBusy(units.BusyStatusNone)
 			pending = append(pending, u)
 		}
 	}
@@ -121,19 +120,65 @@ func (m *GameModel) planRetreat(p *player.Player, s *player.UnitStack, recalled 
 	return moves, len(pending)
 }
 
-func completeRetreat(p *player.Player, s *player.UnitStack, moves []escapeMove) {
-	selected := s == p.SelectedStack
+func (m *GameModel) completeRetreat(p *player.Player, s *player.UnitStack, moves []escapeMove) {
+	var follow units.StackUnit
+	// An ordinary Go To stores the destination. A construction route only
+	// makes sense from the square where the crew started work.
+	march := p.IsHuman() && len(s.CurrentPath) > 0 && !slices.ContainsFunc(s.Units(), buildingRoad)
+	var parties [][]units.StackUnit
 	for _, move := range moves {
 		u := move.unit
 		if u.GetHealth() <= 0 || p.FindStackByUnit(u) != s {
 			continue
 		}
+		if !p.IsHuman() || buildingRoad(u) {
+			interruptOrders(u)
+		}
 		plane := u.GetPlane()
+		if follow == nil && p.SelectedStack == s {
+			follow = u
+		}
 		p.UpdateUnitLocation(u, move.to.X, move.to.Y, plane)
 		p.LiftFogSquare(move.to.X, move.to.Y, u.GetSightRange(), plane)
-		if selected {
-			p.SelectedStack = p.FindStackByUnit(u)
-			selected = false
+		landed := p.FindStackByUnit(u)
+		if u.GetBusy() != units.BusyStatusNone {
+			landed.SetActive(u, false)
+		} else if march {
+			// planRetreat emits all moves to one destination together.
+			if len(parties) == 0 || !landed.ContainsUnit(parties[len(parties)-1][0]) {
+				parties = append(parties, nil)
+			}
+			i := len(parties) - 1
+			parties[i] = append(parties[i], u)
 		}
 	}
+	for _, members := range parties {
+		// Leave any waiting troops behind. Do not separate passengers
+		// from a Wind Walker supporting them on the landing square.
+		party := player.MakeUnitStackFromUnits(members)
+		if m.GetMap(party.Plane()).GetTile(party.X(), party.Y()).Tile.IsWater() && len(party.Stranded()) > 0 {
+			continue
+		}
+		party.CurrentPath = s.CurrentPath
+		if m.replanMarch(p, party, 0) {
+			landed := p.FindStackByUnit(members[0])
+			group := p.SplitStack(landed, members)
+			group.CurrentPath = party.CurrentPath
+			group.EnableMovers()
+		}
+	}
+	if follow != nil {
+		p.SelectedStack = p.FindStackByUnit(follow)
+	}
+}
+
+func buildingRoad(u units.StackUnit) bool {
+	return u.GetBusy() == units.BusyStatusBuildRoad || len(u.GetBuildRoadPath()) > 0
+}
+
+func interruptOrders(u units.StackUnit) {
+	if u.GetBusy() != units.BusyStatusStasis {
+		u.SetBusy(units.BusyStatusNone)
+	}
+	u.SetBuildRoadPath(nil)
 }

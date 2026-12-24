@@ -4668,6 +4668,9 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         defender.AttackedBy(attacker)
     }
     groups := defenseGroups(defender, defenderStack)
+    if !defender.IsHuman() {
+        for _, group := range groups { group.CurrentPath = nil }
+    }
     defenderStack = playerlib.CombinedArmy(groups)
     x, y, plane := defenderStack.X(), defenderStack.Y(), attackerStack.Plane()
     if game.GetMap(plane).HasOpenTower(x, y) {
@@ -4784,7 +4787,7 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         moves, lost := game.Model.planRetreat(defender, defenderStack, recalledDefenders)
         combatModel.DiedWhileFleeing += lost
         defeatedDefenders += lost
-        for _, group := range groups { defer completeRetreat(defender, group, moves) }
+        for _, group := range groups { defer game.Model.completeRetreat(defender, group, moves) }
     } else if landscape == combat.CombatLandscapeWater {
         // Fleeing defenders test support at the destination above. Even
         // after losing a carrier, a passenger can escape onto nearby land.
