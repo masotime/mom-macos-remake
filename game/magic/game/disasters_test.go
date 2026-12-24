@@ -149,7 +149,8 @@ func TestRiftReselectsLivingDefenders(t *testing.T) {
 	last := armyMember(p, immune, 6)
 	g := Game{Model: m, Events: make(chan GameEvent, 10)}
 	draws := 0
-	g.chaosRifts(p, func(n int) int {
+	var lost []string
+	g.citySpellTurn(p, c, func(n int) int {
 		if n == 100 {
 			return 99
 		}
@@ -161,8 +162,8 @@ func TestRiftReselectsLivingDefenders(t *testing.T) {
 			t.Fatal("selected a dead defender")
 		}
 		return 0
-	})
-	if draws != 5 || p.UnitCount() != 1 || last.GetDamage() != 0 || len(g.Events) != 1 {
+	}, &lost)
+	if draws != 5 || p.UnitCount() != 1 || last.GetDamage() != 0 || len(lost) != 1 {
 		t.Fatal("bolt count, survivor or loss report")
 	}
 }

@@ -6408,9 +6408,10 @@ func (game *Game) DoNextUnit(player *playerlib.Player){
 
 func (game *Game) advanceCities(player *playerlib.Player) {
     var removeCities []*citylib.City
+    var riftLosses []string
 
     for _, city := range player.GetCities() {
-        cityEvents := city.DoNextTurn(game.GetMap(city.Plane))
+        cityEvents := city.AdvanceGrowthAndProduction()
         for _, event := range cityEvents {
             switch event.(type) {
             case *citylib.CityEventPopulationGrowth:
@@ -6524,12 +6525,16 @@ func (game *Game) advanceCities(player *playerlib.Player) {
                 }
             }
         }
+        if city.Population > 0 {
+            game.citySpellTurn(player, city, dice.IntN, &riftLosses)
+            city.ResetCitizens()
+        }
     }
 
     for _, city := range removeCities {
         player.RemoveCity(city)
     }
-    game.chaosRifts(player, dice.IntN)
+    game.reportSpellEvents("Chaos Rift", riftLosses)
 }
 
 func (game *Game) selectTurnStack(player *playerlib.Player) {

@@ -276,15 +276,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
             game.doCastCityEnchantment(spell, player, LocationTypeFriendlyCity, data.CityEnchantmentProsperity)
         case "Consecration":
             after := func (city *citylib.City) bool {
-                // Remove all the city curses from the targeted city on cast (https://masterofmagic.fandom.com/wiki/Consecration)
-                // Wiki specifies only the following ones as city curses
-                city.RemoveEnchantments(
-                    data.CityEnchantmentChaosRift,
-                    data.CityEnchantmentCursedLands,
-                    data.CityEnchantmentEvilPresence,
-                    data.CityEnchantmentFamine,
-                    data.CityEnchantmentPestilence,
-                )
+                city.Consecrate(game.GetMap(city.Plane))
                 return true
             }
             game.doCastCityEnchantmentFull(spell, player, LocationTypeFriendlyCity, data.CityEnchantmentConsecration, noCityCallback, after)

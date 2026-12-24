@@ -169,7 +169,7 @@ func TestTownGrowthAndDifficulty(t *testing.T) {
 	c.AddBuilding(building.BuildingFortress)
 	c.ProducingUnit = units.HighMenSettlers
 	c.Production = 300
-	c.DoNextTurn(nil)
+	c.AdvanceGrowthAndProduction()
 	if c.CanRecruitSettlers() || c.Population < 1000 || c.ProducingBuilding != building.BuildingHousing {
 		t.Fatal("last settler abandoned capital")
 	}
@@ -231,7 +231,7 @@ func TestGaiaRestoresCorrectLatitude(t *testing.T) {
 		}
 	}
 	c := &City{X: 0, Y: 4}
-	c.restoreLand(w, func(n int) int { return 0 })
+	c.RestoreLand(w, func(n int) int { return 0 })
 	for x := range w.Width() {
 		for y := range w.Height() {
 			want := terrain.Desert

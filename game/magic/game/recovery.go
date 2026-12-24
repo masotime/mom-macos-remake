@@ -49,6 +49,15 @@ func recoverHits(u units.StackUnit, divisor int, healer bool, roll func(int) int
 	u.AdjustHealth(amount)
 }
 
+// These unit effects precede the Time Stop test for experience and
+// ordinary healing. Resolve Stasis against the pre-promotion resistance.
+func unitMagic(u units.StackUnit, herbs bool, roll func(int) int) {
+	if herbs {
+		recoverHits(u, 1, false, roll)
+	}
+	advanceStasis(u, roll)
+}
+
 // The two passes matter. Heroes gain their monthly point before the army
 // checks for the best Armsmaster. A temporary split on one tile does not
 // isolate the other soldiers from that training or from the Healer.
@@ -59,7 +68,9 @@ func (game *Game) advanceTroops(p *player.Player, roll func(int) int) {
 	}
 	training := make(map[data.PlanePoint]int)
 	firstHealer := make(map[data.PlanePoint]int)
+	herbs := p.HasEnchantment(data.EnchantmentHerbMastery)
 	for i, u := range roster {
+		unitMagic(u, herbs, roll)
 		if !u.IsUndead() && u.GetRawUnit().Race != data.RaceFantastic {
 			game.AddExperience(p, u, 1)
 		}
@@ -77,13 +88,11 @@ func (game *Game) advanceTroops(p *player.Player, roll func(int) int) {
 			game.AddExperience(p, u, bonus)
 		}
 		divisor := 20
-		full := p.HasEnchantment(data.EnchantmentHerbMastery)
 		if c := p.FindCity(pt.X, pt.Y, pt.Plane); c != nil {
 			divisor = 10
 			if c.Buildings.Contains(building.BuildingAnimistsGuild) {
 				divisor = 6
 			}
-			full = full || c.HasEnchantment(data.CityEnchantmentStreamOfLife)
 		}
 		healer, hasHealer := firstHealer[pt]
 		// In 1.31, after a Healer processes a tile, its "already healed"
@@ -91,11 +100,7 @@ func (game *Game) advanceTroops(p *player.Player, roll func(int) int) {
 		if hasHealer && i > healer {
 			divisor = 66
 		}
-		if full {
-			divisor = 1
-		}
 		recoverHits(u, divisor, hasHealer, roll)
-		advanceStasis(u, roll)
 	}
 	refreshMoves(p)
 }

@@ -139,11 +139,29 @@ func TestEventVictimAndMessages(t *testing.T) {
 		t.Fatal("rival notice")
 	}
 	e, _ = g.tryEvent(RandomEventPiracy, other, lastEvent)
-	if e == nil || other.Gold != 53 {
-		t.Fatal("half the gold, rounded down")
+	if e == nil || other.Gold != 55 || !strings.Contains(e.Message, "50 gold") {
+		t.Fatal("pirates take half the gold rounded down to tens")
 	}
 	if e, _ = g.tryEvent(RandomEventPiracy, other, firstEvent); e != nil {
 		t.Fatal("broke")
+	}
+}
+
+func TestPiracyLoot(t *testing.T) {
+	g, p, _ := eventFixture()
+	for _, tc := range []struct{ gold, face, loot int }{
+		{100, 0, 30}, {133, 0, 30}, {134, 0, 40}, {198, 20, 90}, {999, 10, 390}, {32000, 20, 16000},
+	} {
+		p.Gold = tc.gold
+		e, _ := g.tryEvent(RandomEventPiracy, p, func(n int) int {
+			if n != 21 {
+				t.Fatal("expected 30–50%")
+			}
+			return tc.face
+		})
+		if e == nil || p.Gold != tc.gold-tc.loot {
+			t.Errorf("at %d%% of %d, lost %d, want %d", 30+tc.face, tc.gold, tc.gold-p.Gold, tc.loot)
+		}
 	}
 }
 

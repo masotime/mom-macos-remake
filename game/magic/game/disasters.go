@@ -106,12 +106,19 @@ func (g *Game) stormBuildings(c *city.City, percent int, roll func(int) int, hum
 	}
 }
 
-func (g *Game) chaosRifts(p *player.Player, roll func(int) int) {
-	var lost []string
-	for _, c := range p.GetCities() {
-		if !c.HasEnchantment(data.CityEnchantmentChaosRift) {
-			continue
+// Resolve each town in order. Nightshade gets its chance after the
+// current month's lightning. It cannot prevent a bolt retroactively.
+func (g *Game) citySpellTurn(p *player.Player, c *city.City, roll func(int) int, lost *[]string) {
+	world := g.GetMap(c.Plane)
+	if c.HasEnchantment(data.CityEnchantmentConsecration) {
+		c.Consecrate(world)
+	}
+	if c.HasEnchantment(data.CityEnchantmentStreamOfLife) {
+		for _, u := range c.GetGarrison() {
+			recoverHits(u, 1, false, roll)
 		}
+	}
+	if c.HasEnchantment(data.CityEnchantmentChaosRift) {
 		for range 5 {
 			// A dead target is removed before the next lightning bolt.
 			defenders := c.GetGarrison()
@@ -122,14 +129,17 @@ func (g *Game) chaosRifts(p *player.Player, roll func(int) int) {
 			strikeUnit(u, "Chaos Rift", roll)
 			if u.GetHealth() <= 0 {
 				if p.IsHuman() {
-					lost = append(lost, fmt.Sprintf("%s fell at %s.", units.DisplayName(u), c.Name))
+					*lost = append(*lost, fmt.Sprintf("%s fell at %s.", units.DisplayName(u), c.Name))
 				}
 				g.Model.spellCasualty(p, u)
 			}
 		}
-		g.stormBuildings(c, 5, roll, p.IsHuman(), &lost)
+		g.stormBuildings(c, 5, roll, p.IsHuman(), lost)
 	}
-	g.reportSpellEvents("Chaos Rift", lost)
+	if c.HasEnchantment(data.CityEnchantmentGaiasBlessing) {
+		c.RestoreLand(world, roll)
+	}
+	c.MaybeDispelNightshade()
 }
 
 func (g *Game) meteorStorm(caster *player.Player, roll func(int) int) {

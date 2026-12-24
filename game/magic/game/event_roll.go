@@ -194,6 +194,7 @@ func (g *Game) tryEvent(kind RandomEventType, p *player.Player, roll func(int) i
 			return nil, nil
 		}
 		gold := p.Gold * (30 + roll(21)) / 100
+		gold -= gold % 10 // Pirates take whole tens after calculating their share.
 		p.Gold -= gold
 		return MakePiracyEvent(turn, gold, p), nil
 	case RandomEventGift:

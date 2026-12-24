@@ -200,3 +200,39 @@ func TestTownCounterDefenderNotices(t *testing.T) {
 		}
 	}
 }
+
+func TestConsecrationOnCastAndEachMonth(t *testing.T) {
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		g, h, p, _ := turnWorld()
+		// Make the rival choose Consecration deterministically.
+		h.Wizard.Books = []data.WizardBook{{Magic: data.DeathMagic, Count: 7}, {Magic: data.ChaosMagic, Count: 4}}
+		g.Model.TurnNumber = 80
+		c := p.GetCities()[0]
+		c.Plane = plane
+		c.AddBuilding(building.BuildingFortress)
+		world := g.GetMap(plane)
+		for pass := range 2 {
+			for x := -2; x <= 3; x++ {
+				for y := -2; y <= 2; y++ {
+					world.SetCorruption(world.WrapX(c.X+x), c.Y+y)
+				}
+			}
+			c.AddEnchantment(data.CityEnchantmentCursedLands, h.GetBanner())
+			if pass == 0 {
+				g.doCastSpell(p, spellbook.Spell{Name: "Consecration"})
+			} else {
+				g.advanceCities(p)
+			}
+			if !c.HasEnchantment(data.CityEnchantmentConsecration) || c.HasEnchantment(data.CityEnchantmentCursedLands) {
+				t.Errorf("curse survived pass %d on %v", pass, plane)
+			}
+			for x := -2; x <= 3; x++ {
+				for y := -2; y <= 2; y++ {
+					if world.HasCorruption(world.WrapX(c.X+x), c.Y+y) != (x == 3) {
+						t.Fatalf("wrong cleanup on %v pass %d at offset (%d,%d)", plane, pass, x, y)
+					}
+				}
+			}
+		}
+	}
+}

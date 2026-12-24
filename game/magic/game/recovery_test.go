@@ -67,7 +67,8 @@ func TestHealerOrderAndFullHealing(t *testing.T) {
 	p.GlobalEnchantments.Remove(data.EnchantmentHerbMastery)
 	p.GetCities()[0].AddEnchantment(data.CityEnchantmentStreamOfLife, p.GetBanner())
 	late.AdjustHealth(-25)
-	g.advanceTroops(p, func(int) int { return 0 })
+	var lost []string
+	g.citySpellTurn(p, p.GetCities()[0], func(int) int { return 0 }, &lost)
 	if late.GetHealth() != 30 || death.GetHealth() != before {
 		t.Fatal("Stream of Life eligibility")
 	}
@@ -122,5 +123,47 @@ func TestHeroEnchantedAbilities(t *testing.T) {
 	h.AddAbility(data.AbilityCharmed)
 	if combat.GetResistanceFor(h, data.NatureMagic) != base+40 || combat.GetResistanceFor(h, data.SorceryMagic) != base+30 {
 		t.Fatal("Charmed or exclusive elemental modifier")
+	}
+}
+
+func TestTimeStopUnitMagicAndSales(t *testing.T) {
+	g, p, q, _ := turnWorld()
+	p.AddEnchantment(data.EnchantmentTimeStop)
+	p.Mana = 200
+	p.GetCities()[0].SoldBuilding = true
+	q.AddEnchantment(data.EnchantmentHerbMastery)
+	s := monsterStack(q, units.OrcSpearmen, units.ShadowDemons)
+	for _, u := range s.Units() {
+		u.AdjustHealth(-2)
+	}
+	applyStasis(s)
+	g.EndOfTurn()
+	if p.GetCities()[0].SoldBuilding {
+		t.Error("the caster's sale allowance did not reset")
+	}
+	if s.Leader().GetDamage() != 0 || s.Units()[1].GetDamage() != 2 {
+		t.Error("Herb Mastery should still heal eligible troops")
+	}
+	for _, u := range s.Units() {
+		if u.GetBusy() != units.BusyStatusStasis || u.WorkTurns() != 0 || u.GetExperience() != 0 {
+			t.Errorf("Stasis should tick without training: %v, delay %d, XP %d", u.GetBusy(), u.WorkTurns(), u.GetExperience())
+		}
+	}
+}
+
+func TestStreamOfLifeBeforeArmyRecovery(t *testing.T) {
+	g, p, _, _ := turnWorld()
+	c := p.GetCities()[0]
+	c.AddEnchantment(data.CityEnchantmentStreamOfLife, p.GetBanner())
+	u := armyMember(p, units.GreatDrake, c.X)
+	u.AdjustHealth(-15)
+	g.advanceCities(p)
+	if u.GetDamage() != 0 {
+		t.Errorf("wounds still present after the town phase: %d", u.GetDamage())
+	}
+	u.AdjustHealth(-15)
+	g.advanceTroops(p, func(n int) int { return n - 1 })
+	if u.GetDamage() != 12 {
+		t.Errorf("later wounds should only receive natural healing: %d", u.GetDamage())
 	}
 }

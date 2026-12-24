@@ -1206,8 +1206,29 @@ func (city *City) IsProtectedAgainst(magic data.MagicType) bool {
     return false
 }
 
-// Gaia heals the entire five-by-five square, including its four corners.
-func (city *City) restoreLand(world *maplib.Map, roll func(int) int) {
+// Consecrate clears curses and corruption both on casting and every month.
+// Unlike a catchment, the area includes all four corners.
+func (city *City) Consecrate(world *maplib.Map) {
+    city.RemoveEnchantments(
+        data.CityEnchantmentChaosRift,
+        data.CityEnchantmentCursedLands,
+        data.CityEnchantmentEvilPresence,
+        data.CityEnchantmentFamine,
+        data.CityEnchantmentPestilence,
+    )
+    if world == nil {
+        return
+    }
+    for dx := -2; dx <= 2; dx++ {
+        x := world.WrapX(city.X + dx)
+        for y := max(0, city.Y-2); y <= min(world.Height()-1, city.Y+2); y++ {
+            world.RemoveCorruption(x, y)
+        }
+    }
+}
+
+// RestoreLand applies Gaia's Blessing to the entire five-by-five square.
+func (city *City) RestoreLand(world *maplib.Map, roll func(int) int) {
     for dx := -2; dx <= 2; dx++ {
         x := world.WrapX(city.X + dx)
         for y := max(0, city.Y-2); y <= min(world.Height()-1, city.Y+2); y++ {
@@ -1228,8 +1249,8 @@ func (city *City) restoreLand(world *maplib.Map, roll func(int) int) {
     }
 }
 
-func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
-    // Stream of Life healing belongs to the army recovery pass.
+// AdvanceGrowthAndProduction produces recruits before garrison spells resolve.
+func (city *City) AdvanceGrowthAndProduction() []CityEvent {
     var cityEvents []CityEvent
     if city.Outpost {
         event := city.GrowOutpost()
@@ -1237,8 +1258,6 @@ func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
             cityEvents = append(cityEvents, event)
         }
     } else {
-
-        city.SoldBuilding = false
 
         oldPopulation := city.Population
         city.advancePopulation()
@@ -1297,22 +1316,6 @@ func (city *City) DoNextTurn(mapObject *maplib.Map) []CityEvent {
             cityEvents = append(cityEvents, &CityEventCityAbandoned{})
         }
     }
-
-    if city.HasEnchantment(data.CityEnchantmentGaiasBlessing) {
-        city.restoreLand(mapObject, dice.IntN)
-    }
-
-    if city.HasEnchantment(data.CityEnchantmentConsecration) {
-        // At the beginning of each turn, all tiles in a 5x5 square (minus corners) around any city with Consecration should lose corruption
-        for point, _ := range city.GetCatchmentArea() {
-            mapObject.RemoveCorruption(point.X, point.Y)
-        }
-    }
-
-    city.MaybeDispelNightshade()
-
-    // update minimum farmers
-    city.ResetCitizens()
 
     return cityEvents
 }

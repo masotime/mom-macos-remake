@@ -109,6 +109,9 @@ func (g *Game) settleMonth() {
 			g.advanceCities(p)
 		}
 	}
+	m.reactToMaintainedMagic()
+	g.worldEnchantments()
+	// A monthly review must see the buildings left after Meteor Storm.
 	if m.GrandVizier && len(m.Players) > 0 {
 		if p := m.GetHumanPlayer(); active(p) {
 			for _, c := range p.GetCities() {
@@ -116,8 +119,6 @@ func (g *Game) settleMonth() {
 			}
 		}
 	}
-	m.reactToMaintainedMagic()
-	g.worldEnchantments()
 	for _, p := range m.Players {
 		if active(p) {
 			g.makeOffers(p)
@@ -154,12 +155,19 @@ func (g *Game) EndOfTurn() {
 		if p.Skip || p.Defeated {
 			continue
 		}
+		for _, c := range p.GetCities() {
+			c.SoldBuilding = false
+		}
 		if caster == nil || p == caster {
 			if !p.IsNeutral() {
 				p.AdvanceCasting()
 			}
 			g.advanceTroops(p, dice.IntN)
 		} else {
+			herbs := p.HasEnchantment(data.EnchantmentHerbMastery)
+			for u := range p.Units() {
+				unitMagic(u, herbs, dice.IntN)
+			}
 			refreshMoves(p)
 		}
 		p.Gold = min(player.ReserveLimit, p.Gold)
