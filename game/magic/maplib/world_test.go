@@ -184,3 +184,31 @@ func TestStoredRiverAndOreSurviveGenerationChanges(t *testing.T) {
 		}
 	}
 }
+
+func TestEnclosedLakeTradeWithoutPort(t *testing.T) {
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m := blankPlane(campaignTerrain(), plane, nil)
+		last := m.Width() - 1
+		for _, x := range []int{last, 0, 1} {
+			for y := 1; y <= 3; y++ {
+				m.Map.Terrain[x][y] = terrain.TileGrasslands1.Index(plane)
+			}
+		}
+		for _, water := range []int{terrain.IndexLake, terrain.IndexLake1, terrain.IndexLake4, 0, 0x13} {
+			m.Map.Terrain[last][2] = terrain.GetTile(water).Index(plane)
+			if !m.IsWater(last, 2) || m.GetGoldBonus(0, 2) != 10 {
+				t.Fatalf("lost water or trade on %v tile %#x", plane, water)
+			}
+			wantPort := water != terrain.IndexLake
+			if m.OnShore(0, 2) != wantPort {
+				t.Errorf("port on %v next to %#x, want %t", plane, water, wantPort)
+			}
+			m.Map.Terrain[0][2] = terrain.GetTile(terrain.IndexRiverMStart).Index(plane)
+			river := m.GetTile(0, 2)
+			if river.IsRiverMouth(m) != wantPort || m.GetGoldBonus(0, 2) != 30 {
+				t.Errorf("river trade or mouth on %v next to %#x", plane, water)
+			}
+			m.Map.Terrain[0][2] = terrain.TileGrasslands1.Index(plane)
+		}
+	}
+}

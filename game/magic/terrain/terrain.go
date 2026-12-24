@@ -344,6 +344,12 @@ func (tile Tile) IsWater() bool {
     }
 }
 
+// IsSea is the 1.31 coast test for ports and river mouths. An enclosed
+// lake supports water movement and trade but has no access to the sea.
+func (tile Tile) IsSea() bool {
+    return tile.index != IndexLake && tile.IsWater()
+}
+
 func (tile Tile) IsLakeWithFlow() bool {
     switch tile.index {
         case IndexLake1, IndexLake2, IndexLake3, IndexLake4: return true

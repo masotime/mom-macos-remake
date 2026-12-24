@@ -689,7 +689,7 @@ func (tile *FullTile) IsTouchingShore(mapObject *Map, cardinal bool) bool {
             }
 
             tile := mapObject.GetTile(tile.X + dx, tile.Y + dy)
-            if tile.Tile.IsShore() {
+            if tile.Tile.IsSea() {
                 return true
             }
         }
@@ -1507,7 +1507,7 @@ func (mapObject *Map) GetTileImage(tileX int, tileY int, animationCounter uint64
 
 func (mapObject *Map) OnShore(x int, y int) bool {
     tile := mapObject.GetTile(x, y)
-    return tile.adjacentWater(mapObject, nil)
+    return tile.IsTouchingShore(mapObject, false)
 }
 
 func (mapObject *Map) ByRiver(x int, y int) bool {
