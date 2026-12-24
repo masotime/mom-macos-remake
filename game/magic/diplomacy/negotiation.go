@@ -6,7 +6,6 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
-	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
@@ -33,11 +32,7 @@ func newNegotiation(you, rival *player.Player, year int, world World) negotiatio
 				value := 0
 				for _, s := range world.FindStacksOnContinent(fort.X, fort.Y, fort.Plane, p) {
 					for _, u := range s.Units() {
-						if h, ok := u.(*hero.Hero); ok {
-							value += h.BaseHireFee()
-						} else {
-							value += u.GetProductionCost()
-						}
+						value += u.GetRawUnit().StrategicCost()
 					}
 				}
 				return value

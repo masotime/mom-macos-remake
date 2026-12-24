@@ -76,8 +76,6 @@ func TestRetailUnits(t *testing.T) {
 	for _, h := range hero.AllHeroTypes() {
 		heroes[h.GetUnit().GetId()] = h
 	}
-	// These temporary combat creatures have no monthly upkeep in a campaign.
-	temporary := []units.UnitId{units.Demon.GetId(), units.PhantomBeast.GetId(), units.PhantomWarrior.GetId(), units.FireElemental.GetId(), units.AirElemental.GetId(), units.EarthElemental.GetId()}
 	roster := map[units.UnitId]bool{}
 	for _, u := range units.AllUnits {
 		if roster[u.GetId()] {
@@ -119,6 +117,7 @@ func TestRetailUnits(t *testing.T) {
 			}
 		}
 		cost := int(binary.LittleEndian.Uint16(r[10:]))
+		check("value", u.StrategicCost(), cost)
 		if i < 35 {
 			check("race", u.Race, data.RaceHero)
 			if i == 34 {
@@ -134,7 +133,6 @@ func TestRetailUnits(t *testing.T) {
 				check("hire fee", hero.MakeHeroSimple(h).BaseHireFee(), cost)
 			}
 		} else {
-			check("value", u.StrategicCost(), cost)
 			if i < 154 {
 				if r[13] == 14 {
 					race = data.RaceAll
@@ -174,7 +172,9 @@ func TestRetailUnits(t *testing.T) {
 			if u.Name != "Spearmen" && !(race == data.RaceDwarf && u.Name == "Swordsmen") && !u.HasAbility(data.AbilityNoble) {
 				gold = (cost + 49) / 50
 			}
-		case !slices.Contains(temporary, id):
+		default:
+			// A tactical summon never reaches the monthly payroll. If the
+			// same type persists on the map it pays the ordinary table rate.
 			mana = int(r[12])
 		}
 		check("gold", u.UpkeepGold, gold)

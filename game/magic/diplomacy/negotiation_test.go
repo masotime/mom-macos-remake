@@ -3,16 +3,40 @@ package diplomacy
 import (
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 func bargaining() negotiation {
 	human := player.MakePlayer(setup.WizardCustom{Banner: data.BannerRed}, true, 4, 4, nil, nil)
 	ai := player.MakePlayer(setup.WizardCustom{Banner: data.BannerGreen}, false, 4, 4, nil, nil)
 	return newNegotiation(human, ai, 1405, nil)
+}
+
+type fortressWorld struct{}
+
+func (fortressWorld) GetTurnNumber() uint64 { return 100 }
+func (fortressWorld) FindStacksOnContinent(_, _ int, _ data.Plane, p *player.Player) []*player.UnitStack {
+	return p.Stacks
+}
+
+func TestBargainingIncludesSummonsAndTheChosen(t *testing.T) {
+	n := bargaining()
+	fortress := city.MakeCity("Capital", 2, 2, data.RaceHighMen, nil, nil, nil, nil)
+	fortress.AddBuilding(building.BuildingFortress)
+	n.rival.AddCity(fortress)
+	n.you.AddUnit(units.MakeOverworldUnit(units.WarBear, 3, 1, data.PlaneArcanus))
+	n.rival.Stacks = []*player.UnitStack{player.MakeUnitStackFromUnits([]units.StackUnit{hero.MakeHeroSimple(hero.HeroTorin)})}
+	n = newNegotiation(n.you, n.rival, 1405, fortressWorld{})
+	if n.invading != 70 || n.defending != 600 {
+		t.Fatalf("fortress pressure %d against %d", n.invading, n.defending)
+	}
 }
 
 func TestTreatyThresholdAndConsideration(t *testing.T) {

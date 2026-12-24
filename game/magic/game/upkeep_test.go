@@ -292,3 +292,19 @@ func TestCombatUpkeepForecast(t *testing.T) {
 		t.Fatal("missed Time Stop bill")
 	}
 }
+
+func TestPersistentSummonUpkeep(t *testing.T) {
+	// These are normally temporary combat summons. If a campaign
+	// contains one on the world map, its type still has upkeep.
+	_, p, _, _ := conquestFixture()
+	for _, raw := range []units.Unit{units.Demon, units.FireElemental, units.EarthElemental, units.AirElemental, units.PhantomBeast, units.PhantomWarrior} {
+		p.AddUnit(units.MakeOverworldUnit(raw, 1, 1, data.PlaneArcanus))
+	}
+	if n := p.TotalUnitUpkeepMana(); n != 28 {
+		t.Fatalf("persistent creature upkeep %d, want 28", n)
+	}
+	p.Wizard.EnableRetort(data.RetortConjurer)
+	if n := p.TotalUnitUpkeepMana(); n != 21 {
+		t.Fatalf("aggregate Conjurer upkeep %d, want 21", n)
+	}
+}

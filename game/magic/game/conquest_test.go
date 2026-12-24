@@ -9,6 +9,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
@@ -159,6 +160,25 @@ func TestBattleFame(t *testing.T) {
 	}
 	if gain, loss := battleFame(a, b, b.Stacks[0], 3, map[units.StackUnit]bool{u: true}); gain != 0 || loss != 0 {
 		t.Fatalf("controlled Great Drake %d %d", gain, loss)
+	}
+}
+
+func TestHeroCasualtyValue(t *testing.T) {
+	_, a, b, _ := conquestFixture()
+	for _, kind := range hero.AllHeroTypes() {
+		h := hero.MakeHeroSimple(kind)
+		price, bonus := h.BaseHireFee(), 0
+		if kind == hero.HeroTorin {
+			price, bonus = 600, 1
+		}
+		if got := h.GetRawUnit().StrategicCost(); got != price {
+			t.Errorf("%s strategic value %d, want %d", h.Name, got, price)
+		}
+		h.Damage = h.GetMaxHealth()
+		stack := player.MakeUnitStackFromUnits([]units.StackUnit{h})
+		if gain, _ := battleFame(a, b, stack, 1, nil); gain != bonus {
+			t.Errorf("%s gave %d fame, want %d", h.Name, gain, bonus)
+		}
 	}
 }
 

@@ -177,6 +177,18 @@ func (unit Unit) StrategicCost() int {
     if unit.strategicValue != 0 {
         return unit.strategicValue
     }
+    // Hero roster slots are grouped by base hire tier. The Chosen is
+    // summoned separately and reaches the 600-point battle fame threshold.
+    if unit.Race == data.RaceHero && unit.LbxFile == "units1.lbx" && unit.Index >= 0 {
+        switch {
+            case unit.Index < 10: return 100
+            case unit.Index < 15: return 150
+            case unit.Index < 20: return 200
+            case unit.Index < 25: return 300
+            case unit.Index < 34: return 500
+            case unit.Index == 34: return 600
+        }
+    }
     return max(unit.ProductionCost, unit.CastingCost)
 }
 
@@ -1258,6 +1270,7 @@ var FireGiant Unit = Unit{
 }
 
 var FireElemental Unit = Unit{
+    UpkeepMana: 4,
     strategicValue: 100,
     LbxFile: "units2.lbx",
     Index: 38,
@@ -1541,6 +1554,7 @@ var WereWolf Unit = Unit{
 }
 
 var Demon Unit = Unit{
+    UpkeepMana: 3,
     strategicValue: 80,
     LbxFile: "units2.lbx",
     Index: 49,
@@ -2043,6 +2057,7 @@ var Gorgon Unit = Unit{
 }
 
 var EarthElemental Unit = Unit{
+    UpkeepMana: 7,
     strategicValue: 160,
     LbxFile: "units2.lbx",
     Index: 67,
@@ -2141,6 +2156,7 @@ var FloatingIsland Unit = Unit{
 }
 
 var PhantomBeast Unit = Unit{
+    UpkeepMana: 4,
     strategicValue: 225,
     LbxFile: "units2.lbx",
     Index: 71,
@@ -2169,6 +2185,7 @@ var PhantomBeast Unit = Unit{
 }
 
 var PhantomWarrior Unit = Unit{
+    UpkeepMana: 2,
     strategicValue: 20,
     LbxFile: "units2.lbx",
     Index: 72,
@@ -2227,6 +2244,7 @@ var StormGiant Unit = Unit{
 }
 
 var AirElemental Unit = Unit{
+    UpkeepMana: 8,
     strategicValue: 170,
     LbxFile: "units2.lbx",
     Index: 74,
