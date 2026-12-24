@@ -323,3 +323,51 @@ func TestSpiritStaging(t *testing.T) {
 		}
 	}
 }
+
+func TestEngineerRoadOrigin(t *testing.T) {
+	z := data.PlaneArcanus
+	for _, tc := range []struct {
+		name              string
+		x                 int
+		only, build, move bool
+	}{
+		{"only town", 3, true, false, true},
+		{"at only town", 0, true, false, false},
+		{"beside only town", 1, true, false, false},
+		{"start here", 1, false, true, false},
+		{"beside across seam", 13, false, true, false},
+		{"near foreign city", 5, false, true, false},
+		{"avoid accidental attack", 4, false, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, h, p, _ := turnWorld()
+			if tc.only {
+				h.RemoveCity(h.GetCities()[0])
+			}
+			p.LiftFogAll(z)
+			g.Model.ArcanusMap.SetRoad(0, 4, false)
+			g.Model.ArcanusMap.SetRoad(6, 4, false)
+			u := armyMember(p, units.OrcEngineers, tc.x)
+			o := orderFor(t, ai.MakeEnemy2AI().Update(p, g.Model), u)
+			if tc.build {
+				dest := image.Pt(6, 4)
+				if tc.x == 5 {
+					dest = image.Pt(0, 4)
+				}
+				if o == nil || o.Action != ai.LayRoad || o.Target != dest {
+					t.Fatalf("expected construction to %v, got %+v", dest, o)
+				}
+				g.applyFieldOrder(p, o)
+				if u.GetBusy() != units.BusyStatusBuildRoad || u.WorkTurns() != 3 {
+					t.Fatalf("missing first segment at %d, work %d", tc.x, u.WorkTurns())
+				}
+			} else if tc.move {
+				if o == nil || o.Action != ai.March || o.Target != image.Pt(0, 4) {
+					t.Fatalf("expected return to only town, got %+v", o)
+				}
+			} else if o != nil {
+				t.Fatalf("unexpected order %+v", o)
+			}
+		})
+	}
+}

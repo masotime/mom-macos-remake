@@ -168,13 +168,12 @@ func (f *fieldPlan) connect(s *player.UnitStack, party []units.StackUnit) {
 			cities = append(cities, c)
 		}
 	}
-	slices.SortStableFunc(cities, func(a, b *city.City) int {
-		return m.WrapDistance(here, point(a)) - m.WrapDistance(here, point(b))
-	})
-	if len(cities) < 2 {
+	if len(cities) == 0 {
 		return
 	}
-	source := cities[0]
+	source := slices.MinFunc(cities, func(a, b *city.City) int {
+		return m.WrapDistance(here, point(a)) - m.WrapDistance(here, point(b))
+	})
 	start := point(source)
 	if m.WrapDistance(here, start) > 1 {
 		if source.GetBanner() == f.p.GetBanner() {
@@ -182,16 +181,13 @@ func (f *fieldPlan) connect(s *player.UnitStack, party []units.StackUnit) {
 		}
 		return
 	}
-	if start != here && !m.ContainsRoad(here.X, here.Y) && source.GetBanner() == f.p.GetBanner() {
-		f.send(s, party, start, "Reach road origin")
-		return
-	}
-	cities = cities[1:]
+	// The town determines the other endpoint. Construction starts
+	// under the crew, including an unpaved square next to town.
 	slices.SortStableFunc(cities, func(a, b *city.City) int {
 		return m.WrapDistance(start, point(a)) - m.WrapDistance(start, point(b))
 	})
 	for _, c := range cities {
-		if f.w.IsCityRoadConnected(source, c) {
+		if c == source || f.w.IsCityRoadConnected(source, c) {
 			continue
 		}
 		f.order(s, party, LayRoad, point(c), nil, "Connect town")
