@@ -124,3 +124,60 @@ func TestBookDrawsPreserveSpellPositions(t *testing.T) {
 		t.Fatalf("starting frequencies %v", hits)
 	}
 }
+
+func TestCompleteCommonBandRolls(t *testing.T) {
+	var known, common, uncommon, pool Spells
+	for i := range 10 {
+		sp := Spell{Index: i + 1, Name: fmt.Sprint(i + 1), Magic: data.NatureMagic}
+		common.AddSpell(sp)
+		if i < 6 {
+			known.AddSpell(sp)
+		}
+		uncommon.AddSpell(Spell{Index: i + 11, Name: fmt.Sprint(i + 11), Magic: data.NatureMagic, Rarity: SpellRarityUncommon})
+	}
+	// Seven books. Two wasted rolls hit a known spell and a previous draw.
+	rolls := []int{0, 6, 7, 7, 9, 8, 2}
+	roll := func(n int) int {
+		if n != 10 || len(rolls) == 0 {
+			t.Fatalf("unexpected d%d with %v left", n, rolls)
+		}
+		x := rolls[0]
+		rolls = rolls[1:]
+		return x
+	}
+	pool.rollInitialSpells(common, known, 4, roll)
+	pool.rollInitialSpells(uncommon, known, 1, roll)
+	if len(rolls) != 0 || !pool.HasSpell(uncommon.FindById(13)) || len(pool.Spells) != 5 {
+		t.Fatalf("wrong first uncommon after filling the common band, %v left", rolls)
+	}
+	// Complete higher rarities are granted without drawing.
+	pool = Spells{}
+	pool.rollInitialSpells(uncommon, known, 10, roll)
+	if len(pool.Spells) != 10 {
+		t.Fatal("incomplete uncommon band")
+	}
+}
+
+func TestStartingResearchUsesSpellFileOrder(t *testing.T) {
+	books := []data.WizardBook{{Magic: data.LifeMagic, Count: 1}, {Magic: data.NatureMagic, Count: 1}}
+	var all, pool Spells
+	for _, book := range books {
+		base := 40 * slices.Index(schoolOrder[:], book.Magic)
+		for i := range 20 {
+			index := base + i + 1
+			all.AddSpell(Spell{Index: index, Name: fmt.Sprint(index), Magic: book.Magic, Rarity: SpellRarity(i / 10)})
+		}
+	}
+	n := 0
+	pool.fillResearchPool(all, Spells{}, books, func(int) int {
+		n++
+		return n - 1
+	})
+	if n != 8 || !pool.HasSpell(all.FindById(1)) || !pool.HasSpell(all.FindById(125)) || books[0].Magic != data.LifeMagic {
+		t.Fatal("expected Nature before Life without rearranging the wizard's books")
+	}
+	pool.fillResearchPool(all, Spells{}, books, func(int) int {
+		t.Fatal("rerolled a complete preset")
+		return 0
+	})
+}

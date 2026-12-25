@@ -275,13 +275,15 @@ func (section Section) PreviousSection() Section {
     return section
 }
 
+// Spell file order also sets the draw order during wizard creation.
+var schoolOrder = [...]data.MagicType{data.NatureMagic, data.SorceryMagic, data.ChaosMagic, data.LifeMagic, data.DeathMagic, data.ArcaneMagic}
+
 // Arcane's return spell is last in the file, outside the research bands.
 // The other five realms each occupy four consecutive groups of ten.
 func spellRank(index int) (data.MagicType, SpellRarity) {
-    realms := [...]data.MagicType{data.NatureMagic, data.SorceryMagic, data.ChaosMagic, data.LifeMagic, data.DeathMagic}
     switch {
         case index <= 0 || index > 214: return data.MagicNone, SpellRarityCommon
-        case index <= 200: return realms[(index-1)/40], SpellRarity((index-1)%40/10)
+        case index <= 200: return schoolOrder[(index-1)/40], SpellRarity((index-1)%40/10)
         case index <= 203 || index == 214: return data.ArcaneMagic, SpellRarityCommon
         case index <= 208: return data.ArcaneMagic, SpellRarityUncommon
         case index <= 212: return data.ArcaneMagic, SpellRarityRare

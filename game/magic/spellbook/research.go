@@ -31,7 +31,16 @@ func ResearchLimits(books int) [4]int {
 
 // FillResearchPool initializes new wizards, keeping any preset draws.
 func (pool *Spells) FillResearchPool(all, known Spells, books []data.WizardBook) {
-	for _, book := range books {
+	pool.fillResearchPool(all, known, books, dice.IntN)
+}
+
+func (pool *Spells) fillResearchPool(all, known Spells, books []data.WizardBook, roll func(int) int) {
+	// The order of a custom bookshelf can differ from the spell file.
+	ordered := slices.Clone(books)
+	slices.SortStableFunc(ordered, func(a, b data.WizardBook) int {
+		return cmp.Compare(slices.Index(schoolOrder[:], a.Magic), slices.Index(schoolOrder[:], b.Magic))
+	})
+	for _, book := range ordered {
 		used := known.GetSpellsByMagic(book.Magic)
 		used.AddAllSpells(pool.GetSpellsByMagic(book.Magic))
 		missing := ResearchLimits(book.Count)
@@ -41,7 +50,7 @@ func (pool *Spells) FillResearchPool(all, known Spells, books []data.WizardBook)
 		realm := all.GetSpellsByMagic(book.Magic)
 		for i, count := range missing {
 			if count > 0 {
-				pool.rollInitialSpells(orderedBand(realm, SpellRarity(i)), used, count, dice.IntN)
+				pool.rollInitialSpells(orderedBand(realm, SpellRarity(i)), used, count, roll)
 			}
 		}
 	}
@@ -90,7 +99,11 @@ func orderedBand(realm Spells, rarity SpellRarity) Spells {
 func (pool *Spells) rollInitialSpells(band, used Spells, count int, roll func(int) int) {
 	free := band.Copy()
 	free.RemoveSpells(used)
-	if count >= len(free.Spells) {
+	// Seven through ten books still roll for every remaining common.
+	// Only higher rarities get the shortcut when their whole band opens.
+	// Retain the safe bulk fill for undersized catalogs and missing picks.
+	drawCommons := len(band.Spells) == 10 && band.Spells[0].Rarity == SpellRarityCommon && count < 10
+	if count > len(free.Spells) || count == len(free.Spells) && !drawCommons {
 		pool.AddAllSpells(free)
 		return
 	}

@@ -131,9 +131,6 @@ func studySpell(pages []Page, left, right, index int, known Spells, learned Spel
 	return Spell{}
 }
 
-// The spare page gives context without disclosing hidden spells.
-var schoolOrder = [...]data.MagicType{data.NatureMagic, data.SorceryMagic, data.ChaosMagic, data.LifeMagic, data.DeathMagic, data.ArcaneMagic}
-
 func schoolCounts(known Spells) map[data.MagicType]int {
 	count := make(map[data.MagicType]int)
 	for _, s := range known.Spells {
