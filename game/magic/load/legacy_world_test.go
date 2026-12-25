@@ -96,6 +96,22 @@ func TestCircleTimerInNeutralSpellSlots(t *testing.T) {
 	}
 }
 
+func TestNeutralRaidsInWizardRecord(t *testing.T) {
+	raw := make([]byte, 1224)
+	raw[0x48], raw[0x50] = 34, 29
+	rec, err := loadPlayerData(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := SaveGame{PlayerData: make([]PlayerData, NumPlayers)}
+	save.PlayerData[neutralSlot] = rec
+	g := &game.Game{Model: &game.GameModel{}}
+	save.restoreNeutral(g, nil)
+	if got := g.Model.GetNeutralPlayer().AIBehavior.(*ai.RaiderAI).Schedule; got != (ai.RaidSchedule{Monsters: 34, Raiders: 29}) {
+		t.Fatalf("lost the pending raids: %+v", got)
+	}
+}
+
 func TestRetailSaveConversion(t *testing.T) {
 	dir := os.Getenv("MOM_TEST_SAVES")
 	if dir == "" {
@@ -232,6 +248,11 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 	for i, p := range m.Players {
 		if p.IsNeutral() {
 			i = neutralSlot
+			neutral := save.PlayerData[i]
+			want := ai.RaidSchedule{Monsters: int(int16(neutral.AverageUnitCost)), Raiders: int(int16(neutral.CastingCostOriginal))}
+			if got := p.AIBehavior.(*ai.RaiderAI).Schedule; got != want {
+				t.Fatal("neutral timers", got, want)
+			}
 		} else {
 			expected := save.PlayerData[i]
 			if int(expected.PrimaryRealm) >= len(dosRealms) || int(expected.SecondaryRealm) >= len(dosRealms) {

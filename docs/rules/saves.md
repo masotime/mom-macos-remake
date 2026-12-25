@@ -4,7 +4,7 @@ A new game and a load follow different paths. [convert.go](../../game/magic/load
 
 | Lost in conversion | Restored |
 | --- | --- |
-| Independent towns and roaming armies | [Neutral slot](../../game/magic/load/legacy_world.go) is always DOS index 5. Append that player with the normal raider AI, independently of the wizard count. Retain the global town order for searches and upkeep |
+| Independent towns and roaming armies | [Neutral slot](../../game/magic/load/legacy_world.go) is always DOS index 5. Append that player with the normal raider AI, independently of the wizard count. Restore [both raid counters](byte-match.md#incoming-raids-in-classic-saves) from its record. Retain the global town order for searches and upkeep |
 | Heroes first, regular troops last, both unwounded. Movement multiplied by two | [Army import](../../game/magic/load/legacy_units.go) visits the global troop table in slot order and follows hero pointers in both directions. Recover damage after HP bonuses, signed mutation flags, enchantments in bit order, undead status, the two phases of Stasis, ongoing work and remaining half-moves. Completed orders stay spent. The last hit point is protected if a modded unit has lower maximum HP |
 | Fifth DOS difficulty mapped to the extra Extreme option | Select Impossible. Restore AI magic strategy timers. An inactive fortress with Spell of Return means banishment, otherwise defeat. Strip trailing padding from names. Open on the fortress or oldest remaining town |
 | AI priorities could change when loading a wizard who had gained books | Preserve both [opening realms](byte-match.md#which-realms-the-ai-remembers) from the DOS record. For older native games use the current shelves once, then retain the pair. |

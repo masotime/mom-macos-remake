@@ -31,7 +31,17 @@ func (save *SaveGame) restoreNeutral(g *game.Game, wizards []setup.WizardCustom)
 	m := g.Model
 	p := player.MakePlayer(setup.WizardCustom{Name: "Raiders", Base: data.WizardMerlin, Race: data.RaceBarbarian, Banner: data.BannerBrown}, false, WorldWidth, WorldHeight, nil, m)
 	p.StrategicCombat = true
-	p.AIBehavior = ai.MakeRaiderAI()
+	neutral := ai.MakeRaiderAI()
+	if len(save.PlayerData) > neutralSlot {
+		// In slot six these wizard fields hold progress toward the
+		// next band, not unit and spell prices.
+		record := save.PlayerData[neutralSlot]
+		neutral.Schedule = ai.RaidSchedule{
+			Monsters: int(int16(record.AverageUnitCost)),
+			Raiders:  int(int16(record.CastingCostOriginal)),
+		}
+	}
+	p.AIBehavior = neutral
 	m.Players = append(m.Players, p)
 	save.restoreArmy(p, neutralSlot, nil)
 	for _, c := range save.convertCities(p, neutralSlot, wizards, g, m.ArcanusMap, m.MyrrorMap) {
