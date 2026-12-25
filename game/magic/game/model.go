@@ -61,6 +61,7 @@ type GameModel struct {
     RandomEvents []*RandomEvent
     LastEventTurn uint64
     eventDelay int // five event checks after launch, load or a successful roll
+    averageUnitCost map[*playerlib.Player]int // rebuilt at the next 25-turn review after load
 }
 
 func MakeGameModel(terrainData *terrain.TerrainData, settings setup.NewGameSettings,

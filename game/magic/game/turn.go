@@ -274,6 +274,7 @@ func (g *Game) resumeMovementAfterSpell() bool {
 // Time Stop can suspend even a wizard who has already given orders.
 func (g *Game) prepareRivals() {
 	m := g.Model
+	m.retireObsoleteUnits()
 	for _, p := range m.Players[1:] {
 		if p.Skip || p.Defeated || p.IsNeutral() {
 			continue
