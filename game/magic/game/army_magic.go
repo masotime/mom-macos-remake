@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -16,23 +17,51 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
-// RemoveUnit alone releases a living hero for hire. A casualty must first
-// enter the dead hero pool and leave any equipment with its owner.
-func (m *GameModel) spellCasualty(p *player.Player, u units.StackUnit) {
-	u.AdjustHealth(-u.GetHealth())
-	if h, ok := u.(*hero.Hero); ok {
-		items := m.distributeEquipment(p, h)
-		for _, e := range items {
-			if p.IsHuman() {
-				if m.Events != nil {
-					m.Events <- e
-				}
-			} else if p.AIBehavior != nil {
-				p.AIBehavior.HandleMerchantItem(p, e.CreatedArtifact, 0)
-			}
+// Area spells return all equipment from one affected square together.
+// A rival must not take off a later defender's protective item mid-spell.
+type spellRecovery struct {
+	site  data.PlanePoint
+	items []*artifact.Artifact
+}
+
+func (r *spellRecovery) collect(h *hero.Hero) {
+	r.site = h.GetPlanePoint()
+	for i, item := range h.Equipment {
+		if item != nil {
+			r.items = append(r.items, item)
+			h.Equipment[i] = nil
 		}
 	}
+}
+
+// RemoveUnit alone releases a living hero for hire. Record the death first.
+func (r *spellRecovery) kill(p *player.Player, u units.StackUnit) {
+	u.AdjustHealth(-u.GetHealth())
+	if h, ok := u.(*hero.Hero); ok {
+		r.collect(h)
+	}
 	p.RemoveUnit(u)
+}
+
+func (r *spellRecovery) returnItems(m *GameModel, p *player.Player) {
+	if len(r.items) == 0 {
+		return
+	}
+	if p.IsHuman() {
+		if m.Events != nil {
+			site := r.site
+			m.Events <- &GameEventVault{Player: p, Award: &site, CreatedArtifact: r.items[0], Additional: r.items[1:]}
+		}
+	} else {
+		ai.DistributeItems(p, r.items...)
+	}
+	r.items = nil
+}
+
+func (m *GameModel) spellCasualty(p *player.Player, u units.StackUnit) {
+	var recovery spellRecovery
+	recovery.kill(p, u)
+	recovery.returnItems(m, p)
 }
 
 // Separate orders on one ocean square share all surviving carriers. Keep
@@ -47,9 +76,11 @@ func (m *GameModel) drown(p *player.Player, x, y int, z data.Plane) []units.Stac
 		return nil
 	}
 	lost := army.Stranded()
+	var recovery spellRecovery
 	for _, u := range lost {
-		m.spellCasualty(p, u)
+		recovery.kill(p, u)
 	}
+	recovery.returnItems(m, p)
 	return lost
 }
 
@@ -90,12 +121,18 @@ func (m *GameModel) strikeArmy(p *player.Player, stack *player.UnitStack, name s
 	}
 	x, y, z := stack.X(), stack.Y(), stack.Plane()
 	before := len(p.GetUnits(x, y, z))
+	var recovery spellRecovery
 	for _, u := range stack.Units() {
 		strikeUnit(u, name, roll)
 		if u.GetHealth() <= 0 {
-			m.spellCasualty(p, u)
+			recovery.kill(p, u)
+			// Meteor Storm handles each exposed unit separately.
+			if name == "Meteor Storm" {
+				recovery.returnItems(m, p)
+			}
 		}
 	}
+	recovery.returnItems(m, p)
 	m.drown(p, x, y, z)
 	return before - len(p.GetUnits(x, y, z))
 }

@@ -65,13 +65,15 @@ func (g *Game) globalAttack(caster *player.Player, s spellbook.Spell, blocked fu
 
 func (m *GameModel) shakeGarrison(p *player.Player, c *city.City, faces, hits int, roll func(int) int) []string {
 	var lost []string
+	var recovery spellRecovery
 	for _, u := range p.GetUnits(c.X, c.Y, c.Plane) {
 		if u.IsFlying() || u.HasAbility(data.AbilityNonCorporeal) || roll(faces) >= hits {
 			continue
 		}
 		lost = append(lost, fmt.Sprintf("%s fell at %s.", units.DisplayName(u), c.Name))
-		m.spellCasualty(p, u)
+		recovery.kill(p, u)
 	}
+	recovery.returnItems(m, p)
 	return lost
 }
 

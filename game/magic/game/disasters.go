@@ -115,6 +115,7 @@ func (g *Game) citySpellTurn(p *player.Player, c *city.City, roll func(int) int,
 		}
 	}
 	if c.HasEnchantment(data.CityEnchantmentChaosRift) {
+		var recovery spellRecovery
 		for range 5 {
 			// A dead target is removed before the next lightning bolt.
 			defenders := c.GetGarrison()
@@ -127,9 +128,10 @@ func (g *Game) citySpellTurn(p *player.Player, c *city.City, roll func(int) int,
 				if p.IsHuman() {
 					*lost = append(*lost, fmt.Sprintf("%s fell at %s.", units.DisplayName(u), c.Name))
 				}
-				g.Model.spellCasualty(p, u)
+				recovery.kill(p, u)
 			}
 		}
+		recovery.returnItems(g.Model, p)
 		g.stormBuildings(c, 5, roll, p.IsHuman(), lost)
 	}
 	if c.HasEnchantment(data.CityEnchantmentGaiasBlessing) {

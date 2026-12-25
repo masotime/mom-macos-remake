@@ -34,8 +34,8 @@ func TestTrophyAndVaultTransfer(t *testing.T) {
 	if c.equip(m, p, h, 1) || p.Mana != 20 || !c.equip(m, p, h, 0) || p.Mana != 0 {
 		t.Fatal("slot type or exact balance")
 	}
-	events := m.distributeEquipment(p, h)
-	if len(events) != 1 || events[0].Award == nil || *events[0].Award != site {
+	event := recoverHeroItems(t, m, h)
+	if event.Award == nil || *event.Award != site {
 		t.Fatal("lost site of hero's death")
 	}
 	h.SetPlane(data.PlaneMyrror)
@@ -104,14 +104,25 @@ func TestLootCursorPreservesDisplacedGearAndAwardSite(t *testing.T) {
 	}
 }
 
+func recoverHeroItems(t *testing.T, m *GameModel, h *hero.Hero) *GameEventVault {
+	t.Helper()
+	m.Events = make(chan GameEvent, 3)
+	var gear spellRecovery
+	gear.collect(h)
+	gear.returnItems(m, m.GetHumanPlayer())
+	if len(m.Events) != 1 {
+		t.Fatalf("expected one vault visit, got %d", len(m.Events))
+	}
+	return (<-m.Events).(*GameEventVault)
+}
+
 func TestGearAtOneSiteSharesOneVaultVisit(t *testing.T) {
 	m, _, _ := raidWorld()
-	p := m.GetHumanPlayer()
 	h := hero.MakeHeroSimple(hero.HeroBrax)
 	a, b := &artifact.Artifact{Name: "One"}, &artifact.Artifact{Name: "Two"}
 	h.Equipment[0], h.Equipment[2] = a, b
-	visits := m.distributeEquipment(p, h)
-	if len(visits) != 1 || visits[0].CreatedArtifact != a || len(visits[0].Additional) != 1 || visits[0].Additional[0] != b || h.Equipment[0] != nil || h.Equipment[2] != nil {
+	visit := recoverHeroItems(t, m, h)
+	if visit.CreatedArtifact != a || len(visit.Additional) != 1 || visit.Additional[0] != b || h.Equipment[0] != nil || h.Equipment[2] != nil {
 		t.Fatal("hero's items should transfer together in order")
 	}
 }
