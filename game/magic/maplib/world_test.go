@@ -2,6 +2,7 @@ package maplib
 
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"image"
 	"reflect"
@@ -16,10 +17,37 @@ func campaignTerrain() *terrain.TerrainData {
 	return terrain.MakeTerrainData(nil, ts)
 }
 
+// A controlled stream catches extra dice in one biome shifting the next
+// continent or plane. Stop before nodes, resources and coastal variants.
+func TestWorldReliefAndClimate(t *testing.T) {
+	seed := dice.Seed(7)
+	a, b := worldTerrain(campaignTerrain(), 1, nil, seed.IntN)
+	kinds := [...]terrain.TerrainType{terrain.Grass, terrain.Forest, terrain.Mountain, terrain.Hill, terrain.Desert, terrain.Swamp, terrain.Tundra}
+	for _, test := range []struct {
+		m    *Map
+		want [len(kinds)]int
+	}{
+		{a, [len(kinds)]int{110, 158, 15, 57, 80, 9, 210}},
+		{b, [len(kinds)]int{104, 186, 22, 62, 54, 17, 214}},
+	} {
+		counts := make(map[terrain.TerrainType]int)
+		for _, col := range test.m.Map.Terrain {
+			for _, index := range col {
+				counts[terrain.GetTile(index).TerrainType()]++
+			}
+		}
+		for i, kind := range kinds {
+			if got := counts[kind]; got != test.want[i] {
+				t.Errorf("%v %v squares = %d, want %d", test.m.Plane, kind, got, test.want[i])
+			}
+		}
+	}
+}
+
 func TestWorldBudgets(t *testing.T) {
 	td := campaignTerrain()
 	for size, want := range []int{361, 481, 721} {
-		relief := landRelief(size)
+		relief := landRelief(size, dice.IntN)
 		n := 0
 		for _, col := range relief {
 			for _, v := range col {

@@ -21,8 +21,10 @@ const (
 var compass = [...]image.Point{{0, 1}, {-1, 0}, {0, -1}, {1, 0}}
 var starts = [...]image.Point{{0, 1}, {-1, 0}, {0, -1}, {1, 0}, {0, 0}}
 
-func landRelief(size int) [classicWidth][classicHeight]int {
-	var height [classicWidth][classicHeight]int
+type landHeights [classicWidth][classicHeight]int
+
+func landRelief(size int, roll func(int) int) landHeights {
+	var height landHeights
 	var sections [4][4]bool
 	if size < 0 || size > 2 {
 		size = 1
@@ -31,7 +33,7 @@ func landRelief(size int) [classicWidth][classicHeight]int {
 	steps := [...]int{6, 11, 21}[size]
 	regions, land := 0, 0
 	for land <= goal {
-		home := image.Pt(7+dice.IntN(46), 7+dice.IntN(26))
+		home := image.Pt(7+roll(46), 7+roll(26))
 		if regions < 8 {
 			x, y := home.X/16, home.Y/11
 			if sections[x][y] {
@@ -41,19 +43,18 @@ func landRelief(size int) [classicWidth][classicHeight]int {
 			regions++
 		}
 		last, run := -1, 1
-		for _, offset := range starts[:3+dice.IntN(3)] {
+		for _, offset := range starts[:3+roll(3)] {
 			p := home.Add(offset)
-			for range steps + dice.IntN(10) {
+			// The last visit still rolls its direction, and the remaining
+			// arms still roll their length before the other plane starts.
+			for left := steps + roll(10); left > 0 && land <= goal; left-- {
 				if height[p.X][p.Y] == 0 {
 					land++
 				}
 				height[p.X][p.Y]++
-				if land > goal {
-					return height
-				}
 				for {
-					d := dice.IntN(4)
-					if d == last && dice.IntN(2*run) != 0 {
+					d := roll(4)
+					if d == last && roll(2*run) != 0 {
 						continue
 					}
 					if d == last {
@@ -86,11 +87,24 @@ func blankPlane(td *terrain.TerrainData, plane data.Plane, cities CityProvider) 
 	return m
 }
 
-func newPlane(td *terrain.TerrainData, size int, plane data.Plane, cities CityProvider) *Map {
-	m := blankPlane(td, plane, cities)
-	relief := landRelief(size)
-	for x, col := range relief {
-		for y, v := range col {
+// Both planes pass through each stage before the next one starts.
+// Reordering these rolls changes the continents as well as the climate.
+func worldTerrain(td *terrain.TerrainData, size int, cities CityProvider, roll func(int) int) (*Map, *Map) {
+	a := blankPlane(td, data.PlaneArcanus, cities)
+	b := blankPlane(td, data.PlaneMyrror, cities)
+	first := landRelief(size, roll)
+	second := landRelief(size, roll)
+	a.applyRelief(&first, roll)
+	b.applyRelief(&second, roll)
+	a.applyClimate(roll)
+	b.applyClimate(roll)
+	return a, b
+}
+
+func (m *Map) applyRelief(relief *landHeights, roll func(int) int) {
+	for y := range classicHeight {
+		for x := range classicWidth {
+			v := relief[x][y]
 			tile := terrain.TileOcean
 			switch {
 			case v >= 6:
@@ -101,64 +115,66 @@ func newPlane(td *terrain.TerrainData, size int, plane data.Plane, cities CityPr
 				tile = terrain.TileForest1
 			case v == 1:
 				tile = terrain.TileGrasslands1
-				if dice.IntN(4) == 0 {
+				if roll(4) == 0 {
 					tile = terrain.TileForest1
 				}
 			}
-			m.Map.Terrain[x][y] = tile.Index(plane)
+			m.Map.Terrain[x][y] = tile.Index(m.Plane)
 		}
 	}
-	for _, y := range []int{0, classicHeight - 1} {
+	for x := range classicWidth {
+		for _, y := range [...]int{0, classicHeight - 1} {
+			m.Map.Terrain[x][y] = terrain.TileTundra.Index(m.Plane)
+			if roll(4) == 0 {
+				row := max(1, min(y, classicHeight-2))
+				for dx := range min(1+roll(4), classicWidth-x) {
+					m.Map.Terrain[x+dx][row] = terrain.TileTundra.Index(m.Plane)
+				}
+			}
+		}
+	}
+}
+
+func (m *Map) applyClimate(roll func(int) int) {
+	for step := 2; step < 8; step++ {
 		for x := range classicWidth {
-			m.Map.Terrain[x][y] = terrain.TileTundra.Index(plane)
-			if dice.IntN(4) == 0 {
-				for dx := range min(1+dice.IntN(4), classicWidth-x) {
-					m.Map.Terrain[x+dx][clampRow(y)] = terrain.TileTundra.Index(plane)
-				}
-			}
-			for step := 2; step < 8; step++ {
-				row := step
-				if y != 0 {
-					row = y - step
-				}
-				typ := m.baseType(image.Pt(x, row))
-				if (typ == terrain.Grass || typ == terrain.Forest) && 3+dice.IntN(8) >= step {
-					m.Map.Terrain[x][row] = terrain.TileTundra.Index(plane)
+			for _, y := range [...]int{step, classicHeight - 1 - step} {
+				typ := m.baseType(image.Pt(x, y))
+				if (typ == terrain.Grass || typ == terrain.Forest) && 3+roll(8) >= step {
+					m.Map.Terrain[x][y] = terrain.TileTundra.Index(m.Plane)
 				}
 			}
 		}
 	}
+
 	for _, swamp := range []bool{false, true} {
+		kind, minSteps, span := terrain.TileAllDesert1, 5, 6
+		if swamp {
+			kind, minSteps, span = terrain.TileSwamp1, 3, 3
+		}
 		for range 8 {
-			home := image.Pt(3+dice.IntN(54), 9+dice.IntN(24))
-			kind := terrain.TileAllDesert1
+			var home image.Point
 			if swamp {
-				home = image.Pt(2+dice.IntN(56), 11+dice.IntN(20))
-				kind = terrain.TileSwamp1
+				home = image.Pt(2+roll(56), 11+roll(20))
+			} else {
+				home = image.Pt(3+roll(54), 9+roll(24))
 			}
 			if m.baseType(home) == terrain.Forest {
-				m.Map.Terrain[home.X][home.Y] = kind.Index(plane)
+				m.Map.Terrain[home.X][home.Y] = kind.Index(m.Plane)
 			}
 			for _, offset := range starts {
 				p := home.Add(offset)
-				length := 5 + dice.IntN(6)
-				if swamp {
-					length = 3 + dice.IntN(3)
-				}
-				for range length {
-					p = p.Add(compass[dice.IntN(4)]).Mod(image.Rect(0, 0, classicWidth, classicHeight))
+				for range minSteps + roll(span) {
+					p = p.Add(compass[roll(4)]).Mod(image.Rect(0, 0, classicWidth, classicHeight))
 					tile := m.baseType(p)
 					if tile == terrain.Forest || (!swamp && tile != terrain.Ocean) {
-						m.Map.Terrain[p.X][p.Y] = kind.Index(plane)
+						m.Map.Terrain[p.X][p.Y] = kind.Index(m.Plane)
 					}
 				}
 			}
 		}
 	}
-	return m
 }
-
-func clampRow(y int) int { return max(1, min(y, classicHeight-2)) }
 
 func (m *Map) baseType(p image.Point) terrain.TerrainType {
 	return terrain.GetTile(m.Map.Terrain[p.X][p.Y]).TerrainType()
@@ -306,8 +322,7 @@ func randomSite() image.Point { return image.Pt(3+dice.IntN(54), 3+dice.IntN(34)
 // GenerateWorlds produces the two linked campaign planes. The standalone map
 // editor still supports its arbitrary-size cellular maps.
 func GenerateWorlds(td *terrain.TerrainData, size int, magic data.MagicSetting, difficulty data.DifficultySetting, cities CityProvider) (*Map, *Map) {
-	a := newPlane(td, size, data.PlaneArcanus, cities)
-	b := newPlane(td, size, data.PlaneMyrror, cities)
+	a, b := worldTerrain(td, size, cities, dice.IntN)
 	occupied := make(map[image.Point]bool)
 	a.placeNodes(a, occupied, magic, difficulty)
 	b.placeNodes(a, occupied, magic, difficulty)
