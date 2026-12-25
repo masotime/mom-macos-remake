@@ -97,6 +97,10 @@ func (m *CombatModel) callLightning(opposing *Army, roll func(int) int) {
 }
 
 func (m *CombatModel) NextTurn() {
+	m.nextTurn(dice.IntN)
+}
+
+func (m *CombatModel) nextTurn(roll func(int) int) {
 	m.CurrentTurn++
 	m.aiImmobile++
 	m.siegeOrdersSet = false
@@ -117,14 +121,16 @@ func (m *CombatModel) NextTurn() {
 		}
 	}
 	if m.IsServer() {
+		// Resolve both enchantments before checking victory. The defender's
+		// bolts still fire if the first volley killed its last unit.
 		for _, team := range teams {
-			if m.IsEnchantmentActive(data.CombatEnchantmentCallLightning, oppositeTeam(team)) && m.IsTeamAlive(oppositeTeam(team)) {
-				m.callLightning(m.GetArmyForTeam(team), dice.IntN)
+			if m.IsEnchantmentActive(data.CombatEnchantmentCallLightning, oppositeTeam(team)) {
+				m.callLightning(m.GetArmyForTeam(team), roll)
 			}
 		}
 		for _, team := range teams {
 			if m.IsEnchantmentActive(data.CombatEnchantmentWrack, oppositeTeam(team)) {
-				m.wrack(m.GetArmyForTeam(team), dice.IntN)
+				m.wrack(m.GetArmyForTeam(team), roll)
 			}
 		}
 	}
@@ -152,13 +158,13 @@ func (m *CombatModel) NextTurn() {
 			}
 			u.resetTurnStats()
 			// The 1.31 Terror roll adds the shared resistance bonus a second time.
-			if m.IsServer() && terror && dice.IntN(10)+1 > effectiveResistance(u, data.DeathMagic)+u.bonuses().resistance+1 {
+			if m.IsServer() && terror && roll(10)+1 > effectiveResistance(u, data.DeathMagic)+u.bonuses().resistance+1 {
 				m.cues.show("Terror", u, -1)
 				u.MovesLeft = fraction.Zero()
 				m.RemoteUnitMovesLeft(u, u.MovesLeft)
 			}
 			u.ProcessWeb()
-			u.rollConfusion(m, dice.IntN)
+			u.rollConfusion(m, roll)
 			if m.IsServer() && u.HasAbility(data.AbilityRegeneration) {
 				before := u.GetHealth()
 				u.Heal(1)

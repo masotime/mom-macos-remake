@@ -397,3 +397,30 @@ func TestManaLeakLastMagicalShot(t *testing.T) {
 		}
 	}
 }
+
+func TestCallLightningBothVolleysResolve(t *testing.T) {
+	m, attacker := movementField(units.HighMenSpearmen)
+	defender := m.DefendingArmy.units[0]
+	m.Events = make(chan CombatEvent, 6)
+	for _, army := range []*Army{m.AttackingArmy, m.DefendingArmy} {
+		if !m.AddEnchantment(army.Player, data.CombatEnchantmentCallLightning) {
+			t.Fatal("each wizard can maintain Call Lightning")
+		}
+		// Black Sleep makes the first hit lethal without a damage roll.
+		army.units[0].AddCurse(data.UnitCurseBlackSleep)
+	}
+	// Draw three bolts, the opposing slot and a successful coin flip.
+	// With no targets left after that hit, the other wizard fires next.
+	rolls := []int{0, 1, 0, 0, 0, 0}
+	m.nextTurn(func(n int) int {
+		if len(rolls) == 0 || rolls[0] >= n {
+			t.Fatalf("unexpected die %d, rolls left %v", n, rolls)
+		}
+		v := rolls[0]
+		rolls = rolls[1:]
+		return v
+	})
+	if len(rolls) != 0 || attacker.GetHealth() != 0 || defender.GetHealth() != 0 {
+		t.Fatalf("after both volleys: attacker %d, defender %d, rolls left %v", attacker.GetHealth(), defender.GetHealth(), rolls)
+	}
+}
