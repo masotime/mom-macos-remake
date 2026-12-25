@@ -342,3 +342,33 @@ func TestWebAndItemFlight(t *testing.T) {
 		t.Fatal("the item's Flight should be reapplied with regular stats")
 	}
 }
+
+func TestWebAfterLastArrow(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		empty, warp bool
+		left        int
+	}{
+		{"one arrow left", false, false, 9},
+		{"last arrow spent", true, false, 11},
+		{"Warp Wood", false, true, 11},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := strategicFixture(true, units.Longbowmen, units.HighMenSwordsmen)
+			u := m.AttackingArmy.units[0]
+			u.SetRangedAttacks(2)
+			u.UseRangeAttack()
+			if tc.empty {
+				u.UseRangeAttack()
+			}
+			if tc.warp {
+				m.CreateWarpWoodProjectileEffect()(u)
+			}
+			m.ApplyCurse(u, data.UnitCurseWeb)
+			m.NextTurn()
+			if u.WebHealth != tc.left {
+				t.Fatalf("Web has %d points left, want %d", u.WebHealth, tc.left)
+			}
+		})
+	}
+}

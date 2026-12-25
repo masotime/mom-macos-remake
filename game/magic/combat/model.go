@@ -716,7 +716,9 @@ func (unit *ArmyUnit) CanNegateWeaponImmunity() bool {
 func (unit *ArmyUnit) ProcessWeb() {
     if !unit.IsWebbed() { return }
     damage := unit.GetMeleeAttackPower()
-    if unit.GetRangedAttackDamageType() == units.DamageRangedPhysical {
+    // 1.31 checks the current missile type. The last shot and Warp Wood
+    // clear it even though the round refresh rebuilds the strength.
+    if unit.GetRangedAttackDamageType() == units.DamageRangedPhysical && unit.RangedAttacks > 0 {
         damage = max(damage, unit.GetRangedAttackPower())
     }
     if ability, power := unit.shortRange(); ability != data.AbilityThrown {
