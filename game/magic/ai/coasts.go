@@ -104,11 +104,11 @@ func warWeight(value, distance int, war, priority bool) int {
 	return w
 }
 
-func (b *coastPlan) status() player.IslandStatus {
+func (b *coastPlan) status(targetsReviewed bool) player.IslandStatus {
 	switch {
 	case b.land.staging:
 		return player.IslandStaging
-	case !b.land.hasTargets:
+	case targetsReviewed && !b.land.hasTargets:
 		return player.IslandNoTargets
 	case b.own && b.land.dominant():
 		return player.IslandHeld
@@ -125,7 +125,7 @@ func (n *crossingPlan) recordIslands() {
 	var reports []player.IslandReport
 	for _, b := range n.islands {
 		if len(b.shores) > 0 {
-			reports = append(reports, player.IslandReport{Point: b.shores[0].beach, Status: b.status()})
+			reports = append(reports, player.IslandReport{Point: b.shores[0].beach, Status: b.status(true)})
 		}
 	}
 	n.p.IslandReports[n.z] = reports

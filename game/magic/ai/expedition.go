@@ -40,11 +40,6 @@ type expedition struct {
 
 func (f *fieldPlan) issueOrders(navy [2]*crossingPlan) {
 	targets := f.targets()
-	for _, t := range targets {
-		if t.land != nil {
-			t.land.hasTargets = true
-		}
-	}
 	for _, n := range navy {
 		if n != nil {
 			n.launchTransports()

@@ -14,7 +14,7 @@ import (
 type landBalance struct {
 	own, opposing, assets        int
 	ownCost, foreignCost         int
-	index                        int
+	index, size                  int
 	settled, hasTargets, staging bool
 }
 type continents map[data.PlanePoint]*landBalance
@@ -132,7 +132,7 @@ func indexContinents(w player.AIServices) continents {
 			continue
 		}
 		for index, land := range m.GetContinents() {
-			b := &landBalance{index: index}
+			b := &landBalance{index: index, size: land.Size()}
 			for _, pt := range land.Values() {
 				out[data.PlanePoint{X: pt.X, Y: pt.Y, Plane: plane}] = b
 			}

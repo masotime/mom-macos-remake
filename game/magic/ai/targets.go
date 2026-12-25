@@ -88,7 +88,11 @@ func (f *fieldPlan) targets() []fieldTarget {
 	}
 	add := func(pt image.Point, z data.Plane, strength, value int, town bool) {
 		if value > 0 && !protected[square(pt, z)] {
-			out = append(out, fieldTarget{pt, z, f.land.at(pt.X, pt.Y, z), strength, value, town})
+			land := f.land.at(pt.X, pt.Y, z)
+			if land != nil {
+				land.hasTargets = true
+			}
+			out = append(out, fieldTarget{pt, z, land, strength, value, town})
 		}
 	}
 	for _, v := range enemies {
@@ -174,46 +178,34 @@ func (f *fieldPlan) targets() []fieldTarget {
 	return out
 }
 
-// AI_Tower_Target_Worthwhile looks for enemy cities on the far
-// continent or room to reinforce a substantial friendly island.
+// The two incentives are independent. A dominant island or one reserved
+// for an ally can still be worth reinforcing on size alone.
+func towerWorthCrossing(status player.IslandStatus, hostileCity bool, size int) bool {
+	return hostileCity && status != player.IslandHeld && status != player.IslandAvoid ||
+		size > 10 && status != player.IslandUnsettled
+}
+
 func (f *fieldPlan) towerDestination(pt image.Point, dst data.Plane, enemies []*player.Player) bool {
 	land := f.land.at(pt.X, pt.Y, dst)
 	if land == nil {
 		return false
 	}
-	own, ally, rival := false, false, false
-	for _, c := range f.p.Cities {
-		if f.land.at(c.X, c.Y, c.Plane) == land {
-			own = true
-			break
-		}
-	}
+	plan := coastPlan{land: land, own: land.settled}
+	rival := false
 	for _, v := range enemies {
 		for _, c := range v.Cities {
 			if f.land.at(c.X, c.Y, c.Plane) != land {
 				continue
 			}
 			if r := f.p.PlayerRelations[v]; r != nil && r.Treaty == data.TreatyAlliance {
-				ally = true
+				plan.ally = true
 			}
 			rival = rival || MayMarch(f.p, v, false)
 		}
 	}
-	if rival && (own || !ally) {
-		return true
-	}
-	if own || ally {
-		size := 0
-		for _, l := range f.land {
-			if l == land {
-				size++
-			}
-			if size > 10 {
-				return true
-			}
-		}
-	}
-	return false
+	// A Myrran wizard sees the result of the earlier Arcanus target
+	// search. An Arcanian wizard sees Myrror's initial plan.
+	return towerWorthCrossing(plan.status(dst == data.PlaneArcanus), rival, land.size)
 }
 
 func (f *fieldPlan) attack(s *player.UnitStack, party []units.StackUnit, choices []fieldTarget) bool {
