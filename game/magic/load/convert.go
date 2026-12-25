@@ -470,35 +470,6 @@ func (saveGame *SaveGame) convertCities(player *playerlib.Player, playerIndex in
         0x23: buildinglib.BuildingCityWalls,
     }
 
-    enchantmentMap := map[int]data.CityEnchantment{
-        0x00: data.CityEnchantmentWallOfFire,
-        0x01: data.CityEnchantmentChaosRift,
-        0x02: data.CityEnchantmentDarkRituals,
-        0x03: data.CityEnchantmentEvilPresence,
-        0x04: data.CityEnchantmentCursedLands,
-        0x05: data.CityEnchantmentPestilence,
-        0x06: data.CityEnchantmentCloudOfShadow,
-        0x07: data.CityEnchantmentFamine,
-        0x08: data.CityEnchantmentFlyingFortress,
-        0x09: data.CityEnchantmentNatureWard,
-        0x0A: data.CityEnchantmentSorceryWard,
-        0x0B: data.CityEnchantmentChaosWard,
-        0x0C: data.CityEnchantmentLifeWard,
-        0x0D: data.CityEnchantmentDeathWard,
-        0x0E: data.CityEnchantmentNaturesEye,
-        0x0F: data.CityEnchantmentEarthGate,
-        0x10: data.CityEnchantmentStreamOfLife,
-        0x11: data.CityEnchantmentGaiasBlessing,
-        0x12: data.CityEnchantmentInspirations,
-        0x13: data.CityEnchantmentProsperity,
-        0x14: data.CityEnchantmentAstralGate,
-        0x15: data.CityEnchantmentHeavenlyLight,
-        0x16: data.CityEnchantmentConsecration,
-        0x17: data.CityEnchantmentWallOfDarkness,
-        0x18: data.CityEnchantmentAltarOfBattle,
-        // 0x19 Nightshade is computed from terrain and city buildings.
-    }
-
     for index := range int(saveGame.NumCities) {
         cityData := saveGame.Cities[index]
 
@@ -532,7 +503,7 @@ func (saveGame *SaveGame) convertCities(player *playerlib.Player, playerIndex in
         }
 
         enchantments := set.MakeSet[citylib.Enchantment]()
-        for index, enchantment := range enchantmentMap {
+        for index, enchantment := range data.CityEnchantmentSlots() {
             value := int8(cityData.Enchantments[index])
             if value > 0 && int(value) <= len(wizards) {
                 enchantments.Insert(citylib.Enchantment{

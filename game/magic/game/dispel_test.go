@@ -162,3 +162,31 @@ func TestDisenchantTargets(t *testing.T) {
 		t.Fatal("known town was ignored")
 	}
 }
+
+func TestOverlandDispelOrder(t *testing.T) {
+	m, other, _ := raidWorld()
+	caster := m.Players[0]
+	town := caster.GetCities()[0]
+	for _, s := range []string{"Wall of Fire", "Famine", "Immolation", "Giant Strength"} {
+		m.allSpells.AddSpell(spellbook.Spell{Name: s, CastCost: 20})
+	}
+	town.AddEnchantment(data.CityEnchantmentFamine, other.GetBanner())
+	town.AddEnchantment(data.CityEnchantmentWallOfFire, other.GetBanner())
+	target := monsterStack(other, units.OrcSpearmen).Units()[0]
+	target.AddEnchantment(data.UnitEnchantmentGiantStrength)
+	target.AddEnchantment(data.UnitEnchantmentImmolation)
+	rolls := 0
+	removed := m.disenchant(caster, spellbook.Spell{Name: "Disenchant Area", OverrideCost: 100}, 6, 4, data.PlaneArcanus, func(int) int {
+		rolls++
+		if rolls == 1 || rolls == 3 {
+			return 0
+		}
+		return 249
+	})
+	if removed != 2 || rolls != 4 || town.HasEnchantment(data.CityEnchantmentWallOfFire) || !town.HasEnchantment(data.CityEnchantmentFamine) {
+		t.Errorf("expected Wall of Fire before Famine, %d removals from %d rolls", removed, rolls)
+	}
+	if target.HasEnchantment(data.UnitEnchantmentImmolation) || !target.HasEnchantment(data.UnitEnchantmentGiantStrength) {
+		t.Error("Immolation must roll before Giant Strength")
+	}
+}

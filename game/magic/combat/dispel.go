@@ -149,7 +149,7 @@ func (m *CombatModel) disenchantArea(caster ArmyPlayer, d battleDispel) {
 	}
 	m.dispelVortices(d, func(v *MagicVortex) bool { return m.GetArmyForTeam(v.Team) == foe })
 	if town := m.Zone.City; town != nil && town.Enchantments != nil {
-		for _, e := range town.Enchantments.Values() {
+		for _, e := range town.EnchantmentsInSlotOrder() {
 			if e.Owner == caster.GetWizard().Banner {
 				continue
 			}
@@ -249,6 +249,7 @@ func (m *CombatModel) dispelBenefits(u *ArmyUnit, owner ArmyPlayer, d battleDisp
 		}
 		return
 	}
+	data.SortUnitEnchantments(permanent)
 	for _, e := range permanent {
 		switch e {
 		case data.UnitEnchantmentChaosChannelsDemonWings, data.UnitEnchantmentChaosChannelsDemonSkin, data.UnitEnchantmentChaosChannelsFireBreath,
@@ -259,7 +260,9 @@ func (m *CombatModel) dispelBenefits(u *ArmyUnit, owner ArmyPlayer, d battleDisp
 			remove(e)
 		}
 	}
-	for _, e := range slices.Clone(u.Enchantments) {
+	temporary := slices.Clone(u.Enchantments)
+	data.SortUnitEnchantments(temporary)
+	for _, e := range temporary {
 		switch e {
 		case data.UnitEnchantmentInvulnerability:
 			continue // DOS iterates only bits 0 through 30.

@@ -2,6 +2,8 @@ package city
 
 import (
     _ "log"
+    "cmp"
+    "slices"
     "bytes"
     "fmt"
     "math"
@@ -353,6 +355,20 @@ func (city *City) OnShore() bool {
 
 func (city *City) ByRiver() bool {
     return city.CatchmentProvider.ByRiver(city.X, city.Y)
+}
+
+// EnchantmentsInSlotOrder returns a snapshot for the dispel rolls. The
+// town can lose enchantments while its snapshot is being evaluated.
+func (city *City) EnchantmentsInSlotOrder() []Enchantment {
+    slots := data.CityEnchantmentSlots()
+    effects := city.Enchantments.Values()
+    slices.SortFunc(effects, func(a, b Enchantment) int {
+        if a.Enchantment == b.Enchantment {
+            return cmp.Compare(a.Owner, b.Owner)
+        }
+        return slices.Index(slots[:], a.Enchantment) - slices.Index(slots[:], b.Enchantment)
+    })
+    return effects
 }
 
 func (city *City) AddEnchantment(enchantment data.CityEnchantment, owner data.BannerType) {

@@ -244,3 +244,25 @@ func TestAreaDispelOrder(t *testing.T) {
 		t.Fatal("combat dispels ran in cast order")
 	}
 }
+
+func TestUnitDispelOrder(t *testing.T) {
+	m, u, d := dispelFixture()
+	d.spells.Spells = append(d.spells.Spells, spellbook.Spell{Name: "Immolation", CastCost: 20}, spellbook.Spell{Name: "Flight", CastCost: 20})
+	u.Unit.AddEnchantment(data.UnitEnchantmentGiantStrength)
+	u.Unit.AddEnchantment(data.UnitEnchantmentImmolation)
+	u.AddEnchantment(data.UnitEnchantmentHolyArmor)
+	u.AddEnchantment(data.UnitEnchantmentFlight)
+	rolls := 0
+	d.roll = func(int) int {
+		rolls++
+		if rolls == 1 || rolls == 3 {
+			return 0
+		}
+		return 249
+	}
+	m.dispelBenefits(u, m.DefendingArmy.Player, d)
+	if rolls != 4 || u.HasEnchantment(data.UnitEnchantmentImmolation) || !u.HasEnchantment(data.UnitEnchantmentGiantStrength) ||
+		u.HasEnchantment(data.UnitEnchantmentFlight) || !u.HasEnchantment(data.UnitEnchantmentHolyArmor) {
+		t.Errorf("expected Immolation then Flight removed, %d rolls", rolls)
+	}
+}

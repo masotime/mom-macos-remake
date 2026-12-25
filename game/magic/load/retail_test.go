@@ -489,11 +489,20 @@ func TestRetailEnchantmentUpkeep(t *testing.T) {
 			t.Errorf("%s effect %d upkeep %d, want %d", table, i, got, want)
 		}
 	}
-	for i, e := range unitFlags {
+	for i, e := range data.UnitEnchantmentSlots() {
 		if e == data.UnitEnchantmentNone {
 			t.Errorf("missing unit effect %d", i)
 		}
+		// The 1.31 area dispel initializes its local spell IDs in bit
+		// order. Check the IDs as well as the often identical upkeep.
+		id := int(binary.LittleEndian.Uint16(exe[0xb20f4+0x3e+5*i:]))
+		if spell := book.FindById(id); spell.GetUnitEnchantment() != e {
+			t.Errorf("unit bit %d maps to %v, want %s", i, e, spell.Name)
+		}
 		check("unit", 0x1f18, i, e.UpkeepMana())
+	}
+	if slots := data.CityEnchantmentSlots(); slots != cities {
+		t.Errorf("city slot order %v, want %v", slots, cities)
 	}
 	for i, e := range cities {
 		if e == data.CityEnchantmentNone {

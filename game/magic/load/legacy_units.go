@@ -36,43 +36,6 @@ func restoreForge(p *player.Player, owner int, items []*artifact.Artifact, remai
 	p.CastingSpellProgress = p.CastingCost - remaining
 }
 
-// The DOS unit record holds one 32-bit enchantment mask. Read it in
-// bit order for normal troops, neutral guards and heroes alike.
-var unitFlags = [32]data.UnitEnchantment{
-	data.UnitEnchantmentImmolation,
-	data.UnitEnchantmentGuardianWind,
-	data.UnitEnchantmentBerserk,
-	data.UnitEnchantmentCloakOfFear,
-	data.UnitEnchantmentBlackChannels,
-	data.UnitEnchantmentWraithForm,
-	data.UnitEnchantmentRegeneration,
-	data.UnitEnchantmentPathFinding,
-	data.UnitEnchantmentWaterWalking,
-	data.UnitEnchantmentResistElements,
-	data.UnitEnchantmentElementalArmor,
-	data.UnitEnchantmentStoneSkin,
-	data.UnitEnchantmentIronSkin,
-	data.UnitEnchantmentEndurance,
-	data.UnitEnchantmentSpellLock,
-	data.UnitEnchantmentInvisibility,
-	data.UnitEnchantmentWindWalking,
-	data.UnitEnchantmentFlight,
-	data.UnitEnchantmentResistMagic,
-	data.UnitEnchantmentMagicImmunity,
-	data.UnitEnchantmentFlameBlade,
-	data.UnitEnchantmentEldritchWeapon,
-	data.UnitEnchantmentTrueSight,
-	data.UnitEnchantmentHolyWeapon,
-	data.UnitEnchantmentHeroism,
-	data.UnitEnchantmentBless,
-	data.UnitEnchantmentLionHeart,
-	data.UnitEnchantmentGiantStrength,
-	data.UnitEnchantmentPlanarTravel,
-	data.UnitEnchantmentHolyArmor,
-	data.UnitEnchantmentRighteousness,
-	data.UnitEnchantmentInvulnerability,
-}
-
 const (
 	orderPatrol = 1
 	orderRoad   = 2
@@ -103,7 +66,7 @@ func restoreCondition(u units.StackUnit, rec UnitData) {
 	if flags&32 != 0 {
 		u.SetUndead()
 	}
-	for bit, spell := range unitFlags {
+	for bit, spell := range data.UnitEnchantmentSlots() {
 		if rec.Enchantments&(1<<bit) != 0 {
 			u.AddEnchantment(spell)
 		}

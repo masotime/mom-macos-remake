@@ -93,7 +93,7 @@ func (m *GameModel) disenchant(caster *player.Player, spell spellbook.Spell, x, 
 	}
 	town, _ := m.FindCity(x, y, plane)
 	if town != nil {
-		for _, e := range town.Enchantments.Values() {
+		for _, e := range town.EnchantmentsInSlotOrder() {
 			if e.Owner == caster.GetBanner() {
 				continue
 			}
@@ -120,7 +120,9 @@ func (m *GameModel) disenchant(caster *player.Player, spell spellbook.Spell, x, 
 					}
 					continue
 				}
-				for _, e := range u.GetUpkeepEnchantments() {
+				effects := u.GetUpkeepEnchantments()
+				data.SortUnitEnchantments(effects)
+				for _, e := range effects {
 					// Mutations occupy a different field in the classic game.
 					switch e {
 					case data.UnitEnchantmentChaosChannelsDemonWings, data.UnitEnchantmentChaosChannelsDemonSkin, data.UnitEnchantmentChaosChannelsFireBreath:
