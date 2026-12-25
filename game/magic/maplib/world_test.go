@@ -44,6 +44,28 @@ func TestWorldReliefAndClimate(t *testing.T) {
 	}
 }
 
+// Guard generation used to advance the stream between the two planes.
+func TestNodePlacementBeforeGuardRolls(t *testing.T) {
+	seed := dice.Seed(7)
+	a, b := worldTerrain(campaignTerrain(), 1, nil, seed.IntN)
+	nodes, towers := placeWorldSites(a, b, seed.IntN)
+	for plane, sites := range nodes {
+		counts := make(map[MagicNode]int)
+		area := 0
+		for _, site := range sites {
+			counts[site.kind]++
+			area += len(site.zone)
+		}
+		got := [4]int{counts[MagicNodeSorcery], counts[MagicNodeNature], counts[MagicNodeChaos], area}
+		if want := [2][4]int{{9, 5, 2, 114}, {8, 3, 3, 196}}[plane]; got != want {
+			t.Errorf("plane %d realms and area = %v, want %v", plane, got, want)
+		}
+	}
+	if len(towers) != 6 || seed != 3876038086 {
+		t.Errorf("after islands, got %d towers and seed %d", len(towers), seed)
+	}
+}
+
 func TestWorldBudgets(t *testing.T) {
 	td := campaignTerrain()
 	for size, want := range []int{361, 481, 721} {
@@ -100,6 +122,13 @@ func TestWorldBudgets(t *testing.T) {
 					towers++
 					if twin := a.GetEncounter(p.X, p.Y); twin == nil || e.Slot != twin.Slot+int(m.Plane)*6 || twin.Type != e.Type || !reflect.DeepEqual(e.Units, twin.Units) || !reflect.DeepEqual(e.Treasure, twin.Treasure) {
 						t.Fatal("unmatched tower", p)
+					}
+					if m == b {
+						viewer := &FakeWizard{}
+						e.Scout(viewer, true)
+						if a.GetEncounter(p.X, p.Y).ExploredBy.Contains(viewer) {
+							t.Fatal("shared scouting info across planes", p)
+						}
 					}
 				}
 				sites++
