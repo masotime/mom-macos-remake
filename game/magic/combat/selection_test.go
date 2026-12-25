@@ -39,6 +39,33 @@ func TestOverviewFollowsInvisibilityDetection(t *testing.T) {
 	}
 }
 
+func TestSeeingAnEnemyAndShootingThroughDarkness(t *testing.T) {
+	for _, immune := range []bool{false, true} {
+		bow := units.HighMenBowmen
+		if immune {
+			bow.Abilities = []data.Ability{data.MakeAbility(data.AbilityIllusionsImmunity)}
+		}
+		m, shooter := movementField(bow)
+		shooter.RangedAttacks = shooter.Unit.GetRangedAttacks()
+		enemy := m.DefendingArmy.units[0]
+		enemy.X, enemy.Y = 10, 10
+		enemy.AddEnchantment(data.UnitEnchantmentInvisibility)
+		scout := m.AttackingArmy.AddUnit(units.MakeOverworldUnit(units.HighMenSpearmen, 0, 0, data.PlaneArcanus))
+		scout.Model, scout.Team, scout.X, scout.Y = m, TeamAttacker, 9, 9
+		if !m.AttackingArmy.sees(enemy) || m.canRangeAttack(shooter, enemy) != immune {
+			t.Fatalf("adjacent scout should only reveal the target, shooter immune %t", immune)
+		}
+		m.GetTile(10, 10).InsideDarkness = true
+		if m.canRangeAttack(shooter, enemy) {
+			t.Fatal("Wall of Darkness requires True Sight even with Illusions Immunity")
+		}
+		shooter.AddEnchantment(data.UnitEnchantmentTrueSight)
+		if !m.canRangeAttack(shooter, enemy) {
+			t.Fatal("True Sight should overcome both concealments")
+		}
+	}
+}
+
 func TestRightClickOrders(t *testing.T) {
 	m, first := movementField(units.HighMenBowmen)
 	s := CombatScreen{Model: m}

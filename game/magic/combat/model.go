@@ -2711,13 +2711,8 @@ func (model *CombatModel) canRangeAttack(attacker *ArmyUnit, defender *ArmyUnit)
     }
 
     if model.InsideWallOfDarkness(defender.X, defender.Y) && !model.InsideWallOfDarkness(attacker.X, attacker.Y) {
-        // attacker can't target a defender inside a wall of darkness, unless the attacker has True Sight or Illusions Immunity
-
-        if attacker.HasEnchantment(data.UnitEnchantmentTrueSight) {
-            return true
-        }
-
-        return false
+        // Illusions Immunity reveals invisible enemies. Only True Sight pierces the wall.
+        return attacker.HasEnchantment(data.UnitEnchantmentTrueSight)
     }
 
     return true
