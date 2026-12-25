@@ -37,7 +37,7 @@ func EnemyTown(p *player.Player, world player.AIServices, s spellbook.Spell) *ci
 			continue
 		}
 		for _, c := range victim.GetCities() {
-			if !p.IsTileExplored(c.X, c.Y, c.Plane) || c.HasEnchantment(data.CityEnchantmentConsecration) || c.IsProtectedAgainst(ward) || enchant != data.CityEnchantmentNone && c.HasEnchantment(enchant) {
+			if !p.KnowsTown(c) || c.HasEnchantment(data.CityEnchantmentConsecration) || c.IsProtectedAgainst(ward) || enchant != data.CityEnchantmentNone && c.HasEnchantment(enchant) {
 				continue
 			}
 			score := townValue(c, 200)

@@ -78,7 +78,7 @@ func ruinTerrain(p *player.Player, world player.AIServices, name string, roll fu
 				score *= 2
 			}
 			m := world.GetMap(c.Plane)
-			if score <= best || m == nil || !p.IsTileExplored(c.X, c.Y, c.Plane) {
+			if score <= best || m == nil || !p.KnowsTown(c) {
 				continue
 			}
 			for range 25 {

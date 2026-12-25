@@ -126,6 +126,7 @@ func TestRetailRivalOrders(t *testing.T) {
 	armyMember(p, units.OrcCavalry, 0)
 	armyMember(h, units.HighMenSwordsmen, 13)
 	p.LiftFogAll(data.PlaneArcanus)
+	p.RememberTown(h.GetCities()[0])
 	m.TurnNumber = 150
 	h.AddEnchantment(data.EnchantmentJustCause)
 	town.AddEnchantment(data.CityEnchantmentCursedLands, h.GetBanner())

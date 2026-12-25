@@ -51,8 +51,8 @@ func TestRivalCurseRespectsKnowledgeAndWards(t *testing.T) {
 	if ai.EnemyTown(p, g.Model, s) != nil {
 		t.Fatal("unknown towns")
 	}
-	p.ExploreFogSquare(2, 1, 2, data.PlaneMyrror)
-	p.ExploreFogSquare(2, 1, 2, data.PlaneArcanus)
+	p.RememberTown(target)
+	p.RememberTown(fort)
 	if ai.EnemyTown(p, g.Model, s) != fort {
 		t.Fatal("strongest target")
 	}
@@ -132,7 +132,7 @@ func TestClassicAITownWardFilters(t *testing.T) {
 	g, h, p, _ := conquestFixture()
 	c := conquestTown(h, 1, false)
 	p.DeclareWar(h)
-	p.LiftFogSquare(c.X, c.Y, 1, c.Plane)
+	p.RememberTown(c)
 	quake := spellbook.Spell{Name: "Earthquake", Magic: data.NatureMagic}
 	evil := spellbook.Spell{Name: "Evil Presence", Magic: data.DeathMagic}
 	c.AddEnchantment(data.CityEnchantmentNatureWard, h.GetBanner())

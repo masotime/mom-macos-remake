@@ -361,6 +361,12 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 			if live == nil || live.Founded != uint64(index+1) {
 				t.Fatal("missing or reordered town", i, index)
 			}
+			for slot := range int(save.NumPlayers) {
+				banner := m.Players[slot].GetBanner()
+				if live.KnownTo(banner) != (c.PlayerBits&(1<<slot) != 0) {
+					t.Fatalf("town %d sighting for player %d lost during conversion", index, slot)
+				}
+			}
 			n++
 		}
 		if len(p.Cities) != n {

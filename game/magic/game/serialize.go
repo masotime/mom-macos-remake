@@ -251,6 +251,7 @@ func MakeModelFromSerialized(
         initializer(model.ArcanusMap, model.MyrrorMap)
     }
 
+    model.restoreTownReports()
     model.RandomEvents = reconstructRandomEvents(serializedGame.Events, model)
     // Older saves may cache fractional garrison suppression. Wait until both
     // maps, all stacks and all players' global enchantments are available.

@@ -838,7 +838,7 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
 
         path = player.AIBehavior.MovedStack(stack, path)
 
-        player.LiftFogSquare(stack.X(), stack.Y(), stack.GetSightRange(), stack.Plane())
+        model.scoutArrival(player, stack)
         handlers.DiscoverWizards()
 
         if encounter != nil {

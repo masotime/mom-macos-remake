@@ -4,9 +4,24 @@ import (
 	"iter"
 	"slices"
 
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
+
+// RememberTown keeps the rival's exploration filter in sync with the
+// town report. This grants no live sight, garrison inspection or contact.
+// The human has separate terrain reveals for movement and Awareness.
+func (p *Player) RememberTown(c *city.City) {
+	c.ReportTo(p.GetBanner())
+	if p.IsAI() {
+		p.ExploreFogSquare(c.X, c.Y, 0, c.Plane)
+	}
+}
+
+func (p *Player) KnowsTown(c *city.City) bool {
+	return p.IsTileExplored(c.X, c.Y, c.Plane) && (p.IsHuman() || c.KnownTo(p.GetBanner()))
+}
 
 // EnemyView is for observations, never for resolving collisions, battle,
 // or area effects. Those still use the entire stack on the actual square.

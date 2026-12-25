@@ -1,6 +1,7 @@
 package city
 
 import (
+    "slices"
     "github.com/kazzmir/master-of-magic/lib/set"
     "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/units"
@@ -9,6 +10,7 @@ import (
 
 type SerializedCity struct {
     Founded uint64 `json:"founded,omitempty"`
+    KnownBy []data.BannerType `json:"known-by"`
     Population int
     Farmers int
     Workers int
@@ -31,6 +33,8 @@ func SerializeCity(city *City) SerializedCity {
     return SerializedCity{
         Population: city.Population,
         Founded: city.Founded,
+        // [] means no sightings. An absent list denotes a pre-report save.
+        KnownBy: append([]data.BannerType{}, city.KnownBy...),
         Farmers: city.Farmers,
         Workers: city.Workers,
         Rebels: city.Rebels,
@@ -53,6 +57,7 @@ func ReconstructCity(serialized *SerializedCity, catchmentProvider CatchmentProv
     return &City{
         Population: serialized.Population,
         Founded: serialized.Founded,
+        KnownBy: slices.Clone(serialized.KnownBy),
         Farmers: serialized.Farmers,
         Workers: serialized.Workers,
         Rebels: serialized.Rebels,

@@ -84,7 +84,7 @@ func TestHostileTownSceneWithoutDetection(t *testing.T) {
 	g.Settings.EnemySpells = false
 	town := conquestTown(h, 2, true)
 	other.DeclareWar(h)
-	other.ExploreFogSquare(town.X, town.Y, 1, town.Plane)
+	other.RememberTown(town)
 	g.doCastSpell(other, spellbook.Spell{Name: "Chaos Rift", Magic: data.ChaosMagic, SpellType: 3})
 	if len(g.Events) == 0 {
 		t.Fatal("attack not shown")

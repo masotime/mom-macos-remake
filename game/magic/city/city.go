@@ -119,6 +119,9 @@ type Enchantment struct {
 
 type City struct {
     Founded uint64
+    // A sighting belongs to the settlement, not the underlying terrain.
+    // Banners survive changes in player order and city ownership.
+    KnownBy []data.BannerType
     Population int
     Farmers int
     Workers int
@@ -1374,6 +1377,16 @@ func (city *City) AllowedUnits(what buildinglib.Building) []units.Unit {
     }
 
     return out
+}
+
+func (city *City) KnownTo(banner data.BannerType) bool {
+    return slices.Contains(city.KnownBy, banner)
+}
+
+func (city *City) ReportTo(banner data.BannerType) {
+    if !city.KnownTo(banner) {
+        city.KnownBy = append(city.KnownBy, banner)
+    }
 }
 
 func (city *City) GetSightRange() int {

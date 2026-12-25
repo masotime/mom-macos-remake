@@ -73,6 +73,7 @@ func (game *Game) crossPlanes(stack *player.UnitStack, owner *player.Player) {
 	owner.RefreshGarrison(x, y, src)
 	owner.RefreshGarrison(x, y, src.Opposite())
 	owner.UpdateFogVisibility()
+	game.Model.scoutTowns(owner, stack)
 	game.discoverWizards(nil)
 }
 

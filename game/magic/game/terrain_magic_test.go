@@ -142,6 +142,8 @@ func TestRivalTerrainAttackOffsets(t *testing.T) {
 		}
 		try("Corruption", 0, 0, 0, false) // Unknown town.
 		p.ExploreFogSquare(c.X, c.Y, 0, plane)
+		try("Corruption", 0, 0, 0, false) // Old terrain knowledge only.
+		p.RememberTown(c)
 		for _, name := range []string{"Corruption", "Raise Volcano"} {
 			try(name, 2, 2, 50, false)
 			try(name, -2, 0, 50, false)

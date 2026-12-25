@@ -3588,7 +3588,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
                 if game.confirmLairEncounter(yield, encounter, mapUse.Plane) {
                     stack.Move(step.X - stack.X(), step.Y - stack.Y(), terrainCost, game.Model.GetNormalizeCoordinateFunc())
                     game.showMovement(yield, oldX, oldY, stack, true)
-                    player.LiftFogSquare(stack.X(), stack.Y(), stack.GetSightRange(), stack.Plane())
+                    game.Model.scoutArrival(player, stack)
                     game.discoverWizards(yield)
 
                     stack.ExhaustMoves()
@@ -3613,7 +3613,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
 
             stack.Move(step.X - stack.X(), step.Y - stack.Y(), terrainCost, game.Model.GetNormalizeCoordinateFunc())
             game.showMovement(yield, oldX, oldY, stack, true)
-            player.LiftFogSquare(stack.X(), stack.Y(), stack.GetSightRange(), stack.Plane())
+            game.Model.scoutArrival(player, stack)
             metWizard := game.discoverWizards(yield)
 
             if entityInfo.ContainsEnemy(stack.X(), stack.Y(), stack.Plane(), player) {
@@ -5424,8 +5424,8 @@ func (game *Game) CreateOutpost(settlers units.StackUnit, player *playerlib.Play
     player.AddCity(newCity)
     player.LiftFogSquare(newCity.X, newCity.Y, 2, newCity.Plane)
     for _, other := range game.Model.Players {
-        if other != player && other.HasEnchantment(data.EnchantmentAwareness) {
-            other.ExploreFogSquare(newCity.X, newCity.Y, 1, newCity.Plane)
+        if other.HasEnchantment(data.EnchantmentAwareness) {
+            revealTown(other, newCity)
         }
     }
     game.RefreshUI()
@@ -6481,7 +6481,7 @@ func (game *Game) advanceCities(player *playerlib.Player) {
                 } else if game.Model.GrandVizier {
                     ai.VizierOrder(player, city, game.Model, true, dice.IntN)
                 }
-                if newBuilding.Building == buildinglib.BuildingOracle {
+                if player.IsHuman() && newBuilding.Building == buildinglib.BuildingOracle {
                     player.ExploreFogSquare(city.X, city.Y, 6, city.Plane)
                 }
 
@@ -6573,10 +6573,7 @@ func (game *Game) selectTurnStack(player *playerlib.Player) {
 // Awareness marks towns on the map. Diplomatic contact requires separate scouting.
 func (game *Game) doExploreFogForAwareness(awarenessOwner *playerlib.Player) {
     for _, city := range game.Model.AllCities() {
-        if city.GetBanner() == awarenessOwner.GetBanner() {
-            continue // No need, those cities do already provide vision
-        }
-        awarenessOwner.ExploreFogSquare(city.X, city.Y, 1, city.Plane)
+        revealTown(awarenessOwner, city)
     }
 }
 
