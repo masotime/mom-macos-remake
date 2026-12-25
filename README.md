@@ -4,7 +4,7 @@ A native Apple silicon version of Master of Magic Classic. It runs the Go engine
 
 This standalone repository builds on the [Go engine by Jon Rafkind (Kazzmir) and contributors](https://github.com/kazzmir/master-of-magic/tree/8a1ec1d5347625ee56cb91f6382adc7031e0b0ee). The original Go module name and [BSD 3-Clause license](LICENSE) are preserved.
 
-See the [Classic 1.31 rules audit](docs/rules/README.md) for gameplay comparisons, fixes and regression tests.
+[Find a gameplay check by topic](docs/rules/byte-match-index.md) or see the [Classic 1.31 rules audit](docs/rules/README.md) for comparisons, fixes and regression tests.
 
 ## What you need
 
@@ -93,7 +93,7 @@ Back up `~/Library/Application Support/Master of Magic HD/` separately for perso
 | --- | --- |
 | Controls, startup and game options | [Mac guide](macos/README.md) · [Startup](macos/opening/README.md) · [Bookshelves](macos/opening/options.md) |
 | Map controls, town growth, unit stats and magic income | [Gameplay guide](macos/coverage/gameplay.md) · [Focused graphics checks](macos/coverage/README.md#towns-books-summons-and-conquest) |
-| Deliberate rule changes from Classic 1.31 | [Heroism, node summons and crowded destinations](docs/rules/deviations.md) |
+| Deliberate rule changes from Classic 1.31 | [Deliberate changes and their regression tests](docs/rules/deviations.md) |
 | Generate, edit and save both planes | [Map Studio](macos/studios/README.md#map-studio) |
 | Preview spells, settlers and combat units | [Cutscene Studio and Combat Studio](macos/studios/README.md) |
 | Unit cards, saves, movement and earlier animations | [Playtest changes and checks](docs/rules/field-notes.md) |

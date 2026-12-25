@@ -1,6 +1,6 @@
 # Classic 1.31 rules audit
 
-See the [comparison with both byte-matching reconstructions](byte-match.md) for the latest fixes, numerical checks against the DOS executables and original bugs left unchanged. The [module cross-reference](reference-map.md) links the two projects by executable location. Use the [DOS issue index](original-issues.md) to look up reports by number or symptom.
+[Find a check by topic](byte-match-index.md) or read the [comparison with both byte-matching reconstructions](byte-match.md) for the latest fixes, numerical checks against the DOS executables and original bugs left unchanged. The [module cross-reference](reference-map.md) links the two projects by executable location. Use the [DOS issue index](original-issues.md) to look up reports by number or symptom.
 
 This log follows the HD engine from `8b3b141`. It covers rule checks, corrections and ways to reproduce them. The earlier [valley playtest](../../macos/playtest/journal.md) used a boosted sample. Its result says little about unassisted play.
 

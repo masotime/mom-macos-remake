@@ -1,6 +1,6 @@
 # Gameplay review against both 1.31 reconstructions
 
-[Rules index](README.md) · [Module cross-reference](reference-map.md) · [Deliberate HD changes](deviations.md) · [Original behavior](#original-behavior-left-alone) · [DOS issue index](original-issues.md)
+[Find by topic](byte-match-index.md) · [Rules index](README.md) · [Module cross-reference](reference-map.md) · [Deliberate HD changes](deviations.md) · [Original behavior](#original-behavior-left-alone) · [DOS issue index](original-issues.md)
 
 ## Scope and evidence
 
