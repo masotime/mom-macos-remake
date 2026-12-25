@@ -250,3 +250,29 @@ func TestRoutesAfterBattlefieldChanges(t *testing.T) {
 		t.Error("could not enter a grounded city")
 	}
 }
+
+func TestCampaignBattleRouteTies(t *testing.T) {
+	m, u := movementField(units.HighMenSpearmen)
+	m.Zone.Site = &BattleSite{}
+	for y := range m.Tiles {
+		clear(m.Tiles[y])
+	}
+	start, end := boardPoint(3, 11), boardPoint(15, 9)
+	u.X, u.Y = start.X, start.Y
+	m.setTileUnit(u.X, u.Y, u)
+	path, ok := m.FindPath(u, end.X, end.Y, true)
+	// Open terrain. The two diagonals belong at opposite ends.
+	if !ok || len(path) != 13 || path[0] != start || path[12] != end {
+		t.Fatalf("unexpected path %v", path)
+	}
+	for i := 1; i < 12; i++ {
+		if path[i] != boardPoint(3+i, 10) {
+			t.Fatalf("unexpected route across the field %v", path)
+		}
+	}
+	// Keep the HD edge reachable even though DOS stops one row short.
+	edge := boardPoint(11, 20)
+	if _, ok := m.FindPath(u, edge.X, edge.Y, true); !ok {
+		t.Fatal("last playable row was cut off")
+	}
+}

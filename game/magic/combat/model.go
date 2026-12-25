@@ -2096,9 +2096,15 @@ func (model *CombatModel) route(x1, y1 int, unit *ArmyUnit, goal func(image.Poin
         vortexTiles[image.Pt(vortex.X, vortex.Y)] = true
     }
 
-    tileEmpty := func (x int, y int) bool {
-        _, isVortex := vortexTiles[image.Pt(x, y)]
-        return model.GetUnit(x, y) == nil && !isVortex
+    entry := func(x, y int) int {
+        tile := model.GetTile(x, y)
+        if tile == nil || tile.Unit != nil || vortexTiles[image.Pt(x, y)] || blockedByWall(x, y) || model.structureAt(x, y) {
+            return 0
+        }
+        return v.terrain(tile)
+    }
+    if model.Zone.Site != nil {
+        return battleRoute(image.Pt(x1, y1), entry, goal)
     }
 
     tileCost := func(x1, y1, x2, y2 int) float64 {
@@ -2121,17 +2127,8 @@ func (model *CombatModel) route(x1, y1 int, unit *ArmyUnit, goal func(image.Poin
                 x := cx + dx
                 y := cy + dy
 
-                if model.IsInsideMap(x, y) {
-                    canMove := tileEmpty(x, y) && v.terrain(&model.Tiles[y][x]) > 0
-
-                    if canMove && (blockedByWall(x, y) || model.structureAt(x, y)) {
-                        canMove = false
-                    }
-
-                    // ignore non-empty tiles entirely
-                    if canMove {
-                        out = append(out, image.Pt(x, y))
-                    }
+                if entry(x, y) > 0 {
+                    out = append(out, image.Pt(x, y))
                 }
             }
         }
