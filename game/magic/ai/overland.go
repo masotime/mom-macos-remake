@@ -326,8 +326,9 @@ func (a *spellPlan) groups() [categories]int {
 			w[support] += 25
 		}
 	}
-	// The original Summoning Circle target function always fails. Leave
-	// that category empty instead of charging the wizard for no effect.
+	if p.AIMagic.CircleTimer < 0 && a.has("Summoning Circle") && circleDestination(p, a.world) != nil {
+		w[circle] = 100
+	}
 	if p.Mana < 200 {
 		return w
 	}
@@ -653,7 +654,9 @@ func (a *spellPlan) pick(group int) spellbook.Spell {
 			return a.known["Disjunction True"]
 		}
 		return a.known["Disjunction"]
-	case idle, circle, -1:
+	case circle:
+		return a.known["Summoning Circle"]
+	case idle, -1:
 		return spellbook.Spell{}
 	}
 	var candidates []spellbook.Spell

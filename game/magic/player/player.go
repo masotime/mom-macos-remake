@@ -31,6 +31,7 @@ type AIMagicPlan struct {
     Strategy int
     ReviewStrategy int
     ReviewShares int
+    CircleTimer int // Negative when Summoning Circle can be considered again.
 }
 
 type PowerDistribution struct {

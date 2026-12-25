@@ -101,6 +101,53 @@ func ward(c *city.City, first, second data.MagicType, roll func(int) int) data.C
 	return data.CityEnchantmentNone
 }
 
+// circleDestination is a preview. Re-evaluate the island and its towns
+// on completion, after any intervening conquests or changes of fortress.
+func circleDestination(p *player.Player, world player.AIServices) *city.City {
+	home := p.FindFortressCity()
+	if home == nil || !home.HasSummoningCircle() {
+		return home
+	}
+	if len(p.Cities) < 2 {
+		return nil
+	}
+
+	// Rank continents by foreign (including neutral) minus friendly towns.
+	// As elsewhere in the HD planner, only count known foreign settlements.
+	land := indexContinents(world)
+	pressure := make(map[*landBalance]int)
+	for _, c := range world.AllCities() {
+		b := land[c.GetPlanePoint()]
+		if b != nil {
+			if p.FindCity(c.X, c.Y, c.Plane) == c {
+				pressure[b]--
+			} else if p.IsExplored(c.X, c.Y, c.Plane) {
+				pressure[b]++
+			}
+		}
+	}
+
+	var island *landBalance
+	towns := p.GetCities()
+	for _, c := range towns {
+		b := land[c.GetPlanePoint()]
+		if b != nil && (island == nil || pressure[b] > pressure[island]) {
+			island = b
+		}
+	}
+	if island == nil {
+		return nil
+	}
+	var target *city.City
+	best := 0
+	for _, c := range towns {
+		if c != home && land[c.GetPlanePoint()] == island && c.Citizens() > best {
+			target, best = c, c.Citizens()
+		}
+	}
+	return target
+}
+
 // FriendlyTown is called again at completion. A city that changed hands
 // while the wizard was casting must never receive the spell.
 func FriendlyTown(p *player.Player, world player.AIServices, s spellbook.Spell, roll func(int) int) (*city.City, data.CityEnchantment) {
@@ -111,6 +158,15 @@ func FriendlyTown(p *player.Player, world player.AIServices, s spellbook.Spell, 
 	switch s.Name {
 	case "Move Fortress":
 		return FortressDestination(p), effect
+	case "Summoning Circle":
+		if home := p.FindFortressCity(); home != nil {
+			if home.HasSummoningCircle() {
+				p.AIMagic.CircleTimer = 21 + roll(30)
+			} else {
+				p.AIMagic.CircleTimer = 2 + roll(50) + roll(50)
+			}
+		}
+		return circleDestination(p, world), effect
 	case "Spell Ward", "Consecration":
 		for _, other := range world.GetEnemies(p) {
 			if other.IsHuman() {
@@ -132,10 +188,6 @@ func FriendlyTown(p *player.Player, world player.AIServices, s spellbook.Spell, 
 		switch s.Name {
 		case "Wall of Stone":
 			if c.Buildings.Contains(building.BuildingCityWalls) {
-				continue
-			}
-		case "Summoning Circle":
-			if c.Buildings.Contains(building.BuildingSummoningCircle) {
 				continue
 			}
 		case "Dark Rituals":

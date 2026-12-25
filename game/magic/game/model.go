@@ -148,6 +148,9 @@ func (model *GameModel) AddPlayer(wizard setup.WizardCustom, human bool) *player
 
     if !human {
         newPlayer.RollTraits()
+        if !newPlayer.IsNeutral() {
+            newPlayer.AIMagic.CircleTimer = 81 + dice.IntN(40)
+        }
         newPlayer.AIBehavior = ai.MakeEnemy2AI()
 
         switch model.AIMode {

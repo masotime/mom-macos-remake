@@ -81,6 +81,21 @@ func TestLegacyCondition(t *testing.T) {
 
 // Opt in with a local directory of DOS saves. No player data, binary
 // fixtures, artwork or converted saves are written by this test.
+func TestCircleTimerInNeutralSpellSlots(t *testing.T) {
+	s := SaveGame{PlayerData: make([]PlayerData, NumPlayers)}
+	if s.circleTimer(1) != 0 {
+		t.Fatal("short neutral record should have no countdown")
+	}
+	slots := make([]uint8, NumSpells)
+	s.PlayerData[neutralSlot].SpellsList = slots
+	copy(slots[224:], []byte{15, 0, 0xfc, 0xff, 92, 0, 0, 0, 41, 0})
+	for i, want := range []int{0, -4, 92, 0, 41, 0} {
+		if got := s.circleTimer(i); got != want {
+			t.Errorf("wizard %d has timer %d, expected %d", i, got, want)
+		}
+	}
+}
+
 func TestRetailSaveConversion(t *testing.T) {
 	dir := os.Getenv("MOM_TEST_SAVES")
 	if dir == "" {
@@ -279,6 +294,10 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 				Strategy:       int(expected.MagicStrategy),
 				ReviewStrategy: int(expected.ReevaluateMagicStrategyCountdown),
 				ReviewShares:   int(expected.ReevaluateMagicPowerCountdown),
+			}
+			if i > 0 {
+				buf := save.PlayerData[neutralSlot].SpellsList[224+2*i:]
+				plan.CircleTimer = int(buf[0]) + int(int8(buf[1]))*256
 			}
 			if p.HostilityReview != int(expected.ReevaluateHostilityCountdown) || p.AIMagic != plan {
 				t.Fatal("rival review timers", i, p.HostilityReview, p.AIMagic, plan)

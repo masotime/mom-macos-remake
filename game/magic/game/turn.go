@@ -305,6 +305,9 @@ func (g *Game) prepareRivals(yield coroutine.YieldFunc) bool {
 			p.AIBehavior.PreTurn(p)
 		}
 		if _, ok := p.AIBehavior.(*ai.Enemy2AI); ok && !m.GetAggressiveAI() {
+			// Tick before a paid spell can install a fresh timer. Old native
+			// saves default to zero, ready on the next active rival turn.
+			p.AIMagic.CircleTimer--
 			p.ReviewHostility(m.TurnNumber, m.Players)
 			ai.ReviewMagicStrategy(p, m, dice.IntN)
 		}

@@ -1,6 +1,7 @@
 package load
 
 import (
+	"encoding/binary"
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -12,6 +13,19 @@ import (
 // The sixth slot owns independent settlements and wandering monsters,
 // even if fewer than five wizards started the game.
 const neutralSlot = NumPlayers - 1
+
+// The DOS AI stores signed words in the neutral wizard's unused spell slots.
+func (save *SaveGame) circleTimer(wizard int) int {
+	if wizard <= 0 || wizard >= neutralSlot || len(save.PlayerData) <= neutralSlot {
+		return 0
+	}
+	slots := save.PlayerData[neutralSlot].SpellsList
+	offset := 0xe0 + 2*wizard
+	if offset+2 > len(slots) {
+		return 0
+	}
+	return int(int16(binary.LittleEndian.Uint16(slots[offset:])))
+}
 
 func (save *SaveGame) restoreNeutral(g *game.Game, wizards []setup.WizardCustom) {
 	m := g.Model

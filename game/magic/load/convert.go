@@ -803,6 +803,7 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
             Strategy: int(playerData.MagicStrategy),
             ReviewStrategy: int(playerData.ReevaluateMagicStrategyCountdown),
             ReviewShares: int(playerData.ReevaluateMagicPowerCountdown),
+            CircleTimer: saveGame.circleTimer(playerIndex),
         },
         Fame: int(playerData.Fame),
         BookOrderSeed1: rand.Uint64(),
