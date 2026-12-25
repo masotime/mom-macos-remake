@@ -98,6 +98,26 @@ func (m *GameModel) ComputeTerrainCost(stack player.PathStack, sourceX, sourceY,
 	return stepCost(stack.Travel(), other, world, x, y)
 }
 
+// A meeting outside town with a transport in either group ends this
+// march, even for self-propelled passengers. Recheck on the actual step
+// because a friendly ship can have separate orders and leave before then.
+func (m *GameModel) marchStep(owner *player.Player, stack *player.UnitStack, x, y int) (cost fraction.Fraction, allowed, boarding bool) {
+	plane := stack.Plane()
+	world := m.GetMap(plane)
+	x = world.WrapX(x)
+	party := stack.Travel()
+	var other player.TravelMode
+	if resident := owner.ArmyAt(x, y, plane); resident != nil {
+		other = resident.Travel()
+		boarding = (party.Capacity > 0 || other.Capacity > 0) && owner.FindCity(x, y, plane) == nil
+		if boarding && !party.CanBoard(other) && !other.CanBoard(party) {
+			return fraction.Zero(), false, false
+		}
+	}
+	cost, allowed = stepCost(party, other, world, x, y)
+	return cost, allowed, allowed && boarding
+}
+
 // Cost to enter a square. Orthogonal and diagonal steps have the same
 // charge. There is no discount for leaving a road onto bare terrain.
 func stepCost(party, other player.TravelMode, world *maplib.Map, x, y int) (fraction.Fraction, bool) {

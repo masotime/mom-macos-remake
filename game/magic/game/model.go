@@ -780,11 +780,7 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
         return nil
     }
 
-    getStack := func(x int, y int) (playerlib.PathStack, bool) {
-        found := player.ArmyAt(x, y, stack.Plane())
-        return found, found != nil
-    }
-    terrainCost, ok := model.ComputeTerrainCost(stack, stack.X(), stack.Y(), to.X, to.Y, model.GetMap(stack.Plane()), getStack)
+    terrainCost, ok, boarding := model.marchStep(player, stack, to.X, to.Y)
     if ok {
         oldX := stack.X()
         oldY := stack.Y()
@@ -876,6 +872,7 @@ func (model *GameModel) doAiMoveUnit(handlers MovementHandler, player *playerlib
             }
         }
         model.visitTower(player, stack)
+        if boarding { return nil }
     } else {
         player.AIBehavior.InvalidMove(stack)
         return nil

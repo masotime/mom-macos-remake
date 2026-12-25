@@ -3541,11 +3541,6 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, order *GameEvent
 
     stepsTaken := 0
     stopMoving := false
-    getStack := func(x int, y int) (playerlib.PathStack, bool) {
-        found := player.ArmyAt(mapUse.WrapX(x), y, stack.Plane())
-        return found, found != nil
-    }
-
     entityInfo := game.Model.ComputeCityStackInfo()
 
     quitMoving:
@@ -3581,7 +3576,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, order *GameEvent
             }
         }
 
-        terrainCost, canMove := game.Model.ComputeTerrainCost(stack, stack.X(), stack.Y(), step.X, step.Y, mapUse, getStack)
+        terrainCost, canMove, boarding := game.Model.marchStep(player, stack, step.X, step.Y)
 
         if canMove {
 
@@ -3668,7 +3663,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, order *GameEvent
             }
 
             game.Model.visitTower(player, stack)
-            if metWizard {
+            if metWizard || boarding {
                 stopMoving = true
                 break quitMoving
             }
@@ -3679,7 +3674,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, order *GameEvent
         } else {
             // can't move, so abort the rest of the path
             if i == len(stack.CurrentPath)-1 {
-                if other, found := getStack(step.X, step.Y); found && !stack.Travel().CanMerge(other.Travel()) {
+                if other := player.ArmyAt(mapUse.WrapX(step.X), step.Y, stack.Plane()); other != nil && !stack.Travel().CanMerge(other.Travel()) {
                     game.blinkRed(yield)
                 }
             }

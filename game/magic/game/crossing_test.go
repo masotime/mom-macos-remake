@@ -204,3 +204,92 @@ func TestIndependentIslandCrossers(t *testing.T) {
 		}
 	}
 }
+
+func TestStopAtFriendlyTransport(t *testing.T) {
+	for _, tc := range []struct {
+		moving, waiting units.Unit
+		halt            bool
+	}{
+		{units.Trireme, units.Galley, true},
+		{units.Trireme, units.Sprites, true},
+		{units.Sprites, units.Trireme, true},
+		{units.Sprites, units.Sprites, false},
+	} {
+		g, _, p := twoIslands()
+		u := armyMember(p, tc.moving, 2)
+		armyMember(p, tc.waiting, 3)
+		party := p.FindStackByUnit(u)
+		party.CurrentPath = append(party.CurrentPath, image.Pt(3, 4), image.Pt(4, 4))
+		next := g.Model.doAiMoveUnit(quietFleet{}, p, party)
+		if party.X() != 3 || (len(next) == 0) != tc.halt || party.OutOfMoves() {
+			t.Errorf("%s meets %s at %d: path=%v, expected halt=%v", tc.moving.Name, tc.waiting.Name, party.X(), next, tc.halt)
+		}
+	}
+}
+
+func TestCampaignFriendlyTransport(t *testing.T) {
+	campaignMarches(t, checkFriendlyTransport)
+}
+
+func TestJoinMovingFleet(t *testing.T) {
+	for _, z := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m, _, _ := raidWorld()
+		for x := range m.GetMap(z).Map.Terrain {
+			clear(m.GetMap(z).Map.Terrain[x])
+		}
+		checkFriendlyTransport(t, m, z)
+	}
+}
+
+func checkFriendlyTransport(t *testing.T, m *GameModel, z data.Plane) {
+	t.Helper()
+	m.Plane = z
+	w := m.GetMap(z)
+	var start image.Point
+search:
+	for x := 1; x+2 < w.Width(); x++ {
+		for y := 1; y+1 < w.Height(); y++ {
+			clear := true
+			for dx := 0; dx <= 2; dx++ {
+				for dy := -1; dy <= 1; dy++ {
+					a, b := x+dx, y+dy
+					s, _ := m.FindStack(a, b, z)
+					if !w.IsWater(a, b) || w.GetEncounter(a, b) != nil || m.ContainsCity(a, b, z) || s != nil {
+						clear = false
+					}
+				}
+			}
+			if clear {
+				start = image.Pt(x, y)
+				break search
+			}
+		}
+	}
+	if start == (image.Point{}) {
+		t.Fatal("need an empty patch of ocean")
+	}
+	p := m.GetHumanPlayer()
+	add := func(pt image.Point) {
+		p.AddUnit(units.MakeOverworldUnitFromUnit(units.Trireme, pt.X, pt.Y, z, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+	}
+	add(start)
+	s := p.FindStack(start.X, start.Y, z)
+	p.LiftFogSquare(start.X, start.Y, 2, z)
+	path, ok := m.FindPath(start.X, start.Y, start.X+2, start.Y, p, s, p.GetFog(z))
+	if !ok || len(path) != 2 {
+		t.Fatal("need a two-step sail", path)
+	}
+	meet := path[0]
+	add(meet)
+	s.CurrentPath = path
+	m = roundTripFieldwork(t, m)
+	p = m.GetHumanPlayer()
+	p.SelectedStack = p.FindStack(start.X, start.Y, z)
+	g := &Game{Model: m, Events: make(chan GameEvent, 16)}
+	g.doMoveSelectedUnit(func() error { return nil }, &GameEventMoveUnit{Player: p})
+	m = roundTripFieldwork(t, m)
+	fleet := m.GetHumanPlayer().FindStack(meet.X, meet.Y, z)
+	if fleet == nil || fleet.Size() != 2 || fleet.OutOfMoves() || len(fleet.CurrentPath) > 0 {
+		t.Fatalf("%v: expected two ships stopped together at %v after reload", z, meet)
+	}
+}
