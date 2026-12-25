@@ -204,6 +204,65 @@ func checkPatrolDetour(t *testing.T, m *GameModel, z data.Plane) {
 	t.Logf("%v %dx%d rerouted to %v via %v", z, m.GetMap(z).Width(), m.GetMap(z).Height(), goal, s.CurrentPath)
 }
 
+func TestRivalPatrolOnMarch(t *testing.T) {
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m, _, _ := raidWorld()
+		human := m.GetHumanPlayer()
+		rival := m.AddPlayer(setup.WizardCustom{Name: "Neighbor", Banner: data.BannerYellow, Race: data.RaceOrc}, false)
+		rival.AwarePlayer(human)
+		human.AwarePlayer(rival)
+		outward, _ := rival.GetDiplomaticRelation(human)
+		inward, _ := human.GetDiplomaticRelation(rival)
+		outward.Hostility = player.HostilityAnnoyed
+		rival.LiftFogSquare(2, 7, 3, plane)
+		patrol := image.Pt(2, 7)
+		human.AddUnit(units.MakeOverworldUnit(units.OrcEngineers, 2, 7, plane))
+		rival.AddUnit(units.MakeOverworldUnit(units.OrcSpearmen, 1, 7, plane))
+		canPass := func() bool {
+			return !m.marchBlockers(rival, plane, rival.GetFog(plane), 1)[patrol]
+		}
+		inward.VisibleRelation = -40
+		if canPass() {
+			t.Fatal("relation at the boundary allowed a fight")
+		}
+		inward.VisibleRelation = -41
+		if !canPass() {
+			t.Fatal("rival could not fight an equally sized hostile patrol en route")
+		}
+		stack := rival.FindStack(1, 7, plane)
+		stack.ResetMoves()
+		stack.EnableMovers()
+		// Narrow the lane to force the route through the patrol.
+		m.GetMap(plane).Map.Terrain[2][6] = 0
+		m.GetMap(plane).Map.Terrain[2][8] = 0
+		path, found := m.FindPath(1, 7, 3, 7, rival, stack, rival.GetFog(plane))
+		if !found || len(path) != 2 || path[0] != patrol {
+			t.Fatalf("did not plan the intercept on %v: %v", plane, path)
+		}
+		stack.CurrentPath = path
+		battle := &towerAttack{} // retreats after recording the defending force
+		m.doAiMoveUnit(battle, rival, stack)
+		if battle.guards != 1 || stack.X() != 1 {
+			t.Fatalf("expected contact and withdrawal on %v", plane)
+		}
+
+		outward.PeaceCounter = 1
+		if canPass() {
+			t.Fatal("planned an attack during enforced peace")
+		}
+		outward.PeaceCounter = 0
+		outward.Hostility = player.HostilityNone
+		if canPass() {
+			t.Fatal("planned a fight without permission to march")
+		}
+		outward.Hostility = player.HostilityAnnoyed
+		human.AddUnit(units.MakeOverworldUnit(units.OrcSpearmen, 2, 7, plane))
+		if canPass() {
+			t.Fatal("rival walked into a larger patrol")
+		}
+	}
+}
+
 func TestPatrolAppearsMidMarch(t *testing.T) {
 	m, _, _ := raidWorld()
 	p := m.GetHumanPlayer()

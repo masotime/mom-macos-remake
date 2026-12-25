@@ -3,6 +3,7 @@ package game
 import (
 	"image"
 
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
@@ -154,7 +155,13 @@ func (m *GameModel) marchBlockers(owner *player.Player, plane data.Plane, fog da
 		// three relation bands if the moving army is at least as large.
 		// Count only visible defenders, including split companies.
 		rel, met := enemy.GetDiplomaticRelation(owner)
-		hostile := owner.IsHuman() && troops > 0 && !enemy.IsNeutral() && met && rel.VisibleRelation < -40
+		hostile := troops > 0 && !enemy.IsNeutral() && met && rel.VisibleRelation < -40
+		if hostile && !owner.IsHuman() {
+			// A rival may use the same opening as the player, but only
+			// if the order can actually start combat on that square.
+			hostile = !owner.IsNeutral() && !enemy.ProtectedFrom(owner) &&
+				(m.GetAggressiveAI() || ai.MayMarch(owner, enemy, false))
+		}
 		var strength map[image.Point]int
 		if hostile {
 			strength = make(map[image.Point]int)
