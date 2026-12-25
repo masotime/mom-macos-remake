@@ -320,7 +320,7 @@ func (p *Player) GlobalReaction(e data.Enchantment) int {
 		return -14
 	case data.EnchantmentAuraOfMajesty:
 		return 10
-	case data.EnchantmentWindMastery, data.EnchantmentSuppressMagic:
+	case data.EnchantmentWindMastery:
 		return -4
 	case data.EnchantmentNaturesWrath:
 		if p.HasDeathBooks() || p.Wizard.MagicLevel(data.ChaosMagic) > 0 {
@@ -336,7 +336,7 @@ func (p *Player) GlobalReaction(e data.Enchantment) int {
 		return -20
 	case data.EnchantmentMeteorStorm:
 		return -15
-	case data.EnchantmentArmageddon:
+	case data.EnchantmentArmageddon, data.EnchantmentSuppressMagic:
 		return -25
 	case data.EnchantmentTranquility:
 		if p.Wizard.MagicLevel(data.ChaosMagic) > 0 {

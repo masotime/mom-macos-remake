@@ -29,12 +29,14 @@ var reactionOrder = [...]data.Enchantment{
 
 func (model *GameModel) reactToMaintainedMagic() {
 	turn, difficulty := model.TurnNumber, int(model.Settings.Difficulty)
+	// Exile suspends audiences but leaves contact and active globals
+	// intact. Their diplomatic effects continue during Spell of Return.
 	for _, caster := range model.Players {
-		if caster.IsNeutral() || caster.Defeated || caster.Banished {
+		if caster.IsNeutral() || caster.Defeated {
 			continue
 		}
 		for _, observer := range model.Players {
-			if observer == caster || observer.IsNeutral() || observer.Banished || observer.Defeated {
+			if observer == caster || observer.IsNeutral() || observer.Defeated {
 				continue
 			}
 			if caster.CastingSpell.IsSpellOfMastery() {

@@ -111,6 +111,58 @@ func TestUnknownMasteryCasterStillWarns(t *testing.T) {
 	}
 }
 
+func TestSuppressionAndWindRelations(t *testing.T) {
+	for _, tc := range []struct {
+		spell         data.Enchantment
+		cast, monthly int
+	}{
+		{data.EnchantmentSuppressMagic, -25, -2},
+		{data.EnchantmentWindMastery, -4, 0},
+	} {
+		g, caster, rival, _ := conquestFixture()
+		caster.AwarePlayer(rival)
+		rival.AwarePlayer(caster)
+		caster.AddEnchantment(tc.spell)
+		g.ApplyGlobalEnchantment(tc.spell, caster)
+		r := rival.PlayerRelations[caster]
+		if r.VisibleRelation != tc.cast {
+			t.Errorf("%v cast changed neutral opinion to %d, want %d", tc.spell, r.VisibleRelation, tc.cast)
+		}
+		// Compare each base change at the same starting opinion.
+		r.VisibleRelation = 0
+		g.Model.reactToMaintainedMagic()
+		if r.VisibleRelation != tc.monthly {
+			t.Errorf("%v upkeep changed neutral opinion to %d, want %d", tc.spell, r.VisibleRelation, tc.monthly)
+		}
+	}
+}
+
+func TestMaintainedOpinionDuringBanishment(t *testing.T) {
+	for _, tc := range []struct {
+		casterAway, observerAway, contact, defeated bool
+		want                                        int
+	}{
+		{true, false, true, false, -2},
+		{false, true, true, false, -2},
+		{true, true, true, false, -2},
+		{true, true, false, false, 0},
+		{true, false, true, true, 0},
+	} {
+		g, caster, observer, _ := conquestFixture()
+		if tc.contact {
+			caster.AwarePlayer(observer)
+		}
+		observer.AwarePlayer(caster)
+		caster.AddEnchantment(data.EnchantmentSuppressMagic)
+		caster.Banished = tc.casterAway
+		observer.Banished, observer.Defeated = tc.observerAway, tc.defeated
+		g.Model.reactToMaintainedMagic()
+		if got := observer.PlayerRelations[caster].VisibleRelation; got != tc.want {
+			t.Errorf("monthly opinion %d for %+v", got, tc)
+		}
+	}
+}
+
 func TestGlobalOpinionOrder(t *testing.T) {
 	g, caster, rival, _ := conquestFixture()
 	caster.AwarePlayer(rival)
