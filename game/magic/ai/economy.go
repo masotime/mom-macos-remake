@@ -54,10 +54,12 @@ func projectedIncome(p *player.Player) (gold, food int) {
 	for _, c := range p.Cities {
 		if !c.Outpost {
 			gold += c.GoldSurplus()
-			food += c.SurplusFood()
+			food += max(0, c.SurplusFood())
 		}
 	}
-	return gold + player.GoldFromFood(food), food
+	// Planning values the signed balance after army upkeep. Actual food
+	// sales are floored at zero in the separate monthly collection pass.
+	return gold + food/2, food
 }
 
 // The forecast for both army cuts and spell orders scales the whole

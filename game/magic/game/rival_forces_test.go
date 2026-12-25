@@ -47,3 +47,25 @@ func TestRivalStasisReview(t *testing.T) {
 		t.Fatal("stasis should use raw record and exclude humans")
 	}
 }
+
+func TestRivalShortagesStayLocal(t *testing.T) {
+	g, _, rival, _ := turnWorld()
+	clear(rival.Cities)
+	g.Model.Settings.Difficulty = data.DifficultyIntro
+	rival.Fame = 8
+	for _, x := range []int{2, 7} {
+		suppliedTown(g, rival, x, 3, 2)
+		recruit(rival, units.HighMenSpearmen, x)
+	}
+	deficit := suppliedTown(g, rival, 11, 3, 0)
+	if deficit.SurplusFood() != -3 || rival.FoodPerTurn() != 0 {
+		t.Fatal("expected two food exports for two soldiers and a starving third town", deficit.SurplusFood(), rival.FoodPerTurn())
+	}
+	if n := len(ai.ReviewForces(rival, g.Model, data.MagicSettingNormal)); n != 0 {
+		t.Errorf("dismissed %d troops despite sufficient food", n)
+	}
+	recruit(rival, units.HighMenSpearmen, 4)
+	if n := len(ai.ReviewForces(rival, g.Model, data.MagicSettingNormal)); n != 1 {
+		t.Errorf("one unfed soldier should trigger one cut, got %d", n)
+	}
+}

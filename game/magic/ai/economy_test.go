@@ -162,3 +162,15 @@ func TestExpiredReviewsAfterLegacyImport(t *testing.T) {
 		}
 	}
 }
+
+func TestRivalFoodProjection(t *testing.T) {
+	p := testPlayer()
+	p.Fame = 20
+	for n := 0; n <= 5; n++ {
+		gold, food := projectedIncome(p)
+		if gold != -n/2 || food != -n || p.GoldPerTurn() != 0 {
+			t.Errorf("%d rations short, forecast %d gold %d food, actual gold %d", n, gold, food, p.GoldPerTurn())
+		}
+		p.AddUnit(units.MakeOverworldUnit(units.HighMenSpearmen, 0, 0, data.PlaneArcanus))
+	}
+}
