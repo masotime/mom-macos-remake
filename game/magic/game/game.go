@@ -299,6 +299,8 @@ type GameEventShowRandomEvent struct {
 
 type GameEventMoveUnit struct {
     Player *playerlib.Player
+    // A new map click can engage. Automatic Go To orders stop short.
+    Direct bool
 }
 
 func StartingCityEvent(city *citylib.City) *GameEventCityName {
@@ -2762,7 +2764,7 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         game.moveCamera(yield, *event.(*GameEventMoveCamera))
                     case *GameEventMoveUnit:
                         moveUnit := event.(*GameEventMoveUnit)
-                        game.doMoveSelectedUnit(yield, moveUnit.Player)
+                        game.doMoveSelectedUnit(yield, moveUnit)
                 }
 
                 lastEvent = event
@@ -3525,7 +3527,8 @@ func (game *Game) GetCityOwner(city *citylib.City) *playerlib.Player {
     return nil
 }
 
-func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerlib.Player) {
+func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, order *GameEventMoveUnit) {
+    player := order.Player
     stack := player.SelectedStack
     if stack == nil || len(stack.ActiveUnits()) == 0 {
         return
@@ -3582,7 +3585,15 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, player *playerli
 
         if canMove {
 
-            encounter := mapUse.GetEncounter(mapUse.WrapX(step.X), step.Y)
+            nextX := mapUse.WrapX(step.X)
+            encounter := mapUse.GetEncounter(nextX, step.Y)
+            if !order.Direct && player.IsHuman() && (encounter != nil || entityInfo.ContainsEnemy(nextX, step.Y, stack.Plane(), player)) {
+                // End the order before spending movement, scouting the lair
+                // or breaking a treaty. A fresh click can still attack now.
+                stopMoving = true
+                game.Events <- &GameEventNotice{Message: "Go To stopped before combat. Select the destination again to engage."}
+                break
+            }
             if encounter != nil {
                 encounter.Scout(player, false)
                 if game.confirmLairEncounter(yield, encounter, mapUse.Plane) {

@@ -139,7 +139,7 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 	stack.CurrentPath = path
 	if now {
 		select {
-		case game.Events <- &GameEventMoveUnit{Player: owner}:
+		case game.Events <- &GameEventMoveUnit{Player: owner, Direct: true}:
 		default:
 		}
 	}

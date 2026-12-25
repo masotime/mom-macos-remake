@@ -7,8 +7,10 @@ import (
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/serialize"
@@ -148,7 +150,7 @@ func checkCrowdedMarch(t *testing.T, m *GameModel, plane data.Plane) {
 	s.EnableMovers()
 	p.SelectedStack = s
 	g.Model = m
-	g.doMoveSelectedUnit(yield, p)
+	g.doMoveSelectedUnit(yield, &GameEventMoveUnit{Player: p})
 	if flashes == 0 || len(s.CurrentPath) != 0 || s.X() != at.X || s.Y() != at.Y || p.ArmyAt(target.X, target.Y, plane).Size() != 8 {
 		t.Fatal("failed to stop and flash on the arrival turn")
 	}
@@ -335,4 +337,76 @@ func TestCampaignTreatyOrders(t *testing.T) {
 			t.Fatalf("treaty or canceled order lost on %v", plane)
 		}
 	})
+}
+
+func TestCampaignResumeBeforeCombat(t *testing.T) {
+	campaignMarches(t, func(t *testing.T, m *GameModel, plane data.Plane) {
+		checkLastStep(t, m, plane, "army")
+	})
+}
+
+func TestGoToStopsBeforeCombat(t *testing.T) {
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		for _, kind := range []string{"army", "town", "lair"} {
+			m, _, _ := raidWorld()
+			checkLastStep(t, m, plane, kind)
+		}
+	}
+}
+
+func checkLastStep(t *testing.T, m *GameModel, z data.Plane, kind string) {
+	t.Helper()
+	start := emptyLane(t, m, z)
+	goal := start.Add(image.Pt(1, 0))
+	p := m.GetHumanPlayer()
+	if len(m.Players) == 1 {
+		m.AddPlayer(setup.WizardCustom{Name: "Neighbor", Race: data.RaceOrc, Banner: data.BannerYellow}, false)
+	}
+	q := m.Players[1]
+	add := func(owner *player.Player, pt image.Point) {
+		owner.AddUnit(units.MakeOverworldUnitFromUnit(units.Sprites, pt.X, pt.Y, z, owner.GetBanner(), owner.MakeExperienceInfo(), owner.MakeUnitEnchantmentProvider()))
+	}
+	add(p, start)
+	switch kind {
+	case "army":
+		add(q, goal)
+	case "town":
+		c := city.MakeCity("Port", goal.X, goal.Y, q.Wizard.Race, m.BuildingInfo, m.GetMap(z), m, q)
+		c.Plane, c.Population = z, 2000
+		q.AddCity(c)
+	case "lair":
+		m.GetMap(z).ExtraMap[goal] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindEncounter: &maplib.ExtraEncounter{Type: maplib.EncounterTypeCave}}
+	}
+	s := p.FindStack(start.X, start.Y, z)
+	s.CurrentPath = pathfinding.Path{goal}
+	m = roundTripFieldwork(t, m)
+	p = m.GetHumanPlayer()
+	s = p.FindStack(start.X, start.Y, z)
+	p.SelectedStack = s
+	p.LiftFogSquare(start.X, start.Y, 2, z)
+	g := &Game{Model: m, Events: make(chan GameEvent, 16)}
+	yield := func() error { return nil }
+	before := s.GetRemainingMoves()
+	if len(s.CurrentPath) != 1 || s.OutOfMoves() || len(s.ActiveUnits()) == 0 {
+		t.Fatal("test needs an active march")
+	}
+	g.doMoveSelectedUnit(yield, &GameEventMoveUnit{Player: p})
+	if len(s.CurrentPath) != 0 || s.X() != start.X || s.Y() != start.Y || !s.GetRemainingMoves().Equals(before) || p.SelectedStack != s {
+		t.Fatalf("%v on %v: resumed order moved or spent the last step", kind, z)
+	}
+	m = roundTripFieldwork(t, m)
+	p = m.GetHumanPlayer()
+	s = p.FindStack(start.X, start.Y, z)
+	if s == nil || len(s.CurrentPath) != 0 || !s.GetRemainingMoves().Equals(before) {
+		t.Fatalf("%v on %v: reload lost the halted party or resumed its order", kind, z)
+	}
+	p.SelectedStack = s
+	g = &Game{Model: m, Events: make(chan GameEvent, 16)}
+	g.orderMove(yield, p, goal, false)
+	for len(g.Events) > 0 {
+		if e, ok := (<-g.Events).(*GameEventMoveUnit); ok && e.Direct && e.Player == p {
+			return
+		}
+	}
+	t.Fatalf("%v on %v: no fresh order to engage", kind, z)
 }
