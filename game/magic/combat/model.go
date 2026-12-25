@@ -2082,6 +2082,7 @@ func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, unit *Army
 func (model *CombatModel) route(x1, y1 int, unit *ArmyUnit, goal func(image.Point) bool) (pathfinding.Path, bool) {
     v := unit.travel()
 
+    blockedByWall := v.wallBlocker(x1, y1)
     vortexTiles := make(map[image.Point]bool)
     for _, vortex := range model.MagicVortexes {
         vortexTiles[image.Pt(vortex.X, vortex.Y)] = true
@@ -2115,22 +2116,8 @@ func (model *CombatModel) route(x1, y1 int, unit *ArmyUnit, goal func(image.Poin
                 if model.IsInsideMap(x, y) {
                     canMove := tileEmpty(x, y) && v.terrain(&model.Tiles[y][x]) > 0
 
-                    // towers are impassable to all units
-                    if canMove && (model.ContainsWallTower(x, y) || model.structureAt(x, y)) {
+                    if canMove && (blockedByWall(x, y) || model.structureAt(x, y)) {
                         canMove = false
-                    }
-
-                    // if the unit is not flying, then it can't move through a cloud tile
-                    if canMove && !v.throughWall && model.IsCloudTile(x, y) != model.IsCloudTile(cx, cy) {
-                        canMove = false
-                    }
-
-                    // can't move through a city wall
-                    if canMove && !v.throughWall && model.InsideCityWall(cx, cy) != model.InsideCityWall(x, y) && (model.ContainsWall(x, y) || model.ContainsWall(cx, cy)) {
-                        // FIXME: handle destroyed walls here
-                        if !model.IsCityWallGate(x, y) && !model.IsCityWallGate(cx, cy) {
-                            canMove = false
-                        }
                     }
 
                     // ignore non-empty tiles entirely
@@ -3520,13 +3507,9 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
                 castedCallback(true)
             })
         case "Magic Vortex":
-            // TODO: remote
             model.DoTargetTileSpell(army, spell, model.canOccupy, func (x int, y int){
                 vortex := spellSystem.CreateMagicVortex(model.GetTeamForArmy(army), x, y)
-                vortex.Moved = true
-                vortex.Id = model.NextMagicVortexId()
-                model.MagicVortexes = append(model.MagicVortexes, vortex)
-                model.tileCast("Magic Vortex", vortex.X, vortex.Y)
+                model.addVortex(vortex)
                 model.RemoteCreateMagicVortex(vortex.Team, x, y)
                 castedCallback(true)
             })
@@ -4413,10 +4396,7 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
             event := event.(*RemoteCreateMagicVortexEvent)
             spellSystem.With(func (spellSystem SpellSystem) {
                 vortex := spellSystem.CreateMagicVortex(event.Team, event.X, event.Y)
-                vortex.Moved = true
-                vortex.Id = model.NextMagicVortexId()
-                model.MagicVortexes = append(model.MagicVortexes, vortex)
-                model.tileCast("Magic Vortex", vortex.X, vortex.Y)
+                model.addVortex(vortex)
             })
 
         case RemoteCounterMagicType:

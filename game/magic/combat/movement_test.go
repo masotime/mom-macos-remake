@@ -185,3 +185,68 @@ func TestBattleTeleportRange(t *testing.T) {
 		}
 	}
 }
+
+func TestWallOrdersDependOnStart(t *testing.T) {
+	m, u := movementField(units.HighMenSpearmen)
+	createCityWall(m.Tiles, 5, 3, 4) // gate at (4,4)
+	// Outside with plenty of movement. The order can go through the
+	// gate to the center but cannot then finish on an intact section.
+	if !m.CanMoveTo(u, 5, 3, true) || m.CanMoveTo(u, 5, 4, true) {
+		t.Error("wrong reach entering from outside")
+	}
+	m.setTileUnit(5, 5, nil)
+	u.X, u.Y = 4, 4
+	m.setTileUnit(4, 4, u)
+	if !m.CanMoveTo(u, 4, 5, true) || !m.CanMoveTo(u, 5, 4, true) || m.CanMoveTo(u, 5, 5, true) {
+		t.Error("gate must open straight out, but the neighboring section still shields its approach")
+	}
+	if !m.DestroyWall(5, 4) || !m.CanMoveTo(u, 5, 5, true) || m.CanMoveTo(u, 6, 5, true) {
+		t.Error("a breach should expose just its own approach")
+	}
+	if !m.DestroyWall(6, 4) || !m.CanMoveTo(u, 7, 5, true) || !m.CanMoveTo(u, 7, 4, true) {
+		t.Error("a destroyed corner should expose both faces and the diagonal")
+	}
+}
+
+func TestRoutesAfterBattlefieldChanges(t *testing.T) {
+	m, u := movementField(units.HighMenSpearmen)
+	v := &MagicVortex{X: 7, Y: 5}
+	if !m.CanMoveTo(u, 8, 5, false) {
+		t.Fatal("no initial route")
+	}
+	m.addVortex(v)
+	if m.CanMoveTo(u, 8, 5, false) {
+		t.Error("cached path crossed a new vortex")
+	}
+	m.MoveMagicVortex(v, &ProxyActions{Model: m}, &FakeDamageIndicators{}, true, 7, 6)
+	if !m.CanMoveTo(u, 8, 5, false) {
+		t.Error("previous vortex location still blocked")
+	}
+	m.MoveMagicVortex(v, &ProxyActions{Model: m}, &FakeDamageIndicators{}, true, 7, 5)
+	if m.CanMoveTo(u, 8, 5, false) {
+		t.Error("cached path crossed the vortex")
+	}
+	m.clearPaths()
+	if m.CanMoveTo(u, 8, 5, false) {
+		t.Fatal("detour should take more than three moves")
+	}
+	m.applyBattleDispel(&RemoteDispelEvent{VortexId: v.Id})
+	if !m.CanMoveTo(u, 8, 5, false) {
+		t.Error("vortex still blocked the path after dispel")
+	}
+
+	m.Zone.City = &city.City{Enchantments: set.MakeSet[city.Enchantment]()}
+	m.Zone.City.AddEnchantment(data.CityEnchantmentFlyingFortress, data.BannerRed)
+	for y := 1; y < 5; y++ {
+		for x := 3; x < 7; x++ {
+			m.Tiles[y][x].Flying = true
+		}
+	}
+	if m.CanMoveTo(u, 5, 4, false) {
+		t.Fatal("entered a flying city on foot")
+	}
+	m.applyBattleDispel(&RemoteDispelEvent{Town: true, Enchantment: data.CityEnchantmentFlyingFortress, Owner: data.BannerRed})
+	if !m.CanMoveTo(u, 5, 4, false) {
+		t.Error("could not enter a grounded city")
+	}
+}

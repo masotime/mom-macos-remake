@@ -59,6 +59,14 @@ func (m *CombatModel) vortexStep(v *MagicVortex, roll func(int) int) image.Point
 	return here
 }
 
+func (m *CombatModel) addVortex(v *MagicVortex) {
+	v.Moved = true
+	v.Id = m.NextMagicVortexId()
+	m.MagicVortexes = append(m.MagicVortexes, v)
+	m.clearPaths()
+	m.tileCast("Magic Vortex", v.X, v.Y)
+}
+
 func (m *CombatModel) MoveMagicVortex(v *MagicVortex, actions AIUnitActionsInterface, indicators AddDamageIndicators, directed bool, x, y int) {
 	step := func(to image.Point) {
 		if !m.vortexStepAllowed(v, to.X, to.Y) {
@@ -67,6 +75,7 @@ func (m *CombatModel) MoveMagicVortex(v *MagicVortex, actions AIUnitActionsInter
 		v.previous, v.hasPrevious = image.Pt(v.X, v.Y), true
 		path := pathfinding.Path{to}
 		actions.MoveMagicVortex(v, path)
+		m.clearPaths()
 		m.RemoteMoveMagicVortex(v, path)
 		m.ApplyMagicVortexDamage(v, indicators)
 	}

@@ -2866,6 +2866,7 @@ func (combat *CombatScreen) UpdateMagicVortexes(yield coroutine.YieldFunc, actio
                                         event := event.(*RemoteMagicVortexMoveEvent)
                                         if event.VortexId == vortex.Id {
                                             actions.MoveMagicVortex(vortex, event.Path)
+                                            combat.Model.clearPaths()
                                         }
                                     case RemoteMagicVortexFinishedType:
                                         event := event.(*RemoteMagicVortexFinishedEvent)

@@ -140,12 +140,14 @@ func (m *CombatModel) clearBattleEffect(e *RemoteDispelEvent) {
 func (m *CombatModel) applyBattleDispel(e *RemoteDispelEvent) {
 	if !e.Town {
 		m.MagicVortexes = slices.DeleteFunc(m.MagicVortexes, func(v *MagicVortex) bool { return v.Id == e.VortexId })
+		m.clearPaths()
 		return
 	}
 	if m.Zone.City == nil {
 		return
 	}
 	m.Zone.City.CancelEnchantment(e.Enchantment, e.Owner)
+	m.clearPaths()
 	for _, row := range m.Tiles {
 		for i := range row {
 			tile := &row[i]

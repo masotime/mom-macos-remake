@@ -117,3 +117,48 @@ func (m *CombatModel) structureAt(x, y int) bool {
 	}
 	return x == TownCenterX && y == TownCenterY && m.Zone.Encounter != ZoneNone
 }
+
+// Wall obstacles are fixed for the whole order, based on where it starts.
+// From outside, block the standing segments. From inside, block the ring
+// immediately beyond them. A corner protects both faces and its diagonal.
+func (v battleTravel) wallBlocker(x, y int) func(int, int) bool {
+	m := v.field
+	if v.throughWall {
+		return m.ContainsWallTower
+	}
+	inside := func(x, y int) bool {
+		return m.InsideCityWall(x, y) || m.IsCloudTile(x, y)
+	}
+	closed := func(x, y int) bool {
+		return m.IsCloudTile(x, y) || m.ContainsWall(x, y) && !m.IsCityWallGate(x, y)
+	}
+	if !inside(x, y) {
+		return closed
+	}
+
+	// Locate the defended rectangle once. Custom arenas can offset it.
+	town := image.Rect(x, y, x+1, y+1)
+	for inside(town.Min.X-1, y) {
+		town.Min.X--
+	}
+	for inside(town.Max.X, y) {
+		town.Max.X++
+	}
+	for inside(x, town.Min.Y-1) {
+		town.Min.Y--
+	}
+	for inside(x, town.Max.Y) {
+		town.Max.Y++
+	}
+	ring := town.Inset(-1)
+	return func(x, y int) bool {
+		p := image.Pt(x, y)
+		if p.In(town) {
+			return m.ContainsWallTower(x, y)
+		}
+		if !p.In(ring) {
+			return false
+		}
+		return closed(max(town.Min.X, min(x, town.Max.X-1)), max(town.Min.Y, min(y, town.Max.Y-1)))
+	}
+}
