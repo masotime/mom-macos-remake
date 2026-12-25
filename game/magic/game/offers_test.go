@@ -1,11 +1,14 @@
 package game
 
 import (
+	"os"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
 
 func TestFamousOfferOrder(t *testing.T) {
@@ -204,5 +207,65 @@ func TestHeroRollSlots(t *testing.T) {
 		if rollHero(p, request, func(n int) int { return slot }) != h {
 			t.Fatal("summon", index)
 		}
+	}
+}
+
+func TestMerchantDraw(t *testing.T) {
+	p, _ := makeContactPlayers()
+	p.Gold = 300
+	pool := artifact.MakeCatalog([]artifact.Artifact{
+		{Name: "Spent"},
+		{Name: "Beyond the limit", Requirements: []artifact.Requirement{{MagicType: data.LifeMagic, Amount: 13}}},
+		{Name: "Unused", Cost: 100, Major: true, Requirements: []artifact.Requirement{{MagicType: data.DeathMagic, Amount: 12}}},
+	})
+	pool.Award(pool.Slots[0])
+	g := &Game{Model: &GameModel{ArtifactPool: pool}, Events: make(chan GameEvent, 1)}
+	// Count a spent slot and a book rejection. The 50th attempt is legal.
+	n := 0
+	draw := func(size int) int {
+		if size == 100 {
+			return 0
+		}
+		if size != 3 {
+			t.Fatalf("rolled %d slots instead of 3", size)
+		}
+		n++
+		if n == 50 {
+			return 2
+		}
+		return n % 2
+	}
+	g.maybeBuyFromMerchant(p, draw)
+	if n != 50 || len(g.Events) != 1 {
+		t.Fatalf("after %d rolls, got %d offers", n, len(g.Events))
+	}
+	offer := (<-g.Events).(*GameEventMerchant)
+	if offer.Artifact != pool.Slots[2] || offer.Cost != 100 || !pool.IsAvailable(2) || p.Gold != 300 {
+		t.Fatal("merchant must quote the chosen slot before awarding or charging")
+	}
+	// With no item data for generation, 50 rejections end the offer.
+	pool.Award(pool.Slots[2])
+	n = 0
+	g.maybeBuyFromMerchant(p, draw)
+	if n != 50 || len(g.Events) != 0 {
+		t.Fatalf("exhausted catalog, %d draws and %d offers", n, len(g.Events))
+	}
+}
+
+func TestMerchantFallback(t *testing.T) {
+	root := os.Getenv("MOM_DATA")
+	if root == "" {
+		t.Skip("set MOM_DATA for item powers")
+	}
+	p, _ := makeContactPlayers()
+	p.Gold = 100000
+	g := &Game{Model: &GameModel{}, Cache: lbx.CacheFromPath(root), Events: make(chan GameEvent, 1)}
+	g.maybeBuyFromMerchant(p, func(int) int { return 0 })
+	if len(g.Events) != 1 {
+		t.Fatal("expected a newly generated item")
+	}
+	item := (<-g.Events).(*GameEventMerchant).Artifact
+	if item.CatalogIndex != artifact.NotPremade || len(item.Powers) == 0 {
+		t.Fatalf("bad fallback item %v", item)
 	}
 }

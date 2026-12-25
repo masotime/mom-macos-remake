@@ -2005,31 +2005,17 @@ func (game *Game) doHireMercenaries(yield coroutine.YieldFunc, cost int, units [
     }
 }
 
-func (game *Game) maybeBuyFromMerchant(player *playerlib.Player) {
-    if player.IsAI() || dice.IntN(100) >= offerChance(player, 2 + player.GetFame() / 25) {
+func (game *Game) maybeBuyFromMerchant(player *playerlib.Player, roll func(int) int) {
+    if player.IsAI() || roll(100) >= offerChance(player, 2 + player.GetFame() / 25) {
         return
     }
 
-    var artifactCandidates []*artifact.Artifact
-    for _, candidate := range game.Model.ArtifactPool.AvailableArtifacts() {
-        requirementsMet := true
-        for _, requirement := range candidate.Requirements {
-            if requirement.Amount > 12 {
-                requirementsMet = false
-                break
-            }
-        }
-        if !requirementsMet {
-            continue
-        }
-
-        artifactCandidates = append(artifactCandidates, candidate)
-    }
-    if len(artifactCandidates) == 0 {
+    // The merchant brings their own stock, with a twelve-book allowance
+    // in every realm. Only an accepted offer consumes the item in HD.
+    artifact := game.drawArtifact(func(data.MagicType) int { return 12 }, 0, "", roll)
+    if artifact == nil {
         return
     }
-
-    artifact := artifactCandidates[rand.IntN(len(artifactCandidates))]
 
     cost, ok := merchantPrice(player, artifact.Cost)
     if !ok {

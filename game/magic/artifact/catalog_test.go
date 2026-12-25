@@ -279,3 +279,13 @@ func TestDOSItemFlags(test *testing.T) {
         }
     }
 }
+
+func TestGeneratedNamesDoNotSpendCatalogSlots(t *testing.T) {
+    item := sampleSword("Sword +1", 1)
+    pool := MakeCatalog([]Artifact{item})
+    item.CatalogIndex = NotPremade
+    pool.Award(&item)
+    if !pool.IsAvailable(0) {
+        t.Fatal("generated item used a premade slot with the same name")
+    }
+}

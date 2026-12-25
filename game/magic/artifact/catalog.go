@@ -96,7 +96,7 @@ func (catalog *Catalog) FindByName(name string) *Artifact {
 // (or anything that does not match a slot) are ignored, matching the old
 // delete-from-name-map no-op.
 func (catalog *Catalog) Award(item *Artifact) {
-    if catalog == nil || item == nil {
+    if catalog == nil || item == nil || item.CatalogIndex == NotPremade {
         return
     }
 

@@ -261,10 +261,18 @@ func (game *Game) findTreasureItem(w setup.WizardCustom, limit int) *artifact.Ar
 }
 
 func (game *Game) rollArtifact(w setup.WizardCustom, limit int, crafting string) *artifact.Artifact {
+    item := game.drawArtifact(w.MagicLevel, limit, crafting, dice.IntN)
+    game.Model.ArtifactPool.Award(item) // reserve before the next draw or queued battle
+    return item
+}
+
+// Draw from all slots, including ones already used. Fifty misses give
+// the merchant, lair or rival a newly generated item.
+func (game *Game) drawArtifact(books func(data.MagicType) int, limit int, crafting string, roll func(int) int) *artifact.Artifact {
     pool := game.Model.ArtifactPool
     if pool != nil && pool.Len() > 0 {
         for range 50 {
-            index := dice.IntN(pool.Len())
+            index := roll(pool.Len())
             a := pool.Slots[index]
             if !pool.IsAvailable(index) || a == nil || limit > 0 && (a.Cost < limit/2 || a.Cost > limit) {
                 continue
@@ -273,11 +281,10 @@ func (game *Game) rollArtifact(w setup.WizardCustom, limit int, crafting string)
                 continue
             }
             if slices.ContainsFunc(a.Requirements, func(r artifact.Requirement) bool {
-                return w.MagicLevel(r.MagicType) < r.Amount
+                return books(r.MagicType) < r.Amount
             }) {
                 continue
             }
-            pool.Award(a) // reserve the slot before the next draw or queued battle
             return a
         }
     }

@@ -103,7 +103,7 @@ func (m *GameModel) canOfferHires() bool {
 
 func (g *Game) makeOffers(p *player.Player) {
 	if !p.Defeated && !p.Banished && !p.IsNeutral() && p.FindFortressCity() != nil {
-		g.maybeBuyFromMerchant(p)
+		g.maybeBuyFromMerchant(p, dice.IntN)
 		if g.Model.canOfferHires() {
 			g.maybeHireMercenaries(p)
 			g.maybeHireHero(p)
