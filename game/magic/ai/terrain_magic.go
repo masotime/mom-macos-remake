@@ -255,20 +255,26 @@ func ShiftTarget(p *player.Player, world player.AIServices) *player.UnitStack {
 	}
 	var target *player.UnitStack
 	best := 0
-	for _, s := range p.Stacks {
-		if s.IsEmpty() || s.Plane() != data.PlaneArcanus || p.FindCity(s.X(), s.Y(), s.Plane()) != nil {
+	// Plane Shift resolves at a square. An escort or ship can be under
+	// separate orders from the settler at the same location.
+	for _, army := range ownArmies(p) {
+		at := army.at
+		if at.Plane != data.PlaneArcanus || p.FindCity(at.X, at.Y, at.Plane) != nil {
 			continue
 		}
 		settler, ship := false, false
-		for _, u := range s.Units() {
+		for _, u := range army.troops {
 			settler = settler || u.HasAbility(data.AbilityCreateOutpost)
 			ship = ship || u.IsTransport()
 		}
-		if !settler || ship != dst.IsWater(s.X(), s.Y()) {
+		if !settler || ship != dst.IsWater(at.X, at.Y) {
 			continue
 		}
-		if v := stackCombatStrength(s); v > best {
-			target, best = s, v
+		if c, _ := world.FindCity(at.X, at.Y, data.PlaneMyrror); c != nil {
+			continue
+		}
+		if v := ownStrength(army.troops); v > best {
+			target, best = p.FindStackByUnit(army.troops[0]), v
 		}
 	}
 	return target

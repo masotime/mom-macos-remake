@@ -215,3 +215,64 @@ func TestContestedGarrisonUsesLandmassCosts(t *testing.T) {
 	c.AddBuilding(building.BuildingFortress)
 	check(9)
 }
+
+type shiftWorld struct {
+	*stubAIServices
+	destination *maplib.Map
+	town        *city.City
+}
+
+func (w shiftWorld) FindCity(x, y int, z data.Plane) (*city.City, *player.Player) {
+	if c := w.town; c != nil && z == c.Plane && c.X == x && c.Y == y {
+		return c, nil
+	}
+	return nil, nil
+}
+
+func (w shiftWorld) GetMap(z data.Plane) *maplib.Map {
+	if z == data.PlaneMyrror {
+		return w.destination
+	}
+	return nil
+}
+
+func shiftMap() shiftWorld {
+	td := terrain.MakeTerrainData([]image.Image{nil, nil}, []terrain.TerrainTile{
+		{TileIndex: 0, Tile: terrain.TileGrasslands1}, {TileIndex: 1, Tile: terrain.TileOcean},
+	})
+	return shiftWorld{&stubAIServices{}, &maplib.Map{Map: terrain.MakeMap(6, 6), Plane: data.PlaneMyrror, Data: td}, nil}
+}
+
+func TestPlaneShiftChoosesTheSquare(t *testing.T) {
+	w := shiftMap()
+	p := testPlayer()
+	add := func(kind units.Unit) *player.UnitStack {
+		return p.AddStack(player.MakeUnitStackFromUnits([]units.StackUnit{units.MakeOverworldUnit(kind, 1, 2, data.PlaneArcanus)}))
+	}
+	add(units.HighMenSettlers)
+	if ShiftTarget(p, w) != nil {
+		t.Fatal("unescorted settler")
+	}
+	add(units.HighMenSwordsmen)
+	if s := ShiftTarget(p, w); s == nil || s.X() != 1 || !p.OwnsStack(s) {
+		t.Fatal("escort with separate orders missed")
+	}
+	w.town = testCity("Far", 1, 2)
+	w.town.Plane = data.PlaneMyrror
+	if ShiftTarget(p, w) != nil {
+		t.Fatal("picked a landing town")
+	}
+	w.town = nil
+	add(units.Trireme)
+	if ShiftTarget(p, w) != nil {
+		t.Fatal("separate ship would have landed on grass")
+	}
+	w.destination.Map.Terrain[1][2] = 1
+	if ShiftTarget(p, w) == nil || len(p.Stacks) != 3 {
+		t.Fatal("a fleet can cross to water without merging during planning")
+	}
+	p.AddCity(testCity("Home", 1, 2))
+	if ShiftTarget(p, w) != nil {
+		t.Fatal("picked a town")
+	}
+}
