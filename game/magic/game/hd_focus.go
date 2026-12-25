@@ -6,6 +6,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/kazzmir/master-of-magic/game/magic/inputmanager"
+	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
 	uilib "github.com/kazzmir/master-of-magic/game/magic/ui"
@@ -31,11 +32,14 @@ func (game *Game) centerOnUnit(stack *player.UnitStack) {
 // The HUD rebuilds its UI elements when the active group changes. Match
 // consecutive clicks by unit identity across that rebuild.
 type portraitClick struct {
-	tick   uint64
-	stack  *player.UnitStack
-	unit   units.StackUnit
-	active []units.StackUnit
-	busy   units.BusyStatus
+	tick            uint64
+	stack           *player.UnitStack
+	unit            units.StackUnit
+	active          []units.StackUnit
+	busy            units.BusyStatus
+	work            int
+	road            pathfinding.Path
+	waiting, edited bool
 }
 
 func (game *Game) clickPortrait(stack *player.UnitStack, unit units.StackUnit) {
@@ -48,6 +52,10 @@ func (game *Game) clickPortrait(stack *player.UnitStack, unit units.StackUnit) {
 			stack.SetActive(u, slices.Contains(last.active, u))
 		}
 		unit.SetBusy(last.busy)
+		unit.SetWorkTurns(last.work)
+		unit.SetBuildRoadPath(last.road)
+		unit.SetWaiting(last.waiting)
+		stack.SelectionEdited = last.edited
 		game.RefreshUI()
 		game.centerOnUnit(stack)
 		return
@@ -58,11 +66,13 @@ func (game *Game) clickPortrait(stack *player.UnitStack, unit units.StackUnit) {
 	game.hd.portrait = &portraitClick{
 		tick: game.Counter, stack: stack, unit: unit,
 		active: stack.ActiveUnits(), busy: unit.GetBusy(),
+		work: unit.WorkTurns(), road: unit.GetBuildRoadPath(),
+		waiting: unit.Waiting(), edited: stack.SelectionEdited,
 	}
 	// A separate company can be here with its own pending march. Select
 	// that company first so commands never go to the wrong formation.
 	if p := game.Model.GetHumanPlayer(); p.SelectedStack != stack && p.OwnsStack(stack) {
-		p.SelectedStack = stack
+		p.SetSelectedStack(stack)
 		game.RefreshUI()
 		return
 	}
@@ -137,6 +147,7 @@ func (r fleetSelection) apply(s *player.UnitStack) bool {
 	if len(r.members) == 0 {
 		return false
 	}
+	s.SelectionEdited = true
 	for _, u := range s.Units() {
 		active := slices.Contains(r.members, u)
 		if active && u.GetBusy() == units.BusyStatusPatrol {

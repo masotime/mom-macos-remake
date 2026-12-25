@@ -27,6 +27,7 @@ type PathStack interface {
 type UnitStack struct {
     units []units.StackUnit
     active ActiveMap
+    SelectionEdited bool // UI state for the current visit to this army
 
     CurrentPath pathfinding.Path
 
@@ -301,27 +302,22 @@ func (stack *UnitStack) SetActive(unit units.StackUnit, active bool){
 }
 
 func (stack *UnitStack) ToggleActive(unit units.StackUnit){
-    value, ok := stack.active[unit]
-    if ok {
-        // if unit is active then set to inactive
-        // if unit is inactive, then only set to active if the unit has moves left
+    active, ok := stack.active[unit]
+    if !ok || unit.GetBusy() == units.BusyStatusStasis || unit.GetMovesLeft(true).IsZero() {
+        return
+    }
 
-        if value {
-            // if there are multiple units in the stack and they are all active, then toggling this unit
-            // should activate this unit and deactivate all the others
-
-            if len(stack.units) > 1 && stack.AllActive() {
-                for _, unit := range stack.units {
-                    stack.active[unit] = false
-                }
-                stack.active[unit] = true
-            } else {
-                stack.active[unit] = false
-            }
-        } else if unit.GetMovesLeft(true).GreaterThan(fraction.Zero()) {
-            stack.active[unit] = true
-            unit.SetBusy(units.BusyStatusNone)
-        }
+    // Only the first click can isolate a unit. A guard or exhausted
+    // companion doesn't prevent isolating one of several ready movers.
+    if !stack.SelectionEdited && len(stack.ActiveUnits()) > 1 {
+        for _, u := range stack.units { stack.active[u] = false }
+        active = false
+    }
+    stack.SelectionEdited = true
+    stack.active[unit] = !active
+    if !active {
+        if unit.GetBusy() == units.BusyStatusBuildRoad { unit.SetBuildRoadPath(nil) }
+        unit.SetBusy(units.BusyStatusNone)
     }
 }
 
@@ -386,6 +382,7 @@ func (stack *UnitStack) ExhaustMoves(){
 }
 
 func (stack *UnitStack) EnableMovers(){
+    stack.SelectionEdited = false
     for _, unit := range stack.units {
         if unit.GetMovesLeft(true).GreaterThan(fraction.Zero()) && unit.GetBusy() == units.BusyStatusNone {
             stack.active[unit] = true

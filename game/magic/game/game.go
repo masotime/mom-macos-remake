@@ -1630,7 +1630,7 @@ func (game *Game) showOutpost(yield coroutine.YieldFunc, city *citylib.City, sta
                 Layer: 1,
                 Rect: size.Add(image.Pt(int(x), int(y))),
                 LeftClick: func(element *uilib.UIElement){
-                    player.SelectedStack = stack
+                    player.SetSelectedStack(stack)
                     game.RefreshUI()
                     quit = true
                 },
@@ -3775,7 +3775,7 @@ func (game *Game) doPlayerUpdate(yield coroutine.YieldFunc, player *playerlib.Pl
                 } else {
                     stack := player.FindStack(tileX, tileY, game.Model.Plane)
                     if stack != nil {
-                        player.SelectedStack = stack
+                        player.SetSelectedStack(stack)
                         game.RefreshUI()
                     } else if player.IsExplored(tileX, tileY, game.Model.Plane) {
                         for _, otherPlayer := range game.Model.Players {
@@ -5881,11 +5881,6 @@ func (game *Game) MakeHudUI() *uilib.UI {
 
                         stack.ToggleActive(unit)
 
-                        // FIXME: explain why this is here. Commenting it out doesn't seem to hurt
-                        select {
-                            case game.Events<- &GameEventMoveUnit{Player: player}:
-                            default:
-                        }
 
                         updateMinMoves()
                         game.RefreshUI()

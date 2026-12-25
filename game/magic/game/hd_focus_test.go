@@ -2,6 +2,7 @@ package game
 
 import (
 	"image"
+	"math/bits"
 	"slices"
 	"testing"
 
@@ -74,7 +75,7 @@ func TestCenterOnUnit(t *testing.T) {
 
 func TestPortraitDoubleClick(t *testing.T) {
 	useHDMap(t)
-	for _, variant := range []string{"all", "partial", "patrol", "stasis", "exhausted", "road"} {
+	for _, variant := range []string{"all", "partial", "patrol", "stasis", "exhausted", "road", "wait"} {
 		t.Run(variant, func(t *testing.T) {
 			g, p, s := routeWorld(units.HighMenSpearmen, units.OrcEngineers, units.HighMenCavalry)
 			group := s.Units()
@@ -86,8 +87,11 @@ func TestPortraitDoubleClick(t *testing.T) {
 			switch variant {
 			case "patrol":
 				u.SetBusy(units.BusyStatusPatrol)
+			case "wait":
+				u.SetWaiting(true)
 			case "road":
 				u.SetBusy(units.BusyStatusBuildRoad)
+				u.SetWorkTurns(3)
 				u.SetBuildRoadPath(slices.Clone(path))
 			case "stasis":
 				u.SetBusy(units.BusyStatusStasis)
@@ -106,7 +110,10 @@ func TestPortraitDoubleClick(t *testing.T) {
 				u.GetBusy() != busy || !u.GetMovesLeft(true).Equals(moves) || !slices.Equal(s.CurrentPath, path) || p.SelectedStack != s {
 				t.Fatal("double-click changed the group or its orders")
 			}
-			if variant == "road" && !slices.Equal(u.GetBuildRoadPath(), path) {
+			if u.Waiting() != (variant == "wait") {
+				t.Fatal("double-click changed Wait")
+			}
+			if variant == "road" && (u.WorkTurns() != 3 || !slices.Equal(u.GetBuildRoadPath(), path)) {
 				t.Fatal("double-click changed the road order")
 			}
 			focus := 0
@@ -181,6 +188,63 @@ func TestSelectLandingParty(t *testing.T) {
 		f := g.hd.focusControls(one, false)
 		if !f.toggle.Empty() || f.center != g.hd.centerUnit() {
 			t.Fatal("split ordinary center button")
+		}
+	}
+}
+
+func TestPortraitFreshGroup(t *testing.T) {
+	useHDMap(t)
+	g, _, s := routeWorld(units.HighMenSpearmen, units.OrcEngineers, units.HighMenCavalry)
+	a, b, c := s.Units()[0], s.Units()[1], s.Units()[2]
+	b.SetBusy(units.BusyStatusPatrol)
+	s.EnableMovers()
+	g.clickPortrait(s, a)
+	if !s.IsActive(a) || s.IsActive(b) || s.IsActive(c) {
+		t.Fatal("inactive patrol prevented first-click isolation")
+	}
+	g.clickPortrait(s, b)
+	g.clickPortrait(s, c)
+	g.clickPortrait(s, a)
+	if s.IsActive(a) || !s.IsActive(b) || !s.IsActive(c) {
+		t.Fatal("later click isolated again")
+	}
+	s.EnableMovers()
+	g.Counter += uilib.DoubleClickThreshold
+	g.clickPortrait(s, c)
+	g.clickPortrait(s, c)
+	g.clickPortrait(s, b)
+	if len(s.ActiveUnits()) != 1 || !s.IsActive(b) {
+		t.Fatal("centering consumed the first click")
+	}
+}
+
+func TestOverlandPortraitMasks(t *testing.T) {
+	for count := 1; count <= data.MaxUnitsInStack; count++ {
+		choices := make([]units.Unit, count)
+		for i := range choices {
+			choices[i] = units.HighMenSpearmen
+		}
+		_, _, s := routeWorld(choices...)
+		members := s.Units()
+		for mask := range 1 << count {
+			for _, edited := range []bool{false, true} {
+				for index, target := range members {
+					s.SelectionEdited = edited
+					for i, u := range members {
+						s.SetActive(u, mask&(1<<i) != 0)
+					}
+					s.ToggleActive(target)
+					want := mask ^ (1 << index)
+					if !edited && bits.OnesCount(uint(mask)) > 1 {
+						want = 1 << index
+					}
+					for i, u := range members {
+						if !s.SelectionEdited || s.IsActive(u) != (want&(1<<i) != 0) {
+							t.Fatalf("size %d, mask %b, edited %v, click %d: expected %b", count, mask, edited, index, want)
+						}
+					}
+				}
+			}
 		}
 	}
 }

@@ -1519,6 +1519,10 @@ func (player *Player) GetFog(plane data.Plane) data.FogMap {
 
 func (player *Player) SetSelectedStack(stack *UnitStack){
     player.SelectedStack = stack
+    if stack != nil {
+        stack.SelectionEdited = false
+        for _, u := range stack.units { u.SetWaiting(false) }
+    }
 }
 
 func (player *Player) WrapX(x int) int {
