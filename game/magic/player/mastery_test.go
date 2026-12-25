@@ -82,3 +82,27 @@ func TestMasteryTowerRewardDuringResearch(t *testing.T) {
 		}
 	}
 }
+
+func TestOpeningRealmsAfterReload(t *testing.T) {
+	// Legacy native saves can only establish the pair on their first load.
+	old := SerializedPlayer{Wizard: SerializedWizard{Books: []data.WizardBook{
+		{Magic: data.LifeMagic, Count: 3},
+		{Magic: data.ChaosMagic, Count: 4},
+		{Magic: data.NatureMagic, Count: 3},
+	}}}
+	p, _, _ := ReconstructPlayer(&old, nil, spellbook.Spells{}, nil, nil)
+	want := [2]data.MagicType{data.ChaosMagic, data.NatureMagic}
+	if p.OpeningRealms != want {
+		t.Fatal("legacy realm order", p.OpeningRealms)
+	}
+	p.Wizard.AddMagicLevel(data.NatureMagic, 1)
+	saved := SerializePlayer(p)
+	r, _, _ := ReconstructPlayer(&saved, nil, spellbook.Spells{}, nil, nil)
+	if r.OpeningRealms != want || r.Wizard.MagicLevel(data.NatureMagic) != 4 {
+		t.Fatal("lost original preferences or new books", r.OpeningRealms, r.Wizard.Books)
+	}
+	// The 1.31 Nature-first quirk only applies to a fresh evaluation.
+	if got := InitialRealms(r.Wizard); got != [2]data.MagicType{data.NatureMagic, data.NatureMagic} {
+		t.Fatal("unexpected Nature tie break", got)
+	}
+}

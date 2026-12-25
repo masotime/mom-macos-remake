@@ -18,6 +18,7 @@ func TestRivalTownCasts(t *testing.T) {
 	remote.Plane = data.PlaneMyrror
 	g.Model.TurnNumber = 80
 	h.Wizard.Books = []data.WizardBook{{Magic: data.DeathMagic, Count: 7}, {Magic: data.ChaosMagic, Count: 4}}
+	h.OpeningRealms = player.InitialRealms(h.Wizard)
 	for _, name := range []string{"Wall of Stone", "Prosperity", "Prosperity", "Spell Ward", "Spell Ward", "Dark Rituals"} {
 		g.doCastSpell(p, spellbook.Spell{Name: name})
 	}
@@ -206,6 +207,7 @@ func TestConsecrationOnCastAndEachMonth(t *testing.T) {
 		g, h, p, _ := turnWorld()
 		// Make the rival choose Consecration deterministically.
 		h.Wizard.Books = []data.WizardBook{{Magic: data.DeathMagic, Count: 7}, {Magic: data.ChaosMagic, Count: 4}}
+		h.OpeningRealms = player.InitialRealms(h.Wizard)
 		g.Model.TurnNumber = 80
 		c := p.GetCities()[0]
 		c.Plane = plane

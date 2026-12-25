@@ -62,6 +62,22 @@ func PrimaryRealm(w setup.WizardCustom) data.MagicType {
 	return result
 }
 
+// InitialRealms records the two schools consulted by the 1.31 AI.
+// The secondary search starts with Nature even when Nature is first.
+func InitialRealms(w setup.WizardCustom) [2]data.MagicType {
+	first := PrimaryRealm(w)
+	second := data.NatureMagic
+	for _, r := range []data.MagicType{data.SorceryMagic, data.ChaosMagic, data.LifeMagic, data.DeathMagic} {
+		if first != r && w.MagicLevel(r) > w.MagicLevel(second) {
+			second = r
+		}
+	}
+	if w.MagicLevel(second) == 0 {
+		second = first
+	}
+	return [2]data.MagicType{first, second}
+}
+
 func traitWeights(w setup.WizardCustom) ([7]int, [6]int) {
 	var p [7]int
 	var o [6]int

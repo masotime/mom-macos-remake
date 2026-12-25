@@ -36,20 +36,8 @@ func WizardTarget(p *player.Player, others []*player.Player, roll func(int) int)
 	return victim
 }
 
-// In the original secondary search Nature starts as the incumbent even
-// when it is primary. This matters when another shelf has fewer books.
 func spellRealms(p *player.Player) (data.MagicType, data.MagicType) {
-	first := player.PrimaryRealm(p.Wizard)
-	second := data.NatureMagic
-	for _, r := range []data.MagicType{data.SorceryMagic, data.ChaosMagic, data.LifeMagic, data.DeathMagic} {
-		if first != r && p.Wizard.MagicLevel(r) > p.Wizard.MagicLevel(second) {
-			second = r
-		}
-	}
-	if p.Wizard.MagicLevel(second) == 0 {
-		second = first
-	}
-	return first, second
+	return p.OpeningRealms[0], p.OpeningRealms[1]
 }
 
 // Original slot order is the tie breaker. Only scores above zero win.

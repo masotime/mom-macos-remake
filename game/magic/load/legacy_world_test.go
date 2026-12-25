@@ -219,6 +219,12 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 			i = neutralSlot
 		} else {
 			expected := save.PlayerData[i]
+			if int(expected.PrimaryRealm) >= len(dosRealms) || int(expected.SecondaryRealm) >= len(dosRealms) {
+				t.Fatal("unexpected DOS realm indices", i, expected.PrimaryRealm, expected.SecondaryRealm)
+			}
+			if p.OpeningRealms != [2]data.MagicType{dosRealms[expected.PrimaryRealm], dosRealms[expected.SecondaryRealm]} {
+				t.Fatal("wizard's original realms changed", i, p.OpeningRealms)
+			}
 			if p.Fame != int(expected.Fame) {
 				t.Fatalf("wizard %d base fame %d, expected %d", i, p.Fame, expected.Fame)
 			}
@@ -553,5 +559,17 @@ func TestLegacyIncident(t *testing.T) {
 	p.AwarePlayer(r)
 	if p.PlayerRelations[r].VisibleRelation != 19 {
 		t.Fatal("reset pre-contact opinion")
+	}
+}
+
+func TestStoredRealms(t *testing.T) {
+	w := setup.WizardCustom{Books: []data.WizardBook{{Magic: data.LifeMagic, Count: 8}}}
+	r := PlayerData{PrimaryRealm: 2, SecondaryRealm: 0}
+	if got := r.openingRealms(w); got != [2]data.MagicType{data.ChaosMagic, data.NatureMagic} {
+		t.Fatal("DOS realms overridden", got)
+	}
+	r.SecondaryRealm = 65535
+	if got := r.openingRealms(w); got != [2]data.MagicType{data.LifeMagic, data.LifeMagic} {
+		t.Fatal("invalid realm index", got)
 	}
 }

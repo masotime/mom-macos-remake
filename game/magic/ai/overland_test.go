@@ -161,3 +161,23 @@ func TestTranquilityDiscouragesChaosOrders(t *testing.T) {
 		t.Errorf("stacked global deterrents applied more than once, weight %d", got)
 	}
 }
+
+func TestRealmPolicyAfterBookReward(t *testing.T) {
+	p := player.MakePlayer(setup.WizardCustom{Books: []data.WizardBook{
+		{Magic: data.ChaosMagic, Count: 5},
+		{Magic: data.NatureMagic, Count: 4},
+	}}, false, 8, 8, nil, &player.NoGlobalEnchantments{})
+	p.Mana = 200
+	p.AddEnchantment(data.EnchantmentChaosSurge)
+	p.AddEnchantment(data.EnchantmentTranquility)
+	if player.PrimaryRealm(p.Wizard) != data.ChaosMagic {
+		t.Fatal("expected Chaos at creation")
+	}
+	p.Wizard.AddMagicLevel(data.NatureMagic, 1)
+	if player.PrimaryRealm(p.Wizard) != data.NatureMagic {
+		t.Fatal("expected Nature to win the new tie")
+	}
+	if !ReviewGlobals(p) || !p.HasEnchantment(data.EnchantmentChaosSurge) || p.HasEnchantment(data.EnchantmentTranquility) {
+		t.Fatal("book reward changed the rival's original Chaos preference")
+	}
+}

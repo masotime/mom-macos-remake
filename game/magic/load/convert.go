@@ -289,6 +289,15 @@ func (saveGame *SaveGame) convertSettings() setup.NewGameSettings {
     }
 }
 
+var dosRealms = [...]data.MagicType{data.NatureMagic, data.SorceryMagic, data.ChaosMagic, data.LifeMagic, data.DeathMagic}
+
+func (record *PlayerData) openingRealms(w setup.WizardCustom) [2]data.MagicType {
+    if int(record.PrimaryRealm) >= len(dosRealms) || int(record.SecondaryRealm) >= len(dosRealms) {
+        return playerlib.InitialRealms(w)
+    }
+    return [2]data.MagicType{dosRealms[record.PrimaryRealm], dosRealms[record.SecondaryRealm]}
+}
+
 func (saveGame *SaveGame) convertWizard(playerIndex int) setup.WizardCustom {
     playerData := saveGame.PlayerData[playerIndex]
 
@@ -349,20 +358,10 @@ func (saveGame *SaveGame) convertWizard(playerIndex int) setup.WizardCustom {
     }
 
     books := []data.WizardBook{}
-    if playerData.SpellRanks[0] != 0 {
-        books = append(books, data.WizardBook{Magic: data.NatureMagic, Count: int(playerData.SpellRanks[0])})
-    }
-    if playerData.SpellRanks[1] != 0 {
-        books = append(books, data.WizardBook{Magic: data.SorceryMagic, Count: int(playerData.SpellRanks[1])})
-    }
-    if playerData.SpellRanks[2] != 0 {
-        books = append(books, data.WizardBook{Magic: data.ChaosMagic, Count: int(playerData.SpellRanks[2])})
-    }
-    if playerData.SpellRanks[3] != 0 {
-        books = append(books, data.WizardBook{Magic: data.LifeMagic, Count: int(playerData.SpellRanks[3])})
-    }
-    if playerData.SpellRanks[4] != 0 {
-        books = append(books, data.WizardBook{Magic: data.DeathMagic, Count: int(playerData.SpellRanks[4])})
+    for i, realm := range dosRealms {
+        if i < len(playerData.SpellRanks) && playerData.SpellRanks[i] != 0 {
+            books = append(books, data.WizardBook{Magic: realm, Count: int(playerData.SpellRanks[i])})
+        }
     }
 
     race := fromRaceValue(int(playerData.CapitalRace))
@@ -497,7 +496,7 @@ func (saveGame *SaveGame) convertCities(player *playerlib.Player, playerIndex in
         0x16: data.CityEnchantmentConsecration,
         0x17: data.CityEnchantmentWallOfDarkness,
         0x18: data.CityEnchantmentAltarOfBattle,
-        // 0x19: data.CityEnchantmentNightshade, // FIXME add nightshade
+        // 0x19 Nightshade is computed from terrain and city buildings.
     }
 
     for index := range int(saveGame.NumCities) {
@@ -755,7 +754,7 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         }
     }
 
-    // FIXME: parse player relations
+    // Resolve relations after all player pointers are available.
     playerRelations := make(map[*playerlib.Player]*playerlib.Relationship)
 
     var arcanusFog, myrrorFog data.FogMap
@@ -808,28 +807,13 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         }
     }
 
-    // FIXME: Add remaining infos from playerData
-    // VolcanoPower
-    // AverageUnitCost
-    // CombatSkillLeft
-    // SkillLeft
-    // NominalSkill
-    // Diplomacy
-    // SpellCastingSkill
-    // PeaceDuration
-    // TargetWizard
-    // PrimaryRealm
-    // SecondaryRealm
-
-    // doesn't seem necessary to store this since we compute it anyway
-    // PowerBase
-    // Volcanoes
-
-    // it would be better to use a constructor function here
+    // Recompute power from the restored world. Like the DOS entry path,
+    // start with an empty AI unit cost review and no live combat state.
     player := playerlib.Player{
         Personality: playerlib.Personality(playerData.Personality + 1),
         Objective: playerlib.Objective(playerData.Objective + 1),
         Wizard: wizards[playerIndex],
+        OpeningRealms: playerData.openingRealms(wizards[playerIndex]),
         SpellOfMasteryCost: int(playerData.MasteryResearch),
         TaxRate: fraction.Make(int(playerData.TaxRate), 2),
         PowerDistribution: playerlib.PowerDistribution{

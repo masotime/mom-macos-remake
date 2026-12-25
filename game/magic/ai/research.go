@@ -92,7 +92,7 @@ func chooseResearch(p *player.Player, others []*player.Player, power int, roll f
 	humanRealm := data.MagicNone
 	for _, other := range others {
 		if other.IsHuman() {
-			humanRealm = player.PrimaryRealm(other.Wizard)
+			humanRealm, _ = spellRealms(other)
 			break
 		}
 	}

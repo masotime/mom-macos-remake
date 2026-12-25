@@ -1,6 +1,8 @@
 package load
 
 import (
+    "slices"
+
     herolib "github.com/kazzmir/master-of-magic/game/magic/hero"
     gamelib "github.com/kazzmir/master-of-magic/game/magic/game"
     playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
@@ -117,7 +119,7 @@ func makePlayerData(id int, game *gamelib.Game, player *playerlib.Player) Player
 
     createSpellRanks := func(player *playerlib.Player) []int16 {
         ranks := make([]int16, 5)
-        for i, magic := range []data.MagicType{data.NatureMagic, data.SorceryMagic, data.ChaosMagic, data.LifeMagic, data.DeathMagic} {
+        for i, magic := range dosRealms {
             ranks[i] = int16(player.Wizard.MagicLevel(magic))
         }
         return ranks
@@ -164,6 +166,8 @@ func makePlayerData(id int, game *gamelib.Game, player *playerlib.Player) Player
         SkillLeft: uint16(player.RemainingCastingSkill),
         TaxRate: uint16(player.TaxRate.Multiply(fraction.FromInt(2)).ToInt()),
         SpellRanks: createSpellRanks(player),
+        PrimaryRealm: uint16(slices.Index(dosRealms[:], player.OpeningRealms[0])),
+        SecondaryRealm: uint16(slices.Index(dosRealms[:], player.OpeningRealms[1])),
         RetortAlchemy: boolToInt(player.Wizard.RetortEnabled(data.RetortAlchemy)),
         RetortWarlord: boolToInt(player.Wizard.RetortEnabled(data.RetortWarlord)),
         RetortChaosMastery: boolToInt(player.Wizard.RetortEnabled(data.RetortChaosMastery)),

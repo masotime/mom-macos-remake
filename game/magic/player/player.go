@@ -419,6 +419,7 @@ type Player struct {
     CreateArtifact *artifact.Artifact
 
     Wizard setup.WizardCustom
+    OpeningRealms [2]data.MagicType // Fixed at creation, even if books are won later.
 
     // an array of objects that track the power of the wizard, where each index represents a turn
     PowerHistory []WizardPower
@@ -464,6 +465,7 @@ func MakePlayer(wizard setup.WizardCustom, human bool, mapWidth int, mapHeight i
         ArcanusFog: makeFog(),
         MyrrorFog: makeFog(),
         Wizard: wizard,
+        OpeningRealms: InitialRealms(wizard),
         Human: human,
         Cities: make(map[data.PlanePoint]*citylib.City),
         HeroPool: createHeroes(heroNames),

@@ -87,6 +87,7 @@ type SerializedPlayer struct {
     CastingSpellPage int `json:"casting-spell-page"`
     GlobalEnchantments []string `json:"global-enchantments"`
     Wizard SerializedWizard `json:"wizard"`
+    OpeningRealms [2]data.MagicType `json:"opening-realms"`
     PowerDistribution PowerDistribution `json:"power-distribution"`
     SpellOfMasteryCost int `json:"spell-of-mastery-cost"`
     MasteryStudyCost int `json:"mastery-study-cost,omitempty"`
@@ -306,6 +307,7 @@ func SerializePlayer(player *Player) SerializedPlayer {
         CastingSpellPage: player.CastingSpellPage,
         GlobalEnchantments: globalEnchantmentNames(player.GlobalEnchantments),
         Wizard: serializeWizard(player.Wizard),
+        OpeningRealms: player.OpeningRealms,
         PowerDistribution: player.PowerDistribution,
         SpellOfMasteryCost: player.SpellOfMasteryCost,
         MasteryStudyCost: masteryStudyCost,
@@ -509,6 +511,7 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
         ResearchingSpell: allSpells.FindByName(serialized.ResearchingSpell),
         CastingSpell: allSpells.FindByName(serialized.CastingSpell),
         Wizard: reconstructWizard(serialized.Wizard),
+        OpeningRealms: serialized.OpeningRealms,
         VaultEquipment: reconstructEquipment(serialized.VaultEquipment, allSpells),
         CreateArtifact: reconstructArtifact(serialized.CreateArtifact, allSpells),
         PowerHistory: serialized.PowerHistory,
@@ -573,6 +576,14 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
     // the active roster. Never let the second copy of a saved hero go stale.
     for _, h := range player.Heroes {
         if h != nil { player.HeroPool[h.HeroType] = h }
+    }
+
+    // Older native saves only have the current books. Take a single snapshot.
+    for _, realm := range player.OpeningRealms {
+        if realm == data.MagicNone || realm == data.ArcaneMagic {
+            player.OpeningRealms = InitialRealms(player.Wizard)
+            break
+        }
     }
 
     player.Stacks = reconstructStacks(serialized.Stacks, player.Heroes, player.MakeUnitEnchantmentProvider(), player.MakeExperienceInfo())
