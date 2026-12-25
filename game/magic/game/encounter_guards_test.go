@@ -71,3 +71,30 @@ func TestRoomForRuinsCountsBothTowerEntrances(t *testing.T) {
 		t.Fatal("tower twin did not take its own record")
 	}
 }
+
+func TestEncounterDeploysOneStackInGuardOrder(t *testing.T) {
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		for _, first := range []int{6, 9, 12} {
+			e := &maplib.ExtraEncounter{}
+			for range first {
+				e.Units = append(e.Units, units.Wraith)
+			}
+			for range 5 {
+				e.Units = append(e.Units, units.OrcSpearmen)
+			}
+			band := encounterGuards(e, 5, 4, plane).Units()
+			if len(band) != data.MaxUnitsInStack || len(e.Units) != first+5 {
+				t.Fatalf("%v with %d first guards deployed %d of %d", plane, first, len(band), len(e.Units))
+			}
+			for i, u := range band {
+				want := units.Wraith
+				if i >= first {
+					want = units.OrcSpearmen
+				}
+				if !want.Equals(u.GetRawUnit()) || u.IsUndead() != (i >= first) {
+					t.Fatalf("guard %d was %s, undead %v", i, u.GetName(), u.IsUndead())
+				}
+			}
+		}
+	}
+}

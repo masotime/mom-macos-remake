@@ -8,10 +8,11 @@ import (
 )
 
 // Lair_Make_Guardians rebuilds each defender from its unit type at full
-// strength. Ordinary units in a lair are reanimated casualties.
+// strength. Both guard groups share nine slots, including on return
+// visits. Ordinary units in a lair are reanimated casualties.
 func encounterGuards(e *maplib.ExtraEncounter, x, y int, plane data.Plane) *player.UnitStack {
 	guards := player.MakeUnitStack()
-	for _, raw := range e.Units {
+	for _, raw := range e.Units[:min(len(e.Units), data.MaxUnitsInStack)] {
 		u := units.MakeOverworldUnit(raw, x, y, plane)
 		if raw.Race != data.RaceFantastic {
 			u.SetUndead()
