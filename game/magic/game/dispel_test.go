@@ -152,6 +152,23 @@ func TestMonthlyMeteorUsesNightshade(t *testing.T) {
 	}
 }
 
+func TestImportedAreaPowerSurvivesTargetSelection(t *testing.T) {
+	for _, name := range []string{"Disenchant Area", "Disenchant True"} {
+		g, p, _, _ := conquestFixture()
+		// A DOS order records strength and an unpaid balance, without a
+		// separate spellbook override. Clear the balance before targeting.
+		p.CastingSpell = spellbook.Spell{Name: name, SpellType: 19, CastCost: 50, Eligibility: spellbook.EligibilityOverlandOnly}
+		p.CastingCost, p.CastingSpellProgress = 150, 150
+		if !g.resolvePaidOrder(p) || p.CastingSpell.Valid() || len(g.Events) == 0 {
+			t.Fatal("expected a finished order and pending target", name)
+		}
+		target, ok := (<-g.Events).(*GameEventSelectLocationForSpell)
+		if !ok || target.Spell.Cost(true) != 150 {
+			t.Fatalf("%s lost its infusion at targeting, got %+v", name, target)
+		}
+	}
+}
+
 func TestDisenchantTargets(t *testing.T) {
 	m, rival, _ := raidWorld()
 	p := m.GetHumanPlayer()

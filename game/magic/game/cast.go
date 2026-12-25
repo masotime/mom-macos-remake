@@ -470,6 +470,9 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
         case "Spell Blast":
             game.doCastSpellBlast(player)
         case "Earth Lore", "Change Terrain", "Transmute", "Raise Volcano", "Enchant Road", "Corruption", "Warp Node", "Disenchant Area", "Disenchant True":
+            // An imported area dispel stores its infusion in the order.
+            // The order is cleared before the player chooses the tile.
+            if spell.IsVariableCost() { spell.OverrideCost = power }
             game.castTerrain(player, spell, blocked)
         case "Wall of Stone":
             after := func (city *citylib.City) bool {

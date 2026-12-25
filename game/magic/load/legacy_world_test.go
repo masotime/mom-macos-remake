@@ -553,6 +553,22 @@ func TestDOSVolcanoPower(t *testing.T) {
 	verify()
 }
 
+func TestDOSCastingCostFields(t *testing.T) {
+	p := player.MakePlayer(setup.WizardCustom{Race: data.RaceHighMen, Retorts: []data.Retort{data.RetortRunemaster}}, true, 3, 3, nil, &player.NoGlobalEnchantments{})
+	s := spellbook.Spell{Index: 204, Name: "Disenchant Area", Magic: data.ArcaneMagic, SpellType: 19, CastCost: 50, OverrideCost: 200}
+	p.OrderSpell(s)
+	p.CastingSpellProgress = 40
+	world := &game.GameModel{
+		Players:    []*player.Player{p},
+		ArcanusMap: &maplib.Map{Map: terrain.MakeMap(3, 3), Plane: data.PlaneArcanus},
+		MyrrorMap:  &maplib.Map{Map: terrain.MakeMap(3, 3), Plane: data.PlaneMyrror},
+	}
+	record := makePlayerData(0, &game.Game{Model: world}, p)
+	if record.CastingCostOriginal != 200 || record.CastingCostRemaining != 110 {
+		t.Fatalf("counter strength %d, remaining %d", record.CastingCostOriginal, record.CastingCostRemaining)
+	}
+}
+
 func TestLegacyForge(t *testing.T) {
 	items := make([]*artifact.Artifact, 138)
 	for i := 132; i <= 137; i++ {

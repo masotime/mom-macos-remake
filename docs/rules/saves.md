@@ -49,3 +49,7 @@ Native saves had another issue. Empty positions vanished, so heroes in positions
 ## Unfinished artifacts from DOS
 
 [Import](../../game/magic/load/legacy_units.go) reads the human design from item 137 and each rival's own work record. Keep the unpaid amount from the order even if the initial counter price refers to an unrelated item. See [the slot checks](byte-match.md#imported-crafting-orders). A missing record cancels only that invalid order in the imported copy.
+
+## Area spell orders
+
+A [pending area dispel](byte-match.md#area-dispels-after-importing-a-campaign) uses the original DOS order strength when picking a square. Native orders with an explicit infusion keep that amount. No change to either file layout.

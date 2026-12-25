@@ -159,8 +159,8 @@ func makePlayerData(id int, game *gamelib.Game, player *playerlib.Player) Player
             return uint16(spell.Index)
         }, player.ResearchCandidateSpells.Spells...),
         CombatSkillLeft: uint16(player.RemainingCastingSkill),
-        CastingCostRemaining: uint16(max(0, player.ComputeEffectiveSpellCost(player.CastingSpell, true) - player.CastingSpellProgress)),
-        CastingCostOriginal: uint16(player.ComputeEffectiveSpellCost(player.CastingSpell, true)),
+        CastingCostRemaining: uint16(player.RemainingSpellCost()),
+        CastingCostOriginal: uint16(player.CastingSpell.CounterCost(player.ComputeEffectiveSpellCost(player.CastingSpell, true))),
         CastingSpellIndex: uint16(player.CastingSpell.Index),
         NominalSkill: uint16(player.NominalCastingSkill()),
         SkillLeft: uint16(player.RemainingCastingSkill),
