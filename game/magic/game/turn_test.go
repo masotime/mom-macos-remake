@@ -220,7 +220,7 @@ func TestStudyCompletionRoute(t *testing.T) {
 	study := spellbook.Spell{Name: "Light", Magic: data.LifeMagic, ResearchCost: 40}
 	next := spellbook.Spell{Name: "Dark", Magic: data.DeathMagic, ResearchCost: 80}
 	for _, tc := range []struct{ first, last, ai bool }{
-		{first: true}, {}, {last: true}, {ai: true},
+		{first: true}, {}, {last: true}, {ai: true, first: true}, {ai: true}, {ai: true, last: true},
 	} {
 		g, p, rival, _ := turnWorld()
 		if tc.ai {
@@ -236,10 +236,17 @@ func TestStudyCompletionRoute(t *testing.T) {
 			p.ResearchCandidateSpells.AddSpell(next)
 		}
 		g.fundMagic(p)
-		if !tc.first && (!p.KnownSpells.Contains(study) || p.ResearchingSpell.Valid() || p.ResearchProgress != 0) {
+		if !tc.first && (!p.KnownSpells.Contains(study) || p.ResearchProgress != 0 || !tc.ai && p.ResearchingSpell.Valid()) {
 			t.Fatalf("study was not granted and cleared for %+v", tc)
 		}
 		if tc.ai {
+			if tc.last {
+				if p.ResearchingSpell.Valid() || p.PowerDistribution != (player.PowerDistribution{Mana: .5, Skill: .5}) {
+					t.Fatal("expected an empty book and an equal split between mana and skill")
+				}
+			} else if p.ResearchingSpell.Name != next.Name || p.AIMagic.ReviewShares < 16 {
+				t.Fatal("no immediate project and distribution review", p.ResearchingSpell.Name, p.AIMagic.ReviewShares)
+			}
 			if len(g.Events) != 0 {
 				t.Fatal("AI study presented to human")
 			}
@@ -271,6 +278,7 @@ func TestRivalFindsCurrentStudy(t *testing.T) {
 	g, _, rival, _ := turnWorld()
 	study := spellbook.Spell{Index: 2, Name: "Resist Elements", Magic: data.NatureMagic, ResearchCost: 40}
 	next := spellbook.Spell{Index: 4, Name: "Giant Strength", Magic: data.NatureMagic, ResearchCost: 80}
+	rival.AIMagic.ReviewShares = 9
 	rival.ResearchingSpell, rival.ResearchProgress = study, 27
 	for _, spell := range []spellbook.Spell{study, next} {
 		rival.ResearchPoolSpells.AddSpell(spell)
@@ -279,6 +287,13 @@ func TestRivalFindsCurrentStudy(t *testing.T) {
 	g.ApplyTreasure(nil, rival, Treasure{Treasures: []TreasureItem{&TreasureSpell{Spell: study}}})
 	if rival.ResearchingSpell.Name != next.Name || rival.ResearchProgress != 0 || len(g.Events) > 0 {
 		t.Fatalf("replacement %q, progress %d, events %d", rival.ResearchingSpell.Name, rival.ResearchProgress, len(g.Events))
+	}
+	if rival.AIMagic.ReviewShares < 16 || rival.PowerDistribution.Research != .35 {
+		t.Fatal("new study did not reset allocation", rival.AIMagic, rival.PowerDistribution)
+	}
+	g.ApplyTreasure(nil, rival, Treasure{Treasures: []TreasureItem{&TreasureSpell{Spell: next}}})
+	if rival.ResearchingSpell.Valid() || rival.PowerDistribution.Research != 0 {
+		t.Fatal("final discovery did not close the book")
 	}
 }
 
@@ -304,5 +319,32 @@ func TestTradeOrRewardReplacesOnlyTheActiveStudy(t *testing.T) {
 	p.LearnSpell(last)
 	if g.Model.recheckStudy(p, last) {
 		t.Fatal("empty research picker")
+	}
+}
+
+func TestRivalFirstResearchAfterIncome(t *testing.T) {
+	g, _, p, _ := turnWorld()
+	manager := ai.MakeEnemy2AI()
+	p.AIBehavior = manager
+	s := spellbook.Spell{Index: 2, Name: "Resist Elements", Magic: data.NatureMagic, ResearchCost: 40}
+	p.ResearchCandidateSpells.AddSpell(s)
+	p.ResearchPoolSpells.AddSpell(s)
+	c := p.GetCities()[0]
+	c.BuildingInfo[c.BuildingInfo.GetBuildingIndex(building.BuildingLibrary)].Research = 2
+	c.AddBuilding(building.BuildingLibrary)
+	manager.ManageRealm(p, g.Model)
+	if p.ResearchingSpell.Valid() {
+		t.Fatal("first project selected before opening settlement")
+	}
+	g.fundMagic(p)
+	if p.ResearchingSpell.Name != s.Name || p.ResearchProgress != 0 {
+		t.Fatal("opening research credited to the new project", p.ResearchingSpell.Name, p.ResearchProgress)
+	}
+	timer := p.AIMagic.ReviewShares
+	g.Model.TurnNumber++
+	manager.ManageRealm(p, g.Model)
+	g.fundMagic(p)
+	if p.AIMagic.ReviewShares != timer-1 || p.ResearchProgress <= 0 {
+		t.Fatal("ordinary funding reset the review or lost the project", p.AIMagic, p.ResearchProgress)
 	}
 }

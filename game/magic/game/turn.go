@@ -25,11 +25,11 @@ func (m *GameModel) stoppedBy() *player.Player {
 // must never reset a project or open the research picker.
 func (m *GameModel) recheckStudy(p *player.Player, previous spellbook.Spell) bool {
 	if previous.Invalid() || p.ResearchingSpell.Valid() || !p.KnownSpells.Contains(previous) ||
-		len(p.ResearchCandidateSpells.Spells) == 0 || p.Defeated || p.IsNeutral() {
+		p.Defeated || p.IsNeutral() {
 		return false
 	}
 	if p.IsHuman() {
-		return true
+		return len(p.ResearchCandidateSpells.Spells) > 0
 	}
 	ai.ChooseResearch(p, m)
 	return false
@@ -51,6 +51,11 @@ func (g *Game) fundMagic(p *player.Player) {
 		p.LearnSpell(spell)
 	}
 	if !p.IsHuman() {
+		// Finish the choice before events, upkeep and the next AI planning
+		// pass. No research from this month carries into the new project.
+		if !g.Model.GetAggressiveAI() && (spell.Valid() || g.Model.TurnNumber < 2) {
+			ai.ChooseResearch(p, g.Model)
+		}
 		return
 	}
 	// A completed study and the next choice are a single book session.

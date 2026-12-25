@@ -15,22 +15,30 @@ func (ai *Enemy2AI) ManageRealm(p *player.Player, world player.AIServices) {
 		return
 	}
 	turn := int(world.GetTurnNumber())
-	pickResearch := p.ResearchingSpell.Invalid() && !p.MagicSuspended()
-	if pickResearch && len(p.ResearchCandidateSpells.Spells) > 0 {
-		p.AIMagic.ReviewShares = 0
-	}
-	reviewShares(p, turn, dice.IntN)
-	if pickResearch {
+	// The first study starts during settlement, after income. Recover a
+	// missing project in older campaigns with candidates already in hand.
+	idle := p.ResearchingSpell.Invalid() && !p.MagicSuspended()
+	if turn >= 2 && idle && len(p.ResearchCandidateSpells.Spells) > 0 {
 		ChooseResearch(p, world)
+	} else {
+		reviewShares(p, turn, dice.IntN)
+		if idle && len(p.ResearchCandidateSpells.Spells) == 0 {
+			// Keep HD's existing allocation for an exhausted book.
+			ChooseResearch(p, world)
+		}
 	}
 	balanceReserves(p, turn, dice.IntN)
 	reviewTaxes(p, turn, world, dice.IntN)
 	ai.ManageProduction(p, world)
 }
 
-// ChooseResearch also runs when a trade or reward completes the active
-// study between turns. Reuse the same priorities without rerunning taxes.
+// ChooseResearch starts a new project immediately, including after a
+// reward or trade. The wizard reassigns power before estimating study times.
 func ChooseResearch(p *player.Player, world player.AIServices) {
+	if len(p.ResearchCandidateSpells.Spells) > 0 {
+		p.AIMagic.ReviewShares = 0
+		reviewShares(p, int(world.GetTurnNumber()), dice.IntN)
+	}
 	chooseResearch(p, world.GetEnemies(p), world.ComputePower(p), dice.IntN)
 }
 
