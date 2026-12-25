@@ -101,20 +101,10 @@ func (m *GameModel) canOfferHires() bool {
 	return m.worldUnitCount() < rivalUnitLimit-3
 }
 
-func (g *Game) makeOffers(p *player.Player) {
-	if !p.Defeated && !p.Banished && !p.IsNeutral() && p.FindFortressCity() != nil {
-		g.maybeBuyFromMerchant(p, dice.IntN)
-		if g.Model.canOfferHires() {
-			g.maybeHireMercenaries(p)
-			g.maybeHireHero(p)
-		}
-	}
-}
-
 // Economic settlement belongs to the world clock. Every ruler receives
 // income before the event roll. Nobody can move between that roll and
 // the last town finishing its project.
-func (g *Game) settleMonth() map[*player.Player]int {
+func (g *Game) settleMonth(yield coroutine.YieldFunc) map[*player.Player]int {
 	m := g.Model
 	collected := make(map[*player.Player]int, len(m.Players))
 	active := func(p *player.Player) bool { return !p.Skip && !p.Defeated }
@@ -147,7 +137,7 @@ func (g *Game) settleMonth() map[*player.Player]int {
 	}
 	for _, p := range m.Players {
 		if active(p) {
-			g.makeOffers(p)
+			g.makeOffers(p, yield)
 		}
 	}
 	m.AdvanceDiplomacy()
@@ -156,6 +146,10 @@ func (g *Game) settleMonth() map[*player.Player]int {
 }
 
 func (g *Game) EndOfTurn() {
+	g.finishMonth(nil)
+}
+
+func (g *Game) finishMonth(yield coroutine.YieldFunc) {
 	m := g.Model
 	caster := m.stoppedBy()
 	for _, p := range m.Players {
@@ -166,7 +160,7 @@ func (g *Game) EndOfTurn() {
 	}
 	var collected map[*player.Player]int
 	if caster == nil {
-		collected = g.settleMonth()
+		collected = g.settleMonth(yield)
 	} else {
 		m.receipts = nil
 		caster.Mana -= data.EnchantmentTimeStop.UpkeepMana()
@@ -251,7 +245,7 @@ func (g *Game) StartPlayerTurn(p *player.Player) {
 		g.advanceCities(p)
 		p.AdvanceCasting()
 		g.advanceTroops(p, dice.IntN)
-		g.makeOffers(p)
+		g.makeOffers(p, nil)
 		p.UpdateFogVisibility()
 	}
 	// A target choice can enqueue a retry, a ward choice and finally a
@@ -388,7 +382,7 @@ func (g *Game) advanceTurn(yield coroutine.YieldFunc) {
 	}
 	g.rivalOrders = nil
 	m.releaseFrozenRivals()
-	g.EndOfTurn()
+	g.finishMonth(yield)
 	m.CurrentPlayer = 0
 	if stop := m.stoppedBy(); stop != nil && stop != m.Players[0] {
 		// Slot zero is bypassed while a rival owns Time Stop.

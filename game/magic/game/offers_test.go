@@ -4,9 +4,12 @@ import (
 	"os"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
@@ -235,7 +238,7 @@ func TestMerchantDraw(t *testing.T) {
 		}
 		return n % 2
 	}
-	g.maybeBuyFromMerchant(p, draw)
+	g.maybeBuyFromMerchant(p, draw, g.queueOffer)
 	if n != 50 || len(g.Events) != 1 {
 		t.Fatalf("after %d rolls, got %d offers", n, len(g.Events))
 	}
@@ -246,7 +249,7 @@ func TestMerchantDraw(t *testing.T) {
 	// With no item data for generation, 50 rejections end the offer.
 	pool.Award(pool.Slots[2])
 	n = 0
-	g.maybeBuyFromMerchant(p, draw)
+	g.maybeBuyFromMerchant(p, draw, g.queueOffer)
 	if n != 50 || len(g.Events) != 0 {
 		t.Fatalf("exhausted catalog, %d draws and %d offers", n, len(g.Events))
 	}
@@ -260,12 +263,87 @@ func TestMerchantFallback(t *testing.T) {
 	p, _ := makeContactPlayers()
 	p.Gold = 100000
 	g := &Game{Model: &GameModel{}, Cache: lbx.CacheFromPath(root), Events: make(chan GameEvent, 1)}
-	g.maybeBuyFromMerchant(p, func(int) int { return 0 })
+	g.maybeBuyFromMerchant(p, func(int) int { return 0 }, g.queueOffer)
 	if len(g.Events) != 1 {
 		t.Fatal("expected a newly generated item")
 	}
 	item := (<-g.Events).(*GameEventMerchant).Artifact
 	if item.CatalogIndex != artifact.NotPremade || len(item.Powers) == 0 {
 		t.Fatalf("bad fallback item %v", item)
+	}
+}
+
+func TestMerchantBeforeDiscountedBand(t *testing.T) {
+	for _, left := range []int{20, 21} {
+		g, p, _, _ := turnWorld()
+		g.Model.TurnNumber = 30
+		p.GetCities()[0].AddBuilding(building.BuildingFortress)
+		p.Wizard.EnableRetort(data.RetortCharismatic)
+		g.Model.ArtifactPool = artifact.MakeCatalog([]artifact.Artifact{{Name: "Ring", Cost: 8, Major: true}})
+		p.Gold = left + 4
+		bought, offered := false, false
+		g.rollOffers(p, func(n int) int {
+			if n == 198 {
+				return 120 + units.OrcSpearmen.Index
+			}
+			return 0
+		}, func(event GameEvent) {
+			switch e := event.(type) {
+			case *GameEventMerchant:
+				bought = true
+				p.Gold -= e.Cost
+			case *GameEventHireMercenaries:
+				offered = true
+				if !bought || e.Cost != 10 || len(e.Units) != 1 {
+					t.Fatalf("premature or wrong offer %+v", e)
+				}
+			}
+		})
+		if !bought || p.Gold != left || offered != (left > 20) {
+			t.Errorf("expected %d gold left, got %d, merchant %t, mercenaries %t", left, p.Gold, bought, offered)
+		}
+	}
+}
+
+func TestMonthlyOffersBeforeTraining(t *testing.T) {
+	g, h, p, n := turnWorld()
+	g.Model.TurnNumber = 50
+	h.GetCities()[0].AddBuilding(building.BuildingFortress)
+	p.GetCities()[0].AddBuilding(building.BuildingFortress)
+	p.AIBehavior = ai.MakeEnemy2AI()
+	p.Gold = 500
+	for range 946 {
+		u := units.MakeOverworldUnit(units.OrcSpearmen, 2, 2, data.PlaneArcanus)
+		n.Stacks = append(n.Stacks, player.MakeUnitStackFromUnits([]units.StackUnit{u}))
+	}
+	roll := func(n int) int {
+		switch n {
+		case 198:
+			return 120 + units.OrcSpearmen.Index
+		case 34:
+			return p.HeroPool[hero.HeroBrax].GetLbxIndex()
+		default:
+			return 0
+		}
+	}
+	g.rollOffers(p, roll, func(e GameEvent) { g.presentOffer(nil, e) })
+	if p.UnitCount() != 2 || p.Gold != 380 || len(g.Events) != 0 {
+		t.Fatalf("last eligible wizard should hire both, units %d, gold %d, events %d", p.UnitCount(), p.Gold, len(g.Events))
+	}
+	g.advanceTroops(p, roll)
+	for u := range p.Units() {
+		want := 1
+		if !u.IsHero() {
+			want += units.ExperienceRegular.ExperienceRequired(false, false)
+		}
+		if u.GetExperience() != want {
+			t.Errorf("%s after training got %d XP, want %d", u.GetName(), u.GetExperience(), want)
+		}
+	}
+	// The next ruler still gets the merchant roll, then fails the shared gate.
+	draws := 0
+	g.rollOffers(h, func(n int) int { draws++; return n - 1 }, func(GameEvent) { t.Fatal("unexpected offer") })
+	if draws != 1 {
+		t.Errorf("next ruler drew %d times", draws)
 	}
 }

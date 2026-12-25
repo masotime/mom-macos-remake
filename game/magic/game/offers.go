@@ -8,6 +8,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
 // Determine_Offer applies Famous before the ten percent cap. The AI
@@ -124,11 +125,59 @@ func summonedHero(p *player.Player, champion bool) *hero.Hero {
 	return rollHero(p, freeHero, dice.IntN)
 }
 
-func (game *Game) maybeHireHero(p *player.Player) {
-	if dice.IntN(100) >= heroChance(p) || !p.CanRecruit(1) {
+// Resolve each purchase before quoting the next. Both hires share one
+// world capacity check per ruler. Recruits join before monthly training.
+func (g *Game) makeOffers(p *player.Player, yield coroutine.YieldFunc) {
+	if p.IsHuman() && (yield == nil || g.HudUI == nil) {
+		// Noninteractive callers collect the prompts for later.
+		g.rollOffers(p, dice.IntN, g.queueOffer)
 		return
 	}
-	h := rollHero(p, paidHero, dice.IntN)
+	g.rollOffers(p, dice.IntN, func(event GameEvent) { g.presentOffer(yield, event) })
+}
+
+func (g *Game) queueOffer(event GameEvent) {
+	select {
+	case g.Events <- event:
+	default:
+	}
+}
+
+func (g *Game) rollOffers(p *player.Player, roll func(int) int, present func(GameEvent)) {
+	if !p.Defeated && !p.Banished && !p.IsNeutral() && p.FindFortressCity() != nil {
+		g.maybeBuyFromMerchant(p, roll, present)
+		if g.Model.canOfferHires() {
+			g.maybeHireMercenaries(p, roll, present)
+			g.maybeHireHero(p, roll, present)
+		}
+	}
+}
+
+func (game *Game) maybeBuyFromMerchant(player *player.Player, roll func(int) int, present func(GameEvent)) {
+	if player.IsAI() || roll(100) >= offerChance(player, 2+player.GetFame()/25) {
+		return
+	}
+
+	// The merchant brings their own stock, with a twelve-book allowance
+	// in every realm. Only an accepted offer consumes the item in HD.
+	artifact := game.drawArtifact(func(data.MagicType) int { return 12 }, 0, "", roll)
+	if artifact == nil {
+		return
+	}
+
+	cost, ok := merchantPrice(player, artifact.Cost)
+	if !ok {
+		return
+	}
+
+	present(&GameEventMerchant{Cost: cost, Artifact: artifact, Player: player})
+}
+
+func (game *Game) maybeHireHero(p *player.Player, roll func(int) int, present func(GameEvent)) {
+	if roll(100) >= heroChance(p) || !p.CanRecruit(1) {
+		return
+	}
+	h := rollHero(p, paidHero, roll)
 	if h == nil {
 		return
 	}
@@ -139,10 +188,7 @@ func (game *Game) maybeHireHero(p *player.Player) {
 		}
 		return
 	}
-	select {
-	case game.Events <- &GameEventHireHero{Cost: price, Hero: h, Player: p}:
-	default:
-	}
+	present(&GameEventHireHero{Cost: price, Hero: h, Player: p})
 }
 
 func mercenaryRoll(roll int) int {
@@ -205,9 +251,9 @@ func rollMercenary(planes [2]bool, roll func(int) int) units.Unit {
 	return units.UnitNone
 }
 
-func (game *Game) maybeHireMercenaries(p *player.Player) {
+func (game *Game) maybeHireMercenaries(p *player.Player, roll func(int) int, present func(GameEvent)) {
 	fame := p.GetFame()
-	if game.Model.TurnNumber < 30 || dice.IntN(100) >= offerChance(p, 1+fame/20) {
+	if game.Model.TurnNumber < 30 || roll(100) >= offerChance(p, 1+fame/20) {
 		return
 	}
 	fortress := p.FindFortressCity()
@@ -215,12 +261,12 @@ func (game *Game) maybeHireMercenaries(p *player.Player) {
 		return
 	}
 	planes := game.mercenaryPlanes(p)
-	level := mercenaryRoll(dice.IntN(100) + 1 + fame)
-	u := rollMercenary(planes, dice.IntN)
+	level := mercenaryRoll(roll(100) + 1 + fame)
+	u := rollMercenary(planes, roll)
 	if u.IsNone() {
 		return
 	}
-	count := mercenaryRoll(dice.IntN(100) + 1 + fame)
+	count := mercenaryRoll(roll(100) + 1 + fame)
 	price, ok := mercenaryPrice(p, game.Model.TurnNumber, u.ProductionCost, level, count)
 	if !ok || !p.CanRecruit(count) {
 		return
@@ -231,8 +277,62 @@ func (game *Game) maybeHireMercenaries(p *player.Player) {
 		recruit.AddExperience(units.NormalExperienceLevel(level).ExperienceRequired(false, false))
 		recruits = append(recruits, recruit)
 	}
-	select {
-	case game.Events <- &GameEventHireMercenaries{Cost: price, Units: recruits, Player: p}:
-	default:
+	present(&GameEventHireMercenaries{Cost: price, Units: recruits, Player: p})
+}
+
+func (game *Game) presentOffer(yield coroutine.YieldFunc, event GameEvent) {
+	switch offer := event.(type) {
+	case *GameEventHireHero:
+		player := offer.Player
+		if !player.CanRecruit(1) {
+			if offer.Summoned {
+				game.summoningNotice(player, "There is no room for another hero in the world.")
+			}
+			break
+		}
+		if offer.Cost > 0 {
+			// This turn's merchant and mercenaries may have been paid
+			// between queuing and presenting the hero.
+			if _, ok := heroPrice(player, offer.Hero); !ok {
+				if player.IsHuman() {
+					offer.Hero.GainLevel(units.ExperienceChampionHero)
+				}
+				break
+			}
+		}
+		if player.IsHuman() {
+			if !offer.Summoned {
+				game.doHireHero(yield, offer.Cost, offer.Hero, player, paidOffer, data.PlanePoint{})
+			} else if town := player.FindSummoningCity(); town != nil {
+				game.doHireHero(yield, offer.Cost, offer.Hero, player, summonOffer, town.GetPlanePoint())
+			} else {
+				game.summoningNotice(player, "No Summoning Circle available.")
+			}
+		} else if player.AIBehavior != nil {
+			player.AIBehavior.HandleHireHero(player, offer.Hero, offer.Cost, true, data.PlanePoint{})
+			if offer.Hero.Status == hero.StatusEmployed {
+				game.ResolveStackAt(offer.Hero.GetX(), offer.Hero.GetY(), offer.Hero.GetPlane())
+			}
+		}
+	case *GameEventHireMercenaries:
+		player := offer.Player
+		if !player.CanRecruit(len(offer.Units)) {
+			break
+		}
+		if player.IsHuman() {
+			game.doHireMercenaries(yield, offer.Cost, offer.Units, player)
+		} else if player.AIBehavior != nil {
+			player.AIBehavior.HandleHireMercenaries(player, offer.Units, offer.Cost)
+			if len(offer.Units) > 0 && player.FindStackByUnit(offer.Units[0]) != nil {
+				u := offer.Units[0]
+				game.ResolveStackAt(u.GetX(), u.GetY(), u.GetPlane())
+			}
+		}
+	case *GameEventMerchant:
+		if offer.Player.IsHuman() {
+			game.doMerchant(yield, offer.Cost, offer.Artifact, offer.Player)
+		} else if offer.Player.AIBehavior != nil {
+			offer.Player.AIBehavior.HandleMerchantItem(offer.Player, offer.Artifact, offer.Cost)
+		}
 	}
 }

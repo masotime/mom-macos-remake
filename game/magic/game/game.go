@@ -2008,29 +2008,6 @@ func (game *Game) doHireMercenaries(yield coroutine.YieldFunc, cost int, units [
     }
 }
 
-func (game *Game) maybeBuyFromMerchant(player *playerlib.Player, roll func(int) int) {
-    if player.IsAI() || roll(100) >= offerChance(player, 2 + player.GetFame() / 25) {
-        return
-    }
-
-    // The merchant brings their own stock, with a twelve-book allowance
-    // in every realm. Only an accepted offer consumes the item in HD.
-    artifact := game.drawArtifact(func(data.MagicType) int { return 12 }, 0, "", roll)
-    if artifact == nil {
-        return
-    }
-
-    cost, ok := merchantPrice(player, artifact.Cost)
-    if !ok {
-        return
-    }
-
-    select {
-        case game.Events <- &GameEventMerchant{Cost: cost, Artifact: artifact, Player: player}:
-        default:
-    }
-}
-
 /* show the merchant popup, and if the user clicks 'buy' then add the artifact to the player's vault and remove it from the pool
  */
  func (game *Game) doMerchant(yield coroutine.YieldFunc, cost int, artifact *artifact.Artifact, player *playerlib.Player) {
@@ -2506,67 +2483,14 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                                     game.WatchUI = game.MakeWatchUI()
                                 }
                         }
-                    case *GameEventHireHero:
-                        hire := event.(*GameEventHireHero)
-                        player := hire.Player
-                        if !player.CanRecruit(1) {
-                            if hire.Summoned { game.summoningNotice(player, "There is no room for another hero in the world.") }
-                            break
-                        }
-                        if hire.Cost > 0 {
-                            // This turn's merchant and mercenaries may have been paid
-                            // between queuing and presenting the hero.
-                            if _, ok := heroPrice(player, hire.Hero); !ok {
-                                if player.IsHuman() {
-                                    hire.Hero.GainLevel(units.ExperienceChampionHero)
-                                }
-                                break
-                            }
-                        }
-                        if player.IsHuman() {
-                            if !hire.Summoned {
-                                game.doHireHero(yield, hire.Cost, hire.Hero, player, paidOffer, data.PlanePoint{})
-                            } else if town := player.FindSummoningCity(); town != nil {
-                                game.doHireHero(yield, hire.Cost, hire.Hero, player, summonOffer, town.GetPlanePoint())
-                            } else {
-                                game.summoningNotice(player, "No Summoning Circle available.")
-                            }
-                        } else {
-                            if player.AIBehavior != nil {
-                                player.AIBehavior.HandleHireHero(player, hire.Hero, hire.Cost, true, data.PlanePoint{})
-                                if hire.Hero.Status == herolib.StatusEmployed {
-                                    game.ResolveStackAt(hire.Hero.GetX(), hire.Hero.GetY(), hire.Hero.GetPlane())
-                                }
-                            }
-                        }
-                    case *GameEventHireMercenaries:
-                        hire := event.(*GameEventHireMercenaries)
-                        player := hire.Player
-                        if !player.CanRecruit(len(hire.Units)) { break }
-                        if player.IsHuman() {
-                            game.doHireMercenaries(yield, hire.Cost, hire.Units, player)
-                        } else {
-                            if player.AIBehavior != nil {
-                                player.AIBehavior.HandleHireMercenaries(player, hire.Units, hire.Cost)
-                                if len(hire.Units) > 0 && player.FindStackByUnit(hire.Units[0]) != nil {
-                                    u := hire.Units[0]
-                                    game.ResolveStackAt(u.GetX(), u.GetY(), u.GetPlane())
-                                }
-                            }
-                        }
+                    case *GameEventHireHero, *GameEventHireMercenaries, *GameEventMerchant:
+                        game.presentOffer(yield, event)
                     case *GameEventPauseWatchMode:
                         game.WatchModePaused = !game.WatchModePaused
                         if game.WatchModePaused {
                             game.DoPause(yield)
                         }
 
-                    case *GameEventMerchant:
-                        merchant := event.(*GameEventMerchant)
-                        if merchant.Player.IsHuman() {
-                            game.doMerchant(yield, merchant.Cost, merchant.Artifact, merchant.Player)
-                        } else {
-                            merchant.Player.AIBehavior.HandleMerchantItem(merchant.Player, merchant.Artifact, merchant.Cost)
-                        }
                     case *GameEventRunUI:
                         runUI := event.(*GameEventRunUI)
                         if runUI.Song != musiclib.SongNone {
