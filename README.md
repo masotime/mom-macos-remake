@@ -4,7 +4,7 @@ A native Apple silicon version of Master of Magic Classic. It runs the Go engine
 
 This standalone repository builds on the [Go engine by Jon Rafkind (Kazzmir) and contributors](https://github.com/kazzmir/master-of-magic/tree/8a1ec1d5347625ee56cb91f6382adc7031e0b0ee). The original Go module name and [BSD 3-Clause license](LICENSE) are preserved.
 
-[Find a gameplay check by topic](docs/rules/byte-match-index.md) or see the [Classic 1.31 rules audit](docs/rules/README.md) for comparisons, fixes and regression tests.
+[1.31 gameplay audit results](docs/rules/audit-results.md) · [Find a check by topic](docs/rules/byte-match-index.md) · [Rules and campaign journals](docs/rules/README.md)
 
 ## What you need
 

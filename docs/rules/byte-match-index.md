@@ -2,7 +2,7 @@
 
 Start with the action you took or the symptom you saw. Each link leads to the relevant comparison in the [audit log](byte-match.md), with tests, evidence and exceptions where applicable. The heading of each table links to the broader rules guide for that area.
 
-[Scope and evidence](byte-match.md#scope-and-evidence) · [Deliberate HD changes](deviations.md) · [DOS issue index](original-issues.md) · [Module cross-reference](reference-map.md)
+[Results](audit-results.md) · [Scope and evidence](byte-match.md#scope-and-evidence) · [Deliberate HD changes](deviations.md) · [DOS issue index](original-issues.md) · [Module cross-reference](reference-map.md)
 
 [Getting started](#getting-started) · [Geography and exploration](#geography-and-exploration) · [Moving armies](#moving-armies) · [Settlements and the treasury](#settlements-and-the-treasury) · [Units and heroes](#units-and-heroes) · [Casting on the map](#casting-on-the-map) · [Tactical battles](#tactical-battles) · [Battle results and victory](#battle-results-and-victory) · [Rival plans](#rival-plans) · [Diplomacy](#diplomacy) · [Saved games and verification](#saved-games-and-verification)
 
