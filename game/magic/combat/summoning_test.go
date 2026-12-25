@@ -90,8 +90,16 @@ func TestBlockedDemonPlacement(t *testing.T) {
 		t.Fatal("missing blocked notice")
 	}
 	m.setTileUnit(12, 15, nil)
-	if p, ok := m.summonSquare(TeamAttacker, func(int) int { return 0 }); !ok || p.X != 12 || p.Y != 15 {
-		t.Fatal("only open square")
+	rolls := 0
+	p, ok := m.summonSquare(TeamAttacker, func(int) int {
+		rolls++
+		if rolls <= 2 {
+			return 0 // occupied
+		}
+		return 1 // the only opening
+	})
+	if !ok || p.X != 12 || p.Y != 15 || rolls != 4 {
+		t.Fatalf("last opening at %v after %d draws, expected two pairs", p, rolls)
 	}
 }
 

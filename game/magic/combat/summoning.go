@@ -90,7 +90,9 @@ func (m *CombatModel) summonSquare(side Team, roll func(int) int) (image.Point, 
 	if len(open) == 0 {
 		return image.Point{}, false
 	}
-	if roll == nil || len(open) == 1 { // The planner only checks availability.
+	// Planning is deterministic. An actual cast still rolls both dice
+	// when all but one of the nine squares are occupied.
+	if roll == nil {
 		return open[0], true
 	}
 	// Rejection preserves the two separate, slightly biased d3 rolls.
