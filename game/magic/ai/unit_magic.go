@@ -51,7 +51,7 @@ func UnitTarget(p *player.Player, s spellbook.Spell) units.StackUnit {
 				continue
 			}
 		}
-		score := raw.UpkeepGold + raw.UpkeepMana
+		score := baseArmyUpkeep(raw)
 		if score > best {
 			best, target = score, u
 		}

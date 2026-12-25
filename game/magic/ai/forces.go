@@ -49,6 +49,15 @@ func (b *landBalance) margin() int {
 	return diff
 }
 
+// Both blessing priority and projected savings use the unit type table.
+// Noble waives actual wages only. Its heroes store zero in UpkeepGold.
+func baseArmyUpkeep(raw units.Unit) int {
+	if raw.Race == data.RaceHero {
+		return (raw.StrategicCost() + 49) / 50
+	}
+	return raw.UpkeepGold + raw.UpkeepMana
+}
+
 func militaryValue(u units.StackUnit) int {
 	if u.IsTransport() || u.HasAbility(data.AbilityConstruction) || u.HasAbility(data.AbilityCreateOutpost) {
 		return 0
@@ -251,7 +260,7 @@ func trimForces(p *player.Player, land continents, gold, food, mana int) []units
 				break
 			}
 			raw := x.unit.GetRawUnit()
-			income += max(1, p.Economy().Upkeep(raw.UpkeepGold+raw.UpkeepMana))
+			income += max(1, p.Economy().Upkeep(baseArmyUpkeep(raw)))
 			rations++
 			losses = append(losses, x.unit)
 		}

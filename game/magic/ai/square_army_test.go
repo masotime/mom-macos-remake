@@ -9,12 +9,33 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
+
+func TestNoblesRetainBaseUpkeepForArmyDecisions(t *testing.T) {
+	for _, kind := range []hero.HeroType{hero.HeroBShan, hero.HeroElana, hero.HeroSirHarold} {
+		p := testPlayer()
+		p.AddUnit(units.MakeOverworldUnit(units.HighMenSwordsmen, 0, 0, data.PlaneArcanus))
+		h := hero.MakeHeroSimple(kind)
+		p.AddUnit(h)
+		if h.GetUpkeepGold() != 0 || UnitTarget(p, spellbook.Spell{Name: "Stone Skin"}) != h {
+			t.Errorf("%v should outrank one-gold infantry for blessings while serving for free", kind)
+		}
+	}
+
+	p := testPlayer()
+	p.AddUnit(hero.MakeHeroSimple(hero.HeroElana))
+	p.AddUnit(hero.MakeHeroSimple(hero.HeroSirHarold))
+	land := continents{{}: {own: 20}}
+	if cuts := trimForces(p, land, -10, 0, 0); len(cuts) != 1 {
+		t.Errorf("one champion should cover a projected deficit of ten, got %d cuts", len(cuts))
+	}
+}
 
 func TestUnitEnchantCompanyOrders(t *testing.T) {
 	p := testPlayer()
