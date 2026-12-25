@@ -23,8 +23,12 @@ func TestPowerOrder(t *testing.T) {
 	c.Buildings.Insert(building.BuildingShrine)
 	check := func(want int) {
 		t.Helper()
-		if got := c.ComputePower(); got != want {
-			t.Fatalf("got %d want %d", got, want)
+		var displayed float64
+		total := c.PowerSources(func(_ string, _ building.Building, value float64) {
+			displayed += value
+		})
+		if got := c.ComputePower(); got != want || total != want || displayed != float64(want) {
+			t.Fatalf("income %d, report %d, sum %v, want %d", got, total, displayed, want)
 		}
 	}
 	check(1)
@@ -32,7 +36,11 @@ func TestPowerOrder(t *testing.T) {
 	check(2) // pre-moon 1.5 rounds down
 	c.AddEnchantment(data.CityEnchantmentDarkRituals, data.BannerBlue)
 	check(6)
-	w.good, w.bad = true, false
+	w.bad = false
+	check(3) // both halves of the shrine count before rounding
+	c.AddEnchantment(data.CityEnchantmentEvilPresence, data.BannerGreen)
+	check(3) // the original scroll shows an extra deduction, the turn does not
+	w.good = true
 	check(2) // subtract floor(3/2)
 	c.Buildings.Insert(building.BuildingTemple)
 	check(5)
@@ -46,6 +54,10 @@ func TestPowerOrder(t *testing.T) {
 	check(6)
 	c.Race = data.RaceDarkElf
 	check(8)
+	c.Plane = data.PlaneMyrror
+	c.Buildings.Insert(building.BuildingFortress)
+	owner.NumberOfBooks = 9
+	check(22)
 	w.short = true
 	check(0)
 	c.Buildings.Insert(building.BuildingMinersGuild)
