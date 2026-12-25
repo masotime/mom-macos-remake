@@ -144,6 +144,25 @@ func TestSuppressionAndWindRelations(t *testing.T) {
 	}
 }
 
+func TestPassiveDiplomacyInExile(t *testing.T) {
+	for _, humanAway := range []bool{false, true} {
+		g, human, rival, _ := conquestFixture()
+		human.Banished, rival.Banished = humanAway, !humanAway
+		human.AwarePlayer(rival)
+		rival.AwarePlayer(human)
+		a, b := human.PlayerRelations[rival], rival.PlayerRelations[human]
+		a.PeaceCounter = 1
+		a.VisibleRelation, b.VisibleRelation = 0, 0
+		a.StartingRelation, b.StartingRelation = 20, 20
+		a.TreatyInterest, b.TradeInterest = 80, 80
+		g.Model.AdvanceDiplomacy()
+		if a.PeaceCounter != 0 || a.VisibleRelation < 1 || a.VisibleRelation > 2 || b.VisibleRelation != a.VisibleRelation ||
+			a.TreatyInterest != 90 || b.TradeInterest != 90 || len(g.Events) > 0 {
+			t.Fatalf("human in exile %t, relations %+v %+v, events %d", humanAway, a, b, len(g.Events))
+		}
+	}
+}
+
 func TestMaintainedOpinionDuringBanishment(t *testing.T) {
 	for _, tc := range []struct {
 		casterAway, observerAway, contact, defeated bool

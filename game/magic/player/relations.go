@@ -129,9 +129,10 @@ func (r *Relationship) drift(turn uint64, roll func(int) int) int {
 	return v
 }
 
-// Update each pair once. Interest is directional, visible relations mutual.
+// Update each pair once. Exile prevents audiences, but treaties, interest
+// and visible relations keep changing until a wizard is defeated.
 func (p *Player) diplomaticPair(other *Player) bool {
-	return p != other && !p.IsNeutral() && !other.IsNeutral() && !p.Defeated && !other.Defeated && !p.Banished && !other.Banished
+	return p != other && !p.IsNeutral() && !other.IsNeutral() && !p.Defeated && !other.Defeated
 }
 
 func (p *Player) AdvanceTreatyWith(other *Player, turn uint64, difficulty int) {

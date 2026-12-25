@@ -53,3 +53,7 @@ The notice on turn 362 gave no indication of what changed. A second reading of [
 - Regressions cover [orders and upkeep](../../game/magic/game/diplomatic_turn_test.go), [wartime peace and treaty gains](../../game/magic/player/diplomatic_rules_test.go) and [post-trade response](../../game/magic/diplomacy/negotiation_test.go).
 
 See [trading and conquest](byte-match.md#trading-and-looting-spell-knowledge) for the shared spellbook requirement and the tested 1.31 draw order. A wizard can know a spell without owning a book in its realm. Such a spell cannot be offered even to an otherwise qualified recipient.
+
+## How long a truce lasts
+
+The peace countdown belongs to the protected wizard. Signing or breaking a pact and declaring war leave the count alone. Subversion can remove it. Treaties, drift and interest still advance in exile, although the wizard cannot attend an audience. Time Stop pauses the clock. See [results from both 1.31 projects](byte-match.md#war-declarations-truces-and-exile).

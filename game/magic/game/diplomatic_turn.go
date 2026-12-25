@@ -106,7 +106,7 @@ func (model *GameModel) empireReactions() {
 	human := model.Players[0]
 	strength := human.LatestWizardPower().Army
 	for _, other := range model.Players[1:] {
-		if other.IsNeutral() || other.Defeated || other.Banished {
+		if other.IsNeutral() || other.Defeated {
 			continue
 		}
 		army := other.LatestWizardPower().Army
@@ -120,7 +120,7 @@ func (model *GameModel) empireReactions() {
 		return
 	}
 	for _, p := range model.Players {
-		if p.IsNeutral() || p.Defeated || p.Banished || dice.IntN(4) != 0 {
+		if p.IsNeutral() || p.Defeated || dice.IntN(4) != 0 {
 			continue
 		}
 		penalty := 4 * ((excess / max(1, land+6-int(model.Settings.Difficulty))) * (1 + dice.IntN(4)) / 3)

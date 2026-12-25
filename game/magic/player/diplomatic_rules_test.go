@@ -318,3 +318,27 @@ func TestTreatyClampPrecedesRecovery(t *testing.T) {
 		t.Fatalf("lower bound must be applied before monthly recovery, got %d", b.TreatyInterest)
 	}
 }
+
+func TestTruceOutlivesTreatyChanges(t *testing.T) {
+	for _, reverse := range []bool{false, true} {
+		human, rival := testDiplomats()
+		human.SignTreaty(rival, data.TreatyNone)
+		counter := human.PlayerRelations[rival].PeaceCounter
+		first, second := human, rival
+		if reverse {
+			first, second = second, first
+		}
+		for _, treaty := range []data.TreatyType{data.TreatyPact, data.TreatyAlliance} {
+			first.SignTreaty(second, treaty)
+			first.BreakTreaty(second)
+			if human.PlayerRelations[rival].Treaty != data.TreatyNone || human.PlayerRelations[rival].PeaceCounter != counter {
+				t.Fatal("treaty break changed the peace countdown", reverse, treaty)
+			}
+		}
+		first.DeclareWar(second)
+		if human.PlayerRelations[rival].Treaty != data.TreatyWar || human.PlayerRelations[rival].PeaceCounter != counter ||
+			!human.ProtectedFrom(rival) || rival.ProtectedFrom(human) {
+			t.Fatal("declaration reversed or reset truce protection", reverse)
+		}
+	}
+}

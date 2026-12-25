@@ -270,6 +270,8 @@ func TestTownSpellBeforeAutomaticMovement(t *testing.T) {
 func TestTimeStopPhases(t *testing.T) {
 	g, p, q, n := turnWorld()
 	m := g.Model
+	p.AwarePlayer(q)
+	p.PlayerRelations[q].PeaceCounter = 2
 	p.AddEnchantment(data.EnchantmentTimeStop)
 	p.Mana = 200
 	u := armyMember(p, units.OrcSpearmen, 6)
@@ -285,6 +287,9 @@ func TestTimeStopPhases(t *testing.T) {
 		}
 		if m.CurrentPlayer != 0 || p.UnitCount() != 1 || q.UnitCount() != 1 || p.Gold != 200 || q.Gold != 200 || p.Mana != 0 || p.HasEnchantment(data.EnchantmentTimeStop) != (i == 0) {
 			t.Fatal("stopped economy or 200 mana threshold", i, p.Mana, p.Gold, q.Gold)
+		}
+		if p.PlayerRelations[q].PeaceCounter != 2 {
+			t.Fatal("truce elapsed during Time Stop", i)
 		}
 		if u.GetExperience() != i+1 || v.GetExperience() != i {
 			t.Fatal("XP recovery after cancellation", u.GetExperience(), v.GetExperience())

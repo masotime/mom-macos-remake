@@ -55,8 +55,6 @@ func (p *Player) SignTreaty(other *Player, treaty data.TreatyType) {
 	if treaty != data.TreatyNone {
 		return
 	}
-	p.postponeHostility()
-	other.postponeHostility()
 	v := min(100, a.VisibleRelation+40)
 	a.VisibleRelation, b.VisibleRelation = v, v
 	if p.IsHuman() {
@@ -71,6 +69,8 @@ func (p *Player) SignTreaty(other *Player, treaty data.TreatyType) {
 	for _, city := range other.Cities {
 		city.RemoveAllEnchantmentsByOwner(p.GetBanner())
 	}
+	p.postponeHostility()
+	other.postponeHostility()
 	p.UpdateUnrest()
 	other.UpdateUnrest()
 }
@@ -92,8 +92,6 @@ func (p *Player) BreakTreaty(other *Player) {
 	if p.Personality == Lawful {
 		bonus *= 2
 	}
-	p.postponeHostility()
-	other.postponeHostility()
 	// 1.31 subtracts a negative modifier here. Keep this counterintuitive
 	// interaction without reproducing signed byte overflow.
 	a.HiddenRelation += bonus
@@ -113,8 +111,10 @@ func (p *Player) BreakTreaty(other *Player) {
 	for _, r := range []*Relationship{a, b} {
 		r.Treaty = data.TreatyNone
 		r.TreatyInterest, r.TradeInterest, r.PeaceInterest = -200, -200, -200
-		r.PeaceCounter = 0
 	}
+	// The separate truce countdown survives a break and a declaration.
+	p.postponeHostility()
+	other.postponeHostility()
 }
 
 func (p *Player) DeclareWar(other *Player) {
@@ -134,4 +134,7 @@ func (p *Player) DeclareWar(other *Player) {
 		r.VisibleRelation = value
 		r.PeaceInterest = -130
 	}
+	// Declaration rolls again after the break, target first.
+	other.postponeHostility()
+	p.postponeHostility()
 }
