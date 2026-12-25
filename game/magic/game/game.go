@@ -382,6 +382,7 @@ type Game struct {
 
     MovingStack *playerlib.UnitStack
     movementAfterSpell *playerlib.Player
+    rivalOrders map[*playerlib.Player][]playerlib.AIDecision
 
     HudUI *uilib.UI
     WatchUI *uilib.UI
@@ -2141,7 +2142,7 @@ func (game *Game) doNextTurn(yield coroutine.YieldFunc) {
 
     }
 
-    game.DoNextTurn()
+    game.advanceTurn(yield)
 }
 
 func (game *Game) AddExperience(player *playerlib.Player, unit units.StackUnit, amount int) {
@@ -3826,7 +3827,7 @@ func (game *Game) doPlayerUpdate(yield coroutine.YieldFunc, player *playerlib.Pl
     }
 
     if player.Skip {
-        game.DoNextTurn()
+        game.advanceTurn(yield)
     }
 }
 
@@ -3900,10 +3901,10 @@ func (game *Game) Update(yield coroutine.YieldFunc) GameState {
                 player := game.Model.Players[game.Model.CurrentPlayer]
 
                 if player.Defeated {
-                    game.DoNextTurn()
+                    game.advanceTurn(yield)
                 } else if scale.HD && game.WatchMode && player.IsHuman() && player.Skip {
                     game.DoViewInput(yield)
-                    game.DoNextTurn()
+                    game.advanceTurn(yield)
                 } else if player.IsHuman() {
                     if game.HudUI.GetHighestLayerValue() == 0 && (!scale.HD || scale.Wide) {
                         game.doPlayerUpdate(yield, player)
@@ -3958,68 +3959,66 @@ func MakeMoveHandlers(game *Game, yield coroutine.YieldFunc) MovementHandler {
     }
 }
 
-func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player) {
-    // log.Printf("AI %v year %v: make decisions", player.Wizard.Name, game.Model.TurnNumber)
+// Keep the map responsive while issuing orders. Model-only callers
+// without a display loop can run the same planner synchronously.
+func (game *Game) planOrders(yield coroutine.YieldFunc, player *playerlib.Player) ([]playerlib.AIDecision, bool) {
+    if yield == nil {
+        return player.AIBehavior.Update(player, game.Model), true
+    }
+    decisionResult := make(chan []playerlib.AIDecision, 1)
+    thinkStart := time.Now()
+    thinkYear := game.Model.TurnNumber
+    thinkName := player.Wizard.Name
+    thinkBanner := player.GetBanner()
+    go func() {
+        // run AI in background so the UI doesn't totally freeze
+        out := player.AIBehavior.Update(player, game.Model)
+        elapsed := time.Since(thinkStart)
+        if elapsed >= time.Second {
+            log.Printf("Year=%v AI %v(%v) thought for %v (%d decisions)", thinkYear, thinkName, thinkBanner, elapsed, len(out))
+        }
+        decisionResult <- out
+    }()
 
-    if player.AIBehavior != nil {
-        decisionResult := make(chan []playerlib.AIDecision)
-        thinkStart := time.Now()
-        thinkYear := game.Model.TurnNumber
-        thinkName := player.Wizard.Name
-        thinkBanner := player.GetBanner()
-        go func() {
-            // run AI in background so the UI doesn't totally freeze
-            out := player.AIBehavior.Update(player, game.Model)
-            elapsed := time.Since(thinkStart)
-            if elapsed >= time.Second {
-                log.Printf("Year=%v AI %v(%v) thought for %v (%d decisions)", thinkYear, thinkName, thinkBanner, elapsed, len(out))
-            }
-            decisionResult <- out
-            close(decisionResult)
-        }()
+    oldDrawer := game.LastDrawer()
 
-        // log.Printf("AI %v waiting for decisions", player.Wizard.Name)
-        var decisions []playerlib.AIDecision
-        done := false
+    getAlpha := util.MakeFadeIn(20, &game.Counter)
 
-        oldDrawer := game.LastDrawer()
+    var thinkingCounter uint64
 
-        getAlpha := util.MakeFadeIn(20, &game.Counter)
-
-        var thinkingCounter uint64
-
-        var options ebiten.DrawImageOptions
-        game.pushMapDrawer(func(screen *ebiten.Image){
-            oldDrawer(screen)
-            if scale.HD {
-                game.hd.drawThinking(screen, thinkingCounter)
-                return
-            }
-
-            options.ColorScale = ebiten.ColorScale{}
-            options.ColorScale.ScaleAlpha(getAlpha())
-            game.Fonts.WhiteFont.PrintOptions(screen, 40, 30, font.FontOptions{DropShadow: true, Scale: scale.ScaleAmount, Options: &options}, fmt.Sprintf("AI thinking %v...", thinkingCounter / 60))
-        })
-
-        for !done {
-            game.Counter += 1
-            game.DoViewInput(yield)
-            thinkingCounter += 1
-
-            if yield() != nil {
-                return
-            }
-
-            select {
-                case decisions = <-decisionResult:
-                    done = true
-                default:
-            }
+    var options ebiten.DrawImageOptions
+    game.pushMapDrawer(func(screen *ebiten.Image){
+        oldDrawer(screen)
+        if scale.HD {
+            game.hd.drawThinking(screen, thinkingCounter)
+            return
         }
 
-        game.PopDrawer()
+        options.ColorScale = ebiten.ColorScale{}
+        options.ColorScale.ScaleAlpha(getAlpha())
+        game.Fonts.WhiteFont.PrintOptions(screen, 40, 30, font.FontOptions{DropShadow: true, Scale: scale.ScaleAmount, Options: &options}, fmt.Sprintf("AI thinking %v...", thinkingCounter / 60))
+    })
 
-        // log.Printf("AI %v Decisions: %v", player.Wizard.Name, decisions)
+    defer game.PopDrawer()
+    for {
+        game.Counter += 1
+        game.DoViewInput(yield)
+        thinkingCounter++
+        if yield() != nil {
+            return nil, false
+        }
+        select {
+            case decisions := <-decisionResult:
+                return decisions, true
+            default:
+        }
+    }
+}
+
+func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player) {
+    if player.AIBehavior != nil {
+        decisions, ready := game.takeOrders(yield, player)
+        if !ready { return }
 
         if _, classic := player.AIBehavior.(*ai.Enemy2AI); classic && !game.Model.GetAggressiveAI() {
             for _, stack := range player.Stacks {
@@ -4134,7 +4133,7 @@ func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player
     game.discoverWizards(yield)
 
     // if len(decisions) == 0 {
-        game.DoNextTurn()
+        game.advanceTurn(yield)
     // }
 }
 

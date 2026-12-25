@@ -9,6 +9,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/lib/coroutine"
 )
 
 func (m *GameModel) stoppedBy() *player.Player {
@@ -272,8 +273,11 @@ func (g *Game) resumeMovementAfterSpell() bool {
 
 // The rival planning loop precedes the movement loop. A newly completed
 // Time Stop can suspend even a wizard who has already given orders.
-func (g *Game) prepareRivals() {
+// Standard rivals commit to orders in wizard order. An empty plan is
+// meaningful: do not give a second chance after seeing earlier armies move.
+func (g *Game) prepareRivals(yield coroutine.YieldFunc) bool {
 	m := g.Model
+	g.rivalOrders = make(map[*player.Player][]player.AIDecision)
 	m.retireObsoleteUnits()
 	for _, p := range m.Players[1:] {
 		if p.Skip || p.Defeated || p.IsNeutral() {
@@ -304,12 +308,32 @@ func (g *Game) prepareRivals() {
 			}
 			if !m.GetAggressiveAI() {
 				g.shiftRivalArmies(p)
+				plan, ready := g.planOrders(yield, p)
+				if !ready {
+					g.rivalOrders = nil
+					return false
+				}
+				g.rivalOrders[p] = plan
 			}
 		}
 	}
+	return true
+}
+
+func (g *Game) takeOrders(yield coroutine.YieldFunc, p *player.Player) ([]player.AIDecision, bool) {
+	if plan, ok := g.rivalOrders[p]; ok {
+		delete(g.rivalOrders, p)
+		return plan, true
+	}
+	// Raiders, alternative controllers and an entry mid-turn plan on demand.
+	return g.planOrders(yield, p)
 }
 
 func (g *Game) DoNextTurn() {
+	g.advanceTurn(nil)
+}
+
+func (g *Game) advanceTurn(yield coroutine.YieldFunc) {
 	if g.TurnHook != nil {
 		g.TurnHook()
 	}
@@ -322,8 +346,8 @@ func (g *Game) DoNextTurn() {
 		g.StartPlayerTurn(m.Players[0])
 		return
 	}
-	if m.CurrentPlayer == 0 {
-		g.prepareRivals()
+	if m.CurrentPlayer == 0 && !g.prepareRivals(yield) {
+		return
 	}
 	for i := m.CurrentPlayer + 1; i < len(m.Players); i++ {
 		p := m.Players[i]
@@ -340,12 +364,15 @@ func (g *Game) DoNextTurn() {
 		}
 		return
 	}
+	g.rivalOrders = nil
 	m.releaseFrozenRivals()
 	g.EndOfTurn()
 	m.CurrentPlayer = 0
 	if stop := m.stoppedBy(); stop != nil && stop != m.Players[0] {
 		// Slot zero is bypassed while a rival owns Time Stop.
-		g.prepareRivals()
+		if !g.prepareRivals(yield) {
+			return
+		}
 		for i, p := range m.Players {
 			if p == stop {
 				m.CurrentPlayer = i

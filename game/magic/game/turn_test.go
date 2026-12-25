@@ -348,3 +348,37 @@ func TestRivalFirstResearchAfterIncome(t *testing.T) {
 		t.Fatal("ordinary funding reset the review or lost the project", p.AIMagic, p.ResearchProgress)
 	}
 }
+
+func TestRivalsIssueOrdersBeforeMovement(t *testing.T) {
+	g, h, second, n := turnWorld()
+	m := g.Model
+	first := player.MakePlayer(setup.WizardCustom{Banner: data.BannerGreen, Race: data.RaceOrc}, false, 14, 10, nil, m)
+	first.AIBehavior, second.AIBehavior = ai.MakeEnemy2AI(), ai.MakeEnemy2AI()
+	m.Players = []*player.Player{h, first, second, n}
+	m.CurrentPlayer = 0
+	second.LiftFogAll(data.PlaneArcanus)
+	m.ArcanusMap.SetCorruption(0, 4)
+	priest := armyMember(second, units.HighMenPriest, 0)
+	g.DoNextTurn()
+	if m.CurrentPlayer != 1 || len(g.rivalOrders) != 2 || priest.GetBusy() != units.BusyStatusNone {
+		t.Fatal("expected both plans and no execution before first rival moves")
+	}
+	// Even a rival with no troops and an empty plan has already thought.
+	if orders, ok := g.rivalOrders[first]; !ok || len(orders) != 0 {
+		t.Fatal("missing empty plan", orders)
+	}
+	g.takeOrders(nil, first)
+	// The square changes during the first rival's turn. The second rival
+	// still tries the original order, which must now fail its live check.
+	m.ArcanusMap.RemoveCorruption(0, 4)
+	g.DoNextTurn()
+	orders, ok := g.takeOrders(nil, second)
+	o := orderFor(t, orders, priest)
+	if !ok || m.CurrentPlayer != 2 || o == nil || o.Action != ai.Cleanse || len(g.rivalOrders) != 0 {
+		t.Fatal("replanned a later rival or kept spent orders", o)
+	}
+	g.applyFieldOrder(second, o)
+	if priest.GetBusy() != units.BusyStatusNone {
+		t.Fatal("purifying a clean square")
+	}
+}

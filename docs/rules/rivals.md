@@ -85,6 +85,8 @@ The [resource projection](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6
 
 ## Specialist orders
 
+[Campaign scheduling](byte-match.md#planning-rival-moves) collects the standard rivals' orders in wizard order before the first one marches. A later wizard may see an earlier spell or plane shift during planning. If a march makes a target invalid the unit loses that action. The next planning pass comes on the next turn.
+
 The standard rival now gives [orders to named troops](<../../game/magic/ai/field.go>) inside an army. Previously several goals could reuse an entire garrison after a worker had already left. [Execution](<../../game/magic/game/field_orders.go>) checks ownership, original location, complete membership, busy state, movement and transport. A road crew keeps its own intermediate steps even when passing through another army. An obsolete route cannot jump straight to a distant work site. The optional aggressive strategy retains its own choice of destinations.
 
 - [Settlers](<https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/AIMOVE.c#L4141-L4363>) take a quick founding roll out of five. Expansionists accept four faces, Theurgists three, Pragmatists and Militarists two and Perfectionists one. From turn 100 a nearby opponent first requires a one on a separate five-sided roll. In the local executable, file offsets `0xE9993–0xE99AE` and `0xEA45A–0xEA4CC` check the box boundaries individually and skip the same owner. The reconstruction has the tests inverted. The [planner](<../../game/magic/ai/settle.go>) respects scouting and uses that three-square box without horizontal wrap for danger. Legal site spacing still wraps.

@@ -25,12 +25,12 @@ func TestRivalRetirementBeforeOrders(t *testing.T) {
 	}
 	human, neutral := h.UnitCount(), n.UnitCount()
 	g.Model.TurnNumber = 99
-	g.prepareRivals()
+	g.prepareRivals(nil)
 	if p.UnitCount() != 5 {
 		t.Fatal("early removals", p.UnitCount())
 	}
 	g.Model.TurnNumber++
-	g.prepareRivals()
+	g.prepareRivals(nil)
 	if h.UnitCount() != human || n.UnitCount() != neutral {
 		t.Fatal("retired another owner's troops")
 	}
@@ -43,7 +43,7 @@ func TestRivalRetirementBeforeOrders(t *testing.T) {
 	add(p, units.OrcSettlers, 6, 2, c.Plane)
 	add(p, units.MagicSpirit, 6, 2, c.Plane)
 	add(p, units.Trireme, 6, 2, c.Plane)
-	g.prepareRivals()
+	g.prepareRivals(nil)
 	if p.FindStackByUnit(second) == nil || p.FindStackByUnit(below) != nil || p.UnitCount() != 6 {
 		t.Fatal("between reviews only field troops below the previous threshold may leave", p.UnitCount())
 	}
