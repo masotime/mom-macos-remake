@@ -360,3 +360,50 @@ func TestResearchRequiresWizardAndTown(t *testing.T) {
 		t.Fatalf("empty settlement produced %d research", n)
 	}
 }
+
+type alchemistRuler struct{ *townRuler }
+
+func (r alchemistRuler) HasAlchemy() bool { return true }
+
+func TestEquipmentAndTrainingAtProduction(t *testing.T) {
+	for _, alchemy := range []bool{false, true} {
+		c, r, area := economyTown()
+		if alchemy {
+			c.ReignProvider = alchemistRuler{r}
+		}
+		// Both deposits are shared. Sharing scales yield, not equipment.
+		mithril, adamantium := image.Pt(0, 1), image.Pt(1, 1)
+		area[mithril] = deposit(data.BonusMithrilOre, true)
+		area[adamantium] = deposit(data.BonusAdamantiumOre, true)
+		check := func(bonus data.WeaponBonus, xp int) {
+			t.Helper()
+			c.ProducingUnit = units.HighMenSwordsmen
+			c.Production = 100
+			for _, ev := range c.AdvanceGrowthAndProduction() {
+				if trained, ok := ev.(*CityEventNewUnit); ok {
+					if trained.WeaponBonus != bonus || trained.Experience != xp {
+						t.Fatalf("Alchemy %t gave %v and %d XP, want %v and %d XP", alchemy, trained.WeaponBonus, trained.Experience, bonus, xp)
+					}
+					return
+				}
+			}
+			t.Fatal("no troop trained")
+		}
+		if alchemy {
+			check(data.WeaponMagic, 0)
+		} else {
+			check(data.WeaponNone, 0)
+		}
+		c.AddBuilding(building.BuildingAlchemistsGuild)
+		c.AddBuilding(building.BuildingFightersGuild)
+		check(data.WeaponAdamantium, 20)
+		area[adamantium].Extras[maplib.ExtraKindCorruption] = &maplib.ExtraCorruption{}
+		c.AddBuilding(building.BuildingWarCollege)
+		check(data.WeaponMythril, 60)
+		area[mithril].Extras[maplib.ExtraKindCorruption] = &maplib.ExtraCorruption{}
+		c.AddEnchantment(data.CityEnchantmentAltarOfBattle, data.BannerBlue)
+		check(data.WeaponMagic, 120)
+		delete(area[adamantium].Extras, maplib.ExtraKindCorruption)
+		check(data.WeaponAdamantium, 120)
+	}
+}
