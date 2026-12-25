@@ -74,7 +74,10 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 		before := attacker.Gold
 		attacker.AddGold(loot)
 		loot = attacker.Gold - before
-		attacker.Fame = max(0, attacker.Fame+town.FameForCaptureOrRaze(!raze))
+		attacker.Fame += town.FameForCaptureOrRaze(!raze)
+		if raze {
+			attacker.Fame = max(0, attacker.Fame)
+		}
 	}
 	if !town.Outpost && !attacker.IsNeutral() && !defender.IsNeutral() {
 		defender.AdjustDiplomaticRelation(attacker, -40, g.Model.TurnNumber, int(g.Model.GetDifficulty()))
@@ -500,28 +503,40 @@ func (e *returnEvent) caption() (string, string) {
 	return e.wizard + " returns from banishment", destination
 }
 
-func fallenHeroFame(army *player.UnitStack) int {
-	change := 0
-	for _, u := range army.Units() {
-		if u.IsHero() && u.GetHealth() <= 0 {
-			change -= (int(u.GetHeroExperienceLevel()) + 1) / 2
-		}
-	}
-	return change
+// Record the casualties before looting, banishment or elimination can
+// change the heroes' ranks or remove their company from the map.
+type battleLosses struct {
+	heroPenalty int
+	costlyKill  bool
+	killed      int
 }
 
-func battleFame(winner, loser *player.Player, army *player.UnitStack, killed int, uncredited map[units.StackUnit]bool) (int, int) {
-	gain, loss := 0, 0
-	if killed >= 4 && !winner.IsNeutral() {
-		gain++
-		if loser.Fame > 20 {
-			loss--
+func countBattleLosses(army *player.UnitStack, killed int, uncredited map[units.StackUnit]bool) battleLosses {
+	losses := battleLosses{killed: killed}
+	for _, u := range army.Units() {
+		if u.GetHealth() > 0 {
+			continue
+		}
+		if u.IsHero() {
+			losses.heroPenalty += (int(u.GetHeroExperienceLevel()) + 1) / 2
+		}
+		if !uncredited[u] && u.GetRawUnit().StrategicCost() >= 600 {
+			losses.costlyKill = true
 		}
 	}
-	for _, u := range army.Units() {
-		if u.GetHealth() <= 0 && !uncredited[u] && u.GetRawUnit().StrategicCost() >= 600 {
-			gain++
-			break
+	return losses
+}
+
+// The four-kill threshold uses base Fame after both city and hero losses.
+func (l battleLosses) fame(winner, loser *player.Player) (int, int) {
+	gain, loss := 0, -l.heroPenalty
+	if l.costlyKill {
+		gain++
+	}
+	if l.killed >= 4 && !winner.IsNeutral() {
+		gain++
+		if loser.Fame+loss > 20 {
+			loss--
 		}
 	}
 	return gain, loss

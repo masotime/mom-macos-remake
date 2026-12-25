@@ -4763,7 +4763,6 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         recalledDefenders = append(recalledDefenders, unit.Unit.(units.StackUnit))
     }
 
-    // returns the fame that should be added to the winner and loser. the loser fame is negative
     var raised []*combat.ArmyUnit
     humanCompany := defenderStack.Units()
     if attacker.IsHuman() { humanCompany = attackerStack.Units() }
@@ -4797,31 +4796,29 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     }
 
     previousAttackerFame, previousDefenderFame := attacker.Fame, defender.Fame
-    attackerFame, defenderFame := 0, 0
-    if !state.HoldsField(combat.TeamAttacker) { attackerFame = fallenHeroFame(attackerStack) }
-    if !state.HoldsField(combat.TeamDefender) { defenderFame = fallenHeroFame(defenderStack) }
+    attackLosses := countBattleLosses(attackerStack, defeatedAttackers, attackingArmy.Uncredited)
+    defenseLosses := countBattleLosses(defenderStack, defeatedDefenders, defendingArmy.Uncredited)
+    attackerFame, defenderFame := -attackLosses.heroPenalty, -defenseLosses.heroPenalty
     items := gatherItems(combatModel, useStrategicCombat, attacker, defender, attackerStack, defenderStack)
     result := cityHeld
 
     if state.HoldsField(combat.TeamAttacker) {
-        winner, loser := battleFame(attacker, defender, defenderStack, defeatedDefenders, defendingArmy.Uncredited)
         if zone.City != nil {
             battle := &townBattle{combat: combatModel, guards: defenderStack, retreat: retreat, raised: raised}
             result = game.resolveTown(yield, attacker, attackerStack, defender, zone.City, battle)
             // Leave the combatants available for control changes and casualty accounting.
             if result.rampage() { defer removeRampage(attacker, attackerStack) }
         }
-        attackerFame += winner
-        defenderFame += loser
+        attackerFame, defenderFame = defenseLosses.fame(attacker, defender)
     } else if state.HoldsField(combat.TeamDefender) {
         game.Model.defendedTown(attacker, defender, zone.City)
-        winner, loser := battleFame(defender, attacker, attackerStack, defeatedAttackers, attackingArmy.Uncredited)
-        defenderFame += winner
-        attackerFame += loser
+        defenderFame, attackerFame = attackLosses.fame(defender, attacker)
     }
 
-    attacker.Fame = max(0, attacker.Fame + attackerFame)
-    defender.Fame = max(0, defender.Fame + defenderFame)
+    // A dead hero can leave a signed balance even after town losses
+    // have bottomed out at zero.
+    attacker.Fame += attackerFame
+    defender.Fame += defenderFame
 
     cityPopulationLoss := 0
     var cityBuildingLoss []buildinglib.Building

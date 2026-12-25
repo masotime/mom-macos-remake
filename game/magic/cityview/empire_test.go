@@ -327,3 +327,22 @@ func TestFortressCasters(t *testing.T) {
 		t.Fatal("hero on the opposite plane still contributes")
 	}
 }
+
+func TestSignedFamePayroll(t *testing.T) {
+	p := budgetPlayer()
+	p.Fame = -2
+	if p.TotalUnitUpkeepGold() != 2 || p.GetFame() != -2 {
+		t.Fatal("empty payroll with negative Fame", p.TotalUnitUpkeepGold(), p.GetFame())
+	}
+	p.AddUnit(units.MakeOverworldUnit(units.HighMenSwordsmen, 4, 5, data.PlaneArcanus))
+	pay := p.ArmyWages()
+	a := assertAccount(t, p, budgetWorld{}, EmpireGold, p.GoldIncome()-pay-2)
+	if len(a.adjustments) != 1 || a.adjustments[0].source != "Fame penalty" || a.adjustments[0].change != -2 {
+		t.Fatal(a.adjustments)
+	}
+	p.GlobalEnchantments.Insert(data.EnchantmentJustCause)
+	if p.GetFame() != 8 || p.TotalUnitUpkeepGold() != 0 {
+		t.Fatal("Just Cause should offset the base loss", p.GetFame())
+	}
+	assertAccount(t, p, budgetWorld{}, EmpireGold, p.GoldIncome())
+}

@@ -281,7 +281,7 @@ func writePlayerData(writer io.Writer, data *PlayerData) error {
         return err
     }
 
-    err = writeN[uint16](writer, data.Fame)
+    err = writeN[int16](writer, data.Fame)
     if err != nil {
         return err
     }

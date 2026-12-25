@@ -151,16 +151,30 @@ func TestBattleFame(t *testing.T) {
 	u := units.MakeOverworldUnit(units.GreatDrake, 0, 1, data.PlaneArcanus)
 	b.AddUnit(u)
 	b.Fame = 20
-	if gain, loss := battleFame(a, b, b.Stacks[0], 4, nil); gain != 1 || loss != 0 {
+	if gain, loss := countBattleLosses(b.Stacks[0], 4, nil).fame(a, b); gain != 1 || loss != 0 {
 		t.Fatalf("survivors %d %d", gain, loss)
 	}
 	b.Fame++
 	u.Damage = u.GetMaxHealth()
-	if gain, loss := battleFame(a, b, b.Stacks[0], 4, nil); gain != 2 || loss != -1 {
+	if gain, loss := countBattleLosses(b.Stacks[0], 4, nil).fame(a, b); gain != 2 || loss != -1 {
 		t.Fatalf("death %d %d", gain, loss)
 	}
-	if gain, loss := battleFame(a, b, b.Stacks[0], 3, map[units.StackUnit]bool{u: true}); gain != 0 || loss != 0 {
+	if gain, loss := countBattleLosses(b.Stacks[0], 3, map[units.StackUnit]bool{u: true}).fame(a, b); gain != 0 || loss != 0 {
 		t.Fatalf("controlled Great Drake %d %d", gain, loss)
+	}
+}
+
+func TestHeroPenaltyBeforeBattleFame(t *testing.T) {
+	_, a, b, _ := conquestFixture()
+	h := hero.MakeHeroSimple(hero.HeroBrax)
+	h.Experience = 20
+	h.Damage = h.GetMaxHealth()
+	losses := countBattleLosses(player.MakeUnitStackFromUnits([]units.StackUnit{h}), 4, nil)
+	for fame, want := range map[int]int{20: -1, 21: -1, 22: -2} {
+		b.Fame = fame
+		if gain, loss := losses.fame(a, b); gain != 1 || loss != want {
+			t.Fatalf("base %d, gain %d, loss %d", fame, gain, loss)
+		}
 	}
 }
 
@@ -177,7 +191,7 @@ func TestHeroCasualtyValue(t *testing.T) {
 		}
 		h.Damage = h.GetMaxHealth()
 		stack := player.MakeUnitStackFromUnits([]units.StackUnit{h})
-		if gain, _ := battleFame(a, b, stack, 1, nil); gain != bonus {
+		if gain, _ := countBattleLosses(stack, 1, nil).fame(a, b); gain != bonus {
 			t.Errorf("%s gave %d fame, want %d", h.Name, gain, bonus)
 		}
 	}
@@ -459,6 +473,23 @@ func TestRazePersonalities(t *testing.T) {
 		a.PlayerRelations[d].HiddenRelation = tc.bias
 		if got := tc.troops.chance(a, d); got != tc.want {
 			t.Errorf("%+v: got %d", tc, got)
+		}
+	}
+}
+
+func TestCaptureAddsToSignedFame(t *testing.T) {
+	for _, raze := range []bool{false, true} {
+		g, a, b, _ := conquestFixture()
+		c := conquestTown(b, 0, false)
+		conquestTown(b, 1, false)
+		a.Fame, b.Fame = -8, 1
+		result, want := cityCaptured, a.Fame+c.FameForCaptureOrRaze(true)
+		if raze {
+			result, want = cityRazed, 0
+		}
+		g.takeCity(a, b, c, result)
+		if a.Fame != want || b.Fame != 0 {
+			t.Fatalf("raze %v got %d/%d Fame, want %d/0", raze, a.Fame, b.Fame, want)
 		}
 	}
 }

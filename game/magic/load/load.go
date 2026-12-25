@@ -547,7 +547,7 @@ type PlayerData struct {
     Personality uint16
     Objective uint16
     MasteryResearch uint16
-    Fame uint16
+    Fame int16
     PowerBase uint16
     Volcanoes uint16
     ResearchRatio uint8
@@ -688,7 +688,7 @@ func loadPlayerData(reader io.Reader) (PlayerData, error) {
         return PlayerData{}, err
     }
 
-    out.Fame, err = lbx.ReadN[uint16](playerReader)
+    out.Fame, err = lbx.ReadN[int16](playerReader)
     if err != nil {
         return PlayerData{}, err
     }

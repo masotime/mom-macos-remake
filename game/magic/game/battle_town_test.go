@@ -29,3 +29,23 @@ func TestBattleSettlesOverworldCity(t *testing.T) {
 		t.Fatalf("captured harbor still has %d ships, enemy loss awarded %d XP", port.Size(), army.Units()[0].GetExperience())
 	}
 }
+
+func TestBattleFameAfterLosingTown(t *testing.T) {
+	for _, remaining := range []int{20, 21} {
+		g, _, loser, _ := turnWorld()
+		g.Cache = lbx.MakeCacheFromLbxFiles(nil)
+		town := loser.GetCities()[0]
+		attacker := player.MakePlayer(setup.WizardCustom{Banner: data.BannerBlue, Race: data.RaceOrc}, false, 14, 10, nil, g.Model)
+		g.Model.Players = append(g.Model.Players, attacker)
+		loser.Fame = remaining - town.FameForCaptureOrRaze(false)
+		// With no attack strength the garrison always loses in strategic combat.
+		guard := units.OrcSpearmen
+		guard.MeleeAttackPower = 0
+		army := monsterStack(attacker, units.SkyDrake, units.GreatDrake)
+		defenders := monsterStack(loser, guard, guard, guard, guard)
+		state := g.doCombat(nil, attacker, army, loser, defenders, combat.ZoneType{City: town})
+		if !state.IsWinner(combat.TeamAttacker) || loser.Fame != 20 {
+			t.Fatal("after city deduction", remaining, "got", loser.Fame, state)
+		}
+	}
+}

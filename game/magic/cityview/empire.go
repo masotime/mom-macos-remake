@@ -223,12 +223,20 @@ func (a *account) gold(p *player.Player) {
 	}
 	fame := p.GetFame()
 	discount := min(wages, fame)
-	a.adjust("Fame discount", fmt.Sprintf("%d fame · %d GP army pay", fame, wages), float64(discount), true)
+	label := "Fame discount"
+	if discount < 0 {
+		label = "Fame penalty"
+	}
+	a.adjust(label, fmt.Sprintf("%d fame · %d GP army pay", fame, wages), float64(discount), true)
 	a.note = goldNote(wages, discount, food)
 }
 
 func goldNote(wages, discount, food int) string {
-	return fmt.Sprintf("Army pay %d − %d from Fame = %d GP   ·   Food %+d = %d GP", wages, discount, wages-discount, food, player.GoldFromFood(food))
+	term := fmt.Sprintf("− %d from Fame", discount)
+	if discount < 0 {
+		term = fmt.Sprintf("+ %d Fame penalty", -discount)
+	}
+	return fmt.Sprintf("Army pay %d %s = %d GP   ·   Food %+d = %d GP", wages, term, wages-discount, food, player.GoldFromFood(food))
 }
 
 func foodConversion(food int) string {

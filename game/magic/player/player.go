@@ -942,10 +942,8 @@ func (player *Player) GetFame() int {
         }
     }
 
-    if fame < 0 {
-        fame = 0
-    }
-
+    // A hero loss can leave negative base Fame. Apply all bonuses
+    // before the gold upkeep calculation floors the final bill.
     if player.GlobalEnchantments.Contains(data.EnchantmentJustCause) {
         fame += 10
     }

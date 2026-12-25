@@ -51,3 +51,18 @@ func BenchmarkUncompressedLoadFunction(bench *testing.B) {
     }
 }
 */
+
+func TestSignedFameInWizardRecord(t *testing.T) {
+    for _, fame := range []int{-3, -1, 0, 21, 301} {
+        record := make([]byte, 1224)
+        record[0x24], record[0x25] = byte(fame), byte(fame >> 8)
+        wizard, err := loadPlayerData(bytes.NewReader(record))
+        if err != nil || int(wizard.Fame) != fame {
+            t.Fatalf("fame %d read as %d, %v", fame, wizard.Fame, err)
+        }
+        var out bytes.Buffer
+        if err := writePlayerData(&out, &wizard); err != nil || !bytes.Equal(out.Bytes(), record) {
+            t.Fatal("failed to round-trip synthetic wizard record", fame, err)
+        }
+    }
+}

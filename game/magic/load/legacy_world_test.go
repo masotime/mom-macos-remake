@@ -218,6 +218,9 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 			i = neutralSlot
 		} else {
 			expected := save.PlayerData[i]
+			if p.Fame != int(expected.Fame) {
+				t.Fatalf("wizard %d base fame %d, expected %d", i, p.Fame, expected.Fame)
+			}
 			for j, index := range expected.VaultItems {
 				got := p.VaultEquipment[j]
 				if index < 0 || int(index) >= len(save.Items) || save.Items[index].Cost == 0 {
