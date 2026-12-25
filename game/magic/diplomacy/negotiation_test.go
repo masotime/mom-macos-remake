@@ -322,3 +322,42 @@ func TestEndingAgreementAtAudience(t *testing.T) {
 		}
 	}
 }
+
+func TestThreatTributeAndTruce(t *testing.T) {
+	// Equal forces and a Maniacal ruler give a score of 50 + the two d100s.
+	// On turn 60 the lowest d8 asks for 180 gold rounded down to 175.
+	for _, tc := range []struct {
+		die, treasury int
+		available     bool
+		gold, peace   int
+		learn         bool
+	}{
+		{19, 175, true, 0, 0, false},
+		{20, 175, true, 175, 6, false},
+		{20, 174, false, 43, 6, false},
+		{20, 3, true, 0, 0, false},
+		{74, 175, true, 175, 6, false},
+		{75, 175, false, 0, 0, false}, // B53 has no fallback to gold.
+		{75, 0, true, 0, 6, true},
+	} {
+		n := bargaining()
+		n.rival.Personality = player.Maniacal
+		n.invading, n.defending = 100, 100
+		n.you.Gold, n.rival.Gold = 0, tc.treasury
+		n.opinion.HiddenRelation = 0
+		s := spellbook.Spell{Name: "Gift", Magic: data.ArcaneMagic, ResearchCost: 50}
+		if tc.available {
+			n.rival.KnownSpells.AddSpell(s)
+		}
+		n.threaten(func(size int) int {
+			if size == 100 {
+				return tc.die - 1
+			}
+			return 0
+		})
+		// B49 credits the recipient without debiting the rival.
+		if n.you.Gold != tc.gold || n.rival.Gold != tc.treasury || n.opinion.PeaceCounter != tc.peace || n.you.KnownSpells.Contains(s) != tc.learn {
+			t.Errorf("%+v gave balances %d/%d, truce %d, learned %t", tc, n.you.Gold, n.rival.Gold, n.opinion.PeaceCounter, n.you.KnownSpells.Contains(s))
+		}
+	}
+}
