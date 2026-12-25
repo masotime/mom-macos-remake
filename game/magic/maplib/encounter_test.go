@@ -23,6 +23,39 @@ func encounterDice(t *testing.T, values ...int) func(int) int {
 	}
 }
 
+func TestLifeGuardExcludesTorin(t *testing.T) {
+	// Both the Chosen and Angels fit. The search starts after the heroes.
+	best := pickGuard(units.UnitsByRealm(data.LifeMagic), 700, 4, units.UnitNone, func(int) int { return 0 })
+	if !best.Equals(units.Angel) {
+		t.Errorf("life guard = %v, want Angel", best.Name)
+	}
+}
+
+func TestGuardSearchCutoff(t *testing.T) {
+	for _, firstFit := range []int{199, 200, 201} {
+		calls := 0
+		roll := func(n int) int {
+			calls++
+			if calls >= firstFit {
+				return 0
+			}
+			return n - 1
+		}
+		guard := pickGuard([]units.Unit{units.EarthElemental}, 200, 4, units.UnitNone, roll)
+		if calls != min(firstFit, 200) || guard.IsNone() != (firstFit >= 200) {
+			t.Errorf("first fit %d got %v after %d attempts", firstFit, guard.Name, calls)
+		}
+	}
+	calls := 0
+	pickGuard(nil, 1, 4, units.UnitNone, func(int) int {
+		calls++
+		return 0
+	})
+	if calls != 200 {
+		t.Errorf("empty roster used %d rolls, want 200", calls)
+	}
+}
+
 func TestGuardianBudget(t *testing.T) {
 	low := func(int) int { return 0 }
 	e := populateEncounter(EncounterTypeNatureNode, data.DifficultyHard, data.PlaneArcanus, 70, low)

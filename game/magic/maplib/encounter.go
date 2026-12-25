@@ -17,6 +17,9 @@ type TreasurePlan struct {
 	Picks      int
 }
 
+// randomLair is an instruction for world generation, never a stored site.
+const randomLair EncounterType = -1
+
 func makeEncounter(site EncounterType, difficulty data.DifficultySetting, weak bool, plane data.Plane) *ExtraEncounter {
 	var budget int
 	switch {
@@ -31,6 +34,10 @@ func makeEncounter(site EncounterType, difficulty data.DifficultySetting, weak b
 		budget = 200 + 100*dice.IntN(24)
 	default:
 		budget = 100 + 50*dice.IntN(29)
+	}
+	// The same die stream funds the site before choosing its kind.
+	if site == randomLair {
+		site = randomEncounterType()
 	}
 	e := populateEncounter(site, difficulty, plane, budget, dice.IntN)
 	e.weak = weak
@@ -58,18 +65,36 @@ func guardRealm(site EncounterType, roll func(int) int) data.MagicType {
 }
 
 func pickGuard(candidates []units.Unit, budget, divisors int, exclude units.Unit, roll func(int) int) units.Unit {
-	for try := 0; try < 199; try++ {
+	// The last roll counts against the limit even if it finds a unit.
+	// Keep spending rolls on a failed search so the next hoard starts
+	// on the right face, without rescanning an unaffordable roster.
+	const attempts = 200
+	for try := 1; try <= attempts; try++ {
 		limit := budget / (1 + roll(divisors))
 		best := units.UnitNone
 		cost := 0
 		for i := range candidates {
 			u := &candidates[i]
-			if v := u.StrategicCost(); v > cost && v < limit && !u.Equals(exclude) && !u.HasAbility(data.AbilityTransport) {
+			// Only the fantastic roster is searched. Torin has a Life
+			// realm for combat but occupies a hero slot.
+			if u.Race != data.RaceFantastic || u.HasAbility(data.AbilityTransport) || u.Equals(exclude) {
+				continue
+			}
+			if v := u.StrategicCost(); v > cost && v < limit {
 				best, cost = *u, v
 			}
 		}
-		if !best.IsNone() || limit == budget {
+		if try == attempts {
+			break
+		}
+		if !best.IsNone() {
 			return best
+		}
+		if limit == budget {
+			for range attempts - try {
+				roll(divisors)
+			}
+			break
 		}
 	}
 	return units.UnitNone

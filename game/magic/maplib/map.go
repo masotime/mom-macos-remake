@@ -948,7 +948,7 @@ func MakeMap(terrainData *terrain.TerrainData, landSize int, magicSetting data.M
 
             if canPlaceEncounter(x, y) {
                 // log.Printf("Place encounter at %v, %v", x, y)
-                extraMap[image.Pt(x, y)][ExtraKindEncounter] = makeEncounter(randomEncounterType(), difficulty, rand.N(2) == 0, plane)
+                extraMap[image.Pt(x, y)][ExtraKindEncounter] = makeEncounter(randomLair, difficulty, rand.N(2) == 0, plane)
                 maxEncounters -= 1
             }
         }
@@ -1381,7 +1381,7 @@ func (mapObject *Map) CreateEncounter(x int, y int, encounterType EncounterType,
 }
 
 func (mapObject *Map) CreateEncounterRandom(x int, y int, difficulty data.DifficultySetting, plane data.Plane) bool {
-    return mapObject.CreateEncounter(x, y, randomEncounterType(), difficulty, rand.N(2) == 0, plane)
+    return mapObject.CreateEncounter(x, y, randomLair, difficulty, rand.N(2) == 0, plane)
 }
 
 // for testing purposes

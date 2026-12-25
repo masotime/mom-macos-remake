@@ -393,7 +393,7 @@ func GenerateWorlds(td *terrain.TerrainData, size int, magic data.MagicSetting, 
 			}
 			p := randomSite(dice.IntN)
 			if m.baseType(p) != terrain.Ocean && m.separated(p, points, 2) {
-				enc := makeEncounter(randomEncounterType(), difficulty, i >= 25, m.Plane)
+				enc := makeEncounter(randomLair, difficulty, i >= 25, m.Plane)
 				enc.Slot = nextSlot
 				nextSlot++
 				m.ExtraMap[p][ExtraKindEncounter] = enc
