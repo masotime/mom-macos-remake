@@ -706,3 +706,14 @@ Ran two batches of twelve fresh campaigns with four rivals, raiders, normal magi
 
 - [A turn](https://github.com/ankrh/mom-matching-decomp/blob/e2f7675329ffef9ad4680492040ec998aa911dde/src/wizards/ai/AICOMBAT.C#L445-L478), [B turn](https://github.com/binaryalgorithm/mom131-source-map/blob/b2465737beff899ef113e63a3b4f8af0052cfe68/src/wizards/COMBTACT.C#L465-L495), [A risk](https://github.com/ankrh/mom-matching-decomp/blob/e2f7675329ffef9ad4680492040ec998aa911dde/src/wizards/ai/AICOMBAT.C#L705-L711), [B risk](https://github.com/binaryalgorithm/mom131-source-map/blob/b2465737beff899ef113e63a3b4f8af0052cfe68/src/wizards/COMBTACT.C#L672-L679). A local army on Auto now defers a hero who has no order. After the troops act, eligible heroes get one more assessment in roster order. Only an idle computer side relaxes its melee safety checks, with the decision fixed for that entire second pass. An earlier hero used to charge before the troops could act. The risk calculation now includes gaze strength.
 - Ran the two loops in `AI_Take_Combat_Turn` at `0x8972C` with the action handler recording orders and simulating one expenditure. All 2,592 three-slot cases followed the expected order and risk flag, including sleeping, inactive, enemy and spent units. [Go regressions](../../game/magic/combat/ai_test.go) cover a pair of heroes with a supporting spearman, an idle force and Doom Gaze. Single-unit Auto and the network turn protocol retain their immediate fallback.
+
+## Tactical battles through the final turn
+
+- Played 1,960 synthetic Auto battles on both planes. Rotated all 196 base troops, monsters and heroes, one to nine slots per side, fields, walled towns and the three node realms. In 113,859 model updates there were 923 attacker victories, 947 defender victories and 90 stalemates. The combat log recorded 9,798 casts of 82 distinct spells.
+- Separately opened ten suitable battles with **each of the 92 combat spells**. All 920 ran to completion, including the ten spells missing from the mixed sample. Each spell was supplied as an opening order. This checks continuing play after an effect, independently of whether an AI would pick it.
+- [Roster test](../../game/magic/combat/battle_roster_test.go) and [spell test](../../game/magic/combat/spell_plan_test.go) retain a smaller sample. Each update checks health, square occupancy and unexpected requests for human orders. Check before end-of-battle cleanup removes temporary summons. Ran both tests 20 times. These are randomized model checks using the proxy for presentation. They cannot measure animation or prove equal win rates to DOS.
+
+```sh
+# From the project root with MOM_DATA pointing at the local DOS folder
+python3 macos/with_go_cache.py go test -mod=readonly -count=1 ./game/magic/combat -run 'TestRetail(TacticalRoster|BattleSpells)$'
+```

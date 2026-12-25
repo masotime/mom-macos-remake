@@ -241,6 +241,7 @@ func TestRetailBattleSpells(t *testing.T) {
 				t.Errorf("%s requested human input", s.Name)
 			}
 		}
+		finishTacticalBattle(t, m, s.Name)
 		accepted++
 	}
 	t.Logf("%d casts", accepted)
