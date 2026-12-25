@@ -13,6 +13,10 @@ import (
 
 var _ ai.CampaignWorld = (*GameModel)(nil)
 
+func readyForFieldOrder(u units.StackUnit) bool {
+	return !u.GetMovesLeft(true).IsZero() && (u.GetBusy() == units.BusyStatusNone || u.GetBusy() == units.BusyStatusPatrol) && len(u.GetBuildRoadPath()) == 0
+}
+
 // Check the whole order before splitting. Other decisions in this month
 // may have consumed a unit, joined a tower garrison or detached a crew.
 func (g *Game) fieldParty(p *player.Player, s *player.UnitStack, members []units.StackUnit, landing bool) *player.UnitStack {
@@ -20,7 +24,7 @@ func (g *Game) fieldParty(p *player.Player, s *player.UnitStack, members []units
 		return nil
 	}
 	for i, u := range members {
-		if u == nil || slices.Contains(members[:i], u) || p.FindStackByUnit(u) != s || u.GetMovesLeft(true).IsZero() || (u.GetBusy() != units.BusyStatusNone && u.GetBusy() != units.BusyStatusPatrol) || len(u.GetBuildRoadPath()) > 0 {
+		if u == nil || slices.Contains(members[:i], u) || p.FindStackByUnit(u) != s || !readyForFieldOrder(u) {
 			return nil
 		}
 	}
@@ -53,10 +57,17 @@ func (g *Game) applyFieldOrder(p *player.Player, o *ai.FieldOrder) {
 	if s == nil || s.X() != x || s.Y() != y || s.Plane() != z {
 		return
 	}
+	var band []*player.UnitStack
+	if p.IsNeutral() && (o.Action == ai.DisbandRaid || o.Action == ai.March) {
+		band = p.RegisteredAt(x, y, z)
+		if g.Model.ContainsCity(x, y, z) || !slices.Equal(player.CombinedArmy(band).Units(), o.Members) {
+			return
+		}
+	}
 	m := g.GetMap(z)
 	switch o.Action {
 	case ai.DisbandRaid:
-		if p.IsNeutral() && !g.Model.ContainsCity(x, y, z) && slices.Equal(s.Units(), o.Members) {
+		if len(band) > 0 {
 			for _, u := range o.Members {
 				p.RemoveUnit(u)
 			}
@@ -65,6 +76,14 @@ func (g *Game) applyFieldOrder(p *player.Player, o *ai.FieldOrder) {
 	case ai.March:
 		if len(o.Route) == 0 || m.WrapDistance(image.Pt(x, y), o.Route[0]) != 1 {
 			return
+		}
+		if len(band) > 1 {
+			if len(o.Members) > data.MaxUnitsInStack || slices.ContainsFunc(o.Members, func(u units.StackUnit) bool { return !readyForFieldOrder(u) }) {
+				return
+			}
+			for _, other := range band[1:] {
+				p.MergeStacks(s, other)
+			}
 		}
 	case ai.Disembark:
 		dest := o.Target

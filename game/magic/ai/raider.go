@@ -185,30 +185,53 @@ func raidGoal(world *maplib.Map, stack *player.UnitStack, targets []raidTarget, 
 	return best
 }
 
-func raidOrder(self *player.Player, stack *player.UnitStack, services player.AIServices, targets []raidTarget) player.AIDecision {
-	goal := raidGoal(services.GetMap(stack.Plane()), stack, targets, min(4, int(services.GetDifficulty())))
+// The neutral table stops reading units as soon as the 80th field
+// square is recorded. A later rider can still receive the resulting
+// order, but no longer changes the band's water-crossing flag.
+func raidBands(self *player.Player, services player.AIServices) []squareArmy {
+	return armyTable(slices.Collect(self.Units()), 80, func(pos data.PlanePoint) bool {
+		town, _ := services.FindCity(pos.X, pos.Y, pos.Plane)
+		return town != nil
+	})
+}
+
+func raidOrder(self *player.Player, band squareArmy, services player.AIServices, targets []raidTarget) player.AIDecision {
+	pos := band.at
+	groups := self.RegisteredAt(pos.X, pos.Y, pos.Plane)
+	stack := player.CombinedArmy(groups)
+	if stack == nil || stack.OutOfMoves() {
+		return nil
+	}
+	// Planning can run off the main thread. Use a private record for
+	// targeting, and validate the complete live party again on dispatch.
+	record := player.MakeUnitStackFromUnits(band.troops)
+	record.CurrentPath = self.FindStackByUnit(band.troops[0]).CurrentPath
+	goal := raidGoal(services.GetMap(pos.Plane), record, targets, min(4, int(services.GetDifficulty())))
 	if goal == nil {
-		return &FieldOrder{Action: DisbandRaid, From: square(at(stack), stack.Plane()), Members: slices.Clone(stack.Units())}
+		return &FieldOrder{Action: DisbandRaid, From: pos, Members: stack.Units()}
 	}
-	// Choose a destination before routing. An obstacle on the route
-	// cannot make a town ineligible or cause the band to disband.
-	move := &player.AIMoveStackDecision{Stack: stack, Path: stack.CurrentPath}
-	if len(move.Path) == 0 || move.Path[len(move.Path)-1] != image.Pt(goal.X, goal.Y) {
-		if path, ok := services.FindPath(stack.X(), stack.Y(), goal.X, goal.Y, self, stack, nil); ok && len(path) > 0 {
-			move.Path = path
-		}
+	dest := image.Pt(goal.X, goal.Y)
+	if len(record.CurrentPath) != 0 && record.CurrentPath[len(record.CurrentPath)-1] == dest {
+		// No new order. Existing parties keep their own destinations.
+		return nil
 	}
-	return move
+	path, ok := services.FindPath(pos.X, pos.Y, dest.X, dest.Y, self, stack, nil)
+	if !ok || len(path) == 0 {
+		path = stack.CurrentPath
+	}
+	if len(groups) == 1 {
+		return &player.AIMoveStackDecision{Stack: stack, Path: path}
+	}
+	return &FieldOrder{Action: March, From: pos, Members: stack.Units(), Route: path, Target: dest}
 }
 
 func (r *RaiderAI) Update(self *player.Player, services player.AIServices) []player.AIDecision {
 	targets := raidTargets(self, services)
 	var orders []player.AIDecision
-	for _, s := range self.Stacks {
-		if s.IsEmpty() || s.OutOfMoves() || self.FindCity(s.X(), s.Y(), s.Plane()) != nil {
-			continue
+	for _, band := range raidBands(self, services) {
+		if order := raidOrder(self, band, services, targets); order != nil {
+			orders = append(orders, order)
 		}
-		orders = append(orders, raidOrder(self, s, services, targets))
 	}
 	return orders
 }

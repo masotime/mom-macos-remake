@@ -98,6 +98,10 @@ func ownArmies(p *player.Player) []squareArmy {
 
 // Sort a private list so that splitting orders does not change tied scores.
 func groupArmies(roster []units.StackUnit) []squareArmy {
+	return armyTable(roster, 0, nil)
+}
+
+func armyTable(roster []units.StackUnit, limit int, skip func(data.PlanePoint) bool) []squareArmy {
 	orderByRecruitment(roster)
 	index := make(map[data.PlanePoint]int)
 	var armies []squareArmy
@@ -105,11 +109,17 @@ func groupArmies(roster []units.StackUnit) []squareArmy {
 		pt := data.PlanePoint{X: u.GetX(), Y: u.GetY(), Plane: u.GetPlane()}
 		i, ok := index[pt]
 		if !ok {
+			if skip != nil && skip(pt) {
+				continue
+			}
 			i = len(armies)
 			index[pt] = i
 			armies = append(armies, squareArmy{at: pt})
 		}
 		armies[i].troops = append(armies[i].troops, u)
+		if len(armies) == limit {
+			break
+		}
 	}
 	return armies
 }

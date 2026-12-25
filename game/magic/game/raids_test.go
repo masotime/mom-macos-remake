@@ -222,3 +222,109 @@ func TestStrandedRaid(t *testing.T) {
 		t.Fatal("raid order damaged a garrison or wizard army")
 	}
 }
+
+func TestRaidOrdersShareFieldSquare(t *testing.T) {
+	for _, z := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		t.Run(z.String(), func(t *testing.T) {
+			m, n, r := raidWorld()
+			world := m.GetMap(z)
+			p := m.Players[0]
+			if z == data.PlaneMyrror {
+				c := city.MakeCity("Mine", 6, 4, data.RaceOrc, m.BuildingInfo, world, m, p)
+				c.Plane = z
+				p.AddCity(c)
+			}
+			add := func(kind units.Unit, plane data.Plane) units.StackUnit {
+				return n.AddUnit(units.MakeOverworldUnitFromUnit(kind, 1, 4, plane, n.GetBanner(), n.MakeExperienceInfo(), n.MakeUnitEnchantmentProvider()))
+			}
+			first, foot := add(units.Sprites, z), add(units.OrcSpearmen, z)
+			lead := n.SplitStack(n.FindStackByUnit(first), []units.StackUnit{first})
+			other := n.FindStackByUnit(foot)
+			if lead == other {
+				t.Fatal("band should be split")
+			}
+			lead.CurrentPath = pathfinding.Path{image.Pt(2, 4), image.Pt(6, 4)}
+			blocked := &blockedRaidWorld{GameModel: m}
+			r.Update(n, blocked)
+			if len(blocked.tried) != 0 {
+				t.Fatal("later unit should not prompt a new target while the leader is already marching")
+			}
+			lead.CurrentPath = nil
+			orders := r.Update(n, m)
+			if len(orders) != 1 || len(n.RegisteredAt(1, 4, z)) != 2 {
+				t.Fatalf("expected one deferred march, got %d orders", len(orders))
+			}
+			march, ok := orders[0].(*ai.FieldOrder)
+			if !ok || march.Action != ai.March || len(march.Route) == 0 || march.Route[len(march.Route)-1] != image.Pt(6, 4) {
+				t.Fatal("land route should take both groups to the same town")
+			}
+			g := Game{Model: m}
+			extra := add(units.OrcSwordsmen, z)
+			g.applyFieldOrder(n, march)
+			if len(n.RegisteredAt(1, 4, z)) != 2 || len(lead.CurrentPath)+len(other.CurrentPath) != 0 {
+				t.Fatal("stale march changed a reinforced band")
+			}
+			n.RemoveUnit(extra)
+			g.applyFieldOrder(n, march)
+			joined := n.FindStackByUnit(first)
+			if joined != n.FindStackByUnit(foot) || len(joined.CurrentPath) == 0 {
+				t.Fatal("the two parties did not set off together")
+			}
+			firstStep := joined.CurrentPath[0]
+			m.doAiMoveUnit(quietFleet{}, n, joined)
+			for _, u := range []units.StackUnit{first, foot} {
+				if image.Pt(u.GetX(), u.GetY()) != firstStep || u.GetPlane() != z {
+					t.Fatal("the march split the band")
+				}
+			}
+			joined.CurrentPath = nil
+			joined.ResetMoves()
+			n.SplitStack(joined, []units.StackUnit{foot})
+			for _, x := range []int{firstStep.X + 1, 10} {
+				clear(world.Map.Terrain[x])
+			}
+			opposite := add(units.Sprites, z.Opposite())
+			orders = r.Update(n, m)
+			if len(orders) != 2 {
+				t.Fatalf("expected one order on each plane, got %d", len(orders))
+			}
+			o, ok := orders[0].(*ai.FieldOrder)
+			if !ok || o.Action != ai.DisbandRaid || len(o.Members) != 2 || o.From.Plane != z {
+				t.Fatal("one landbound member should restrict the entire band")
+			}
+			g.applyFieldOrder(n, o)
+			if n.FindStackByUnit(first) != nil || n.FindStackByUnit(foot) != nil || n.FindStackByUnit(opposite) == nil {
+				t.Fatal("disband affected the wrong troops")
+			}
+		})
+	}
+}
+
+func TestRaidFieldTableLimit(t *testing.T) {
+	m, n, r := raidWorld()
+	add := func(kind units.Unit, x, y int) units.StackUnit {
+		return n.AddUnit(units.MakeOverworldUnitFromUnit(kind, x, y, data.PlaneArcanus, n.GetBanner(), n.MakeExperienceInfo(), n.MakeUnitEnchantmentProvider()))
+	}
+	for _, x := range []int{2, 10} {
+		clear(m.ArcanusMap.Map.Terrain[x])
+	}
+	// A town, even one owned by someone else, consumes no slot.
+	add(units.Sprites, 6, 4)
+	for i := range 80 {
+		if x, y := i%10+3, i/10; x != 6 || y != 4 {
+			add(units.Sprites, x, y)
+		}
+	}
+	add(units.Sprites, 1, 4)
+	add(units.OrcSpearmen, 1, 4)
+	add(units.Sprites, 1, 5)
+	blocked := &blockedRaidWorld{GameModel: m}
+	orders := r.Update(n, blocked)
+	if len(orders) != 80 || len(blocked.tried) != 80 {
+		t.Fatalf("expected 80 eligible bands and no land restriction from a late unit, got %d orders and %d routes", len(orders), len(blocked.tried))
+	}
+	last, ok := orders[79].(*player.AIMoveStackDecision)
+	if !ok || last.Stack.X() != 1 || last.Stack.Y() != 4 || last.Stack.Size() != 2 {
+		t.Fatal("the last order should include both troops on the 80th square")
+	}
+}
