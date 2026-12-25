@@ -7,9 +7,11 @@
 | Reading | Measurement before comparison |
 | --- | --- |
 | Army | (individual wages before fame + twice unit mana including unit enchantments) / 5 |
-| Magic | power base less 10, minimum zero. Mana Short and Return suppress the base. Time Stop still records it |
+| Magic | power collected before events and construction, less 10, minimum zero. Mana Short and Return suppress the base. Time Stop still records it |
 | Research | add the 1-based position of each known spell within its realm, divide the total by 8 |
 | History | add all three raw ratings to whole thousands of population divided by 10, then divide the sum by 7 |
+
+The [timing comparison](byte-match.md#monthly-ratings) shows why a newly built Shrine contributes next month while a newly learned spell counts this month. Army mana uses the [HD Conjurer rule](deviations.md#conjurer-upkeep).
 
 All divisions drop fractions. The first three measures each scale to 200 only if some wizard exceeds it. History scales independently to 160. The event total is the sum of the **scaled** three bars. Count every wizard even if no contact has been made. Ignore neutrals. See the six 40-slot passes including Arcane, then division by eight at WIZARDS.EXE file offsets 0xC2238–0xC226B and population division at 0xC2273–0xC22B5. Ignore unused spell slots.
 

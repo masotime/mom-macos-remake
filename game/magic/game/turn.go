@@ -36,18 +36,18 @@ func (m *GameModel) recheckStudy(p *player.Player, previous spellbook.Spell) boo
 	return false
 }
 
-func (g *Game) fundMagic(p *player.Player) {
+func (g *Game) fundMagic(p *player.Player) int {
 	power := g.Model.ComputePower(p)
 	collectIncome(p, power)
 	p.CastingSkillPower += p.CastingSkillPerTurn(power)
 	if p.MagicSuspended() {
-		return
+		return power
 	}
 	spell := p.ResearchingSpell
 	if spell.Valid() {
 		p.ResearchProgress += p.ComputeEffectiveResearchPerTurn(p.SpellResearchPerTurn(power), spell)
 		if p.ResearchProgress < spell.ResearchCost {
-			return
+			return power
 		}
 		p.LearnSpell(spell)
 	}
@@ -57,7 +57,7 @@ func (g *Game) fundMagic(p *player.Player) {
 		if !g.Model.GetAggressiveAI() && (spell.Valid() || g.Model.TurnNumber < 2) {
 			ai.ChooseResearch(p, g.Model)
 		}
-		return
+		return power
 	}
 	// A completed study and the next choice are a single book session.
 	// Handle the final discovery even when no research remains.
@@ -66,6 +66,7 @@ func (g *Game) fundMagic(p *player.Player) {
 	} else if spell.Valid() {
 		g.Events <- &GameEventLearnedSpell{Player: p, Spell: spell}
 	}
+	return power
 }
 
 // One line per distinct loss, in the order first reported.
@@ -112,12 +113,13 @@ func (g *Game) makeOffers(p *player.Player) {
 // Economic settlement belongs to the world clock. Every ruler receives
 // income before the event roll. Nobody can move between that roll and
 // the last town finishing its project.
-func (g *Game) settleMonth() {
+func (g *Game) settleMonth() map[*player.Player]int {
 	m := g.Model
+	collected := make(map[*player.Player]int, len(m.Players))
 	active := func(p *player.Player) bool { return !p.Skip && !p.Defeated }
 	for _, p := range m.Players {
 		if active(p) && !p.IsNeutral() {
-			g.fundMagic(p)
+			collected[p] = g.fundMagic(p)
 		}
 	}
 	g.advanceEvents(g.Settings != nil && g.Settings.RandomEvents, dice.IntN)
@@ -148,6 +150,7 @@ func (g *Game) settleMonth() {
 	}
 	m.AdvanceDiplomacy()
 	m.coolVolcanoes(dice.IntN)
+	return collected
 }
 
 func (g *Game) EndOfTurn() {
@@ -159,8 +162,9 @@ func (g *Game) EndOfTurn() {
 			m.DoBuildRoads(p)
 		}
 	}
+	var collected map[*player.Player]int
 	if caster == nil {
-		g.settleMonth()
+		collected = g.settleMonth()
 	} else {
 		caster.Mana -= data.EnchantmentTimeStop.UpkeepMana()
 		if caster.Mana < 0 {
@@ -195,7 +199,7 @@ func (g *Game) EndOfTurn() {
 		p.Gold = min(player.ReserveLimit, p.Gold)
 		p.Mana = min(player.ReserveLimit, p.Mana)
 	}
-	m.recordHistory()
+	m.recordHistory(collected)
 	m.TurnNumber++
 	if m.TurnNumber%4 == 0 {
 		g.RequestRecovery()

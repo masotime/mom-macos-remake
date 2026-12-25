@@ -5,11 +5,42 @@ import (
 	"image"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
+
+func TestAstrologerUsesCollectedPower(t *testing.T) {
+	g, p, _, _ := turnWorld()
+	m := g.Model
+	m.Settings.Magic = data.MagicSettingNormal
+	m.ArcanusMap.ExtraMap[image.Pt(1, 1)] = map[maplib.ExtraKind]maplib.ExtraTile{
+		maplib.ExtraKindMagicNode: &maplib.ExtraMagicNode{Kind: maplib.MagicNodeNature, Zone: make([]image.Point, 16), MeldingWizard: p},
+	}
+	c := p.GetCities()[0]
+	c.ProducingBuilding, c.ProducingUnit = building.BuildingShrine, units.UnitNone
+	c.BuildingInfo[c.BuildingInfo.GetBuildingIndex(c.ProducingBuilding)].ConstructionCost = 10
+	p.ResearchingSpell = spellbook.Spell{Index: 40, Name: "Nature's Wrath", Magic: data.NatureMagic, ResearchCost: 1}
+	if got := m.ComputePower(p); got != 16 {
+		t.Fatalf("initial power %d", got)
+	}
+	g.EndOfTurn()
+	if got := m.ComputePower(p); got != 17 {
+		t.Fatalf("expected completed shrine, power %d", got)
+	}
+	// The research rating includes this month's discovery. The new shrine
+	// will contribute to magic on the next collection.
+	if s := p.LatestWizardPower(); s.Magic != 6 || s.SpellResearch != 5 {
+		t.Errorf("construction month %+v", s)
+	}
+	g.EndOfTurn()
+	if got := p.LatestWizardPower().Magic; got != 7 {
+		t.Errorf("next month magic %d", got)
+	}
+}
 
 func TestAstrologer(t *testing.T) {
 	m, neutral, _ := raidWorld()
@@ -28,13 +59,13 @@ func TestAstrologer(t *testing.T) {
 	for _, idx := range []int{1, 40, 41, 214, 0, 214} {
 		p.KnownSpells.Spells = append(p.KnownSpells.Spells, spellbook.Spell{Index: idx, ResearchCost: 2000})
 	}
-	m.recordHistory()
+	m.recordHistory(nil)
 	got := p.LatestWizardPower()
 	if p.TotalUnitUpkeepGold() != 0 || got.Army != 3 || got.Magic != 10 || got.SpellResearch != 7 || got.TotalPower() != 20 || got.HistoryValue() != 3 || len(neutral.PowerHistory) != 0 {
 		t.Fatalf("bars %+v history %d", got, got.HistoryValue())
 	}
 	p.Defeated = true
-	m.recordHistory()
+	m.recordHistory(nil)
 	b, err := json.Marshal(p.PowerHistory)
 	if err != nil {
 		t.Fatal(err)

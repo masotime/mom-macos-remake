@@ -5,9 +5,16 @@ import "github.com/kazzmir/master-of-magic/game/magic/player"
 // The "spell research" rating values a known spell by its position in
 // its realm, including the final, shorter Arcane list. It counts each
 // slot once regardless of price, eligibility or how it was learned.
-func (m *GameModel) rawPower(p *player.Player) player.WizardPower {
+func (m *GameModel) rawPower(p *player.Player, collected map[*player.Player]int) player.WizardPower {
 	if p.Defeated || p.IsNeutral() {
 		return player.WizardPower{}
+	}
+	// The magic bar uses this month's receipts, before events, building
+	// completions and cooling volcanoes. Other ratings use the closing
+	// roster. During Time Stop there is no collection.
+	power, ok := collected[p]
+	if !ok {
+		power = m.powerBase(p, nil)
 	}
 	var seen [6*40 + 1]bool
 	research := 0
@@ -20,15 +27,15 @@ func (m *GameModel) rawPower(p *player.Player) player.WizardPower {
 	}
 	return player.WizardPower{
 		Army:          (p.ArmyWages() + 2*p.TotalUnitUpkeepMana()) / 5,
-		Magic:         max(0, m.powerBase(p, nil)-10),
+		Magic:         max(0, power-10),
 		SpellResearch: research / 8,
 	}
 }
 
-func (m *GameModel) recordHistory() {
+func (m *GameModel) recordHistory(collected map[*player.Player]int) {
 	scores := make([]player.WizardPower, len(m.Players))
 	for i, p := range m.Players {
-		s := m.rawPower(p)
+		s := m.rawPower(p, collected)
 		population := 0
 		if !p.Defeated && !p.IsNeutral() {
 			for _, c := range p.Cities {
