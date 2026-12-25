@@ -4,6 +4,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
@@ -51,6 +52,29 @@ func TestStrategicStrength(t *testing.T) {
 		if injured.melee != 34 || injured.hits != 12 || injured.raw != 6 {
 			t.Errorf("injured %+v", injured)
 		}
+	}
+}
+
+func TestStrategicTownDefense(t *testing.T) {
+	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSpearmen)
+	m.Zone.City = &city.City{}
+	defender := m.DefendingArmy.units[0]
+	if defender.GetDefense() != 2 {
+		t.Fatal("town bonus leaked into tactical stats", defender.GetDefense())
+	}
+	a := strategicArmy(m.AttackingArmy, data.MagicNone, false, false)
+	d := strategicArmy(m.DefendingArmy, data.MagicNone, true, false)
+	if a.hits != 16 || d.hits != 96 {
+		t.Errorf("unwalled town, got %d attacking and %d defending effective hits", a.hits, d.hits)
+	}
+	d.hits-- // force one casualty roll on the winning side
+	weight := 0
+	d.losses(m, true, func(n int) int {
+		weight = n
+		return 0
+	})
+	if weight != 25 || defender.GetHealth() != 5 || defender.GetDefense() != 2 {
+		t.Errorf("weight %d, health %d, armor %d", weight, defender.GetHealth(), defender.GetDefense())
 	}
 }
 

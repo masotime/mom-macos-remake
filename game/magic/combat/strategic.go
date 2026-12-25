@@ -88,11 +88,21 @@ type strategicSide struct {
 	defending                         bool
 }
 
+// Strategic combat treats the whole town as fortified, including an
+// unwalled outpost. Tactical combat checks the actual walls per attack.
+func (u *ArmyUnit) strategicDefense() int {
+	armor := u.GetDefense()
+	if u.Team == TeamDefender && u.Model.Zone.City != nil && u.Model.Zone.GetMagic() == data.MagicNone {
+		armor += 3
+	}
+	return armor
+}
+
 func strategicArmy(army *Army, node data.MagicType, defending, computerBattle bool) *strategicSide {
 	s := &strategicSide{army: army, defending: defending}
 	for _, u := range army.units {
 		s.raw += u.GetHealth()
-		s.hits += effectiveHits(u.GetHealth(), u.GetDefense())
+		s.hits += effectiveHits(u.GetHealth(), u.strategicDefense())
 		s.melee += u.strategicStrength(false)
 		s.ranged += u.strategicStrength(true)
 	}
@@ -195,11 +205,11 @@ func (s *strategicSide) losses(m *CombatModel, won bool, roll func(int) int) {
 	for remaining > 0 && len(s.army.units) > 0 {
 		weight := 0
 		for _, u := range s.army.units {
-			weight += max(1, 30-u.GetDefense())
+			weight += max(1, 30-u.strategicDefense())
 		}
 		pick := roll(weight)
 		for _, u := range s.army.units {
-			pick -= max(1, 30-u.GetDefense())
+			pick -= max(1, 30-u.strategicDefense())
 			if pick >= 0 {
 				continue
 			}
