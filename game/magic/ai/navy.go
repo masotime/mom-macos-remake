@@ -212,6 +212,22 @@ func (n *crossingPlan) unload(v force, dest *coastPlan) bool {
 	return false
 }
 
+// The rival sea pass runs only with an overseas objective. A single
+// crosser or existing order protects the entire square, even across
+// multiple parties. Upkeep and combat use separate passenger rules.
+func (n *crossingPlan) lostAtSea(s *player.UnitStack) bool {
+	if n.target == nil || !n.m.IsWater(s.X(), s.Y()) || len(s.Stranded()) != s.Size() {
+		return false
+	}
+	groups := n.p.RegisteredAt(s.X(), s.Y(), n.z)
+	for _, other := range groups {
+		if len(other.CurrentPath) > 0 || len(other.Stranded()) != other.Size() {
+			return false
+		}
+	}
+	return n.order(s, player.CombinedArmy(groups).Units(), LostAtSea, at(s), nil, "Lost at sea")
+}
+
 func (n *crossingPlan) sail(targets []fieldTarget) {
 	var options []fieldTarget
 	for _, t := range targets {
@@ -220,10 +236,25 @@ func (n *crossingPlan) sail(targets []fieldTarget) {
 		}
 	}
 	for _, v := range n.boats {
-		if n.assigned[v.party[0]] {
+		if n.assigned[v.party[0]] || n.lostAtSea(v.s) {
 			continue
 		}
 		carrier := slices.ContainsFunc(v.party, units.StackUnit.IsTransport)
+		// The sea review orders mobile escorts individually. A swimmer
+		// cannot carry a newly stranded companion ashore. Keep actual
+		// passengers and Wind Walking parties together.
+		if !carrier && n.target != nil && len(v.s.Stranded()) > 0 {
+			var mobile []units.StackUnit
+			for _, u := range v.party {
+				if !u.IsLandWalker() && !u.HasAbility(data.AbilityMeld) {
+					mobile = append(mobile, u)
+				}
+			}
+			if len(mobile) > 0 {
+				n.ferry(force{s: v.s, party: mobile}, n.target)
+			}
+			continue
+		}
 		if !carrier && n.ferry(v, n.target) {
 			continue
 		}

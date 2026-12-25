@@ -35,7 +35,18 @@ func (g *Game) fieldParty(p *player.Player, s *player.UnitStack, members []units
 				rest = append(rest, u)
 			}
 		}
-		if len(player.MakeUnitStackFromUnits(rest).Stranded()) != 0 || !landing && len(player.MakeUnitStackFromUnits(members).Stranded()) != 0 {
+		// A departing swimmer may leave a unit that was already stranded,
+		// but must never strand a new passenger or take one to sea.
+		left := player.MakeUnitStackFromUnits(rest).Stranded()
+		if len(left) != 0 {
+			before := s.Stranded()
+			for _, u := range left {
+				if !slices.Contains(before, u) {
+					return nil
+				}
+			}
+		}
+		if !landing && len(player.MakeUnitStackFromUnits(members).Stranded()) != 0 {
 			return nil
 		}
 	}
@@ -66,6 +77,27 @@ func (g *Game) applyFieldOrder(p *player.Player, o *ai.FieldOrder) {
 	}
 	m := g.GetMap(z)
 	switch o.Action {
+	case ai.LostAtSea:
+		// Orders, passengers or the crossing ability may have changed.
+		if p.IsHuman() || p.IsNeutral() || !m.IsWater(x, y) {
+			return
+		}
+		groups := p.RegisteredAt(x, y, z)
+		for _, group := range groups {
+			if len(group.CurrentPath) > 0 {
+				return
+			}
+			for _, u := range group.Units() {
+				if !readyForFieldOrder(u) {
+					return
+				}
+			}
+		}
+		army := player.CombinedArmy(groups)
+		if army != nil && slices.Equal(army.Units(), o.Members) && len(army.Stranded()) == army.Size() {
+			g.Model.drown(p, x, y, z)
+		}
+		return
 	case ai.DisbandRaid:
 		if len(band) > 0 {
 			for _, u := range o.Members {

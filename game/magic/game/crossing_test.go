@@ -9,6 +9,8 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -32,8 +34,7 @@ func twoIslands() (*Game, *player.Player, *player.Player) {
 	return g, h, p
 }
 
-func voyage(t *testing.T, g *Game, p *player.Player) []player.AIDecision {
-	t.Helper()
+func issueFleetOrders(g *Game, p *player.Player) []player.AIDecision {
 	for _, s := range p.Stacks {
 		s.ResetMoves()
 		s.EnableMovers()
@@ -49,6 +50,12 @@ func voyage(t *testing.T, g *Game, p *player.Player) []player.AIDecision {
 		}
 	}
 	p.AIBehavior.PostUpdate(p, g.Model)
+	return orders
+}
+
+func voyage(t *testing.T, g *Game, p *player.Player) []player.AIDecision {
+	t.Helper()
+	orders := issueFleetOrders(g, p)
 	for _, s := range p.Stacks {
 		if s.Size() > 9 || g.OnWaterTile(s) && len(s.Stranded()) > 0 {
 			t.Fatal("invalid landing", s.X(), s.Y())
@@ -119,6 +126,24 @@ func TestFerryCrossing(t *testing.T) {
 	o := orderFor(t, orders, a)
 	if o == nil || o.Action != ai.Disembark || o.Target.X != 5 || o.Target.Y == 4 || ship.GetX() != 4 || a.GetX() != 5 || p.UnitCount() != 4 || p.WarCoast[z] == nil || *dst != *p.WarCoast[z] {
 		t.Fatal("landing", o, a.GetX(), a.GetY())
+	}
+}
+
+func TestEscortCannotStrandANewPassenger(t *testing.T) {
+	for _, transport := range []units.Unit{units.Trireme, units.OrcShamans} {
+		g, _, p := twoIslands()
+		u := armyMember(p, units.OrcSpearmen, 3)
+		v := armyMember(p, transport, 3)
+		if !v.IsTransport() {
+			v.AddEnchantment(data.UnitEnchantmentWindWalking)
+		}
+		s := p.FindStackByUnit(u)
+		if s != p.FindStackByUnit(v) || len(s.Stranded()) != 0 {
+			t.Fatal("need a protected passenger")
+		}
+		if g.fieldParty(p, s, []units.StackUnit{v}, false) != nil || s.Size() != 2 {
+			t.Fatalf("%s left its passenger behind", v.GetName())
+		}
 	}
 }
 
@@ -241,9 +266,8 @@ func TestJoinMovingFleet(t *testing.T) {
 	}
 }
 
-func checkFriendlyTransport(t *testing.T, m *GameModel, z data.Plane) {
+func emptySea(t *testing.T, m *GameModel, z data.Plane) image.Point {
 	t.Helper()
-	m.Plane = z
 	w := m.GetMap(z)
 	var start image.Point
 search:
@@ -268,6 +292,13 @@ search:
 	if start == (image.Point{}) {
 		t.Fatal("need an empty patch of ocean")
 	}
+	return start
+}
+
+func checkFriendlyTransport(t *testing.T, m *GameModel, z data.Plane) {
+	t.Helper()
+	m.Plane = z
+	start := emptySea(t, m, z)
 	p := m.GetHumanPlayer()
 	add := func(pt image.Point) {
 		p.AddUnit(units.MakeOverworldUnitFromUnit(units.Trireme, pt.X, pt.Y, z, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
@@ -291,5 +322,122 @@ search:
 	fleet := m.GetHumanPlayer().FindStack(meet.X, meet.Y, z)
 	if fleet == nil || fleet.Size() != 2 || fleet.OutOfMoves() || len(fleet.CurrentPath) > 0 {
 		t.Fatalf("%v: expected two ships stopped together at %v after reload", z, meet)
+	}
+}
+
+func TestCampaignRivalLostAtSea(t *testing.T) {
+	campaignMarches(t, func(t *testing.T, m *GameModel, z data.Plane) {
+		pt := emptySea(t, m, z)
+		i := slices.IndexFunc(m.Players, func(p *player.Player) bool { return p.IsAI() && !p.IsNeutral() && !p.Defeated })
+		if i < 0 {
+			i = len(m.Players)
+			m.AddPlayer(setup.WizardCustom{Name: "Sailor", Race: data.RaceOrc, Banner: data.BannerGreen}, false)
+		}
+		p := m.Players[i]
+		p.AddUnit(units.MakeOverworldUnit(units.WereWolf, pt.X, pt.Y, z))
+		p.AddUnit(units.MakeOverworldUnit(units.Trireme, pt.X+1, pt.Y, z))
+		m = roundTripFieldwork(t, m)
+		p = m.Players[i]
+		s := p.FindStack(pt.X, pt.Y, z)
+		if s == nil || len(s.Stranded()) != 1 {
+			t.Fatalf("lost stranded rival on %v during reload", z)
+		}
+		g := Game{Model: m}
+		g.applyFieldOrder(p, &ai.FieldOrder{From: data.PlanePoint{X: pt.X, Y: pt.Y, Plane: z}, Action: ai.LostAtSea, Members: s.Units()})
+		p = roundTripFieldwork(t, m).Players[i]
+		if p.FindStack(pt.X, pt.Y, z) != nil || p.FindStack(pt.X+1, pt.Y, z) == nil {
+			t.Fatalf("incorrect casualties after reloading %v", z)
+		}
+	})
+}
+
+func TestRivalStrandedAfterLycanthropy(t *testing.T) {
+	for _, tc := range []string{"alone", "two orders", "escort", "waiting ship", "ordered", "no objective", "rescued after planning", "spell after planning", "route after planning"} {
+		t.Run(tc, func(t *testing.T) {
+			g, _, p := twoIslands()
+			u := armyMember(p, units.LizardSwordsmen, 3)
+			if u.IsLandWalker() {
+				t.Fatal("expected a swimmer")
+			}
+			g.doCastSpell(p, spellbook.Spell{Name: "Lycanthropy"})
+			if !units.WereWolf.Equals(u.GetRawUnit()) || !u.IsLandWalker() {
+				t.Fatal("spell should replace natural swimming")
+			}
+			s := p.FindStackByUnit(u)
+			var other units.StackUnit
+			add := func(raw units.Unit) units.StackUnit {
+				v := armyMember(p, raw, 3)
+				if p.FindStackByUnit(v) == s {
+					p.SplitStack(s, []units.StackUnit{v})
+				}
+				return v
+			}
+			switch tc {
+			case "two orders":
+				other = add(units.OrcSpearmen)
+			case "escort":
+				other = add(units.DraconianSpearmen)
+			case "waiting ship":
+				other = add(units.Trireme)
+			case "ordered":
+				s.CurrentPath = []image.Point{{2, 4}, {1, 4}}
+			case "no objective":
+				for _, col := range p.ArcanusFog {
+					clear(col)
+				}
+			}
+			orders := p.AIBehavior.Update(p, g.Model)
+			d := orderFor(t, orders, u)
+			wantOrder := tc == "alone" || tc == "two orders" || tc == "rescued after planning" || tc == "spell after planning" || tc == "route after planning"
+			if (d != nil && d.Action == ai.LostAtSea) != wantOrder {
+				t.Fatalf("expected casualty order %t, got %+v", wantOrder, d)
+			}
+			switch tc {
+			case "rescued after planning":
+				other = add(units.Trireme)
+			case "route after planning":
+				s.CurrentPath = []image.Point{{2, 4}}
+			case "spell after planning":
+				u.AddEnchantment(data.UnitEnchantmentWaterWalking)
+			}
+			for _, d := range orders {
+				g.applyFieldOrder(p, d.(*ai.FieldOrder))
+			}
+			expectLoss := tc == "alone" || tc == "two orders"
+			if (p.FindStackByUnit(u) == nil) != expectLoss || (u.GetHealth() == 0) != expectLoss {
+				t.Fatalf("expected casualty %t for the converted swimmer", expectLoss)
+			}
+			if other != nil && (p.FindStackByUnit(other) == nil) != expectLoss {
+				t.Fatalf("second party incorrectly handled: %v", other.GetName())
+			}
+		})
+	}
+}
+
+func TestRivalMixedStrandedGroup(t *testing.T) {
+	for _, raw := range []units.Unit{units.LizardSpearmen, units.DraconianSpearmen, units.Wraith, units.OrcSwordsmen} {
+		t.Run(raw.Name, func(t *testing.T) {
+			g, _, p := twoIslands()
+			u := armyMember(p, units.WereWolf, 3)
+			v := armyMember(p, raw, 3)
+			if raw.Equals(units.OrcSwordsmen) {
+				v.AddEnchantment(data.UnitEnchantmentWraithForm)
+			}
+			if p.FindStackByUnit(u) != p.FindStackByUnit(v) {
+				t.Fatal("need a single mixed party")
+			}
+			orders := issueFleetOrders(g, p)
+			d := orderFor(t, orders, v)
+			if d == nil || d.Action != ai.March || len(d.Members) != 1 || v.GetX() == 3 && v.GetY() == 4 {
+				t.Fatalf("mobile escort failed to leave on its own: %+v", d)
+			}
+			if p.FindStackByUnit(u) == nil || u.GetX() != 3 || u.GetY() != 4 {
+				t.Fatal("stranded unit should survive the first review")
+			}
+			voyage(t, g, p)
+			if p.FindStackByUnit(u) != nil {
+				t.Fatal("unprotected unit remained at sea after the next review")
+			}
+		})
 	}
 }

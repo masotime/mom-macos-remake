@@ -26,6 +26,7 @@ const (
 	LayRoad
 	Disembark
 	DisbandRaid
+	LostAtSea
 )
 
 type FieldOrder struct {
