@@ -2,7 +2,6 @@ package maplib
 
 import (
 	"image"
-	"math/rand/v2"
 	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -15,6 +14,8 @@ import (
 const (
 	classicWidth  = 60
 	classicHeight = 40
+	arcanusNodes  = 16
+	myrrorNodes   = 14
 )
 
 var compass = [...]image.Point{{0, 1}, {-1, 0}, {0, -1}, {1, 0}}
@@ -216,14 +217,12 @@ func nodeZone(p image.Point, plane data.Plane) []image.Point {
 }
 
 func nodePositions(m, arcanus *Map, occupied map[image.Point]bool) []nodeSite {
-	count, waterChance, threshold, minimum := 16, 40, 9, 6
+	count, waterChance := arcanusNodes, 40
 	if m.Plane == data.PlaneMyrror {
-		count, waterChance, threshold, minimum = 14, 25, 4, 3
+		count, waterChance = myrrorNodes, 25
 	}
 	var sites []nodeSite
 	var points []image.Point
-	var blue []int
-	counts := make(map[MagicNode]int)
 	for i := range count {
 		for attempt := 0; ; attempt++ {
 			p := image.Pt(12*(i%5)+dice.IntN(24), 10*(i/5)+dice.IntN(20))
@@ -249,28 +248,41 @@ func nodePositions(m, arcanus *Map, occupied map[image.Point]bool) []nodeSite {
 			for _, d := range zone {
 				occupied[p.Add(d)] = true
 			}
-			k := rollNodeRealm()
-			if k == MagicNodeSorcery {
-				blue = append(blue, i)
-			}
-			counts[k]++
-			sites = append(sites, nodeSite{p, k, zone})
+			sites = append(sites, nodeSite{p, rollNodeRealm(), zone})
 			points = append(points, p)
 			break
 		}
 	}
-	// 1.31 tests the original excess only once for each plane.
-	if len(blue) > threshold {
-		rand.Shuffle(len(blue), func(i, j int) { blue[i], blue[j] = blue[j], blue[i] })
-		for _, k := range []MagicNode{MagicNodeChaos, MagicNodeNature} {
-			for counts[k] < minimum && len(blue) > 0 {
-				sites[blue[0]].kind = k
-				counts[k]++
-				blue = blue[1:]
+	balanceNodeRealms(sites, m.Plane, dice.IntN)
+	return sites
+}
+
+// 1.31 rolls against the entire two-plane table. Rejected slots matter:
+// the nine-bit die gives the first two Arcanus sites an extra chance.
+func balanceNodeRealms(sites []nodeSite, plane data.Plane, roll func(int) int) {
+	offset, threshold, minimum := 0, 9, 6
+	if plane == data.PlaneMyrror {
+		offset, threshold, minimum = arcanusNodes, 4, 3
+	}
+	counts := make(map[MagicNode]int)
+	for _, site := range sites {
+		counts[site.kind]++
+	}
+	// The original checks the excess once and never decrements it.
+	if counts[MagicNodeSorcery] <= threshold {
+		return
+	}
+	for _, realm := range []MagicNode{MagicNodeChaos, MagicNodeNature} {
+		for counts[realm] < minimum && counts[MagicNodeSorcery] > 0 {
+			i := roll(arcanusNodes+myrrorNodes) - offset
+			if i < 0 || i >= len(sites) || sites[i].kind != MagicNodeSorcery {
+				continue
 			}
+			sites[i].kind = realm
+			counts[realm]++
+			counts[MagicNodeSorcery]--
 		}
 	}
-	return sites
 }
 
 func (m *Map) placeNodes(arcanus *Map, occupied map[image.Point]bool, magic data.MagicSetting, difficulty data.DifficultySetting) {

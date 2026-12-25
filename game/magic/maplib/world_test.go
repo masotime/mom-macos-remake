@@ -239,3 +239,46 @@ func TestTownRoadSlope(t *testing.T) {
 		}
 	}
 }
+
+func TestRealmBalanceUsesBothPlanes(t *testing.T) {
+	for _, tc := range []struct {
+		plane                     data.Plane
+		first, size, quota, other int
+	}{
+		{data.PlaneArcanus, 0, 16, 6, 16},
+		{data.PlaneMyrror, 16, 14, 3, 0},
+	} {
+		sites := make([]nodeSite, tc.size)
+		for i := range sites {
+			sites[i].kind = MagicNodeSorcery
+		}
+		sites[0].kind = MagicNodeChaos
+		// Reject the other plane, an existing Chaos node and a repeat.
+		draws := []int{tc.other, tc.first, tc.first + 1}
+		for i := 1; i < 2*tc.quota; i++ {
+			draws = append(draws, tc.first+i)
+		}
+		balanceNodeRealms(sites, tc.plane, func(n int) int {
+			if n != 30 || len(draws) == 0 {
+				t.Fatalf("%v unexpected roll d%d", tc.plane, n)
+			}
+			i := draws[0]
+			draws = draws[1:]
+			return i
+		})
+		if len(draws) != 0 {
+			t.Fatalf("%v unused draws %v", tc.plane, draws)
+		}
+		for i, site := range sites {
+			want := MagicNodeSorcery
+			if i < tc.quota {
+				want = MagicNodeChaos
+			} else if i < 2*tc.quota {
+				want = MagicNodeNature
+			}
+			if site.kind != want {
+				t.Fatalf("%v site %d got %v want %v", tc.plane, i, site.kind, want)
+			}
+		}
+	}
+}
