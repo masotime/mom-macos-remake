@@ -131,3 +131,29 @@ func TestRivalSpiritRoute(t *testing.T) {
 		t.Fatal("warped")
 	}
 }
+
+func TestMixedStackBuildPriority(t *testing.T) {
+	g, _, p, _ := turnWorld()
+	world := g.Model.ArcanusMap
+	pt := image.Pt(10, 4)
+	worker := armyMember(p, units.OrcEngineers, pt.X)
+	p.SelectedStack = p.FindStackByUnit(worker)
+	check := func(want UnitBuildPowers) {
+		t.Helper()
+		if got, ok := g.buildAction(p); !ok || got != want {
+			t.Fatalf("got %+v (allowed %v), want %+v", got, ok, want)
+		}
+	}
+	check(UnitBuildPowers{BuildRoad: true})
+	armyMember(p, units.OrcSettlers, pt.X)
+	priest := armyMember(p, units.OrcShamans, pt.X)
+	check(UnitBuildPowers{CreateOutpost: true})
+	world.SetCorruption(pt.X, pt.Y)
+	check(UnitBuildPowers{Purify: true})
+	p.SelectedStack.SetActive(priest, false)
+	check(UnitBuildPowers{CreateOutpost: true})
+	p.SelectedStack.SetActive(priest, true)
+	armyMember(p, units.MagicSpirit, pt.X)
+	world.ExtraMap[pt][maplib.ExtraKindMagicNode] = &maplib.ExtraMagicNode{}
+	check(UnitBuildPowers{Meld: true})
+}

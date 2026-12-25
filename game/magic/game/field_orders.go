@@ -142,7 +142,7 @@ func (g *Game) applyFieldOrder(p *player.Player, o *ai.FieldOrder) {
 			}
 		}
 	case ai.FoundTown:
-		if len(o.Members) != 1 || !o.Members[0].HasAbility(data.AbilityCreateOutpost) || !g.Model.IsSettlableLocation(x, y, z) {
+		if len(o.Members) != 1 || !livingSettler(o.Members[0]) || !g.Model.IsSettlableLocation(x, y, z) {
 			return
 		}
 	case ai.ClaimNode:

@@ -60,8 +60,14 @@ func (m *GameModel) FindSettlableLocations(x, y int, plane data.Plane, fog data.
 	return result
 }
 
+// Undeath disqualifies a founder. Other mutations, including Chaos
+// Channels, do not change the race of the settlement.
+func livingSettler(u units.StackUnit) bool {
+	return u != nil && !u.IsUndead() && u.HasAbility(data.AbilityCreateOutpost)
+}
+
 func readySettler(u units.StackUnit) bool {
-	return u != nil && u.HasAbility(data.AbilityCreateOutpost) && u.GetBusy() == units.BusyStatusNone && u.GetMovesLeft(true).GreaterThan(fraction.Zero())
+	return livingSettler(u) && u.GetBusy() == units.BusyStatusNone && u.GetMovesLeft(true).GreaterThan(fraction.Zero())
 }
 
 func (g *Game) settleStack(p *player.Player, s *player.UnitStack) {

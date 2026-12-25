@@ -13,10 +13,8 @@ func (g *Game) buildAction(p *player.Player) (UnitBuildPowers, bool) {
 	if s == nil || s.IsEmpty() || g.OnWaterTile(s) {
 		return UnitBuildPowers{}, false
 	}
+	// DOS overwrites the same button in road, outpost, purify, meld order.
 	powers := computeUnitBuildPowers(s)
-	if powers.CreateOutpost && g.Model.IsSettlableLocation(s.X(), s.Y(), s.Plane()) {
-		return UnitBuildPowers{CreateOutpost: true}, true
-	}
 	if powers.Meld {
 		if _, u := g.melder(s, p); u != nil {
 			return UnitBuildPowers{Meld: true}, true
@@ -24,6 +22,9 @@ func (g *Game) buildAction(p *player.Player) (UnitBuildPowers, bool) {
 	}
 	if powers.Purify && g.GetMap(s.Plane()).HasCorruption(s.X(), s.Y()) {
 		return UnitBuildPowers{Purify: true}, true
+	}
+	if powers.CreateOutpost && g.Model.IsSettlableLocation(s.X(), s.Y(), s.Plane()) {
+		return UnitBuildPowers{CreateOutpost: true}, true
 	}
 	if powers.BuildRoad {
 		return UnitBuildPowers{BuildRoad: true}, true

@@ -431,7 +431,7 @@ func computeUnitBuildPowers(stack *playerlib.UnitStack) UnitBuildPowers {
 
     for _, check := range stack.ActiveUnits() {
         if check.GetBusy() != units.BusyStatusNone || !check.GetMovesLeft(true).GreaterThan(fraction.Zero()) { continue }
-        if check.HasAbility(data.AbilityCreateOutpost) {
+        if livingSettler(check) {
             powers.CreateOutpost = true
         }
 
@@ -5416,9 +5416,10 @@ func (game *Game) CreateOutpost(settlers units.StackUnit, player *playerlib.Play
     if !readySettler(settlers) || player.FindStackByUnit(settlers) == nil || !game.Model.IsSettlableLocation(settlers.GetX(), settlers.GetY(), settlers.GetPlane()) {
         return nil
     }
-    cityName := game.SuggestCityName(settlers.GetRace())
+    race := settlers.GetRawUnit().Race
+    cityName := game.SuggestCityName(race)
 
-    newCity := citylib.MakeCity(cityName, settlers.GetX(), settlers.GetY(), settlers.GetRace(), game.Model.BuildingInfo, game.GetMap(settlers.GetPlane()), game.Model, player)
+    newCity := citylib.MakeCity(cityName, settlers.GetX(), settlers.GetY(), race, game.Model.BuildingInfo, game.GetMap(settlers.GetPlane()), game.Model, player)
     newCity.Plane = settlers.GetPlane()
     newCity.Population = 300
     newCity.Outpost = true

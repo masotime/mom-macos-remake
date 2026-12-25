@@ -6,6 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -125,5 +126,51 @@ func TestRiverOutletsInSurveyAndTown(t *testing.T) {
 	// Share two forests and the two-food outlet. Keep fractions until the end.
 	if m.Survey(6, 5, nil).Population != 10 || c.BaseFoodLevel() != 10 {
 		t.Fatal("shared outlet counted at full value")
+	}
+}
+
+func TestSettlementUsesLivingSettlersBaseRace(t *testing.T) {
+	g, _, q, _ := turnWorld()
+	g.Cache = lbx.MakeLbxCache(fstest.MapFS{})
+	dead := armyMember(q, units.OrcSettlers, 10)
+	dead.SetUndead()
+	s := q.FindStackByUnit(dead)
+	if computeUnitBuildPowers(s).CreateOutpost {
+		t.Error("undead settlers offered an outpost order")
+	}
+
+	living := armyMember(q, units.HighMenSettlers, 10)
+	living.AddEnchantment(data.UnitEnchantmentChaosChannelsDemonWings)
+	if !computeUnitBuildPowers(s).CreateOutpost || living.GetRace() != data.RaceFantastic {
+		t.Fatal("expected a mixed stack with a transformed living settler")
+	}
+	before := len(q.Cities)
+	g.settleStack(q, s)
+	town := q.FindCity(10, 4, data.PlaneArcanus)
+	if len(q.Cities) != before+1 || town == nil || town.Race != data.RaceHighMen || q.FindStackByUnit(dead) == nil || q.FindStackByUnit(living) != nil {
+		t.Fatal("expected only the living High Men to found a High Men outpost")
+	}
+}
+
+func TestSettlementRechecksUndeath(t *testing.T) {
+	g, _, q, _ := turnWorld()
+	g.Cache = lbx.MakeLbxCache(fstest.MapFS{})
+	u := armyMember(q, units.OrcSettlers, 10)
+	if !readySettler(u) {
+		t.Fatal("living settler should qualify")
+	}
+	escort := armyMember(q, units.OrcSwordsmen, 10)
+	order := &ai.FieldOrder{
+		From:    data.PlanePoint{X: 10, Y: 4, Plane: data.PlaneArcanus},
+		Members: []units.StackUnit{u},
+		Action:  ai.FoundTown,
+	}
+	u.SetUndead()
+	g.applyFieldOrder(q, order)
+	if q.FindStackByUnit(u) != q.FindStackByUnit(escort) {
+		t.Fatal("stale field order detached the founder")
+	}
+	if g.CreateOutpost(u, q) != nil || q.FindStackByUnit(u) == nil {
+		t.Fatal("order consumed a now-undead settler")
 	}
 }
