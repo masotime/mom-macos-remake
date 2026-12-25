@@ -1028,7 +1028,9 @@ func (combat *CombatScreen) MakeInfoUI(remove func()) *uilib.UIElementGroup {
             Text: "Chaos Surge",
         },
         Check{
-            Exists: makeGlobalCheck(data.EnchantmentEternalNight),
+            Exists: func() bool {
+                return combat.Model.lighting.eternalNight != [2]bool{} || hasGlobalEnchantment(data.EnchantmentEternalNight)
+            },
             ImageIndex: 49,
             Text: "Eternal Night",
         },

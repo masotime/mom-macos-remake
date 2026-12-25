@@ -4703,10 +4703,9 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     // Keep the campaign town for plunder, ownership and casualties.
     // The model's copy can lose enchantments for this battle alone.
 
-    for _, enchantments := range game.Model.GetAllGlobalEnchantments() {
-        if enchantments.Contains(data.EnchantmentEternalNight) {
-            combatModel.AddGlobalEnchantment(data.CombatEnchantmentDarkness)
-            break
+    for _, wizard := range game.Model.Players {
+        if wizard.HasEnchantment(data.EnchantmentEternalNight) {
+            combatModel.AddEternalNight(wizard)
         }
     }
 

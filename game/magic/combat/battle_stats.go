@@ -36,6 +36,7 @@ func (m *CombatModel) armyBonuses(army *Army) armyBonuses {
 }
 
 func (m *CombatModel) refreshBonuses() {
+	m.refreshLighting()
 	m.bonuses[TeamDefender] = m.armyBonuses(m.DefendingArmy)
 	m.bonuses[TeamAttacker] = m.armyBonuses(m.AttackingArmy)
 	m.bonusesReady = true

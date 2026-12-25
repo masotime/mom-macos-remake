@@ -46,6 +46,69 @@ func (m *CombatModel) townLight(e data.CombatEnchantment) bool {
 	return false
 }
 
+// Life and Death creatures see both sides' light spells. Recasting and
+// dispelling, however, use just one side's slot. A city supplies a slot
+// to its defenders. A third wizard's Eternal Night supplies both sides.
+type battleLighting struct {
+	eternalNight      [2]bool
+	nightBlocked      bool
+	dispelledLight    bool
+	dispelledDarkness [2]bool
+}
+
+// AddEternalNight registers an overland caster at battle setup.
+func (m *CombatModel) AddEternalNight(owner ArmyPlayer) {
+	switch {
+	case owner != nil && m.AttackingArmy.Player == owner:
+		m.lighting.eternalNight[TeamAttacker] = true
+	case owner != nil && m.DefendingArmy.Player == owner:
+		m.lighting.eternalNight[TeamDefender] = true
+	default:
+		m.lighting.eternalNight = [2]bool{true, true}
+	}
+	m.refreshLighting()
+}
+
+func (m *CombatModel) refreshLighting() {
+	m.lighting = battleLighting{eternalNight: m.lighting.eternalNight, nightBlocked: m.townLight(data.CombatEnchantmentTrueLight)}
+}
+
+func (m *CombatModel) inheritedLight(e data.CombatEnchantment, team Team) bool {
+	switch e {
+	case data.CombatEnchantmentTrueLight:
+		return team != TeamAttacker && !m.lighting.dispelledLight && m.townLight(e)
+	case data.CombatEnchantmentDarkness:
+		if team == TeamEither {
+			return m.inheritedLight(e, TeamAttacker) || m.inheritedLight(e, TeamDefender)
+		}
+		return !m.lighting.dispelledDarkness[team] &&
+			((team == TeamDefender && m.townLight(e)) || (m.lighting.eternalNight[team] && !m.lighting.nightBlocked))
+	}
+	return false
+}
+
+func (m *CombatModel) removeBattleEnchantment(army *Army, e data.CombatEnchantment) {
+	army.RemoveEnchantment(e)
+	side := m.GetTeamForArmy(army)
+	switch e {
+	case data.CombatEnchantmentDarkness:
+		m.lighting.dispelledDarkness[side] = true
+	case data.CombatEnchantmentTrueLight:
+		if side == TeamDefender {
+			m.lighting.dispelledLight = true
+		}
+	}
+}
+
+// Each contest consumes a roll in spell slot order, independent of cast order.
+var battleDispelOrder = [...]data.CombatEnchantment{
+	data.CombatEnchantmentTrueLight, data.CombatEnchantmentDarkness, data.CombatEnchantmentWarpReality,
+	data.CombatEnchantmentBlackPrayer, data.CombatEnchantmentWrack, data.CombatEnchantmentMetalFires,
+	data.CombatEnchantmentPrayer, data.CombatEnchantmentHighPrayer, data.CombatEnchantmentTerror,
+	data.CombatEnchantmentCallLightning, data.CombatEnchantmentCounterMagic, data.CombatEnchantmentMassInvisibility,
+	data.CombatEnchantmentEntangle, data.CombatEnchantmentManaLeak, data.CombatEnchantmentBlur,
+}
+
 type battleDispel struct {
 	spells spellbook.Spells
 	power  int
@@ -68,9 +131,13 @@ func (m *CombatModel) disenchantArea(caster ArmyPlayer, d battleDispel) {
 	defer m.refreshBattleStats()
 	foe := m.GetOppositeArmyForPlayer(caster)
 	if foe.Player.GetWizard().Banner != data.BannerBrown {
-		for _, e := range slices.Clone(foe.Enchantments) {
+		side := m.GetTeamForArmy(foe)
+		for _, e := range battleDispelOrder {
+			if !foe.HasEnchantment(e) && !m.inheritedLight(e, side) {
+				continue
+			}
 			if d.check(e.SpellName(), 1, foe.Player.GetWizard()) {
-				foe.RemoveEnchantment(e)
+				m.removeBattleEnchantment(foe, e)
 				m.RemoteRemoveEnchantmentArmy(foe, e)
 			}
 		}

@@ -1792,9 +1792,9 @@ type CombatModel struct {
     // incremented for each unit that is inside the town area (when fighting in a town)
     CollateralDamage int
 
-    // enchantments applied to the battle usually by a town enchantment (heavenly light or cloud of darkness)
-    // these enchantments cannot be removed by Dispel, but can be removed by Disenchant Area/True
+    // Scenario-wide effects. City light and Eternal Night have side-specific slots.
     GlobalEnchantments []data.CombatEnchantment
+    lighting battleLighting
 
     // cache of all spells so projectile effects that need spell data (like Dispel Magic) can access it
     AllSpells spellbook.Spells
@@ -2199,11 +2199,7 @@ func (model *CombatModel) GetObserver() CombatObserver {
 }
 
 func (model *CombatModel) IsEnchantmentActive(enchantment data.CombatEnchantment, team Team) bool {
-    if model.townLight(enchantment) { return true }
-    // global enchantments affect both sides no matter what
-    if slices.ContainsFunc(model.GlobalEnchantments, func(check data.CombatEnchantment) bool {
-        return enchantment == check
-    }) {
+    if model.inheritedLight(enchantment, team) || slices.Contains(model.GlobalEnchantments, enchantment) {
         return true
     }
 
@@ -2236,15 +2232,20 @@ func (model *CombatModel) AddProjectile(projectile *Projectile){
 }
 
 func (model *CombatModel) AddGlobalEnchantment(enchantment data.CombatEnchantment) {
+    if enchantment == data.CombatEnchantmentDarkness {
+        model.AddEternalNight(nil)
+        return
+    }
     model.GlobalEnchantments = append(model.GlobalEnchantments, enchantment)
 }
 
 func (model *CombatModel) AddEnchantment(player ArmyPlayer, enchantment data.CombatEnchantment) bool {
-    if model.townLight(enchantment) || slices.Contains(model.GlobalEnchantments, enchantment) {
+    army := model.GetArmyForPlayer(player)
+    if model.IsEnchantmentActive(enchantment, model.GetTeamForArmy(army)) {
         return false
     }
 
-    if !model.GetArmyForPlayer(player).AddEnchantment(enchantment) { return false }
+    if !army.AddEnchantment(enchantment) { return false }
     model.refreshBattleStats()
     if enchantment == data.CombatEnchantmentEntangle {
         // Both sides received their moves at the start of the round. Cap
@@ -4518,7 +4519,7 @@ func (model *CombatModel) HandleRemoteEvent(spellSystem optional.Optional[SpellS
             event := event.(*RemoteRemoveArmyEnchantmentEvent)
             army := model.GetArmyById(event.ArmyId)
             enchantment := event.Enchantment
-            army.RemoveEnchantment(enchantment)
+            model.removeBattleEnchantment(army, enchantment)
 
         case RemoteAddArmyEnchantmentType:
             event := event.(*RemoteAddArmyEnchantmentEvent)

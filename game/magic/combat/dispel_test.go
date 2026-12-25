@@ -148,3 +148,99 @@ func TestRaiseDeadCarriesBattleFlags(t *testing.T) {
 		t.Fatal("wrong spell residue on revived unit")
 	}
 }
+
+func TestTownLightAndEternalNight(t *testing.T) {
+	m, _, _ := dispelFixture()
+	ward := data.CityEnchantmentHeavenlyLight
+	m.Zone.City = &city.City{Enchantments: set.NewSet(city.Enchantment{Owner: data.BannerRed, Enchantment: ward})}
+	m.AddGlobalEnchantment(data.CombatEnchantmentDarkness)
+	day, night := data.CombatEnchantmentTrueLight, data.CombatEnchantmentDarkness
+	if m.IsEnchantmentActive(night, TeamEither) || !m.IsEnchantmentActive(day, TeamDefender) || m.IsEnchantmentActive(day, TeamAttacker) {
+		t.Error("Heavenly Light must supply the defender's True Light and block Eternal Night")
+	}
+	if m.AddEnchantment(m.DefendingArmy.Player, day) || !m.AddEnchantment(m.AttackingArmy.Player, day) {
+		t.Error("duplicate check ignored which side supplied True Light")
+	}
+	if !m.AddEnchantment(m.AttackingArmy.Player, night) || !m.IsEnchantmentActive(night, TeamEither) {
+		t.Error("Heavenly Light blocked a separately cast Darkness")
+	}
+}
+
+func TestDispelInheritedLight(t *testing.T) {
+	m, _, d := dispelFixture()
+	town := &city.City{Enchantments: set.NewSet(city.Enchantment{Owner: data.BannerRed, Enchantment: data.CityEnchantmentHeavenlyLight})}
+	m.Zone = ZoneType{City: town}.forBattle()
+	d.spells.Spells = append(d.spells.Spells,
+		spellbook.Spell{Name: "True Light", CastCost: 20},
+		spellbook.Spell{Name: "Heavenly Light", CastCost: 20})
+	day := data.CombatEnchantmentTrueLight
+	rolls := 0
+	d.roll = func(int) int {
+		rolls++
+		if rolls == 1 {
+			return 0
+		}
+		return 249
+	}
+	m.disenchantArea(m.AttackingArmy.Player, d)
+	if rolls != 2 || m.IsEnchantmentActive(day, TeamEither) || !m.townLight(day) {
+		t.Fatalf("expected a suppressed battle spell and surviving ward after two contests, got %d rolls", rolls)
+	}
+	m.refreshBonuses()
+	if !m.IsEnchantmentActive(day, TeamDefender) {
+		t.Fatal("surviving Heavenly Light failed to restore its battle spell")
+	}
+	d.roll = func(int) int { return 0 }
+	m.disenchantArea(m.AttackingArmy.Player, d)
+	m.refreshBonuses()
+	if m.IsEnchantmentActive(day, TeamEither) || !town.HasEnchantment(data.CityEnchantmentHeavenlyLight) {
+		t.Error("battle dispel failed to clear the copy or stripped the real town")
+	}
+}
+
+func TestEternalNightSources(t *testing.T) {
+	const night = data.CombatEnchantmentDarkness
+	for _, side := range []Team{TeamAttacker, TeamDefender, TeamEither} {
+		m, _, d := dispelFixture()
+		var owner ArmyPlayer = makeTestCombatPlayer(false)
+		if side != TeamEither {
+			owner = m.GetArmyForTeam(side).Player
+		}
+		m.AddEternalNight(owner)
+		check := func(attacker, defender bool) {
+			t.Helper()
+			if m.IsEnchantmentActive(night, TeamAttacker) != attacker ||
+				m.IsEnchantmentActive(night, TeamDefender) != defender ||
+				m.IsEnchantmentActive(night, TeamEither) != (attacker || defender) {
+				t.Errorf("Eternal Night from %v, expected attacker %v defender %v", side, attacker, defender)
+			}
+		}
+		check(side != TeamDefender, side != TeamAttacker)
+		d.spells.Spells = append(d.spells.Spells, spellbook.Spell{Name: "Darkness", CastCost: 20})
+		m.disenchantArea(m.AttackingArmy.Player, d)
+		check(side != TeamDefender, false)
+		m.refreshBonuses()
+		check(side != TeamDefender, side != TeamAttacker)
+	}
+}
+
+func TestAreaDispelOrder(t *testing.T) {
+	m, _, d := dispelFixture()
+	foe := m.DefendingArmy
+	// Reverse cast order. True Light still gets the only successful roll.
+	foe.AddEnchantment(data.CombatEnchantmentBlur)
+	foe.AddEnchantment(data.CombatEnchantmentTrueLight)
+	d.spells.Spells = append(d.spells.Spells, spellbook.Spell{Name: "Blur", CastCost: 20}, spellbook.Spell{Name: "True Light", CastCost: 20})
+	calls := 0
+	d.roll = func(int) int {
+		calls++
+		if calls == 1 {
+			return 0
+		}
+		return 249
+	}
+	m.disenchantArea(m.AttackingArmy.Player, d)
+	if calls != 2 || !foe.HasEnchantment(data.CombatEnchantmentBlur) || foe.HasEnchantment(data.CombatEnchantmentTrueLight) {
+		t.Fatal("combat dispels ran in cast order")
+	}
+}
