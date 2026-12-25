@@ -275,6 +275,34 @@ func TestRoutesAfterBattlefieldChanges(t *testing.T) {
 	}
 }
 
+func TestCampaignAutoApproachIncludesAttackSquare(t *testing.T) {
+	m, u := movementField(units.HighMenSpearmen)
+	m.Zone.Site = &BattleSite{}
+	for y := range m.Tiles {
+		clear(m.Tiles[y])
+	}
+	u.X, u.Y, u.MovesLeft = 5, 12, fraction.FromInt(4)
+	m.setTileUnit(u.X, u.Y, u)
+	d := fieldOpponent(m, units.HighMenSwordsmen, 6, 16)
+	a := &trackAction{}
+	if !m.followMeleeOrder(a, u, m.DefendingArmy, d) ||
+		len(a.path) != 3 || a.path[0] != image.Pt(6, 13) || a.path[2] != image.Pt(6, 15) {
+		t.Fatalf("wanted a first-step diagonal, followed by two straight steps, got %v", a.path)
+	}
+	if _, ok := m.FindPath(u, d.X, d.Y, true); ok {
+		t.Fatal("a normal move could end on an occupied square")
+	}
+
+	m.Landscape = CombatLandscapeWater
+	for y := u.Y; y < d.Y; y++ {
+		m.GetTile(5, y).Island = true
+	}
+	a = &trackAction{}
+	if !m.followMeleeOrder(a, u, m.DefendingArmy, d) || len(a.path) != 3 || a.path[2] != image.Pt(5, 15) {
+		t.Fatalf("could not approach the water from the deck, got %v", a.path)
+	}
+}
+
 func TestCampaignBattleRouteTies(t *testing.T) {
 	m, u := movementField(units.HighMenSpearmen)
 	m.Zone.Site = &BattleSite{}

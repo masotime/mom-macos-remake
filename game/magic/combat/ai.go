@@ -303,15 +303,21 @@ func (m *CombatModel) bestAttack(u *ArmyUnit, other *Army, shoot, cautious bool,
 }
 
 func (m *CombatModel) approach(u *ArmyUnit, actions AIUnitActionsInterface, goal func(image.Point) bool) bool {
-	path, ok := m.route(u.X, u.Y, u, goal)
-	if !ok || len(path) < 2 {
+	path, _ := m.route(u.X, u.Y, u, nil, goal)
+	return m.advanceAlong(u, actions, path)
+}
+
+func (m *CombatModel) advanceAlong(u *ArmyUnit, actions AIUnitActionsInterface, path pathfinding.Path) bool {
+	if len(path) < 2 {
 		return false
 	}
 	v, left, n := u.travel(), u.MovesLeft, 1
 	for n < len(path) {
-		if left, ok = v.advance(left, path[n-1], path[n]); !ok {
+		next, ok := v.advance(left, path[n-1], path[n])
+		if !ok {
 			break
 		}
+		left = next
 		n++
 	}
 	if n <= 1 {
@@ -370,9 +376,21 @@ func (m *CombatModel) followMeleeOrder(actions AIUnitActionsInterface, u *ArmyUn
 		if u.CanTeleport() {
 			return m.blinkToward(actions, u, target)
 		}
-		return m.approach(u, actions, func(p image.Point) bool {
+		canStrike := func(p image.Point) bool {
 			return distanceTo(p.X, p.Y, target) == 1 && m.canStrikeFrom(u, p.X, p.Y, target)
-		})
+		}
+		if m.Zone.Site != nil {
+			// Price the complete route including the attack square. This
+			// chooses a different approach when the last step is diagonal.
+			dest := image.Pt(target.X, target.Y)
+			path, _ := m.route(u.X, u.Y, u, target, func(p image.Point) bool { return p == dest })
+			if n := len(path); n > 2 && canStrike(path[n-2]) {
+				return m.advanceAlong(u, actions, path[:n-1])
+			}
+		}
+		// A legal strike may still be possible from a deck or a gate
+		// when the enemy stands on impassable ground.
+		return m.approach(u, actions, canStrike)
 	}
 	// Even a failed search replaces the previous order.
 	u.previousTarget = d

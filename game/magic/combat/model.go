@@ -2084,10 +2084,12 @@ func (model *CombatModel) IsTeamAlive(team Team) bool {
 }
 
 func (model *CombatModel) computePath(x1 int, y1 int, x2 int, y2 int, unit *ArmyUnit) (pathfinding.Path, bool) {
-    return model.route(x1, y1, unit, func(p image.Point) bool { return p.X == x2 && p.Y == y2 })
+    return model.route(x1, y1, unit, nil, func(p image.Point) bool { return p.X == x2 && p.Y == y2 })
 }
 
-func (model *CombatModel) route(x1, y1 int, unit *ArmyUnit, goal func(image.Point) bool) (pathfinding.Path, bool) {
+// Only a melee approach can price an occupied destination. The caller
+// removes that final square before issuing the walking order.
+func (model *CombatModel) route(x1, y1 int, unit, target *ArmyUnit, goal func(image.Point) bool) (pathfinding.Path, bool) {
     v := unit.travel()
 
     blockedByWall := v.wallBlocker(x1, y1)
@@ -2098,7 +2100,7 @@ func (model *CombatModel) route(x1, y1 int, unit *ArmyUnit, goal func(image.Poin
 
     entry := func(x, y int) int {
         tile := model.GetTile(x, y)
-        if tile == nil || tile.Unit != nil || vortexTiles[image.Pt(x, y)] || blockedByWall(x, y) || model.structureAt(x, y) {
+        if tile == nil || (tile.Unit != nil && tile.Unit != target) || vortexTiles[image.Pt(x, y)] || blockedByWall(x, y) || model.structureAt(x, y) {
             return 0
         }
         return v.terrain(tile)
