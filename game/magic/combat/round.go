@@ -99,6 +99,7 @@ func (m *CombatModel) callLightning(opposing *Army, roll func(int) int) {
 func (m *CombatModel) NextTurn() {
 	m.CurrentTurn++
 	m.aiImmobile++
+	m.siegeOrdersSet = false
 	// Do not advance selection recursively if a round effect kills the last
 	// unit to act. The caller chooses the first active unit after all effects.
 	m.SelectedUnit = nil

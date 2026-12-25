@@ -217,6 +217,49 @@ func TestSiegeDefendersLeaveShelter(t *testing.T) {
 	}
 }
 
+func TestSiegeFirepowerOrders(t *testing.T) {
+	for _, tc := range []struct {
+		attack    int
+		guardShot bool
+		leave     bool
+	}{
+		{30, false, false},
+		{31, false, true},
+		{31, true, false},
+	} {
+		kind := units.HighMenBowmen
+		kind.RangedAttackPower = tc.attack
+		m, attacker := movementField(kind)
+		attacker.RangedAttacks = 1
+		createCityWall(m.Tiles, TownCenterX, TownCenterY, 4)
+		d := fieldOpponent(m, units.HighMenSpearmen, TownCenterX, TownCenterY)
+		var archer *ArmyUnit
+		if tc.guardShot {
+			archer = fieldOpponent(m, units.HighMenBowmen, TownCenterX+1, TownCenterY)
+			archer.RangedAttacks = 1
+		}
+		check := func(stage string, leave bool) {
+			t.Helper()
+			d.MovesLeft = fraction.FromInt(2)
+			doAI(m, nil, &trackAction{}, d)
+			if (d.previousTarget == attacker) != leave {
+				t.Fatalf("%+v %s: expected advance %t", tc, stage, leave)
+			}
+		}
+		m.CurrentTurn = 1
+		check("opening", tc.leave)
+		if archer != nil {
+			archer.RangedAttacks = 0
+			check("last defensive shot", false)
+			m.NextTurn()
+			check("unanswered fire", true)
+		}
+		attacker.RangedAttacks = 0
+		m.NextTurn()
+		check("attacker out of arrows", tc.attack > 30)
+	}
+}
+
 func TestSiegeAttackerKeepsTargetOutsideWalls(t *testing.T) {
 	m, u := movementField(units.HighMenBowmen)
 	u.RangedAttacks = 2

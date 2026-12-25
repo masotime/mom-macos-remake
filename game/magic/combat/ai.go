@@ -75,7 +75,8 @@ func (m *CombatModel) cautious(u *ArmyUnit) bool {
 // Report whether the unit performed an action. A waiting hero still has moves.
 func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u *ArmyUnit) bool {
 	other := m.GetOppositeArmyForTeam(u.controller())
-	if u.controller() == TeamDefender && !m.wallsAbandoned {
+	if u.controller() == TeamDefender && !m.wallsAbandoned && !m.siegeOrdersSet {
+		m.siegeOrdersSet = true
 		m.wallsAbandoned = m.siegeHazard()
 	}
 	cast, preferred := m.tryUnitSpell(spells, u)
@@ -144,15 +145,15 @@ func (m *CombatModel) lastShooter(a *Army) int {
 }
 
 func (m *CombatModel) holdWalls(u *ArmyUnit) bool {
-	if m.wallsAbandoned || u.controller() != TeamDefender || !m.InsideAnyWall(u.X, u.Y) {
-		return false
-	}
-	return m.lastShooter(m.DefendingArmy) != 0 || m.lastShooter(m.AttackingArmy) <= 30
+	return !m.wallsAbandoned && u.controller() == TeamDefender && m.InsideAnyWall(u.X, u.Y)
 }
 
-// Once an attacking spell draws the garrison out, dispelling it later in
-// the battle does not restore the defensive orders. Neutrals ignore Mana Leak.
+// Set the order once per defending turn. An archer using its last shot
+// cannot change it mid-turn. Once the defenders leave, they stay out.
 func (m *CombatModel) siegeHazard() bool {
+	if m.lastShooter(m.AttackingArmy) > 30 && m.lastShooter(m.DefendingArmy) == 0 {
+		return true
+	}
 	for _, v := range m.MagicVortexes {
 		if v.Team == TeamAttacker {
 			return true
