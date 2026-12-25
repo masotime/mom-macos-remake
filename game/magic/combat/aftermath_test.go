@@ -42,8 +42,8 @@ func TestAftermathReanimation(t *testing.T) {
 			m.GetArmy(a).KillUnit(a)
 		}
 		m.FinishCombat(CombatStateAttackerWin)
-		if m.DefeatedDefenders != 1 || (kind == DamageNormal) != (u.GetHealth() == u.GetMaxHealth()) || (kind == DamageNormal) != (m.Zombies == 1) || (kind == DamageUndead) != (len(m.UndeadUnits) == 1 && v.IsUndead() && v.GetHealth() == v.GetMaxHealth()) {
-			t.Errorf("%v: allied %d, enemy %d, zombies %d, raised %d", kind, u.GetHealth(), v.GetHealth(), m.Zombies, len(m.UndeadUnits))
+		if m.DefeatedDefenders != 1 || (kind == DamageNormal) != (u.GetHealth() == u.GetMaxHealth()) || (kind == DamageNormal) != (len(m.ZombieSources) == 1 && m.ZombieSources[0] == v.Unit) || (kind == DamageUndead) != (len(m.UndeadUnits) == 1 && v.IsUndead() && v.GetHealth() == v.GetMaxHealth()) {
+			t.Errorf("%v: allied %d, enemy %d, zombies %d, raised %d", kind, u.GetHealth(), v.GetHealth(), len(m.ZombieSources), len(m.UndeadUnits))
 		}
 	}
 }
@@ -104,7 +104,7 @@ func TestLastSlotForZombieOrDrained(t *testing.T) {
 	m.AttackingArmy.KillUnit(u)
 	m.DefendingArmy.KillUnit(v)
 	m.FinishCombat(CombatStateAttackerWin)
-	if m.Zombies != 1 || len(m.UndeadUnits) != 0 {
+	if len(m.ZombieSources) != 1 || len(m.UndeadUnits) != 0 {
 		t.Error("skipped first slot to raise a drained unit")
 	}
 }
@@ -170,5 +170,19 @@ func TestStalemateSettlesConfusionAndRegeneration(t *testing.T) {
 	m.FinishCombat(CombatStateStalemate)
 	if a.GetHealth() != 0 || b.GetHealth() == 0 || troll.GetDamage() != 0 || m.DefeatedAttackers != 1 || m.DefeatedDefenders != 0 {
 		t.Fatalf("confused units %d/%d HP, troll damage %d", a.GetHealth(), b.GetHealth(), troll.GetDamage())
+	}
+}
+
+func TestActiveSummonAtSettlement(t *testing.T) {
+	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSwordsmen)
+	a := m.AttackingArmy
+	live, dead := a.units[0], a.AddUnit(units.MakeOverworldUnit(units.HighMenSpearmen, 1, 1, data.PlaneArcanus))
+	dead.Model, dead.Team = m, TeamAttacker
+	live.Summoned, dead.Summoned = true, true
+	dead.TakeDamage(dead.GetHealth(), DamageNormal)
+	a.KillUnit(dead)
+	m.FinishCombat(CombatStateAttackerWin)
+	if m.SurvivingSummons != 1 || live.GetHealth() != 0 || dead.GetHealth() != 0 {
+		t.Fatal("summons must count only the living for settlement and leave no overland survivors")
 	}
 }

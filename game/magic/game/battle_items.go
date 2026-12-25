@@ -86,7 +86,7 @@ func (b battleItems) report() string {
 // This keeps the stack registered even if its last survivor is a newly
 // animated enemy. The combat model has already reserved the living slots.
 func joinRaised(m *combat.CombatModel, winner, loser *player.Player, stack *player.UnitStack) []*combat.ArmyUnit {
-	if m.Zombies+len(m.UndeadUnits)+len(m.Captured) == 0 {
+	if len(m.ZombieSources)+len(m.UndeadUnits)+len(m.Captured) == 0 {
 		return nil
 	}
 	var raised []*combat.ArmyUnit
@@ -114,7 +114,7 @@ func joinRaised(m *combat.CombatModel, winner, loser *player.Player, stack *play
 		enlist(a.Unit)
 		a.Unit.AdjustHealth(a.Unit.GetDamage())
 	}
-	for range m.Zombies {
+	for range m.ZombieSources {
 		enlist(units.MakeOverworldUnitFromUnit(units.Zombie, x, y, plane, winner.GetBanner(), winner.MakeExperienceInfo(), winner.MakeUnitEnchantmentProvider()))
 	}
 	return raised

@@ -1748,7 +1748,8 @@ type CombatModel struct {
     UndeadUnits []*ArmyUnit
     Captured []*ArmyUnit
     Erased map[units.StackUnit]bool
-    Zombies int
+    ZombieSources []units.StackUnit
+    SurvivingSummons int
 
     Events chan CombatEvent
 

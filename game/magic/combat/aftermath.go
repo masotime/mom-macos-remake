@@ -95,6 +95,11 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 			army.Uncredited[u.Unit] = true
 		}
 		if u.Summoned {
+			// Combat-only troops still occupy a live battle slot for the
+			// city's raze decision, but have no place on the campaign map.
+			if u.GetHealth() > 0 {
+				m.SurvivingSummons++
+			}
 			u.Unit.AdjustHealth(-u.GetHealth())
 			lost++
 			continue
@@ -176,7 +181,7 @@ func (m *CombatModel) raiseAfterBattle(winner, loser *Army, free int) {
 				m.UndeadUnits = append(m.UndeadUnits, u)
 				army.KilledUnits = slices.DeleteFunc(army.KilledUnits, func(k *ArmyUnit) bool { return u == k })
 			case mastery && u.DeathReason() == DamageNormal && u.GetRace() != data.RaceFantastic:
-				m.Zombies++
+				m.ZombieSources = append(m.ZombieSources, u.Unit)
 			default:
 				continue
 			}

@@ -14,7 +14,7 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/set"
 )
 
-func (g *Game) resolveTown(yield coroutine.YieldFunc, attacker *player.Player, stack *player.UnitStack, defender *player.Player, town *city.City) cityResult {
+func (g *Game) resolveTown(yield coroutine.YieldFunc, attacker *player.Player, stack *player.UnitStack, defender *player.Player, town *city.City, battle *townBattle) cityResult {
 	result := cityCaptured
 	switch {
 	case attacker.IsNeutral() && !stack.IsEmpty() && stack.Units()[0].GetRace() == data.RaceFantastic:
@@ -25,8 +25,11 @@ func (g *Game) resolveTown(yield coroutine.YieldFunc, attacker *player.Player, s
 		if g.confirmRazeTown(yield, town) {
 			result = cityRazed
 		}
-	case !attacker.IsNeutral() && g.Model.computerRazes(attacker, defender, stack, town):
-		result = cityRazed
+	case !attacker.IsNeutral() && !defender.IsNeutral():
+		forces := g.Model.razeForces(attacker, defender, stack, town, battle)
+		if dice.IntN(100) < forces.chance(attacker, defender) {
+			result = cityRazed
+		}
 	}
 	g.takeCity(attacker, defender, town, result)
 	return result

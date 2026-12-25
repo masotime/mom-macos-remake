@@ -68,7 +68,9 @@ func TestUndeadJoinCorrectStack(t *testing.T) {
 	blue.AddUnitToStack(stack, blue.UpdateUnit(units.MakeOverworldUnit(units.HighMenSwordsmen, 2, 4, data.PlaneArcanus)))
 	target := armyMember(red, units.HighMenSwordsmen, 3)
 	target.SetUndead()
-	joinRaised(&combat.CombatModel{UndeadUnits: []*combat.ArmyUnit{{Unit: target}}, Zombies: 1}, blue, red, stack)
+	corpse := armyMember(red, units.HighMenSpearmen, 3)
+	corpse.AdjustHealth(-corpse.GetHealth())
+	joinRaised(&combat.CombatModel{UndeadUnits: []*combat.ArmyUnit{{Unit: target}}, ZombieSources: []units.StackUnit{corpse}}, blue, red, stack)
 	if len(stack.Units()) != 3 || len(other.Units()) != 1 || target.GetBanner() != blue.GetBanner() || target.GetX() != 2 || red.FindStackByUnit(target) != nil || blue.FindStackByUnit(target) != stack || stack.Units()[2].GetExperience() != 0 {
 		t.Fatal("raised troops in wrong company or duplicate ownership")
 	}

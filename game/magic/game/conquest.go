@@ -2,12 +2,14 @@ package game
 
 import (
 	"fmt"
+	"image"
 	"slices"
 	"strings"
 
 	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
@@ -361,10 +363,77 @@ func (g *Game) finishConquest(yield coroutine.YieldFunc, e *conquestEvent) {
 	g.endCampaign(yield, nil)
 }
 
-func (p *GameModel) computerRazes(attacker, defender *player.Player, stack *player.UnitStack, town *city.City) bool {
-	if defender.IsNeutral() {
-		return false
+type townBattle struct {
+	combat  *combat.CombatModel
+	guards  *player.UnitStack
+	retreat []escapeMove
+	raised  []*combat.ArmyUnit
+}
+
+type razeTally struct{ active, own, enemy int }
+
+// Combat_End decides whether to raze before removing dead overland units.
+// The small-force bonus uses active battle slots on both sides. The ratio
+// uses the entire island roster, with recalls and conversions already applied.
+func (m *GameModel) razeForces(attacker, defender *player.Player, stack *player.UnitStack, town *city.City, battle *townBattle) razeTally {
+	land := m.GetMap(town.Plane).Map.FindContinent(town.X, town.Y)
+	onIsland := func(x, y int, plane data.Plane) bool {
+		return plane == town.Plane && land.Contains(image.Pt(x, y))
 	}
+	live := func(s *player.UnitStack) int {
+		n := 0
+		if s != nil {
+			for _, u := range s.Units() {
+				if u.GetHealth() > 0 {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	active := live(stack)
+	// Apply pending moves just for this census. The actual stacks still
+	// need their original membership for the battle report and hero loot.
+	here := map[units.StackUnit]bool{}
+	if battle != nil {
+		fight := battle.combat
+		active += live(battle.guards) + fight.SurvivingSummons
+		for _, u := range fight.ZombieSources {
+			here[u] = false
+		}
+		for _, u := range battle.raised {
+			here[u.Unit] = true
+		}
+		for _, r := range battle.retreat {
+			here[r.unit] = land.Contains(r.to)
+		}
+		// Recalled attackers temporarily have no wizard until settlement.
+		for _, u := range fight.AttackingArmy.RecalledUnits {
+			here[u.Unit] = false
+		}
+		if home := defender.FindSummoningCity(); home != nil {
+			for _, u := range fight.DefendingArmy.RecalledUnits {
+				here[u.Unit] = onIsland(home.X, home.Y, home.Plane)
+			}
+		}
+	}
+	count := func(p *player.Player) int {
+		n := 0
+		for u := range p.Units() {
+			present, changed := here[u]
+			if !changed {
+				present = onIsland(u.GetX(), u.GetY(), u.GetPlane())
+			}
+			if present {
+				n++
+			}
+		}
+		return n
+	}
+	return razeTally{active: active, own: count(attacker), enemy: count(defender)}
+}
+
+func (f razeTally) chance(attacker, defender *player.Player) int {
 	score := 0
 	switch attacker.Personality {
 	case player.Maniacal:
@@ -379,36 +448,19 @@ func (p *GameModel) computerRazes(attacker, defender *player.Player, stack *play
 	case player.Peaceful:
 		score = -200
 	}
-	survivors := 0
-	for _, u := range stack.Units() {
-		if u.GetHealth() > 0 {
-			survivors++
-		}
-	}
-	if survivors < 3 {
+	if f.active < 3 {
 		score += 10
 	}
-	count := func(w *player.Player) int {
-		n := 0
-		for _, s := range p.FindStacksOnContinent(town.X, town.Y, town.Plane, w) {
-			for _, u := range s.Units() {
-				if u.GetHealth() > 0 {
-					n++
-				}
-			}
-		}
-		return n
-	}
-	enemies := count(defender)
-	if enemies == 0 {
+	// Keep 1.31's counterintuitive ratio and separate no-enemy branch.
+	if f.enemy == 0 {
 		score -= 200
 	} else {
-		score += count(attacker)*50/enemies - 50
+		score += f.own*50/f.enemy - 50
 	}
 	if attacker.Personality == player.Chaotic {
 		score = max(score, 10)
 	}
-	return dice.IntN(100) < score
+	return min(100, max(0, score))
 }
 
 func returnCapital(w *player.Player, town *city.City) {

@@ -3502,7 +3502,7 @@ func (game *Game) moveCamera(yield coroutine.YieldFunc, move GameEventMoveCamera
 
 // An unguarded town has no tactical combat or collateral damage phase.
 func (game *Game) defeatCity(yield coroutine.YieldFunc, attacker *playerlib.Player, stack *playerlib.UnitStack, defender *playerlib.Player, city *citylib.City) {
-    result := game.resolveTown(yield, attacker, stack, defender, city)
+    result := game.resolveTown(yield, attacker, stack, defender, city, nil)
     if result.rampage() { removeRampage(attacker, stack) }
 }
 
@@ -4783,8 +4783,10 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
     attackerStack.ExhaustMoves()
     for _, group := range groups { group.ExhaustMoves() }
+    var retreat []escapeMove
     if state == combat.CombatStateDefenderFlee {
         moves, lost := game.Model.planRetreat(defender, defenderStack, recalledDefenders)
+        retreat = moves
         combatModel.DiedWhileFleeing += lost
         defeatedDefenders += lost
         for _, group := range groups { defer game.Model.completeRetreat(defender, group, moves) }
@@ -4804,7 +4806,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     if state.HoldsField(combat.TeamAttacker) {
         winner, loser := battleFame(attacker, defender, defenderStack, defeatedDefenders, defendingArmy.Uncredited)
         if zone.City != nil {
-            result = game.resolveTown(yield, attacker, attackerStack, defender, zone.City)
+            battle := &townBattle{combat: combatModel, guards: defenderStack, retreat: retreat, raised: raised}
+            result = game.resolveTown(yield, attacker, attackerStack, defender, zone.City, battle)
             // Leave the combatants available for control changes and casualty accounting.
             if result.rampage() { defer removeRampage(attacker, attackerStack) }
         }

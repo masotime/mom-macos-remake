@@ -8,6 +8,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/banish"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
+	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
@@ -211,7 +212,7 @@ func TestOutpostLossNotice(t *testing.T) {
 		home := conquestTown(b, 2, true)
 		post := conquestTown(b, 1, false)
 		post.Name, post.Outpost, post.Population = "Willow", true, 300
-		if g.resolveTown(nil, a, nil, b, post) != cityRazed || len(b.Cities) != 1 || b.Cities[home.GetPlanePoint()] != home || len(a.Cities) != 0 {
+		if g.resolveTown(nil, a, nil, b, post, nil) != cityRazed || len(b.Cities) != 1 || b.Cities[home.GetPlanePoint()] != home || len(a.Cities) != 0 {
 			t.Fatal("outpost retained or occupied")
 		}
 		if a.Gold != 32 || a.Fame != 6 || b.Gold != 90 || b.Fame != 7 {
@@ -373,5 +374,91 @@ func TestCityCurseBilledToCaster(t *testing.T) {
 	c.CancelEnchantment(data.CityEnchantmentPestilence, a.GetBanner())
 	if x, y := a.TotalEnchantmentUpkeep(g.Model), b.TotalEnchantmentUpkeep(g.Model); x != 0 || y != 2 {
 		t.Fatalf("after dispel attacker pays %d, defender pays %d, want 0 and 2", x, y)
+	}
+}
+
+func TestRazeBeforeCasualtyCleanup(t *testing.T) {
+	g, defender, attacker, _ := turnWorld()
+	attacker.Personality = player.Aggressive
+	town := defender.GetCities()[0]
+	for range 4 {
+		armyMember(attacker, units.OrcSwordsmen, 5)
+	}
+	stack := attacker.FindStack(5, 4, data.PlaneArcanus)
+	guard := armyMember(defender, units.OrcSpearmen, town.X)
+	guard.AdjustHealth(-guard.GetHealth())
+	// At 4:1 all hundred faces pass. At 4:0 none do.
+	battle := &townBattle{combat: &combat.CombatModel{AttackingArmy: &combat.Army{}, DefendingArmy: &combat.Army{}}, guards: defender.FindStackByUnit(guard)}
+	if g.Model.razeForces(attacker, defender, stack, town, battle).chance(attacker, defender) != 100 {
+		t.Fatal("dead garrison disappeared before the raze decision")
+	}
+	defender.RemoveUnit(guard)
+	if g.Model.razeForces(attacker, defender, stack, town, nil).chance(attacker, defender) != 0 {
+		t.Fatal("unguarded city treated as contested")
+	}
+}
+
+func TestRazeOnSettlementIsland(t *testing.T) {
+	g, defender, attacker, _ := turnWorld()
+	town := defender.GetCities()[0]
+	home := conquestTown(defender, 0, false)
+	home.AddBuilding(building.BuildingSummoningCircle)
+	clear(g.Model.ArcanusMap.Map.Terrain[3])
+	clear(g.Model.ArcanusMap.Map.Terrain[11])
+	attacking := armyMember(attacker, units.OrcSwordsmen, 5)
+	recalled := armyMember(attacker, units.OrcSwordsmen, 5)
+	fallen := armyMember(attacker, units.OrcSwordsmen, 5)
+	fallen.AdjustHealth(-fallen.GetHealth())
+	stack := attacker.FindStackByUnit(attacking)
+	guard := func() units.StackUnit { return armyMember(defender, units.OrcSpearmen, town.X) }
+	corpse, slain, retreating, recalledGuard := guard(), guard(), guard(), guard()
+	corpse.AdjustHealth(-corpse.GetHealth())
+	slain.AdjustHealth(-slain.GetHealth())
+	fight := &combat.CombatModel{
+		AttackingArmy:    &combat.Army{RecalledUnits: []*combat.ArmyUnit{{Unit: recalled}}},
+		DefendingArmy:    &combat.Army{RecalledUnits: []*combat.ArmyUnit{{Unit: recalledGuard}}},
+		ZombieSources:    []units.StackUnit{corpse},
+		SurvivingSummons: 1,
+	}
+	battle := &townBattle{
+		combat:  fight,
+		guards:  defender.FindStackByUnit(slain),
+		retreat: []escapeMove{{unit: retreating, to: image.Pt(3, 4)}},
+		raised:  joinRaised(fight, attacker, defender, stack),
+	}
+	// The two recalls and the escaping defender remain active, but their
+	// overland records no longer count on this island. The fallen soldiers
+	// count until removal, with the zombie changing sides exactly once.
+	got := g.Model.razeForces(attacker, defender, stack, town, battle)
+	if want := (razeTally{active: 6, own: 3, enemy: 1}); got != want {
+		t.Fatalf("town forces %+v, want %+v", got, want)
+	}
+	if retreating.GetX() != town.X || defender.FindStackByUnit(corpse) != battle.guards || recalled.GetX() != 5 {
+		t.Fatal("census moved a participant ahead of the battle report")
+	}
+}
+
+func TestRazePersonalities(t *testing.T) {
+	_, d, a, _ := turnWorld()
+	a.AwarePlayer(d)
+	for _, tc := range []struct {
+		p      player.Personality
+		bias   int
+		troops razeTally
+		want   int
+	}{
+		{player.Lawful, 0, razeTally{2, 3, 1}, 0},
+		{player.Lawful, -1, razeTally{2, 3, 2}, 60},
+		{player.Lawful, 1, razeTally{3, 3, 2}, 50},
+		{player.Peaceful, 0, razeTally{3, 6, 1}, 50},
+		{player.Chaotic, 0, razeTally{3, 1, 0}, 10},
+		{player.Maniacal, 0, razeTally{2, 2, 3}, 18},
+		{player.Ruthless, 0, razeTally{3, 2, 2}, 10},
+	} {
+		a.Personality = tc.p
+		a.PlayerRelations[d].HiddenRelation = tc.bias
+		if got := tc.troops.chance(a, d); got != tc.want {
+			t.Errorf("%+v: got %d", tc, got)
+		}
 	}
 }
