@@ -147,8 +147,30 @@ func TestSurveyLairAndLandValue(t *testing.T) {
 	p.ArcanusFog[3][1] = data.FogTypeVisible
 	b = surveyLand(p, w, data.MagicSetting(1))[home.GetPlanePoint()]
 	want := 2*(units.WarBear.StrategicCost()/10) + units.Sprites.StrategicCost()/10
-	if b.assets != 0 || b.opposing != want || want == defenderRating(guards) {
+	if b.assets != 9 || b.opposing != want || want == defenderRating(guards) {
 		t.Fatal(*b, want)
+	}
+}
+
+func TestLandBalanceCombinesFriendlyTownsBeforeDivision(t *testing.T) {
+	p := testPlayer()
+	first := p.AddCity(testCity("West", 1, 1))
+	second := p.AddCity(testCity("East", 3, 1))
+	foreign := testCity("South", 2, 1)
+	first.Population, second.Population, foreign.Population = 9000, 15000, 7000
+	p.ArcanusFog[2][1] = data.FogTypeVisible
+	m := &maplib.Map{Map: terrain.MakeMap(6, 6)}
+	for x := 1; x <= 3; x++ {
+		m.Map.Terrain[x][1] = terrain.TileGrasslands1.Index(data.PlaneArcanus)
+	}
+	w := armySurveyWorld{&stubAIServices{}, []*city.City{first, second, foreign}, m}
+	for range 2 {
+		b := surveyLand(p, w, data.MagicSettingNormal)[first.GetPlanePoint()]
+		b.own, b.opposing = 41, 1
+		if b.assets != 24 || b.margin() != 13 {
+			t.Fatalf("assets %d, balance %d", b.assets, b.margin())
+		}
+		slices.Reverse(w.towns)
 	}
 }
 

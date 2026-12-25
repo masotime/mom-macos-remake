@@ -147,16 +147,11 @@ func surveyLand(p *player.Player, w player.AIServices, magic data.MagicSetting) 
 		}
 	}
 	out.countArmies(p, w.GetEnemies(p))
-	// The last known town on the continent assigns (rather than adds)
-	// the overhead. A foreign town assigns zero to our side.
-	for _, town := range w.AllCities() {
+	// Sum friendly settlements and nodes before dividing by ten in margin.
+	for _, town := range p.Cities {
 		if b := out[town.GetPlanePoint()]; b != nil {
-			if p.FindCity(town.X, town.Y, town.Plane) == town {
-				b.settled = true
-				b.assets = townValue(town, 2*int(w.GetTurnNumber()))
-			} else if p.GetFog(town.Plane).GetFog(town.X, town.Y) != data.FogTypeUnexplored {
-				b.assets = 0
-			}
+			b.settled = true
+			b.assets += townValue(town, 2*int(w.GetTurnNumber()))
 		}
 	}
 	for _, z := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
