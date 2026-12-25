@@ -245,6 +245,7 @@ func MakeModelFromSerialized(
 
     model.ArcanusMap = maplib.ReconstructMap(serializedGame.Arcanus, terrainData, model, wizards, data.PlaneArcanus)
     model.MyrrorMap = maplib.ReconstructMap(serializedGame.Myrror, terrainData, model, wizards, data.PlaneMyrror)
+    maplib.IndexEncounters(model.ArcanusMap, model.MyrrorMap)
 
     for _, initializer := range cityInitializers {
         initializer(model.ArcanusMap, model.MyrrorMap)

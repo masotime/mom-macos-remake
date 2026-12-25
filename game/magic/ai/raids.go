@@ -3,9 +3,11 @@ package ai
 import (
 	"cmp"
 	"image"
+	"math/rand/v2"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
@@ -26,9 +28,49 @@ func tickRaid(counter *int, threshold, difficulty int, roll func(int) int) bool 
 	return true
 }
 
-type raidSite struct {
-	pos   data.PlanePoint
-	realm data.MagicType
+func rampageSource(record maplib.EncounterRecord) bool {
+	e := record.Site
+	if e == nil || len(e.Units) == 0 {
+		return false
+	}
+	// The first roster entry doubles as the DOS empty-guard marker.
+	first := e.Units[0]
+	return !first.Equals(units.HeroBrax) && (first.Race != data.RaceFantastic || first.Realm != data.LifeMagic)
+}
+
+func monsterSource(table []maplib.EncounterRecord, regions map[data.PlanePoint]occupiedRegion, home data.Plane, roll func(int) int) *maplib.EncounterRecord {
+	// The original die cannot address very large Studio maps. Keep all
+	// their sites eligible, independently of Go's map iteration order.
+	if len(table) > maplib.EncounterSlots {
+		var candidates []int
+		for i, record := range table {
+			if rampageSource(record) && regions[record.Point].settled {
+				candidates = append(candidates, i)
+			}
+		}
+		if len(candidates) == 0 {
+			return nil
+		}
+		return &table[candidates[rand.IntN(len(candidates))]]
+	}
+	for attempt := 1; attempt <= 1000; attempt++ {
+		record := &table[roll(len(table))]
+		if !rampageSource(*record) || !regions[record.Point].settled {
+			continue
+		}
+		// The 1.31 plane retry rolls again without clearing the chosen
+		// site. Bound it for fixed dice. Attempt 1,000 is too late.
+		for range 1000 {
+			if roll(3) == 0 || record.Point.Plane == home {
+				break
+			}
+		}
+		if attempt == 1000 {
+			return nil
+		}
+		return record
+	}
+	return nil
 }
 
 func (s *RaidSchedule) advance(self *player.Player, services player.AIServices, roll func(int) int) {
@@ -39,60 +81,40 @@ func (s *RaidSchedule) advance(self *player.Player, services player.AIServices, 
 			s.Monsters += 15
 		}
 	}
-	var sites []raidSite
-	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
-		world := services.GetMap(plane)
-		if world == nil {
-			continue
-		}
-		for _, p := range world.GetEncounterLocations() {
-			site := world.GetEncounter(p.X, p.Y)
-			if site == nil || len(site.Units) == 0 {
-				continue
-			}
-			first := site.Units[0]
-			realm := first.Realm
-			if first.Race != data.RaceFantastic {
-				realm = data.DeathMagic
-			}
-			if realm == data.LifeMagic {
-				continue
-			}
-			sites = append(sites, raidSite{data.PlanePoint{X: p.X, Y: p.Y, Plane: plane}, realm})
-		}
-	}
-	if len(sites) == 0 || !tickRaid(&s.Monsters, 50-5*difficulty, difficulty, roll) || turn < 50 {
+	table := maplib.IndexEncounters(services.GetMap(data.PlaneArcanus), services.GetMap(data.PlaneMyrror))
+	if !slices.ContainsFunc(table, rampageSource) || !tickRaid(&s.Monsters, 50-5*difficulty, difficulty, roll) || turn < 50 {
 		return
 	}
-	// A monster site needs a wizard town on its own landmass. Choose
-	// uniformly among eligible sites, then test the exit square once.
-	var chosen raidSite
-	count := 0
-	var halve bool
-	regions := wizardRegions(services, self)
-	for _, site := range sites {
-		region := regions[site.pos]
-		if !region.settled {
-			continue
-		}
-		count++
-		if roll(count) == 0 {
-			chosen = site
-			halve = region.rivalFortress && !region.humanFortress
+	enemies := services.GetEnemies(self)
+	regions := wizardRegions(services, enemies)
+	home := data.PlaneArcanus
+	for _, p := range enemies {
+		if p.IsHuman() {
+			if c := p.FindFortressCity(); c != nil {
+				home = c.Plane
+			}
+			break
 		}
 	}
-	if count == 0 {
+	chosen := monsterSource(table, regions, home, roll)
+	if chosen == nil {
 		return
 	}
-	dest, ok := raidExit(chosen.pos, services)
+	region := regions[chosen.Point]
+	first := chosen.Site.Units[0]
+	realm := first.Realm
+	if first.Race != data.RaceFantastic {
+		realm = data.DeathMagic
+	}
+	dest, ok := raidExit(chosen.Point, services)
 	if !ok {
 		return
 	}
 	budget := (roll(difficulty+1) + roll(difficulty+1) + 2) * int(turn) / 5
-	if halve {
+	if region.rivalFortress && !region.humanFortress {
 		budget /= 2
 	}
-	for _, monster := range rampage(chosen.realm, budget, roll) {
+	for _, monster := range rampage(realm, budget, roll) {
 		if !deployBandMember(self, dest, monster, 0) {
 			break
 		}
@@ -105,9 +127,8 @@ type occupiedRegion struct {
 
 // Build this index only when one of the counters matures. Land can
 // change between months, including across the map seam.
-func wizardRegions(services player.AIServices, self *player.Player) map[data.PlanePoint]occupiedRegion {
+func wizardRegions(services player.AIServices, enemies []*player.Player) map[data.PlanePoint]occupiedRegion {
 	regions := make(map[data.PlanePoint]occupiedRegion)
-	enemies := services.GetEnemies(self)
 	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
 		world := services.GetMap(plane)
 		if world == nil {
@@ -188,7 +209,7 @@ func raidExperience(turn uint64) int {
 }
 
 func launchRaid(self *player.Player, services player.AIServices, difficulty int, turn uint64, roll func(int) int) bool {
-	regions := wizardRegions(services, self)
+	regions := wizardRegions(services, services.GetEnemies(self))
 	cities := self.GetCities()
 	// Sample without replacement instead of repeatedly drawing ineligible
 	// towns. A failed city search advances the monster clock.

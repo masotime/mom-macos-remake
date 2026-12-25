@@ -43,16 +43,13 @@ func removeRampage(p *player.Player, stack *player.UnitStack) {
 	}
 }
 
-func (m *GameModel) roomForRuins() bool {
-	// DOS allocates a separate record per entrance, even when two
-	// planes begin with identical guards and treasure.
-	count := 0
-	for _, world := range []*maplib.Map{m.ArcanusMap, m.MyrrorMap} {
-		if world != nil {
-			count += len(world.GetEncounterLocations())
+func (m *GameModel) ruinsSlot() int {
+	for i, record := range maplib.IndexEncounters(m.ArcanusMap, m.MyrrorMap) {
+		if i < maplib.EncounterSlots && record.Site == nil {
+			return i + 1
 		}
 	}
-	return count < 102
+	return 0
 }
 
 // Rampage_Combat_City keeps the two most expensive surviving types,
@@ -94,10 +91,8 @@ func (m *GameModel) monsterVictory(stack *player.UnitStack, defender *player.Pla
 	if fought && town.Outpost {
 		return cityRuins
 	}
-	if town.HasFortress() {
-		return cityPillaged
-	}
-	if roll(2) == 0 || !m.roomForRuins() {
+	slot := m.ruinsSlot()
+	if roll(2) == 0 || slot == 0 || town.HasFortress() {
 		if town.Outpost {
 			return cityRuins
 		}
@@ -109,7 +104,7 @@ func (m *GameModel) monsterVictory(stack *player.UnitStack, defender *player.Pla
 		world.ExtraMap[pt] = make(map[maplib.ExtraKind]maplib.ExtraTile)
 	}
 	world.ExtraMap[pt][maplib.ExtraKindEncounter] = &maplib.ExtraEncounter{
-		Type: maplib.EncounterTypeRuins, Units: ruinsGuards(stack),
+		Slot: slot, Type: maplib.EncounterTypeRuins, Units: ruinsGuards(stack),
 		Treasure: &maplib.TreasurePlan{Gold: defender.ComputePlunderedGold(town)}, ExploredBy: set.MakeSet[maplib.Wizard](),
 	}
 	return cityRuins

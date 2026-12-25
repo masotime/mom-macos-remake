@@ -207,7 +207,7 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 		}
 		total++
 		e := m.GetMap(data.Plane(lair.Plane)).GetEncounter(int(lair.X), int(lair.Y))
-		if e == nil || e.ExploredBy.Contains(human) != (lair.Flags&6 != 0) ||
+		if e == nil || e.Slot != i+1 || e.ExploredBy.Contains(human) != (lair.Flags&6 != 0) ||
 			(e.FoughtBy != nil && e.FoughtBy.Contains(human)) != (lair.Flags&4 != 0) ||
 			len(e.Units) != int(lair.Guard1_unit_count&15)+int(lair.Guard2_unit_count&15) {
 			t.Fatal("encounter scouting or remaining guards changed", i)

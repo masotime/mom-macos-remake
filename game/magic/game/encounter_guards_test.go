@@ -63,11 +63,11 @@ func TestRoomForRuinsCountsBothTowerEntrances(t *testing.T) {
 	for i := 6; i < 95; i++ {
 		add(m.ArcanusMap, i, maplib.EncounterTypeRuins)
 	}
-	if !m.roomForRuins() {
+	if m.ruinsSlot() != maplib.EncounterSlots {
 		t.Fatal("last slot unavailable")
 	}
 	add(m.MyrrorMap, 6, maplib.EncounterTypeRuins)
-	if m.roomForRuins() {
+	if m.ruinsSlot() != 0 {
 		t.Fatal("tower twin did not take its own record")
 	}
 }

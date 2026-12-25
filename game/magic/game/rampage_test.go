@@ -42,6 +42,9 @@ func TestMonsterRuinsAndRecoveredGold(t *testing.T) {
 	p := m.Players[0]
 	c := p.GetCities()[0]
 	p.Gold = 71
+	for _, slot := range []int{1, 3} {
+		m.MyrrorMap.ExtraMap[image.Pt(slot, 2)] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindEncounter: &maplib.ExtraEncounter{Slot: slot}}
+	}
 	g := Game{Model: m, WatchMode: true}
 	s := monsterStack(n, units.GreatDrake, units.HellHounds, units.Hydra, units.Sprites, units.Hydra, units.SkyDrake)
 	s.Units()[5].AdjustHealth(-1000)
@@ -55,7 +58,7 @@ func TestMonsterRuinsAndRecoveredGold(t *testing.T) {
 	g.takeCity(n, p, c, result)
 	removeRampage(n, s)
 	e := m.ArcanusMap.GetEncounter(6, 4)
-	if e == nil || e.Type != maplib.EncounterTypeRuins || e.ExploredBy == nil || len(e.Units) != 3 || !e.Units[0].Equals(units.GreatDrake) || !e.Units[1].Equals(units.Hydra) || !e.Units[2].Equals(units.Hydra) || e.Treasure.Gold != 71 || e.Treasure.Picks != 0 || e.Treasure.Mana != 0 || p.Gold != 0 || !p.Defeated || len(n.Stacks) != 0 {
+	if e == nil || e.Slot != 2 || e.Type != maplib.EncounterTypeRuins || e.ExploredBy == nil || len(e.Units) != 3 || !e.Units[0].Equals(units.GreatDrake) || !e.Units[1].Equals(units.Hydra) || !e.Units[2].Equals(units.Hydra) || e.Treasure.Gold != 71 || e.Treasure.Picks != 0 || e.Treasure.Mana != 0 || p.Gold != 0 || !p.Defeated || len(n.Stacks) != 0 {
 		t.Fatal("incorrect guards, destruction or treasure")
 	}
 }

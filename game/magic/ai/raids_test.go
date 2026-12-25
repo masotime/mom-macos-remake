@@ -125,3 +125,50 @@ func TestMonsterRollsUseRosterNumbers(t *testing.T) {
 		}
 	}
 }
+
+func TestMonsterSourceDraw(t *testing.T) {
+	table := make([]maplib.EncounterRecord, maplib.EncounterSlots)
+	point := data.PlanePoint{Plane: data.PlaneMyrror, X: 2, Y: 6}
+	regions := map[data.PlanePoint]occupiedRegion{point: {settled: true}}
+	for i, u := range []units.Unit{units.HeroBrax, units.Angel, units.WarBear, units.Hydra} {
+		table[i+1] = maplib.EncounterRecord{Point: point, Site: &maplib.ExtraEncounter{Units: []units.Unit{u}}}
+	}
+	table[3].Point.X++
+	index, planes := 0, 0
+	got := monsterSource(table, regions, data.PlaneArcanus, func(n int) int {
+		switch n {
+		case 102:
+			index++
+			return index - 1
+		case 3:
+			planes++
+			return (3 - planes) % 3
+		default:
+			t.Fatal("unexpected die", n)
+			return 0
+		}
+	})
+	if got != &table[4] || index != 5 || planes != 3 {
+		t.Fatalf("chose %p after %d candidates and %d plane rolls", got, index, planes)
+	}
+	for _, success := range []int{999, 1000, 1001} {
+		draws := 0
+		got = monsterSource(table, regions, data.PlaneMyrror, func(n int) int {
+			if n == 102 {
+				draws++
+				if draws == success {
+					return 4
+				}
+			}
+			return 0
+		})
+		if (got != nil) != (success < 1000) || draws != min(1000, success) {
+			t.Fatal("last draw", success, draws, got)
+		}
+	}
+	large := make([]maplib.EncounterRecord, 602)
+	large[601] = table[4]
+	if monsterSource(large, regions, data.PlaneMyrror, func(int) int { return 0 }) != &large[601] {
+		t.Fatal("Studio lair inaccessible")
+	}
+}

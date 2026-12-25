@@ -286,11 +286,16 @@ func balanceNodeRealms(sites []nodeSite, plane data.Plane, roll func(int) int) {
 }
 
 func (m *Map) placeNodes(arcanus *Map, occupied map[image.Point]bool, magic data.MagicSetting, difficulty data.DifficultySetting) {
-	for _, site := range nodePositions(m, arcanus, occupied) {
+	offset := 12
+	if m.Plane == data.PlaneMyrror {
+		offset += arcanusNodes
+	}
+	for i, site := range nodePositions(m, arcanus, occupied) {
 		p := site.point
 		tile := [...]terrain.Tile{terrain.TileNatureForest, terrain.TileSorceryLake, terrain.TileChaosVolcano}[site.kind]
 		m.Map.Terrain[p.X][p.Y] = tile.Index(m.Plane)
 		node, enc := guardedNode(site.kind, site.zone, magic, difficulty, m.Plane)
+		enc.Slot = offset + i + 1
 		m.ExtraMap[p][ExtraKindMagicNode] = node
 		m.ExtraMap[p][ExtraKindEncounter] = enc
 	}
@@ -319,7 +324,9 @@ func GenerateWorlds(td *terrain.TerrainData, size int, magic data.MagicSetting, 
 		towers = append(towers, p)
 		for _, m := range []*Map{a, b} {
 			m.Map.Terrain[p.X][p.Y] = terrain.TileGrasslands1.Index(m.Plane)
-			m.ExtraMap[p][ExtraKindEncounter] = makeEncounter(EncounterTypePlaneTower, difficulty, false, m.Plane)
+			enc := makeEncounter(EncounterTypePlaneTower, difficulty, false, m.Plane)
+			enc.Slot = len(towers) + 6*int(m.Plane)
+			m.ExtraMap[p][ExtraKindEncounter] = enc
 		}
 	}
 	MatchTowers(a, b)
@@ -336,7 +343,9 @@ func GenerateWorlds(td *terrain.TerrainData, size int, magic data.MagicSetting, 
 			}
 			p := randomSite()
 			if m.baseType(p) != terrain.Ocean && m.separated(p, points, 2) {
-				m.ExtraMap[p][ExtraKindEncounter] = makeEncounter(randomEncounterType(), difficulty, i >= 25, m.Plane)
+				enc := makeEncounter(randomEncounterType(), difficulty, i >= 25, m.Plane)
+				enc.Slot = 12 + arcanusNodes + myrrorNodes + i + 1
+				m.ExtraMap[p][ExtraKindEncounter] = enc
 				points = append(points, p)
 				break
 			}

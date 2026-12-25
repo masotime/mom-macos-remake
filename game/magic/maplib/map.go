@@ -314,6 +314,7 @@ func randomEncounterType() EncounterType {
 
 // lair, plane tower, etc and also the initial enemies on nodes
 type ExtraEncounter struct {
+    Slot int // one-based world record, zero before assignment in an older save or draft
     Type EncounterType
     weak bool // generation tier for Map Studio layouts, irrelevant once guards have been rolled
     Units []units.Unit

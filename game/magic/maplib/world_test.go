@@ -33,6 +33,7 @@ func TestWorldBudgets(t *testing.T) {
 		}
 		a, b := GenerateWorlds(td, size, data.MagicSettingNormal, data.DifficultyAverage, nil)
 		occupied := make(map[image.Point]bool)
+		slots := [100]bool{}
 		sites := 0
 		for _, m := range []*Map{a, b} {
 			if m.Width() != 60 || m.Height() != 40 {
@@ -59,9 +60,17 @@ func TestWorldBudgets(t *testing.T) {
 			}
 			towers := 0
 			for _, p := range m.GetEncounterLocations() {
-				if e := m.GetEncounter(p.X, p.Y); e.Type == EncounterTypePlaneTower {
+				e := m.GetEncounter(p.X, p.Y)
+				if e.Slot < 1 || e.Slot >= len(slots) || slots[e.Slot] {
+					t.Fatal("invalid or duplicate encounter slot", e.Slot)
+				}
+				slots[e.Slot] = true
+				if (e.Slot <= 12) != (e.Type == EncounterTypePlaneTower) || (e.Slot >= 13 && e.Slot <= 42) != (m.GetMagicNode(p.X, p.Y) != nil) {
+					t.Fatal("wrong encounter block", e.Type, e.Slot)
+				}
+				if e.Type == EncounterTypePlaneTower {
 					towers++
-					if twin := a.GetEncounter(p.X, p.Y); twin == nil || twin.Type != e.Type || !reflect.DeepEqual(e.Units, twin.Units) || !reflect.DeepEqual(e.Treasure, twin.Treasure) {
+					if twin := a.GetEncounter(p.X, p.Y); twin == nil || e.Slot != twin.Slot+int(m.Plane)*6 || twin.Type != e.Type || !reflect.DeepEqual(e.Units, twin.Units) || !reflect.DeepEqual(e.Treasure, twin.Treasure) {
 						t.Fatal("unmatched tower", p)
 					}
 				}

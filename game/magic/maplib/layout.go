@@ -257,5 +257,6 @@ func (w *WorldLayout) BuildWorlds(td *terrain.TerrainData, magic data.MagicSetti
 		}
 	}
 	MatchTowers(d.Maps[0], d.Maps[1])
+	IndexEncounters(d.Maps[0], d.Maps[1])
 	return d.Maps[0], d.Maps[1]
 }

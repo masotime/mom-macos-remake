@@ -90,6 +90,9 @@ func (encounter *ExtraEncounter) Serialize() map[string]any {
         "units": serializedUnits,
         "explored_by": banners(encounter.ExploredBy),
     }
+    if encounter.Slot > 0 {
+        out["lair_slot"] = encounter.Slot
+    }
     if fought := banners(encounter.FoughtBy); len(fought) > 0 {
         out["fought_by"] = fought
     }
@@ -138,7 +141,9 @@ func (encounter ExtraEncounter) Reconstruct(raw map[string]any, wizards []Wizard
         }
     }
 
+    slot, _ := raw["lair_slot"].(float64)
     return &ExtraEncounter{
+        Slot: int(slot),
         Treasure: treasure,
         Type: encounterByName(raw["type"].(string)),
         Budget: int(raw["budget"].(float64)),

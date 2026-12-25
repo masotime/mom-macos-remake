@@ -2,6 +2,7 @@ package maplib
 
 import (
 	"encoding/json"
+	"image"
 	"math/rand/v2"
 	"reflect"
 	"testing"
@@ -81,6 +82,7 @@ func TestHoardRolls(t *testing.T) {
 
 func TestEncounterRoundTrip(t *testing.T) {
 	e := makeEncounter(EncounterTypePlaneTower, data.DifficultyAverage, false, data.PlaneArcanus)
+	e.Slot = 8
 	e.Treasure = &TreasurePlan{Gold: 110, Mana: 40, SpellRank: 2, Prisoner: true, Items: []int{400, 800}}
 	wire, err := json.Marshal(e.Serialize())
 	if err != nil {
@@ -91,13 +93,14 @@ func TestEncounterRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	restored := e.Reconstruct(raw, nil)
-	if !reflect.DeepEqual(restored.RollLegacyTreasure(), e.Treasure) || len(restored.Units) != len(e.Units) {
+	if restored.Slot != e.Slot || !reflect.DeepEqual(restored.RollLegacyTreasure(), e.Treasure) || len(restored.Units) != len(e.Units) {
 		t.Fatalf("hoard changed: %+v", restored)
 	}
 	delete(raw, "treasure")
+	delete(raw, "lair_slot")
 	old := e.Reconstruct(raw, nil)
 	first := old.RollLegacyTreasure()
-	if old.RollLegacyTreasure() != first {
+	if old.Slot != 0 || old.RollLegacyTreasure() != first {
 		t.Fatal("rerolled old hoard")
 	}
 }
@@ -138,4 +141,34 @@ func TestScoutedAndFoughtGuards(t *testing.T) {
 	delete(raw, "fought_by")
 	e = e.Reconstruct(raw, wizards)
 	report(a, units.Wraith.Name)
+}
+
+func TestUnnumberedAndClearedEncounters(t *testing.T) {
+	a := &Map{Plane: data.PlaneArcanus, ExtraMap: make(map[image.Point]map[ExtraKind]ExtraTile)}
+	b := &Map{Plane: data.PlaneMyrror, ExtraMap: make(map[image.Point]map[ExtraKind]ExtraTile)}
+	add := func(m *Map, x int, kind EncounterType, slot int) *ExtraEncounter {
+		e := &ExtraEncounter{Type: kind, Slot: slot}
+		m.ExtraMap[image.Pt(x, 1)] = map[ExtraKind]ExtraTile{ExtraKindEncounter: e}
+		return e
+	}
+	tower := add(b, 3, EncounterTypePlaneTower, 0)
+	node := add(a, 1, EncounterTypeChaosNode, 0)
+	high := add(a, 7, EncounterTypeRuins, 2)
+	low := add(a, 2, EncounterTypeRuins, 2)
+	next := add(b, 8, EncounterTypeRuins, 0)
+	records := IndexEncounters(a, b)
+	if len(records) != EncounterSlots || tower.Slot != 1 || low.Slot != 2 || node.Slot != 3 || high.Slot != 4 || next.Slot != 5 {
+		t.Fatal("unstable assignments", tower.Slot, low.Slot, node.Slot, high.Slot, next.Slot)
+	}
+	delete(a.ExtraMap, image.Pt(2, 1))
+	records = IndexEncounters(a, b)
+	if records[1].Site != nil || records[2].Site != node || records[4].Site != next {
+		t.Fatal("clearing a site shifted the remaining rolls")
+	}
+	for i := 10; i < 620; i++ {
+		add(b, i, EncounterTypeRuins, 0)
+	}
+	if records = IndexEncounters(a, b); len(records) != 614 || records[613].Site.Slot != 614 {
+		t.Fatal("truncated large map", len(records))
+	}
 }

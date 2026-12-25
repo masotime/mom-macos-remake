@@ -170,7 +170,7 @@ func (saveGame *SaveGame) ConvertMap(terrainData *terrain.TerrainData, plane dat
         }
     }
 
-    for _, lair := range saveGame.Lairs {
+    for index, lair := range saveGame.Lairs {
         // Square_Has_Lair checks equality with ST_TRUE. Unused records can
         // contain nonzero padding, including invalid coordinates and planes.
         if lair.Intact != 1 || data.Plane(lair.Plane) != plane ||
@@ -224,6 +224,7 @@ func (saveGame *SaveGame) ConvertMap(terrainData *terrain.TerrainData, plane dat
         }
 
         encounter := &maplib.ExtraEncounter{
+            Slot: index + 1,
             Treasure: reward,
             Type: encounterType,
             Budget: budget,

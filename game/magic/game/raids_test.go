@@ -112,6 +112,11 @@ func TestRampageGatesAndFailedRaid(t *testing.T) {
 		t.Fatal("Life site advanced clock")
 	}
 	source.Units = []units.Unit{units.WarBear}
+	// Populate enough of the shared table for the random integration
+	// check. The last unsuccessful draw is tested with fixed dice in ai.
+	for x := 8; x < 13; x++ {
+		m.ArcanusMap.ExtraMap[image.Pt(x, 7)] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindEncounter: &maplib.ExtraEncounter{Units: []units.Unit{units.WarBear}}}
+	}
 	r.Schedule.Monsters = 39
 	m.TurnNumber = 49
 	r.PostUpdate(n, m)
