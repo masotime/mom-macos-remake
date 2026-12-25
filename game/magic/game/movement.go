@@ -46,7 +46,7 @@ func (m *GameModel) findPath(oldX, oldY, newX, newY int, owner *player.Player, s
 			}
 		}
 	}
-	cost := func(_, _, x, y int) float64 {
+	cost := func(x, y int) float64 {
 		if y < 0 || y >= world.Height() {
 			return pathfinding.Infinity
 		}
@@ -76,12 +76,7 @@ func (m *GameModel) findPath(oldX, oldY, newX, newY int, owner *player.Player, s
 		}
 		return moves.ToFloat()
 	}
-	if cost(start.X, start.Y, end.X, end.Y) == pathfinding.Infinity {
-		return nil, false
-	}
-	neighbors := func(x, y int) []image.Point { return pathfinding.NeighborsWrapX(x, y, world.Height(), world.WrapX) }
-	equal := func(a, b image.Point) bool { return a.Y == b.Y && world.WrapX(a.X) == world.WrapX(b.X) }
-	route, ok := pathfinding.FindPath(start, end, 10000, cost, neighbors, equal)
+	route, ok := pathfinding.FindOverlandPath(start, end, world.Width(), world.Height(), !owner.IsHuman(), cost)
 	if !ok {
 		return nil, false
 	}

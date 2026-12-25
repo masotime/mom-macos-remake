@@ -10,6 +10,10 @@ The engine priced a few terrain names and had doubled the Magic Spirit's strateg
 - [Roads](https://masterofmagic.fandom.com/wiki/Roads) cost half a move on foot. Flyers use one whole point. An enchanted road is free except in the combined pathfinding and swimming mode. At `WIZARDS.EXE` file offset `0xCECED` the masked flags must equal **both** road bits. The [reconstructed flying branch](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/UnitMove.c#L1244-L1260) checks either flag. Follow the binary here.
 - [The route planner](../../game/magic/game/movement.go), [order preview](../../game/magic/game/move_order.go) and movement charge the same entry costs including diagonals. The army can still spend its last fraction entering expensive ground. The planner now checks friendly space, boarding capacity, active ships and sailing restrictions. A gate cannot create a stack above nine. Imported stacks no longer deactivate every ready unit.
 
+## Choosing a route
+
+On standard maps, ordinary marches and computer road crews use [the original search order](byte-match.md#overland-route-selection) when two routes have the same price. Rival marches try a limited area first. The full world remains available if that attempt fails. Free-road trips retain the existing HD search to avoid long detours at zero cost. Other map sizes retain their general pathfinder.
+
 ## Marching to a crowded square
 
 The [delayed arrival rule](deviations.md#orders-to-crowded-destinations) uses the same remaining movement and terrain costs as the confirmation preview. [Order tests](../../game/magic/game/move_order_test.go) cover an immediate refusal across a road, crossing the wrap seam and selecting just enough troops. The [round-trip test](../../game/magic/game/arrival_test.go) orders two units toward eight, saves after the first two steps, reloads and checks the red flash on the final step. It then removes one resident in memory and verifies that the same destination becomes legal.

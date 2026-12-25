@@ -152,7 +152,7 @@ func (game *Game) FindRoadPath(oldX int, oldY int, newX int, newY int, player *p
     // Computer crews minimize construction cost. Even an enchanted
     // road costs one here, half the price of a new section. The order
     // ends at the last missing section, outside a foreign town.
-    tileCost := func(_, _, x, y int) float64 {
+    tileCost := func(x, y int) float64 {
         p := image.Pt(x, y)
         if !clearLand(p) || (p != end && blocked(p)) {
             return pathfinding.Infinity
@@ -163,11 +163,7 @@ func (game *Game) FindRoadPath(oldX int, oldY int, newX int, newY int, player *p
         return 2
     }
 
-    neighbors := func (x int, y int) []image.Point {
-        return pathfinding.NeighborsWrapX(x, y, useMap.Height(), useMap.WrapX)
-    }
-
-    path, ok := pathfinding.FindPath(start, end, 10000, tileCost, neighbors, pathfinding.PointEqual)
+    path, ok := pathfinding.FindOverlandPath(start, end, useMap.Width(), useMap.Height(), false, tileCost)
     if !ok {
         return nil
     }
