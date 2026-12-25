@@ -1670,7 +1670,7 @@ func (game *Game) selectLocationForSpell(yield coroutine.YieldFunc, spell spellb
                         }
 
                     case LocationTypeEnemyUnit:
-                        if game.Model.visibleEnemyArmy(player, tileX, tileY, game.Model.Plane) != nil {
+                        if game.Model.canTargetEnemyArmy(player, spell.Name, tileX, tileY, game.Model.Plane) {
                             return tileX, tileY, false
                         }
                 }

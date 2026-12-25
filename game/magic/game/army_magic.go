@@ -147,6 +147,21 @@ func (m *GameModel) visibleEnemyArmy(p *player.Player, x, y int, plane data.Plan
 	return owner.ArmyAt(x, y, plane).EnemyView()
 }
 
+func (m *GameModel) canTargetEnemyArmy(p *player.Player, spell string, x, y int, z data.Plane) bool {
+	army := m.visibleEnemyArmy(p, x, y, z)
+	if army == nil || spell != "Stasis" {
+		return army != nil
+	}
+	// Stasis has two phases. Neither can be refreshed by targeting
+	// an already frozen army. Hidden units must not give away a target.
+	for _, u := range army.Units() {
+		if u.GetBusy() != units.BusyStatusStasis {
+			return true
+		}
+	}
+	return false
+}
+
 // Measure actual lost hits, including a wounded figure and passengers
 // stranded by a sunken ship. Snapshot sight before removing any units.
 type armyObservation struct {

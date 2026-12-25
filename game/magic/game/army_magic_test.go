@@ -313,3 +313,38 @@ func TestStormResolvesSplitPassengersBeforeDrowning(t *testing.T) {
 		t.Fatal("split orders changed the number of rolls", together, split)
 	}
 }
+
+func TestHumanStasisNeedsAnUnfrozenTarget(t *testing.T) {
+	m, defender, _ := raidWorld()
+	caster := m.GetHumanPlayer()
+	const x, y = 3, 4
+	plane := data.PlaneArcanus
+	canAim := func(spell string) bool {
+		return m.canTargetEnemyArmy(caster, spell, x, y, plane)
+	}
+	troop := armyMember(defender, units.OrcSwordsmen, x)
+	if canAim("Stasis") {
+		t.Fatal("targeted through fog")
+	}
+	caster.LiftFogSquare(x, y, 1, plane)
+	if !canAim("Stasis") {
+		t.Fatal("first cast refused")
+	}
+	applyStasis(defender.FindStackByUnit(troop))
+	for _, turns := range []int{1, 0} {
+		troop.SetWorkTurns(turns)
+		if canAim("Stasis") || !canAim("Fire Storm") || troop.WorkTurns() != turns {
+			t.Fatalf("invalid targeting in Stasis phase %d", turns)
+		}
+	}
+	hidden := armyMember(defender, units.WarBear, x)
+	hidden.AddEnchantment(data.UnitEnchantmentInvisibility)
+	defender.SplitStack(defender.FindStackByUnit(hidden), []units.StackUnit{hidden})
+	if canAim("Stasis") {
+		t.Fatal("offered a cast because of an invisible troop")
+	}
+	armyMember(defender, units.OrcSpearmen, x)
+	if !canAim("Stasis") {
+		t.Fatal("missed a visible mobile unit on the same square")
+	}
+}
