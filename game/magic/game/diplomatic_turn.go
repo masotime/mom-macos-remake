@@ -53,6 +53,10 @@ func (model *GameModel) reactToMaintainedMagic() {
 
 // Keep bookkeeping for unknown wizards separate from the discovery events.
 func (model *GameModel) AdvanceDiplomacy() {
+	model.advanceDiplomacy(nil)
+}
+
+func (model *GameModel) advanceDiplomacy(present func(GameEvent)) {
 	turn, difficulty := model.TurnNumber, int(model.Settings.Difficulty)
 	for i, p := range model.Players {
 		for _, other := range model.Players[i+1:] {
@@ -65,10 +69,18 @@ func (model *GameModel) AdvanceDiplomacy() {
 			p.DriftWith(other, turn)
 		}
 	}
-	model.deliverEnvoys(diplomacy.Negotiate(model, model.Players))
+	offers := diplomacy.Negotiate(model, model.Players)
+	if present == nil {
+		model.deliverEnvoys(offers)
+		return
+	}
+	for _, offer := range offers {
+		present(&GameEventDiplomacy{Envoy: offer, Player: model.Players[0], Enemy: offer.Rival})
+	}
+	model.recoverInterest()
 }
 
-// Offers are resolved on the game event loop. The monthly recovery runs
+// When the caller collects prompts for later, monthly recovery still runs
 // after the last answer, including changes to third parties' treaties.
 func (model *GameModel) deliverEnvoys(offers []*diplomacy.Envoy) {
 	pending := len(offers)

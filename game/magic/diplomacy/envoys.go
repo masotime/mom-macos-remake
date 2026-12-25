@@ -17,7 +17,7 @@ type DiplomaticWorld interface {
 	GetDifficulty() data.DifficultySetting
 }
 
-// An envoy is presented only after the world has finished its bookkeeping.
+// Compile all proposals before presenting the first audience.
 // An offer cannot spend or teach anything until the human accepts it.
 type Envoy struct {
 	Rival    *player.Player

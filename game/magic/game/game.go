@@ -2471,8 +2471,9 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                 switch event.(type) {
                     case *GameEventMagicView:
                         game.doMagicView(yield)
-                    case *GameEventDiplomacy:
-                        game.showAudience(yield, event.(*GameEventDiplomacy))
+                    case *GameEventDiplomacy, *GameEventLearnedSpell, *GameEventResearchSpell,
+                        *GameEventHireHero, *GameEventHireMercenaries, *GameEventMerchant:
+                        game.presentDecision(yield, event)
                     case *GameEventRefreshUI:
                         // compress ui refreshes
                         switch lastEvent.(type) {
@@ -2483,8 +2484,6 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                                     game.WatchUI = game.MakeWatchUI()
                                 }
                         }
-                    case *GameEventHireHero, *GameEventHireMercenaries, *GameEventMerchant:
-                        game.presentOffer(yield, event)
                     case *GameEventPauseWatchMode:
                         game.WatchModePaused = !game.WatchModePaused
                         if game.WatchModePaused {
@@ -2583,12 +2582,6 @@ func (game *Game) ProcessEvents(yield coroutine.YieldFunc) {
                         if !scroll.Old {
                             game.Model.ScrollEvents = append(game.Model.ScrollEvents, scroll)
                         }
-                    case *GameEventLearnedSpell:
-                        learnedSpell := event.(*GameEventLearnedSpell)
-                        game.doLearnSpell(yield, learnedSpell.Player, learnedSpell.Spell)
-                    case *GameEventResearchSpell:
-                        researchSpell := event.(*GameEventResearchSpell)
-                        game.ResearchNewSpell(yield, researchSpell.Player, researchSpell.Learned)
                     case *GameEventInvokeRoutine:
                         invokeRoutine := event.(*GameEventInvokeRoutine)
                         invokeRoutine.Routine(yield)

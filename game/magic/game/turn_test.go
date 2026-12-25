@@ -343,6 +343,7 @@ func TestStudyCompletionRoute(t *testing.T) {
 			p.ResearchCandidateSpells.AddSpell(next)
 		}
 		g.fundMagic(p)
+		g.finishResearch(p, nil)
 		if !tc.first && (!p.KnownSpells.Contains(study) || p.ResearchProgress != 0 || !tc.ai && p.ResearchingSpell.Valid()) {
 			t.Fatalf("study was not granted and cleared for %+v", tc)
 		}
@@ -444,6 +445,7 @@ func TestRivalFirstResearchAfterIncome(t *testing.T) {
 		t.Fatal("first project selected before opening settlement")
 	}
 	g.fundMagic(p)
+	g.finishResearch(p, nil)
 	if p.ResearchingSpell.Name != s.Name || p.ResearchProgress != 0 {
 		t.Fatal("opening research credited to the new project", p.ResearchingSpell.Name, p.ResearchProgress)
 	}
@@ -451,6 +453,7 @@ func TestRivalFirstResearchAfterIncome(t *testing.T) {
 	g.Model.TurnNumber++
 	manager.ManageRealm(p, g.Model)
 	g.fundMagic(p)
+	g.finishResearch(p, nil)
 	if p.AIMagic.ReviewShares != timer-1 || p.ResearchProgress <= 0 {
 		t.Fatal("ordinary funding reset the review or lost the project", p.AIMagic, p.ResearchProgress)
 	}
@@ -487,5 +490,57 @@ func TestRivalsIssueOrdersBeforeMovement(t *testing.T) {
 	g.applyFieldOrder(second, o)
 	if priest.GetBusy() != units.BusyStatusNone {
 		t.Fatal("purifying a clean square")
+	}
+}
+
+func TestLiveMonthFinishesResearchAndAudienceBeforeRollover(t *testing.T) {
+	g, h, rival, _ := turnWorld()
+	m := g.Model
+	m.TurnNumber = 119
+	for _, p := range []*player.Player{h, rival} {
+		p.GetCities()[0].AddBuilding(building.BuildingFortress)
+		p.Gold = player.ReserveLimit + 200
+	}
+	h.AwarePlayer(rival)
+	rival.AwarePlayer(h)
+	// An insult at Hate always leads to a declaration, independent of the dice.
+	r, back := h.PlayerRelations[rival], rival.PlayerRelations[h]
+	r.VisibleRelation, back.VisibleRelation = -100, -100
+	r.ActionStrength, r.Threats = -90, 1
+	study := spellbook.Spell{Name: "Light", Magic: data.LifeMagic, ResearchCost: 40}
+	next := spellbook.Spell{Name: "Dark", Magic: data.DeathMagic, ResearchCost: 80}
+	h.ResearchingSpell, h.ResearchProgress = study, study.ResearchCost
+	for _, s := range []spellbook.Spell{study, next} {
+		h.ResearchPoolSpells.AddSpell(s)
+		h.ResearchCandidateSpells.AddSpell(s)
+	}
+	studied, audience := false, false
+	g.finishMonth(func(event GameEvent) {
+		if m.TurnNumber != 119 {
+			t.Fatalf("late prompt %T at turn %d", event, m.TurnNumber)
+		}
+		switch e := event.(type) {
+		case *GameEventResearchSpell:
+			if studied || e.Learned.Name != study.Name || !h.KnownSpells.Contains(study) || r.Treaty == data.TreatyWar {
+				t.Fatal("study should open once, before negotiation")
+			}
+			studied = true
+			h.ResearchingSpell = next
+		case *GameEventDiplomacy:
+			if audience || !studied || e.Enemy != rival || r.Treaty != data.TreatyWar || rival.Gold <= player.ReserveLimit {
+				t.Fatal("expected the envoy after research and before capping reserves", r.Treaty, rival.Gold)
+			}
+			audience = true
+			r.TradeInterest = 40
+		}
+	})
+	if !studied || !audience || r.TradeInterest != 50 || rival.Gold != player.ReserveLimit || m.TurnNumber != 120 {
+		t.Fatalf("study %t, audience %t, interest %d, gold %d, turn %d", studied, audience, r.TradeInterest, rival.Gold, m.TurnNumber)
+	}
+	for len(g.Events) > 0 {
+		switch e := (<-g.Events).(type) {
+		case *GameEventResearchSpell, *GameEventDiplomacy:
+			t.Fatalf("repeated monthly prompt %T", e)
+		}
 	}
 }

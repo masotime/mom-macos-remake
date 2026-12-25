@@ -41,14 +41,21 @@ func (g *Game) fundMagic(p *player.Player) int {
 	power := g.Model.ComputePower(p)
 	collectIncome(p, power)
 	p.CastingSkillPower += p.CastingSkillPerTurn(power)
+	if !p.MagicSuspended() && p.ResearchingSpell.Valid() {
+		p.ResearchProgress += p.ComputeEffectiveResearchPerTurn(p.SpellResearchPerTurn(power), p.ResearchingSpell)
+	}
+	return power
+}
+
+// Every ruler receives income before anyone chooses a new project.
+func (g *Game) finishResearch(p *player.Player, present func(GameEvent)) {
 	if p.MagicSuspended() {
-		return power
+		return
 	}
 	spell := p.ResearchingSpell
 	if spell.Valid() {
-		p.ResearchProgress += p.ComputeEffectiveResearchPerTurn(p.SpellResearchPerTurn(power), spell)
 		if p.ResearchProgress < spell.ResearchCost {
-			return power
+			return
 		}
 		p.LearnSpell(spell)
 	}
@@ -58,16 +65,23 @@ func (g *Game) fundMagic(p *player.Player) int {
 		if !g.Model.GetAggressiveAI() && (spell.Valid() || g.Model.TurnNumber < 2) {
 			ai.ChooseResearch(p, g.Model)
 		}
-		return power
+		return
 	}
+	var event GameEvent
 	// A completed study and the next choice are a single book session.
 	// Handle the final discovery even when no research remains.
 	if !(g.Sample && g.Model.TurnNumber == 0) && len(p.ResearchCandidateSpells.Spells) > 0 {
-		g.Events <- &GameEventResearchSpell{Player: p, Learned: spell}
+		event = &GameEventResearchSpell{Player: p, Learned: spell}
 	} else if spell.Valid() {
-		g.Events <- &GameEventLearnedSpell{Player: p, Spell: spell}
+		event = &GameEventLearnedSpell{Player: p, Spell: spell}
 	}
-	return power
+	if event != nil {
+		if present == nil {
+			g.Events <- event
+		} else {
+			present(event)
+		}
+	}
 }
 
 // One line per distinct loss, in the order first reported.
@@ -104,13 +118,18 @@ func (m *GameModel) canOfferHires() bool {
 // Economic settlement belongs to the world clock. Every ruler receives
 // income before the event roll. Nobody can move between that roll and
 // the last town finishing its project.
-func (g *Game) settleMonth(yield coroutine.YieldFunc) map[*player.Player]int {
+func (g *Game) settleMonth(present func(GameEvent)) map[*player.Player]int {
 	m := g.Model
 	collected := make(map[*player.Player]int, len(m.Players))
 	active := func(p *player.Player) bool { return !p.Skip && !p.Defeated }
 	for _, p := range m.Players {
 		if active(p) && !p.IsNeutral() {
 			collected[p] = g.fundMagic(p)
+		}
+	}
+	for _, p := range m.Players {
+		if active(p) && !p.IsNeutral() {
+			g.finishResearch(p, present)
 		}
 	}
 	g.advanceEvents(g.Settings != nil && g.Settings.RandomEvents, dice.IntN)
@@ -137,10 +156,10 @@ func (g *Game) settleMonth(yield coroutine.YieldFunc) map[*player.Player]int {
 	}
 	for _, p := range m.Players {
 		if active(p) {
-			g.makeOffers(p, yield)
+			g.makeOffers(p, present)
 		}
 	}
-	m.AdvanceDiplomacy()
+	m.advanceDiplomacy(present)
 	m.coolVolcanoes(dice.IntN)
 	return collected
 }
@@ -149,7 +168,22 @@ func (g *Game) EndOfTurn() {
 	g.finishMonth(nil)
 }
 
-func (g *Game) finishMonth(yield coroutine.YieldFunc) {
+// During play the answer can change the rest of this month's calculations.
+// Reuse the same screens as manually opened and queued events.
+func (g *Game) presentDecision(yield coroutine.YieldFunc, event GameEvent) {
+	switch e := event.(type) {
+	case *GameEventDiplomacy:
+		g.showAudience(yield, e)
+	case *GameEventLearnedSpell:
+		g.doLearnSpell(yield, e.Player, e.Spell)
+	case *GameEventResearchSpell:
+		g.ResearchNewSpell(yield, e.Player, e.Learned)
+	default:
+		g.presentOffer(yield, event)
+	}
+}
+
+func (g *Game) finishMonth(present func(GameEvent)) {
 	m := g.Model
 	caster := m.stoppedBy()
 	for _, p := range m.Players {
@@ -160,7 +194,7 @@ func (g *Game) finishMonth(yield coroutine.YieldFunc) {
 	}
 	var collected map[*player.Player]int
 	if caster == nil {
-		collected = g.settleMonth(yield)
+		collected = g.settleMonth(present)
 	} else {
 		m.receipts = nil
 		caster.Mana -= data.EnchantmentTimeStop.UpkeepMana()
@@ -241,6 +275,7 @@ func (g *Game) StartPlayerTurn(p *player.Player) {
 	// Campaigns begin in January with exactly the setup reserves.
 	if g.Sample && g.Model.TurnNumber == 0 {
 		g.fundMagic(p)
+		g.finishResearch(p, nil)
 		g.payBills(p)
 		g.advanceCities(p)
 		p.AdvanceCasting()
@@ -382,7 +417,11 @@ func (g *Game) advanceTurn(yield coroutine.YieldFunc) {
 	}
 	g.rivalOrders = nil
 	m.releaseFrozenRivals()
-	g.finishMonth(yield)
+	var present func(GameEvent)
+	if yield != nil && g.HudUI != nil {
+		present = func(event GameEvent) { g.presentDecision(yield, event) }
+	}
+	g.finishMonth(present)
 	m.CurrentPlayer = 0
 	if stop := m.stoppedBy(); stop != nil && stop != m.Players[0] {
 		// Slot zero is bypassed while a rival owns Time Stop.

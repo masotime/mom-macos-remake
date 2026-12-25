@@ -127,13 +127,14 @@ func summonedHero(p *player.Player, champion bool) *hero.Hero {
 
 // Resolve each purchase before quoting the next. Both hires share one
 // world capacity check per ruler. Recruits join before monthly training.
-func (g *Game) makeOffers(p *player.Player, yield coroutine.YieldFunc) {
-	if p.IsHuman() && (yield == nil || g.HudUI == nil) {
+func (g *Game) makeOffers(p *player.Player, present func(GameEvent)) {
+	if !p.IsHuman() {
+		present = func(event GameEvent) { g.presentOffer(nil, event) }
+	} else if present == nil {
 		// Noninteractive callers collect the prompts for later.
-		g.rollOffers(p, dice.IntN, g.queueOffer)
-		return
+		present = g.queueOffer
 	}
-	g.rollOffers(p, dice.IntN, func(event GameEvent) { g.presentOffer(yield, event) })
+	g.rollOffers(p, dice.IntN, present)
 }
 
 func (g *Game) queueOffer(event GameEvent) {
