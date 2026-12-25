@@ -378,3 +378,45 @@ func TestWindMasteryBalance(t *testing.T) {
 	p.RemoveEnchantment(data.EnchantmentWindMastery)
 	check(1, 2)
 }
+
+func TestCampaignDoneSelection(t *testing.T) {
+	campaignMarches(t, func(t *testing.T, m *GameModel, plane data.Plane) {
+		start := emptyLane(t, m, plane)
+		checkDoneReload(t, m, plane, start.X, start.Y, units.Sprites)
+	})
+}
+
+func TestDoneAcrossLegacyStackReload(t *testing.T) {
+	td := campaignMovementData(t)
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m, _, _ := raidWorld()
+		m.Plane = plane
+		m.ArcanusMap.Data, m.MyrrorMap.Data = td, td
+		m.GetMap(plane).Map.Terrain[4][5] = terrain.TileLand.Index(plane)
+		checkDoneReload(t, m, plane, 4, 5, units.HighElfSpearmen)
+	}
+}
+
+func checkDoneReload(t *testing.T, m *GameModel, plane data.Plane, x, y int, kind units.Unit) {
+	t.Helper()
+	p := m.GetHumanPlayer()
+	for range 2 {
+		p.AddUnit(units.MakeOverworldUnit(kind, x, y, plane))
+	}
+	m = roundTripFieldwork(t, m)
+	p = m.GetHumanPlayer()
+	s := p.FindStack(x, y, plane)
+	if s == nil || s.Size() != 2 {
+		t.Fatalf("missing pair on %v", plane)
+	}
+	p.SelectedStack = s
+	s.EnableMovers()
+	s.ToggleActive(s.Units()[0])
+	before := s.Units()[1].GetMovesLeft(true)
+	(&Game{Model: m}).doneSelection(p)
+	m = roundTripFieldwork(t, m)
+	loaded := m.GetHumanPlayer().FindStack(x, y, plane)
+	if loaded == nil || loaded.Size() != 2 || !loaded.Units()[0].GetMovesLeft(true).IsZero() || before.IsZero() || !loaded.Units()[1].GetMovesLeft(true).Equals(before) {
+		t.Fatalf("partial Done lost on %v", plane)
+	}
+}

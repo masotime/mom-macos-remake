@@ -338,3 +338,20 @@ func stopMarch(p *player.Player, s *player.UnitStack) {
 	s.EnableMovers()
 	s.DisableNonTransport()
 }
+
+// Done applies to the selection. Go To belongs to the entire marching
+// party, while Purify belongs to the individual unit.
+func (game *Game) doneSelection(p *player.Player) {
+	if s := p.SelectedStack; s != nil && len(s.CurrentPath) == 0 {
+		for _, u := range s.ActiveUnits() {
+			if u.GetBusy() == units.BusyStatusPurify || u.GetBusy() == units.BusyStatusStasis {
+				continue
+			}
+			u.SetBuildRoadPath(nil)
+			u.SetBusy(units.BusyStatusNone)
+			u.SetMovesLeft(true, fraction.Zero())
+			s.SetActive(u, false)
+		}
+	}
+	game.DoNextUnit(p)
+}

@@ -387,3 +387,42 @@ func TestTravelBadge(t *testing.T) {
 		}
 	}
 }
+
+func TestDoneOnlySpendsSelectedMoves(t *testing.T) {
+	for _, leader := range []units.Unit{units.HighMenSwordsmen, units.Trireme} {
+		g, p, s := routeWorld(leader, units.HighMenSpearmen)
+		first, second := s.Units()[0], s.Units()[1]
+		if first.IsTransport() {
+			s.DisableNonTransport()
+		} else {
+			s.ToggleActive(first)
+		}
+		before := second.GetMovesLeft(true)
+		g.doneSelection(p)
+		if !first.GetMovesLeft(true).IsZero() || s.IsActive(first) || !second.GetMovesLeft(true).Equals(before) ||
+			!s.IsActive(second) || p.SelectedStack != s {
+			t.Fatalf("Done spent the other unit's turn with %s", leader.Name)
+		}
+	}
+}
+
+func TestDonePreservesSeparateOrders(t *testing.T) {
+	for _, task := range []string{"purify", "patrol", "go to"} {
+		g, p, s := routeWorld(units.HighMenPriest)
+		u := s.Units()[0]
+		switch task {
+		case "purify":
+			u.SetBusy(units.BusyStatusPurify)
+		case "patrol":
+			u.SetBusy(units.BusyStatusPatrol)
+			s.SetActive(u, false)
+		case "go to":
+			s.CurrentPath = pathfinding.Path{{0, 5}, {1, 5}}
+		}
+		before, busy, path := u.GetMovesLeft(true), u.GetBusy(), slices.Clone(s.CurrentPath)
+		g.doneSelection(p)
+		if !u.GetMovesLeft(true).Equals(before) || u.GetBusy() != busy || !slices.Equal(s.CurrentPath, path) {
+			t.Errorf("Done interrupted %s", task)
+		}
+	}
+}

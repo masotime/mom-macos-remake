@@ -6035,11 +6035,7 @@ func (game *Game) MakeHudUI() *uilib.UI {
                 LeftClickRelease: func(this *uilib.UIElement){
                     doneIndex = 0
 
-                    if player.SelectedStack != nil {
-                        player.SelectedStack.ExhaustMoves()
-                    }
-
-                    game.DoNextUnit(player)
+                    game.doneSelection(player)
                 },
             })
 
