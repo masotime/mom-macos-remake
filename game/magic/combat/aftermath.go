@@ -88,7 +88,11 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 	for _, u := range army.deployed {
 		// 1.31 tallies experience from the controller at cleanup, even
 		// when the enemy's unit is lost for good (Combat.c:16404).
-		if !won && m.FinishState.HoldsField(u.controller()) && (u.HasCurse(data.UnitCurseConfusion) || u.HasCurse(data.UnitCurseCreatureBinding) || u.HasCurse(data.UnitCursePossession)) {
+		// Deployment stays in original slot order. Animate Dead changes which
+		// army owns a casualty even after the raised unit leaves the field.
+		raisedEnemy := u.animatedBy != nil && u.animatedBy != army
+		controlled := u.HasCurse(data.UnitCurseConfusion) || u.HasCurse(data.UnitCurseCreatureBinding) || u.HasCurse(data.UnitCursePossession)
+		if !won && m.FinishState.HoldsField(u.controller()) && (raisedEnemy || controlled) {
 			if army.Uncredited == nil {
 				army.Uncredited = make(map[units.StackUnit]bool)
 			}
@@ -133,13 +137,20 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 			continue
 		}
 		dead := u.GetHealth() <= 0
+		held := won
+		if raisedEnemy {
+			held = m.FinishState.HoldsField(m.GetTeamForArmy(u.animatedBy))
+		}
 		if dead && u.DeathReason() == DamageIrreversable {
 			m.Erased[u.Unit] = true
-		} else if (!dead || won && u.DeathReason() == DamageNormal) && u.HasAbility(data.AbilityRegeneration) {
+		} else if (!dead || held && u.DeathReason() == DamageNormal) && u.HasAbility(data.AbilityRegeneration) {
 			u.regenerate()
 			if dead {
 				army.RegeneratedUnits = append(army.RegeneratedUnits, u)
 			}
+		}
+		if won && raisedEnemy && u.GetHealth() <= 0 {
+			u.animatedBy.RaisedLosses = append(u.animatedBy.RaisedLosses, u.Unit)
 		}
 		if u.GetHealth() <= 0 || u.Team != side {
 			lost++

@@ -186,3 +186,50 @@ func TestActiveSummonAtSettlement(t *testing.T) {
 		t.Fatal("summons must count only the living for settlement and leave no overland survivors")
 	}
 }
+
+func TestAnimateDeadBattleCredit(t *testing.T) {
+	for _, castOnEnemy := range []bool{true, false} {
+		for _, diesAgain := range []bool{false, true} {
+			m := strategicFixture(true, units.HighMenSpearmen, units.GreatDrake)
+			body := m.DefendingArmy.units[0]
+			caster := m.AttackingArmy
+			if !castOnEnemy {
+				caster = m.DefendingArmy
+			}
+			body.TakeDamage(body.GetHealth(), DamageNormal)
+			m.DefendingArmy.KillUnit(body)
+			m.doAnimateDeadUnit(caster, body, 1, 1)
+			if diesAgain {
+				body.TakeDamage(body.GetHealth(), DamageNormal)
+				caster.KillUnit(body)
+			}
+			m.FinishCombat(CombatStateAttackerWin)
+			if m.DefendingArmy.Uncredited[body.Unit] != castOnEnemy {
+				t.Errorf("enemy %t, killed again %t, charged the wrong side", castOnEnemy, diesAgain)
+			}
+			if (len(m.Captured) == 1) != (castOnEnemy && !diesAgain) {
+				t.Error("wrong number of surviving transfers", len(m.Captured))
+			}
+		}
+	}
+}
+
+func TestAnimatedRegenerationFollowsCaster(t *testing.T) {
+	for _, result := range []CombatState{CombatStateAttackerWin, CombatStateDefenderWin} {
+		m := strategicFixture(true, units.HighMenSpearmen, units.TrollSpearmen)
+		body := m.DefendingArmy.units[0]
+		body.TakeDamage(body.GetHealth(), DamageNormal)
+		m.DefendingArmy.KillUnit(body)
+		m.doAnimateDeadUnit(m.AttackingArmy, body, 1, 1)
+		body.TakeDamage(body.GetHealth(), DamageNormal)
+		m.AttackingArmy.KillUnit(body)
+		m.FinishCombat(result)
+		if result == CombatStateAttackerWin {
+			if body.GetHealth() != body.GetMaxHealth() || !slices.Equal(m.Captured, []*ArmyUnit{body}) {
+				t.Error("regenerating enemy did not return to the winning animator")
+			}
+		} else if body.GetHealth() > 0 || !slices.Equal(m.AttackingArmy.RaisedLosses, []units.StackUnit{body.Unit}) || len(m.DefendingArmy.RaisedLosses) != 0 {
+			t.Error("lost reanimated enemy missing from caster's casualties")
+		}
+	}
+}

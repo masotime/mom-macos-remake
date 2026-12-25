@@ -159,8 +159,15 @@ func TestBattleFame(t *testing.T) {
 	if gain, loss := countBattleLosses(b.Stacks[0], 4, nil).fame(a, b); gain != 2 || loss != -1 {
 		t.Fatalf("death %d %d", gain, loss)
 	}
-	if gain, loss := countBattleLosses(b.Stacks[0], 3, map[units.StackUnit]bool{u: true}).fame(a, b); gain != 0 || loss != 0 {
-		t.Fatalf("controlled Great Drake %d %d", gain, loss)
+	controlled := &combat.Army{Uncredited: map[units.StackUnit]bool{u: true}}
+	fewer := countBattleLosses(b.Stacks[0], 4, controlled)
+	if gain, loss := fewer.fame(a, b); fewer.killed != 3 || gain != 0 || loss != 0 {
+		t.Fatalf("controlled Great Drake %d %d %d", fewer.killed, gain, loss)
+	}
+	raised := &combat.Army{RaisedLosses: []units.StackUnit{u}}
+	more := countBattleLosses(player.MakeUnitStackFromUnits(nil), 3, raised)
+	if gain, loss := more.fame(a, b); more.killed != 4 || gain != 2 || loss != -1 {
+		t.Fatalf("lost animated Great Drake %d %d %d", more.killed, gain, loss)
 	}
 }
 

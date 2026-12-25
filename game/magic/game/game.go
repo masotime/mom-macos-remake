@@ -4753,8 +4753,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         game.Music.PopSong()
     }
 
-    defeatedDefenders = combatModel.DefeatedDefenders - len(defendingArmy.Uncredited)
-    defeatedAttackers = combatModel.DefeatedAttackers - len(attackingArmy.Uncredited)
+    defeatedDefenders = combatModel.DefeatedDefenders
+    defeatedAttackers = combatModel.DefeatedAttackers
 
     for _, unit := range combatModel.AttackingArmy.RecalledUnits {
         recalledAttackers = append(recalledAttackers, unit.Unit.(units.StackUnit))
@@ -4796,8 +4796,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     }
 
     previousAttackerFame, previousDefenderFame := attacker.Fame, defender.Fame
-    attackLosses := countBattleLosses(attackerStack, defeatedAttackers, attackingArmy.Uncredited)
-    defenseLosses := countBattleLosses(defenderStack, defeatedDefenders, defendingArmy.Uncredited)
+    attackLosses := countBattleLosses(attackerStack, defeatedAttackers, attackingArmy)
+    defenseLosses := countBattleLosses(defenderStack, defeatedDefenders, defendingArmy)
     attackerFame, defenderFame := -attackLosses.heroPenalty, -defenseLosses.heroPenalty
     items := gatherItems(combatModel, useStrategicCombat, attacker, defender, attackerStack, defenderStack)
     result := cityHeld
@@ -4907,11 +4907,11 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
 
     if state.HoldsField(combat.TeamAttacker) {
         for _, unit := range attackingArmy.ExperienceRecipients() {
-            game.AddExperience(attacker, unit, defeatedDefenders * 2)
+            game.AddExperience(attacker, unit, defenseLosses.killed * 2)
         }
     } else if state.HoldsField(combat.TeamDefender) {
         for _, unit := range defendingArmy.ExperienceRecipients() {
-            game.AddExperience(defender, unit, defeatedAttackers * 2)
+            game.AddExperience(defender, unit, attackLosses.killed * 2)
         }
     }
 

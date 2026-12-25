@@ -511,8 +511,17 @@ type battleLosses struct {
 	killed      int
 }
 
-func countBattleLosses(army *player.UnitStack, killed int, uncredited map[units.StackUnit]bool) battleLosses {
+func countBattleLosses(army *player.UnitStack, killed int, roster *combat.Army) battleLosses {
 	losses := battleLosses{killed: killed}
+	// Experience and both Fame awards use the same final battle owners.
+	if roster != nil {
+		losses.killed += len(roster.RaisedLosses) - len(roster.Uncredited)
+		for _, u := range roster.RaisedLosses {
+			if u.GetRawUnit().StrategicCost() >= 600 {
+				losses.costlyKill = true
+			}
+		}
+	}
 	for _, u := range army.Units() {
 		if u.GetHealth() > 0 {
 			continue
@@ -520,7 +529,7 @@ func countBattleLosses(army *player.UnitStack, killed int, uncredited map[units.
 		if u.IsHero() {
 			losses.heroPenalty += (int(u.GetHeroExperienceLevel()) + 1) / 2
 		}
-		if !uncredited[u] && u.GetRawUnit().StrategicCost() >= 600 {
+		if (roster == nil || !roster.Uncredited[u]) && u.GetRawUnit().StrategicCost() >= 600 {
 			losses.costlyKill = true
 		}
 	}

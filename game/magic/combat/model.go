@@ -587,6 +587,7 @@ type ArmyUnit struct {
 
     // true if this unit was summoned via a spell
     Summoned bool
+    animatedBy *Army // Animate Dead transfers the battle slot even if the unit dies again.
 
     // whether this unit is currently under the effects of the Confusion curse
     ConfusionAction ConfusionAction
@@ -1458,6 +1459,7 @@ type Army struct {
     KilledUnits []*ArmyUnit
     // Original losses controlled by the winner. Exclude these from kill XP and fame.
     Uncredited map[units.StackUnit]bool
+    RaisedLosses []units.StackUnit // enemy corpses animated by this side and lost in battle
     RegeneratedUnits []*ArmyUnit
     considered bool
     Auto bool
@@ -3306,6 +3308,7 @@ func (model *CombatModel) doAnimateDeadUnit(army *Army, killedUnit *ArmyUnit, x 
     })
     army.AddArmyUnit(killedUnit)
     killedUnit.Unit.SetUndead()
+    killedUnit.animatedBy = army
     killedUnit.X = x
     killedUnit.Y = y
     killedUnit.Team = model.GetTeamForArmy(army)
