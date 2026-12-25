@@ -5684,17 +5684,29 @@ func (model *CombatModel) CreateShatterProjectileEffect(reduceResistance int) fu
     })
 }
 
+// Warp Creature and Call Chaos retry a spent face on the same three-sided
+// die. Don't enter the DOS retry loop when all three effects are present.
+func (unit *ArmyUnit) rollWarp(roll func(int) int) data.UnitEnchantment {
+    effects := [...]data.UnitEnchantment{
+        data.UnitCurseWarpCreatureMelee, data.UnitCurseWarpCreatureDefense, data.UnitCurseWarpCreatureResistance,
+    }
+    if !slices.ContainsFunc(effects[:], func(e data.UnitEnchantment) bool { return !unit.HasCurse(e) }) {
+        return data.UnitEnchantmentNone
+    }
+    for {
+        effect := effects[roll(len(effects))]
+        if !unit.HasCurse(effect) {
+            return effect
+        }
+    }
+}
+
 func (model *CombatModel) CreateWarpCreatureProjectileEffect(reduceResistance int) func(*ArmyUnit) {
     return model.createRemoteProjectileEffect(func(unit *ArmyUnit) {
         if model.curseLands(unit, GetResistanceFor(unit, data.ChaosMagic)-1 - reduceResistance) {
-            choices := set.NewSet(data.UnitCurseWarpCreatureMelee, data.UnitCurseWarpCreatureDefense, data.UnitCurseWarpCreatureResistance)
-            choices.RemoveMany(unit.GetCurses()...)
-
-            if choices.Size() > 0 {
-                values := choices.Values()
-                use := values[rand.N(len(values))]
-                model.ApplyCurse(unit, use)
-                model.RemoteCurse(unit, use)
+            if effect := unit.rollWarp(dice.IntN); effect != data.UnitEnchantmentNone {
+                model.ApplyCurse(unit, effect)
+                model.RemoteCurse(unit, effect)
             }
         }
     })

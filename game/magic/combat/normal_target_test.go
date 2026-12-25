@@ -192,3 +192,28 @@ func TestSpellWarningLooksAtCasterSideAndSlots(t *testing.T) {
 		}
 	}
 }
+
+func TestWarpRollOrderAndRetries(t *testing.T) {
+	u := &ArmyUnit{}
+	faces := []int{0, 0, 0, 2, 2, 0, 1}
+	draws := 0
+	roll := func(n int) int {
+		if n != 3 || draws >= len(faces) {
+			t.Fatalf("draw %d with %d faces", draws+1, n)
+		}
+		draws++
+		return faces[draws-1]
+	}
+	for _, want := range []data.UnitEnchantment{
+		data.UnitCurseWarpCreatureMelee, data.UnitCurseWarpCreatureResistance, data.UnitCurseWarpCreatureDefense,
+	} {
+		got := u.rollWarp(roll)
+		if got != want {
+			t.Fatalf("draw %d gave %v, want %v", draws, got, want)
+		}
+		u.AddCurse(got)
+	}
+	if u.rollWarp(roll) != data.UnitEnchantmentNone || draws != len(faces) {
+		t.Fatal("a fourth warp must stop before rolling")
+	}
+}
