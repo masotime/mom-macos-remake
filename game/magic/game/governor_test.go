@@ -10,6 +10,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
+	"strings"
 	"testing"
 )
 
@@ -114,5 +115,91 @@ func TestGovernorTaxesAndResume(t *testing.T) {
 	q := loaded.Players[1]
 	if p.AIMagic.ReviewStrategy < 14 || p.AIMagic.ReviewShares < 14 || p.AIMagic != q.AIMagic || !p.TaxRate.Equals(q.TaxRate) || p.PowerDistribution != q.PowerDistribution {
 		t.Fatalf("plan %+v became %+v", p.AIMagic, q.AIMagic)
+	}
+}
+
+func TestProductionAfterCollateralDamage(t *testing.T) {
+	for _, owner := range []string{"human", "rival", "neutral"} {
+		for _, project := range []string{"troops", "structure"} {
+			for _, damage := range []string{"lost", "already missing", "unrelated", "terrain"} {
+				t.Run(owner+"/"+project+"/"+damage, func(t *testing.T) {
+					var p *player.Player
+					switch owner {
+					case "neutral":
+						_, p, _ = raidWorld()
+					case "rival":
+						_, _, p, _ = turnWorld()
+					default:
+						_, p, _, _ = turnWorld()
+					}
+					c := p.GetCities()[0]
+					m := c.CityServices.(*GameModel)
+					m.Events = make(chan GameEvent, 2)
+					c.Production = 37
+					c.Population = 9000
+					c.Buildings.Clear()
+					required := building.BuildingSmithy
+					if project == "troops" {
+						c.ProducingBuilding = building.BuildingNone
+						c.ProducingUnit = units.OrcSwordsmen
+						c.ProducingUnit.RequiredBuildings = []building.Building{required}
+					} else {
+						c.ProducingUnit = units.UnitNone
+						c.ProducingBuilding = building.BuildingArmory
+						k := c.BuildingInfo.GetBuildingIndex(c.ProducingBuilding)
+						c.BuildingInfo[k].BuildingDependency1 = 101
+						c.BuildingInfo[k].BuildingDependency2 = c.BuildingInfo.GetBuildingIndex(required)
+					}
+					if damage == "terrain" && project == "troops" {
+						c.ProducingUnit.RequiredBuildings = nil
+					} else if damage == "terrain" {
+						k := c.BuildingInfo.GetBuildingIndex(c.ProducingBuilding)
+						c.BuildingInfo[k].BuildingDependency2 = 0
+					} else if damage != "already missing" {
+						c.AddBuilding(required)
+					}
+					c.AddBuilding(building.BuildingLibrary)
+					before, troop := c.ProducingBuilding, c.ProducingUnit
+					percent := 15
+					if damage == "already missing" {
+						percent = 0
+					}
+					draw := 0
+					c.DamageBuildings(percent, func(int) int {
+						draw++
+						if draw == 1 && damage == "unrelated" {
+							return 99 // Spare the Smithy, destroy the Library.
+						}
+						return 0
+					})
+					wantNotice := owner == "human" && (damage == "lost" || damage == "already missing")
+					if (len(m.Events) != 0) != wantNotice {
+						t.Fatalf("expected a cancellation notice: %v", wantNotice)
+					}
+					if wantNotice {
+						event := (<-m.Events).(*GameEventNotice)
+						if !strings.Contains(event.Message, c.Name) || !strings.Contains(event.Message, "Housing") || project == "troops" && !strings.Contains(event.Message, troop.Name) {
+							t.Fatal(event.Message)
+						}
+					}
+					if c.Production != 37 {
+						t.Fatal("lost accumulated work")
+					}
+					if damage == "unrelated" || damage == "terrain" {
+						if c.ProducingBuilding != before || !c.ProducingUnit.Equals(troop) {
+							t.Fatal("valid project dropped")
+						}
+						return
+					}
+					want := building.BuildingNone
+					if owner == "human" {
+						want = building.BuildingHousing
+					}
+					if c.ProducingBuilding != want || !c.ProducingUnit.IsNone() {
+						t.Fatalf("expected %v after lost prerequisite, got %v, %s", want, c.ProducingBuilding, c.ProducingUnit.Name)
+					}
+				})
+			}
+		}
 	}
 }

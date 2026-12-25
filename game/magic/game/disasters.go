@@ -94,6 +94,22 @@ func (m *GameModel) coolVolcanoes(roll func(int) int) {
 	}
 }
 
+// The old project is still available when the town sends the notice.
+func (m *GameModel) ReportLostProduction(c *city.City) {
+	if m.Events == nil || len(m.Players) == 0 || m.GetHumanPlayer().FindCity(c.X, c.Y, c.Plane) != c {
+		return
+	}
+	product := c.ProducingString()
+	if product == "" {
+		product = "the current project"
+	}
+	message := fmt.Sprintf("%s lost a required building and can no longer produce %s. Production has switched to Housing.", c.Name, product)
+	select {
+	case m.Events <- &GameEventNotice{Message: message}:
+	default:
+	}
+}
+
 func (g *Game) stormBuildings(c *city.City, percent int, roll func(int) int, human bool, lost *[]string) {
 	for _, b := range c.DamageBuildings(percent, roll) {
 		if human {

@@ -59,6 +59,8 @@ See [Upkeep Cost](https://masterofmagic.fandom.com/wiki/Upkeep_Cost), [the month
 
 ## City projects and sales
 
+[Collateral damage](byte-match.md#production-after-building-damage) can cancel an order without losing accumulated work. A human town switches to Housing. A computer town chooses another project at its next production review.
+
 The [Cities list](../../game/magic/citylistview/position.go) keeps the sort column, direction, first visible row and last visited town while the campaign is open. Arrows and the scroll wheel move by one row. Revisiting a town or changing a project refreshes the values, with ties ordered by name, plane and location. Population uses the full displayed count. If towns have been lost the last page is clamped to the new list length. These viewing preferences do not change save data.
 
 In the town, click the work count, progress bar, turns or remaining amount. In Change, click Cost or Build time. The [production report](../../game/magic/cityview/hd_production.go) uses a copy of the staged order and the same [mineral calculation](../../game/magic/city/production.go) as the finished unit. Coal gives 10% and iron 5% per deposit. Dwarves and the Miners Guild each double these rates. A shared deposit contributes half after those multipliers, rounded down individually. Discounts cap at 50% and the final cost rounds down. Housing and Trade Goods are continuous. Fixed-price units and buildings show “None” for the mineral discount. Eligible units show 0% when no usable deposit exists. Corrupted coal and iron are listed separately at 0% with a purification hint when all deposits are blocked.

@@ -12,7 +12,7 @@ import (
 // the buy order and the recruitment preview. Percent is before the cap.
 type UnitPrice struct {
 	Base, Coal, Iron, SharedLoss, Percent int
-	Corrupted                            int // disabled coal or iron deposits
+	Corrupted                             int // disabled coal or iron deposits
 	Eligible, Dwarves, MinersGuild        bool
 }
 
@@ -149,7 +149,7 @@ func (c *City) QuoteSale(b building.Building) BuildingSale {
 	if b == building.BuildingCityWalls {
 		price /= 2
 	}
-	stops := c.orderRequires(b)
+	stops := slices.Contains(c.orderRequirements(), b)
 	return BuildingSale{Gold: max(1, price), StopsProduction: stops}
 }
 
@@ -172,30 +172,50 @@ func (c *City) RequiredBy(b building.Building) building.Building {
 	return building.BuildingNone
 }
 
-func (c *City) orderRequires(b building.Building) bool {
+func (c *City) orderRequirements() []building.Building {
 	if c.ProducingBuilding == building.BuildingNone {
-		return slices.Contains(c.ProducingUnit.RequiredBuildings, b)
+		return c.ProducingUnit.RequiredBuildings
 	}
-	return slices.Contains(c.BuildingInfo.Dependencies(c.ProducingBuilding), b)
+	if c.BuildingInfo.GetBuildingIndex(c.ProducingBuilding) >= len(c.BuildingInfo) {
+		return nil
+	}
+	return c.BuildingInfo.Dependencies(c.ProducingBuilding)
+}
+
+// Collateral damage triggers a check of the whole order. Replaced
+// buildings remain in Buildings. Terrain requirements have no building.
+func (c *City) checkDamagedOrder() {
+	for _, b := range c.orderRequirements() {
+		if b == building.BuildingNone || c.Buildings.Contains(b) {
+			continue
+		}
+		next := building.BuildingHousing
+		if ruler, ok := c.ReignProvider.(interface{ IsAI() bool }); ok && ruler.IsAI() {
+			// A vacant order triggers an immediate choice, whereas
+			// the governor only reviews Housing one month in six.
+			next = building.BuildingNone
+		} else if reports, ok := c.CityServices.(interface{ ReportLostProduction(*City) }); ok {
+			reports.ReportLostProduction(c)
+		}
+		c.ProducingUnit, c.ProducingBuilding = units.UnitNone, next
+		return
+	}
 }
 
 // DamageBuildings resolves one pass in building index order, checking
 // prerequisites at the time of each hit. A cancelled order keeps its work.
 func (c *City) DamageBuildings(percent int, roll func(int) int) []building.Building {
 	var destroyed []building.Building
-	if percent <= 0 {
-		return nil
-	}
-	for _, b := range building.Buildings() {
-		if !b.IsTownBuilding() || !c.Buildings.Contains(b) || roll(100) >= percent || c.RequiredBy(b) != building.BuildingNone {
-			continue
-		}
-		destroyed = append(destroyed, b)
-		c.RemoveBuilding(b)
-		if c.orderRequires(b) {
-			c.ProducingBuilding, c.ProducingUnit = building.BuildingHousing, units.UnitNone
+	if percent > 0 {
+		for _, b := range building.Buildings() {
+			if !b.IsTownBuilding() || !c.Buildings.Contains(b) || roll(100) >= percent || c.RequiredBy(b) != building.BuildingNone {
+				continue
+			}
+			destroyed = append(destroyed, b)
+			c.RemoveBuilding(b)
 		}
 	}
+	c.checkDamagedOrder()
 	if len(destroyed) > 0 && c.Citizens() > 0 {
 		c.ResetCitizens()
 	}
