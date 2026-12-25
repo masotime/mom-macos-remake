@@ -67,6 +67,33 @@ func TestBattleSpellChoice(t *testing.T) {
 	}
 }
 
+func TestHeroSpellScoringOrder(t *testing.T) {
+	ice := spellbook.Spell{Index: 13, Name: "Ice Bolt", SpellType: 22, CastCost: 10, Magic: data.NatureMagic, Eligibility: spellbook.EligibilityCombatOnly}
+	fire := spellbook.Spell{Index: 83, Name: "Fire Bolt", SpellType: 22, CastCost: 5, Magic: data.ChaosMagic, Eligibility: spellbook.EligibilityCombatOnly}
+	all := spellbook.Spells{Spells: []spellbook.Spell{fire, ice}}
+	m := planningField(all)
+	a := m.AttackingArmy
+	a.Player.(*playerlib.Player).KnownSpells = all
+	u := a.units[0]
+	u.Unit = hero.MakeHeroSimple(hero.HeroMalleus)
+	u.InitializeSpells(all, a.Player, false)
+	u.CastingSkill = 10
+
+	// Both bolts have the same weight. The wizard considers Ice first,
+	// then Fire. Malleus gets another Fire roll from his personal list.
+	draws := 0
+	best, _ := m.planCast(a, u, func(n int) int {
+		if n != 20 {
+			return n - 1
+		}
+		draws++
+		return []int{10, 0, 19}[draws-1]
+	})
+	if best.Name != fire.Name || draws != 3 || len(u.Spells.Spells) != 2 {
+		t.Fatalf("chose %s after %d draws with %d visible spells", best.Name, draws, len(u.Spells.Spells))
+	}
+}
+
 func TestBattleSpellChargesAndMana(t *testing.T) {
 	bolt := spellbook.Spell{Name: "Doom Bolt", Magic: data.ChaosMagic, CastCost: 40, SpellType: 4}
 	m := planningField(spellbook.Spells{Spells: []spellbook.Spell{bolt}})

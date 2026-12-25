@@ -104,6 +104,26 @@ func (m *CombatModel) castingTarget(a *Army, s spellbook.Spell) (*ArmyUnit, bool
 	return target, target != nil
 }
 
+// Score the wizard's spells in index order, then each personal slot in
+// hero order. A shared spell gets two scores even though the book only
+// lists it once. Other unit casters use their realm's spells instead.
+func (a *Army) scoringSpells(u *ArmyUnit) []spellbook.Spell {
+	known := a.Player.GetKnownSpells()
+	if u != nil && !u.Unit.IsHero() {
+		known = u.Spells
+	}
+	list := slices.Clone(known.Spells)
+	slices.SortStableFunc(list, func(x, y spellbook.Spell) int { return cmp.Compare(x.Index, y.Index) })
+	if u != nil && u.Unit.IsHero() {
+		for _, name := range u.Unit.GetKnownSpells() {
+			if s := u.Spells.FindByName(name); s.Valid() {
+				list = append(list, s)
+			}
+		}
+	}
+	return list
+}
+
 // The second result retains a scored innate target for the unit action.
 func (m *CombatModel) planCast(a *Army, u *ArmyUnit, roll func(int) int) (spellbook.Spell, *ArmyUnit) {
 	var best spellbook.Spell
@@ -137,12 +157,14 @@ func (m *CombatModel) planCast(a *Army, u *ArmyUnit, roll func(int) int) (spellb
 		}
 	}
 	available := a.availableSkill()
-	known := a.Player.GetKnownSpells()
 	if u != nil {
 		available = int(u.CastingSkill)
-		known = u.Spells
 	}
-	if available <= 0 || len(known.Spells) == 0 {
+	if available <= 0 {
+		return best, nil
+	}
+	list := a.scoringSpells(u)
+	if len(list) == 0 {
 		return best, nil
 	}
 	b := m.assess(a)
@@ -150,8 +172,6 @@ func (m *CombatModel) planCast(a *Army, u *ArmyUnit, roll func(int) int) (spellb
 		return best, nil
 	}
 	high := 0
-	list := slices.Clone(known.Spells)
-	slices.SortStableFunc(list, func(x, y spellbook.Spell) int { return cmp.Compare(x.Index, y.Index) })
 	for _, s := range list {
 		if !s.Eligibility.CanCastInCombat(city) {
 			continue
