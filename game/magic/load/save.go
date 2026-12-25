@@ -580,17 +580,17 @@ func writePlayerData(writer io.Writer, data *PlayerData) error {
         return err
     }
 
-    err = writeN[uint16](writer, data.ReevaluateHostilityCountdown)
+    err = writeN[int16](writer, data.ReevaluateHostilityCountdown)
     if err != nil {
         return err
     }
 
-    err = writeN[uint16](writer, data.ReevaluateMagicStrategyCountdown)
+    err = writeN[int16](writer, data.ReevaluateMagicStrategyCountdown)
     if err != nil {
         return err
     }
 
-    err = writeN[uint16](writer, data.ReevaluateMagicPowerCountdown)
+    err = writeN[int16](writer, data.ReevaluateMagicPowerCountdown)
     if err != nil {
         return err
     }

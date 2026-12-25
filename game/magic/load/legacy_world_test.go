@@ -268,8 +268,13 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 					t.Fatal("lost hire or resurrection record", i, j, entry.Level, want)
 				}
 			}
-			if p.HostilityReview != int(int16(expected.ReevaluateHostilityCountdown)) {
-				t.Fatal("hostility timer", i)
+			plan := player.AIMagicPlan{
+				Strategy:       int(expected.MagicStrategy),
+				ReviewStrategy: int(expected.ReevaluateMagicStrategyCountdown),
+				ReviewShares:   int(expected.ReevaluateMagicPowerCountdown),
+			}
+			if p.HostilityReview != int(expected.ReevaluateHostilityCountdown) || p.AIMagic != plan {
+				t.Fatal("rival review timers", i, p.HostilityReview, p.AIMagic, plan)
 			}
 			for j, other := range m.Players[:save.NumPlayers] {
 				if i == j || expected.Diplomacy.Contacted[j] == 0 {

@@ -66,3 +66,21 @@ func TestSignedFameInWizardRecord(t *testing.T) {
         }
     }
 }
+
+func TestSignedReviewTimers(t *testing.T) {
+    record := make([]byte, 1224)
+    record[0x4aa], record[0x4ab] = 0x94, 0xff
+    record[0x4ac], record[0x4ad] = 0x30, 0xff
+    record[0x4ae], record[0x4af] = 0xc1, 0xff
+    wizard, err := loadPlayerData(bytes.NewReader(record))
+    if err != nil {
+        t.Fatal(err)
+    }
+    if int(wizard.ReevaluateHostilityCountdown) != -108 || int(wizard.ReevaluateMagicStrategyCountdown) != -208 || int(wizard.ReevaluateMagicPowerCountdown) != -63 {
+        t.Fatal(wizard.ReevaluateHostilityCountdown, wizard.ReevaluateMagicStrategyCountdown, wizard.ReevaluateMagicPowerCountdown)
+    }
+    var out bytes.Buffer
+    if err := writePlayerData(&out, &wizard); err != nil || !bytes.Equal(out.Bytes(), record) {
+        t.Fatal("changed review timer bytes", err)
+    }
+}

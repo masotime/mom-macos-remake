@@ -148,3 +148,17 @@ func TestStrategyPriorities(t *testing.T) {
 	human.CastingSpell = spellbook.SpellOfMastery
 	check(disruptWizard)
 }
+
+func TestExpiredReviewsAfterLegacyImport(t *testing.T) {
+	// The old converter widened signed DOS timers as unsigned words.
+	for _, tc := range []struct{ before, after int }{{65328, 16}, {-208, 16}, {0, 16}, {1, 16}, {22, 21}} {
+		raw := player.SerializedPlayer{AIMagic: player.AIMagicPlan{ReviewStrategy: tc.before, ReviewShares: tc.before}}
+		rival, _, _ := player.ReconstructPlayer(&raw, &player.NoGlobalEnchantments{}, spellbook.Spells{}, nil, nil)
+		low := func(int) int { return 0 }
+		ReviewMagicStrategy(rival, &stubAIServices{}, low)
+		reviewShares(rival, 210, low)
+		if rival.AIMagic.ReviewStrategy != tc.after || rival.AIMagic.ReviewShares != tc.after {
+			t.Fatalf("after loading timer %d expected %d, got %+v", tc.before, tc.after, rival.AIMagic)
+		}
+	}
+}

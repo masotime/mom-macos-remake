@@ -837,7 +837,7 @@ func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardC
         Human: human,
         AIBehavior: aiBehavior,
         PowerHistory: importRatings(game.Model.TurnNumber, playerData),
-        HostilityReview: int(int16(playerData.ReevaluateHostilityCountdown)),
+        HostilityReview: int(playerData.ReevaluateHostilityCountdown),
         AIMagic: playerlib.AIMagicPlan{
             Strategy: int(playerData.MagicStrategy),
             ReviewStrategy: int(playerData.ReevaluateMagicStrategyCountdown),

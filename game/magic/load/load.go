@@ -604,9 +604,9 @@ type PlayerData struct {
     GlobalEnchantments []uint8
     MagicStrategy uint16
     Hostility []uint16
-    ReevaluateHostilityCountdown uint16
-    ReevaluateMagicStrategyCountdown uint16
-    ReevaluateMagicPowerCountdown uint16
+    ReevaluateHostilityCountdown int16
+    ReevaluateMagicStrategyCountdown int16
+    ReevaluateMagicPowerCountdown int16
     PeaceDuration []uint8
     TargetWizard uint16
     PrimaryRealm uint16
@@ -998,17 +998,17 @@ func loadPlayerData(reader io.Reader) (PlayerData, error) {
         return PlayerData{}, err
     }
 
-    out.ReevaluateHostilityCountdown, err = lbx.ReadN[uint16](playerReader)
+    out.ReevaluateHostilityCountdown, err = lbx.ReadN[int16](playerReader)
     if err != nil {
         return PlayerData{}, err
     }
 
-    out.ReevaluateMagicStrategyCountdown, err = lbx.ReadN[uint16](playerReader)
+    out.ReevaluateMagicStrategyCountdown, err = lbx.ReadN[int16](playerReader)
     if err != nil {
         return PlayerData{}, err
     }
 
-    out.ReevaluateMagicPowerCountdown, err = lbx.ReadN[uint16](playerReader)
+    out.ReevaluateMagicPowerCountdown, err = lbx.ReadN[int16](playerReader)
     if err != nil {
         return PlayerData{}, err
     }

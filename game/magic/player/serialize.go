@@ -525,6 +525,14 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
         PlayerRelations: make(map[*Player]*Relationship), // will be initialized later
     }
 
+    // Older DOS imports widened negative review timers as unsigned words.
+    // Restore those overdue reviews. Normal countdowns start at 16 to 25.
+    for _, timer := range []*int{&player.AIMagic.ReviewStrategy, &player.AIMagic.ReviewShares} {
+        if *timer >= 1<<15 && *timer < 1<<16 {
+            *timer = int(int16(*timer))
+        }
+    }
+
     // Before casts carried a locked price, native saves used the remaining
     // Mastery research price as the casting price. Honor the original order
     // once, so an ongoing cast neither auto-completes nor loses investment.
