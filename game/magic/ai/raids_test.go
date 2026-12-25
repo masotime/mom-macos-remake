@@ -9,6 +9,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
@@ -170,5 +171,76 @@ func TestMonsterSourceDraw(t *testing.T) {
 	large[601] = table[4]
 	if monsterSource(large, regions, data.PlaneMyrror, func(int) int { return 0 }) != &large[601] {
 		t.Fatal("Studio lair inaccessible")
+	}
+}
+
+type raidTownWorld struct {
+	stubAIServices
+	land  *maplib.Map
+	towns []*city.City
+}
+
+func (w *raidTownWorld) AllCities() []*city.City { return w.towns }
+func (w *raidTownWorld) GetMap(p data.Plane) *maplib.Map {
+	if p == data.PlaneArcanus {
+		return w.land
+	}
+	return nil
+}
+
+func TestRaidTownDraw(t *testing.T) {
+	land := terrain.TileGrasslands1.Index(data.PlaneArcanus)
+	tiles := &terrain.TerrainData{Tiles: make([]terrain.TerrainTile, land+1)}
+	tiles.Tiles[land].Tile = terrain.TileGrasslands1
+	w := &raidTownWorld{land: &maplib.Map{Map: terrain.MakeMap(6, 6), Data: tiles}}
+	for _, col := range w.land.Map.Terrain {
+		for y := range col {
+			col[y] = land
+		}
+	}
+	makePlayer := func(b data.BannerType) *player.Player {
+		return player.MakePlayer(setup.WizardCustom{Banner: b}, false, 6, 6, nil, &player.NoGlobalEnchantments{})
+	}
+	enemy, self := makePlayer(data.BannerGreen), makePlayer(data.BannerBrown)
+	w.enemies = []*player.Player{enemy}
+	target := enemy.AddCity(city.MakeCity("Target", 0, 0, data.RaceOrc, nil, w.land, nil, enemy))
+	home := self.AddCity(city.MakeCity("Band", 4, 4, data.RaceBarbarian, nil, w.land, nil, self))
+	// The guard qualifies the town, but its type fails the later copy
+	// cutoff. That still counts as a successful search.
+	self.Stacks = []*player.UnitStack{player.MakeUnitStackFromUnits([]units.StackUnit{units.MakeOverworldUnit(units.BarbarianSwordsmen, 4, 4, data.PlaneArcanus)})}
+	for n := 2; n <= 100; n++ {
+		w.towns = make([]*city.City, n)
+		for i := range w.towns {
+			w.towns[i] = target
+		}
+		for _, index := range []int{0, n / 2, n - 1} {
+			w.towns[index] = home
+			for _, hit := range []int{1, 2, 999, 1000, 1001} {
+				search := RaidSchedule{Raiders: 29}
+				draws, other := 0, 0
+				search.advance(self, w, func(d int) int {
+					if d == n {
+						draws++
+						if draws == hit {
+							return index
+						}
+						return (index + 1) % n
+					}
+					if d != 1 {
+						t.Fatal("unexpected die", d, n)
+					}
+					other++
+					return 0
+				})
+				ticks, rolls := 0, 2
+				if hit > 1000 {
+					ticks, rolls = 15, 1
+				}
+				if search.Raiders != 0 || search.Monsters != ticks || draws != min(hit, 1000) || other != rolls || len(self.Stacks) != 1 {
+					t.Fatalf("town %d of %d, hit %d: clocks %+v, %d town and %d other rolls", index, n, hit, search, draws, other)
+				}
+			}
+			w.towns[index] = target
+		}
 	}
 }

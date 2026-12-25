@@ -210,14 +210,28 @@ func raidExperience(turn uint64) int {
 
 func launchRaid(self *player.Player, services player.AIServices, difficulty int, turn uint64, roll func(int) int) bool {
 	regions := wizardRegions(services, services.GetEnemies(self))
-	cities := self.GetCities()
-	// Sample without replacement instead of repeatedly drawing ineligible
-	// towns. A failed city search advances the monster clock.
-	for len(cities) > 0 {
-		i := roll(len(cities))
+	// The die includes wizard towns and previously rejected towns. A
+	// successful last roll counts here, unlike the lair search. Cache
+	// rejections so a remote island doesn't require 1,000 exit scans.
+	cities := services.AllCities()
+	if len(cities) == 0 {
+		return false
+	}
+	draw := roll
+	if len(cities) > 512 {
+		draw = rand.IntN // expanded maps can exceed the nine-bit die
+	}
+	tried := make([]bool, len(cities))
+	for range 1000 {
+		i := draw(len(cities))
+		if tried[i] {
+			continue
+		}
+		tried[i] = true
 		town := cities[i]
-		cities[i] = cities[len(cities)-1]
-		cities = cities[:len(cities)-1]
+		if self.FindCity(town.X, town.Y, town.Plane) != town {
+			continue
+		}
 		region := regions[town.GetPlanePoint()]
 		if !region.settled {
 			continue
@@ -231,6 +245,7 @@ func launchRaid(self *player.Player, services player.AIServices, difficulty int,
 			continue
 		}
 		slices.SortStableFunc(guards, func(a, b units.StackUnit) int { return cmp.Compare(a.RecruitmentOrder(), b.RecruitmentOrder()) })
+		guards = guards[:min(len(guards), data.MaxUnitsInStack)]
 		formed := 0
 		for range raidSize(len(guards), difficulty, region.rivalFortress, town.Plane, turn) {
 			u := guards[roll(len(guards))].GetRawUnit()
