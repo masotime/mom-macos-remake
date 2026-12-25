@@ -162,7 +162,7 @@ func raidGoal(world *maplib.Map, stack *player.UnitStack, targets []raidTarget, 
 	// inactive troops. One ground unit restricts the band to its landmass.
 	var sameLand func(image.Point) bool
 	for _, u := range stack.Units() {
-		if !u.IsFlying() && !u.IsSwimmer() && !u.IsSailing() && !u.HasEnchantment(data.UnitEnchantmentWindWalking) {
+		if !independentCrosser(u) {
 			sameLand = world.Map.FindContinent(here.X, here.Y).Contains
 			break
 		}

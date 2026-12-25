@@ -236,8 +236,11 @@ func (e *expedition) deploy(n *crossingPlan) {
 				continue
 			}
 		}
-		if n != nil && (!a.garrison || len(a.party) >= 2) && !e.contested && n.ferry(a, n.target) {
-			continue
+		if n != nil && (!a.garrison || len(a.party) >= 2) && !e.contested {
+			a.party = n.embark(a)
+			if len(a.party) == 0 {
+				continue
+			}
 		}
 		drafts = append(drafts, a)
 		total += len(a.party)

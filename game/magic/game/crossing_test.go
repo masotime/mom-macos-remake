@@ -166,3 +166,33 @@ func TestSettlerPickup(t *testing.T) {
 		t.Fatal("missed settlement", b.GetX(), ship.GetX())
 	}
 }
+
+func TestIndependentIslandCrossers(t *testing.T) {
+	for _, withShip := range []bool{false, true} {
+		g, _, p := twoIslands()
+		var ship units.StackUnit
+		if withShip {
+			ship = armyMember(p, units.Trireme, 2)
+		}
+		walker := armyMember(p, units.OrcSwordsmen, 1)
+		flyer := armyMember(p, units.DraconianSwordsmen, 1)
+		swimmer := armyMember(p, units.LizardSpearmen, 1)
+		blessed := armyMember(p, units.OrcSpearmen, 1)
+		blessed.AddEnchantment(data.UnitEnchantmentWaterWalking)
+		orders := voyage(t, g, p)
+		for _, u := range []units.StackUnit{flyer, swimmer, blessed} {
+			o := orderFor(t, orders, u)
+			if o == nil || o.Target.X != 5 || len(o.Members) != 3 || u.GetX() < 2 {
+				t.Fatalf("ship %t, %s stayed with the foot troops, order %+v", withShip, u.GetName(), o)
+			}
+		}
+		o := orderFor(t, orders, walker)
+		if withShip {
+			if o == nil || o.Target != image.Pt(2, 4) || len(o.Members) != 1 || p.FindStackByUnit(ship) != p.FindStackByUnit(walker) {
+				t.Fatalf("expected a separate boarding order, got %+v", o)
+			}
+		} else if o != nil && o.Target.X == 5 || g.OnWaterTile(p.FindStackByUnit(walker)) {
+			t.Fatal("sent a walker to sea without transport")
+		}
+	}
+}

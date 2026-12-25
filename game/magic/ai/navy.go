@@ -57,6 +57,35 @@ func (n *crossingPlan) hold(party []units.StackUnit) {
 	}
 }
 
+func independentCrosser(u units.StackUnit) bool {
+	return u.IsFlying() || u.IsSwimmer() || u.IsSailing() || u.HasEnchantment(data.UnitEnchantmentWindWalking)
+}
+
+// After local attacks, the rival checks each field troop for a direct
+// crossing. Only book berths for the soldiers left on the beach.
+func (n *crossingPlan) embark(a force) []units.StackUnit {
+	if n.target == nil || n.province(at(a.s)) == n.target {
+		return a.party
+	}
+	if !a.garrison {
+		var direct, walkers []units.StackUnit
+		for _, u := range a.party {
+			if independentCrosser(u) {
+				direct = append(direct, u)
+			} else {
+				walkers = append(walkers, u)
+			}
+		}
+		if len(direct) > 0 && len(walkers) > 0 && n.ferry(force{s: a.s, party: direct}, n.target) {
+			a.party = walkers
+		}
+	}
+	if n.ferry(a, n.target) {
+		return nil
+	}
+	return a.party
+}
+
 // A carrier never sails out from under a boarding party in the same
 // orders pass. After the normal step and merge, it can sail next month.
 func (n *crossingPlan) ferry(a force, dest *coastPlan) bool {
