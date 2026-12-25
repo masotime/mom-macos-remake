@@ -101,7 +101,7 @@ func (f *fieldPlan) targets() []fieldTarget {
 			}
 			pt := image.Pt(c.X, c.Y)
 			defense := 1 + power[square(pt, c.Plane)]
-			value := 100 + 10*(c.Citizens()+c.Buildings.Size())
+			value := 100 + 10*(c.Citizens()+townProjects(c))
 			if c.HasFortress() {
 				value = max(500, value)
 				if v.IsHuman() {

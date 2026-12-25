@@ -8,13 +8,25 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
 
+// DOS counts built and upgraded projects. The circle, fortress and
+// visible spell effects share the HD cityscape, but add no buildings.
+func townProjects(c *city.City) int {
+	n := 0
+	for _, b := range c.Buildings.Values() {
+		if b.IsTownBuilding() {
+			n++
+		}
+	}
+	return n
+}
+
 func townValue(c *city.City, fortress int) int {
 	v := c.Citizens()
 	switch c.Race {
 	case data.RaceBeastmen, data.RaceDarkElf, data.RaceDraconian, data.RaceDwarf:
 		v *= 2
 	}
-	v += 2 * c.Buildings.Size()
+	v += 2 * townProjects(c)
 	if c.HasFortress() {
 		v += fortress
 	}

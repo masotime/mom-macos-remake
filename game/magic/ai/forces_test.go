@@ -120,3 +120,24 @@ func TestFortressGarrison(t *testing.T) {
 		t.Fatal("did not prefer undamaged company")
 	}
 }
+
+func TestTownAssetsCountProjects(t *testing.T) {
+	p := testPlayer()
+	first := p.AddCity(testCity("Circle", 2, 1))
+	second := p.AddCity(testCity("Port", 3, 1))
+	first.Population, second.Population = 5000, 6000
+	first.Buildings.Insert(building.BuildingSummoningCircle)
+	// The 1.31 count comes from the construction list. The Circle is a
+	// feature, so it cannot tip the choice toward the smaller town.
+	best, _ := FriendlyTown(p, &stubAIServices{}, spellbook.Spell{Name: "Prosperity"}, nil)
+	if best != second {
+		t.Error("summoning circle changed the target for Prosperity")
+	}
+	first.Buildings.Insert(building.BuildingFortress)
+	first.Buildings.Insert(building.BuildingBarracks)
+	first.Buildings.Insert(building.BuildingArmory)
+	first.Race = data.RaceDarkElf
+	if got := townValue(first, 40); got != 10+4+40 {
+		t.Fatalf("got %d, want 54 from double population, both training buildings and one fortress bonus", got)
+	}
+}
