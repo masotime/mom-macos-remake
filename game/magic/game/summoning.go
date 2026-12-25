@@ -73,8 +73,18 @@ func (g *Game) doSummonHero(p *player.Player, champion bool) {
 		return
 	}
 	g.Events <- &GameEventSummonHero{Hero: h, Player: p, Champion: champion, Female: h.IsFemale()}
-	g.Events <- &GameEventHireHero{Hero: h, Player: p, Summoned: true}
+	g.arriveSummonedHero(p, h)
 	g.RefreshUI()
+}
+
+// The rival receives the hero at its fortress before planning. Only the
+// human has an offer to accept or decline at the Summoning Circle.
+func (g *Game) arriveSummonedHero(p *player.Player, h *hero.Hero) {
+	if p.IsHuman() {
+		g.Events <- &GameEventHireHero{Hero: h, Player: p, Summoned: true}
+	} else if p.AddHeroToFortress(h) {
+		g.ResolveStackAt(h.GetX(), h.GetY(), h.GetPlane())
+	}
 }
 
 func (g *Game) doIncarnation(p *player.Player) {
@@ -85,7 +95,7 @@ func (g *Game) doIncarnation(p *player.Player) {
 	case h == nil || h.Status != hero.StatusAvailable && h.Status != hero.StatusDead:
 		g.summoningNotice(p, "The Chosen is unavailable.")
 	default:
-		g.Events <- &GameEventHireHero{Hero: h, Player: p, Summoned: true}
+		g.arriveSummonedHero(p, h)
 	}
 }
 

@@ -148,3 +148,59 @@ func TestWrathTriggeredOnlyOnCompletion(t *testing.T) {
 		t.Fatal("own Wrath")
 	}
 }
+
+func TestRivalGlobalBeforeReplanning(t *testing.T) {
+	for _, name := range []string{"Holy Arms", "Death Wish", "Great Unsummoning"} {
+		t.Run(name, func(t *testing.T) {
+			g, h, p, _ := turnWorld()
+			u := armyMember(p, units.OrcSpearmen, 4)
+			u.AddEnchantment(data.UnitEnchantmentHolyWeapon)
+			kind := units.HighMenSpearmen
+			if name == "Great Unsummoning" {
+				kind = units.MagicSpirit
+			}
+			kind.Resistance = 0
+			victim := armyMember(h, kind, 6)
+			p.CastingSpell = spellbook.Spell{Name: name, CastCost: 500, Eligibility: spellbook.EligibilityOverlandOnly}
+			p.CastingSpellProgress = 500
+			if !g.resolvePaidOrder(p) {
+				t.Fatal("paid order did not resolve")
+			}
+			if name == "Holy Arms" {
+				if !p.HasEnchantment(data.EnchantmentHolyArms) || len(u.GetUpkeepEnchantments()) != 0 {
+					t.Fatal("next order still sees the weapon bill")
+				}
+			} else if h.FindStackByUnit(victim) != nil {
+				t.Fatal("target still present for the next plan")
+			}
+			scenes := 0
+			for len(g.Events) > 0 {
+				if e, ok := (<-g.Events).(*GameEventCastGlobalEnchantment); ok {
+					scenes++
+					if e.After != nil || e.Enchantment != data.GetEnchantmentByName(name) {
+						t.Fatal("announcement could apply the effect again")
+					}
+				}
+			}
+			if scenes != 1 {
+				t.Fatalf("got %d announcements", scenes)
+			}
+		})
+	}
+}
+
+func TestHumanGlobalStillRevealsBeforeLosses(t *testing.T) {
+	g, h, p, _ := turnWorld()
+	raw := units.OrcSpearmen
+	raw.Resistance = 0
+	target := armyMember(p, raw, 6)
+	g.doCastSpell(h, spellbook.Spell{Name: "Death Wish", CastCost: 500})
+	if p.FindStackByUnit(target) == nil || len(g.Events) == 0 {
+		t.Fatal("losses preceded the reveal")
+	}
+	event := (<-g.Events).(*GameEventCastGlobalEnchantment)
+	event.After()
+	if p.FindStackByUnit(target) != nil {
+		t.Fatal("no casualties after the reveal")
+	}
+}

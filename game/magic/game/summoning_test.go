@@ -247,3 +247,20 @@ func TestBattleRecordCount(t *testing.T) {
 		t.Fatal("omitted encounter guard")
 	}
 }
+
+func TestRivalIncarnationBeforeReplanning(t *testing.T) {
+	g, _, p, _ := turnWorld()
+	fort := p.GetCities()[0]
+	fort.AddBuilding(building.BuildingFortress)
+	p.CastingSpell = spellbook.Spell{Name: "Incarnation", CastCost: 500, Eligibility: spellbook.EligibilityOverlandOnly}
+	p.CastingSpellProgress = 500
+	torin := p.HeroPool[hero.HeroTorin]
+	if !g.resolvePaidOrder(p) || torin.Status != hero.StatusEmployed || p.FindStackByUnit(torin) == nil || torin.GetPlanePoint() != fort.GetPlanePoint() {
+		t.Fatal("the next survey must include the Chosen at the fortress")
+	}
+	for len(g.Events) > 0 {
+		if _, ok := (<-g.Events).(*GameEventHireHero); ok {
+			t.Fatal("duplicate hiring prompt")
+		}
+	}
+}

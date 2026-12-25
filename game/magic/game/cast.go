@@ -114,11 +114,11 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
 
     if enchantment := data.GetEnchantmentByName(spell.Name); enchantment != data.EnchantmentNone {
         if enchantment == data.DeathWish || enchantment == data.GreatUnsummoning {
-            game.Events <- &GameEventCastGlobalEnchantment{Player: player, Enchantment: enchantment, After: func(){
+            game.announceGlobal(player, enchantment, func(){
                 game.globalAttack(player, spell, func(town *citylib.City) bool {
                     return town.Counters(spell, power, &player.Wizard)
                 }, dice.IntN)
-            }}
+            })
         } else {
             game.castGlobalEnchantment(enchantment, player, spell)
         }
@@ -533,13 +533,26 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
     }
 }
 
+// A rival surveys the map and chooses its next order before the UI drains
+// announcements. Resolve the spell once, keeping the human reveal timing.
+func (game *Game) announceGlobal(player *playerlib.Player, enchantment data.Enchantment, apply func()) {
+    scene := &GameEventCastGlobalEnchantment{Player: player, Enchantment: enchantment}
+    if player.IsHuman() {
+        scene.After = apply
+    }
+    game.Events <- scene
+    if player.IsAI() {
+        apply()
+    }
+}
+
 func (game *Game) castGlobalEnchantment(enchantment data.Enchantment, player *playerlib.Player, spell spellbook.Spell) {
     if !player.GlobalEnchantments.Contains(enchantment) {
-        game.Events <- &GameEventCastGlobalEnchantment{Player: player, Enchantment: enchantment, After: func(){
+        player.AddEnchantment(enchantment)
+        game.announceGlobal(player, enchantment, func(){
             game.ApplyGlobalEnchantment(enchantment, player)
             game.completedMagic(player, spell)
-        }}
-        player.AddEnchantment(enchantment)
+        })
         game.RefreshUI()
     }
 }

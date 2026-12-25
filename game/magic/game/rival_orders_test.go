@@ -249,11 +249,11 @@ func TestRetailRivalDispatch(t *testing.T) {
 			g.doCastSpell(p, p.CastingSpell)
 			for len(g.Events) > 0 {
 				switch e := (<-g.Events).(type) {
-				case *GameEventSelectLocationForSpell, *GameEventRunUI:
-					t.Fatalf("human target prompt %T", e)
+				case *GameEventSelectLocationForSpell, *GameEventRunUI, *GameEventHireHero:
+					t.Fatalf("human prompt %T", e)
 				case *GameEventCastGlobalEnchantment:
 					if e.After != nil {
-						e.After()
+						t.Fatal("rival global spell still waiting for a cutscene")
 					}
 				}
 			}
