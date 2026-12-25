@@ -1274,6 +1274,9 @@ func (city *City) AdvanceGrowthAndProduction() []CityEvent {
         }
     } else {
 
+        // Growth can change the farmer assignment. This month's work
+        // belongs to the citizens who were here before the increase.
+        work := city.WorkProductionRate()
         oldPopulation := city.Population
         city.advancePopulation()
 
@@ -1290,7 +1293,6 @@ func (city *City) AdvanceGrowthAndProduction() []CityEvent {
         buildingCost := city.BuildingInfo.ProductionCost(city.ProducingBuilding)
 
         if buildingCost != 0 || !city.ProducingUnit.Equals(units.UnitNone) {
-            work := city.WorkProductionRate()
             if buildingCost != 0 && city.GetBanner() == data.BannerBrown {
                 work = float32(int(work) / 2)
             }

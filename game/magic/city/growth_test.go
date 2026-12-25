@@ -175,6 +175,30 @@ func TestTownGrowthAndDifficulty(t *testing.T) {
 	}
 }
 
+func TestGrowthPreservesExtraFarmersAfterCollectingWork(t *testing.T) {
+	for _, tc := range []struct {
+		pop, farmers, want int
+	}{
+		{3990, 3, 3}, // Both sizes require two farmers.
+		{4990, 2, 3}, // Subsistence rises by one.
+		{4990, 3, 4}, // Carry the extra farmer over that increase.
+		{4990, 4, 5}, // Keep all citizens farming.
+	} {
+		c, r, _ := economyTown()
+		r.TaxRate = fraction.FromInt(0)
+		c.Population, c.Farmers = tc.pop, tc.farmers
+		c.ResetCitizens()
+		c.ProducingUnit = units.HighMenSwordsmen
+		work := c.WorkProductionRate()
+		c.AdvanceGrowthAndProduction()
+		c.ResetCitizens()
+		if c.Population != tc.pop+10 || c.Farmers != tc.want || c.Workers != c.NonRebels()-tc.want || c.Production != work {
+			t.Errorf("at %d with %d farmers, grew to %d with %d farmers, %d workers and %.0f work, want %d farmers and %.0f work",
+				tc.pop, tc.farmers, c.Population, c.Farmers, c.Workers, c.Production, tc.want, work)
+		}
+	}
+}
+
 func TestCropAndOutpost(t *testing.T) {
 	c, _, tiles := economyTown()
 	c.Race = data.RaceHalfling

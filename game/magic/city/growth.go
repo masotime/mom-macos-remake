@@ -144,7 +144,16 @@ func (c *City) PlagueLossFaces() int {
 }
 
 func (c *City) advancePopulation() {
-	c.Population = c.NextPopulation(c.PopulationGrowthRate())
+	next := c.NextPopulation(c.PopulationGrowthRate())
+	if next/1000 <= c.Citizens() {
+		c.Population = next
+		return
+	}
+	// Keep the player's surplus above subsistence as the town grows.
+	extra := max(0, c.Farmers-c.ComputeSubsistenceFarmers())
+	c.Population = next
+	c.Farmers = min(c.NonRebels(), c.ComputeSubsistenceFarmers()+extra)
+	c.Workers = c.NonRebels() - c.Farmers
 }
 
 // NextPopulation applies the DOS headcount limits before other turn events.
