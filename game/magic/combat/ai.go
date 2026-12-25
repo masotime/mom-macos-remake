@@ -2,6 +2,7 @@ package combat
 
 import (
 	"image"
+	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -44,6 +45,9 @@ func (m *CombatModel) stuckRaid() bool {
 
 func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u *ArmyUnit) {
 	other := m.GetOppositeArmyForTeam(u.controller())
+	if u.controller() == TeamDefender && !m.wallsAbandoned {
+		m.wallsAbandoned = m.siegeHazard()
+	}
 	if m.castUnitSpell(spells, u) {
 		actions.DoProjectiles()
 		return
@@ -90,20 +94,23 @@ func (m *CombatModel) lastShooter(a *Army) int {
 }
 
 func (m *CombatModel) holdWalls(u *ArmyUnit) bool {
-	if u.controller() != TeamDefender || !m.InsideAnyWall(u.X, u.Y) {
+	if m.wallsAbandoned || u.controller() != TeamDefender || !m.InsideAnyWall(u.X, u.Y) {
 		return false
 	}
-	if m.lastShooter(m.DefendingArmy) == 0 && m.lastShooter(m.AttackingArmy) > 30 {
-		return false
-	}
+	return m.lastShooter(m.DefendingArmy) != 0 || m.lastShooter(m.AttackingArmy) <= 30
+}
+
+// Once an attacking spell draws the garrison out, dispelling it later in
+// the battle does not restore the defensive orders. Neutrals ignore Mana Leak.
+func (m *CombatModel) siegeHazard() bool {
 	for _, v := range m.MagicVortexes {
 		if v.Team == TeamAttacker {
-			return false
+			return true
 		}
 	}
-	return !m.IsEnchantmentActive(data.CombatEnchantmentWrack, TeamAttacker) &&
-		!m.IsEnchantmentActive(data.CombatEnchantmentCallLightning, TeamAttacker) &&
-		!m.IsEnchantmentActive(data.CombatEnchantmentManaLeak, TeamAttacker)
+	return m.IsEnchantmentActive(data.CombatEnchantmentWrack, TeamAttacker) ||
+		m.IsEnchantmentActive(data.CombatEnchantmentCallLightning, TeamAttacker) ||
+		m.IsEnchantmentActive(data.CombatEnchantmentManaLeak, TeamAttacker) && m.DefendingArmy.Player.GetWizard().Banner != data.BannerBrown
 }
 
 // Target_Unit_Value uses the defense pool, not a rolled combat result.
@@ -201,34 +208,31 @@ func (m *CombatModel) chooseOpponent(u *ArmyUnit, other *Army, shoot, cautious b
 			best, high = d, v
 		}
 	}
-	if best == nil || (u.controller() == TeamAttacker && m.InsideAnyWall(best.X, best.Y)) {
+	// In a siege the attacker skips the second pass over identical
+	// targets, even when both of them are outside the town.
+	if best == nil || (u.controller() == TeamAttacker && m.InsideAnyWall(TownCenterX, TownCenterY)) {
 		return best
 	}
 	// Prefer a nearer equivalent target, or concentrate melee attacks
 	// on the equivalent target that a comrade has already engaged.
-	raw := best.Unit.GetRawUnit()
-	var shared *ArmyUnit
+	raw, defense := best.Unit.GetRawUnit(), best.GetDefense()
+	equivalent := func(d *ArmyUnit) bool {
+		return raw.Equals(d.Unit.GetRawUnit()) && defense == d.GetDefense()
+	}
 	for _, d := range candidates {
-		if !raw.Equals(d.Unit.GetRawUnit()) || best.GetDefense() != d.GetDefense() {
-			continue
-		}
-		if distanceTo(u.X, u.Y, d) < distanceTo(u.X, u.Y, best) {
+		if equivalent(d) && distanceTo(u.X, u.Y, d) < distanceTo(u.X, u.Y, best) {
 			best = d
 		}
-		if !shoot {
-			for _, friend := range m.controlledUnits(own) {
-				if friend == u {
-					break
-				}
-				if friend.previousTarget == d {
-					shared = d
-					break
-				}
+	}
+	if !shoot {
+		for _, friend := range m.controlledUnits(own) {
+			if friend == u {
+				break
+			}
+			if d := friend.previousTarget; d != nil && slices.Contains(candidates, d) && equivalent(d) {
+				best = d
 			}
 		}
-	}
-	if shared != nil {
-		return shared
 	}
 	return best
 }

@@ -1778,6 +1778,7 @@ type CombatModel struct {
     Turn Team
     CurrentTurn int
     aiImmobile int
+    wallsAbandoned bool
 
     Log []CombatLogEvent
     Observer CombatObservers

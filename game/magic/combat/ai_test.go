@@ -176,3 +176,80 @@ func TestMeldPriorityByBackdrop(t *testing.T) {
 		}
 	}
 }
+
+func TestSiegeDefendersLeaveShelter(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		spell          data.CombatEnchantment
+		neutral, leave bool
+	}{
+		{"wizard", data.CombatEnchantmentManaLeak, false, true},
+		{"raiders", data.CombatEnchantmentManaLeak, true, false},
+		{"wrack", data.CombatEnchantmentWrack, true, true},
+		{"lightning", data.CombatEnchantmentCallLightning, false, true},
+		{"vortex", 0, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _ := movementField(units.HighMenSpearmen)
+			createCityWall(m.Tiles, TownCenterX, TownCenterY, 4)
+			if !tc.neutral {
+				m.DefendingArmy.Player.GetWizard().Banner = data.BannerRed
+			}
+			d := fieldOpponent(m, units.HighMenSpearmen, TownCenterX, TownCenterY)
+			if tc.spell != 0 {
+				m.AttackingArmy.AddEnchantment(tc.spell)
+			} else {
+				m.MagicVortexes = []*MagicVortex{{Team: TeamAttacker, X: 2, Y: 2}}
+			}
+			for turn := 1; turn <= 2; turn++ {
+				m.CurrentTurn = turn
+				doAI(m, nil, &trackAction{}, d)
+				if (d.previousTarget != nil) != tc.leave {
+					t.Fatalf("target outside on turn %d, expected %v", turn, tc.leave)
+				}
+				m.MagicVortexes = nil
+				m.AttackingArmy.RemoveEnchantment(tc.spell)
+				d.MovesLeft = fraction.FromInt(2)
+			}
+		})
+	}
+}
+
+func TestSiegeAttackerKeepsTargetOutsideWalls(t *testing.T) {
+	m, u := movementField(units.HighMenBowmen)
+	u.RangedAttacks = 2
+	m.DefendingArmy.units = nil
+	near := fieldOpponent(m, units.HighMenSpearmen, 7, 5)
+	far := fieldOpponent(m, units.HighMenSpearmen, 11, 5)
+	u.previousTarget = far
+	if m.chooseOpponent(u, m.DefendingArmy, true, false) != near {
+		t.Fatal("open field should switch to nearer identical enemy")
+	}
+	createCityWall(m.Tiles, TownCenterX, TownCenterY, 4)
+	if m.chooseOpponent(u, m.DefendingArmy, true, false) != far {
+		t.Fatal("siege attacker switched its chosen target outside the walls")
+	}
+}
+
+func TestConcentrateMeleeInFriendlyOrder(t *testing.T) {
+	m, first := movementField(units.HighMenSpearmen)
+	m.DefendingArmy.units = nil
+	a := fieldOpponent(m, units.OrcSwordsmen, 10, 5)
+	b := fieldOpponent(m, units.OrcSwordsmen, 9, 6)
+	add := func(y int) *ArmyUnit {
+		f := m.AttackingArmy.AddUnit(units.MakeOverworldUnit(units.HighMenSpearmen, 1, 1, data.PlaneArcanus))
+		f.Team, f.Model, f.X, f.Y = TeamAttacker, m, 5, y
+		f.MovesLeft = fraction.FromInt(2)
+		m.setTileUnit(f.X, f.Y, f)
+		return f
+	}
+	second, third := add(6), add(7)
+	first.previousTarget, second.previousTarget = b, a
+	if m.chooseOpponent(third, m.DefendingArmy, false, false) != a {
+		t.Fatal("should follow the last previous ally, even when its target is listed first")
+	}
+	second.previousTarget = nil
+	if m.chooseOpponent(third, m.DefendingArmy, false, false) != b {
+		t.Fatal("ally with no target overrode an earlier order")
+	}
+}
