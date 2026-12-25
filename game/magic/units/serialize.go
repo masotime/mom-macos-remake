@@ -46,6 +46,7 @@ type SerializedOverworldUnit struct {
     Undead bool `json:"undead"`
 
     Busy BusyStatus `json:"busy"`
+    Waiting bool `json:"waiting,omitempty"`
     WorkTurns int `json:"work-turns,omitempty"`
 
     // for engineers to follow
@@ -68,6 +69,7 @@ func SerializeOverworldUnit(overworldUnit *OverworldUnit) SerializedOverworldUni
         WeaponBonus: overworldUnit.WeaponBonus,
         Undead: overworldUnit.Undead,
         Busy: overworldUnit.Busy,
+        Waiting: overworldUnit.waiting,
         WorkTurns: overworldUnit.workTurns,
         BuildRoadPath: append(make(pathfinding.Path, 0), overworldUnit.BuildRoadPath...),
         Enchantments: append(make([]data.UnitEnchantment, 0), overworldUnit.Enchantments...),
@@ -88,6 +90,7 @@ func ReconstructOverworldUnit(serialized *SerializedOverworldUnit, globalEnchant
         WeaponBonus: serialized.WeaponBonus,
         Undead: serialized.Undead,
         Busy: serialized.Busy,
+        waiting: serialized.Waiting,
         workTurns: serialized.WorkTurns,
         BuildRoadPath: serialized.BuildRoadPath,
         Enchantments: serialized.Enchantments,

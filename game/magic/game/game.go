@@ -384,6 +384,7 @@ type Game struct {
 
     MovingStack *playerlib.UnitStack
     movementAfterSpell *playerlib.Player
+    orderFocus *image.Point
     rivalOrders map[*playerlib.Player][]playerlib.AIDecision
 
     HudUI *uilib.UI
@@ -6070,16 +6071,7 @@ func (game *Game) MakeHudUI() *uilib.UI {
                 },
                 LeftClickRelease: func(this *uilib.UIElement){
                     patrolIndex = 0
-
-                    if player.SelectedStack != nil {
-                        for _, unit := range player.SelectedStack.ActiveUnits() {
-                            unit.SetBusy(units.BusyStatusPatrol)
-                        }
-                    }
-
-                    player.SelectedStack.EnableMovers()
-
-                    game.DoNextUnit(player)
+                    game.deferSelection(player, true)
                 },
             })
 
@@ -6114,7 +6106,7 @@ func (game *Game) MakeHudUI() *uilib.UI {
                 },
                 LeftClickRelease: func(this *uilib.UIElement){
                     waitIndex = 0
-                    game.DoNextUnit(player)
+                    game.deferSelection(player, false)
                 },
             })
 
@@ -6376,48 +6368,20 @@ func (game *Game) MakeHudUI() *uilib.UI {
 }
 
 func (game *Game) DoNextUnit(player *playerlib.Player){
-    choose := true
-    for choose {
-        choose = false
-        startingIndex := 0
-        if player.SelectedStack != nil {
-            for i, stack := range player.Stacks {
-                if stack == player.SelectedStack {
-                    startingIndex = i + 1
-                    break
-                }
+    for {
+        stack, plane := game.nextOrderParty(player)
+        player.SelectedStack = stack
+        if stack == nil { break }
+
+        stack.EnableMovers()
+        stack.DisableNonTransport()
+        if player.IsHuman() {
+            select {
+                case game.Events <- &GameEventMoveCamera{Plane: plane, X: stack.X(), Y: stack.Y(), Instant: true}:
+                default:
             }
         }
-
-        player.SelectedStack = nil
-
-        for i := 0; i < len(player.Stacks); i++ {
-            index := (i + startingIndex) % len(player.Stacks)
-            stack := player.Stacks[index]
-            if stack.HasMoves() {
-                player.SelectedStack = stack
-                stack.EnableMovers()
-                stack.DisableNonTransport()
-
-                if player.IsHuman() {
-                    select {
-                        case game.Events <- &GameEventMoveCamera{Plane: stack.Plane(), X: stack.X(), Y: stack.Y(), Instant: true}:
-                        default:
-                    }
-                }
-                /*
-                game.Plane = stack.Plane()
-                game.Camera.Center(stack.X(), stack.Y())
-                */
-                break
-            }
-        }
-
-        if player.SelectedStack != nil && len(player.SelectedStack.CurrentPath) == 0 {
-            if game.MaybeBuildRoads(player.SelectedStack, player) {
-                choose = true
-            }
-        }
+        if len(stack.CurrentPath) > 0 || !game.MaybeBuildRoads(stack, player) { break }
     }
 
     if player.IsHuman() {

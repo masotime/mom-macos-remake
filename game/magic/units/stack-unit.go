@@ -116,6 +116,8 @@ type StackUnit interface {
     SetBusy(BusyStatus)
     WorkTurns() int
     SetWorkTurns(int)
+    Waiting() bool
+    SetWaiting(bool)
     GetSightRange() int
     GetCastingSkill() float32
     GetSpellSave() int

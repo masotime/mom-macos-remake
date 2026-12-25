@@ -40,6 +40,7 @@ const (
 	orderPatrol = 1
 	orderRoad   = 2
 	orderTravel = 3
+	orderWait   = 5
 	orderPurify = 8
 	orderMove   = 16
 )
@@ -78,7 +79,7 @@ func restoreCondition(u units.StackUnit, rec UnitData) {
 		u.AdjustHealth(-min(int(rec.Damage), max(0, u.GetMaxHealth()-1)))
 	}
 	moves := fraction.Make(max(0, int(rec.Moves)), 2)
-	if rec.Finished == 1 {
+	if rec.Finished == 1 && rec.Status != orderPatrol {
 		moves = fraction.Zero()
 	}
 	switch {
@@ -88,6 +89,8 @@ func restoreCondition(u units.StackUnit, rec UnitData) {
 		if flags&0x40 != 0 {
 			u.SetWorkTurns(1)
 		}
+	case rec.Status == orderWait:
+		u.SetWaiting(!moves.IsZero())
 	case rec.Status == orderPatrol:
 		u.SetBusy(units.BusyStatusPatrol)
 	case rec.Status == orderTravel && rec.RoadTurns >= 0 && u.HasAbility(data.AbilityConstruction):

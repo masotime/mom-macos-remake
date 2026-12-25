@@ -380,7 +380,9 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 			u := units.FromRoster(int(rec.TypeIndex))
 			moves := max(0, int(rec.Moves))
 			frozen := uint8(rec.Mutations)&0xc0 != 0
-			if rec.Finished == 1 || frozen {
+			// A patrol ends the unit's place in the order queue, but keeps
+			// the stored allowance available if the player recalls it.
+			if frozen || (rec.Finished == 1 && rec.Status != orderPatrol) {
 				moves = 0
 			}
 			construction := 0

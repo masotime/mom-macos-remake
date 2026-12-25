@@ -118,6 +118,7 @@ type OverworldUnit struct {
     // Turns remaining on a road or the initial Stasis lock, or months
     // contributed to purification. Reset on every activity change.
     workTurns int
+    waiting bool // Deferred until other armies on this plane have acted.
 
     // for engineers to follow
     BuildRoadPath pathfinding.Path
@@ -182,7 +183,11 @@ func (unit *OverworldUnit) GetBusy() BusyStatus {
 func (unit *OverworldUnit) SetBusy(busy BusyStatus) {
     if busy != unit.Busy { unit.workTurns = 0 }
     unit.Busy = busy
+    unit.waiting = false
 }
+
+func (unit *OverworldUnit) Waiting() bool { return unit.waiting }
+func (unit *OverworldUnit) SetWaiting(wait bool) { unit.waiting = wait }
 
 func (unit *OverworldUnit) WorkTurns() int { return unit.workTurns }
 func (unit *OverworldUnit) SetWorkTurns(turns int) { unit.workTurns = max(0, turns) }
@@ -892,6 +897,7 @@ func (unit *OverworldUnit) NaturalHeal(rate float64) {
 }
 
 func (unit *OverworldUnit) ResetMoves() {
+    unit.waiting = false
     unit.MovesUsed = fraction.Zero()
 }
 
@@ -900,6 +906,7 @@ func (unit *OverworldUnit) HasMovesLeft(overworld bool) bool {
 }
 
 func (unit *OverworldUnit) Move(dx int, dy int, cost fraction.Fraction, normalize NormalizeCoordinateFunc){
+    unit.waiting = false
     unit.X, unit.Y = normalize(unit.X + dx, unit.Y + dy)
 
     unit.MovesUsed = unit.MovesUsed.Add(cost)

@@ -89,3 +89,17 @@ func TestLegacyEmbarkation(t *testing.T) {
 		}
 	}
 }
+
+func TestImportWaitingAndPatrolling(t *testing.T) {
+	for _, z := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		u := units.MakeOverworldUnit(units.OrcSpearmen, 1, 4, z)
+		restoreCondition(u, UnitData{Moves: 2, Status: orderWait})
+		if !u.Waiting() || u.GetMovesLeft(true).IsZero() {
+			t.Fatal("wait order not restored")
+		}
+		restoreCondition(u, UnitData{Moves: 2, Finished: 1, Status: orderPatrol})
+		if u.Waiting() || u.GetBusy() != units.BusyStatusPatrol || u.GetMovesLeft(true).IsZero() {
+			t.Fatal("patrol lost movement")
+		}
+	}
+}
