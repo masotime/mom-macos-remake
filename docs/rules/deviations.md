@@ -49,3 +49,13 @@ HD grants +2 once in the [unit calculation](../../game/magic/units/overworld.go)
 In 1.31 the [cast](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L10760-L10785) leaves movement unchanged until [both armies refresh](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/Combat.c#L2435-L2456). A defender can cast before the attacker moves and still give the attacker a full turn.
 
 In HD a successful [cast](../../game/magic/combat/model.go) immediately caps each enemy's remaining moves at its normal allowance minus one, with a minimum of zero. A three-move flyer can move two squares that turn. A one-move unit can still retaliate. Enemy summons arrive with the same limit. Current control determines the affected side, including under Confusion. Recasting cannot restore spent moves. [Round tests](../../game/magic/combat/round_test.go) cover the first enemy turn, cached paths, later rounds, summons, dispel and remote casts.
+
+## Older decisions preserved in this review
+
+These rules were already documented in feature notes. They remain in effect.
+
+- **Mana shortages.** [Monthly settlement](economy.md#monthly-shortages) tries the four loss categories in the classic order determined by the rolls. Recompute the discounted bill after a loss before taking anything else. For example, with Channeler, two Flight spells cost three together. At one mana, losing the first leaves a bill of one. DOS can remove both. With two one-mana enchantments and no mana, DOS can skip both. HD removes the first and keeps the affordable second. See [the executable check](byte-match.md#mana-shortfalls-and-rounding).
+- **Alchemy.** [Both exchanges](economy.md#treasury-transactions-and-the-alchemy-retort) accept complete pairs only at two for one. Alchemy permits an odd input at one for one.
+- **High Elf rivals.** [Starting races](wizards.md#computer-wizards) use each rival’s own fortress for the forest check. Keep the human’s choice.
+- **Towers.** [Open passages](movement.md#towers-of-wizardry) count defenders on either plane once, including in strategic combat. Visible defenders also affect routes.
+- **Map knowledge.** [Human route previews](movement.md#information-available-to-a-player) use known terrain and visible obstacles. The [Surveyor](economy.md#surveyor-and-new-outposts) reports actual Wild Game food and includes the northern row. Rival site scoring still uses the classic estimate.

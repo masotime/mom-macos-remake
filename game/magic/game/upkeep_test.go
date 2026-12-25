@@ -308,3 +308,27 @@ func TestPersistentSummonUpkeep(t *testing.T) {
 		t.Fatalf("aggregate Conjurer upkeep %d, want 21", n)
 	}
 }
+
+// Channeler is applied to the running bill. DOS rounds the deduction
+// separately for each unit, losing either too many or too few enchantments.
+func TestChannelerRepricesAfterOneLoss(t *testing.T) {
+	for _, tc := range []struct {
+		spell           data.UnitEnchantment
+		reserve, charge int
+	}{{data.UnitEnchantmentGiantStrength, 0, 1}, {data.UnitEnchantmentFlight, 1, 3}} {
+		g, p, _ := supplyFixture()
+		p.Wizard.Retorts = []data.Retort{data.RetortChanneler}
+		old := recruit(p, units.HighMenSpearmen, 1)
+		recent := recruit(p, units.HighMenSpearmen, 2)
+		old.AddEnchantment(tc.spell)
+		recent.AddEnchantment(tc.spell)
+		p.Mana = tc.reserve
+		if bill := manaBill(p, g.Model); bill != tc.charge {
+			t.Fatalf("%v starting bill %d", tc.spell, bill)
+		}
+		lost := g.loseMagic(p, func(int) int { return 0 })
+		if len(lost) != 1 || old.HasEnchantment(tc.spell) || !recent.HasEnchantment(tc.spell) || manaBill(p, g.Model) != tc.reserve {
+			t.Fatalf("%v: losses %v, bill %d", tc.spell, lost, manaBill(p, g.Model))
+		}
+	}
+}
