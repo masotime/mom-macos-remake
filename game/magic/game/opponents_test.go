@@ -40,8 +40,13 @@ func TestRivalRosters(t *testing.T) {
 				if cost != budget && !(budget == 11 && w.Base == data.WizardLoPan && cost == 12) {
 					t.Fatalf("difficulty %d, cost %d for %v", d, cost, w)
 				}
-				if w.TotalBooks() > 12 || w.MagicLevel(data.LifeMagic)*w.MagicLevel(data.DeathMagic) != 0 || len(w.Retorts) > 6 {
+				if w.TotalBooks() > 12 || w.MagicLevel(data.LifeMagic)*w.MagicLevel(data.DeathMagic) != 0 {
 					t.Fatal("book or retort limits", w)
+				}
+				for i, r := range w.Retorts {
+					if !slices.Contains(classicRetorts[:], r) || slices.Contains(w.Retorts[:i], r) {
+						t.Fatal("invalid or repeated retort", w)
+					}
 				}
 				for _, book := range w.Books {
 					if book.Count < 1 || book.Count > 11 {
@@ -91,7 +96,11 @@ func TestRivalTraits(t *testing.T) {
 	}
 	w.SetMagicLevel(data.ChaosMagic, 4)
 	w.SetMagicLevel(data.NatureMagic, 4)
-	if opponentBanner(&w, data.AllBanners()) != data.BannerGreen || opponentBanner(&w, []data.BannerType{data.BannerRed, data.BannerBlue}) != data.BannerRed {
+	unexpected := func(int) int {
+		t.Fatal("random banner despite preference")
+		return 0
+	}
+	if opponentBanner(&w, data.AllBanners(), unexpected) != data.BannerGreen || opponentBanner(&w, []data.BannerType{data.BannerRed, data.BannerBlue}, unexpected) != data.BannerRed {
 		t.Fatal("banner priorities")
 	}
 }
@@ -158,5 +167,42 @@ func TestClassicRivalDraws(t *testing.T) {
 		if !slices.Equal(sizes, []int{18, 3}) || !slices.Equal(w.Retorts, []data.Retort{want}) {
 			t.Fatalf("index %d, rolls %v gave %v", index, sizes, w.Retorts)
 		}
+	}
+}
+
+func TestRivalBookConsolidation(t *testing.T) {
+	for face, want := range []data.MagicType{data.DeathMagic, data.NatureMagic} {
+		w := setup.WizardCustom{}
+		w.SetMagicLevel(data.DeathMagic, 5)
+		w.SetMagicLevel(data.NatureMagic, 4)
+		consolidateBooks(&w, func(int) int { return face })
+		if w.MagicLevel(want) != 9 || w.TotalBooks() != 9 {
+			t.Fatalf("face %d gave %v", face+1, w.Books)
+		}
+	}
+}
+
+func TestRivalRetortLimit(t *testing.T) {
+	// A high-difficulty rival can refill a build with more than the
+	// six flags allowed on the human setup and treasure screens.
+	w := setup.WizardCustom{Retorts: []data.Retort{
+		data.RetortAlchemy, data.RetortSageMaster, data.RetortArchmage,
+		data.RetortManaFocusing, data.RetortNodeMastery, data.RetortRunemaster,
+	}}
+	w.SetMagicLevel(data.SorceryMagic, 6)
+	add := func(r data.Retort) {
+		rollProfileRetort(&w, 15-profileCost(&w), func(n int) int {
+			if n != len(classicRetorts) {
+				t.Fatal("unexpected roll", n)
+			}
+			return slices.Index(classicRetorts[:], r)
+		})
+	}
+	add(data.RetortWarlord)
+	add(data.RetortWarlord)
+	add(data.RetortFamous) // costs two with one pick left
+	add(data.RetortArtificer)
+	if len(w.Retorts) != 8 || !w.RetortEnabled(data.RetortWarlord) || !w.RetortEnabled(data.RetortArtificer) || w.RetortEnabled(data.RetortFamous) || profileCost(&w) != 15 {
+		t.Fatal(w.Retorts, profileCost(&w))
 	}
 }

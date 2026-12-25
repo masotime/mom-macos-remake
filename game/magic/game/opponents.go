@@ -27,7 +27,7 @@ func profileCost(w *setup.WizardCustom) int {
 	return total
 }
 
-func consolidateBooks(w *setup.WizardCustom) {
+func consolidateBooks(w *setup.WizardCustom, draw func(int) int) {
 	for _, pair := range [][2]data.MagicType{
 		{data.DeathMagic, data.ChaosMagic}, {data.DeathMagic, data.NatureMagic}, {data.DeathMagic, data.SorceryMagic},
 		{data.LifeMagic, data.ChaosMagic}, {data.LifeMagic, data.NatureMagic}, {data.LifeMagic, data.SorceryMagic},
@@ -37,7 +37,7 @@ func consolidateBooks(w *setup.WizardCustom) {
 		if w.MagicLevel(a) == 0 || w.MagicLevel(b) == 0 {
 			continue
 		}
-		if dice.IntN(2) == 0 {
+		if draw(2) == 1 {
 			a, b = b, a
 		}
 		w.AddMagicLevel(a, w.MagicLevel(b))
@@ -85,30 +85,32 @@ func rollProfileRetort(w *setup.WizardCustom, left int, roll func(int) int) {
 		}
 		r = eligible[roll(len(eligible))]
 	}
-	if r.PickCost() <= left {
-		w.EnableRetort(r)
+	// Rival profiles fill the classic flag array subject to picks alone.
+	// The six-retort cap belongs to custom creation and treasure.
+	if r.PickCost() <= left && !w.RetortEnabled(r) {
+		w.Retorts = append(w.Retorts, r)
 	}
 }
 
-func opponentProfile(slot setup.WizardSlot, difficulty data.DifficultySetting) setup.WizardCustom {
+func opponentProfile(slot setup.WizardSlot, difficulty data.DifficultySetting, draw func(int) int) setup.WizardCustom {
 	w := setup.WizardCustom{Name: slot.Name, Base: slot.Base, Portrait: slot.Portrait, Books: slices.Clone(slot.Books)}
 	w.EnableRetort(slot.ExtraRetort)
-	if difficulty > data.DifficultyAverage && dice.IntN(5) == 0 {
-		consolidateBooks(&w)
+	if difficulty > data.DifficultyAverage && draw(5) == 0 {
+		consolidateBooks(&w, draw)
 	}
 	attempts, limit := 0, 11
 	switch difficulty {
 	case data.DifficultyAverage:
-		attempts = 1 + dice.IntN(3)
+		attempts = 1 + draw(3)
 	case data.DifficultyHard:
-		attempts, limit = 2+dice.IntN(3)+dice.IntN(3), 13
+		attempts, limit = 2+draw(3)+draw(3), 13
 	case data.DifficultyExtreme:
-		attempts, limit = 2+dice.IntN(4)+dice.IntN(4), 14
+		attempts, limit = 2+draw(4)+draw(4), 14
 	case data.DifficultyImpossible:
-		attempts, limit = 2+dice.IntN(5)+dice.IntN(5), 15
+		attempts, limit = 2+draw(5)+draw(5), 15
 	}
 	for i := range attempts {
-		replaceTrait(&w, i, dice.IntN(6))
+		replaceTrait(&w, i, draw(6))
 	}
 	realms := [...]data.MagicType{data.LifeMagic, data.DeathMagic, data.NatureMagic, data.SorceryMagic, data.ChaosMagic}
 	for {
@@ -116,10 +118,10 @@ func opponentProfile(slot setup.WizardSlot, difficulty data.DifficultySetting) s
 		if left <= 0 {
 			break
 		}
-		roll := dice.IntN(8)
-		n := min(2+dice.IntN(4), left, 12-w.TotalBooks())
+		roll := draw(8)
+		n := min(2+draw(4), left, 12-w.TotalBooks())
 		if roll >= len(realms) || n == 0 {
-			rollProfileRetort(&w, left, dice.IntN)
+			rollProfileRetort(&w, left, draw)
 			continue
 		}
 		m := realms[roll]
@@ -131,7 +133,7 @@ func opponentProfile(slot setup.WizardSlot, difficulty data.DifficultySetting) s
 	return w
 }
 
-func opponentBanner(w *setup.WizardCustom, free []data.BannerType) data.BannerType {
+func opponentBanner(w *setup.WizardCustom, free []data.BannerType, draw func(int) int) data.BannerType {
 	for _, pref := range []struct {
 		m    data.MagicType
 		flag data.BannerType
@@ -146,7 +148,7 @@ func opponentBanner(w *setup.WizardCustom, free []data.BannerType) data.BannerTy
 	// Unclaimed colors keep their index in the five-color DOS table.
 	colors := [...]data.BannerType{data.BannerBlue, data.BannerGreen, data.BannerPurple, data.BannerRed, data.BannerYellow}
 	for {
-		flag := colors[dice.IntN(len(colors))]
+		flag := colors[draw(len(colors))]
 		if slices.Contains(free, flag) {
 			return flag
 		}
@@ -186,7 +188,7 @@ func opponentRoster(human setup.WizardCustom, count int, difficulty data.Difficu
 		chosen := rivalPortraits(slots, human.Base, len(rivals), dice.IntN)
 		myrror := 0
 		for i := range rivals {
-			rivals[i] = opponentProfile(chosen[i], difficulty)
+			rivals[i] = opponentProfile(chosen[i], difficulty, dice.IntN)
 			if rivals[i].RetortEnabled(data.RetortMyrran) {
 				myrror++
 			}
@@ -197,7 +199,7 @@ func opponentRoster(human setup.WizardCustom, count int, difficulty data.Difficu
 	}
 	for i := range rivals {
 		w := &rivals[i]
-		w.Banner = opponentBanner(w, available)
+		w.Banner = opponentBanner(w, available, dice.IntN)
 		index := slices.Index(available, w.Banner)
 		available = slices.Delete(available, index, index+1)
 		w.Race = opponentRace(w.RetortEnabled(data.RetortMyrran), difficulty)
