@@ -15,6 +15,19 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
 
+func TestOpeningRecruitment(t *testing.T) {
+	for _, race := range append(data.ArcanianRaces(), data.MyrranRaces()...) {
+		garrison := startingUnits(race)
+		first := "Spearmen"
+		if race == data.RaceDwarf {
+			first = "Swordsmen"
+		}
+		if len(garrison) != 2 || garrison[0].Race != race || garrison[1].Race != race || garrison[0].Name != first || garrison[1].Name != "Swordsmen" {
+			t.Errorf("%v should start with %s then Swordsmen", race, first)
+		}
+	}
+}
+
 func TestSettlementGeneration(t *testing.T) {
 	path := os.Getenv("MOM_DATA")
 	if path == "" {
@@ -60,6 +73,9 @@ func TestSettlementGeneration(t *testing.T) {
 			for u := range p.Units() {
 				if u.GetExperience() != 0 {
 					t.Fatal("free starting experience", u.GetName())
+				}
+				if u.GetRawUnit().Name == "Spearmen" && u.RecruitmentOrder() != 1 {
+					t.Errorf("%v Spearmen recruited at %d", race, u.RecruitmentOrder())
 				}
 			}
 			visible := 0

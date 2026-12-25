@@ -250,24 +250,24 @@ func runMainMenu(yield coroutine.YieldFunc, game *MagicGame, gameLoader *Origina
     return nil, menu.State
 }
 
-/* starting units are swordsmen and spearmen of the appropriate race
- */
+// The original recruits Spearmen first, then Swordsmen. Recruitment
+// order affects the value of the opening garrison and upkeep decisions.
 func startingUnits(race data.Race) []units.Unit {
     switch race {
-        case data.RaceLizard: return []units.Unit{units.LizardSwordsmen, units.LizardSpearmen}
-        case data.RaceNomad: return []units.Unit{units.NomadSwordsmen, units.NomadSpearmen}
-        case data.RaceOrc: return []units.Unit{units.OrcSwordsmen, units.OrcSpearmen}
-        case data.RaceTroll: return []units.Unit{units.TrollSwordsmen, units.TrollSpearmen}
-        case data.RaceBarbarian: return []units.Unit{units.BarbarianSwordsmen, units.BarbarianSpearmen}
-        case data.RaceBeastmen: return []units.Unit{units.BeastmenSwordsmen, units.BeastmenSpearmen}
-        case data.RaceDarkElf: return []units.Unit{units.DarkElfSwordsmen, units.DarkElfSpearmen}
-        case data.RaceDraconian: return []units.Unit{units.DraconianSwordsmen, units.DraconianSpearmen}
+        case data.RaceLizard: return []units.Unit{units.LizardSpearmen, units.LizardSwordsmen}
+        case data.RaceNomad: return []units.Unit{units.NomadSpearmen, units.NomadSwordsmen}
+        case data.RaceOrc: return []units.Unit{units.OrcSpearmen, units.OrcSwordsmen}
+        case data.RaceTroll: return []units.Unit{units.TrollSpearmen, units.TrollSwordsmen}
+        case data.RaceBarbarian: return []units.Unit{units.BarbarianSpearmen, units.BarbarianSwordsmen}
+        case data.RaceBeastmen: return []units.Unit{units.BeastmenSpearmen, units.BeastmenSwordsmen}
+        case data.RaceDarkElf: return []units.Unit{units.DarkElfSpearmen, units.DarkElfSwordsmen}
+        case data.RaceDraconian: return []units.Unit{units.DraconianSpearmen, units.DraconianSwordsmen}
         case data.RaceDwarf: return []units.Unit{units.DwarfSwordsmen, units.DwarfSwordsmen}
-        case data.RaceGnoll: return []units.Unit{units.GnollSwordsmen, units.GnollSpearmen}
-        case data.RaceHalfling: return []units.Unit{units.HalflingSwordsmen, units.HalflingSpearmen}
-        case data.RaceHighElf: return []units.Unit{units.HighElfSwordsmen, units.HighElfSpearmen}
-        case data.RaceHighMen: return []units.Unit{units.HighMenSwordsmen, units.HighMenSpearmen}
-        case data.RaceKlackon: return []units.Unit{units.KlackonSwordsmen, units.KlackonSpearmen}
+        case data.RaceGnoll: return []units.Unit{units.GnollSpearmen, units.GnollSwordsmen}
+        case data.RaceHalfling: return []units.Unit{units.HalflingSpearmen, units.HalflingSwordsmen}
+        case data.RaceHighElf: return []units.Unit{units.HighElfSpearmen, units.HighElfSwordsmen}
+        case data.RaceHighMen: return []units.Unit{units.HighMenSpearmen, units.HighMenSwordsmen}
+        case data.RaceKlackon: return []units.Unit{units.KlackonSpearmen, units.KlackonSwordsmen}
         default: return nil
     }
 }
