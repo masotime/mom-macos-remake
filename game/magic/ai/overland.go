@@ -372,100 +372,48 @@ func (a *spellPlan) groups() [categories]int {
 	return w
 }
 
-// These are planning priorities, separate from the prices charged at cast.
-var supportScores = map[string]int{
-	"Resist Elements": 5, "Stone Skin": 15, "Elemental Armor": 5, "Iron Skin": 30, "Regeneration": 10,
-	"Resist Magic": 5, "Magic Immunity": 20, "Flame Blade": 30, "Eldritch Weapon": 15, "Immolation": 10,
-	"Holy Weapon": 10, "Bless": 5, "Holy Armor": 10, "Heroism": 10, "True Sight": 5, "Invulnerability": 20,
-	"Lionheart": 30, "Righteousness": 5, "Cloak of Fear": 10, "Wraith Form": 5, "Water Walking": 30,
-	"Path Finding": 5, "Flight": 25, "Wind Walking": 50, "Endurance": 10, "Plane Shift": 20, "Planar Travel": 5,
-	"Nature's Cures": 5, "Enchant Road": 10, "Spell Lock": 10, "Invisiblity": 40, "Chaos Channels": 25,
-	"Lycanthropy": 25, "Black Channels": 25, "Guardian Wind": 10, "Giant Strength": 10,
-}
-
-var attackDivisors = map[string]int{
-	"Ice Storm": 10, "Earthquake": 10, "Spell Blast": 2, "Stasis": 5, "Time Stop": 10, "Corruption": 5,
-	"Fire Storm": 10, "Raise Volcano": 10, "Chaos Rift": 3, "Call the Void": 2, "Famine": 5, "Warp Node": 3,
-	"Black Wind": 10, "Drain Power": 5, "Evil Presence": 5, "Subversion": 10, "Pestilence": 2, "Cursed Lands": 5, "Cruel Unminding": 5,
-}
-
-func (a *spellPlan) help(s spellbook.Spell) int {
-	score := supportScores[s.Name]
-	if score <= 0 {
-		return 0
-	}
+func (a *spellPlan) canHelp(s spellbook.Spell) bool {
 	p := a.p
 	switch s.Name {
 	case "Nature's Cures":
 		if CureTarget(p) == nil {
-			return 0
+			return false
 		}
 	case "Enchant Road":
 		if _, ok := roadTown(p, a.world); !ok {
-			return 0
+			return false
 		}
 	case "Plane Shift":
 		if a.active(data.EnchantmentPlanarSeal) || ShiftTarget(p, a.world) == nil {
-			return 0
+			return false
 		}
 	default:
 		if s.Name == "Chaos Channels" && p.HasEnchantment(data.EnchantmentDoomMastery) || s.Name == "Lycanthropy" && p.HasEnchantment(data.EnchantmentZombieMastery) || UnitTarget(p, s) == nil {
-			return 0
+			return false
 		}
 	}
-	return score
+	return true
 }
 
-func (a *spellPlan) townScore(s spellbook.Spell) int {
-	var score int
-	switch s.Name {
-	case "Change Terrain", "Transmute":
-		if _, ok := improveTerrain(a.p, a.world, s.Name); !ok {
-			return 0
-		}
-		if s.Name == "Transmute" {
-			return 200
-		}
-		return 50
-	case "Wall of Stone":
-		score = a.turn / 6
-	case "Earth Gate", "Move Fortress":
-		score = a.turn / 15
-	case "Gaia's Blessing", "Inspirations", "Prosperity":
-		score = 300
-	case "Spell Ward", "Consecration", "Flying Fortress", "Dark Rituals":
-		score = 100
-	case "Wall of Fire", "Wall of Darkness", "Cloud of Shadow":
-		score = a.turn / 20
-	case "Heavenly Light":
-		score = a.turn / 25
-	case "Stream of Life":
-		score = a.turn / 10
-	case "Altar of Battle":
-		score = 50
-	default:
-		return 0
+func (a *spellPlan) canImprove(s spellbook.Spell) bool {
+	if s.Name == "Change Terrain" || s.Name == "Transmute" {
+		_, ok := improveTerrain(a.p, a.world, s.Name)
+		return ok
 	}
-	if c, _ := FriendlyTown(a.p, a.world, s, a.roll); c == nil {
-		return 0
-	}
-	return score
+	c, _ := FriendlyTown(a.p, a.world, s, a.roll)
+	return c != nil
 }
 
-func (a *spellPlan) attackScore(s spellbook.Spell) int {
-	div := attackDivisors[s.Name]
-	if div == 0 {
-		return 0
-	}
+func (a *spellPlan) canAttack(s spellbook.Spell) bool {
 	p := a.p
 	switch s.Name {
 	case "Time Stop":
 		if p.Mana < 3000 || p.HasEnchantment(data.EnchantmentTimeStop) {
-			return 0
+			return false
 		}
 	case "Stasis", "Black Wind", "Fire Storm", "Ice Storm":
 		if EnemyArmy(p, a.world, s.Name == "Stasis") == nil {
-			return 0
+			return false
 		}
 	case "Drain Power", "Spell Blast", "Cruel Unminding", "Subversion":
 		found := false
@@ -476,21 +424,21 @@ func (a *spellPlan) attackScore(s spellbook.Spell) int {
 			}
 		}
 		if !found {
-			return 0
+			return false
 		}
 	case "Raise Volcano", "Corruption", "Warp Node":
 		if s.Name == "Raise Volcano" && p.HasEnchantment(data.EnchantmentArmageddon) {
-			return 0
+			return false
 		}
 		if _, ok := TileTarget(p, a.world, s, a.roll); !ok {
-			return 0
+			return false
 		}
 	default:
 		if EnemyTown(p, a.world, s) == nil {
-			return 0
+			return false
 		}
 	}
-	return s.CastCost / div
+	return true
 }
 
 func (a *spellPlan) summoningScore(s spellbook.Spell) int {
@@ -550,8 +498,6 @@ func (a *spellPlan) summoningScore(s spellbook.Spell) int {
 		}
 		v := s.CastCost / 5
 		return v * v
-	case "Nagas":
-		return 0
 	case "Storm Giant":
 		return s.CastCost / 10
 	case "Cockatrices":
@@ -564,29 +510,18 @@ func (a *spellPlan) summoningScore(s spellbook.Spell) int {
 	return v * v
 }
 
-func (a *spellPlan) globalScore(s spellbook.Spell, group int) int {
+func (a *spellPlan) canEnchant(s spellbook.Spell) bool {
 	if !a.available(s.Name) {
-		return 0
+		return false
 	}
 	switch s.Name {
-	case "Nature's Wrath", "Tranquility", "Life Force", "Evil Omens":
-		if group == suppress {
-			return s.CastCost / 10
-		}
 	case "Planar Seal":
-		if group == global && a.moreMyrran {
-			return s.CastCost / 20
-		}
+		return a.moreMyrran
 	case "Spell Binding":
-		if owner, _ := GlobalTarget(a.p, a.others, true); group == global && owner != nil {
-			return s.CastCost / 10
-		}
-	case "Herb Mastery", "Wind Mastery", "Aura of Majesty", "Great Unsummoning", "Suppress Magic", "Great Wasting", "Chaos Surge", "Doom Mastery", "Meteor Storm", "Armageddon", "Just Cause", "Holy Arms", "Charm of Life", "Crusade", "Eternal Night", "Death Wish", "Zombie Mastery", "Awareness":
-		if group == global {
-			return s.CastCost / 10
-		}
+		owner, _ := GlobalTarget(a.p, a.others, true)
+		return owner != nil
 	}
-	return 0
+	return true
 }
 
 func (a *spellPlan) active(e data.Enchantment) bool {
@@ -661,22 +596,31 @@ func (a *spellPlan) pick(group int) spellbook.Spell {
 	}
 	var candidates []spellbook.Spell
 	var weights []int
-	for _, s := range a.p.KnownSpells.Spells {
-		if !a.has(s.Name) {
+	for _, slot := range overlandSlots[group] {
+		s, known := a.known[slot.name]
+		if !known {
 			continue
 		}
-		var score int
+		score := slot.weight(s.CastCost, a.turn)
 		switch group {
 		case summon:
 			score = a.summoningScore(s)
 		case support:
-			score = a.help(s)
+			if !a.canHelp(s) {
+				continue
+			}
 		case improve:
-			score = a.townScore(s)
+			if !a.canImprove(s) {
+				continue
+			}
 		case attack:
-			score = a.attackScore(s)
+			if !a.canAttack(s) {
+				continue
+			}
 		case suppress, global:
-			score = a.globalScore(s, group)
+			if !a.canEnchant(s) {
+				continue
+			}
 		}
 		if score > 0 {
 			candidates = append(candidates, s)

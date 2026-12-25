@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"os"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
@@ -9,6 +10,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"github.com/kazzmir/master-of-magic/lib/lbx"
 )
 
 func TestClassicDraw(t *testing.T) {
@@ -179,5 +181,62 @@ func TestRealmPolicyAfterBookReward(t *testing.T) {
 	}
 	if !ReviewGlobals(p) || !p.HasEnchantment(data.EnchantmentChaosSurge) || p.HasEnchantment(data.EnchantmentTranquility) {
 		t.Fatal("book reward changed the rival's original Chaos preference")
+	}
+}
+
+// A nine-bit draw modulo 149 has 65 extra low faces. The first 49 go to
+// War Bears even when Sprites were learned first.
+func TestSpellDrawIndependentOfAcquisition(t *testing.T) {
+	bears := spellbook.Spell{Name: "War Bears", CastCost: 70, Section: spellbook.SectionSummoning, Eligibility: spellbook.EligibilityOverlandOnly}
+	sprites := bears
+	sprites.Name, sprites.CastCost = "Sprites", 100
+	for _, order := range [][]spellbook.Spell{{sprites, bears}, {bears, sprites}} {
+		p := testPlayer()
+		p.AddCity(testCity("Home", 1, 1)).AddBuilding(building.BuildingSummoningCircle)
+		for _, s := range order {
+			p.KnownSpells.AddSpell(s)
+		}
+		face, hits := 0, 0
+		plan := makePlan(p, &stubAIServices{}, func(n int) int { return face % n })
+		for face = 0; face < 512; face++ {
+			s := plan.pick(summon)
+			if s.Name == bears.Name {
+				hits++
+			} else if s.Name != sprites.Name {
+				t.Fatal("unexpected spell", s.Name)
+			}
+		}
+		if hits != 196 || p.KnownSpells.Spells[0].Name != order[0].Name {
+			t.Errorf("%s first gave %d War Bears", order[0].Name, hits)
+		}
+	}
+}
+
+func TestRetailRivalSlots(t *testing.T) {
+	root := os.Getenv("MOM_DATA")
+	if root == "" {
+		t.Skip("set MOM_DATA for the retail spell list")
+	}
+	book, err := spellbook.ReadSpellsFromCache(lbx.CacheFromPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]int{}
+	for group, slots := range overlandSlots {
+		for _, slot := range slots {
+			if prev, ok := seen[slot.name]; ok {
+				t.Errorf("%s appears twice in groups %d and %d", slot.name, prev, group)
+			}
+			seen[slot.name] = group
+			s := book.FindByName(slot.name)
+			if !s.Valid() || !s.Eligibility.CanCastInOverland() {
+				t.Errorf("%q isn't an overland spell", slot.name)
+			}
+		}
+	}
+	for _, s := range book.Spells {
+		if s.IsSummoning() && s.Eligibility.CanCastInOverland() && s.Name != "Nagas" && seen[s.Name] != summon {
+			t.Errorf("missing summon %s", s.Name)
+		}
 	}
 }
