@@ -72,33 +72,46 @@ func (m *CombatModel) cautious(u *ArmyUnit) bool {
 	return u.Unit.IsHero() && !m.GetArmyForTeam(u.controller()).heroes.takeRisks
 }
 
+// One activation may move and then attack, or strike twice. The target
+// lasts only for that order. previousTarget separately influences the
+// next scoring pass, even across turns.
+type aiOrder struct {
+	meleeTarget *ArmyUnit
+}
+
 // Report whether the unit performed an action. A waiting hero still has moves.
-func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u *ArmyUnit) bool {
+func (order *aiOrder) step(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u *ArmyUnit) bool {
 	other := m.GetOppositeArmyForTeam(u.controller())
 	if u.controller() == TeamDefender && !m.wallsAbandoned && !m.siegeOrdersSet {
 		m.siegeOrdersSet = true
 		m.wallsAbandoned = m.siegeHazard()
 	}
-	cast, preferred := m.tryUnitSpell(spells, u)
-	if cast {
-		actions.DoProjectiles()
-		return true
-	}
-
-	u.chargeTarget = false
-	if u.CanRangeAttack() {
-		d := preferred
-		if d == nil {
-			d = m.chooseOpponent(u, other, true, false)
-		}
-		preferred = nil
-		if d != nil && !(u.shotType() == artifact.Missile && d.HasAbility(data.AbilityMissileImmunity) &&
-			u.GetMeleeAttackPower()*3 >= u.GetRangedAttackPower()*2) {
-			u.previousTarget = d
-			m.acted(u)
-			m.RemoteRangeAttack(u, d)
-			actions.RangeAttack(u, d)
+	preferred := order.meleeTarget
+	if preferred == nil || preferred.GetHealth() <= 0 || m.GetUnit(preferred.X, preferred.Y) != preferred ||
+		!m.canMeleeAttack(u, preferred, false) {
+		order.meleeTarget = nil
+		var cast bool
+		cast, preferred = m.tryUnitSpell(spells, u)
+		if cast {
+			actions.DoProjectiles()
 			return true
+		}
+
+		u.chargeTarget = false
+		if u.CanRangeAttack() {
+			d := preferred
+			if d == nil {
+				d = m.chooseOpponent(u, other, true, false)
+			}
+			preferred = nil
+			if d != nil && !(u.shotType() == artifact.Missile && d.HasAbility(data.AbilityMissileImmunity) &&
+				u.GetMeleeAttackPower()*3 >= u.GetRangedAttackPower()*2) {
+				u.previousTarget = d
+				m.acted(u)
+				m.RemoteRangeAttack(u, d)
+				actions.RangeAttack(u, d)
+				return true
+			}
 		}
 	}
 	var acted bool
@@ -107,7 +120,9 @@ func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u 
 	} else {
 		acted = doAIMovementPathfinding(m, actions, u, other)
 	}
-	if !acted {
+	if acted {
+		order.meleeTarget = u.previousTarget
+	} else {
 		a := m.GetArmyForTeam(u.controller())
 		if m.Remote == nil && a.IsAI() && u.Unit.IsHero() && !a.heroes.reviewing && u.hasAction() {
 			if a.heroes.waiting == nil {

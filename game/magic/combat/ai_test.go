@@ -12,6 +12,12 @@ import (
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
 
+// Make a single decision in isolation. Multi-action orders use Update.
+func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u *ArmyUnit) bool {
+	var order aiOrder
+	return order.step(m, spells, actions, u)
+}
+
 type trackAction struct {
 	noopAIActions
 	shot RangeTarget
@@ -418,5 +424,79 @@ func TestHeroAvoidsPowerfulGaze(t *testing.T) {
 	raw.Abilities = []data.Ability{data.MakeAbilityValue(data.AbilityDoomGaze, 18)}
 	if !heroAtRisk(attacker, fieldOpponent(m, raw, 6, 5)) {
 		t.Error("overlooked lethal short-range attack")
+	}
+}
+
+type meleeSequence struct {
+	noopAIActions
+	model       *CombatModel
+	removeFirst bool
+	hits        []*ArmyUnit
+}
+
+func (*meleeSequence) ExtraControl() bool { return false }
+func (*meleeSequence) SingleAuto() bool   { return false }
+func (a *meleeSequence) MeleeAttack(u, d *ArmyUnit) {
+	a.hits = append(a.hits, d)
+	a.model.spendMelee(u)
+	if a.removeFirst && len(a.hits) == 1 {
+		a.model.RemoveUnit(d)
+	}
+}
+
+func TestAutoKeepsTargetThroughMeleeOrder(t *testing.T) {
+	for _, remove := range []bool{false, true} {
+		m, u := movementField(units.HighMenSwordsmen)
+		m.CurrentTurn = 1
+		m.SelectedUnit = u
+		m.AttackingArmy.Auto = true
+		m.AttackingArmy.Casted = true
+		m.DefendingArmy.units = nil
+		u.MovesLeft = fraction.FromInt(1)
+
+		// The sleeping opponent scores highest at one move. Scoring
+		// again with half a move would switch to the bowmen.
+		first := fieldOpponent(m, units.HighMenSpearmen, 6, 5)
+		first.AddCurse(data.UnitCurseConfusion)
+		first.AddCurse(data.UnitCurseBlackSleep)
+		bow := fieldOpponent(m, units.HighMenBowmen, 5, 6)
+		a := &meleeSequence{model: m, removeFirst: remove}
+		m.Update(nil, a, false, 0, 0)
+		second := first
+		if remove {
+			second = bow
+		}
+		if len(a.hits) != 2 || a.hits[0] != first || a.hits[1] != second {
+			t.Fatalf("removed first = %v, got %v (first %p, archers %p)", remove, a.hits, first, bow)
+		}
+	}
+}
+
+type stalledOrder struct {
+	noopAIActions
+	calls int
+}
+
+func (*stalledOrder) ExtraControl() bool { return false }
+func (*stalledOrder) SingleAuto() bool   { return false }
+func (a *stalledOrder) MeleeAttack(u, d *ArmyUnit) {
+	a.calls++
+	if a.calls > 1 {
+		// Bound the test if the first attempt is incorrectly retried.
+		u.MovesLeft = fraction.Zero()
+	}
+}
+
+func TestAutoStopsOrderWithoutProgress(t *testing.T) {
+	m, u := movementField(units.HighMenSwordsmen)
+	m.CurrentTurn = 1
+	m.SelectedUnit = u
+	m.AttackingArmy.Auto, m.AttackingArmy.Casted = true, true
+	m.DefendingArmy.units = nil
+	fieldOpponent(m, units.HighMenSpearmen, 6, 5)
+	a := &stalledOrder{}
+	m.Update(nil, a, false, 0, 0)
+	if a.calls != 1 || u.LastTurn != 1 {
+		t.Fatalf("blocked order took %d attempts, turn %d", a.calls, u.LastTurn)
 	}
 }

@@ -4262,11 +4262,18 @@ func (model *CombatModel) Update(spellSystem SpellSystem, actions CombatActionsI
         }
 
         // keep making choices until the unit runs out of moves
+        var order aiOrder
         for aiUnit.MovesLeft.GreaterThan(fraction.FromInt(0)) && aiUnit.GetHealth() > 0 {
             // A human can take back control during a spell or movement.
             // Leave remaining moves intact. Control-click still plays out the unit.
             if !actions.SingleAuto() && !model.IsAIControlled(aiUnit) { return }
-            if !doAI(model, spellSystem, actions, aiUnit) { break }
+            before := aiUnit.MovesLeft
+            if !order.step(model, spellSystem, actions, aiUnit) { break }
+            if aiUnit.MovesLeft.GreaterThanEqual(before) {
+                // A blocked order cannot spend movement. Never retry it in a loop.
+                if !actions.SingleAuto() && !model.IsAIControlled(aiUnit) { return }
+                break
+            }
         }
 
         // the aiunit might have died by now
