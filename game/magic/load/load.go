@@ -2050,7 +2050,7 @@ type EventData struct {
     MineralsPlayer int16
 
     PopulationBoomStatus int16
-    // FIXME: are data and player swapped here?
+    // Both new minerals and Population Boom store the city before its owner.
     PopulationBoomData int16
     PopulationBoomPlayer int16
     PopulationBoomDuration int16
@@ -2117,7 +2117,7 @@ func loadEvents(reader io.Reader) (EventData, error) {
     eventData.DepletionPlayer, _ = lbx.ReadN[int16](eventReader)
     eventData.DepletionData, _ = lbx.ReadN[int16](eventReader)
     eventData.MineralsStatus, _ = lbx.ReadN[int16](eventReader)
-    eventData.MineralsData, _ = lbx.ReadN[int16](eventReader) // FIXME: this might be out of order with MineralsPlayer
+    eventData.MineralsData, _ = lbx.ReadN[int16](eventReader)
     eventData.MineralsPlayer, _ = lbx.ReadN[int16](eventReader)
     eventData.PopulationBoomStatus, _ = lbx.ReadN[int16](eventReader)
     eventData.PopulationBoomData, _ = lbx.ReadN[int16](eventReader)

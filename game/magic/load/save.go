@@ -1440,7 +1440,6 @@ func writeEvents(writer io.Writer, data *EventData) error {
         return err
     }
 
-    // FIXME: this might be out of order with MineralsData
     err = writeN[int16](writer, data.MineralsPlayer)
     if err != nil {
         return err

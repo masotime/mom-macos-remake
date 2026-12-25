@@ -573,3 +573,19 @@ func TestStoredRealms(t *testing.T) {
 		t.Fatal("invalid realm index", got)
 	}
 }
+
+func TestEventTownAndWizardOrder(t *testing.T) {
+	// The two town-first exceptions in the 100-byte event block.
+	var record [100]byte
+	record[64], record[66] = 73, 3
+	record[70], record[72] = 50, 4
+	e, err := loadEvents(bytes.NewReader(record[:]))
+	if err != nil || e.MineralsData != 73 || e.MineralsPlayer != 3 ||
+		e.PopulationBoomData != 50 || e.PopulationBoomPlayer != 4 {
+		t.Fatal("event targets", e, err)
+	}
+	var written bytes.Buffer
+	if err := writeEvents(&written, &e); err != nil || !bytes.Equal(written.Bytes(), record[:]) {
+		t.Fatal("event layout", err, written.Bytes())
+	}
+}

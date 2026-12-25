@@ -609,7 +609,7 @@ func (item ItemAbility) AbilityType() AbilityType {
         case ItemAbilityCloakOfFear: return AbilityCauseFear
         case ItemAbilityLightning: return AbilityArmorPiercing
         case ItemAbilityHolyAvenger: return AbilityDispelEvil
-        // FIXME: should return AbilityValue(StoningTouch, 1)
+        // The weapon-specific resistance penalty is applied in combat.
         case ItemAbilityStoning: return AbilityStoningTouch
         case ItemAbilityPhantasmal: return AbilityIllusion
 

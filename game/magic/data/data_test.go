@@ -79,11 +79,7 @@ func TestItemAbilityAbilityType(test *testing.T) {
         test.Errorf("ItemAbilityCloakOfFear.AbilityType() = %v, want AbilityCauseFear", got)
     }
 
-    // documents the current (buggy) behavior noted in a FIXME above this
-    // case in abilities.go: Stoning should carry a value (AbilityValue(
-    // AbilityStoningTouch, 1)) but currently returns the bare ability type
-    // with no value attached. If this is fixed, update this test rather
-    // than deleting it.
+    // The marker is separate from the resistance roll in combat.TestStoningWeaponSave.
     if got := ItemAbilityStoning.AbilityType(); got != AbilityStoningTouch {
         test.Errorf("ItemAbilityStoning.AbilityType() = %v, want AbilityStoningTouch", got)
     }

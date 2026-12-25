@@ -1984,7 +1984,7 @@ var StoneGiant Unit = Unit{
     MeleeAttackPower: 15,
     RangedAttackPower: 15,
     RangedAttackDamageType: DamageRangedBoulder,
-    RangedAttacks: 2, // FIXME
+    RangedAttacks: 2,
     Defense: 8,
     Resistance: 9,
     HitPoints: 20,

@@ -380,3 +380,30 @@ func TestStrikeDefenseIntervals(t *testing.T) {
 		})
 	}
 }
+
+func TestStoningWeaponSave(t *testing.T) {
+	victim := units.HighMenSpearmen
+	victim.Resistance = 4
+	m := strategicFixture(true, units.HighMenSpearmen, victim)
+	h := hero.MakeHeroSimple(hero.HeroBrax)
+	h.Equipment[0] = &artifact.Artifact{Type: artifact.ArtifactTypeSword, Powers: []artifact.Power{
+		{Type: artifact.PowerTypeAbility1, Ability: data.ItemAbilityStoning},
+	}}
+	a, d := m.AttackingArmy.AddUnit(h), m.DefendingArmy.units[0]
+	a.Model, a.Team = m, TeamAttacker
+	for _, tc := range []struct {
+		attack artifact.Attack
+		die    int
+		damage int
+	}{
+		{artifact.Melee, 3, 0},
+		{artifact.Melee, 4, d.GetFullHitPoints()},
+		{artifact.Missile, 10, 0},
+	} {
+		var hits wounds
+		hits.touches(a, d, tc.attack, 1, func(int) int { return tc.die - 1 })
+		if hits[DamageIrreversable] != tc.damage || hits.total() != tc.damage {
+			t.Fatalf("attack %v d10 %d got %v, want %d", tc.attack, tc.die, hits, tc.damage)
+		}
+	}
+}
