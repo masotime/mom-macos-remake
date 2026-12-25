@@ -6,6 +6,8 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/dice"
+	playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
@@ -92,6 +94,28 @@ func TestStrategicCasualties(t *testing.T) {
 		return k
 	}) != CombatStateAttackerWin || a.GetHealth() != 5 || m.DefeatedDefenders != 1 || len(m.DefendingArmy.KilledUnits) != 1 || len(m.DefendingArmy.units) != 0 {
 		t.Errorf("casualty result %v %v %v", m.FinishState, a.GetHealth(), m.DefeatedDefenders)
+	}
+}
+
+// Replay the entire exchange, including computer-only bonuses and the
+// reserve check at a distance. Both sides have spells, only one can spend.
+func TestStrategicDuelAtRange(t *testing.T) {
+	m := strategicFixture(false, units.BeastmenMagician, units.OrcCavalry)
+	a, d := m.AttackingArmy, m.DefendingArmy
+	attacker, defender := a.Player.(*playerlib.Player), d.Player.(*playerlib.Player)
+	defender.Wizard.Banner = data.BannerRed
+	attacker.Mana, defender.Mana = 31, 7
+	a.ManaPool, d.ManaPool = 25, 9
+	a.Range, d.Range = fraction.Make(3, 2), fraction.FromInt(2)
+	attacker.Wizard.SetMagicLevel(data.ChaosMagic, 1)
+	attacker.Wizard.SetMagicLevel(data.LifeMagic, 4)
+	defender.Wizard.SetMagicLevel(data.ChaosMagic, 3)
+	seed := dice.Seed(519)
+	if state := m.resolveStrategic(seed.IntN); state != CombatStateAttackerWin || len(a.units) != 1 || len(d.units) != 0 {
+		t.Fatalf("winner %v, surviving units %d and %d", state, len(a.units), len(d.units))
+	}
+	if a.units[0].GetHealth() != 8 || a.Player.GetMana() != 7 || d.Player.GetMana() != 7 || seed != 2505538095 {
+		t.Fatalf("survivor health %d, mana %d and %d, seed %d", a.units[0].GetHealth(), a.Player.GetMana(), d.Player.GetMana(), seed)
 	}
 }
 
