@@ -51,10 +51,11 @@ func projectedIncome(p *player.Player) (gold, food int) {
 	economy := p.Economy()
 	gold = player.GoldPerNoble*p.GetNobleHeroes() - economy.Upkeep(p.TotalUnitUpkeepGold())
 	food = -economy.Upkeep(p.TotalUnitUpkeepFood())
+	receipts := p.CityReceipts()
 	for _, c := range p.Cities {
 		if !c.Outpost {
-			gold += c.GoldSurplus()
-			food += max(0, c.SurplusFood())
+			gold += receipts.Gold(c)
+			food += max(0, receipts.SurplusFood(c))
 		}
 	}
 	// Planning values the signed balance after army upkeep. Actual food
@@ -77,8 +78,8 @@ func reviewTaxes(p *player.Player, turn int, world player.AIServices, roll func(
 	step := p.TaxRate.Multiply(fraction.FromInt(2)).ToInt()
 	if gold < (turn/50)*75 && step < 6 {
 		step++
-		p.UpdateTaxRate(fraction.Make(step, 2))
-		gold, food = projectedIncome(p)
+		// Both income checks use this month's opening receipts. Apply
+		// only the final rate so a temporary hike cannot displace workers.
 	}
 	if gold > 200 && step > 1 {
 		step--

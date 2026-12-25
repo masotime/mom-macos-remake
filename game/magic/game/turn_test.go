@@ -5,6 +5,7 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/building"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
@@ -34,6 +35,104 @@ func turnWorld() (*Game, *player.Player, *player.Player, *player.Player) {
 		w.Mana = 100
 	}
 	return g, p, q, n
+}
+
+func TestReceiptsPrecedeRivalOrders(t *testing.T) {
+	g, p, _, _ := turnWorld()
+	c := p.GetCities()[0]
+	c.Production = 0
+	c.BuildingInfo[c.BuildingInfo.GetBuildingIndex(building.BuildingLibrary)].Research = 3
+	c.AddBuilding(building.BuildingLibrary)
+	c.AddBuilding(building.BuildingAlchemistsGuild)
+	p.ResearchingSpell = spellbook.Spell{Name: "Stone Skin", Index: 7, ResearchCost: 500}
+	before := g.Model.ComputePower(p)
+	gold, work := p.GoldIncome(), c.WorkProductionRate()
+	study := p.ComputeEffectiveResearchPerTurn(p.SpellResearchPerTurn(before), p.ResearchingSpell)
+	if !g.prepareRivals(nil) {
+		t.Fatal("planning interrupted")
+	}
+	c.RemoveBuilding(building.BuildingLibrary)
+	c.RemoveBuilding(building.BuildingAlchemistsGuild)
+	c.Workers, c.Farmers = c.Citizens(), 0
+	if work == c.WorkProductionRate() || c.ComputePower() != 0 || c.ResearchProduction() != 0 {
+		t.Fatal("city view should show the changed workforce and buildings")
+	}
+	start := p.Gold
+	if got := g.fundMagic(p); got != before || p.Gold-start != gold || p.ResearchProgress != study {
+		t.Errorf("got power %d gold %d study %v, expected %d %d %v", got, p.Gold-start, p.ResearchProgress, before, gold, study)
+	}
+	pop := c.Population
+	g.advanceCities(p)
+	if c.Production != work || c.Population < pop {
+		t.Errorf("expected %.0f work and no starvation, got %.0f work and %d people", work, c.Production, c.Population)
+	}
+}
+
+func TestRivalChecksTheOpeningHarvest(t *testing.T) {
+	g, _, rival, _ := turnWorld()
+	// Leave both food production and projected upkeep unscaled.
+	g.Model.Settings.Difficulty = data.DifficultyIntro
+	c := rival.GetCities()[0]
+	c.Farmers, c.Workers = 6, c.NonRebels()-6
+	if !g.prepareRivals(nil) || c.SurplusFood() != 3 {
+		t.Fatal("expected food for three recruits")
+	}
+	for range c.SurplusFood() {
+		armyMember(rival, units.OrcSpearmen, c.X)
+	}
+	c.Farmers, c.Workers = 5, c.NonRebels()-5
+	if c.SurplusFood() >= rival.TotalUnitUpkeepFood() || rival.FoodPerTurn() != 0 {
+		t.Fatalf("live surplus %d, recorded %d, rations %d, income %d", c.SurplusFood(), rival.CityReceipts().SurplusFood(c), rival.TotalUnitUpkeepFood(), rival.FoodPerTurn())
+	}
+	(&ai.Enemy2AI{}).ManageRealm(rival, g.Model)
+	if c.Farmers != 5 {
+		t.Errorf("moved a worker for a projected shortage in a later month, farmers %d", c.Farmers)
+	}
+}
+
+func TestTownReceiptsRefreshAtConquest(t *testing.T) {
+	g, p, q, _ := turnWorld()
+	m := g.Model
+	c := q.GetCities()[0]
+	c.AddBuilding(building.BuildingAlchemistsGuild)
+	before := m.ComputePower(p)
+	bonus := c.ComputePower()
+	if !g.prepareRivals(nil) || bonus == 0 {
+		t.Fatal("missing opening income")
+	}
+	c.RemoveBuilding(building.BuildingAlchemistsGuild)
+	ChangeCityOwner(c, q, p, ChangeCityRemoveOwnerEnchantments)
+	c.AddBuilding(building.BuildingAlchemistsGuild)
+	if m.ComputePower(p) != before || m.ComputePower(q) != 0 {
+		t.Fatal("conquest must record income with the surviving buildings")
+	}
+	food := p.FoodPerTurn()
+	armyMember(p, units.OrcSpearmen, c.X)
+	if p.FoodPerTurn() != food-1 {
+		t.Fatal("newly present soldiers still need provisions")
+	}
+	g.EndOfTurn()
+	if m.CityReceipts() != nil || m.ComputePower(p) != before+c.ComputePower() || c.ComputePower() == 0 {
+		t.Fatalf("ledger %v, power %d, expected %d + %d", m.CityReceipts(), m.ComputePower(p), before, c.ComputePower())
+	}
+}
+
+func TestMarriageRefreshesOnlyTheNewTown(t *testing.T) {
+	g, p, n := eventFixture()
+	home, acquired := p.GetCities()[0], n.GetCities()[0]
+	if !g.prepareRivals(nil) {
+		t.Fatal("planning interrupted")
+	}
+	for _, town := range []*city.City{home, acquired} {
+		town.AddBuilding(building.BuildingAlchemistsGuild)
+	}
+	if e, _ := g.tryEvent(RandomEventDiplomaticMarriage, p, firstEvent); e == nil {
+		t.Fatal("marriage failed")
+	}
+	receipts := g.Model.CityReceipts()
+	if receipts.Power(acquired) != acquired.ComputePower() || receipts.Power(home) == home.ComputePower() {
+		t.Fatal("only the acquired town should be revalued")
+	}
 }
 
 func TestPopulationChangeTitle(t *testing.T) {
@@ -181,6 +280,9 @@ func TestTimeStopPhases(t *testing.T) {
 			t.Fatal("neutral did not get its raid phase")
 		}
 		g.DoNextTurn()
+		if m.CityReceipts() != nil {
+			t.Fatal("stale receipts after Time Stop")
+		}
 		if m.CurrentPlayer != 0 || p.UnitCount() != 1 || q.UnitCount() != 1 || p.Gold != 200 || q.Gold != 200 || p.Mana != 0 || p.HasEnchantment(data.EnchantmentTimeStop) != (i == 0) {
 			t.Fatal("stopped economy or 200 mana threshold", i, p.Mana, p.Gold, q.Gold)
 		}

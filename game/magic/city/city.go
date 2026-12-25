@@ -1266,6 +1266,10 @@ func (city *City) RestoreLand(world *maplib.Map, roll func(int) int) {
 
 // AdvanceGrowthAndProduction produces recruits before garrison spells resolve.
 func (city *City) AdvanceGrowthAndProduction() []CityEvent {
+    return Receipts(nil).Advance(city)
+}
+
+func (r Receipts) Advance(city *City) []CityEvent {
     var cityEvents []CityEvent
     if city.Outpost {
         event := city.GrowOutpost()
@@ -1276,9 +1280,9 @@ func (city *City) AdvanceGrowthAndProduction() []CityEvent {
 
         // Growth can change the farmer assignment. This month's work
         // belongs to the citizens who were here before the increase.
-        work := city.WorkProductionRate()
+        work := r.work(city)
         oldPopulation := city.Population
-        city.advancePopulation()
+        city.advancePopulation(r)
 
         if city.HasEnchantment(data.CityEnchantmentPestilence) {
             if city.Citizens() >= 11 || city.Citizens() > (dice.IntN(10) + 1) {

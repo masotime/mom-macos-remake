@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
@@ -133,6 +134,7 @@ func (g *Game) settleMonth() map[*player.Player]int {
 			g.advanceCities(p)
 		}
 	}
+	m.receipts = nil
 	m.reactToMaintainedMagic()
 	g.worldEnchantments()
 	// A monthly review must see the buildings left after Meteor Storm.
@@ -166,6 +168,7 @@ func (g *Game) EndOfTurn() {
 	if caster == nil {
 		collected = g.settleMonth()
 	} else {
+		m.receipts = nil
 		caster.Mana -= data.EnchantmentTimeStop.UpkeepMana()
 		if caster.Mana < 0 {
 			caster.Mana = 0
@@ -275,12 +278,20 @@ func (g *Game) resumeMovementAfterSpell() bool {
 	return true
 }
 
+func (m *GameModel) CityReceipts() city.Receipts { return m.receipts }
+
 // The rival planning loop precedes the movement loop. A newly completed
 // Time Stop can suspend even a wizard who has already given orders.
 // Standard rivals commit to orders in wizard order. An empty plan is
 // meaningful: do not give a second chance after seeing earlier armies move.
 func (g *Game) prepareRivals(yield coroutine.YieldFunc) bool {
 	m := g.Model
+	// Freeze town yields before the first rival makes changes. Membership,
+	// population and army costs are still evaluated at collection time.
+	m.receipts = make(city.Receipts)
+	for _, town := range m.AllCities() {
+		m.receipts.Record(town)
+	}
 	g.rivalOrders = make(map[*player.Player][]player.AIDecision)
 	m.retireObsoleteUnits()
 	for _, p := range m.Players[1:] {
@@ -315,6 +326,7 @@ func (g *Game) prepareRivals(yield coroutine.YieldFunc) bool {
 				plan, ready := g.planOrders(yield, p)
 				if !ready {
 					g.rivalOrders = nil
+					m.receipts = nil
 					return false
 				}
 				g.rivalOrders[p] = plan

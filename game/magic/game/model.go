@@ -32,6 +32,7 @@ type GameModel struct {
     Plane data.Plane
 
     ArtifactPool *artifact.Catalog
+    receipts citylib.Receipts // Only between planning and settlement.
 
     Settings setup.NewGameSettings
 
@@ -376,7 +377,7 @@ func (model *GameModel) powerBase(player *playerlib.Player, report func(name, or
 
     for _, city := range player.Cities {
         if report == nil {
-            power += float64(city.ComputePower())
+            power += float64(model.receipts.Power(city))
         } else {
             power += float64(city.PowerSources(func(name string, _ buildinglib.Building, amount float64) {
                 report(name, city.Name, amount)

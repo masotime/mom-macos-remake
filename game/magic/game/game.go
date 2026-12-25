@@ -6452,7 +6452,7 @@ func (game *Game) advanceCities(player *playerlib.Player) {
     var riftLosses []string
 
     for _, city := range player.GetCities() {
-        cityEvents := city.AdvanceGrowthAndProduction()
+        cityEvents := game.Model.receipts.Advance(city)
         for _, event := range cityEvents {
             switch event.(type) {
             case *citylib.CityEventPopulationGrowth:
@@ -6621,6 +6621,9 @@ func ChangeCityOwner(city *citylib.City, owner *playerlib.Player, newOwner *play
     }
 
     city.UpdateUnrest()
+    if receipts := newOwner.CityReceipts(); receipts != nil {
+        receipts.Record(city)
+    }
 }
 
 

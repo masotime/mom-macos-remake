@@ -72,7 +72,9 @@ type GrowthReport struct {
 	AtLimit                                                 bool
 }
 
-func (c *City) Growth() GrowthReport {
+func (c *City) Growth() GrowthReport { return Receipts(nil).growth(c) }
+
+func (r Receipts) growth(c *City) GrowthReport {
 	n := c.Citizens()
 	g := GrowthReport{Capacity: c.capacity()}
 	capacity := g.Capacity.Total()
@@ -89,7 +91,7 @@ func (c *City) Growth() GrowthReport {
 		g.Rate = -10 * n
 		return g
 	}
-	if food := c.SurplusFood(); food < 0 {
+	if food := r.SurplusFood(c); food < 0 {
 		g.FoodDeficit = -food
 		g.Rate = 50 * food
 		return g
@@ -143,8 +145,8 @@ func (c *City) PlagueLossFaces() int {
 	return min(10, n-1)
 }
 
-func (c *City) advancePopulation() {
-	next := c.NextPopulation(c.PopulationGrowthRate())
+func (c *City) advancePopulation(r Receipts) {
+	next := c.NextPopulation(r.growth(c).Rate)
 	if next/1000 <= c.Citizens() {
 		c.Population = next
 		return

@@ -1001,6 +1001,13 @@ func (player *Player) Units() iter.Seq[units.StackUnit] {
     }
 }
 
+func (player *Player) CityReceipts() citylib.Receipts {
+    if world, ok := player.GlobalEnchantmentsProvider.(interface{ CityReceipts() citylib.Receipts }); ok {
+        return world.CityReceipts()
+    }
+    return nil
+}
+
 func (player *Player) Economy() data.EconomicModifiers {
     if source, ok := player.GlobalEnchantmentsProvider.(interface{ GetDifficulty() data.DifficultySetting }); ok {
         return source.GetDifficulty().Economy(player.IsHuman(), player.IsNeutral())
@@ -1276,8 +1283,9 @@ func (player *Player) ComputeEffectiveResearchPerTurn(research float64, spell sp
 func (player *Player) BaseResearchPerTurn() float64 {
     var research float64
 
+    receipts := player.CityReceipts()
     for _, city := range player.Cities {
-        research += float64(city.ResearchProduction())
+        research += float64(receipts.Research(city))
     }
 
     // add in sage heroes
@@ -1324,8 +1332,9 @@ func (player *Player) GoldPerTurn() int {
 // GoldIncome is assessed before any units are lost to a shortage.
 func (player *Player) GoldIncome() int {
     gold := GoldPerNoble * player.GetNobleHeroes() + GoldFromFood(player.FoodPerTurn())
+    receipts := player.CityReceipts()
     for _, city := range player.Cities {
-        gold += city.GoldSurplus()
+        gold += receipts.Gold(city)
     }
     return gold
 }
@@ -1356,10 +1365,11 @@ func (player *Player) FoodPerTurn() int {
 
     food := 0
 
+    receipts := player.CityReceipts()
     for _, city := range player.Cities {
         // A starving town loses population. Other towns can still
         // export their entire surpluses to feed the army.
-        food += max(0, city.SurplusFood())
+        food += max(0, receipts.SurplusFood(city))
     }
 
     food -= player.TotalUnitUpkeepFood()

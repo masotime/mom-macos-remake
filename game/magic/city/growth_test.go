@@ -153,7 +153,7 @@ func TestTownGrowthAndDifficulty(t *testing.T) {
 	}
 	r.rules = data.DifficultyAverage.Economy(true, false)
 	c.Population, c.Farmers = 4990, 2
-	c.advancePopulation()
+	c.advancePopulation(nil)
 	if c.Population != 5000 {
 		t.Fatal("excess growth carried", c.Population)
 	}
@@ -162,7 +162,7 @@ func TestTownGrowthAndDifficulty(t *testing.T) {
 		t.Fatal(c.PopulationGrowthRate())
 	}
 	c.Population = 1000
-	c.advancePopulation()
+	c.advancePopulation(nil)
 	if c.Population != 1050 {
 		t.Fatal("last citizen starved", c.Population)
 	}
@@ -285,7 +285,7 @@ func TestGrowthSourcesAndNextMonth(t *testing.T) {
 	if g.Limit != 17 || g.Limit != c.MaximumCitySize() || g.Capacity.Terrain != 12 || g.Natural != 70 || g.Race != -20 || g.Rate != 300 || g.Housing != 50 || g.DarkRituals != -25 || g.BuildersHall != 15 || g.Sawmill != 10 || c.NextPopulation(g.Rate) != 5000 {
 		t.Fatalf("growth ledger %+v", g)
 	}
-	c.advancePopulation()
+	c.advancePopulation(nil)
 	if c.Population != 5000 || c.PowerPerCitizen() != .5 || c.PowerCitizens() != 2 {
 		t.Fatal("wrong projection or racial power")
 	}
