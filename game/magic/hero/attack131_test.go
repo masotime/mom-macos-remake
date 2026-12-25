@@ -5,6 +5,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
+	"slices"
 	"testing"
 )
 
@@ -127,5 +128,28 @@ func TestHeroCardValues(t *testing.T) {
 		if !found {
 			t.Errorf("%s missing %q", h.Name, want)
 		}
+	}
+}
+
+func TestEquippedCloakOfFear(t *testing.T) {
+	h := MakeHeroSimple(HeroGunther)
+	e := data.UnitEnchantmentCloakOfFear
+	h.Equipment[1] = &artifact.Artifact{Type: artifact.ArtifactTypeChain, Powers: []artifact.Power{
+		{Type: artifact.PowerTypeAbility3, Ability: data.ItemAbilityCloakOfFear},
+	}}
+	if !h.HasAbility(data.AbilityCauseFear) || !h.HasEnchantment(e) || !slices.Contains(h.GetEnchantments(), e) {
+		t.Fatal("armor should grant both the effect and the Cloak of Fear enchantment")
+	}
+	if slices.Contains(h.GetUpkeepEnchantments(), e) {
+		t.Fatal("item effect charged as an overland spell")
+	}
+	h.AddEnchantment(e)
+	h.RemoveEnchantment(e)
+	if !h.HasEnchantment(e) || slices.Contains(h.GetUpkeepEnchantments(), e) {
+		t.Fatal("removing the spell lost the armor effect")
+	}
+	h.Equipment[1] = nil
+	if h.HasAbility(data.AbilityCauseFear) || h.HasEnchantment(e) || slices.Contains(h.GetEnchantments(), e) {
+		t.Fatal("fear persisted after unequipping the armor")
 	}
 }

@@ -620,6 +620,7 @@ func (item ItemAbility) AbilityType() AbilityType {
 
 func (item ItemAbility) Enchantment() UnitEnchantment {
     switch item {
+        case ItemAbilityCloakOfFear: return UnitEnchantmentCloakOfFear
         case ItemAbilityBless: return UnitEnchantmentBless
         case ItemAbilityHolyAvenger: return UnitEnchantmentBless
         case ItemAbilityTrueSight: return UnitEnchantmentTrueSight
