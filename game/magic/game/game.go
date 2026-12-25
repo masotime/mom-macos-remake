@@ -5440,7 +5440,6 @@ func (game *Game) CreateOutpost(settlers units.StackUnit, player *playerlib.Play
     for _, other := range game.Model.Players {
         if other != player && other.HasEnchantment(data.EnchantmentAwareness) {
             other.ExploreFogSquare(newCity.X, newCity.Y, 1, newCity.Plane)
-            game.meetWizards(nil, other, player)
         }
     }
     game.RefreshUI()
@@ -6585,17 +6584,13 @@ func (game *Game) selectTurnStack(player *playerlib.Player) {
     }
 }
 
-// Reveal newly founded towns as well as the ones known when the spell was cast.
+// Awareness marks towns on the map. Diplomatic contact requires separate scouting.
 func (game *Game) doExploreFogForAwareness(awarenessOwner *playerlib.Player) {
     for _, city := range game.Model.AllCities() {
         if city.GetBanner() == awarenessOwner.GetBanner() {
             continue // No need, those cities do already provide vision
         }
         awarenessOwner.ExploreFogSquare(city.X, city.Y, 1, city.Plane)
-        _, owner := game.Model.FindCity(city.X, city.Y, city.Plane)
-        if owner != nil {
-            game.meetWizards(nil, awarenessOwner, owner)
-        }
     }
 }
 

@@ -51,10 +51,10 @@ func (model *GameModel) DiscoverVisibleWizards() []*GameEventDiplomacy {
             if other == observer || other.IsNeutral() || other.Defeated {
                 continue
             }
-            if observer.IsAwareOf(other) {
+            if observer.IsAwareOf(other) && other.IsAwareOf(observer) {
                 continue
             }
-            if observer.CanSeePlayer(other) {
+            if observer.MakesContact(other) {
                 if event := model.MakeWizardContact(observer, other); event != nil {
                     meetings = append(meetings, event)
                 }
@@ -81,13 +81,6 @@ func (game *Game) playFirstMeeting(yield coroutine.YieldFunc, event *GameEventDi
             default:
         }
     }
-}
-
-func (game *Game) meetWizards(yield coroutine.YieldFunc, a *playerlib.Player, b *playerlib.Player) {
-    if game.Model == nil {
-        return
-    }
-    game.playFirstMeeting(yield, game.Model.MakeWizardContact(a, b))
 }
 
 func (game *Game) discoverWizards(yield coroutine.YieldFunc) bool {

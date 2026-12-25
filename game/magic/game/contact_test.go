@@ -8,6 +8,7 @@ import (
     herolib "github.com/kazzmir/master-of-magic/game/magic/hero"
     playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
     "github.com/kazzmir/master-of-magic/game/magic/setup"
+    "github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
 func makeContactPlayers() (*playerlib.Player, *playerlib.Player) {
@@ -88,10 +89,77 @@ func TestDiscoverVisibleWizardsFromEnemySight(test *testing.T) {
 
     enemy.LiftFogSquare(5, 5, 0, data.PlaneArcanus)
     meetings := model.DiscoverVisibleWizards()
-    if len(meetings) != 1 {
-        test.Fatalf("an enemy seeing the human city should still introduce the human, got %v", len(meetings))
+    if len(meetings) != 0 || enemy.IsAwareOf(human) || human.IsAwareOf(enemy) {
+        test.Fatal("rival's sight announced an unseen wizard")
     }
-    if meetings[0].Player != human || meetings[0].Enemy != enemy {
-        test.Errorf("intro should still address the human player")
+    enemy.AddEnchantment(data.EnchantmentNatureAwareness)
+    if len(model.DiscoverVisibleWizards()) != 0 {
+        test.Fatal("Nature Awareness requires a unit for a rival's global contact check")
+    }
+    soldier := units.MakeOverworldUnitFromUnit(units.OrcSpearmen, 1, 2, data.PlaneMyrror, human.GetBanner(), &units.NoExperienceInfo{}, &units.NoEnchantments{})
+    human.AddUnit(soldier)
+    soldier.AddEnchantment(data.UnitEnchantmentInvisibility)
+    if len(model.DiscoverVisibleWizards()) != 0 {
+        test.Fatal("an invisible unit triggered contact")
+    }
+    soldier.RemoveEnchantment(data.UnitEnchantmentInvisibility)
+    if events := model.DiscoverVisibleWizards(); len(events) != 1 || events[0].Player != human || events[0].Enemy != enemy {
+        test.Fatal("Nature Awareness missed a company on Myrror")
+    }
+}
+
+func TestAwarenessIsNotAnIntroduction(test *testing.T) {
+    human, enemy := makeContactPlayers()
+    enemy.AddCity(&citylib.City{Name: "Capital", X: 5, Y: 5, Plane: data.PlaneMyrror, ReignProvider: enemy})
+    model := &GameModel{Players: []*playerlib.Player{human, enemy}}
+    g := &Game{Model: model}
+    human.AddEnchantment(data.EnchantmentAwareness)
+    g.ApplyGlobalEnchantment(data.EnchantmentAwareness, human)
+    if !human.IsExplored(5, 5, data.PlaneMyrror) || human.IsVisible(5, 5, data.PlaneMyrror) {
+        test.Fatal("Awareness should reveal the town without live vision")
+    }
+    if len(model.DiscoverVisibleWizards()) != 0 || human.IsAwareOf(enemy) || enemy.IsAwareOf(human) {
+        test.Fatal("revealing a town started negotiations")
+    }
+    human.LiftFogSquare(5, 5, 0, data.PlaneMyrror)
+    if len(model.DiscoverVisibleWizards()) != 1 {
+        test.Fatal("actual sight did not start negotiations")
+    }
+}
+
+func TestRivalsMeetingByScout(test *testing.T) {
+    _, a := makeContactPlayers()
+    b := playerlib.MakePlayer(setup.WizardCustom{Banner: data.BannerBlue}, false, 8, 8, nil, nil)
+    model := &GameModel{Players: []*playerlib.Player{a, b}}
+    home := &citylib.City{X: 4, Y: 6, Plane: data.PlaneArcanus}
+    b.AddCity(home)
+    a.AddUnit(units.MakeOverworldUnitFromUnit(units.OrcSpearmen, 0, 3, data.PlaneArcanus, a.GetBanner(), &units.NoExperienceInfo{}, &units.NoEnchantments{}))
+    model.DiscoverVisibleWizards()
+    if a.IsAwareOf(b) {
+        test.Fatal("scout made contact four squares away")
+    }
+    home.X = 5
+    if len(model.DiscoverVisibleWizards()) != 0 || !a.IsAwareOf(b) || !b.IsAwareOf(a) || a.IsVisible(5, 6, home.Plane) {
+        test.Fatal("a town three squares across the seam establishes contact without revealing its garrison")
+    }
+}
+
+func TestScoutsMeetRivalArmies(test *testing.T) {
+    _, a := makeContactPlayers()
+    b := playerlib.MakePlayer(setup.WizardCustom{Banner: data.BannerBlue}, false, 8, 8, nil, nil)
+    a.AddUnit(units.MakeOverworldUnitFromUnit(units.OrcSpearmen, 0, 3, data.PlaneMyrror, a.GetBanner(), &units.NoExperienceInfo{}, &units.NoEnchantments{}))
+    enemy := units.MakeOverworldUnitFromUnit(units.OrcSpearmen, 6, 3, data.PlaneMyrror, b.GetBanner(), &units.NoExperienceInfo{}, &units.NoEnchantments{})
+    b.AddUnit(enemy)
+    if a.MakesContact(b) {
+        test.Fatal("army received the town's extended detection range")
+    }
+    enemy.SetX(7)
+    enemy.SetPlane(data.PlaneArcanus)
+    if a.MakesContact(b) {
+        test.Fatal("scout saw through to the other plane")
+    }
+    enemy.SetPlane(data.PlaneMyrror)
+    if !a.MakesContact(b) {
+        test.Fatal("adjacent company across the seam")
     }
 }

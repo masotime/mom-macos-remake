@@ -77,7 +77,7 @@ func TestSettlementOrders(t *testing.T) {
 	p.GlobalEnchantments.Insert(data.EnchantmentAwareness)
 	g.Cache = lbx.MakeLbxCache(fstest.MapFS{})
 	outpost := g.CreateOutpost(second, q)
-	if outpost == nil || !outpost.Outpost || outpost.Population != 300 || outpost.Race != data.RaceHighMen || !land.ContainsRoad(10, 4) || !p.IsAwareOf(q) || p.ArcanusFog[11][5] != data.FogTypeExplored || p.ArcanusFog[12][5] != data.FogTypeUnexplored {
+	if outpost == nil || !outpost.Outpost || outpost.Population != 300 || outpost.Race != data.RaceHighMen || !land.ContainsRoad(10, 4) || p.IsAwareOf(q) || q.IsAwareOf(p) || p.ArcanusFog[11][5] != data.FogTypeExplored || p.ArcanusFog[12][5] != data.FogTypeUnexplored {
 		t.Fatal("founding or awareness")
 	}
 	if g.CreateOutpost(first, q) != nil || q.UnitCount() != 1 || q.FindStackByUnit(first) == nil {
