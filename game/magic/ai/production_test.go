@@ -184,3 +184,15 @@ func TestGovernorOnHumanHomeLandmass(t *testing.T) {
 		}
 	}
 }
+
+func TestNeutralGarrisonRollBeforeBarracks(t *testing.T) {
+	town := testCity("Border", 1, 1)
+	var rolls []int
+	neutralProject(town, 1, func(n int) int {
+		rolls = append(rolls, n)
+		return 0
+	})
+	if !slices.Equal(rolls, []int{15}) || town.ProducingBuilding != building.BuildingBarracks || !town.ProducingUnit.IsNone() {
+		t.Fatalf("rolls %v, project %v %s", rolls, town.ProducingBuilding, town.ProducingUnit.Name)
+	}
+}

@@ -56,14 +56,15 @@ func (r *RaiderAI) NewTurn(self *player.Player) {
 
 func neutralProject(town *city.City, guards int, roll func(int) int) {
 	town.ProducingUnit = units.UnitNone
-	town.ProducingBuilding = building.BuildingHousing
+	// The garrison die precedes even a compulsory first Barracks.
+	train := guards < 6+roll(15)
 	if !town.Buildings.Contains(building.BuildingBarracks) {
 		town.ProducingBuilding = building.BuildingBarracks
 		return
 	}
 	roster, structures := productionMenu(town.ComputePossibleUnits(), town.ComputePossibleBuildings(false).Values())
 	var choices []productionChoice
-	if guards < 6+roll(15) {
+	if train {
 		for _, u := range roster {
 			if u.IsSettlers() || u.HasAbility(data.AbilityTransport) || u.HasAbility(data.AbilityConstruction) {
 				continue
