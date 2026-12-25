@@ -143,10 +143,12 @@ func specialTreasure(w setup.WizardCustom, site maplib.EncounterType, picks int,
     var out []TreasureItem
     for remaining := min(2, picks); remaining > 0; remaining-- {
         fullBooks, fullRetorts := w.TotalBooks() >= setup.MaxBooks, len(w.Retorts) >= setup.MaxRetorts
+        // 1.31 spends this roll before either cap forces the result.
+        bookRoll := roll(100)
         if fullBooks && fullRetorts {
             break
         }
-        if fullRetorts || (!fullBooks && roll(100) < 74) {
+        if fullRetorts || (!fullBooks && bookRoll < 74) {
             realm := treasureRealm(site, roll)
             if bookCompatible(w, realm) {
                 w.AddMagicLevel(realm, 1)
@@ -186,22 +188,22 @@ func treasureSpell(w setup.WizardCustom, known, all spellbook.Spells, rank int, 
         index := roll(len(realms))
         realm := realms[index]
         realms = slices.Delete(realms, index, index+1)
-        if realm == data.ArcaneMagic {
-            for range 40 {
-                s := all.FindById(201+roll(11))
-                if s.Valid() && !known.Contains(s) {
-                    return s
-                }
-            }
-            continue
-        }
+        // Always try up to four bands, even where the book count
+        // wraps them early. Arcane spends the offset roll too, then
+        // chooses each candidate independently from its first 11.
         bands := min(w.MagicLevel(realm)+1, 4)
-        base := 1 + 40*slices.Index(lairRealms[:], realm)
-        for step := range bands {
-            first := base + 10*((rank-1+step)%bands)
+        for step := range 4 {
             offset := roll(10)
+            first := 0
+            if realm != data.ArcaneMagic {
+                first = 1 + 40*slices.Index(lairRealms[:], realm) + 10*((rank-1+step)%bands)
+            }
             for i := range 10 {
-                s := all.FindById(first+(offset+i)%10)
+                id := first + (offset+i)%10
+                if realm == data.ArcaneMagic {
+                    id = 201 + roll(11)
+                }
+                s := all.FindById(id)
                 if s.Valid() && !known.Contains(s) {
                     return s
                 }

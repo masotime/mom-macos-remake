@@ -182,3 +182,36 @@ func TestTreasureRetortOdds(t *testing.T) {
 		}
 	}
 }
+
+func TestLairDrawSequence(t *testing.T) {
+	var dice []int
+	roll := func(n int) int {
+		dice = append(dice, n)
+		return 0
+	}
+	w := setup.WizardCustom{}
+	w.AddMagicLevel(data.NatureMagic, 12)
+	items := specialTreasure(w, maplib.EncounterTypeNatureNode, 2, roll)
+	if len(items) != 2 || items[1].(*TreasureRetort).Retort != data.RetortAlchemy || !slices.Equal(dice, []int{100, 100, 18}) {
+		t.Fatalf("reaching the book cap on pick one should still roll both picks, got %v", dice)
+	}
+	dice = nil
+	w.Retorts = slices.Clone(classicRetorts[:6])
+	specialTreasure(w, maplib.EncounterTypeCave, 2, roll)
+	if !slices.Equal(dice, []int{100, 5, 100}) {
+		t.Fatalf("forced book followed by both limits, got %v", dice)
+	}
+	dice = nil
+	w = setup.WizardCustom{Retorts: []data.Retort{data.RetortAlchemy}}
+	all := spellbook.SpellsFromArray([]spellbook.Spell{{Name: "Arcane", Index: 201}})
+	if s := treasureSpell(w, spellbook.Spells{}, all, 1, roll); s.Index != 201 || !slices.Equal(dice, []int{1, 10, 11}) {
+		t.Fatalf("Arcane should roll an offset before its first slot, got %v", dice)
+	}
+	dice = nil
+	w = setup.WizardCustom{}
+	w.AddMagicLevel(data.NatureMagic, 1)
+	treasureSpell(w, spellbook.Spells{}, all, 4, roll)
+	if !slices.Equal(dice, []int{1, 10, 10, 10, 10}) {
+		t.Fatalf("a failed search should still try four bands, got %v", dice)
+	}
+}
