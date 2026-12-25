@@ -77,6 +77,24 @@ func TestRivalAreaSpellFieldArmies(t *testing.T) {
 	}
 }
 
+func TestNatureCuresTiedWounds(t *testing.T) {
+	m, _, _ := raidWorld()
+	p := m.Players[0]
+	older := armyMember(p, units.HighMenSpearmen, 3)
+	armyMember(p, units.HighMenSpearmen, 3)
+	newer := armyMember(p, units.HighMenSwordsmen, 4)
+	older.AdjustHealth(-2)
+	newer.AdjustHealth(-2)
+	party := p.SplitStack(p.FindStackByUnit(older), []units.StackUnit{older})
+	if ai.CureTarget(p) != party {
+		t.Fatal("changing formation changed the first equal wound")
+	}
+	newer.AdjustHealth(-1)
+	if ai.CureTarget(p) != p.FindStackByUnit(newer) {
+		t.Fatal("larger wound should override recruitment order")
+	}
+}
+
 func TestVisibleArmiesAndCures(t *testing.T) {
 	m, _, _ := raidWorld()
 	m.Events = make(chan GameEvent, 30)

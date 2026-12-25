@@ -9,16 +9,23 @@ import (
 )
 
 func CureTarget(p *player.Player) *player.UnitStack {
-	damage := 0
-	var target *player.UnitStack
-	for _, stack := range p.Stacks {
-		for _, u := range stack.Units() {
-			if u.GetDamage() > damage && !u.IsUndead() && u.GetRealm() != data.DeathMagic {
-				damage, target = u.GetDamage(), stack
-			}
+	// DOS retains the first equal wound in the unit table. Splitting a
+	// company can reorder the stack list without changing troop priority.
+	var patient units.StackUnit
+	for u := range p.Units() {
+		damage := u.GetDamage()
+		if damage <= 0 || u.IsUndead() || u.GetRealm() == data.DeathMagic {
+			continue
+		}
+		if patient == nil || damage > patient.GetDamage() ||
+			damage == patient.GetDamage() && u.RecruitmentOrder() < patient.RecruitmentOrder() {
+			patient = u
 		}
 	}
-	return target
+	if patient == nil {
+		return nil
+	}
+	return p.FindStackByUnit(patient)
 }
 
 // The computer's attack routine has a shorter range than some sources
