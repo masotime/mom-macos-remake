@@ -27,6 +27,11 @@ func fastExpansion(o player.Objective, turn uint64, near bool, roll func(int) in
 	return roll(5) < chance
 }
 
+func (f *fieldPlan) reserveSite(loc data.PlanePoint) {
+	f.sites = append(f.sites, loc)
+	f.claimed[loc] = true
+}
+
 func (f *fieldPlan) settle(s *player.UnitStack, u units.StackUnit) {
 	z, here := s.Plane(), at(s)
 	m, fog := f.w.GetMap(z), f.p.GetFog(z)
@@ -48,8 +53,8 @@ func (f *fieldPlan) settle(s *player.UnitStack, u units.StackUnit) {
 		if f.blocked[square(pt, z)] {
 			return false
 		}
-		for loc := range f.claimed {
-			if loc.Plane == z && m.GetMagicNode(loc.X, loc.Y) == nil && m.WrapDistance(pt, image.Pt(loc.X, loc.Y)) <= 3 {
+		for _, loc := range f.sites {
+			if loc.Plane == z && m.WrapDistance(pt, image.Pt(loc.X, loc.Y)) <= 3 {
 				return false
 			}
 		}
@@ -64,7 +69,7 @@ func (f *fieldPlan) settle(s *player.UnitStack, u units.StackUnit) {
 	}
 	canStay := eligible(here) && f.w.IsSettlableLocation(s.X(), s.Y(), z)
 	if canStay && fastExpansion(f.p.Objective, f.w.GetTurnNumber(), near, f.roll) {
-		f.claimed[square(here, z)] = true
+		f.reserveSite(square(here, z))
 		f.order(s, party, FoundTown, here, nil, "Found outpost")
 		return
 	}
@@ -90,12 +95,12 @@ func (f *fieldPlan) settle(s *player.UnitStack, u units.StackUnit) {
 	})
 	for _, site := range ranked {
 		if f.send(s, party, site.pt, "Settle") {
-			f.claimed[square(site.pt, z)] = true
+			f.reserveSite(square(site.pt, z))
 			return
 		}
 	}
 	if canStay {
-		f.claimed[square(here, z)] = true
+		f.reserveSite(square(here, z))
 		f.order(s, party, FoundTown, here, nil, "Found last reachable site")
 	}
 }

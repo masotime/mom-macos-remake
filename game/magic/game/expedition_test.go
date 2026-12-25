@@ -120,3 +120,73 @@ func TestRivalLairMargin(t *testing.T) {
 	e.Units = append(e.Units, units.OrcBowmen)
 	check(false)
 }
+
+func TestRivalAssemblyCountsApproachingTroops(t *testing.T) {
+	// One soldier at the rally point. The town keeps five guards.
+	for _, tc := range []struct {
+		turn                uint64
+		coming, spare, send int
+	}{
+		{0, 1, 1, 0},   // two already committed
+		{30, 1, 1, 1},  // one more reaches the new threshold
+		{60, 1, 1, 0},  // insufficient reinforcements
+		{210, 7, 4, 1}, // HD still respects the nine unit limit
+		{210, 8, 4, 0},
+	} {
+		g, h, p, _ := turnWorld()
+		g.Model.TurnNumber = tc.turn
+		p.DeclareWar(h)
+		p.LiftFogAll(data.PlaneArcanus)
+		p.Colonies.Review = 12
+		var soldiers []units.StackUnit
+		for range 5 + tc.spare {
+			soldiers = append(soldiers, armyMember(p, units.OrcSpearmen, 0))
+		}
+		armyMember(p, units.OrcSpearmen, 2)
+		var u units.StackUnit
+		for range tc.coming {
+			u = armyMember(p, units.OrcSpearmen, 4)
+		}
+		pt := image.Pt(2, 4)
+		p.FindStackByUnit(u).CurrentPath = []image.Point{{3, 4}, pt}
+		orders := ai.MakeEnemy2AI().Update(p, g.Model)
+		if o := orderFor(t, orders, u); o == nil || o.Target != pt || len(o.Members) != tc.coming {
+			t.Fatalf("lost inbound troops %+v: %+v", tc, o)
+		}
+		sent := 0
+		for _, v := range soldiers {
+			if o := orderFor(t, orders, v); o != nil && o.Target == pt {
+				sent++
+			}
+		}
+		if sent != tc.send {
+			t.Errorf("turn %d with %d approaching: sent %d, want %d", tc.turn, tc.coming, sent, tc.send)
+		}
+	}
+}
+
+func TestRivalEmptyRallyPointOnNextTurn(t *testing.T) {
+	g, h, p, _ := turnWorld()
+	p.DeclareWar(h)
+	p.LiftFogAll(data.PlaneArcanus)
+	p.Colonies.Review = 12
+	var guards []units.StackUnit
+	for range 7 {
+		guards = append(guards, armyMember(p, units.OrcSpearmen, 0))
+	}
+	// The assembly point near town is still empty. Two reinforcements
+	// are already heading there from the other side.
+	inbound := armyMember(p, units.OrcSpearmen, 2)
+	armyMember(p, units.OrcSpearmen, 2)
+	pt := image.Pt(0, 3)
+	p.FindStackByUnit(inbound).CurrentPath = []image.Point{{1, 3}, pt}
+	orders := ai.MakeEnemy2AI().Update(p, g.Model)
+	if o := orderFor(t, orders, inbound); o == nil || o.Target != pt {
+		t.Fatalf("lost pending assembly: %+v", o)
+	}
+	for _, u := range guards {
+		if o := orderFor(t, orders, u); o != nil {
+			t.Fatalf("reopened recruitment next door: %+v", o)
+		}
+	}
+}

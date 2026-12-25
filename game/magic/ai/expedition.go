@@ -215,7 +215,10 @@ func (e *expedition) rendezvous(drafts []force) (image.Point, bool) {
 			continue
 		}
 		pt := image.Pt(loc.X, loc.Y)
-		if !e.eligible(pt, e.z) || e.claimed[loc] || e.m.GetMagicNode(pt.X, pt.Y) != nil || e.m.HasOpenTower(pt.X, pt.Y) {
+		// An empty rendezvous remains usable while troops approach it.
+		// Skipping it would start a second draft on the next square.
+		reserved := e.claimed[loc] && (e.inbound[loc] == 0 || slices.Contains(e.sites, loc))
+		if !e.eligible(pt, e.z) || reserved || e.m.GetMagicNode(pt.X, pt.Y) != nil || e.m.HasOpenTower(pt.X, pt.Y) {
 			continue
 		}
 		if c, _ := e.w.FindCity(pt.X, pt.Y, e.z); c != nil {
@@ -228,9 +231,51 @@ func (e *expedition) rendezvous(drafts []force) (image.Point, bool) {
 	return best, found
 }
 
+// Reaching the target prevents another draft. A draft can send more
+// than the minimum, with room for troops present and on the way.
+func rallyDraft(turn uint64, present, inbound, available int, staging bool) int {
+	target := min(data.MaxUnitsInStack, 2+int(turn/30))
+	committed := present + inbound
+	if committed >= target || !staging && committed+available < target {
+		return 0
+	}
+	return min(available, data.MaxUnitsInStack-committed)
+}
+
+func (e *expedition) assemble(pt image.Point, drafts []force) []force {
+	available := 0
+	for _, a := range drafts {
+		if at(a.s) != pt {
+			available += len(a.party)
+		}
+	}
+	inbound := e.inbound[square(pt, e.z)]
+	present := len(e.p.GetUnits(pt.X, pt.Y, e.z))
+	spaces := rallyDraft(e.w.GetTurnNumber(), present, inbound, available, e.landmass.staging)
+	for _, a := range drafts {
+		if spaces == 0 {
+			break
+		}
+		if at(a.s) == pt {
+			continue
+		}
+		n := min(len(a.party), spaces)
+		if e.send(a.s, a.party[:n], pt, "Assemble") {
+			spaces -= n
+			inbound += n
+		}
+	}
+	if inbound > 0 {
+		// Keep the waiting party here until its reinforcements arrive.
+		drafts = slices.DeleteFunc(drafts, func(a force) bool {
+			return at(a.s) == pt || e.assigned[a.party[0]]
+		})
+	}
+	return drafts
+}
+
 func (e *expedition) deploy(n *crossingPlan) {
 	var drafts []force
-	total := 0
 	large, attacked := false, false
 	for _, a := range e.forces {
 		if !a.garrison {
@@ -247,44 +292,18 @@ func (e *expedition) deploy(n *crossingPlan) {
 			}
 		}
 		drafts = append(drafts, a)
-		total += len(a.party)
 	}
 	if large && !attacked && n != nil && n.target != nil && n.target.land != e.landmass {
 		if coast := n.byLand[e.landmass]; coast != nil && len(coast.shores) > 0 {
 			e.landmass.staging = true
 		}
 	}
-	if total == 0 {
+	if len(drafts) == 0 {
 		return
 	}
-	threshold := min(data.MaxUnitsInStack, 2+int(e.w.GetTurnNumber())/30)
-	if len(e.targets) > 0 && total >= threshold {
+	if len(e.targets) > 0 {
 		if pt, ok := e.rendezvous(drafts); ok {
-			gather := false
-			spaces := data.MaxUnitsInStack
-			if present := e.p.ArmyAt(pt.X, pt.Y, e.z); present != nil {
-				spaces -= present.Size()
-			}
-			for _, a := range drafts {
-				if spaces <= 0 {
-					break
-				}
-				if at(a.s) == pt {
-					continue
-				}
-				n := min(len(a.party), spaces)
-				if e.send(a.s, a.party[:n], pt, "Assemble") {
-					spaces -= n
-					gather = true
-				}
-			}
-			if gather {
-				// Units waiting at the rendezvous should stay there. Other
-				// groups can continue to fill vacancies or explore.
-				drafts = slices.DeleteFunc(drafts, func(a force) bool {
-					return at(a.s) == pt || e.assigned[a.party[0]]
-				})
-			}
+			drafts = e.assemble(pt, drafts)
 		}
 	}
 	posts := e.shortfalls()

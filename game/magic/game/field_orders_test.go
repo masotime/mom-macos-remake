@@ -438,3 +438,34 @@ func TestCampaignRivalMarch(t *testing.T) {
 		}
 	})
 }
+
+func TestOnlySettlerOrdersReserveTownSites(t *testing.T) {
+	for _, settling := range []bool{false, true} {
+		g, _, p, _ := turnWorld()
+		p.LiftFogAll(data.PlaneArcanus)
+		p.Colonies.Review = 9
+		candidate := armyMember(p, units.OrcSettlers, 0)
+		world := g.Model.ArcanusMap
+		world.SetBonus(1, 8, data.BonusAdamantiumOre)
+		dest := image.Pt(2, 8)
+		controller := ai.MakeEnemy2AI()
+		baseline := orderFor(t, controller.Update(p, g.Model), candidate)
+		if baseline == nil || world.WrapDistance(baseline.Target, dest) > 3 {
+			t.Fatalf("expected a preferred site near %v, got %+v", dest, baseline)
+		}
+		raw := units.OrcSpearmen
+		if settling {
+			raw = units.OrcSettlers
+		}
+		u := armyMember(p, raw, 2)
+		p.FindStackByUnit(u).CurrentPath = []image.Point{{2, 5}, {2, 6}, {2, 7}, dest}
+		orders := controller.Update(p, g.Model)
+		if o := orderFor(t, orders, u); o == nil || o.Target != dest {
+			t.Fatalf("approaching unit has no route to %v: %+v", dest, o)
+		}
+		o := orderFor(t, orders, candidate)
+		if o == nil || (world.WrapDistance(o.Target, dest) <= 3) == settling {
+			t.Fatalf("another settler approaching: %v, order %+v", settling, o)
+		}
+	}
+}
