@@ -372,3 +372,28 @@ func TestWebAfterLastArrow(t *testing.T) {
 		})
 	}
 }
+
+func TestManaLeakLastMagicalShot(t *testing.T) {
+	for _, skill := range []int{5, 7, 8, 9} {
+		m := strategicFixture(true, units.Efreet, units.HighMenBowmen)
+		a := m.AttackingArmy
+		h := a.AddUnit(hero.MakeHeroSimple(hero.HeroMalleus))
+		h.Team, h.Model = TeamAttacker, m
+		for _, u := range a.units {
+			u.CastingSkill = float32(skill)
+			u.RangedAttacks = 0
+		}
+		m.leak(a)
+		for _, u := range a.units {
+			if u.CastingSkill != float32(skill-5) || u.CanRangeAttack() != (skill >= 8) {
+				t.Errorf("%s started at %d, now skill %v and can shoot %v", u.Unit.GetName(), skill, u.CastingSkill, u.CanRangeAttack())
+			}
+			if u.CanRangeAttack() {
+				u.UseRangeAttack()
+				if u.CanRangeAttack() || u.CastingSkill != float32(skill-8) {
+					t.Fatal("last shot did not consume three skill")
+				}
+			}
+		}
+	}
+}
