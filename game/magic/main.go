@@ -106,10 +106,6 @@ type MagicGame struct {
     Config GameConfig
 }
 
-func randomChoose[T any](choices... T) T {
-    return choices[rand.N(len(choices))]
-}
-
 func runIntro(yield coroutine.YieldFunc, game *MagicGame) error {
     mouse.Mouse.Disable()
     defer mouse.Mouse.Enable()
@@ -562,20 +558,14 @@ func initializeCampaign(magic *MagicGame, settings setup.NewGameSettings, humanW
         initializePlayer(game, wizard, false, &sites)
     }
 
-    var neutral *playerlib.Player
+    var endpoints [2][]image.Point
     if magic.Config.Raiders && !settings.DisableRaiders {
-        neutral = initializeNeutralPlayer(game, sites.area[data.PlaneArcanus], sites.area[data.PlaneMyrror])
+        neutral := initializeNeutralPlayer(game, sites.area[data.PlaneArcanus], sites.area[data.PlaneMyrror])
         log.Printf("Created %v neutral towns", len(neutral.Cities))
+        endpoints = neutralRoadEndpoints(neutral)
     }
     for _, world := range []*maplib.Map{game.Model.ArcanusMap, game.Model.MyrrorMap} {
-        var towns []image.Point
-        if neutral != nil {
-            for _, city := range neutral.Cities {
-                if city.Plane == world.Plane {
-                    towns = append(towns, image.Pt(city.X, city.Y))
-                }
-            }
-        }
+        towns := endpoints[world.Plane]
         if layout != nil {
             world.ConnectTowns(towns)
         } else if !game.Sample {

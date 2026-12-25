@@ -145,15 +145,25 @@ func findCityLocation(g *game.Game, plane data.Plane, area game.CityValidArea) (
 	return farthest.p.X, farthest.p.Y
 }
 
-func neutralRace(plane data.Plane, forest bool) data.Race {
+func neutralRace(plane data.Plane, forest bool, roll func(int) int) data.Race {
+	races := data.ArcanianRaces()
 	if plane == data.PlaneMyrror {
-		return randomChoose(data.MyrranRaces()...)
+		races = data.MyrranRaces()
 	}
-	race := randomChoose(data.ArcanianRaces()...)
+	race := races[roll(len(races))]
 	if race == data.RaceHighElf && !forest {
 		return data.RaceHighMen
 	}
 	return race
+}
+
+// Roll a local race even when the continent's preference overrides it.
+func neutralTownRace(plane data.Plane, forest bool, native data.Race, roll func(int) int) data.Race {
+	local := neutralRace(plane, forest, roll)
+	if roll(4) != 0 && native != data.RaceNone {
+		return native
+	}
+	return local
 }
 
 func townBuildings(town *city.City) {
@@ -225,6 +235,16 @@ func openNeutralSite(m *maplib.Map, p image.Point, towns []*city.City, sites []i
 	return true
 }
 
+// A half-step rounds toward the second town. Reversing the line can
+// send the road across water, so always start with the older town.
+func neutralRoadEndpoints(owner *player.Player) [2][]image.Point {
+	var byPlane [2][]image.Point
+	for _, town := range owner.GetCities() {
+		byPlane[town.Plane] = append(byPlane[town.Plane], image.Pt(town.X, town.Y))
+	}
+	return byPlane
+}
+
 func initializeNeutralPlayer(g *game.Game, arcanus, myrror game.CityValidArea) *player.Player {
 	owner := g.AddPlayer(setup.WizardCustom{Name: "Raiders", Base: data.WizardMerlin, Race: data.RaceBarbarian, Banner: data.BannerBrown}, false)
 	owner.AIBehavior = ai.MakeRaiderAI()
@@ -238,22 +258,29 @@ func initializeNeutralPlayer(g *game.Game, arcanus, myrror game.CityValidArea) *
 		sites := m.GetEncounterLocations()
 		towns := g.Model.AllCities()
 		native := make(map[image.Point]data.Race)
-		for _, continent := range m.Map.FindContinents() {
-			race := neutralRace(m.Plane, false)
-			for _, p := range continent.Values() {
+		// DOS rolls slots 1..199 before the first site, including unused
+		// landmasses. Painted maps can have more independent islands.
+		continents := m.Map.FindContinents()
+		for i := range max(199, len(continents)) {
+			race := neutralRace(m.Plane, false, dice.IntN)
+			if i >= len(continents) {
+				continue
+			}
+			for _, p := range continents[i].Values() {
 				native[p] = race
 			}
 		}
 		placed := 0
-		for tries := 0; tries < 1000 && placed < 15; tries++ {
+		for tries := 1; tries <= 1000 && placed < 15; tries++ {
 			p := image.Pt(4+dice.IntN(m.Width()-6), 4+dice.IntN(m.Height()-6))
+			if tries == 1000 {
+				break
+			}
 			if !area[p] || !openNeutralSite(m, p, towns, sites) {
 				continue
 			}
-			race := native[p]
-			if dice.IntN(4) == 0 || race == data.RaceNone {
-				race = neutralRace(m.Plane, m.GetTile(p.X, p.Y).Tile.TerrainType() == terrain.Forest)
-			}
+			forest := m.GetTile(p.X, p.Y).Tile.TerrainType() == terrain.Forest
+			race := neutralTownRace(m.Plane, forest, native[p], dice.IntN)
 			town := city.MakeCity(g.SuggestCityName(race), p.X, p.Y, race, g.Model.BuildingInfo, m, g.Model, owner)
 			town.Plane = m.Plane
 			pop := 2 + dice.IntN(4)

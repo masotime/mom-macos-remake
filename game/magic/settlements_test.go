@@ -28,6 +28,36 @@ func TestOpeningRecruitment(t *testing.T) {
 	}
 }
 
+func TestNeutralRacePreference(t *testing.T) {
+	for _, test := range []struct {
+		plane                   data.Plane
+		forest                  bool
+		sides, choice, override int
+		want                    data.Race
+	}{
+		{data.PlaneArcanus, true, 9, 3, 0, data.RaceHighElf},
+		{data.PlaneArcanus, false, 9, 3, 0, data.RaceHighMen},
+		{data.PlaneArcanus, true, 9, 3, 3, data.RaceOrc},
+		{data.PlaneMyrror, false, 5, 4, 0, data.RaceTroll},
+	} {
+		calls := 0
+		roll := func(n int) int {
+			calls++
+			if calls == 1 && n == test.sides {
+				return test.choice
+			}
+			if calls == 2 && n == 4 {
+				return test.override
+			}
+			t.Fatalf("unexpected neutral race draw %d from %d", calls, n)
+			return 0
+		}
+		if got := neutralTownRace(test.plane, test.forest, data.RaceOrc, roll); got != test.want || calls != 2 {
+			t.Errorf("%v forest=%v got %v after %d draws, want %v", test.plane, test.forest, got, calls, test.want)
+		}
+	}
+}
+
 func TestSettlementGeneration(t *testing.T) {
 	path := os.Getenv("MOM_DATA")
 	if path == "" {
@@ -135,6 +165,16 @@ func TestSettlementGeneration(t *testing.T) {
 			}
 		}
 		neutral := initializeNeutralPlayer(g, aa, ma)
+		for plane, towns := range neutralRoadEndpoints(neutral) {
+			var last uint64
+			for _, p := range towns {
+				town := neutral.FindCity(p.X, p.Y, data.Plane(plane))
+				if town == nil || town.Founded <= last {
+					t.Fatalf("neutral road endpoints out of founding order on plane %d at %v", plane, p)
+				}
+				last = town.Founded
+			}
+		}
 		guards := 0
 		for _, town := range neutral.Cities {
 			if town.Citizens() < 3 || town.Citizens() > 6 || !town.Buildings.Contains(building.BuildingBarracks) {
