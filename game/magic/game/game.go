@@ -7282,9 +7282,6 @@ func (game *Game) RelocateUnit(player *playerlib.Player, unit units.StackUnit) {
         game.ResolveStackAt(summonCity.X, summonCity.Y, summonCity.Plane)
         return
     }
-    player.UpdateUnitLocation(unit, summonCity.X, summonCity.Y, summonCity.Plane)
+    moveGuard(player, unit, summonCity.X, summonCity.Y, summonCity.Plane)
     game.ResolveStackAt(summonCity.X, summonCity.Y, summonCity.Plane)
-    if unit.GetBusy() == units.BusyStatusStasis { return }
-    unit.SetBuildRoadPath(nil)
-    unit.SetBusy(units.BusyStatusNone)
 }

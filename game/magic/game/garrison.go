@@ -52,11 +52,7 @@ func (g *Game) ResolveStackAt(x, y int, plane data.Plane) {
 			if !p.IsNeutral() {
 				if exits := g.Model.FindEscapePosition(p, u); len(exits) > 0 {
 					pt := exits[0]
-					p.UpdateUnitLocation(u, pt.X, pt.Y, plane)
-					if u.GetBusy() != units.BusyStatusStasis {
-						u.SetBusy(units.BusyStatusNone)
-					}
-					u.SetBuildRoadPath(nil)
+					moveGuard(p, u, pt.X, pt.Y, plane)
 					p.LiftFogSquare(pt.X, pt.Y, u.GetSightRange(), plane)
 					continue
 				}
@@ -66,6 +62,19 @@ func (g *Game) ResolveStackAt(x, y int, plane data.Plane) {
 				g.Events <- &GameEventNotice{Message: units.DisplayName(u) + " was dismissed. The garrison was full and no nearby square was available."}
 			}
 		}
+	}
+}
+
+// Recall and overflow change location without waking a guard. Road and
+// purification work belong to the old square. Leave other units' selection alone.
+func moveGuard(p *player.Player, u units.StackUnit, x, y int, plane data.Plane) {
+	p.UpdateUnitLocation(u, x, y, plane)
+	u.SetBuildRoadPath(nil)
+	switch u.GetBusy() {
+	case units.BusyStatusPatrol, units.BusyStatusStasis:
+		p.FindStackByUnit(u).SetActive(u, false)
+	default:
+		u.SetBusy(units.BusyStatusNone)
 	}
 }
 

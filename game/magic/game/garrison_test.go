@@ -157,3 +157,36 @@ func TestRecallAtCircle(t *testing.T) {
 		t.Fatal("same-square recall changed a guard's orders")
 	}
 }
+
+func TestRecallGuardOrders(t *testing.T) {
+	for _, guards := range []int{2, 9} {
+		m, _, _ := raidWorld()
+		g := &Game{Model: m}
+		p := m.Players[0]
+		c := p.GetCities()[0]
+		c.AddBuilding(building.BuildingSummoningCircle)
+		escort := armyMember(p, units.GreatDrake, c.X)
+		reserve := armyMember(p, units.GreatDrake, c.X)
+		s := p.FindStackByUnit(escort)
+		s.SetActive(reserve, false)
+		for i := 2; i < guards; i++ {
+			armyMember(p, units.GreatDrake, c.X)
+		}
+		u := armyMember(p, units.HighMenSpearmen, 2)
+		u.SetPlane(data.PlaneMyrror)
+		u.SetBusy(units.BusyStatusPatrol)
+		p.FindStackByUnit(u).SetActive(u, false)
+		moves := u.GetMovesLeft(true)
+		g.RelocateUnit(p, u)
+		dest := p.FindStackByUnit(u)
+		if dest == nil || (dest == s) != (guards < 9) || u.GetPlane() != c.Plane {
+			t.Fatalf("%d guards: wrong destination", guards)
+		}
+		if u.GetBusy() != units.BusyStatusPatrol || dest.IsActive(u) || u.GetMovesLeft(true) != moves {
+			t.Errorf("%d guards: recalled patrol lost orders or movement", guards)
+		}
+		if !s.IsActive(escort) || s.IsActive(reserve) {
+			t.Errorf("%d guards: changed selection of other units", guards)
+		}
+	}
+}
