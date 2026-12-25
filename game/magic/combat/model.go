@@ -544,7 +544,7 @@ const (
 
 type ArmyUnit struct {
     previousTarget *ArmyUnit
-    chargeTarget bool // A planned innate or item charge can target a square instead of an opponent.
+    chargeTarget bool // An innate order may target a square instead of an opponent.
     OnFloatingIsland bool
     uninvolved bool // Retained in deployment for settlement, never on a tactical tile
     // unique id to identify the unit, for use in networked combat
@@ -3308,6 +3308,12 @@ func (model *CombatModel) doAnimateDeadUnit(army *Army, killedUnit *ArmyUnit, x 
 
 // Only a completed cast or a counter consumes resources. Cancelling target selection is free.
 func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitCaster *ArmyUnit, spell spellbook.Spell, castedCallback func(bool)){
+    model.invokeSpellAt(spellSystem, army, unitCaster, spell, nil, castedCallback)
+}
+
+// An innate charge has already chosen its target before the contest with
+// normal attacks. Repeating the damage estimate can select a different unit.
+func (model *CombatModel) invokeSpellAt(spellSystem SpellSystem, army *Army, unitCaster *ArmyUnit, spell spellbook.Spell, aimed *ArmyUnit, castedCallback func(bool)) {
 
     if !model.environmentAllows(spell) {
         if !army.IsAI() {
@@ -3413,6 +3419,11 @@ func (model *CombatModel) InvokeSpell(spellSystem SpellSystem, army *Army, unitC
             model.RemoteSummonUnit(army, x, y, unit)
             castedCallback(true)
         }
+    }
+
+    if aimed != nil && (spell.Name == "Fireball" || spell.Name == "Doom Bolt") && targetNotImmune(aimed) {
+        standardUnitTarget(aimed)
+        return
     }
 
     switch spell.Name {

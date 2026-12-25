@@ -6,6 +6,7 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"github.com/kazzmir/master-of-magic/lib/fraction"
 )
@@ -251,5 +252,63 @@ func TestConcentrateMeleeInFriendlyOrder(t *testing.T) {
 	second.previousTarget = nil
 	if m.chooseOpponent(third, m.DefendingArmy, false, false) != b {
 		t.Fatal("ally with no target overrode an earlier order")
+	}
+}
+
+func TestMagiciansSaveChargeForBetterTarget(t *testing.T) {
+	ball := spellbook.Spell{Name: "Fireball", Index: 96, Magic: data.ChaosMagic, CastCost: 15, SpellType: 22}
+	for _, shot := range []bool{false, true} {
+		m, u := movementField(units.OrcMagicians)
+		m.AttackingArmy.Auto = true
+		m.DefendingArmy.units = nil
+		foe := units.HighMenSpearmen
+		x := 6
+		u.RangedAttacks = 0
+		if shot {
+			x = 9
+			foe.Abilities = []data.Ability{data.MakeAbility(data.AbilityFireImmunity)}
+			u.RangedAttacks = 2
+		}
+		d := fieldOpponent(m, foe, x, 5)
+		u.SpellCharges = map[spellbook.Spell]int{ball: 1}
+		a := &trackAction{}
+		doAI(m, &ProxySpellSystem{Model: m}, a, u)
+		if u.SpellCharges[ball] != 1 || u.Casted || (shot && a.shot != d) || (!shot && a.hit != d) {
+			t.Errorf("ranged=%v, expected regular attack with Fireball left", shot)
+		}
+	}
+}
+
+func TestAutoInnateTargetAndTies(t *testing.T) {
+	m, u := movementField(units.OrcMagicians)
+	m.AttackingArmy.Auto = true
+	m.DefendingArmy.units = nil
+	a := fieldOpponent(m, units.OrcSwordsmen, 10, 5)
+	b := fieldOpponent(m, units.OrcSwordsmen, 9, 6)
+	b.TakeDamage(1, DamageNormal)
+	for _, test := range []struct {
+		shoot bool
+		value int
+		other *ArmyUnit
+		use   bool
+	}{
+		{true, 27, b, false},
+		{true, 26, b, true},
+		{true, 33, a, true},
+		{true, 34, a, false},
+		{false, 30, b, true},
+		{false, 31, b, false},
+	} {
+		pick := attackChoice{target: a, score: 30, charge: true}
+		pick.consider(test.other, test.value, test.shoot)
+		if pick.charge != test.use {
+			t.Errorf("ranged=%v value=%d used the charge=%v", test.shoot, test.value, pick.charge)
+		}
+	}
+	ball := spellbook.Spell{Name: "Fireball", Magic: data.ChaosMagic, CastCost: 15, SpellType: 22}
+	u.SpellCharges = map[spellbook.Spell]int{ball: 1}
+	m.invokeSpellAt(&ProxySpellSystem{Model: m}, m.AttackingArmy, u, ball, b, func(bool) {})
+	if len(m.Projectiles) != 1 || m.Projectiles[0].Target != b {
+		t.Fatal("lost the target chosen during scoring")
 	}
 }

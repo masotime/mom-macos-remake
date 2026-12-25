@@ -80,7 +80,7 @@ func TestBattlefieldSpellCaster(t *testing.T) {
 		t.Fatalf("missing announcement for %q", text)
 	}
 	system := &ProxySpellSystem{Model: m}
-	if !m.castUnitSpell(system, u) || a.Casted || a.Player.GetMana() != 500 || u.SpellCharges[s] != 0 {
+	if !m.castUnitSpell(system, u) || u.previousTarget != u || m.aiImmobile != -1 || a.Casted || a.Player.GetMana() != 500 || u.SpellCharges[s] != 0 {
 		t.Fatal("item cast must consume only the hero's charge")
 	}
 	const prayer = "Alorra casts High Prayer"

@@ -106,18 +106,21 @@ func (m *CombatModel) castingTarget(a *Army, s spellbook.Spell) (*ArmyUnit, bool
 	return target, target != nil
 }
 
-func (m *CombatModel) planCast(a *Army, u *ArmyUnit, roll func(int) int) spellbook.Spell {
+// The second result retains a scored innate target for the unit action.
+func (m *CombatModel) planCast(a *Army, u *ArmyUnit, roll func(int) int) (spellbook.Spell, *ArmyUnit) {
 	var best spellbook.Spell
 	city := m.Zone.City != nil && a == m.DefendingArmy
 	if u != nil {
 		// Innate powers and item charges precede the mana-backed spell list.
 		priority := []string{"Summon Demons", "Doom Bolt", "Fireball", "Healing", "Web"}
+		var chargeTarget *ArmyUnit
 		rank := len(priority) + 1
 		for s, n := range u.SpellCharges {
 			if n <= 0 {
 				continue
 			}
-			if _, ok := m.castingTarget(a, s); !ok {
+			target, ok := m.castingTarget(a, s)
+			if !ok {
 				continue
 			}
 			r := slices.Index(priority, s.Name)
@@ -125,14 +128,14 @@ func (m *CombatModel) planCast(a *Army, u *ArmyUnit, roll func(int) int) spellbo
 				r = len(priority)
 			}
 			if r < rank || r == rank && s.Index < best.Index {
-				best, rank = s, r
+				best, rank, chargeTarget = s, r, target
 			}
 		}
 		if best.Valid() && u.Unit.IsHero() {
-			return infuse(best, int(u.CastingSkill), roll)
+			return infuse(best, int(u.CastingSkill), roll), nil
 		}
 		if best.Valid() || u.CastingSkill < 3 || u.GetRangedAttackPower()-5 > roll(15)+1 {
-			return best
+			return best, chargeTarget
 		}
 	}
 	available := a.availableSkill()
@@ -142,11 +145,11 @@ func (m *CombatModel) planCast(a *Army, u *ArmyUnit, roll func(int) int) spellbo
 		known = u.Spells
 	}
 	if available <= 0 || len(known.Spells) == 0 {
-		return best
+		return best, nil
 	}
 	b := m.assess(a)
 	if b.enemies == 0 {
-		return best
+		return best, nil
 	}
 	high := 0
 	list := slices.Clone(known.Spells)
@@ -172,9 +175,9 @@ func (m *CombatModel) planCast(a *Army, u *ArmyUnit, roll func(int) int) spellbo
 		}
 	}
 	if !best.Valid() {
-		return best
+		return best, nil
 	}
-	return infuse(best, available, roll)
+	return infuse(best, available, roll), nil
 }
 
 func (m *CombatModel) doAiCast(system SpellSystem, a *Army) bool {
@@ -183,7 +186,7 @@ func (m *CombatModel) doAiCast(system SpellSystem, a *Army) bool {
 		return false
 	}
 	a.considered = true
-	s := m.planCast(a, nil, dice.IntN)
+	s, _ := m.planCast(a, nil, dice.IntN)
 	if !s.Valid() {
 		return false
 	}
@@ -195,35 +198,58 @@ func (m *CombatModel) doAiCast(system SpellSystem, a *Army) bool {
 	return a.Casted
 }
 
-func (m *CombatModel) castUnitSpell(system SpellSystem, u *ArmyUnit) bool {
+// If a normal attack beats the charge, let the caller execute that exact order.
+func (m *CombatModel) tryUnitSpell(system SpellSystem, u *ArmyUnit) (bool, *ArmyUnit) {
 	if !u.CanCast() || !m.GetArmyForTeam(u.controller()).IsAI() {
-		return false
+		return false, nil
 	}
 	a := m.GetArmyForTeam(u.controller())
-	s := m.planCast(a, u, dice.IntN)
+	s, target := m.planCast(a, u, dice.IntN)
 	if !s.Valid() {
-		return false
+		return false, nil
 	}
 	// 1.31 removes the innate Healing charge when choosing the target.
 	// Its AI action has no executor. Continue with the troop's normal
 	// action. The multiplayer protocol only describes completed casts.
 	if m.Remote == nil && s.Name == "Healing" && u.SpellCharges[s] > 0 && u.Unit.HasAbility(data.AbilityHealingSpell) {
 		u.SpellCharges[s]--
-		return false
+		return false, nil
 	}
-	m.InvokeSpell(system, a, u, s, func(ok bool) {
-		// A charge gets its target during action selection (including
-		// the summon marker). A spell paid from skill targets later.
+	var aimed *ArmyUnit
+	if target != nil && (s.Name == "Fireball" && u.Unit.HasAbility(data.AbilityFireballSpell) ||
+		s.Name == "Doom Bolt" && u.Unit.HasAbility(data.AbilityDoomBoltSpell)) {
+		score := 30
+		if s.Name == "Fireball" {
+			hit := directSpells[s.Name]
+			score = 16 - defenseDice(target, hit.kind, DamageSourceSpell, hit.modifiers())
+		}
+		other := m.GetOppositeArmyForTeam(u.controller())
+		pick := m.bestAttack(u, other, u.CanRangeAttack(), false, attackChoice{target: target, score: score, charge: true})
+		if !pick.charge {
+			return false, pick.target
+		}
+		aimed = target
+	}
+	m.invokeSpellAt(system, a, u, s, aimed, func(ok bool) {
+		// Innate orders already have a target (or a summon square).
+		// An item or skill cast records the caster itself for next round's
+		// odds and breaks an idle streak, even when countered.
 		base := s
 		base.OverrideCost = 0
-		u.previousTarget, u.chargeTarget = nil, u.SpellCharges[base] > 0
+		u.chargeTarget = !u.Unit.IsHero() && u.SpellCharges[base] > 0
+		if u.chargeTarget {
+			u.previousTarget = target
+		} else {
+			u.previousTarget = u
+			m.acted(u)
+		}
 		m.RemoteUnitCastSpell(u, s)
 		m.doUnitCast(u, s)
 		if ok {
 			system.PlaySound(s)
 		}
 	})
-	return u.Casted
+	return u.Casted, nil
 }
 
 func (a *Army) automaticPlacement(s spellbook.Spell) bool {

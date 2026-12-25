@@ -75,11 +75,12 @@ func TestBattleSpellChargesAndMana(t *testing.T) {
 	system := &ProxySpellSystem{Model: m}
 	left := u.SpellCharges[bolt]
 	u.MovesLeft = fraction.FromInt(1)
+	m.aiImmobile = 3
 	if left == 0 || !m.castUnitSpell(system, u) || u.SpellCharges[bolt] != left-1 || u.CastingSkill != 0 || !u.MovesLeft.IsZero() || !u.Casted || a.Casted || a.Player.GetMana() != 500 {
 		t.Fatalf("charge %d -> %d, skill %v, wizard %v", left, u.SpellCharges[bolt], u.CastingSkill, a.Casted)
 	}
-	if !u.chargeTarget {
-		t.Fatal("innate ability lost the target selected before casting")
+	if !u.chargeTarget || u.previousTarget == nil || len(m.Projectiles) != 1 || u.previousTarget != m.Projectiles[0].Target || m.aiImmobile != 3 {
+		t.Fatal("innate charge lost its actual target or counted as a skill cast")
 	}
 	v := a.units[0]
 	v.previousTarget = m.DefendingArmy.units[0]
@@ -88,8 +89,9 @@ func TestBattleSpellChargesAndMana(t *testing.T) {
 	if !m.castUnitSpell(system, v) || v.CastingSkill != 5 || m.castUnitSpell(system, v) || a.Casted {
 		t.Fatalf("caster skill %v", v.CastingSkill)
 	}
-	if v.previousTarget != nil || v.chargeTarget {
-		t.Fatal("mana cast kept a stale action target")
+	m.CurrentTurn = 2
+	if v.previousTarget != v || v.chargeTarget || m.aiImmobile != -1 || m.engagedStrength(a, []*ArmyUnit{v}) != v.battleValue() {
+		t.Fatal("caster did not count as active for the next odds review")
 	}
 }
 
@@ -253,7 +255,7 @@ func TestRetailBattleSpells(t *testing.T) {
 	choices := map[string]bool{}
 	for i := range 200 {
 		a.ManaPool = 10 + i
-		s := m.planCast(a, nil, rng.IntN)
+		s, _ := m.planCast(a, nil, rng.IntN)
 		if !s.Valid() {
 			t.Fatal("missing order")
 		}
@@ -554,7 +556,7 @@ func TestAutoLightTargets(t *testing.T) {
 		u.Team, u.Model = TeamAttacker, m
 		s := spellbook.Spell{Name: name, SpellType: 10}
 		u.SpellCharges = map[spellbook.Spell]int{s: 1}
-		if m.planCast(a, u, func(int) int { return 0 }).Valid() {
+		if s, _ := m.planCast(a, u, func(int) int { return 0 }); s.Valid() {
 			t.Errorf("would waste %s charge with no Life or Death troops", name)
 		}
 		torin := m.DefendingArmy.AddUnit(hero.MakeHeroSimple(hero.HeroTorin))
@@ -571,4 +573,10 @@ func TestAutoLightTargets(t *testing.T) {
 			t.Errorf("%s missed friendly undead", name)
 		}
 	}
+}
+
+// Spell-only checks can ignore the ordinary attack chosen when a charge loses.
+func (m *CombatModel) castUnitSpell(system SpellSystem, u *ArmyUnit) bool {
+	cast, _ := m.tryUnitSpell(system, u)
+	return cast
 }

@@ -48,14 +48,19 @@ func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u 
 	if u.controller() == TeamDefender && !m.wallsAbandoned {
 		m.wallsAbandoned = m.siegeHazard()
 	}
-	if m.castUnitSpell(spells, u) {
+	cast, preferred := m.tryUnitSpell(spells, u)
+	if cast {
 		actions.DoProjectiles()
 		return
 	}
 
 	u.chargeTarget = false
 	if u.CanRangeAttack() {
-		d := m.chooseOpponent(u, other, true, false)
+		d := preferred
+		if d == nil {
+			d = m.chooseOpponent(u, other, true, false)
+		}
+		preferred = nil
 		if d != nil && !(u.shotType() == artifact.Missile && d.HasAbility(data.AbilityMissileImmunity) &&
 			u.GetMeleeAttackPower()*3 >= u.GetRangedAttackPower()*2) {
 			u.previousTarget = d
@@ -65,7 +70,13 @@ func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u 
 			return
 		}
 	}
-	if !doAIMovementPathfinding(m, actions, u, other) {
+	var acted bool
+	if preferred != nil {
+		acted = m.followMeleeOrder(actions, u, other, preferred)
+	} else {
+		acted = doAIMovementPathfinding(m, actions, u, other)
+	}
+	if !acted {
 		u.MovesLeft = fraction.Zero()
 		m.RemoteUnitMovesLeft(u, u.MovesLeft)
 	}
@@ -176,12 +187,32 @@ func (m *CombatModel) targetPriority(u, d *ArmyUnit, shoot bool) int {
 	return score
 }
 
+// A troop's innate Fireball or Doom Bolt enters the same contest as
+// its ordinary attacks. An ordinary attack can win even on the same enemy.
+type attackChoice struct {
+	target *ArmyUnit
+	score  int
+	charge bool
+}
+
+func (b *attackChoice) consider(d *ArmyUnit, value int, shoot bool) {
+	if b.target != nil && shoot && abs(value-b.score) <= 3 {
+		if d.GetHealth() < b.target.GetHealth() {
+			*b = attackChoice{target: d, score: max(b.score, value)}
+		}
+	} else if b.target == nil || value > b.score || (!shoot && value == b.score && d.GetHealth() > b.target.GetHealth()) {
+		*b = attackChoice{target: d, score: value}
+	}
+}
+
 func (m *CombatModel) chooseOpponent(u *ArmyUnit, other *Army, shoot, cautious bool) *ArmyUnit {
+	return m.bestAttack(u, other, shoot, cautious, attackChoice{}).target
+}
+
+func (m *CombatModel) bestAttack(u *ArmyUnit, other *Army, shoot, cautious bool, choice attackChoice) attackChoice {
 	own := m.GetArmyForTeam(u.controller())
 	hold := !shoot && m.holdWalls(u)
-	var best *ArmyUnit
 	var candidates []*ArmyUnit
-	high := 0
 	for _, d := range m.controlledUnits(other) {
 		if d == u || d.GetHealth() <= 0 || !m.IsInsideMap(d.X, d.Y) {
 			continue
@@ -199,19 +230,13 @@ func (m *CombatModel) chooseOpponent(u *ArmyUnit, other *Army, shoot, cautious b
 			}
 		}
 		candidates = append(candidates, d)
-		v := m.targetPriority(u, d, shoot)
-		if best != nil && shoot && abs(v-high) <= 3 {
-			if d.GetHealth() < best.GetHealth() {
-				best, high = d, max(high, v)
-			}
-		} else if best == nil || v > high || (!shoot && v == high && d.GetHealth() > best.GetHealth()) {
-			best, high = d, v
-		}
+		choice.consider(d, m.targetPriority(u, d, shoot), shoot)
 	}
+	best := choice.target
 	// In a siege the attacker skips the second pass over identical
 	// targets, even when both of them are outside the town.
-	if best == nil || (u.controller() == TeamAttacker && m.InsideAnyWall(TownCenterX, TownCenterY)) {
-		return best
+	if choice.charge || best == nil || (u.controller() == TeamAttacker && m.InsideAnyWall(TownCenterX, TownCenterY)) {
+		return choice
 	}
 	// Prefer a nearer equivalent target, or concentrate melee attacks
 	// on the equivalent target that a comrade has already engaged.
@@ -234,7 +259,8 @@ func (m *CombatModel) chooseOpponent(u *ArmyUnit, other *Army, shoot, cautious b
 			}
 		}
 	}
-	return best
+	choice.target = best
+	return choice
 }
 
 func (m *CombatModel) approach(u *ArmyUnit, actions AIUnitActionsInterface, goal func(image.Point) bool) bool {
@@ -286,6 +312,10 @@ func doAIMovementPathfinding(m *CombatModel, actions AIUnitActionsInterface, u *
 	if d == nil && u.Unit.IsHero() && m.aiImmobile >= 0 {
 		d = m.chooseOpponent(u, other, false, false)
 	}
+	return m.followMeleeOrder(actions, u, other, d)
+}
+
+func (m *CombatModel) followMeleeOrder(actions AIUnitActionsInterface, u *ArmyUnit, other *Army, d *ArmyUnit) bool {
 	engage := func(target *ArmyUnit) bool {
 		if m.withinMeleeRange(u, target) && m.canMeleeAttack(u, target, true) {
 			m.acted(u)
