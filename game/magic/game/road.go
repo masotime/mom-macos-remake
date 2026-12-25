@@ -151,7 +151,7 @@ func (game *Game) FindRoadPath(oldX int, oldY int, newX int, newY int, player *p
 
     // Computer crews minimize construction cost. Even an enchanted
     // road costs one here, half the price of a new section. The order
-    // handler trims a foreign town from the end before anyone moves.
+    // ends at the last missing section, outside a foreign town.
     tileCost := func(_, _, x, y int) float64 {
         p := image.Pt(x, y)
         if !clearLand(p) || (p != end && blocked(p)) {
@@ -168,11 +168,17 @@ func (game *Game) FindRoadPath(oldX int, oldY int, newX int, newY int, player *p
     }
 
     path, ok := pathfinding.FindPath(start, end, 10000, tileCost, neighbors, pathfinding.PointEqual)
-    if ok {
-        return path
+    if !ok {
+        return nil
     }
-
-    return nil
+    for len(path) > 0 {
+        last := path[len(path)-1]
+        if !useMap.ContainsRoad(last.X, last.Y) && !game.Model.ContainsCity(last.X, last.Y, stack.Plane()) {
+            break
+        }
+        path = path[:len(path)-1]
+    }
+    return path
 }
 
 // returns the path of road that the given engineers should build

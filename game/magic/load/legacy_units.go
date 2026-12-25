@@ -2,9 +2,11 @@ package load
 
 import (
 	"image"
+	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/game"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
@@ -76,6 +78,7 @@ const (
 	orderRoad   = 2
 	orderTravel = 3
 	orderPurify = 8
+	orderMove   = 16
 )
 
 func restoreCondition(u units.StackUnit, rec UnitData) {
@@ -124,9 +127,11 @@ func restoreCondition(u units.StackUnit, rec UnitData) {
 		}
 	case rec.Status == orderPatrol:
 		u.SetBusy(units.BusyStatusPatrol)
-	case rec.Status == orderRoad:
+	case rec.Status == orderTravel && rec.RoadTurns >= 0 && u.HasAbility(data.AbilityConstruction):
+		// The current square is complete on the next processing pass
+		// at zero. Native zero means an older save with no timer.
 		u.SetBusy(units.BusyStatusBuildRoad)
-		u.SetWorkTurns(int(rec.RoadTurns))
+		u.SetWorkTurns(max(1, int(rec.RoadTurns)))
 	case rec.Status == orderPurify:
 		u.SetBusy(units.BusyStatusPurify)
 		u.SetWorkTurns(int(rec.RoadTurns))
@@ -136,8 +141,8 @@ func restoreCondition(u units.StackUnit, rec UnitData) {
 
 // Keep the unit table order. It breaks ties in upkeep and recovery.
 // A hero slot points into that same table and must not create a second unit.
-func (save *SaveGame) restoreArmy(p *player.Player, owner int, artifacts []*artifact.Artifact) map[*player.UnitStack]image.Point {
-	paths := make(map[*player.UnitStack]image.Point)
+func (save *SaveGame) restoreArmy(p *player.Player, owner int, artifacts []*artifact.Artifact) savedOrders {
+	paths := make(savedOrders)
 	for i, rec := range save.Units[:min(max(0, int(save.NumUnits)), len(save.Units))] {
 		if int(rec.Owner) != owner {
 			continue
@@ -169,12 +174,96 @@ func (save *SaveGame) restoreArmy(p *player.Player, owner int, artifacts []*arti
 		}
 		restoreCondition(u, rec)
 		p.AddUnit(u)
-		if rec.Status == orderTravel && u.GetBusy() != units.BusyStatusStasis {
-			paths[p.FindStackByUnit(u)] = image.Pt(int(rec.DestinationX), int(rec.DestinationY))
+		if u.GetBusy() == units.BusyStatusStasis {
+			continue
 		}
+		route := savedRoute{end: image.Pt(int(rec.DestinationX), int(rec.DestinationY))}
+		switch {
+		case u.GetBusy() == units.BusyStatusBuildRoad:
+			route.road = true
+			route.origin = image.Pt(int(rec.RoadX), int(rec.RoadY))
+			route.work = int(rec.RoadTurns)
+		case rec.Status == orderRoad && u.HasAbility(data.AbilityConstruction):
+			route.road, route.queued = true, true
+		case rec.Status != orderTravel && rec.Status != orderMove:
+			continue
+		}
+		paths[u] = route
 	}
 	for _, s := range p.Stacks {
 		s.ResetActive()
 	}
 	return paths
+}
+
+type savedRoute struct {
+	end, origin  image.Point
+	road, queued bool
+	work         int
+}
+
+type savedOrders map[units.StackUnit]savedRoute
+
+// DOS stores orders per unit. Group the movers by destination and work
+// counter before assigning HD stack paths. A transport at sea takes its
+// passengers, but sailing from a town must not empty the garrison.
+func (orders savedOrders) resume(g *game.Game, p *player.Player) {
+	for _, stack := range p.Stacks {
+		var ship units.StackUnit
+		for _, u := range stack.Units() {
+			if _, going := orders[u]; going && u.IsTransport() {
+				ship = u
+				break
+			}
+		}
+		atSea := ship != nil && !g.Model.ContainsCity(stack.X(), stack.Y(), stack.Plane())
+		var routes []savedRoute
+		groups := make(map[savedRoute][]units.StackUnit)
+		for _, u := range stack.Units() {
+			order, going := orders[u]
+			if atSea && !u.IsTransport() && u.GetBusy() != units.BusyStatusStasis {
+				order, going = orders[ship]
+			}
+			if going {
+				if _, seen := groups[order]; !seen {
+					routes = append(routes, order)
+				}
+				groups[order] = append(groups[order], u)
+			}
+		}
+		for _, r := range routes {
+			party := p.SplitStack(stack, groups[r])
+			party.ResetActive()
+			if r.road {
+				r.resumeRoad(g, p, party)
+			} else {
+				fog := p.GetFog(party.Plane())
+				party.CurrentPath, _ = g.Model.FindPath(party.X(), party.Y(), r.end.X, r.end.Y, p, party, fog)
+			}
+		}
+	}
+}
+
+// Start a queued order underfoot. For an active road, retain the work
+// here and store only the steps still to travel. The slope of the
+// player's unfinished line depends on the original starting square.
+func (r savedRoute) resumeRoad(g *game.Game, p *player.Player, party *player.UnitStack) {
+	here := image.Pt(party.X(), party.Y())
+	from := here
+	if p.IsHuman() && !r.queued {
+		from = r.origin
+	}
+	world := g.GetMap(party.Plane())
+	if from.X < 0 || from.X >= world.Width() || r.end.X < 0 || r.end.X >= world.Width() {
+		return
+	}
+	path := g.FindRoadPath(from.X, from.Y, r.end.X, r.end.Y, p, party, p.GetFog(party.Plane()))
+	i := slices.Index(path, here)
+	if i < 0 {
+		return
+	}
+	if !r.queued {
+		i++
+	}
+	party.SetBuildRoadPath(path[i:])
 }

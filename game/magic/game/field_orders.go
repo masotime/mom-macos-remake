@@ -135,15 +135,6 @@ func (g *Game) applyFieldOrder(p *player.Player, o *ai.FieldOrder) {
 		party.EnableMovers()
 	case ai.LayRoad:
 		path := g.FindRoadPath(x, y, o.Target.X, o.Target.Y, p, party, p.GetFog(z))
-		// A road to a foreign town ends at the connection, never by
-		// entering or attacking the town. Existing roads need no work.
-		for len(path) > 0 {
-			end := path[len(path)-1]
-			if !m.ContainsRoad(end.X, end.Y) && !g.Model.ContainsCity(end.X, end.Y, z) {
-				break
-			}
-			path = path[:len(path)-1]
-		}
 		if len(path) > 0 {
 			party.SetBuildRoadPath(path)
 			g.MaybeBuildRoads(party, p)

@@ -211,6 +211,7 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 		file                  string
 		x, y, plane           int
 		healthLost, halfMoves int
+		construction          int
 		undead, stasis        bool
 	}
 	for i, p := range m.Players {
@@ -330,16 +331,24 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 			if rec.Finished == 1 || frozen {
 				moves = 0
 			}
-			counts[state{u.Index, u.LbxFile, int(rec.X), int(rec.Y), int(rec.Plane), int(rec.Damage), moves, rec.Mutations&32 != 0, frozen}]++
+			construction := 0
+			if rec.Status == orderTravel && rec.RoadTurns >= 0 && u.HasAbility(data.AbilityConstruction) && !frozen {
+				construction = max(1, int(rec.RoadTurns))
+			}
+			counts[state{u.Index, u.LbxFile, int(rec.X), int(rec.Y), int(rec.Plane), int(rec.Damage), moves, construction, rec.Mutations&32 != 0, frozen}]++
 		}
 		for u := range p.Units() {
 			r := u.GetRawUnit()
-			s := state{r.Index, r.LbxFile, u.GetX(), u.GetY(), int(u.GetPlane()), u.GetDamage(), int(u.GetMovesLeft(true).ToFloat() * 2), u.IsUndead(), u.GetBusy() == units.BusyStatusStasis}
+			construction := 0
+			if u.GetBusy() == units.BusyStatusBuildRoad {
+				construction = u.WorkTurns()
+			}
+			s := state{r.Index, r.LbxFile, u.GetX(), u.GetY(), int(u.GetPlane()), u.GetDamage(), int(u.GetMovesLeft(true).ToFloat() * 2), construction, u.IsUndead(), u.GetBusy() == units.BusyStatusStasis}
 			counts[s]--
 		}
 		for key, n := range counts {
 			if n != 0 {
-				t.Fatalf("slot %d unmatched troops %d at %d,%d damage %d movement %d", i, n, key.x, key.y, key.healthLost, key.halfMoves)
+				t.Fatalf("slot %d unmatched troops %d at %d,%d damage %d movement %d construction %d", i, n, key.x, key.y, key.healthLost, key.halfMoves, key.construction)
 			}
 		}
 	}

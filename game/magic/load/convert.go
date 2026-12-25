@@ -709,7 +709,7 @@ func (p *PlayerData) importStudy(spells map[int]spellbook.Spell) (spellbook.Spel
     return current, max(0, current.ResearchCost - remaining), offers
 }
 
-func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardCustom, artifacts []*artifact.Artifact, game *gamelib.Game) (*playerlib.Player, map[*playerlib.UnitStack]image.Point, func()) {
+func (saveGame *SaveGame) convertPlayer(playerIndex int, wizards []setup.WizardCustom, artifacts []*artifact.Artifact, game *gamelib.Game) (*playerlib.Player, savedOrders, func()) {
     playerData := saveGame.PlayerData[playerIndex]
     human := playerIndex == 0
 
@@ -1121,15 +1121,8 @@ func (saveGame *SaveGame) Convert(cache *lbx.LbxCache, music *musiclib.Music, se
 
         playerDefers = append(playerDefers, deferred)
 
-        defer func(){
-            for stack, destination := range stackMoves {
-                // FIXME: associate the player with the stack
-                path, _ := game.Model.FindPath(stack.X(), stack.Y(), destination.X, destination.Y, player, stack, player.GetFog(stack.Plane()))
-                if len(path) > 0 {
-                    stack.CurrentPath = path
-                }
-            }
-        }()
+        // Rebuild orders only after the maps, towns and visibility exist.
+        defer stackMoves.resume(game, player)
     }
 
     // now set up player relations
