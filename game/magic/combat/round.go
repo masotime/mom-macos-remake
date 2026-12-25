@@ -110,6 +110,7 @@ func (m *CombatModel) NextTurn() {
 		a := m.GetArmyForTeam(team)
 		a.Casted = false
 		a.considered = false
+		a.heroes = heroOrders{}
 		if m.IsEnchantmentActive(data.CombatEnchantmentManaLeak, oppositeTeam(team)) {
 			m.leak(a)
 		}

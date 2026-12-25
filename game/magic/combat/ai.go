@@ -43,7 +43,37 @@ func (m *CombatModel) stuckRaid() bool {
 	return true
 }
 
-func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u *ArmyUnit) {
+// A hero with no order waits until the other troops have had a chance.
+// All waiting heroes use the same risk policy, even if the first one attacks.
+type heroOrders struct {
+	waiting              map[*ArmyUnit]bool
+	reviewing, takeRisks bool
+}
+
+func (h *heroOrders) next(available []*ArmyUnit, idle bool) *ArmyUnit {
+	if len(h.waiting) == 0 {
+		return nil
+	}
+	if !h.reviewing {
+		h.reviewing, h.takeRisks = true, idle
+	}
+	for _, u := range available {
+		if h.waiting[u] {
+			delete(h.waiting, u)
+			if u.hasAction() && u.GetHealth() > 0 {
+				return u
+			}
+		}
+	}
+	return nil
+}
+
+func (m *CombatModel) cautious(u *ArmyUnit) bool {
+	return u.Unit.IsHero() && !m.GetArmyForTeam(u.controller()).heroes.takeRisks
+}
+
+// Report whether the unit performed an action. A waiting hero still has moves.
+func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u *ArmyUnit) bool {
 	other := m.GetOppositeArmyForTeam(u.controller())
 	if u.controller() == TeamDefender && !m.wallsAbandoned {
 		m.wallsAbandoned = m.siegeHazard()
@@ -51,7 +81,7 @@ func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u 
 	cast, preferred := m.tryUnitSpell(spells, u)
 	if cast {
 		actions.DoProjectiles()
-		return
+		return true
 	}
 
 	u.chargeTarget = false
@@ -67,7 +97,7 @@ func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u 
 			m.acted(u)
 			m.RemoteRangeAttack(u, d)
 			actions.RangeAttack(u, d)
-			return
+			return true
 		}
 	}
 	var acted bool
@@ -77,9 +107,18 @@ func doAI(m *CombatModel, spells SpellSystem, actions AIUnitActionsInterface, u 
 		acted = doAIMovementPathfinding(m, actions, u, other)
 	}
 	if !acted {
-		u.MovesLeft = fraction.Zero()
-		m.RemoteUnitMovesLeft(u, u.MovesLeft)
+		a := m.GetArmyForTeam(u.controller())
+		if m.Remote == nil && a.IsAI() && u.Unit.IsHero() && !a.heroes.reviewing && u.hasAction() {
+			if a.heroes.waiting == nil {
+				a.heroes.waiting = make(map[*ArmyUnit]bool)
+			}
+			a.heroes.waiting[u] = true
+		} else {
+			u.MovesLeft = fraction.Zero()
+			m.RemoteUnitMovesLeft(u, u.MovesLeft)
+		}
 	}
+	return acted
 }
 
 func distanceTo(x, y int, d *ArmyUnit) int {
@@ -87,8 +126,8 @@ func distanceTo(x, y int, d *ArmyUnit) int {
 }
 
 func heroAtRisk(u, d *ArmyUnit) bool {
-	attack := max(d.GetMeleeAttackPower(), int(d.GetAbilityValue(data.AbilityThrown)),
-		int(d.GetAbilityValue(data.AbilityLightningBreath)), int(d.GetAbilityValue(data.AbilityFireBreath)))
+	_, special := d.shortRange()
+	attack := max(d.GetMeleeAttackPower(), special)
 	return u.GetMeleeAttackPower() < d.GetDefense() || u.GetDefense() < attack*2/3
 }
 
@@ -304,12 +343,17 @@ func (m *CombatModel) blinkToward(actions AIUnitActionsInterface, u, d *ArmyUnit
 	return true
 }
 
+// Single-unit Auto and remote peers do not run the local second pass.
+func (m *CombatModel) immediateRetry(u *ArmyUnit) bool {
+	return m.aiImmobile >= 0 && (m.Remote != nil || !m.GetArmyForTeam(u.controller()).IsAI())
+}
+
 func doAIMovementPathfinding(m *CombatModel, actions AIUnitActionsInterface, u *ArmyUnit, other *Army) bool {
 	if !m.IsInsideMap(u.X, u.Y) {
 		return false
 	}
-	d := m.chooseOpponent(u, other, false, u.Unit.IsHero())
-	if d == nil && u.Unit.IsHero() && m.aiImmobile >= 0 {
+	d := m.chooseOpponent(u, other, false, m.cautious(u))
+	if d == nil && u.Unit.IsHero() && m.immediateRetry(u) {
 		d = m.chooseOpponent(u, other, false, false)
 	}
 	return m.followMeleeOrder(actions, u, other, d)
@@ -350,7 +394,7 @@ func (m *CombatModel) followMeleeOrder(actions AIUnitActionsInterface, u *ArmyUn
 			guard := m.GetUnit(x, y)
 			if guard != nil && guard != d && guard.controller() == TeamDefender &&
 				m.AttackingArmy.sees(guard) && m.canMeleeAttack(u, guard, false) &&
-				(!u.Unit.IsHero() || m.aiImmobile >= 0 || !heroAtRisk(u, guard)) && engage(guard) {
+				(!m.cautious(u) || m.immediateRetry(u) || !heroAtRisk(u, guard)) && engage(guard) {
 				u.previousTarget = guard
 				return true
 			}

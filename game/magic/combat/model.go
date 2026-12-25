@@ -1462,6 +1462,7 @@ type Army struct {
     RaisedLosses []units.StackUnit // enemy corpses animated by this side and lost in battle
     RegeneratedUnits []*ArmyUnit
     considered bool
+    heroes heroOrders
     Auto bool
     Fled bool
     Casted bool
@@ -2062,6 +2063,12 @@ func (model *CombatModel) chooseAfter(team Team, previous *ArmyUnit) *ArmyUnit {
         }
         u.Paths = make(map[image.Point]pathfinding.Path)
         return u
+    }
+    if model.Remote == nil {
+        if u := army.heroes.next(available, model.aiImmobile >= 0); u != nil {
+            u.Paths = make(map[image.Point]pathfinding.Path)
+            return u
+        }
     }
     return nil
 }
@@ -4265,7 +4272,7 @@ func (model *CombatModel) Update(spellSystem SpellSystem, actions CombatActionsI
             // A human can take back control during a spell or movement.
             // Leave remaining moves intact. Control-click still plays out the unit.
             if !actions.SingleAuto() && !model.IsAIControlled(aiUnit) { return }
-            doAI(model, spellSystem, actions, aiUnit)
+            if !doAI(model, spellSystem, actions, aiUnit) { break }
         }
 
         // the aiunit might have died by now

@@ -224,7 +224,7 @@ func (m *CombatModel) tryUnitSpell(system SpellSystem, u *ArmyUnit) (bool, *Army
 			score = 16 - defenseDice(target, hit.kind, DamageSourceSpell, hit.modifiers())
 		}
 		other := m.GetOppositeArmyForTeam(u.controller())
-		pick := m.bestAttack(u, other, u.CanRangeAttack(), false, attackChoice{target: target, score: score, charge: true})
+		pick := m.bestAttack(u, other, u.CanRangeAttack(), m.cautious(u), attackChoice{target: target, score: score, charge: true})
 		if !pick.charge {
 			return false, pick.target
 		}

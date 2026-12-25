@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
@@ -310,5 +311,69 @@ func TestAutoInnateTargetAndTies(t *testing.T) {
 	m.invokeSpellAt(&ProxySpellSystem{Model: m}, m.AttackingArmy, u, ball, b, func(bool) {})
 	if len(m.Projectiles) != 1 || m.Projectiles[0].Target != b {
 		t.Fatal("lost the target chosen during scoring")
+	}
+}
+
+func TestHeroOrdersAfterTroops(t *testing.T) {
+	for _, active := range []bool{false, true} {
+		m, first := movementField(units.HighMenSwordsmen)
+		a := m.AttackingArmy
+		a.Player = makeTestCombatPlayer(false)
+		first.Unit = hero.MakeHeroSimple(hero.HeroBrax)
+		add := func(raw units.StackUnit, y int) *ArmyUnit {
+			u := a.AddUnit(raw)
+			u.Team, u.Model, u.X, u.Y = TeamAttacker, m, 6, y
+			u.MovesLeft = fraction.FromInt(1)
+			m.setTileUnit(u.X, y, u)
+			return u
+		}
+		second := add(hero.MakeHeroSimple(hero.HeroBrax), 4)
+		troop := add(units.MakeOverworldUnit(units.HighMenSpearmen, 0, 0, data.PlaneArcanus), 6)
+		m.DefendingArmy.units = nil
+		threat := fieldOpponent(m, units.Behemoth, 6, 5)
+		m.Turn, m.CurrentTurn = TeamAttacker, 1
+		m.NextUnit()
+		for _, h := range []*ArmyUnit{first, second} {
+			actions := &trackAction{}
+			if m.SelectedUnit != h || !heroAtRisk(h, threat) {
+				t.Fatal("expected an exposed hero")
+			}
+			doAI(m, nil, actions, h)
+			if actions.hit != nil || !h.hasAction() {
+				t.Fatal("hero committed before regular troops")
+			}
+			m.DoneTurn()
+		}
+		if m.SelectedUnit != troop {
+			t.Fatal("troop should get the next decision")
+		}
+		if active {
+			doAI(m, nil, &trackAction{}, troop)
+		}
+		m.DoneTurn()
+		for _, h := range []*ArmyUnit{first, second} {
+			actions := &trackAction{}
+			if m.SelectedUnit != h {
+				t.Fatal("expected one more decision per waiting hero")
+			}
+			doAI(m, nil, actions, h)
+			if active && (actions.hit != nil || h.hasAction()) || !active && actions.hit != threat {
+				t.Fatalf("troop acted %v, hero attacked %v", active, actions.hit != nil)
+			}
+			m.DoneTurn()
+		}
+		if m.SelectedUnit != threat {
+			t.Fatal("hero retries failed to yield the turn")
+		}
+	}
+}
+
+func TestHeroAvoidsPowerfulGaze(t *testing.T) {
+	m, attacker := movementField(units.HighMenSwordsmen)
+	attacker.Unit = hero.MakeHeroSimple(hero.HeroBrax)
+	raw := units.HighMenSpearmen
+	raw.Abilities = []data.Ability{data.MakeAbilityValue(data.AbilityDoomGaze, 18)}
+	if !heroAtRisk(attacker, fieldOpponent(m, raw, 6, 5)) {
+		t.Error("overlooked lethal short-range attack")
 	}
 }
