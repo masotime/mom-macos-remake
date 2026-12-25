@@ -286,3 +286,30 @@ func TestRivalReusesEmptyTower(t *testing.T) {
 		t.Fatal("marched to a sealed passage")
 	}
 }
+
+func TestRivalTrimsSettlersAfterCrossing(t *testing.T) {
+	for _, together := range []bool{false, true} {
+		g, _, p, _ := turnWorld()
+		towerAt(g.Model, 3)
+		p.AIBehavior = ai.MakeEnemy2AI()
+		c := p.GetCities()[0]
+		c.Population = 14000
+		c.Farmers = 10
+		c.AddBuilding(building.BuildingFortress)
+		c.AddBuilding(building.BuildingGranary)
+		c.AddBuilding(building.BuildingMarketplace)
+		c.ResetCitizens()
+		home := armyMember(p, units.OrcSettlers, 1)
+		if together {
+			p.UpdateUnitLocation(home, 1, 4, data.PlaneMyrror)
+		}
+		traveler := armyMember(p, units.OrcSettlers, 3)
+		g.prepareRivals(nil)
+		if p.FindStackByUnit(home) == nil || (p.FindStackByUnit(traveler) == nil) != together {
+			t.Fatalf("together=%v, expected only duplicate at destination to go", together)
+		}
+		if !together && traveler.GetPlane() != data.PlaneMyrror {
+			t.Fatal("second settler never reached Myrror")
+		}
+	}
+}

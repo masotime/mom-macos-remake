@@ -28,7 +28,7 @@ func TestArmyCuts(t *testing.T) {
 	b := continents{{X: 0, Y: 1}: {own: 60}, {X: 1, Y: 1}: {own: 15}}
 	check := func(g, f, m int, want ...units.StackUnit) {
 		t.Helper()
-		got := trimForces(p, 30, b, g, f, m)
+		got := trimForces(p, b, g, f, m)
 		if !slices.Equal(got, want) {
 			t.Fatalf("with %d/%d/%d cuts %v, want %v", g, f, m, got, want)
 		}
@@ -60,10 +60,10 @@ func TestSpecialistsPerLandmass(t *testing.T) {
 	}
 	s := add(units.OrcSettlers, 1, data.PlaneArcanus)
 	e := add(units.OrcEngineers, 1, data.PlaneMyrror)
-	if l := trimForces(p, 200, b, 0, 0, 0); !slices.Equal(l, []units.StackUnit{s}) {
+	if l := trimSpecialists(p, 200, b); !slices.Equal(l, []units.StackUnit{s}) {
 		t.Fatal("turn 200", l)
 	}
-	if l := trimForces(p, 201, b, 0, 0, 0); !slices.Equal(l, []units.StackUnit{s, e}) {
+	if l := trimSpecialists(p, 201, b); !slices.Equal(l, []units.StackUnit{s, e}) {
 		t.Fatal("turn 201", l)
 	}
 }

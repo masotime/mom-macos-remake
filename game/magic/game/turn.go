@@ -314,6 +314,9 @@ func (g *Game) prepareRivals(yield coroutine.YieldFunc) bool {
 					return false
 				}
 				g.rivalOrders[p] = plan
+				for _, u := range ai.ReviewSpecialists(p, m) {
+					m.spellCasualty(p, u)
+				}
 			}
 		}
 	}

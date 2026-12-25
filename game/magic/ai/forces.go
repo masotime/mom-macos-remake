@@ -101,7 +101,7 @@ func ownArmies(p *player.Player) []squareArmy {
 	return armies
 }
 
-func surveyLand(p *player.Player, w player.AIServices, magic data.MagicSetting) continents {
+func indexContinents(w player.AIServices) continents {
 	out := continents{}
 	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
 		m := w.GetMap(plane)
@@ -113,6 +113,17 @@ func surveyLand(p *player.Player, w player.AIServices, magic data.MagicSetting) 
 			for _, pt := range land.Values() {
 				out[data.PlanePoint{X: pt.X, Y: pt.Y, Plane: plane}] = b
 			}
+		}
+	}
+	return out
+}
+
+func surveyLand(p *player.Player, w player.AIServices, magic data.MagicSetting) continents {
+	out := indexContinents(w)
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m := w.GetMap(plane)
+		if m == nil || m.Map == nil {
+			continue
 		}
 		for _, pt := range m.GetEncounterLocations() {
 			b := out.at(pt.X, pt.Y, plane)
@@ -203,7 +214,7 @@ func (land continents) countArmies(p *player.Player, rivals []*player.Player) {
 
 // Order reductions from a single projection. Treasury reserves do not
 // postpone this decision. Changes to unrest affect the next projection.
-func trimForces(p *player.Player, turn uint64, land continents, gold, food, mana int) []units.StackUnit {
+func trimForces(p *player.Player, land continents, gold, food, mana int) []units.StackUnit {
 	type candidate struct {
 		unit  units.StackUnit
 		value int
@@ -211,28 +222,25 @@ func trimForces(p *player.Player, turn uint64, land continents, gold, food, mana
 	var regular, summoned []candidate
 	roster := slices.Collect(p.Units())
 	orderByRecruitment(roster)
-	if gold < 0 || food < 0 || mana < 0 {
-		for _, u := range roster {
-			b := land.army(u)
-			if b == nil {
-				continue
-			}
-			value := combat.FieldStrength(u) / 10
-			if b.margin() == 0 {
-				value *= 2
-			}
-			if value >= 10000 {
-				continue
-			}
-			if u.GetRawUnit().Race == data.RaceFantastic {
-				summoned = append(summoned, candidate{u, value})
-			} else {
-				regular = append(regular, candidate{u, value})
-			}
+	for _, u := range roster {
+		b := land.army(u)
+		if b == nil {
+			continue
+		}
+		value := combat.FieldStrength(u) / 10
+		if b.margin() == 0 {
+			value *= 2
+		}
+		if value >= 10000 {
+			continue
+		}
+		if u.GetRawUnit().Race == data.RaceFantastic {
+			summoned = append(summoned, candidate{u, value})
+		} else {
+			regular = append(regular, candidate{u, value})
 		}
 	}
 	var losses []units.StackUnit
-	removed := make(map[units.StackUnit]bool)
 	cut := func(group []candidate, income int, rations int) {
 		if income >= 0 && rations >= 0 {
 			return
@@ -246,16 +254,22 @@ func trimForces(p *player.Player, turn uint64, land continents, gold, food, mana
 			income += max(1, p.Economy().Upkeep(raw.UpkeepGold+raw.UpkeepMana))
 			rations++
 			losses = append(losses, x.unit)
-			removed[x.unit] = true
 		}
 	}
 	cut(regular, gold, food)
 	cut(summoned, mana, 0)
-	// Keep the oldest surviving specialist of each kind per landmass.
+	return losses
+}
+
+// Keep the oldest surviving specialist of each kind per landmass.
+func trimSpecialists(p *player.Player, turn uint64, land continents) []units.StackUnit {
+	var losses []units.StackUnit
+	roster := slices.Collect(p.Units())
+	orderByRecruitment(roster)
 	settlers, builders := make(map[*landBalance]bool), make(map[*landBalance]bool)
 	for _, u := range roster {
 		b := land.army(u)
-		if b == nil || removed[u] {
+		if b == nil {
 			continue
 		}
 		var seen map[*landBalance]bool
@@ -281,8 +295,19 @@ func ReviewForces(p *player.Player, w player.AIServices, magic data.MagicSetting
 	}
 	gold, food := projectedIncome(p)
 	mana := projectedMana(p, w)
-	if gold >= 0 && food >= 0 && mana >= 0 && countSettlerPipeline(p) < 2 && (w.GetTurnNumber() <= 200 || countEngineers(p) < 2) {
+	if gold >= 0 && food >= 0 && mana >= 0 {
 		return nil
 	}
-	return trimForces(p, w.GetTurnNumber(), surveyLand(p, w, magic), gold, food, mana)
+	return trimForces(p, surveyLand(p, w, magic), gold, food, mana)
+}
+
+// ReviewSpecialists checks their locations after plane shifts and before marching.
+func ReviewSpecialists(p *player.Player, w player.AIServices) []units.StackUnit {
+	if p.IsHuman() || p.IsNeutral() || w.GetAggressiveAI() || p.UnitCount() < 2 {
+		return nil
+	}
+	if countSettlerPipeline(p) < 2 && (w.GetTurnNumber() <= 200 || countEngineers(p) < 2) {
+		return nil
+	}
+	return trimSpecialists(p, w.GetTurnNumber(), indexContinents(w))
 }
