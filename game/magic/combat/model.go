@@ -5902,7 +5902,7 @@ func (model *CombatModel) MoveUnit(mover *ArmyUnit, targetX int, targetY int) bo
 
     to := image.Pt(targetX, targetY)
     from := image.Pt(mover.X, mover.Y)
-    remaining, ok := mover.travel().step(mover.MovesLeft, from, to)
+    remaining, ok := mover.travel().advance(mover.MovesLeft, from, to)
     if !ok || !model.TileIsEmpty(targetX, targetY) || model.structureAt(targetX, targetY) {
         return false
     }

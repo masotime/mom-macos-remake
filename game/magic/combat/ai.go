@@ -309,7 +309,7 @@ func (m *CombatModel) approach(u *ArmyUnit, actions AIUnitActionsInterface, goal
 	}
 	v, left, n := u.travel(), u.MovesLeft, 1
 	for n < len(path) {
-		if left, ok = v.step(left, path[n-1], path[n]); !ok {
+		if left, ok = v.advance(left, path[n-1], path[n]); !ok {
 			break
 		}
 		n++

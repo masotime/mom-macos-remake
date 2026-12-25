@@ -51,12 +51,22 @@ func diagonalFee(from, to image.Point) int {
 	return 0
 }
 
-// 1.31 requires enough points to get to the edge of the destination,
+// A manual order requires enough points to get to the edge of the destination,
 // including the diagonal surcharge, then allows the last step on credit.
 func (v battleTravel) step(left fraction.Fraction, from, to image.Point) (fraction.Fraction, bool) {
+	if diagonalFee(from, to) > 0 && !left.GreaterThan(fraction.Make(1, 2)) {
+		return left, false
+	}
+	return v.advance(left, from, to)
+}
+
+// Auto can start a step with any movement left. Manual paths have
+// already passed the additional check in step before being issued.
+// Both pay the entire cost, including the diagonal half-point.
+func (v battleTravel) advance(left fraction.Fraction, from, to image.Point) (fraction.Fraction, bool) {
 	cost := v.terrain(v.field.GetTile(to.X, to.Y))
 	fee := diagonalFee(from, to)
-	if cost == 0 || !left.GreaterThan(fraction.Make(fee, 2)) {
+	if cost == 0 || !left.GreaterThan(fraction.Zero()) {
 		return left, false
 	}
 	return left.Subtract(fraction.Make(cost+fee, 2)).Max(fraction.Zero()), true

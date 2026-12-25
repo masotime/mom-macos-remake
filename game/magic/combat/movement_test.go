@@ -128,6 +128,30 @@ func TestBattlePathCosts(t *testing.T) {
 	}
 }
 
+func TestAutoDiagonalOnFinalHalfMove(t *testing.T) {
+	for _, distance := range []int{1, 2, 3} {
+		m, u := movementField(units.HighMenSpearmen)
+		goal := image.Pt(u.X+distance, u.Y+distance)
+		start := image.Pt(u.X, u.Y)
+		budget := fraction.Make(3*(distance-1)+1, 2)
+		u.MovesLeft = budget
+		actions := &ProxyActions{Model: m}
+		m.orderMove(actions, u, goal.X, goal.Y, false)
+		if image.Pt(u.X, u.Y) != start || !u.MovesLeft.Equals(budget) {
+			t.Fatalf("manual order could not afford the last diagonal to %v", goal)
+		}
+		// Even a single half-point buys Auto one more step, never two.
+		dest := goal.Add(image.Pt(1, 1))
+		if !m.approach(u, actions, func(p image.Point) bool { return p == dest }) ||
+			image.Pt(u.X, u.Y) != goal || !u.MovesLeft.IsZero() || m.GetUnit(goal.X, goal.Y) != u {
+			t.Fatalf("Auto with %v reached %d,%d with %v remaining, want %v", budget, u.X, u.Y, u.MovesLeft, goal)
+		}
+		if m.approach(u, actions, func(p image.Point) bool { return p == dest }) {
+			t.Fatal("Auto kept moving at zero")
+		}
+	}
+}
+
 func TestBattleTerrainAndReroute(t *testing.T) {
 	m, u := movementField(units.HighMenSpearmen)
 	m.GetTile(6, 5).Mud = true
