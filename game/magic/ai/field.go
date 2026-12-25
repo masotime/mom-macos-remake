@@ -104,6 +104,25 @@ func (f *fieldPlan) order(s *player.UnitStack, party []units.StackUnit, task Fie
 	return true
 }
 
+// Between landmass reviews, a Go To counts towards the army but its
+// members cannot be drafted for other tasks. Keep the destination and
+// search again with today's terrain, movement abilities and obstacles.
+func (f *fieldPlan) continueMarches() {
+	for _, s := range f.p.Stacks {
+		if s.IsEmpty() || len(s.CurrentPath) == 0 {
+			continue
+		}
+		party := f.free(s)
+		if len(party) != s.Size() {
+			continue
+		}
+		dest := s.CurrentPath[len(s.CurrentPath)-1]
+		if f.send(s, party, dest, "Continue march") {
+			f.claimed[square(dest, s.Plane())] = true
+		}
+	}
+}
+
 func (f *fieldPlan) route(s *player.UnitStack, party []units.StackUnit, dest image.Point) pathfinding.Path {
 	path, ok := f.w.FindPath(s.X(), s.Y(), dest.X, dest.Y, f.p, player.MakeUnitStackFromUnits(party), f.p.GetFog(s.Plane()))
 	if !ok {

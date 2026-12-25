@@ -38,7 +38,7 @@ type expedition struct {
 	contested bool
 }
 
-func (f *fieldPlan) expeditions() {
+func (f *fieldPlan) expeditions(navy [2]*crossingPlan) {
 	var list []*expedition
 	provinces := make(map[*landBalance]*expedition)
 	for _, s := range f.p.Stacks {
@@ -91,8 +91,6 @@ func (f *fieldPlan) expeditions() {
 			e.contested = e.contested || t.town
 		}
 	}
-	navy := f.crossings()
-	f.reviewColonies(navy)
 	for _, settler := range f.colonists {
 		n := navy[settler.s.Plane()]
 		if n != nil {

@@ -86,7 +86,7 @@ The [resource projection](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6
 
 ## Specialist orders
 
-[Campaign scheduling](byte-match.md#planning-rival-moves) collects the standard rivals' orders in wizard order before the first one marches. A later wizard may see an earlier spell or plane shift during planning. If a march makes a target invalid the unit loses that action. The next planning pass comes on the next turn.
+[Campaign scheduling](byte-match.md#planning-rival-moves) collects the standard rivals' orders in wizard order before the first one marches. A later wizard may see an earlier spell or plane shift during planning. If a march makes a target invalid the unit loses that action. The next planning pass comes on the next turn. Between [landmass reviews](byte-match.md#rival-destinations-between-reviews), an army with a route keeps its destination and stays separate from a stationary guard until arrival. Check the next step again even if the original route was legal.
 
 The standard rival now gives [orders to named troops](<../../game/magic/ai/field.go>) inside an army. Previously several goals could reuse an entire garrison after a worker had already left. [Execution](<../../game/magic/game/field_orders.go>) checks ownership, original location, complete membership, busy state, movement and transport. A road crew keeps its own intermediate steps even when passing through another army. An obsolete route cannot jump straight to a distant work site. The optional aggressive strategy retains its own choice of destinations.
 

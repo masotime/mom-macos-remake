@@ -9,6 +9,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -370,4 +371,70 @@ func TestEngineerRoadOrigin(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRivalMarchUntilNextReview(t *testing.T) {
+	g, _, p, _ := turnWorld()
+	z := data.PlaneArcanus
+	controller := ai.MakeEnemy2AI()
+	p.AIBehavior = controller
+	p.LiftFogAll(z)
+	p.Colonies.Review = 2
+	soldier := armyMember(p, units.OrcSpearmen, 0)
+	walker := p.FindStackByUnit(soldier)
+	walker.CurrentPath = []image.Point{{1, 4}, {2, 4}}
+	guard := armyMember(p, units.OrcSpearmen, 0)
+	orders := controller.Update(p, g.Model)
+	controller.PostUpdate(p, g.Model)
+	if walker.Size() != 1 || p.FindStackByUnit(guard) == walker {
+		t.Fatal("march absorbed a stationary guard on the way through")
+	}
+	o := orderFor(t, orders, soldier)
+	if p.Colonies.Review != 1 || o == nil || o.Action != ai.March || o.Target != image.Pt(2, 4) || orderFor(t, orders, guard) != nil {
+		t.Fatalf("the march and the guard should keep separate assignments: %+v", o)
+	}
+	// The next plan expires on this turn. Both are now needed in the garrison.
+	if o := orderFor(t, controller.Update(p, g.Model), soldier); o != nil || p.Colonies.Review < 27 || p.Colonies.Review > 45 {
+		t.Fatalf("expired review did not release orders: %+v (%d)", o, p.Colonies.Review)
+	}
+}
+
+func TestCampaignRivalMarch(t *testing.T) {
+	campaignMarches(t, func(t *testing.T, m *GameModel, z data.Plane) {
+		pt := emptyLane(t, m, z)
+		i := slices.IndexFunc(m.Players, func(p *player.Player) bool { return p.IsAI() && !p.IsNeutral() && !p.Defeated })
+		if i < 0 {
+			i = len(m.Players)
+			m.AddPlayer(setup.WizardCustom{Name: "Marcher", Race: data.RaceOrc, Banner: data.BannerGreen}, false)
+		}
+		p := m.Players[i]
+		p.Colonies = player.ColonyPlan{Review: 12}
+		p.LiftFogSquare(pt.X, pt.Y, 4, z)
+		u := p.AddUnit(units.MakeOverworldUnit(units.Sprites, pt.X, pt.Y, z))
+		dest := pt.Add(image.Pt(3, 0))
+		p.FindStackByUnit(u).CurrentPath = []image.Point{pt.Add(image.Pt(1, 0)), pt.Add(image.Pt(2, 0)), dest}
+		m = roundTripFieldwork(t, m)
+		p = m.Players[i]
+		p.AIBehavior = ai.MakeEnemy2AI()
+		s := p.FindStack(pt.X, pt.Y, z)
+		if s == nil || len(s.CurrentPath) == 0 || p.Colonies.Review != 12 {
+			t.Fatalf("missing saved orders on %v", z)
+		}
+		o := orderFor(t, p.AIBehavior.Update(p, m), s.Units()[0])
+		if o == nil || o.Action != ai.March || o.Target != dest || len(o.Route) < 2 {
+			t.Fatalf("reassigned a marching rival on %v: %+v", z, o)
+		}
+		g := Game{Model: m}
+		s.CurrentPath = nil
+		g.applyFieldOrder(p, o)
+		s.CurrentPath = m.doAiMoveUnit(quietFleet{}, p, s)
+		if len(s.CurrentPath) == 0 || s.CurrentPath[len(s.CurrentPath)-1] != dest || image.Pt(s.X(), s.Y()) != o.Route[0] {
+			t.Fatalf("lost destination on %v", z)
+		}
+		m = roundTripFieldwork(t, m)
+		s = m.Players[i].FindStack(s.X(), s.Y(), z)
+		if s == nil || len(s.CurrentPath) == 0 || s.CurrentPath[len(s.CurrentPath)-1] != dest || m.Players[i].Colonies.Review != 11 {
+			t.Fatalf("lost remaining orders on reload on %v", z)
+		}
+	})
 }

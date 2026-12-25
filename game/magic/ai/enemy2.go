@@ -3107,8 +3107,12 @@ func (ai *Enemy2AI) Update(self *playerlib.Player, aiServices playerlib.AIServic
     if ai.campaignOrders {
         clear(ai.Attacking)
         plan := newFieldPlan(ai, self, world, dice.IntN)
+        navy := plan.crossings()
+        if !plan.reviewColonies(navy) {
+            plan.continueMarches()
+        }
         plan.specialists()
-        plan.expeditions()
+        plan.expeditions(navy)
         return plan.orders
     }
 
@@ -3188,6 +3192,9 @@ func (ai *Enemy2AI) PostUpdate(self *playerlib.Player, aiServices playerlib.AISe
     local := make(map[data.PlanePoint]*playerlib.UnitStack)
     for _, stack := range slices.Clone(self.Stacks) {
         if stack.IsEmpty() || stackBusyBuildingRoad(stack) { continue }
+        // An army still passing through must neither collect stationary
+        // troops nor inherit another party's destination.
+        if ai.campaignOrders && len(stack.CurrentPath) > 0 { continue }
         pt := data.PlanePoint{X: stack.X(), Y: stack.Y(), Plane: stack.Plane()}
         if other := local[pt]; other != nil && other.Size()+stack.Size() <= data.MaxUnitsInStack {
             self.MergeStacks(other, stack)

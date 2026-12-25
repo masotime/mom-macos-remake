@@ -241,7 +241,7 @@ func (b *coastPlan) openToSettlers() bool {
 // Check the destination before giving any orders, even if the first
 // settler is on the other plane. A threatened landing advances the review
 // for both planes. Islands with no known safe beach wait for exploration.
-func (f *fieldPlan) reviewColonies(navy [2]*crossingPlan) {
+func (f *fieldPlan) reviewColonies(navy [2]*crossingPlan) bool {
 	plan := &f.p.Colonies
 	plan.Review--
 	for i, pt := range plan.Beaches {
@@ -263,7 +263,9 @@ func (f *fieldPlan) reviewColonies(navy [2]*crossingPlan) {
 	}
 	if plan.Review <= 0 {
 		*plan = player.ColonyPlan{Review: 27 + f.roll(10) + f.roll(10)}
+		return true
 	}
+	return false
 }
 
 func (n *crossingPlan) colony(from image.Point) *coastPlan {
