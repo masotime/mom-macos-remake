@@ -13,6 +13,22 @@ import (
 
 type shore struct{ beach, water image.Point }
 
+// In 1.31 a launch scans the eight in-bounds neighbors in map order
+// and keeps the last sea tile. Unlike a voyage it never wraps west/east.
+// An enclosed lake is navigable but isn't a sea outlet.
+func portExit(m *maplib.Map, from image.Point) (image.Point, bool) {
+	var to image.Point
+	found := false
+	for y := max(0, from.Y-1); y <= min(m.Height()-1, from.Y+1); y++ {
+		for x := max(0, from.X-1); x <= min(m.Width()-1, from.X+1); x++ {
+			if (x != from.X || y != from.Y) && m.GetTile(x, y).Tile.IsSea() {
+				to, found = image.Pt(x, y), true
+			}
+		}
+	}
+	return to, found
+}
+
 type coastPlan struct {
 	land                         *landBalance
 	shores                       []shore

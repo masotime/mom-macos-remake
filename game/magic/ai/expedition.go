@@ -45,6 +45,11 @@ func (f *fieldPlan) issueOrders(navy [2]*crossingPlan) {
 			t.land.hasTargets = true
 		}
 	}
+	for _, n := range navy {
+		if n != nil {
+			n.launchTransports()
+		}
+	}
 	f.specialists()
 
 	var list []*expedition

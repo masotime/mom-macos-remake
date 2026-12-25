@@ -11,6 +11,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
@@ -62,6 +63,34 @@ func voyage(t *testing.T, g *Game, p *player.Player) []player.AIDecision {
 		}
 	}
 	return orders
+}
+
+func TestRivalLeavesPort(t *testing.T) {
+	for _, z := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		g, _, p, _ := turnWorld()
+		p.GetCities()[0].Plane = z
+		p.AIBehavior = ai.MakeEnemy2AI()
+		p.LiftFogAll(z)
+		m := g.Model.GetMap(z)
+		// Last in map order, skipping the lake and the tile across the seam.
+		m.Map.Terrain[1][3], m.Map.Terrain[1][4] = 0, 0
+		m.Map.Terrain[0][5], m.Map.Terrain[13][5] = 0, 0
+		lake := terrain.TileLake.Index(data.PlaneArcanus)
+		m.Data.Tiles[lake].Tile = terrain.TileLake
+		m.Map.Terrain[1][5] = lake
+		add := func(raw units.Unit) units.StackUnit {
+			return p.AddUnit(units.MakeOverworldUnitFromUnit(raw, 0, 4, z, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
+		}
+		guard, ship, escort := add(units.OrcSpearmen), add(units.Trireme), add(units.Warship)
+		orders := voyage(t, g, p)
+		o := orderFor(t, orders, ship)
+		if o == nil || o.Target != image.Pt(0, 5) || orderFor(t, orders, escort) != o || orderFor(t, orders, guard) != nil {
+			t.Fatalf("%v departure order %v", z, orders)
+		}
+		if ship.GetY() != 5 || escort.GetY() != 5 || guard.GetY() != 4 || p.FindStackByUnit(ship).Size() != 2 {
+			t.Fatalf("%v fleet did not leave the garrison behind", z)
+		}
+	}
 }
 
 func TestFerryCrossing(t *testing.T) {

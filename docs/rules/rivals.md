@@ -106,6 +106,8 @@ The standard rival now gives [orders to named troops](<../../game/magic/ai/field
 
 ## Crossing water
 
+- [Idle transports leave port](byte-match.md#transports-leaving-port) before ferry assignments. An explored coastline still needs a launch order. Keep the town guard on land.
+
 - [Mixed groups at sea](byte-match.md#rival-troops-stranded-at-sea) can split off independent escorts. The original checks for an overseas objective and a completely stranded, idle group before removing troops.
 
 - The land planner previously left naval parties without orders in the regular campaign. [Island selection](../../game/magic/ai/coasts.go) follows the [war continent draw](https://github.com/jbalcomb/ReMoM/blob/ab2e44aa3ab43e6dafaffc34da17238055839dba/MoM/src/AIMOVE.c#L7279-L7680). A known neutral town contributes one, a town of the first enemy at war ten. The odd alternative check for spell 90 is Fire Elemental, which is normally combat only. In peace divide 1000 times the total by distance. In war divide 2000 minus ten times the total by distance. Keep at least ten for a valued coast, then add 1000 for a Jihad against the enemy fortress. [Check last turn’s island report](byte-match.md#keeping-a-naval-destination) before drawing. If no towns score, consider non-allied islands with at least ten known squares, excluding the fortress island, held land and exhausted targets. Keep the chosen coast and reports per plane. Their explored coordinates allow the AI to check that the land still has a usable beach.

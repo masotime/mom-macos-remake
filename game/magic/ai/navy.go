@@ -51,6 +51,19 @@ func (f *fieldPlan) crossings() [2]*crossingPlan {
 	return plans
 }
 
+// Launch before assigning ferry work. At a port, crossings lists only
+// ships. Troops sharing the square keep their own orders.
+func (n *crossingPlan) launchTransports() {
+	for _, v := range n.boats {
+		if n.land.at(v.s.X(), v.s.Y(), n.z) == nil || !slices.ContainsFunc(v.party, units.StackUnit.IsTransport) {
+			continue
+		}
+		if to, ok := portExit(n.m, at(v.s)); ok && n.eligible(to, n.z) && n.send(v.s, v.party, to, "Leave port") {
+			n.claimed[square(to, n.z)] = true
+		}
+	}
+}
+
 func (n *crossingPlan) hold(party []units.StackUnit) {
 	for _, u := range party {
 		n.assigned[u] = true
