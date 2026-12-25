@@ -260,3 +260,38 @@ func TestRetailRivalDispatch(t *testing.T) {
 		})
 	}
 }
+
+func TestWarpNodeOrderRequiresTownReport(t *testing.T) {
+	g, h, p, _ := turnWorld()
+	m := g.Model
+	p.GetCities()[0].AddBuilding(building.BuildingFortress)
+	p.DeclareWar(h)
+	p.Mana, m.TurnNumber = 500, 150
+	p.KnownSpells = spellbook.Spells{}
+	p.KnownSpells.AddSpell(spellbook.Spell{Name: "Warp Node", Magic: data.DeathMagic, AiGroup: 41, CastCost: 75, Eligibility: spellbook.EligibilityOverlandOnly})
+	node := &maplib.ExtraMagicNode{MeldingWizard: h, Zone: make([]image.Point, 3)}
+	m.MyrrorMap.ExtraMap[image.Pt(2, 5)] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindMagicNode: node}
+	p.ExploreFogSquare(2, 5, 1, data.PlaneMyrror)
+	canOrder := func() bool {
+		rng := rand.New(rand.NewPCG(45, 77))
+		for range 100 {
+			if ai.ChooseOrder(p, m, rng.IntN).Name == "Warp Node" {
+				return true
+			}
+		}
+		return false
+	}
+	c := h.GetCities()[0]
+	p.ExploreFogSquare(c.X, c.Y, 1, c.Plane)
+	if canOrder() {
+		t.Error("explored land counted as a town report")
+	}
+	p.RememberTown(c)
+	if !canOrder() {
+		t.Error("did not consider Warp Node after sighting a town on the other plane")
+	}
+	node.Warped = true
+	if canOrder() {
+		t.Error("ordered Warp Node on an already warped node")
+	}
+}

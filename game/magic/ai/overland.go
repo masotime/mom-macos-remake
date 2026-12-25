@@ -404,6 +404,18 @@ func (a *spellPlan) canImprove(s spellbook.Spell) bool {
 	return c != nil
 }
 
+// The spell picker groups Warp Node with the town attacks. Only the
+// decision to start casting checks the reports, even for an own town
+// seen through Awareness. The node itself can be on either plane.
+func (a *spellPlan) knowsAnyTown() bool {
+	for _, c := range a.world.AllCities() {
+		if c.KnownTo(a.p.GetBanner()) {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *spellPlan) canAttack(s spellbook.Spell) bool {
 	p := a.p
 	switch s.Name {
@@ -427,6 +439,9 @@ func (a *spellPlan) canAttack(s spellbook.Spell) bool {
 			return false
 		}
 	case "Raise Volcano", "Corruption", "Warp Node":
+		if s.Name == "Warp Node" && !a.knowsAnyTown() {
+			return false
+		}
 		if s.Name == "Raise Volcano" && p.HasEnchantment(data.EnchantmentArmageddon) {
 			return false
 		}
