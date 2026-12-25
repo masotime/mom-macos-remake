@@ -6,7 +6,30 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
+	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
+
+func TestDeathSpellTargetImmunityAndSaves(t *testing.T) {
+	for _, protection := range []data.UnitEnchantment{
+		data.UnitEnchantmentMagicImmunity, data.UnitEnchantmentRighteousness,
+	} {
+		m := planningField(spellbook.Spells{})
+		b := m.DefendingArmy.units
+		b[0].AddEnchantment(protection)
+		b[1].AddEnchantment(data.UnitEnchantmentWraithForm)
+		b[2].Unit = units.MakeOverworldUnit(units.DeathKnights, 0, 0, data.PlaneArcanus)
+		s := spellbook.Spell{Name: "Death Spell", SpellType: 10, Magic: data.DeathMagic, CastCost: 50}
+		m.InvokeSpell(&ProxySpellSystem{Model: m}, m.AttackingArmy, nil, s, func(bool) {})
+		if len(m.Projectiles) != 1 || m.Projectiles[0].Target != b[0] {
+			t.Fatalf("%v should roll saves, Wraith Form and Death Immunity should skip them", protection)
+		}
+		hp := b[0].GetHealth()
+		m.Projectiles[0].Effect(b[0])
+		if b[0].GetHealth() != hp {
+			t.Fatalf("%v failed a save despite its +30 bonus", protection)
+		}
+	}
+}
 
 func TestNoNormalTargetsBeforeCounterMagic(t *testing.T) {
 	m := planningField(spellbook.Spells{})

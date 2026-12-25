@@ -3528,7 +3528,11 @@ func (model *CombatModel) invokeSpellAt(spellSystem SpellSystem, army *Army, uni
                 return target.GetRangedAttacks() > 0 && target.GetRangedAttackDamageType() == units.DamageRangedPhysical
             })
         case "Death Spell":
-            model.DoAllUnitsSpell(army, spell, TargetEnemy, standardUnitTarget, targetNotImmune)
+            // Magic Immunity and Righteousness still roll with +30 resistance.
+            // Wraith Form is already excluded for all hostile army spells.
+            model.DoAllUnitsSpell(army, spell, TargetEnemy, standardUnitTarget, func(target *ArmyUnit) bool {
+                return !target.HasAbility(data.AbilityDeathImmunity)
+            })
         case "Word of Death":
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, targetNotImmune)
         case "Phantom Warriors":
