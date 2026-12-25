@@ -199,7 +199,9 @@ func (n negotiation) sign(kind proposal, target *player.Player, answer response)
 // As in the DOS tribute menu the denominations depend on the recipient's
 // treasury. Disable any quote that the giver cannot pay.
 func tributeAmounts(reserve int) []int {
-	whole := max(0, min(30000, reserve)) / 25
+	// A loaded treasury can exceed the monthly closing balance. The
+	// menu accepts up to 32,000 even though receipts stop at 30,000.
+	whole := max(0, min(32_000, reserve)) / 25
 	var choices []int
 	for i := 1; i <= min(4, whole); i++ {
 		choices = append(choices, i*max(4, whole)/4*25)

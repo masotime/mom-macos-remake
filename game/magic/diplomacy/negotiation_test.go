@@ -1,6 +1,7 @@
 package diplomacy
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
@@ -242,6 +243,23 @@ func TestExchangeInterestOnExit(t *testing.T) {
 				t.Fatalf("closing the exchange: %+v", r)
 			}
 		})
+	}
+}
+
+func TestTributeAboveReserveLimit(t *testing.T) {
+	// Imported treasuries can still contain the headroom above 30,000.
+	for _, tc := range []struct {
+		reserve int
+		want    []int
+	}{
+		{24, nil},
+		{75, []int{25, 50, 75}},
+		{30256, []int{7550, 15125, 22675, 30250}},
+		{32767, []int{8000, 16000, 24000, 32000}},
+	} {
+		if got := tributeAmounts(tc.reserve); !slices.Equal(got, tc.want) {
+			t.Errorf("treasury %d offers %v, want %v", tc.reserve, got, tc.want)
+		}
 	}
 }
 
