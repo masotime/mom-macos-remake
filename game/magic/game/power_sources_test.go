@@ -83,3 +83,38 @@ func TestReligiousAndGuildPowerReachesTreasury(t *testing.T) {
 		t.Fatal("religious bonuses must combine before rounding", total)
 	}
 }
+
+func TestRivalPowerBoundaries(t *testing.T) {
+	m, p, _ := raidWorld()
+	p.Wizard.Banner = data.BannerRed
+	p.Wizard.Retorts = []data.Retort{data.RetortNatureMastery, data.RetortNodeMastery}
+	m.Settings.Difficulty, m.Settings.Magic = data.DifficultyEasy, data.MagicSettingPowerful
+	m.RandomEvents = []*RandomEvent{{Type: RandomEventConjunctionChaos}}
+	c := p.GetCities()[0]
+	c.Buildings.Clear()
+	c.Buildings.Insert(building.BuildingShrine)
+	c.Buildings.Insert(building.BuildingTemple)
+	c.Buildings.Insert(building.BuildingAlchemistsGuild)
+	for i, n := range []struct {
+		kind   maplib.MagicNode
+		size   int
+		warped bool
+	}{
+		{maplib.MagicNodeNature, 5, false}, // 7 halved to 3, then two doublings
+		{maplib.MagicNodeChaos, 3, false},  // 4 doubled twice
+		{maplib.MagicNodeNature, 7, true},  // flat -5
+	} {
+		m.ArcanusMap.ExtraMap[image.Pt(i, 1)] = map[maplib.ExtraKind]maplib.ExtraTile{
+			maplib.ExtraKindMagicNode: &maplib.ExtraMagicNode{Kind: n.kind, Zone: make([]image.Point, n.size), MeldingWizard: p, Warped: n.warped},
+		}
+	}
+	m.MyrrorMap.ExtraMap[image.Pt(2, 2)] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindVolcano: &maplib.ExtraVolcano{CastingWizard: p}}
+	// Scale the town and the net node income separately. Add the volcano last.
+	if got := m.ComputePower(p); got != 7+28+1 {
+		t.Errorf("power %d, want 36", got)
+	}
+	p.CastingSpell.Name = "Spell of Return"
+	if got := m.ComputePower(p); got != 0 {
+		t.Errorf("power during return %d", got)
+	}
+}

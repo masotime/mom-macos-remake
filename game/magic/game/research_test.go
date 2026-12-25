@@ -178,3 +178,28 @@ func TestExhaustedTenBookLibrary(t *testing.T) {
 		}
 	}
 }
+
+func TestInitialWizardTraining(t *testing.T) {
+	for _, tt := range []struct {
+		books, skill, power, fame int
+		retorts                   []data.Retort
+	}{
+		{0, 0, 0, 0, nil},
+		{1, 2, 3, 0, nil},
+		{4, 18, 57, 10, []data.Retort{data.RetortArchmage, data.RetortFamous}},
+		{10, 30, 381, 0, []data.Retort{data.RetortArchmage}},
+		{11, 22, 463, 0, nil},
+	} {
+		m := newResearchModel(spellbook.Spells{})
+		p := m.AddPlayer(setup.WizardCustom{
+			Books:   []data.WizardBook{{Magic: data.NatureMagic, Count: tt.books}},
+			Retorts: tt.retorts,
+		}, true)
+		if p.ComputeCastingSkill() != tt.skill || p.CastingSkillPower != tt.power || p.Fame != tt.fame {
+			t.Errorf("%d books: skill %d, training %d, fame %d", tt.books, p.ComputeCastingSkill(), p.CastingSkillPower, p.Fame)
+		}
+		if p.Mana != 0 || p.PowerDistribution != (player.PowerDistribution{Mana: 0.33, Research: 0.34, Skill: 0.33}) {
+			t.Errorf("%d books: mana %d, allocation %+v", tt.books, p.Mana, p.PowerDistribution)
+		}
+	}
+}
