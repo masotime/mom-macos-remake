@@ -208,7 +208,15 @@ func (c *City) DamageBuildings(percent int, roll func(int) int) []building.Build
 	var destroyed []building.Building
 	if percent > 0 {
 		for _, b := range building.Buildings() {
-			if !b.IsTownBuilding() || !c.Buildings.Contains(b) || roll(100) >= percent || c.RequiredBy(b) != building.BuildingNone {
+			if !b.IsTownBuilding() || !c.Buildings.Contains(b) {
+				continue
+			}
+			// A replaced building still provides its benefits, but only
+			// the visible upgrade is exposed to damage this pass.
+			if upgrade := b.ReplacedBy(); upgrade != building.BuildingNone && c.Buildings.Contains(upgrade) {
+				continue
+			}
+			if roll(100) >= percent || c.RequiredBy(b) != building.BuildingNone {
 				continue
 			}
 			destroyed = append(destroyed, b)

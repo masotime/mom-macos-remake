@@ -140,3 +140,29 @@ func TestDamagePreservesActiveDependencies(t *testing.T) {
 		t.Fatal("next hit should remove the next tier only")
 	}
 }
+
+func TestCollateralRollsSkipReplacedBuildings(t *testing.T) {
+	c, _, _ := economyTown()
+	c.Buildings.Clear()
+	for _, b := range []building.Building{building.BuildingShrine, building.BuildingTemple, building.BuildingMarketplace} {
+		c.AddBuilding(b)
+	}
+	c.BuildingInfo[c.BuildingInfo.GetBuildingIndex(building.BuildingTemple)].BuildingDependency1 = c.BuildingInfo.GetBuildingIndex(building.BuildingShrine)
+	draws := 0
+	hitFirst := func(int) int {
+		draws++
+		if draws == 1 {
+			return 0
+		}
+		return 99
+	}
+	losses := c.DamageBuildings(50, hitFirst)
+	if draws != 2 || len(losses) != 1 || losses[0] != building.BuildingTemple || !c.Buildings.Contains(building.BuildingShrine) {
+		t.Fatalf("expected the Temple and Marketplace to roll, got %d rolls and lost %v", draws, losses)
+	}
+	draws = 0
+	losses = c.DamageBuildings(50, hitFirst)
+	if draws != 2 || len(losses) != 1 || losses[0] != building.BuildingShrine {
+		t.Fatalf("expected the uncovered Shrine to roll first, got %d rolls and lost %v", draws, losses)
+	}
+}
