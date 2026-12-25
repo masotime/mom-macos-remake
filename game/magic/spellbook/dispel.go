@@ -31,6 +31,8 @@ func DispelDifficulty(cost int, realm data.MagicType, caster RetortOwner) int {
 // 1.31 stores the larger of raw database cost and actual order price.
 // A variable spell records the chosen strength before discounts.
 func (s Spell) CounterCost(paid int) int {
+    // Banishment writes the discounted return price into both cost fields.
+    if s.Name == "Spell of Return" && paid > 0 { return paid }
     if s.OverrideCost > 0 { return s.OverrideCost }
     return max(s.CastCost, paid)
 }

@@ -10,6 +10,36 @@ import (
 	"testing"
 )
 
+func TestBanishmentCounterCost(t *testing.T) {
+	g, p, q, _ := conquestFixture()
+	q.AddEnchantment(data.EnchantmentSuppressMagic)
+	p.Banished = true
+	s := spellbook.Spell{Name: "Spell of Return", Magic: data.ArcaneMagic, CastCost: 1000, Eligibility: spellbook.EligibilityOverlandOnly}
+	for _, tc := range []struct {
+		retorts              []data.Retort
+		price, counters, fee int
+	}{
+		{nil, 1000, 83, 0},
+		{[]data.Retort{data.RetortArchmage}, 1000, 50, 0},
+		{[]data.Retort{data.RetortRunemaster}, 750, 100, 250},
+		{[]data.Retort{data.RetortRunemaster, data.RetortArchmage}, 750, 62, 250},
+	} {
+		p.Wizard.Retorts = tc.retorts
+		p.OrderSpell(s)
+		cost := s.CounterCost(p.ComputeEffectiveSpellCost(s, true))
+		blocked := 0
+		for roll := range 250 {
+			if hit, _ := g.Model.counterSpell(p, s, cost, func(int) int { return roll }); hit {
+				blocked++
+			}
+		}
+		fee := p.SpellBlastPrice(true)
+		if cost != tc.price || blocked != tc.counters || fee != tc.fee {
+			t.Errorf("retorts %v got counter cost %d, blocked %d/250, AI fee %d, want %d, %d, %d", tc.retorts, cost, blocked, fee, tc.price, tc.counters, tc.fee)
+		}
+	}
+}
+
 func TestCounterOrderAndSpectatorGlobal(t *testing.T) {
 	g, p, q, r := conquestFixture()
 	p.Wizard.Retorts = []data.Retort{data.RetortArchmage, data.RetortChaosMastery}

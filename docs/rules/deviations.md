@@ -59,3 +59,4 @@ These rules were already documented in feature notes. They remain in effect.
 - **High Elf rivals.** [Starting races](wizards.md#computer-wizards) use each rival’s own fortress for the forest check. Keep the human’s choice.
 - **Towers.** [Open passages](movement.md#towers-of-wizardry) count defenders on either plane once, including in strategic combat. Visible defenders also affect routes.
 - **Map knowledge.** [Human route previews](movement.md#information-available-to-a-player) use known terrain and visible obstacles. The [Surveyor](economy.md#surveyor-and-new-outposts) reports actual Wild Game food and includes the northern row. Rival site scoring still uses the classic estimate.
+- **Banishment.** A [countered Spell of Return](byte-match.md#spell-orders-and-counter-strength) automatically starts over while the wizard remains in exile. DOS can leave the wizard without a fortress or a return order.
