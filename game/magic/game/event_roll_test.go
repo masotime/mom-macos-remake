@@ -272,3 +272,56 @@ func TestEventDurationAndSave(t *testing.T) {
 		t.Fatal("orphan survived")
 	}
 }
+
+func TestEventConjunctionTimers(t *testing.T) {
+	g, p, _ := eventFixture()
+	for _, kind := range eventOrder {
+		if !kind.conjunction() {
+			continue
+		}
+		e, _ := g.tryEvent(kind, p, firstEvent)
+		if e == nil || e.Instant || !e.IsConjunction {
+			t.Fatalf("event %v must persist", kind)
+		}
+		g.Model.RandomEvents = []*RandomEvent{e}
+		for _, other := range eventOrder {
+			if other.conjunction() {
+				if next, _ := g.tryEvent(other, p, firstEvent); next != nil {
+					t.Fatalf("allowed %v during %v", other, kind)
+				}
+			}
+		}
+		g.Model.RandomEvents = nil
+		for _, c := range []struct {
+			age   uint64
+			faces int
+		}{{0, 0}, {4, 0}, {5, 2}, {6, 3}, {22, 19}, {23, 20}, {24, 20}} {
+			for face := range 20 {
+				ends := e.expires(e.BirthYear+c.age, func(n int) int {
+					if n != 20 {
+						t.Fatalf("expected d20, got d%d", n)
+					}
+					return face
+				})
+				if ends != (face < c.faces) {
+					t.Fatalf("event %v age %d die %d ended %t", kind, c.age, face+1, ends)
+				}
+			}
+		}
+	}
+}
+
+func TestEventPlagueFollowsSmallTown(t *testing.T) {
+	// The DOS follow-up check writes a minimum of two even if the
+	// population was already lower. The first month skips this check.
+	g, p, _ := eventFixture()
+	c := p.GetCities()[0]
+	c.Population = 1257
+	ev := MakePlagueEvent(g.Model.TurnNumber, c)
+	if ev.expires(ev.BirthYear, lastEvent) || c.Population != 1257 {
+		t.Fatal("changed population on arrival")
+	}
+	if !ev.expires(ev.BirthYear+1, lastEvent) || c.Population != 2257 {
+		t.Fatalf("unexpected follow-up population %d", c.Population)
+	}
+}
