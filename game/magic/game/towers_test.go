@@ -313,3 +313,87 @@ func TestRivalTrimsSettlersAfterCrossing(t *testing.T) {
 		}
 	}
 }
+
+func TestRivalSettlerChoosesTowerBeforeCheckingFarSide(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		myrran bool
+		want   int // tower x, or -1 for local orders
+	}{
+		{"unsettled", false, 12},
+		{"unsettled", true, 12},
+		{"foreign town", false, 12},
+		{"ally", false, -1},
+		{"contested", false, -1},
+		{"earlier island without targets", true, 12},
+		{"friendly", false, 12},
+		{"nearby tower lost", false, 4},
+		{"already on tower", false, -1},
+		{"sealed", false, -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, h, p, _ := turnWorld()
+			m := g.Model
+			z := data.PlaneArcanus
+			if tc.myrran {
+				z = data.PlaneMyrror
+			}
+			home := p.GetCities()[0]
+			p.RemoveCity(home)
+			home.Plane = z
+			home.CatchmentProvider = m.GetMap(z)
+			p.AddCity(home)
+			home.AddBuilding(building.BuildingFortress)
+			p.LiftFogAll(z)
+			p.LiftFogAll(z.Opposite())
+			// The closest tower is across the map seam. The other tower
+			// would be usable even when the nearer island is unsuitable.
+			for _, x := range []int{12, 4} {
+				towerAt(m, x)
+				banner := p.GetBanner()
+				if x == 12 && tc.name == "nearby tower lost" {
+					banner = h.GetBanner()
+				}
+				for _, world := range []*maplib.Map{m.ArcanusMap, m.MyrrorMap} {
+					world.OpenTower(x, 4).Owner = &banner
+				}
+			}
+			other := m.GetMap(z.Opposite())
+			for _, x := range []int{1, 9} {
+				clear(other.Map.Terrain[x])
+			}
+			switch tc.name {
+			case "foreign town", "ally":
+				c := h.GetCities()[0]
+				h.RemoveCity(c)
+				c.X, c.Y, c.Plane = 11, 2, z.Opposite()
+				c.CatchmentProvider = other
+				h.AddCity(c)
+				if tc.name == "ally" {
+					p.AllianceWithPlayer(h)
+				}
+			case "contested", "friendly", "earlier island without targets":
+				c := city.MakeCity("Bridgehead", 11, 2, data.RaceOrc, m.BuildingInfo, other, m, p)
+				c.Plane = z.Opposite()
+				c.Population = 3000
+				p.AddCity(c)
+				if tc.name == "friendly" {
+					p.AddUnit(units.MakeOverworldUnit(units.OrcSpearmen, 11, 2, z.Opposite()))
+				}
+			case "already on tower":
+				towerAt(m, 0)
+			case "sealed":
+				p.AddEnchantment(data.EnchantmentPlanarSeal)
+			}
+			u := p.AddUnit(units.MakeOverworldUnit(units.OrcSettlers, 0, 4, z))
+			o := orderFor(t, ai.MakeEnemy2AI().Update(p, m), u)
+			got := -1
+			if o != nil && m.GetMap(z).HasOpenTower(o.Target.X, o.Target.Y) {
+				got = o.Target.X
+			}
+			if got != tc.want {
+				t.Fatalf("on %v want tower %d, got %d (%+v)", z, tc.want, got, o)
+			}
+		})
+	}
+}

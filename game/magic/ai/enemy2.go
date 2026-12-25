@@ -3111,8 +3111,7 @@ func (ai *Enemy2AI) Update(self *playerlib.Player, aiServices playerlib.AIServic
         if !plan.reviewColonies(navy) {
             plan.continueMarches()
         }
-        plan.specialists()
-        plan.expeditions(navy)
+        plan.issueOrders(navy)
         return plan.orders
     }
 

@@ -38,7 +38,15 @@ type expedition struct {
 	contested bool
 }
 
-func (f *fieldPlan) expeditions(navy [2]*crossingPlan) {
+func (f *fieldPlan) issueOrders(navy [2]*crossingPlan) {
+	targets := f.targets()
+	for _, t := range targets {
+		if t.land != nil {
+			t.land.hasTargets = true
+		}
+	}
+	f.specialists()
+
 	var list []*expedition
 	provinces := make(map[*landBalance]*expedition)
 	for _, s := range f.p.Stacks {
@@ -81,11 +89,7 @@ func (f *fieldPlan) expeditions(navy [2]*crossingPlan) {
 			e.towns = append(e.towns, c)
 		}
 	}
-	targets := f.targets()
 	for _, t := range targets {
-		if t.land != nil {
-			t.land.hasTargets = true
-		}
 		if e := provinces[t.land]; e != nil {
 			e.targets = append(e.targets, t)
 			e.contested = e.contested || t.town

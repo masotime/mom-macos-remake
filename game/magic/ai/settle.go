@@ -44,7 +44,6 @@ func (f *fieldPlan) settle(s *player.UnitStack, u units.StackUnit) {
 
 	// DOS checks the sizes of existing groups only. An undefended
 	// city creates no group and cannot block expansion on the island.
-	land := f.land.army(u)
 	eligible := func(pt image.Point) bool {
 		if f.blocked[square(pt, z)] {
 			return false
@@ -70,35 +69,8 @@ func (f *fieldPlan) settle(s *player.UnitStack, u units.StackUnit) {
 		return
 	}
 
-	home := f.p.FindFortressCity()
-	if home != nil && z == home.Plane && !f.w.HasEnchantment(data.EnchantmentPlanarSeal) {
-		towers := m.GetOpenTowerLocations()
-		slices.SortFunc(towers, func(a, b image.Point) int { return nearestFirst(m, here, a, b) })
-		for _, pt := range towers {
-			if !f.p.ControlsTower(m, pt.X, pt.Y) || f.land.at(pt.X, pt.Y, z) != land || f.blocked[square(pt, z.Opposite())] {
-				continue
-			}
-			dst := f.land.at(pt.X, pt.Y, z.Opposite())
-			if dst == nil {
-				continue
-			}
-			hostile := false
-			for _, c := range f.w.AllCities() {
-				if c.Plane == z.Opposite() && c.GetBanner() != f.p.GetBanner() && f.land.at(c.X, c.Y, c.Plane) == dst && f.p.IsExplored(c.X, c.Y, c.Plane) {
-					hostile = true
-					break
-				}
-			}
-			if hostile {
-				continue
-			}
-			if here == pt {
-				continue
-			}
-			if f.send(s, party, pt, "Reach tower") {
-				return
-			}
-		}
+	if pt, ok := f.settlerTower(m, here); ok && f.send(s, party, pt, "Reach tower") {
+		return
 	}
 
 	type site struct {
@@ -126,4 +98,47 @@ func (f *fieldPlan) settle(s *player.UnitStack, u units.StackUnit) {
 		f.claimed[square(here, z)] = true
 		f.order(s, party, FoundTown, here, nil, "Found last reachable site")
 	}
+}
+
+// Choose a single controlled tower on this island before looking across.
+// If that crossing is unsuitable, look for a site here instead.
+func (f *fieldPlan) settlerTower(m *maplib.Map, here image.Point) (image.Point, bool) {
+	z := m.Plane
+	home := f.p.FindFortressCity()
+	if home == nil || home.Plane != z || m.HasOpenTower(here.X, here.Y) || f.w.HasEnchantment(data.EnchantmentPlanarSeal) {
+		return image.Point{}, false
+	}
+	from := f.land.at(here.X, here.Y, z)
+	var best image.Point
+	found := false
+	for _, pt := range m.GetOpenTowerLocations() {
+		if f.p.ControlsTower(m, pt.X, pt.Y) && f.land.at(pt.X, pt.Y, z) == from && (!found || nearestFirst(m, here, pt, best) < 0) {
+			best, found = pt, true
+		}
+	}
+	if !found || f.blocked[square(best, z.Opposite())] {
+		return image.Point{}, false
+	}
+	dst := f.land.at(best.X, best.Y, z.Opposite())
+	if dst == nil {
+		return image.Point{}, false
+	}
+	// Arcanus is processed first. By the time a Myrran settler
+	// considers it, a targetless island has its own status.
+	if z == data.PlaneMyrror && !dst.hasTargets {
+		return best, true
+	}
+	if dst.settled {
+		return best, dst.dominant()
+	}
+	for _, v := range f.w.GetEnemies(f.p) {
+		if r := f.p.PlayerRelations[v]; r != nil && r.Treaty == data.TreatyAlliance {
+			for _, c := range v.Cities {
+				if f.land[c.GetPlanePoint()] == dst && f.p.IsExplored(c.X, c.Y, c.Plane) {
+					return image.Point{}, false
+				}
+			}
+		}
+	}
+	return best, true
 }
