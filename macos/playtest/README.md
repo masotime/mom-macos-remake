@@ -96,11 +96,18 @@ echo "$output/freya-s09716.png"
 Set `MOM_DATA` as described in the [build instructions](../../README.md). Point the [checkpoint test](../../game/magic/game/checkpoints_test.go) at an absolute path to a completed HD run. It uses the current game loader, recompresses each manual save in memory and compares the result with the original. The recorder and game can stay closed.
 
 ```sh
-MOM_TEST_CAMPAIGN="$PWD/.build/campaign/solstice131" \
-  go test -mod=readonly -count=1 -v -run '^TestCampaignCheckpoints$' ./game/magic/game
+MOM_TEST_CAMPAIGN="/absolute/path/to/current-run" \
+  python3 macos/with_go_cache.py go test -mod=readonly -count=1 -v -run '^TestCampaignCheckpoints$' ./game/magic/game
 ```
 
 The test skips the rotating autosave. It checks the HD map view, unit ownership, location and health as well as all serialized fields. It ignores the write timestamp and order within sets and maps. It requires saves made before the Enemy Spells preference was added to pick up its enabled default. Explicit values must survive. Use the [separate import checks](../../docs/rules/saves.md) for DOS saves.
+
+For older HD runs such as [Solstice and Merlin](../../docs/rules/byte-match.md#campaign-archives-and-garrison-limits), allow the first load to migrate the format. The legacy check includes the rotating autosave, checks gameplay facts across migration and then applies the full comparison on the next round trip. Both tests work entirely in memory.
+
+```sh
+MOM_TEST_LEGACY_CAMPAIGN="$PWD/.build/campaign/solstice131" \
+  python3 macos/with_go_cache.py go test -mod=readonly -count=1 -v -run '^TestLegacyCampaignCheckpoints$' ./game/magic/game
+```
 
 ## What the evidence means
 

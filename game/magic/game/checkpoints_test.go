@@ -23,9 +23,80 @@ import (
 // back to the run directory. Use current HD checkpoints. Older save
 // formats and DOS imports have separate migration tests.
 func TestCampaignCheckpoints(t *testing.T) {
-	dir := os.Getenv("MOM_TEST_CAMPAIGN")
+	checkCampaign(t, "MOM_TEST_CAMPAIGN", false)
+}
+
+// A legacy save can legitimately gain fields such as town reports and
+// recruitment order. Check stable gameplay facts during migration, then
+// require the next round trip to preserve the full current document.
+func TestLegacyCampaignCheckpoints(t *testing.T) {
+	checkCampaign(t, "MOM_TEST_LEGACY_CAMPAIGN", true)
+}
+
+func roundTripCheckpoint(t *testing.T, cache *lbx.LbxCache, src []byte) (*SerializedGame, *Game, []byte) {
+	t.Helper()
+	var input SerializedGame
+	if err := serialize.Decode(bytes.NewReader(src), &input); err != nil {
+		t.Fatal(err)
+	}
+	loaded := MakeGameFromSerialized(cache, &music.Music{Enabled: false}, settings.MakeSettings(cache), &input)
+	if loaded == nil || input.Overworld != nil && !loaded.HasSavedMapView() {
+		t.Fatal("HD campaign or saved map view was not restored")
+	}
+	var out bytes.Buffer
+	saver := GameSaver{Game: loaded}
+	if err := compressSave(&out, func(w io.Writer) error { return saver.Save(w, input.Metadata.Name) }); err != nil {
+		t.Fatal(err)
+	}
+	return &input, loaded, out.Bytes()
+}
+
+func checkMigration(t *testing.T, old, current *SerializedGame, g *Game) {
+	t.Helper()
+	if old.Turn != current.Turn || old.CurrentPlayer != current.CurrentPlayer || old.Plane != current.Plane ||
+		old.Arcanus.Width != current.Arcanus.Width || old.Arcanus.Height != current.Arcanus.Height ||
+		old.Myrror.Width != current.Myrror.Width || old.Myrror.Height != current.Myrror.Height ||
+		len(old.Players) != len(current.Players) {
+		t.Fatal("turn, plane, map dimensions or player count changed during migration")
+	}
+	for i, p := range old.Players {
+		q := current.Players[i]
+		if p.Wizard.Banner != q.Wizard.Banner || p.Gold != q.Gold || p.Mana != q.Mana ||
+			len(p.Cities) != len(q.Cities) || len(p.Stacks) != len(q.Stacks) {
+			t.Fatalf("player %d changed empire, treasury or roster size", i)
+		}
+		if !slices.Equal(p.KnownSpells, q.KnownSpells) || p.ResearchingSpell != q.ResearchingSpell ||
+			p.CastingSpell != q.CastingSpell || p.CastingSpellProgress != q.CastingSpellProgress || p.ResearchProgress != q.ResearchProgress {
+			t.Errorf("player %d changed magic or progress", i)
+		}
+		for _, c := range p.Cities {
+			town := g.Model.Players[i].FindCity(c.X, c.Y, c.Plane)
+			if town == nil || town.Name != c.Name || town.Population != c.Population {
+				t.Errorf("player %d lost or changed %q", i, c.Name)
+			}
+		}
+		for j, s := range p.Stacks {
+			r := q.Stacks[j]
+			if len(s.Units) != len(r.Units) || !slices.Equal(s.Active, r.Active) || !slices.Equal(s.CurrentPath, r.CurrentPath) {
+				t.Fatalf("player %d stack %d changed size, selection or route", i, j)
+			}
+			for k, u := range s.Units {
+				v := r.Units[k]
+				a, b := u.Unit, v.Unit
+				if !reflect.DeepEqual(u.Hero, v.Hero) || (a == nil) != (b == nil) || a != nil &&
+					(a.Unit != b.Unit || a.X != b.X || a.Y != b.Y || a.Plane != b.Plane || a.Experience != b.Experience || a.Damage != b.Damage) {
+					t.Errorf("player %d stack %d troop %d changed during migration", i, j, k)
+				}
+			}
+		}
+	}
+}
+
+func checkCampaign(t *testing.T, env string, legacy bool) {
+	t.Helper()
+	dir := os.Getenv(env)
 	if dir == "" {
-		t.Skip("set MOM_TEST_CAMPAIGN to a local HD campaign directory")
+		t.Skipf("set %s to a local HD campaign directory", env)
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -42,7 +113,7 @@ func TestCampaignCheckpoints(t *testing.T) {
 	saves, towns, troops := 0, 0, 0
 	for _, entry := range entries {
 		name := entry.Name()
-		if !entry.Type().IsRegular() || name == "autosave.magic-save" || !strings.HasSuffix(name, ".magic-save") {
+		if !entry.Type().IsRegular() || !legacy && name == "autosave.magic-save" || !strings.HasSuffix(name, ".magic-save") {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
@@ -50,23 +121,21 @@ func TestCampaignCheckpoints(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var input SerializedGame
-			if err := serialize.Decode(bytes.NewReader(src), &input); err != nil {
-				t.Fatal(err)
+			var previous *SerializedGame
+			if legacy {
+				previous, _, src = roundTripCheckpoint(t, cache, src)
 			}
-			loaded := MakeGameFromSerialized(cache, &music.Music{Enabled: false}, settings.MakeSettings(cache), &input)
-			if loaded == nil || !loaded.HasSavedMapView() {
-				t.Fatal("HD campaign or saved map view was not restored")
+			input, loaded, out := roundTripCheckpoint(t, cache, src)
+			if !loaded.HasSavedMapView() {
+				t.Fatal("missing HD map view")
+			}
+			if legacy {
+				checkMigration(t, previous, input, loaded)
 			}
 			cities, count := checkLoadedSettlementsAndArmies(t, loaded)
 			towns += cities
 			troops += count
-			var out bytes.Buffer
-			saver := GameSaver{Game: loaded}
-			if err := compressSave(&out, func(w io.Writer) error { return saver.Save(w, input.Metadata.Name) }); err != nil {
-				t.Fatal(err)
-			}
-			before, after := checkpointJSON(t, src), checkpointJSON(t, out.Bytes())
+			before, after := checkpointJSON(t, src), checkpointJSON(t, out)
 			// The campaign predates the Enemy Spells option. A missing preference
 			// inherits the enabled default. An explicit false must survive.
 			if prefs, ok := before["preferences"].(map[string]any); ok {
@@ -98,7 +167,7 @@ func TestCampaignCheckpoints(t *testing.T) {
 		})
 	}
 	if saves == 0 {
-		t.Fatal("no valid manual checkpoints found")
+		t.Fatal("no valid checkpoints found")
 	}
 	t.Logf("checked %d saves, %d cities, %d troops", saves, towns, troops)
 }
