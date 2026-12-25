@@ -146,3 +146,74 @@ func TestRetainHeldCoastByOwnership(t *testing.T) {
 	p.PlayerRelations[foe].Treaty = data.TreatyWar
 	check(true)
 }
+
+type colonyWorld struct{ coastWorld }
+
+func (colonyWorld) IsSettlableLocation(int, int, data.Plane) bool { return true }
+
+func TestColonyOrdersStayOnOneIsland(t *testing.T) {
+	p := testPlayer()
+	for _, z := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		f := &fieldPlan{p: p, w: colonyWorld{}, land: continents{}, roll: func(int) int { return 0 }}
+		n := &crossingPlan{fieldPlan: f, m: &maplib.Map{Map: terrain.MakeMap(20, 20)}, z: z, byLand: map[*landBalance]*coastPlan{}}
+		for _, pt := range []image.Point{image.Pt(2, 3), image.Pt(8, 3)} {
+			b := &coastPlan{land: &landBalance{}, shores: []shore{{beach: pt}}}
+			n.islands = append(n.islands, b)
+			n.byLand[b.land] = b
+			f.land[square(pt, z)] = b.land
+		}
+		want := n.islands[int(z)]
+		start, next := image.Pt(1, 3), image.Pt(9, 3)
+		if z == data.PlaneMyrror {
+			start, next = next, start
+		}
+		if n.colony(start) != want || n.colony(next) != want {
+			t.Errorf("%v ferry redirected without a new plan", z)
+		}
+		p.Colonies.Review = 24
+		var navy [2]*crossingPlan
+		navy[z] = n
+		f.reviewColonies(navy)
+		if p.Colonies.Review != 23 || n.colony(next) != want {
+			t.Fatal("forgot a safe island")
+		}
+		want.shores = nil
+		f.reviewColonies(navy)
+		if p.Colonies.Review != 27 || n.colony(next) != n.islands[1-int(z)] {
+			t.Fatal("unusable beach prevented resettlement")
+		}
+	}
+}
+
+func TestSharedColonyReview(t *testing.T) {
+	p := testPlayer()
+	a, b := image.Pt(2, 3), image.Pt(9, 4)
+	f := &fieldPlan{p: p, blocked: map[data.PlanePoint]bool{}}
+	var navy [2]*crossingPlan
+	for i := range navy {
+		for _, delay := range []int{0, 1, 2, 45} {
+			for _, threat := range []bool{false, true} {
+				p.Colonies = player.ColonyPlan{Beaches: [2]*image.Point{&a, &b}, Review: delay}
+				pt := p.Colonies.Beaches[i]
+				f.blocked[square(*pt, data.Plane(i))] = threat
+				draws := 0
+				f.roll = func(n int) int {
+					if n != 10 {
+						t.Fatalf("die size %d", n)
+					}
+					draws++
+					return 9 * i
+				}
+				f.reviewColonies(navy)
+				clear(f.blocked)
+				if threat || delay <= 1 {
+					if draws != 2 || p.Colonies != (player.ColonyPlan{Review: 27 + 18*i}) {
+						t.Fatalf("missed review on plane %d, delay %d threat %v", i, delay, threat)
+					}
+				} else if draws != 0 || p.Colonies.Review != delay-1 || p.Colonies.Beaches != [2]*image.Point{&a, &b} {
+					t.Fatal("unnecessary redraw", p.Colonies)
+				}
+			}
+		}
+	}
+}

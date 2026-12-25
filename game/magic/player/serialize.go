@@ -122,6 +122,7 @@ type SerializedPlayer struct {
     Objective Objective `json:"objective,omitempty"`
     AIMagic AIMagicPlan `json:"ai-magic,omitzero"`
     HostilityReview int `json:"hostility-review,omitempty"`
+    Colonies ColonyPlan `json:"colonies,omitzero"`
     WarCoast [2]*image.Point `json:"war-coast,omitzero"`
     IslandReports [2][]IslandReport `json:"islands,omitzero"`
     UnmetRelations map[data.BannerType]*Relationship `json:"unmet-relations,omitempty"`
@@ -342,6 +343,7 @@ func SerializePlayer(player *Player) SerializedPlayer {
         Objective: player.Objective,
         AIMagic: player.AIMagic,
         HostilityReview: player.HostilityReview,
+        Colonies: player.Colonies,
         WarCoast: player.WarCoast,
         IslandReports: player.IslandReports,
     }
@@ -525,6 +527,7 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
         Objective: serialized.Objective,
         AIMagic: serialized.AIMagic,
         HostilityReview: serialized.HostilityReview,
+        Colonies: serialized.Colonies,
         WarCoast: serialized.WarCoast,
         IslandReports: serialized.IslandReports,
         unmetRelations: copyUnmet(serialized.UnmetRelations),

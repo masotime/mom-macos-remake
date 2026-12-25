@@ -72,6 +72,8 @@ func TestFerryCrossing(t *testing.T) {
 		t.Fatal("unloaded or no target")
 	}
 	// Exercise JSON persistence with the boat already loaded.
+	beach := image.Pt(3, 6)
+	p.Colonies.Beaches[data.PlaneMyrror] = &beach
 	raw, err := json.Marshal(player.SerializePlayer(p))
 	if err != nil {
 		t.Fatal(err)
@@ -86,6 +88,9 @@ func TestFerryCrossing(t *testing.T) {
 	link(g.Model.Players)
 	if restored.WarCoast[z] == nil || *restored.WarCoast[z] != *p.WarCoast[z] {
 		t.Fatal("lost war destination")
+	}
+	if pt := restored.Colonies.Beaches[data.PlaneMyrror]; pt == nil || *pt != beach || restored.Colonies.Review != p.Colonies.Review || p.Colonies.Review < 27 || p.Colonies.Review > 45 {
+		t.Fatal("lost colony plan", restored.Colonies)
 	}
 	if len(p.IslandReports[z]) == 0 || !slices.Equal(restored.IslandReports[z], p.IslandReports[z]) {
 		t.Fatal("lost the previous land assessment")

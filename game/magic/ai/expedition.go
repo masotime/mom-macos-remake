@@ -92,6 +92,7 @@ func (f *fieldPlan) expeditions() {
 		}
 	}
 	navy := f.crossings()
+	f.reviewColonies(navy)
 	for _, settler := range f.colonists {
 		n := navy[settler.s.Plane()]
 		if n != nil {

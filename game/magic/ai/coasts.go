@@ -234,11 +234,50 @@ func (n *crossingPlan) chooseTheater() {
 	}
 }
 
+func (b *coastPlan) openToSettlers() bool {
+	return b != nil && !b.own && !b.foreign && b.land.opposing == 0
+}
+
+// Check the destination before giving any orders, even if the first
+// settler is on the other plane. A threatened landing advances the review
+// for both planes. Islands with no known safe beach wait for exploration.
+func (f *fieldPlan) reviewColonies(navy [2]*crossingPlan) {
+	plan := &f.p.Colonies
+	plan.Review--
+	for i, pt := range plan.Beaches {
+		if pt == nil {
+			continue
+		}
+		if f.blocked[square(*pt, data.Plane(i))] {
+			plan.Review = 0
+			break
+		}
+		if n := navy[i]; n != nil {
+			b := n.province(*pt)
+			if !b.openToSettlers() || !slices.ContainsFunc(b.shores, func(s shore) bool { return s.beach == *pt }) ||
+				!f.w.IsSettlableLocation(pt.X, pt.Y, n.z) {
+				plan.Review = 0
+				break
+			}
+		}
+	}
+	if plan.Review <= 0 {
+		*plan = player.ColonyPlan{Review: 27 + f.roll(10) + f.roll(10)}
+	}
+}
+
 func (n *crossingPlan) colony(from image.Point) *coastPlan {
+	home := n.province(from)
+	if pt := n.p.Colonies.Beaches[n.z]; pt != nil {
+		if dst := n.province(*pt); dst != home {
+			return dst
+		}
+		return nil
+	}
 	best := int(^uint(0) >> 1)
 	var dest *coastPlan
 	for _, b := range n.islands {
-		if b.own || b.foreign || b.land.opposing > 0 || b == n.province(from) {
+		if !b.openToSettlers() || b == home {
 			continue
 		}
 		var last *image.Point
@@ -253,6 +292,8 @@ func (n *crossingPlan) colony(from image.Point) *coastPlan {
 			cost := n.m.WrapDistance(from, s.beach) + n.roll(20)
 			if cost < best {
 				best, dest = cost, b
+				beach := s.beach
+				n.p.Colonies.Beaches[n.z] = &beach
 			}
 		}
 	}

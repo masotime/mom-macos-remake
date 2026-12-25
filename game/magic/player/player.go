@@ -337,6 +337,13 @@ const (
     IslandNoTargets
 )
 
+// Both planes share a review date. Keep a beach rather than a continent
+// number so loading a map or changing a coastline cannot redirect a fleet.
+type ColonyPlan struct {
+    Review int
+    Beaches [2]*image.Point
+}
+
 type IslandReport struct {
     Point image.Point
     Status IslandStatus
@@ -405,6 +412,7 @@ type Player struct {
     // Remember an explored landing on the chosen war continent per plane.
     WarCoast [2]*image.Point
     IslandReports [2][]IslandReport
+    Colonies ColonyPlan
 
     // possible heros that can be employed. some heroes might be dead
     HeroPool map[herolib.HeroType]*herolib.Hero
