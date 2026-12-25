@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/json"
 	"image"
+	"slices"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
@@ -160,5 +161,61 @@ func TestOldRoadSave(t *testing.T) {
 	m.DoBuildRoads(p)
 	if !m.ArcanusMap.ContainsRoad(6, 4) || len(p.RoadWorkArcanus) > 0 {
 		t.Fatal("failed to migrate two prior months")
+	}
+}
+
+func TestPlayerRoadLine(t *testing.T) {
+	m, _, _ := raidWorld()
+	g := Game{Model: m}
+	p := m.Players[0]
+	s := monsterStack(p, units.OrcEngineers)
+	p.LiftFogAll(s.Plane())
+	find := func() pathfinding.Path {
+		return g.FindRoadPath(6, 4, 12, 5, p, s, p.GetFog(s.Plane()))
+	}
+	// A slope of 1/6 falls just short of the carry at step three.
+	for x := 7; x <= 12; x++ {
+		m.ArcanusMap.SetRoad(x, 3, false)
+	}
+	want := pathfinding.Path{{6, 4}, {7, 4}, {8, 4}, {9, 4}, {10, 5}, {11, 5}, {12, 5}}
+	if got := find(); !slices.Equal(got, want) {
+		t.Fatalf("should follow the line regardless of nearby roads, got %v", got)
+	}
+	p.GetFog(s.Plane())[9][4] = data.FogTypeUnexplored
+	if got := find(); got != nil {
+		t.Fatalf("unexplored crossing %v", got)
+	}
+	p.LiftFogAll(s.Plane())
+	m.ArcanusMap.Map.Terrain[9][4] = 0
+	if got := find(); got != nil {
+		t.Fatalf("water crossing %v", got)
+	}
+}
+
+func TestComputerRoadPrice(t *testing.T) {
+	m, p, _ := raidWorld()
+	g := Game{Model: m}
+	s := monsterStack(p, units.OrcEngineers)
+	for _, z := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		p.LiftFogAll(z)
+		s.SetPlane(z)
+		// The three-step crossing costs six. Going up and around
+		// the long road costs more, even on Myrror.
+		for x := 1; x < 9; x++ {
+			m.GetMap(z).SetRoad(x, 1, z == data.PlaneMyrror)
+		}
+		for y := 2; y <= 3; y++ {
+			m.GetMap(z).SetRoad(2, y, z == data.PlaneMyrror)
+			m.GetMap(z).SetRoad(5, y, z == data.PlaneMyrror)
+		}
+		path := g.FindRoadPath(2, 4, 5, 4, p, s, p.GetFog(z))
+		if len(path) != 4 {
+			t.Fatalf("plane %v: long detour over free roads %v", z, path)
+		}
+		m.GetMap(z).SetRoad(3, 3, z == data.PlaneMyrror)
+		path = g.FindRoadPath(2, 4, 5, 4, p, s, p.GetFog(z))
+		if len(path) != 4 || path[1] != image.Pt(3, 3) {
+			t.Fatalf("plane %v: skipped cheap road %v", z, path)
+		}
 	}
 }

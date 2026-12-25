@@ -136,19 +136,43 @@ func OverlandRange(a, b image.Point) int {
 	return max(dx, dy) + min(dx, dy)/2
 }
 
-func (m *Map) connectTowns(a, b image.Point) {
+// RoadLine includes both endpoints. DOS advances by the truncated 16-bit
+// fraction of a square, rounding distance traveled before applying the
+// direction. At slope 1/6, for instance, the first rise is on step four.
+func (m *Map) RoadLine(a, b image.Point) []image.Point {
+	a.X, b.X = m.WrapX(a.X), m.WrapX(b.X)
 	n := m.WrapDistance(a, b)
-	if n == 0 || OverlandRange(a, b) >= 11 {
+	if n == 0 {
+		return []image.Point{a}
+	}
+	const unit = 1 << 16
+	dx, dy := m.XDistance(a.X, b.X)*unit/n, (b.Y-a.Y)*unit/n
+	nearest := func(distance int) int {
+		if distance < 0 {
+			return (distance - unit/2) / unit
+		}
+		return (distance + unit/2) / unit
+	}
+	road := make([]image.Point, n+1)
+	for i := range road {
+		road[i] = image.Pt(m.WrapX(a.X+nearest(dx*i)), a.Y+nearest(dy*i))
+	}
+	return road
+}
+
+func (m *Map) connectTowns(a, b image.Point) {
+	if OverlandRange(a, b) >= 11 {
 		return
 	}
-	dx, dy := m.XDistance(a.X, b.X), b.Y-a.Y
-	var road []image.Point
-	for i := 1; i < n; i++ {
-		p := image.Pt(m.WrapX(((a.X+m.Width())*n+dx*i+n/2)/n), (a.Y*n+dy*i+n/2)/n)
-		if terrain.GetTile(m.Map.Terrain[p.X][p.Y]).IsWater() {
+	line := m.RoadLine(a, b)
+	if len(line) <= 2 {
+		return
+	}
+	road := line[1 : len(line)-1]
+	for _, p := range road {
+		if m.water(p) {
 			return
 		}
-		road = append(road, p)
 	}
 	for _, p := range road {
 		m.SetRoad(p.X, p.Y, m.Plane == data.PlaneMyrror)

@@ -212,3 +212,30 @@ func TestEnclosedLakeTradeWithoutPort(t *testing.T) {
 		}
 	}
 }
+
+func TestTownRoadSlope(t *testing.T) {
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		m := &Map{Map: terrain.MakeMap(12, 60), Plane: plane, ExtraMap: make(map[image.Point]map[ExtraKind]ExtraTile)}
+		for _, col := range m.Map.Terrain {
+			for y := range col {
+				col[y] = terrain.TileGrasslands1.Index(plane)
+			}
+		}
+		// The first half-step heads toward the second town. The low road
+		// is blocked by sea, the high one has five land tiles.
+		m.Map.Terrain[3][8] = terrain.TileOcean.Index(plane)
+		towns := []image.Point{{2, 8}, {8, 5}}
+		m.ConnectTowns(towns)
+		if len(m.ExtraMap) != 5 || !m.ContainsRoad(3, 7) || !m.ContainsRoad(5, 6) || !m.ContainsRoad(7, 5) {
+			t.Fatalf("plane %v: missing dry connection %v", plane, m.ExtraMap)
+		}
+		if m.ExtraMap[image.Pt(3, 7)][ExtraKindRoad].(*ExtraRoad).Enchanted != (plane == data.PlaneMyrror) {
+			t.Fatal("wrong plane road type")
+		}
+		clear(m.ExtraMap)
+		m.ConnectTowns([]image.Point{towns[1], towns[0]})
+		if len(m.ExtraMap) != 0 {
+			t.Fatal("reverse half-step should block the entire road")
+		}
+	}
+}

@@ -118,81 +118,56 @@ func (roadMap *RoadMap) DrawTileLayer2(screen *ebiten.Image, imageCache *util.Im
 func (game *Game) FindRoadPath(oldX int, oldY int, newX int, newY int, player *playerlib.Player, stack playerlib.PathStack, fog data.FogMap) pathfinding.Path {
     useMap := game.GetMap(stack.Plane())
 
-    if newY < 0 || newY >= useMap.Height() {
+    if oldY < 0 || oldY >= useMap.Height() || newY < 0 || newY >= useMap.Height() {
         return nil
     }
 
-    oldX = useMap.WrapX(oldX)
-    newX = useMap.WrapX(newX)
-
-    normalized := func (a image.Point) image.Point {
-        return image.Pt(useMap.WrapX(a.X), a.Y)
-    }
-
-    // check equality of two points taking wrapping into account
-    tileEqual := func (a image.Point, b image.Point) bool {
-        return normalized(a) == normalized(b)
-    }
-
+    start := image.Pt(useMap.WrapX(oldX), oldY)
+    end := image.Pt(useMap.WrapX(newX), newY)
     occupied := game.Model.routeBlockers(player, stack.Plane(), fog)
+    clearLand := func(p image.Point) bool {
+        return fog[p.X][p.Y] != data.FogTypeUnexplored && !useMap.GetTile(p.X, p.Y).Tile.IsWater()
+    }
+    blocked := func(p image.Point) bool {
+        return occupied[p] || useMap.GetEncounter(p.X, p.Y) != nil
+    }
 
-    tileCost := func (x1 int, y1 int, x2 int, y2 int) float64 {
-        x1 = useMap.WrapX(x1)
-        x2 = useMap.WrapX(x2)
-
-        if x1 < 0 || x1 >= useMap.Width() || y1 < 0 || y1 >= useMap.Height() {
-            return pathfinding.Infinity
+    // Human engineers survey a straight line, up to ten steps beyond
+    // the origin. Keep the HD safeguards against hidden terrain and
+    // accidental attacks. Do not search for a detour via existing roads.
+    if player.IsHuman() {
+        if fog[end.X][end.Y] == data.FogTypeUnexplored {
+            return nil
         }
-
-        if x2 < 0 || x2 >= useMap.Width() || y2 < 0 || y2 >= useMap.Height() {
-            return pathfinding.Infinity
-        }
-
-        if fog[x2][y2] == data.FogTypeUnexplored {
-            return pathfinding.Infinity
-        }
-
-        tile := useMap.GetTile(x2, y2)
-        if tile.Tile.IsWater() {
-            return pathfinding.Infinity
-        }
-
-        // FIXME: it might be more optimal to put the infinity cases into the neighbors function instead
-
-        // avoid encounters
-        encounter := useMap.GetEncounter(x2, y2)
-        if encounter != nil {
-            if !tileEqual(image.Pt(x2, y2), image.Pt(newX, newY)) {
-                return pathfinding.Infinity
+        line := useMap.RoadLine(start, end)
+        line = line[:min(len(line), 11)]
+        for i, p := range line {
+            if !clearLand(p) || (i > 0 && blocked(p)) {
+                return nil
             }
         }
+        return line
+    }
 
-        // avoid enemy units/cities
-        if !tileEqual(image.Pt(x2, y2), image.Pt(newX, newY)) && occupied[image.Pt(x2, y2)] {
+    // Computer crews minimize construction cost. Even an enchanted
+    // road costs one here, half the price of a new section. The order
+    // handler trims a foreign town from the end before anyone moves.
+    tileCost := func(_, _, x, y int) float64 {
+        p := image.Pt(x, y)
+        if !clearLand(p) || (p != end && blocked(p)) {
             return pathfinding.Infinity
         }
-
-        if tile.HasRoad() {
-            if stack.Plane() == data.PlaneMyrror {
-                // should non-corporeal engineers take more than 0 time to cross a road?
-                return 0
-            }
-            return 0.5
+        if useMap.ContainsRoad(x, y) {
+            return 1
         }
-
-        if x1 != x2 && y1 != y2 {
-            // make diagonals more expensive
-            return 1.1
-        }
-
-        return 1
+        return 2
     }
 
     neighbors := func (x int, y int) []image.Point {
         return pathfinding.NeighborsWrapX(x, y, useMap.Height(), useMap.WrapX)
     }
 
-    path, ok := pathfinding.FindPath(image.Pt(oldX, oldY), image.Pt(newX, newY), 10000, tileCost, neighbors, tileEqual)
+    path, ok := pathfinding.FindPath(start, end, 10000, tileCost, neighbors, pathfinding.PointEqual)
     if ok {
         return path
     }
@@ -368,9 +343,9 @@ func (game *Game) ShowRoadBuilder(yield coroutine.YieldFunc, engineerStack *play
                 text := fmt.Sprintf("Estimated construction time is %d turns.", roadTurns)
                 switch {
                 case selectedPoint.X < 0 && roadMap.ContainsRoad(engineerStack.X(), engineerStack.Y()):
-                    text = "Choose a destination on explored land."
+                    text = "Choose a straight route on explored land, up to 10 tiles."
                 case len(roadMap.CurrentRoad) == 0:
-                    text = "No route there. Choose a reachable tile on explored land."
+                    text = "Choose a clear line across explored land."
                 case roadTurns == 0:
                     text = "No new construction on this route."
                     for _, tile := range roadMap.CurrentRoad {
@@ -383,7 +358,7 @@ func (game *Game) ShowRoadBuilder(yield coroutine.YieldFunc, engineerStack *play
                     text = "One turn of construction."
                 }
                 if selectedPoint.X < 0 && !roadMap.ContainsRoad(engineerStack.X(), engineerStack.Y()) {
-                    text = "Build here or choose a destination. " + text
+                    text = "Build here or up to 10 tiles in a straight line. " + text
                 }
                 game.hd.taskText(dst, text)
             },
