@@ -98,16 +98,6 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 			}
 			army.Uncredited[u.Unit] = true
 		}
-		if u.Summoned {
-			// Combat-only troops still occupy a live battle slot for the
-			// city's raze decision, but have no place on the campaign map.
-			if u.GetHealth() > 0 {
-				m.SurvivingSummons++
-			}
-			u.Unit.AdjustHealth(-u.GetHealth())
-			lost++
-			continue
-		}
 		if !won && u.HasCurse(data.UnitCurseConfusion) && u.GetHealth() > 0 {
 			u.TakeDamage(u.GetHealth(), DamageNormal)
 		}
@@ -145,9 +135,22 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 			m.Erased[u.Unit] = true
 		} else if (!dead || held && u.DeathReason() == DamageNormal) && u.HasAbility(data.AbilityRegeneration) {
 			u.regenerate()
-			if dead {
+			if dead && !u.Summoned {
 				army.RegeneratedUnits = append(army.RegeneratedUnits, u)
 			}
+		}
+		if u.Summoned {
+			// Count live battle slots after control and regeneration. Even
+			// temporary troops use room during raising and the raze decision.
+			if u.GetHealth() > 0 {
+				m.SurvivingSummons++
+				alive++
+			}
+			// The later cleanup still credits the loser's combat-only troops
+			// as casualties and leaves no permanent unit on the map.
+			u.Unit.AdjustHealth(-u.GetHealth())
+			lost++
+			continue
 		}
 		if won && raisedEnemy && u.GetHealth() <= 0 {
 			u.animatedBy.RaisedLosses = append(u.animatedBy.RaisedLosses, u.Unit)

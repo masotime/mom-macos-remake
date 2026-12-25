@@ -233,3 +233,35 @@ func TestAnimatedRegenerationFollowsCaster(t *testing.T) {
 		}
 	}
 }
+
+func TestSummonReservesRoomUntilRaisingIsOver(t *testing.T) {
+	for _, damage := range []DamageType{DamageNormal, DamageUndead} {
+		for _, tc := range []struct{ fallen, regeneration bool }{{}, {true, false}, {true, true}} {
+			m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSwordsmen)
+			a := m.DefendingArmy
+			a.Player.(*player.Player).AddEnchantment(data.EnchantmentZombieMastery)
+			for range 7 {
+				a.AddNoncombatant(units.MakeOverworldUnit(units.Trireme, 1, 1, data.PlaneArcanus))
+			}
+			temporary := a.AddUnit(units.MakeOverworldUnit(units.FireElemental, 1, 1, data.PlaneArcanus))
+			temporary.Team, temporary.Model, temporary.Summoned = TeamDefender, m, true
+			if tc.regeneration {
+				temporary.Enchantments = []data.UnitEnchantment{data.UnitEnchantmentRegeneration}
+			}
+			if tc.fallen {
+				temporary.TakeDamage(temporary.GetHealth(), DamageNormal)
+				a.KillUnit(temporary)
+			}
+			body := m.AttackingArmy.units[0]
+			body.TakeDamage(body.GetHealth(), damage)
+			m.AttackingArmy.KillUnit(body)
+			m.FinishCombat(CombatStateDefenderWin)
+			room := tc.fallen && !tc.regeneration
+			if (len(m.ZombieSources) == 1) != (room && damage == DamageNormal) ||
+				(len(m.UndeadUnits) == 1) != (room && damage == DamageUndead) ||
+				temporary.GetHealth() != 0 || m.DefeatedAttackers != 1 {
+				t.Errorf("damage %v, summon %+v, zombies %d, drained %d", damage, tc, len(m.ZombieSources), len(m.UndeadUnits))
+			}
+		}
+	}
+}
