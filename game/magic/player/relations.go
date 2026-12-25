@@ -109,9 +109,15 @@ func (r *Relationship) recoverInterest(towardRival bool, roll func(int) int) {
 	}
 }
 
-func (r *Relationship) drift(turn uint64, roll, amount int) int {
+func (r *Relationship) drift(turn uint64, roll func(int) int) int {
 	v := r.VisibleRelation
-	if r.PendingAction || roll <= max(v, -v) {
+	if 1+roll(105) <= max(v, -v) {
+		return v
+	}
+	amount := 1 + roll(2)
+	// A message can have no weight. Only the signed reaction holds
+	// relations steady, and the check follows the conditional d2.
+	if r.ActionStrength != 0 {
 		return v
 	}
 	if v < r.StartingRelation {
@@ -156,19 +162,25 @@ func (p *Player) DriftWith(other *Player, turn uint64) {
 		return
 	}
 	a, b := p.reaction(other), other.reaction(p)
-	v := b.drift(turn, 1+dice.IntN(105), 1+dice.IntN(2))
+	v := b.drift(turn, dice.IntN)
 	a.VisibleRelation, b.VisibleRelation = v, v
-	a.PendingAction, b.PendingAction = false, false
 }
 
 // Negotiation interest recovers after proposals. Truces tick earlier, after movement.
 func (p *Player) RecoverInterestWith(other *Player) {
+	if p == other || p.IsNeutral() || other.IsNeutral() {
+		return
+	}
+	a, b := p.reaction(other), other.reaction(p)
 	if p.diplomaticPair(other) {
 		// Both sides get +10 below 100. The extra d5 rolls and the
 		// peace cap start at column 1, skipping only the human target.
-		p.reaction(other).recoverInterest(other.IsAI(), dice.IntN)
-		other.reaction(p).recoverInterest(p.IsAI(), dice.IntN)
+		a.recoverInterest(other.IsAI(), dice.IntN)
+		b.recoverInterest(p.IsAI(), dice.IntN)
 	}
+	// Discard the amount and message even if no meeting took place.
+	a.PendingAction, a.ActionStrength = false, 0
+	b.PendingAction, b.ActionStrength = false, 0
 }
 
 func (r *Relationship) scaledChange(amount int, personality Personality) int {

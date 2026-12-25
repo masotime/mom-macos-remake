@@ -125,17 +125,51 @@ func TestDiplomaticReactions(t *testing.T) {
 }
 
 func TestRelationDrift(t *testing.T) {
+	highest := func(n int) int { return n - 1 }
 	r := Relationship{StartingRelation: 10, VisibleRelation: 9}
-	if r.drift(5, 105, 2) != 10 || r.drift(5, 9, 2) != 9 {
+	if r.drift(5, highest) != 10 || r.drift(5, func(n int) int {
+		if n != 105 {
+			t.Fatal("a failed drift check spent a second roll")
+		}
+		return 8
+	}) != 9 {
 		t.Error("pull to baseline")
 	}
 	r.VisibleRelation = 11
-	if r.drift(9, 105, 2) != 11 || r.drift(10, 105, 2) != 10 {
+	if r.drift(9, highest) != 11 || r.drift(10, highest) != 10 {
 		t.Error("positive excess should decay only on tenth turn")
 	}
 	r.PendingAction = true
-	if r.drift(10, 105, 2) != 11 {
-		t.Error("pending action did not suspend drift")
+	if r.drift(10, highest) != 10 {
+		t.Error("message with no reaction blocked drift")
+	}
+	r.PendingAction = false
+	for _, amount := range []int{-9, 13} {
+		r.ActionStrength = amount
+		if r.drift(10, highest) != 11 {
+			t.Errorf("pending amount %d should suspend drift without a message", amount)
+		}
+	}
+}
+
+func TestReactionClearedAfterAudiences(t *testing.T) {
+	human, rival := testDiplomats()
+	a, b := human.reaction(rival), rival.reaction(human)
+	a.PendingAction, a.ActionStrength = true, -12
+	b.VisibleRelation, b.StartingRelation, b.ActionStrength = -30, 0, 7
+	human.DriftWith(rival, 20)
+	if a.VisibleRelation != -30 || b.VisibleRelation != -30 || !a.PendingAction || a.ActionStrength != -12 || b.ActionStrength != 7 {
+		t.Fatalf("pending audience lost before negotiation: %+v, %+v", a, b)
+	}
+	human.RecoverInterestWith(rival)
+	if a.PendingAction || b.PendingAction || a.ActionStrength != 0 || b.ActionStrength != 0 {
+		t.Fatal("reaction carried over to another month")
+	}
+	rival.Banished = true
+	a.ActionStrength, b.PendingAction = -3, true
+	human.RecoverInterestWith(rival)
+	if a.ActionStrength != 0 || b.PendingAction {
+		t.Fatal("no audience in exile should still clear old reactions")
 	}
 }
 

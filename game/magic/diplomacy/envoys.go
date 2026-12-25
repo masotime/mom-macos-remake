@@ -337,7 +337,6 @@ func considerPeace(r *player.Relationship, modifier, strength int, roll func(int
 func responseToPlayer(human, rival *player.Player, turn int) *Envoy {
 	r := human.PlayerRelations[rival]
 	v := r.ActionStrength
-	r.ActionStrength = 0
 	if r.Treaty == data.TreatyWar {
 		if considerPeace(r, rival.Personality.Modifier(), v, dice.IntN) {
 			return &Envoy{Rival: rival, treaty: data.TreatyNone}

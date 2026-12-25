@@ -14,10 +14,14 @@ func TestInterestAfterLastAudience(t *testing.T) {
 		human.AwarePlayer(rival)
 		r := human.PlayerRelations[rival]
 		r.TreatyInterest = 100
+		r.PendingAction, r.ActionStrength = true, -13
 		r.TradeInterest = 50
 		g.Model.Events = make(chan GameEvent, capacity)
 		g.Model.deliverEnvoys([]*diplomacy.Envoy{{Rival: rival}, {Rival: rival}})
 		for i := range capacity {
+			if !r.PendingAction || r.ActionStrength != -13 {
+				t.Fatal("lost the incident before the final audience")
+			}
 			if r.TradeInterest != 50 {
 				t.Fatal("interest recovered before the last reply")
 			}
@@ -29,6 +33,9 @@ func TestInterestAfterLastAudience(t *testing.T) {
 				t.Fatal("missing continuation")
 			}
 			e.afterAudience()
+		}
+		if r.PendingAction || r.ActionStrength != 0 {
+			t.Fatal("incident persisted after diplomacy")
 		}
 		if r.TradeInterest != 60 || (capacity > 0 && r.TreatyInterest != 80) {
 			t.Errorf("capacity %d: %+v", capacity, r)
