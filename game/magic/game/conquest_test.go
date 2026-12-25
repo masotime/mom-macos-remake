@@ -500,3 +500,49 @@ func TestCaptureAddsToSignedFame(t *testing.T) {
 		}
 	}
 }
+
+func TestExiledCircleAfterReload(t *testing.T) {
+	for _, plane := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		g, human, rival, _ := conquestFixture()
+		tower := conquestTown(rival, 1, true)
+		tower.RemoveBuilding(building.BuildingSummoningCircle)
+		for _, world := range []data.Plane{plane, plane.Opposite()} {
+			site := city.MakeCity("Outlying", 2, 1, rival.Wizard.Race, nil, &NoCatchment{}, &NoServices{}, rival)
+			site.Plane, site.Population = world, 4000
+			rival.AddCity(site)
+		}
+		displaced := rival.FindCity(2, 1, plane)
+		displaced.AddBuilding(building.BuildingSummoningCircle)
+		rival.Mana, rival.CastingSkillPower = 2000, 1600
+		g.takeCity(human, rival, tower, cityCaptured)
+		if !rival.Banished || rival.FindSummoningCity() != nil {
+			t.Fatal("circle stayed active during exile")
+		}
+		// Older imports rebuilt the circle from stale coordinates even
+		// though the wizard no longer had an active fortress.
+		displaced.AddBuilding(building.BuildingSummoningCircle)
+		restore := func(p *player.Player) *player.Player {
+			saved := player.SerializePlayer(p)
+			q, cities, _ := player.ReconstructPlayer(&saved, g.Model, g.Model.allSpells, nil, &NoServices{})
+			cities(nil, nil)
+			for _, c := range q.Cities {
+				c.CatchmentProvider = &NoCatchment{}
+			}
+			return q
+		}
+		p := restore(rival)
+		if !p.Banished || p.CastingSpell.Name != "Spell of Return" || p.FindSummoningCity() != nil || p.FindFortressCity() != nil {
+			t.Fatal("stale circle came back during exile", plane)
+		}
+		town := p.FindCity(2, 1, plane.Opposite())
+		if town == nil || p.FindCity(2, 1, plane) == nil {
+			t.Fatal("lost town")
+		}
+		returnCapital(p, town)
+		p = restore(p)
+		home := p.FindCity(2, 1, plane.Opposite())
+		if home == nil || p.Banished || !home.HasFortress() || !home.HasSummoningCircle() || p.FindCity(2, 1, plane).HasSummoningCircle() {
+			t.Fatal("lost circle after return", plane)
+		}
+	}
+}

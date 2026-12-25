@@ -595,6 +595,12 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
 
     initializeCities := func(arcanusMap *maplib.Map, myrrorMap *maplib.Map) {
         player.Cities = reconstructCities(serialized.Cities, arcanusMap, myrrorMap, cityServices, player, buildingInfo)
+        // Older DOS imports could materialize a displaced circle in exile.
+        if player.Banished || player.Defeated {
+            for _, town := range player.Cities {
+                town.RemoveBuilding(buildinglib.BuildingSummoningCircle)
+            }
+        }
     }
 
     initializeRelations := func(allPlayers []*Player) {

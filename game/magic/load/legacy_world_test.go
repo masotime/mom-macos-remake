@@ -291,7 +291,7 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 				}
 			}
 			if save.Fortresses[i].Active == 0 {
-				if p.Banished != (expected.CastingSpellIndex == 214) || p.Defeated == p.Banished {
+				if p.FindSummoningCity() != nil || p.Banished != (expected.CastingSpellIndex == 214) || p.Defeated == p.Banished {
 					t.Fatal("inactive fortress", i)
 				}
 			}

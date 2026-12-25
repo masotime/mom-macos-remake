@@ -519,11 +519,17 @@ func (saveGame *SaveGame) convertCities(player *playerlib.Player, playerIndex in
                 buildings.Insert(building)
             }
         }
-        if playerIndex != neutralSlot && cityData.X == saveGame.Fortresses[playerIndex].X && cityData.Y == saveGame.Fortresses[playerIndex].Y && cityData.Plane == saveGame.Fortresses[playerIndex].Plane && saveGame.Fortresses[playerIndex].Active == 1 {
-            buildings.Insert(buildinglib.BuildingFortress)
-        }
-        if playerIndex != neutralSlot && int16(cityData.X) == saveGame.PlayerData[playerIndex].SummonX && int16(cityData.Y) == saveGame.PlayerData[playerIndex].SummonY && int16(cityData.Plane) == saveGame.PlayerData[playerIndex].SummonPlane {
-            buildings.Insert(buildinglib.BuildingSummoningCircle)
+        // DOS retains the coordinates during exile, including a circle
+        // moved away from the capital. Neither building is active then.
+        if playerIndex != neutralSlot && saveGame.Fortresses[playerIndex].Active == 1 {
+            fort := saveGame.Fortresses[playerIndex]
+            if cityData.X == fort.X && cityData.Y == fort.Y && cityData.Plane == fort.Plane {
+                buildings.Insert(buildinglib.BuildingFortress)
+            }
+            wizard := &saveGame.PlayerData[playerIndex]
+            if int16(cityData.X) == wizard.SummonX && int16(cityData.Y) == wizard.SummonY && int16(cityData.Plane) == wizard.SummonPlane {
+                buildings.Insert(buildinglib.BuildingSummoningCircle)
+            }
         }
 
         enchantments := set.MakeSet[citylib.Enchantment]()

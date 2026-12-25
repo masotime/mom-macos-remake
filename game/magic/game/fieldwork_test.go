@@ -7,7 +7,6 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/pathfinding"
-	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
@@ -22,7 +21,7 @@ func roundTripFieldwork(t *testing.T, m *GameModel) *GameModel {
 	if err := json.Unmarshal(raw, &saved); err != nil {
 		t.Fatal(err)
 	}
-	return MakeModelFromSerialized(&saved, nil, nil, spellbook.Spells{}, m.ArtifactPool, m.BuildingInfo, m.ArcanusMap.Data)
+	return MakeModelFromSerialized(&saved, nil, nil, m.allSpells, m.ArtifactPool, m.BuildingInfo, m.ArcanusMap.Data)
 }
 
 func TestRoadCrewAndSaving(t *testing.T) {
