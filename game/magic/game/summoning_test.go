@@ -42,7 +42,7 @@ func TestResurrectionAtMovedCircle(t *testing.T) {
 	}
 	altar.AddBuilding(building.BuildingSummoningCircle)
 	g.doCastSpell(p, spell)
-	if h.Status != hero.StatusEmployed || h.GetPlanePoint() != altar.GetPlanePoint() || g.Model.Plane != altar.Plane || torin.Status != hero.StatusDead {
+	if h.Status != hero.StatusEmployed || h.GetPlanePoint() != altar.GetPlanePoint() || g.Model.Plane != altar.Plane || torin.Status != hero.StatusAvailable || torin.GetExperience() != 20 {
 		t.Fatal("automatic resurrection", h.Status, h.GetPlanePoint())
 	}
 	if h.GetName() != "Fallow" || h.GetExperience() != 47 || h.GetHealth() != h.GetMaxHealth() || h.HasEnchantment(data.UnitEnchantmentBless) || h.Equipment[0] != nil || h.GetMovesLeft(true).IsZero() {
@@ -67,23 +67,27 @@ func TestResurrectionAtMovedCircle(t *testing.T) {
 }
 
 func TestRivalRestoresLastDeadRank(t *testing.T) {
-	for _, warlord := range []bool{false, true} {
+	for bonuses := range 4 {
 		g, _, p, _ := turnWorld()
 		c := p.GetCities()[0]
 		c.AddBuilding(building.BuildingFortress)
 		want := 20
-		if warlord {
+		if bonuses&1 != 0 {
 			p.Wizard.Retorts = []data.Retort{data.RetortWarlord}
-			want = 60
+		}
+		if bonuses&2 != 0 {
+			p.AddEnchantment(data.EnchantmentCrusade)
 		}
 		h := lostHero(t, p, hero.HeroFang)
 		other := lostHero(t, p, hero.HeroBrax)
 		lostHero(t, p, hero.HeroTorin)
-		p.Wizard.Retorts = nil
 		if h.GetExperience() != want || h.GetHealth() != 0 {
 			t.Fatal("recorded rank", h.GetExperience(), h.GetHealth())
 		}
 		g.doCastSpell(p, spellbook.Spell{Name: "Resurrection"})
+		if h.GetHeroExperienceLevel() != units.GetHeroExperienceLevel(47, bonuses&1 != 0, bonuses&2 != 0) {
+			t.Errorf("promotions counted twice with bonuses %d", bonuses)
+		}
 		if h.Status != hero.StatusEmployed || other.Status != hero.StatusDead || h.GetPlanePoint() != c.GetPlanePoint() || h.GetExperience() != want || h.GetHealth() != h.GetMaxHealth() {
 			t.Fatal("rival resurrection", h.Status, h.GetExperience(), h.GetPlanePoint())
 		}

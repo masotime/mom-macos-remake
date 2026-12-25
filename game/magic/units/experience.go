@@ -198,6 +198,12 @@ func (level HeroExperienceLevel) ExperienceRequired(warlordRetort bool, crusade 
     return 0
 }
 
+// HireExperience is the XP of a new hire, including a returning Chosen.
+// Ordinary Resurrection uses the death record without this rank-six cap.
+func (level HeroExperienceLevel) HireExperience() int {
+    return min(level, ExperienceGrandLord).ExperienceRequired(false, false)
+}
+
 func GetHeroExperienceLevel(experience int, warlordRetort bool, crusade bool) HeroExperienceLevel {
     levels := []HeroExperienceLevel{
         ExperienceHero, ExperienceMyrmidon, ExperienceCaptain,

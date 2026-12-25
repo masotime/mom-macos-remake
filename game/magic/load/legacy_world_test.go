@@ -14,6 +14,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/game"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
@@ -241,6 +242,27 @@ func verifyImported(t *testing.T, save *SaveGame, m *game.GameModel) {
 				kind := units.FromRoster(int(save.Units[officer.Unit].TypeIndex))
 				if got == nil || !kind.Equals(got.GetRawUnit()) || got != p.HeroPool[got.HeroType] || p.FindStackByUnit(got) == nil {
 					t.Fatal("misplaced hero", i, j)
+				}
+			}
+			for j, entry := range save.HeroData[i] {
+				if entry.Level == -20 { // in service or unavailable
+					continue
+				}
+				h := p.HeroPool[getHeroType(uint8(j))]
+				status, rank := hero.StatusAvailable, int(entry.Level)
+				if rank < 0 {
+					// Some diagnostic files fill unused records with a
+					// repeated byte. Check bounded recovery for those too.
+					status, rank = hero.StatusDead, min(-rank-1, 8)
+				} else {
+					rank = min(rank, 6)
+				}
+				want := units.HeroExperienceLevel(rank).ExperienceRequired(false, false)
+				if i == 0 && status == hero.StatusDead {
+					want = min(1000, max(0, int(save.HeroNames[j].Experience)))
+				}
+				if h == nil || h.Status != status || h.GetExperience() != want {
+					t.Fatal("lost hire or resurrection record", i, j, entry.Level, want)
 				}
 			}
 			if p.HostilityReview != int(int16(expected.ReevaluateHostilityCountdown)) {

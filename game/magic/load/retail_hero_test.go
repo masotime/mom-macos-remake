@@ -88,3 +88,29 @@ func TestImportedHeroPool(t *testing.T) {
 		t.Fatalf("lost rank or skills %+v", z)
 	}
 }
+
+func TestImportedResurrectionVersusRehire(t *testing.T) {
+	g := SaveGame{HeroData: [][]HeroData{make([]HeroData, NumHeroes), make([]HeroData, NumHeroes)}, HeroNames: make([]HeroNameData, NumHeroes)}
+	for i := 0; i < 2; i++ {
+		g.HeroData[i][0].Level = -2
+		g.HeroData[i][1].Level = 1
+		g.HeroData[i][34].Level = 8
+	}
+	for _, i := range []int{0, 1, 34} {
+		g.HeroNames[i] = HeroNameData{Name: []byte("Fallow"), Experience: 47}
+	}
+	for i := 0; i < 2; i++ {
+		pool := g.heroPool(i)
+		dead, hire, chosen := pool[getHeroType(0)], pool[getHeroType(1)], pool[hero.HeroTorin]
+		want := 20
+		if i == 0 {
+			want = 47
+			if dead.GetName() != "Fallow" {
+				t.Fatal("lost human resurrection name")
+			}
+		}
+		if dead.Status != hero.StatusDead || dead.GetExperience() != want || hire.GetExperience() != 20 || chosen.GetExperience() != 450 {
+			t.Errorf("wizard %d: dead %d, hire %d, Chosen %d", i, dead.GetExperience(), hire.GetExperience(), chosen.GetExperience())
+		}
+	}
+}

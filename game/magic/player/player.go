@@ -806,7 +806,11 @@ func (player *Player) PreviewHero(candidate *herolib.Hero) *herolib.Hero {
 func (player *Player) prepareHero(hero *herolib.Hero, x int, y int, plane data.Plane) {
     // Preserve earned experience. Warlord and Crusade shift rank without spending XP.
     experience := hero.GetExperience()
-    if hero.Status == herolib.StatusDead {
+    if hero.HeroType == herolib.HeroTorin {
+        // Older native campaigns can still have the Chosen marked dead.
+        clear(hero.Equipment[:])
+        experience = units.GetHeroExperienceLevel(experience, false, false).HireExperience()
+    } else if hero.Status == herolib.StatusDead {
         clear(hero.Equipment[:])
         if player.IsAI() {
             // Older HD saves also stored fractional progress for rivals.
@@ -1785,13 +1789,23 @@ func (player *Player) RemoveUnit(unit units.StackUnit) {
 
     for i := 0; i < len(player.Heroes); i++ {
         if player.Heroes[i] == unit {
-            if player.Heroes[i].Status == herolib.StatusEmployed {
-                player.Heroes[i].SetStatus(herolib.StatusAvailable)
-                player.Heroes[i].ResetOwner()
-            } else if h := player.Heroes[i]; h.Status == herolib.StatusDead && player.IsAI() {
-                // DOS records the rank at death, including active rank bonuses.
-                // Only the human hero names table stores exact XP.
-                h.Experience = h.GetHeroExperienceLevel().ExperienceRequired(false, false)
+            h := player.Heroes[i]
+            switch {
+            case h.Status == herolib.StatusEmployed:
+                h.SetStatus(herolib.StatusAvailable)
+                h.ResetOwner()
+            case h.HeroType == herolib.HeroTorin:
+                // Incarnation always recruits the Chosen again, even after
+                // permanent destruction. Leave no survivor for battle XP.
+                h.SetStatus(herolib.StatusAvailable)
+                clear(h.Equipment[:])
+                h.Experience = units.GetHeroExperienceLevel(h.GetExperience(), false, false).HireExperience()
+                h.ResetOwner()
+                h.Damage = h.GetMaxHealth()
+            case h.Status == herolib.StatusDead && player.IsAI():
+                // Store earned rank before Warlord, Crusade or Heroism.
+                // The current promotions apply once, on resurrection.
+                h.Experience = units.GetHeroExperienceLevel(h.GetExperience(), false, false).ExperienceRequired(false, false)
                 h.ResetOwner()
                 h.Damage = h.GetMaxHealth()
             }

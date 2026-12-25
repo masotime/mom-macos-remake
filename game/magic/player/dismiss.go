@@ -14,10 +14,10 @@ func (p *Player) DismissUnit(u units.StackUnit) {
 		p.RemoveUnit(u)
 		return
 	}
-	rank := min(units.ExperienceGrandLord, units.GetHeroExperienceLevel(h.GetExperience(), false, false))
+	rank := units.GetHeroExperienceLevel(h.GetExperience(), false, false)
 	p.RemoveUnit(h)
 	clear(h.Equipment[:])
 	h.OverworldUnit = units.MakeOverworldUnit(h.GetRawUnit(), h.GetX(), h.GetY(), h.GetPlane())
 	h.SetParent(h)
-	h.AddExperience(rank.ExperienceRequired(false, false))
+	h.AddExperience(rank.HireExperience())
 }

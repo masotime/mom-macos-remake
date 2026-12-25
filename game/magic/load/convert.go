@@ -661,19 +661,22 @@ func (saveGame *SaveGame) heroPool(index int) map[herolib.HeroType]*herolib.Hero
         if i >= NumHeroes { break }
         h := herolib.MakeHeroSimple(getHeroType(uint8(i)))
         setHeroData(h, &record)
-        level := int(record.Level)
-        if level < 0 { level = -level - 1 }
-        xp := units.HeroExperienceLevel(min(level, int(units.ExperienceDemiGod))).ExperienceRequired(false, false)
-        if index == 0 && i < len(saveGame.HeroNames) {
-            name := saveGame.HeroNames[i]
-            if n,_,_ := bytes.Cut(name.Name, []byte{0}); len(n) > 0 { h.SetName(string(n)) }
-            xp = int(name.Experience)
-        }
-        h.AddExperience(max(0, xp))
-        if record.Level == -20 {
+        switch {
+        case record.Level == -20:
             h.SetStatus(herolib.StatusUnavailable)
-        } else if record.Level < 0 {
+        case record.Level < 0:
+            rank := min(units.HeroExperienceLevel(-int(record.Level)-1), units.ExperienceDemiGod)
+            xp := rank.ExperienceRequired(false, false)
+            // Only a human Resurrection restores the personal XP record.
+            if index == 0 && i < len(saveGame.HeroNames) {
+                name := saveGame.HeroNames[i]
+                if n,_,_ := bytes.Cut(name.Name, []byte{0}); len(n) > 0 { h.SetName(string(n)) }
+                xp = int(name.Experience)
+            }
+            h.AddExperience(max(0, xp))
             h.SetStatus(herolib.StatusDead)
+        default:
+            h.AddExperience(units.HeroExperienceLevel(record.Level).HireExperience())
         }
         pool[h.HeroType] = h
     }

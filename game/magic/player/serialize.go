@@ -366,11 +366,13 @@ func reconstructEnchantments(enchantmentNames []string) *set.Set[data.Enchantmen
     return out
 }
 
-func reconstructHeroPool(serialized []herolib.SerializedHeroUnit, allSpells spellbook.Spells, globalEnchantmentProvider units.GlobalEnchantmentProvider, experienceInfo units.ExperienceInfo) map[herolib.HeroType]*herolib.Hero {
+// A candidate's asking price and training on refusal use only earned
+// ranks. Employed heroes get the wizard's promotions in reconstructHeroes.
+func reconstructHeroPool(serialized []herolib.SerializedHeroUnit, allSpells spellbook.Spells) map[herolib.HeroType]*herolib.Hero {
     out := make(map[herolib.HeroType]*herolib.Hero)
 
     for _, serializedHero := range serialized {
-        hero := herolib.ReconstructHero(&serializedHero, allSpells, globalEnchantmentProvider, experienceInfo)
+        hero := herolib.ReconstructHero(&serializedHero, allSpells, &units.NoEnchantments{}, &units.NoExperienceInfo{})
         out[hero.HeroType] = hero
     }
 
@@ -554,7 +556,7 @@ func ReconstructPlayer(serialized *SerializedPlayer, globalEnchantmentsProvider 
         }
     }
 
-    player.HeroPool = reconstructHeroPool(serialized.HeroPool, allSpells, player.MakeUnitEnchantmentProvider(), player.MakeExperienceInfo())
+    player.HeroPool = reconstructHeroPool(serialized.HeroPool, allSpells)
     player.Heroes = reconstructHeroes(serialized.HeroUnits, allSpells, player.MakeUnitEnchantmentProvider(), player.MakeExperienceInfo())
     restoreSlots(player.Heroes[:], serialized.HeroSlots)
     restoreSlots(player.VaultEquipment[:], serialized.VaultSlots)

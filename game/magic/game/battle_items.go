@@ -46,9 +46,6 @@ func gatherItems(m *combat.CombatModel, strategic bool, attacker, defender *play
 			if m.Erased[u] || h.IsUndead() {
 				h.SetStatus(hero.StatusUnavailable)
 			}
-			if h.HeroType == hero.HeroTorin {
-				h.SetStatus(hero.StatusAvailable)
-			}
 			for i, item := range h.Equipment {
 				if item == nil {
 					continue
