@@ -101,3 +101,27 @@ func TestRaidGoal(t *testing.T) {
 	check(near, near, far, direct)
 	check(across, across, diagonal) // the previous goal no longer exists
 }
+
+func TestMonsterRollsUseRosterNumbers(t *testing.T) {
+	// A transport, an over-budget unit, a different realm and a valid
+	// creature. A shortlist changes both the odds and the next die.
+	candidates := []int{190, 196, 155, 197}
+	rolls := 0
+	group := rampage(data.SorceryMagic, 120, func(n int) int {
+		if n != 47 || rolls >= len(candidates) {
+			t.Fatalf("draw %d used d%d", rolls+1, n)
+		}
+		rolls++
+		return candidates[rolls-1] - 151
+	})
+	if len(group) != 1 || group[0].GetId() != units.FromRoster(197).GetId() || rolls != 4 {
+		t.Fatal("unexpected group or draws", len(group), rolls)
+	}
+	for _, budget := range []int{25, 2000} {
+		rolls = 0
+		group = rampage(data.ArcaneMagic, budget, func(int) int { rolls++; return 154 - 151 })
+		if rolls != 2000 || len(group) != min(9, budget/30) {
+			t.Fatal("attempt limit or party size", budget, rolls, len(group))
+		}
+	}
+}

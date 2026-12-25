@@ -237,19 +237,37 @@ func deployBandMember(self *player.Player, dest data.PlanePoint, u units.Unit, x
 	return self.CreateUnit(member) != nil
 }
 
+// Keep every die face in roster order. The nine-bit die favors the
+// first 42 faces slightly. Zero cost marks a rejected face.
+const firstMonsterRoll = 151
+
+type monsterFace struct {
+	realm data.MagicType
+	cost  int
+}
+
+var monsterRolls = func() [47]monsterFace {
+	var rolls [47]monsterFace
+	for i := range rolls {
+		u := units.FromRoster(firstMonsterRoll + i)
+		if u.Race == data.RaceFantastic && !u.HasAbility(data.AbilityTransport) {
+			rolls[i].realm, rolls[i].cost = u.Realm, u.StrategicCost()
+		}
+	}
+	return rolls
+}()
+
 func rampage(realm data.MagicType, budget int, roll func(int) int) []units.Unit {
 	var out []units.Unit
-	pool := units.UnitsByRealm(realm)
-	for budget >= 25 && len(out) < data.MaxUnitsInStack {
-		pool = slices.DeleteFunc(pool, func(u units.Unit) bool {
-			return u.Race != data.RaceFantastic || u.HasAbility(data.AbilityTransport) || u.StrategicCost() <= 0 || u.StrategicCost() > budget
-		})
-		if len(pool) == 0 {
-			break
+	// Rejections still consume rolls after the ninth monster, as long
+	// as enough of the budget remains.
+	for attempt := 0; budget >= 25 && attempt < 2000; attempt++ {
+		i := roll(len(monsterRolls))
+		pick := monsterRolls[i]
+		if pick.realm == realm && pick.cost > 0 && pick.cost <= budget && len(out) < data.MaxUnitsInStack {
+			out = append(out, units.FromRoster(firstMonsterRoll+i))
+			budget -= pick.cost
 		}
-		u := pool[roll(len(pool))]
-		out = append(out, u)
-		budget -= u.StrategicCost()
 	}
 	return out
 }
