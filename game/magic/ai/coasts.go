@@ -18,6 +18,8 @@ type coastPlan struct {
 	shores                       []shore
 	area, value                  int
 	own, ally, foreign, priority bool
+	prior                        player.IslandStatus
+	objective                    bool
 }
 
 type crossingPlan struct {
@@ -86,6 +88,50 @@ func warWeight(value, distance int, war, priority bool) int {
 	return w
 }
 
+func (b *coastPlan) status() player.IslandStatus {
+	switch {
+	case b.land.staging:
+		return player.IslandStaging
+	case !b.land.hasTargets:
+		return player.IslandNoTargets
+	case b.own && b.land.dominant():
+		return player.IslandHeld
+	case b.own:
+		return player.IslandContested
+	case b.ally:
+		return player.IslandAvoid
+	default:
+		return player.IslandUnsettled
+	}
+}
+
+func (n *crossingPlan) recordIslands() {
+	var reports []player.IslandReport
+	for _, b := range n.islands {
+		if len(b.shores) > 0 {
+			reports = append(reports, player.IslandReport{Point: b.shores[0].beach, Status: b.status()})
+		}
+	}
+	n.p.IslandReports[n.z] = reports
+}
+
+// Retention and drawing a new target use different tests. In particular,
+// neutral cities can attract a fresh attack even in wartime, but cannot
+// keep an expedition on a held island after the war enemy leaves.
+func (b *coastPlan) retain() bool {
+	if b == nil || len(b.shores) == 0 {
+		return false
+	}
+	switch b.prior {
+	case player.IslandNoTargets:
+		return false
+	case player.IslandHeld, player.IslandAvoid, player.IslandStaging:
+		return b.objective
+	default:
+		return true
+	}
+}
+
 func (n *crossingPlan) chooseTheater() {
 	enemies := n.w.GetEnemies(n.p)
 	var foe *player.Player
@@ -128,6 +174,9 @@ func (n *crossingPlan) chooseTheater() {
 				continue
 			}
 			b.foreign = true
+			if v == foe || foe == nil && (v.IsNeutral() || r != nil && r.Hostility >= player.HostilityAnnoyed) {
+				b.objective = true
+			}
 			if r != nil && r.Treaty == data.TreatyAlliance {
 				b.ally = true
 			}
@@ -140,6 +189,18 @@ func (n *crossingPlan) chooseTheater() {
 				}
 			}
 		}
+	}
+	for _, report := range n.p.IslandReports[n.z] {
+		if b := n.province(report.Point); b != nil {
+			b.prior = report.Status
+		}
+	}
+	if old := n.p.WarCoast[n.z]; old != nil {
+		if b := n.province(*old); b.retain() {
+			n.target = b
+			return
+		}
+		n.p.WarCoast[n.z] = nil
 	}
 	weights := make([]int, len(n.islands))
 	valued := false
@@ -155,22 +216,16 @@ func (n *crossingPlan) chooseTheater() {
 		valued = valued || weights[i] > 0
 	}
 	if !valued {
+		var home *coastPlan
+		if c := n.p.FindFortressCity(); c != nil && c.Plane == n.z {
+			home = n.province(image.Pt(c.X, c.Y))
+		}
 		for i, b := range n.islands {
-			if !b.own && !b.ally && b.area >= 10 && len(b.shores) > 0 {
+			if b != home && b.prior != player.IslandHeld && b.prior != player.IslandNoTargets &&
+				!b.ally && b.area >= 10 && len(b.shores) > 0 {
 				weights[i] = b.area
 			}
 		}
-	}
-	// A save keeps a coordinate rather than a transient continent index.
-	// Re-resolve it each month in case a volcano changed the shoreline.
-	if old := n.p.WarCoast[n.z]; old != nil {
-		if b := n.province(*old); b != nil {
-			if idx := slices.Index(n.islands, b); idx >= 0 && weights[idx] > 0 {
-				n.target = b
-				return
-			}
-		}
-		n.p.WarCoast[n.z] = nil
 	}
 	if idx := classicDraw(weights, n.roll); idx >= 0 {
 		n.target = n.islands[idx]

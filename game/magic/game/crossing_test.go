@@ -87,6 +87,9 @@ func TestFerryCrossing(t *testing.T) {
 	if restored.WarCoast[z] == nil || *restored.WarCoast[z] != *p.WarCoast[z] {
 		t.Fatal("lost war destination")
 	}
+	if len(p.IslandReports[z]) == 0 || !slices.Equal(restored.IslandReports[z], p.IslandReports[z]) {
+		t.Fatal("lost the previous land assessment")
+	}
 	p = restored
 	p.AIBehavior = ai.MakeEnemy2AI()
 	loaded := p.FindStack(2, 4, z)

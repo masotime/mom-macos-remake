@@ -109,6 +109,7 @@ func (f *fieldPlan) expeditions() {
 	for _, n := range navy {
 		if n != nil {
 			n.sail(targets)
+			n.recordIslands()
 		}
 	}
 }

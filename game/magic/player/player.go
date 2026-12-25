@@ -322,6 +322,25 @@ func (power *WizardPower) TotalPower() int {
     return power.Army + power.Magic + power.SpellResearch
 }
 
+// A naval review uses last turn's land assessment. Anchor each record to
+// a known square because changing the coastline can renumber continents.
+type IslandStatus uint8
+
+const (
+    IslandUnrated IslandStatus = iota
+    IslandHeld
+    IslandContested
+    IslandUnsettled
+    IslandAvoid
+    IslandStaging
+    IslandNoTargets
+)
+
+type IslandReport struct {
+    Point image.Point
+    Status IslandStatus
+}
+
 type Player struct {
     // matrix the same size as the map containg information if the tile is explored,
     // unexplored or in the range of sight
@@ -384,6 +403,7 @@ type Player struct {
     HostilityReview int
     // Remember an explored landing on the chosen war continent per plane.
     WarCoast [2]*image.Point
+    IslandReports [2][]IslandReport
 
     // possible heros that can be employed. some heroes might be dead
     HeroPool map[herolib.HeroType]*herolib.Hero
