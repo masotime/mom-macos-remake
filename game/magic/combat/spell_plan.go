@@ -84,10 +84,8 @@ func (m *CombatModel) castingTarget(a *Army, s spellbook.Spell) (*ArmyUnit, bool
 		case 1, 15:
 			side = team
 		case 10, 21:
-			for e := data.CombatEnchantmentHighPrayer; e <= data.CombatEnchantmentWrack; e++ {
-				if e.Name() == s.Name && m.IsEnchantmentActive(e, team) {
-					return nil, false
-				}
+			if m.alreadyEnchanted(team, s) {
+				return nil, false
 			}
 			// Charges use this eligibility check without scoring the spell.
 			if s.Name == "True Light" || s.Name == "Darkness" {

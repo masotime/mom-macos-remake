@@ -8,24 +8,58 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 )
 
-// DOS 1.31 CMBMAGIC.c checks the controller and race before spending
-// anything on a normal-unit spell. Its scan includes inactive slots.
-// Keep that quirk separate from the picker, which sees only live units.
-func (m *CombatModel) normalTargetWarning(a *Army, spell spellbook.Spell) string {
-	if (spell.SpellType != 15 && spell.SpellType != 16) || a.IsAI() {
+func starFiresTarget(u *ArmyUnit) bool {
+	realm := u.GetRealm()
+	return u.hasFantasticRace() && (realm == data.DeathMagic || realm == data.ChaosMagic)
+}
+
+func (m *CombatModel) alreadyEnchanted(team Team, spell spellbook.Spell) bool {
+	for e := data.CombatEnchantmentHighPrayer; e <= data.CombatEnchantmentWrack; e++ {
+		if e.Name() == spell.Name {
+			return m.IsEnchantmentActive(e, team)
+		}
+	}
+	return false
+}
+
+// The manual spellbook rejects impossible choices before either side
+// spends mana or Counter Magic. AI proposals have their own eligibility test.
+func (m *CombatModel) manualSpellWarning(a *Army, spell spellbook.Spell) string {
+	if a.IsAI() {
 		return ""
 	}
 	target := m.GetTeamForArmy(a)
-	message := "No friendly normal units for " + spell.DisplayName() + "."
-	if spell.SpellType == 16 {
+	switch spell.Name {
+	case "Raise Dead", "Animate Dead":
+		if len(m.deadTargets(a, spell.Name == "Animate Dead")) == 0 {
+			return "There are no eligible units to revive."
+		}
+		return ""
+	}
+	if m.alreadyEnchanted(target, spell) {
+		return "That combat enchantment is already in effect."
+	}
+
+	// DOS also counts inactive slots here. The picker still only offers
+	// live units. Check control rather than the original army for Confusion.
+	matches := func(u *ArmyUnit) bool { return !u.hasFantasticRace() }
+	var message string
+	switch {
+	case spell.Name == "Star Fires":
+		target = oppositeTeam(target)
+		matches = starFiresTarget
+		message = "Star Fires needs an enemy Chaos or Death creature."
+	case spell.SpellType == 15:
+		message = "No friendly normal units for " + spell.DisplayName() + "."
+	case spell.SpellType == 16:
 		target = oppositeTeam(target)
 		message = "No enemy normal units for " + spell.DisplayName() + "."
+	default:
+		return ""
 	}
-	normal := func(u *ArmyUnit) bool {
-		return u.controller() == target && !u.hasFantasticRace()
-	}
+	eligible := func(u *ArmyUnit) bool { return u.controller() == target && matches(u) }
 	for _, side := range []*Army{m.AttackingArmy, m.DefendingArmy} {
-		if side != nil && (slices.ContainsFunc(side.deployed, normal) || slices.ContainsFunc(side.units, normal)) {
+		if side != nil && (slices.ContainsFunc(side.deployed, eligible) || slices.ContainsFunc(side.units, eligible)) {
 			return ""
 		}
 	}

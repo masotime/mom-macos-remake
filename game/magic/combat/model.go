@@ -3329,7 +3329,7 @@ func (model *CombatModel) invokeSpellAt(spellSystem SpellSystem, army *Army, uni
         return
     }
 
-    if warning := model.normalTargetWarning(army, spell); warning != "" {
+    if warning := model.manualSpellWarning(army, spell); warning != "" {
         model.Events <- &CombatEventMessage{Message: warning}
         return
     }
@@ -3411,15 +3411,6 @@ func (model *CombatModel) invokeSpellAt(spellSystem SpellSystem, army *Army, uni
         }
     }
 
-    targetFantasticDeathOrChaos := func (target *ArmyUnit) bool {
-        realm := target.GetRealm()
-        if target.hasFantasticRace() && (realm == data.ChaosMagic || realm == data.DeathMagic) {
-            return true
-        }
-
-        return false
-    }
-
     standardSummonUnit := func (unit units.Unit) func(int, int) {
         return func(x int, y int){
             model.summonUnit(army, x, y, unit, units.FacingDown, true)
@@ -3439,7 +3430,7 @@ func (model *CombatModel) invokeSpellAt(spellSystem SpellSystem, army *Army, uni
         case "Ice Bolt":
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, targetAny)
         case "Star Fires":
-            model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, targetFantasticDeathOrChaos)
+            model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, starFiresTarget)
         case "Psionic Blast":
             model.DoTargetUnitSpell(army, spell, TargetEnemy, standardUnitTarget, targetAny)
         case "Doom Bolt":

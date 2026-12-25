@@ -266,6 +266,11 @@ func TestHumanTargetingAndAutomaticTargeting(t *testing.T) {
 		m := strategicFixture(true, units.HighMenSpearmen, tc.target)
 		m.Events = make(chan CombatEvent, 3)
 		u := m.DefendingArmy.units[0]
+		if tc.name == "Star Fires" {
+			// Open the picker with a legal target alongside the War Bears.
+			other := m.DefendingArmy.AddUnit(units.MakeOverworldUnit(units.Skeleton, 1, 1, data.PlaneArcanus))
+			other.Team, other.Model = TeamDefender, m
+		}
 		s := spellbook.Spell{Name: tc.name, Magic: tc.school, CastCost: 10}
 		m.InvokeSpell(&ProxySpellSystem{Model: m}, m.AttackingArmy, nil, s, func(bool) {})
 		if len(m.Events) == 0 {
@@ -275,7 +280,11 @@ func TestHumanTargetingAndAutomaticTargeting(t *testing.T) {
 		if !ok || e.SelectTeam != TeamDefender || e.CanTarget(u) != tc.manual {
 			t.Fatalf("manual %s against %s", s.Name, tc.target.Name)
 		}
-		if (m.magicTarget(m.AttackingArmy, s, TeamDefender, e.CanTarget) != nil) != tc.auto {
+		chosen := m.magicTarget(m.AttackingArmy, s, TeamDefender, e.CanTarget)
+		if tc.name == "Star Fires" && chosen != m.DefendingArmy.units[1] {
+			t.Fatal("automatic Star Fires should pick the Skeletons")
+		}
+		if (chosen == u) != tc.auto {
 			t.Errorf("automatic %s against %s", s.Name, tc.target.Name)
 		}
 	}

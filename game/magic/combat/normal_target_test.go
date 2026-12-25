@@ -27,17 +27,17 @@ func TestNoNormalTargetsBeforeCounterMagic(t *testing.T) {
 		t.Fatalf("expected normal-unit notice, got %v", msg)
 	}
 	heroism := spellbook.Spell{Name: "Heroism", SpellType: 15}
-	if m.normalTargetWarning(a, heroism) != "" {
+	if m.manualSpellWarning(a, heroism) != "" {
 		t.Fatal("friendly units are available")
 	}
 	a.Player.(*playerlib.Player).Human = false
 	b.Player.(*playerlib.Player).Human = true
-	if m.normalTargetWarning(b, heroism) == "" || m.normalTargetWarning(b, s) != "" {
+	if m.manualSpellWarning(b, heroism) == "" || m.manualSpellWarning(b, s) != "" {
 		t.Fatal("defender must look at the correct army")
 	}
 	// 1.31 still counts normal units after they have left the battlefield.
 	b.deployed = deployed
-	if m.normalTargetWarning(b, heroism) != "" {
+	if m.manualSpellWarning(b, heroism) != "" {
 		t.Fatal("preflight incorrectly filtered inactive slots")
 	}
 }
@@ -144,5 +144,51 @@ func TestMindStormAlreadyActive(t *testing.T) {
 	picker, ok := (<-m.Events).(*CombatEventSelectUnit)
 	if !ok || picker.CanTarget(b.units[0]) || !picker.CanTarget(b.units[1]) {
 		t.Fatal("Mind Storm should reject a duplicate")
+	}
+}
+
+func TestInvalidBattleChoicesBeforeCounterMagic(t *testing.T) {
+	for _, s := range []spellbook.Spell{
+		{Name: "Star Fires", SpellType: 4, Magic: data.LifeMagic, CastCost: 15},
+		{Name: "Raise Dead", SpellType: 5, Magic: data.LifeMagic, CastCost: 35},
+		{Name: "Animate Dead", SpellType: 5, Magic: data.DeathMagic, CastCost: 50},
+		{Name: "Prayer", SpellType: 10, Magic: data.LifeMagic, CastCost: 30},
+		{Name: "Counter Magic", SpellType: 21, Magic: data.SorceryMagic, CastCost: 10},
+	} {
+		t.Run(s.Name, func(t *testing.T) {
+			m := planningField(spellbook.Spells{})
+			a, b := m.DefendingArmy, m.AttackingArmy
+			a.Player.(*playerlib.Player).Human = true
+			a.AddEnchantment(data.CombatEnchantmentPrayer)
+			a.AddEnchantment(data.CombatEnchantmentCounterMagic)
+			b.AddEnchantment(data.CombatEnchantmentCounterMagic)
+			a.CounterMagic, b.CounterMagic = 20, 50
+			didCast := false
+			m.InvokeSpell(&ProxySpellSystem{Model: m}, a, nil, s, func(bool) { didCast = true })
+			if didCast || a.Casted || a.Player.GetMana() != 500 || a.ManaPool != 250 || a.CounterMagic != 20 || b.CounterMagic != 50 {
+				t.Fatalf("invalid choice entered casting or counter checks, skill %d, mana %d, counters %d/%d", a.ManaPool, a.Player.GetMana(), a.CounterMagic, b.CounterMagic)
+			}
+			if len(m.Events) != 1 {
+				t.Fatalf("expected one warning, got %d events", len(m.Events))
+			}
+			if msg, ok := (<-m.Events).(*CombatEventMessage); !ok || msg.Message == "" {
+				t.Fatalf("expected warning, got %v", msg)
+			}
+		})
+	}
+}
+
+func TestSpellWarningLooksAtCasterSideAndSlots(t *testing.T) {
+	m := planningField(spellbook.Spells{})
+	a, b := m.AttackingArmy, m.DefendingArmy
+	a.Player.(*playerlib.Player).Human = true
+	b.AddEnchantment(data.CombatEnchantmentPrayer)
+	a.AddEnchantment(data.CombatEnchantmentTrueLight)
+	// DOS counts deployed Chaos creatures here, even when inactive.
+	b.units = b.units[:2]
+	for _, name := range []string{"Prayer", "Star Fires", "Mass Healing"} {
+		if msg := m.manualSpellWarning(a, spellbook.Spell{Name: name}); msg != "" {
+			t.Errorf("%s unexpectedly refused with %q", name, msg)
+		}
 	}
 }
