@@ -45,10 +45,10 @@ func TestMonsterRuinsAndRecoveredGold(t *testing.T) {
 	g := Game{Model: m, WatchMode: true}
 	s := monsterStack(n, units.GreatDrake, units.HellHounds, units.Hydra, units.Sprites, units.Hydra, units.SkyDrake)
 	s.Units()[5].AdjustHealth(-1000)
-	if m.monsterVictory(s, p, c, func(int) int { return 0 }) != cityPillaged || m.ArcanusMap.GetEncounter(6, 4) != nil {
+	if m.monsterVictory(s, p, c, false, func(int) int { return 0 }) != cityPillaged || m.ArcanusMap.GetEncounter(6, 4) != nil {
 		t.Fatal("bad pillage")
 	}
-	result := m.monsterVictory(s, p, c, func(int) int { return 1 })
+	result := m.monsterVictory(s, p, c, false, func(int) int { return 1 })
 	if result != cityRuins {
 		t.Fatal("no ruins")
 	}
@@ -57,6 +57,35 @@ func TestMonsterRuinsAndRecoveredGold(t *testing.T) {
 	e := m.ArcanusMap.GetEncounter(6, 4)
 	if e == nil || e.Type != maplib.EncounterTypeRuins || e.ExploredBy == nil || len(e.Units) != 3 || !e.Units[0].Equals(units.GreatDrake) || !e.Units[1].Equals(units.Hydra) || !e.Units[2].Equals(units.Hydra) || e.Treasure.Gold != 71 || e.Treasure.Picks != 0 || e.Treasure.Mana != 0 || p.Gold != 0 || !p.Defeated || len(n.Stacks) != 0 {
 		t.Fatal("incorrect guards, destruction or treasure")
+	}
+}
+
+func TestMonstersTakeOutpost(t *testing.T) {
+	for _, defended := range []bool{false, true} {
+		m, n, _ := raidWorld()
+		p := m.GetHumanPlayer()
+		c := p.GetCities()[0]
+		c.Outpost, c.Population = true, 300
+		home := conquestTown(p, 1, true)
+		stack := monsterStack(n, units.Hydra)
+		rolls := 0
+		result := m.monsterVictory(stack, p, c, defended, func(int) int { rolls++; return 1 })
+		if result != cityRuins {
+			t.Fatalf("defended %v: monsters should destroy the outpost and leave", defended)
+		}
+		g := Game{Model: m, WatchMode: true}
+		g.takeCity(n, p, c, result)
+		removeRampage(n, stack)
+		if p.OwnsCity(c) || !p.OwnsCity(home) || p.Defeated || len(n.Stacks) != 0 {
+			t.Fatal("monster victory affected the wrong settlement or left a wandering stack")
+		}
+		ruins := m.ArcanusMap.GetEncounter(6, 4)
+		if defended && (rolls != 0 || ruins != nil) {
+			t.Fatal("defended outpost rolled for a lair after combat")
+		}
+		if !defended && (rolls != 1 || ruins == nil || ruins.Type != maplib.EncounterTypeRuins) {
+			t.Fatal("unguarded outpost lost its chance to turn into ruins")
+		}
 	}
 }
 
@@ -69,7 +98,7 @@ func TestFullLairListInsteadPillages(t *testing.T) {
 		pt := image.Pt(i%14, i/14)
 		m.MyrrorMap.ExtraMap[pt] = map[maplib.ExtraKind]maplib.ExtraTile{maplib.ExtraKindEncounter: &maplib.ExtraEncounter{Type: maplib.EncounterTypeRuins}}
 	}
-	if m.monsterVictory(s, p, c, func(int) int { return 1 }) != cityPillaged {
+	if m.monsterVictory(s, p, c, false, func(int) int { return 1 }) != cityPillaged {
 		t.Fatal("overflowed lair limit")
 	}
 }

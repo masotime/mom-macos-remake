@@ -18,7 +18,7 @@ func (g *Game) resolveTown(yield coroutine.YieldFunc, attacker *player.Player, s
 	result := cityCaptured
 	switch {
 	case attacker.IsNeutral() && !stack.IsEmpty() && stack.Units()[0].GetRace() == data.RaceFantastic:
-		result = g.Model.monsterVictory(stack, defender, town, dice.IntN)
+		result = g.Model.monsterVictory(stack, defender, town, battle != nil, dice.IntN)
 	case town.Outpost:
 		result = cityRazed
 	case attacker.IsHuman():
@@ -87,7 +87,13 @@ func ruinsGuards(stack *player.UnitStack) []units.Unit {
 	return guards
 }
 
-func (m *GameModel) monsterVictory(stack *player.UnitStack, defender *player.Player, town *city.City, roll func(int) int) cityResult {
+func (m *GameModel) monsterVictory(stack *player.UnitStack, defender *player.Player, town *city.City, fought bool, roll func(int) int) cityResult {
+	// Combat settlement skips the lair roll for outposts. The separate
+	// undefended capture routine does roll. Both remove the outpost and
+	// the wandering monsters, even when there is no new encounter.
+	if fought && town.Outpost {
+		return cityRuins
+	}
 	if town.HasFortress() {
 		return cityPillaged
 	}
