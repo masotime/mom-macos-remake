@@ -93,7 +93,11 @@ type squareArmy struct {
 // Orders can split one army between several Go stacks. Classic scans
 // troop records in order and makes one entry per square, on each plane.
 func ownArmies(p *player.Player) []squareArmy {
-	roster := slices.Collect(p.Units())
+	return groupArmies(slices.Collect(p.Units()))
+}
+
+// Sort a private list so that splitting orders does not change tied scores.
+func groupArmies(roster []units.StackUnit) []squareArmy {
 	orderByRecruitment(roster)
 	index := make(map[data.PlanePoint]int)
 	var armies []squareArmy

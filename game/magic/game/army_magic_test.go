@@ -3,6 +3,7 @@ package game
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/ai"
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
@@ -16,6 +17,66 @@ import (
 func armyMember(p *player.Player, raw units.Unit, x int) units.StackUnit {
 	return p.AddUnit(units.MakeOverworldUnitFromUnit(raw, x, 4, data.PlaneArcanus, p.GetBanner(), p.MakeExperienceInfo(), p.MakeUnitEnchantmentProvider()))
 }
+func TestRivalAreaSpellFieldArmies(t *testing.T) {
+	for _, z := range []data.Plane{data.PlaneArcanus, data.PlaneMyrror} {
+		t.Run(z.String(), func(t *testing.T) {
+			m, _, _ := raidWorld()
+			m.Events = make(chan GameEvent, 30)
+			g := &Game{Model: m, Events: m.Events}
+			h := m.Players[0]
+			p := player.MakePlayer(setup.WizardCustom{Banner: data.BannerRed}, false, 14, 10, nil, m)
+			m.Players = append(m.Players, p)
+			p.DeclareWar(h)
+			p.LiftFogAll(z)
+			add := func(owner *player.Player, kind units.Unit, x, y int) units.StackUnit {
+				return owner.AddUnit(units.MakeOverworldUnitFromUnit(kind, x, y, z, owner.GetBanner(), owner.MakeExperienceInfo(), owner.MakeUnitEnchantmentProvider()))
+			}
+			add(p, units.HighMenSpearmen, 6, 3)
+			alone := add(h, units.HighMenSwordsmen, 5, 4)
+			first := add(h, units.HighMenSwordsmen, 7, 4)
+			second := add(h, units.HighMenSwordsmen, 7, 4)
+			h.SplitStack(h.FindStackByUnit(second), []units.StackUnit{second})
+			if h.FindStackByUnit(first) == h.FindStackByUnit(second) {
+				t.Fatal("expected separate orders")
+			}
+			check := func(label string, want units.StackUnit) {
+				t.Helper()
+				got := ai.EnemyArmy(p, m, false)
+				if got == nil || !got.ContainsUnit(want) {
+					t.Errorf("%s: expected army at %d,%d", label, want.GetX(), want.GetY())
+				}
+			}
+			check("two companies", first)
+			second.AddEnchantment(data.UnitEnchantmentInvisibility)
+			check("hidden company leaves a tie won by the older unit", alone)
+			second.RemoveEnchantment(data.UnitEnchantmentInvisibility)
+			add(h, units.Trireme, 5, 4)
+			add(h, units.HighMenEngineer, 5, 4)
+			add(h, units.HighMenSettlers, 5, 4)
+			check("ignore civilian and transport strength", first)
+			guard := add(h, units.GreatDrake, 6, 4)
+			if z == data.PlaneMyrror {
+				check("town on the other plane", guard)
+				camp := city.MakeCity("Camp", 6, 4, data.RaceOrc, m.BuildingInfo, m.MyrrorMap, m, h)
+				camp.Plane = z
+				h.AddCity(camp)
+			}
+			hidden := add(h, units.GreatDrake, 7, 4)
+			hidden.AddEnchantment(data.UnitEnchantmentInvisibility)
+			check("exclude garrisons", first)
+			g.doCastSpell(p, spellbook.Spell{Name: "Stasis", Magic: data.SorceryMagic})
+			if first.GetBusy() != units.BusyStatusStasis || second.GetBusy() != units.BusyStatusStasis ||
+				hidden.GetBusy() != units.BusyStatusStasis || guard.GetBusy() == units.BusyStatusStasis ||
+				alone.GetBusy() == units.BusyStatusStasis {
+				t.Fatal("Stasis did not hit exactly the selected field army")
+			}
+			if ai.EnemyArmy(p, m, true) != h.FindStackByUnit(alone) {
+				t.Fatal("repeated Stasis on a fully disabled army")
+			}
+		})
+	}
+}
+
 func TestVisibleArmiesAndCures(t *testing.T) {
 	m, _, _ := raidWorld()
 	m.Events = make(chan GameEvent, 30)

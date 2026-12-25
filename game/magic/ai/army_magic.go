@@ -60,27 +60,34 @@ func EnemyArmy(p *player.Player, world player.AIServices, stasis bool) *player.U
 			foes = append(foes, other)
 		}
 	}
-	var target *player.UnitStack
+	// The spell hits a square. Rate its visible field troops together,
+	// excluding garrisons, even when they have separate movement orders.
+	var owner *player.Player
+	var target units.StackUnit
 	best := 0
 	for _, other := range foes {
+		var visible []units.StackUnit
 		for _, s := range other.Stacks {
-			visible := p.ObserveEnemy(s)
-			if visible == nil || !armyInRange(p, world, s) {
+			if seen := p.ObserveEnemy(s); seen != nil && armyInRange(p, world, s) {
+				visible = append(visible, seen.Units()...)
+			}
+		}
+		for _, a := range groupArmies(visible) {
+			if town, _ := world.FindCity(a.at.X, a.at.Y, a.at.Plane); town != nil {
 				continue
 			}
-			if stasis {
-				active := false
-				for _, u := range visible.Units() {
-					active = active || u.GetBusy() != units.BusyStatusStasis
-				}
-				if !active {
-					continue
-				}
+			score, eligible := 0, !stasis
+			for _, u := range a.troops {
+				score += militaryValue(u)
+				eligible = eligible || u.GetBusy() != units.BusyStatusStasis
 			}
-			if score := stackCombatStrength(visible); score > best {
-				best, target = score, s
+			if eligible && score > best {
+				best, owner, target = score, other, a.troops[0]
 			}
 		}
 	}
-	return target
+	if target == nil {
+		return nil
+	}
+	return owner.FindStackByUnit(target)
 }
