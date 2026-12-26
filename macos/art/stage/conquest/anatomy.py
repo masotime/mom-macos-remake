@@ -180,7 +180,11 @@ class Palm(Hand):
     def __init__(self,side,library,parent,c,take):
         super().__init__(side,library,parent,c.skin)
         self.take = take
-        if take.role in ('study','summon'):
+        self.knife = None
+        if take.index==12 and side<0 and take.ritual:
+            from tlaloc import knife
+            self.knife = knife(self)
+        elif take.role in ('study','summon'):
             from vestments import spread_fingers
             spread_fingers(self,side)
         ellipsoid('Carpus',(0.,-.003,.009),(.031,.022,.027),c.skin,self.wrist)
@@ -190,7 +194,7 @@ class Palm(Hand):
         _,_,wrist,turn,curl = self.take.arm(self.side,n/FPS)
         self.wrist.location = wrist
         self.wrist.rotation_euler = self.take.wrist(self.side,turn)
-        self.curl.value = curl
+        self.curl.value = 1. if self.knife else curl
 
 
 class Figure:

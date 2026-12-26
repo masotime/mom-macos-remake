@@ -465,6 +465,11 @@ class Take:
         e = Euler(turn)
         if self.ritual:
             e.rotate_axis('Z', .462 if side<0 else -.032)
+            if self.index==12 and side<0:
+                # Roll the grip as the forearm rises, keeping the point out
+                # from the arm bands and clear of the long feathers.
+                roll = .168+.857*ramp(turn[0],2.27,2.74) if self.role=='vortex' else .779
+                e.rotate_axis('Z',roll)
             if self.index==0:
                 if self.role=='study':
                     e.rotate_axis('Z', -.029 if side<0 else -.124)

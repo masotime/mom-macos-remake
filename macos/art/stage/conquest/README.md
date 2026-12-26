@@ -24,6 +24,8 @@ Start from the [Wizard roster](https://masterofmagic.fandom.com/wiki/Wizard) and
 
 [Tlaloc](https://masterofmagic.fandom.com/wiki/Tlaloc) wears a peaked red crown with a gold rim, blue ear discs and green feather drops. The long red and blue plumes sweep back as he raises his arms. [His costume](tlaloc.py) includes a carved skull on strands of red and green beads and a grey kilt with a red and gold front panel. Check the crown from behind at the strike and the hem over the forward knee during recoil.
 
+In the Classic laboratory, summoning circle and Spell of Mastery, the near hand closes around a short grey object. We interpreted its taper and the raised end above the thumb as a stone knife. The blade rolls with the wrist while the open hand still controls the spell. `Performance.test_standing` checks the grip against the subdivided fingers, including the two bindings and cap.
+
 [The standing rig](anatomy.py) uses the realistic adult bodies in the same Blender CC0 bundle as the hands and face. It fits each pose with dual quaternion skinning, two independent legs reaching fixed feet, and the same wrist and fingertip controls as the sleeve rig. [The fittings](regalia.py) move with the body, including at the cut from defense to surrender. The [standing cast](wardrobe.py) bypasses robe bakes in all seven shots. Historical motion archives for their old costumes stay available for comparison. Use a fresh output directory after changing a fitting. Run `python3.11 macos/art/stage/conquest/test_performance.py Performance.test_standing` with `MOM_CINEMA_BASE` set to check the moving mesh.
 
 ## Review the cast

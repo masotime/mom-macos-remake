@@ -7,12 +7,73 @@ import numpy as np
 
 from anatomy import smooth, turn
 from brocade import Loom, fabric_mesh, fit
-from craft import (bsdf, cord, ellipsoid, grid, link, mesh, mix, rgb_ramp,
+from craft import (bsdf, cord, ellipsoid, grid, lathe, link, mesh, mix, rgb_ramp,
                    shader_node, subdiv, surface, variation)
 from drape import unit
 from faces import template, vertices_to_scalars
 from plumage import vane
 from regalia import Bands, Wrap, contour, contour_edges, spring, waist
+
+
+def knife(palm):
+    """Tlaloc holds the point down in the three outstretched poses."""
+    # X follows the grip from the little finger towards the thumb.
+    # Wrap each finger in an arc about that common axis.
+    rest = np.array([tuple(p.co) for p in palm.hand.data.shape_keys.key_blocks['Rest'].data])
+    x,y,z = rest.T
+    thumb = smooth((x-.036-.012*smooth((-z-.064)/.027))/.025)*smooth((z+.13)/.022)
+    fold = np.maximum(0.,-z-.079)
+    reach = smooth(fold/.101)
+    curl = fold/.031
+    # Bring the four splayed digits together, keeping their widths.
+    flex = smooth((-z-.076)/.052)
+    taper = np.clip((-z-.106)/.066,0.,1.)
+    rays = np.array([-.034,-.012,.012,.036])+taper[:,None]*[-.02,-.001,.004,.017]
+    digit = np.argmin(abs(x[:,None]-rays),axis=1)
+    axis = rays[np.arange(len(x)),digit]
+    centre = np.array([-.033,-.0125,.0095,.033])[digit]
+    r = .033-y
+    r += flex*(.024+1.19*(.012*reach**2-y)-r)
+    r = np.maximum(.0125,r)
+    hand = rest.copy()
+    hand[:,0] += flex*(centre+1.088*(x-axis)-x)
+    hand[:,1] = .033-r*np.cos(curl)
+    hand[:,2] += fold-r*np.sin(curl)
+
+    # Oppose the thumb across the first knuckle.
+    a = x-.045
+    b = z+.038
+    u = .536*a-.844*b
+    v = .844*a+.536*b
+    w = y-.018-.077*u
+    radius, start = .031,.622
+    angle = start+u*.881/radius
+    sn,cs = np.sin(angle),np.cos(angle)
+    tip = np.column_stack((.045+radius*(sn-np.sin(start))+.473*v*cs-w*sn,
+                           .025+radius*(np.cos(start)-cs)+.473*v*sn+w*cs,
+                           -.038-.473*u+.881*v))
+    hand += thumb[:,None]*(tip-hand)
+    for pt,co in zip(palm.curl.data,hand):
+        pt.co = co
+
+    hilt = link('Ritual knife',pos=(0.,.033,-.079),rot=(0.,pi/2,0.),parent=palm.wrist)
+    stone = surface('Knapped flint',(.167,.188,.202),.267,.359,grain=203,depth=.00046)
+    binding = surface('Bound grip',(.11,.032,.012),.612,grain=215,depth=.00057)
+    lathe('Grip',(0,0,0),[(-.056,.0122),(-.006,.0122),(.006,.0142),
+          (.037,.0142),(.051,.0118),(.071,.0118)],binding,hilt,n=24)
+    lathe('Carved cap',(0,0,0),[(.066,.011),(.074,.017),(.079,.019),(.091,.012),
+          (.095,.004),(.095,.001)],stone,hilt,n=10)
+    for z0 in (-.053,.071):
+        lathe('Winding',(0,0,z0),[(-.005,.011),(-.004,.013),(.005,.013),(.006,.011)],
+              stone,hilt,n=16)
+    # Diamond section, wider at the heel. Chipped planes catch the rim light.
+    blade = []
+    for height,width in [(-.163,.00035),(-.14,.011),(-.089,.022),(-.063,.021),(-.051,.011)]:
+        blade.extend([(width*u,width*w,height) for u,w in
+                      [(0.,-.37),(.72,-.159),(1.,0.),(.81,.209),(0.,.37),
+                       (-.694,.162),(-1.,0.),(-.83,-.18)]])
+    grid('Stone point',blade,8,stone,hilt,closed=True,smooth=False)
+    return hilt
 
 
 def lacquer(head,red,navy,gold):

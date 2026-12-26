@@ -485,6 +485,30 @@ class Performance(unittest.TestCase):
                     np.testing.assert_allclose(base[overlap],base[-1],atol=1.e-6)
                     np.testing.assert_allclose(axes[overlap],axes[-1],atol=1.e-6)
 
+    def check_grip(self,palm):
+        """The stone and the folded fingers move as one rigid unit."""
+        import bpy
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+
+        deps = bpy.context.evaluated_depsgraph_get()
+        def surface(obj):
+            final = obj.evaluated_get(deps)
+            points = [final.matrix_world@v.co for v in final.data.vertices]
+            faces = [tuple(f.vertices) for f in final.data.polygons]
+            return BVHTree.FromPolygons(points,faces),faces
+
+        hand,faces = surface(palm.hand)
+        for a,b in hand.overlap(hand):
+            self.assertFalse(set(faces[a]).isdisjoint(faces[b]),(a,b))
+        self.assertEqual(palm.knife.parent,palm.wrist)
+        for piece in palm.knife.children:
+            self.assertFalse(hand.overlap(surface(piece)[0]),piece.name)
+        for offset in (-.032,-.012,.01,.032):
+            centre = palm.knife.matrix_world@Vector((0.,0.,offset))
+            distance = hand.find_nearest(centre)[-1]
+            self.assertTrue(.013 < distance < .018,(offset,distance))
+
     def test_standing(self):
         """Check the actual skinned body through the bow and both loops."""
         import numpy as np
@@ -502,6 +526,10 @@ class Performance(unittest.TestCase):
                     self.assertIsNone(actor.cloak)
                     self.assertIsNotNone(actor.outfit)
                     self.assertIsNotNone(form)
+                    near,far = actor.arms
+                    holding = wizard==12 and role in ('study','summon','vortex')
+                    self.assertEqual(near.knife is not None,holding)
+                    self.assertIsNone(far.knife)
                     if wizard==1 and role!='vision':
                         self.check_belt(actor)
                     if wizard==9:
@@ -532,7 +560,11 @@ class Performance(unittest.TestCase):
                     marks = []
                     for n in (0,LENGTH[role]//2,LENGTH[role]-1):
                         actor.pose(take.start+n)
+                        if holding:
+                            self.assertEqual(near.curl.value,1.)
                         marks.append(project(actor.mark))
+                    if holding:
+                        self.check_grip(near)
                     self.assertTrue(np.isfinite(marks).all())
                     if role=='cast':
                         x,y = marks[1]
