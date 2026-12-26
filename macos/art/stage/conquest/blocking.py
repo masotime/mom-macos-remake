@@ -390,6 +390,8 @@ def invoke(side, t):
 # already facing the opening gate when that sweep begins.
 INVOCATION = {
     # Relative to the shoulder, left and right on the screen.
+    0: (((.504,-.148,.014),(.363,-.124,.364)),
+        ((.412,.078,.264),(.232,.061,.373))),
     1: (((.535,-.155,.024),(.367,-.129,.376)),
         ((.396,.067,.285),(.253,.055,.383))),
     9: (((.481,-.115,-.01),(.351,-.137,.341)),
@@ -402,7 +404,7 @@ INVOCATION = {
 def follow_gate(index,t):
     p = vortex(t)
     height = ascent(0,t)[1]
-    p.neck.z -= (.20 if index==9 else .118)*(1.-.52*height)
+    p.neck.z -= (.20 if index in (0,9) else .118)*(1.-.52*height)
     if index==1:
         p.neck.x -= .12-.075*height
     return p

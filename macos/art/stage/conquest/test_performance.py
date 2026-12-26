@@ -712,7 +712,6 @@ class Performance(unittest.TestCase):
     def test_invocation(self):
         import numpy as np
         from blocking import FPS, LENGTH, SETTLE
-        from craft import project
 
         actor = self.stage('vortex')
         t = actor.take
@@ -728,12 +727,7 @@ class Performance(unittest.TestCase):
                        *(guide for _,guide in actor.hair.bundles)]:
             np.testing.assert_allclose(frames[t.start-1],frames[-1],atol=1.e-6)
             self.assertLess(np.abs(frames[t.start]-frames[-1]).max(),.035)
-        for n in (0, 44, 161, 223, 269):
-            actor.pose(t.start+n)
-            for arm in actor.arms:
-                x,y = project(arm.wrist)
-                self.assertTrue(.08<x<.92)
-                self.assertTrue(.075<y<.213 if 44<=n<=223 else .273<y<.49, (n,x,y))
+        self.check_raised_hands(actor)
 
     def test_summon(self):
         import numpy as np
