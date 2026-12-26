@@ -366,6 +366,7 @@ class Performance(unittest.TestCase):
         """Neither knee may break through the skirt as the weight shifts."""
         from mathutils.bvhtree import BVHTree
         import numpy as np
+        from freya import Skirt
         from regalia import Wrap
 
         wrap, = (piece for piece in actor.outfit.parts if isinstance(piece,Wrap))
@@ -373,9 +374,13 @@ class Performance(unittest.TestCase):
         torso = form.weights[:,[1,2,6,7]].sum(axis=1)<.5
         skin = [face for face in form.faces if torso[face[0]] and .44<form.neutral[face[0],2]<1.225]
         panels = [tuple(face.vertices) for face in wrap.wrap.data.polygons]
+        if isinstance(wrap,Skirt):
+            scales = [tuple(face.vertices) for face in wrap.girdle.data.polygons]
+            self.assertEqual(len(wrap.scales),9)
         last = None
         for n in range(actor.take.start,actor.take.count):
-            v = wrap.points(n).reshape(-1,3)
+            surface = wrap.points(n)
+            v = surface.reshape(-1,3)
             self.assertTrue(np.isfinite(v).all())
             if last is not None:
                 self.assertLess(np.linalg.norm(v-last,axis=1).max(),.072,n)
@@ -383,6 +388,15 @@ class Performance(unittest.TestCase):
             body = BVHTree.FromPolygons(form.frames[n],skin)
             net = BVHTree.FromPolygons(v,panels)
             self.assertFalse(net.overlap(body),f'Leg through hem at pose {n}')
+            if isinstance(wrap,Skirt):
+                # The V in the belt must rise with the near thigh. A fixed
+                # belt used to leave a gap here at the impact.
+                band = wrap.band(n,surface)
+                metal = BVHTree.FromPolygons(band.reshape(-1,3),scales)
+                self.assertFalse(metal.overlap(body),f'Leg through girdle at pose {n}')
+                up = form.poses[n].spin[:,2]
+                self.assertGreater(((band[0]-band[-1])@up).min(),.017,n)
+                self.assertLess(np.linalg.norm(band[-1]-surface[3],axis=1).max(),.016,n)
 
     def check_belt(self,actor):
         """Check Raven's back against the inside of the reverse-shot belt."""

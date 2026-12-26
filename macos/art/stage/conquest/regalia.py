@@ -241,11 +241,14 @@ class Wrap:
         a = (pi/2-np.arange(128)*tau/128)[None,:]
         f = np.linspace(0.,1.,34)[:,None]
         sn,cs = np.sin(a),np.cos(a)
-        hem = (.063 if self.fur else .025)*(cs*cs-.5)+.005*np.cos(9.*a)
+        hem = (.151 if self.fur else .025)*(cs*cs-.5)+.005*np.cos(9.*a)
         if self.fur:
-            hem -= .045*sn**14
+            hem += .018-.014*sn**14
         length = self.drop-hem+.083*(1.-np.cos(bend))
-        t = f*length/dist[-1]*(len(dist)-1)
+        # As the raised thigh compresses the front, carry the dipped
+        # waistline up to the original horizontal support ring.
+        start = .065*np.maximum(0.,-sn)**4*(1.-smooth((bend-.43)/.56)) if self.fur else 0.
+        t = (start*(1.-f)+f*length)/dist[-1]*(len(dist)-1)
         i = t.astype(int)
         col = np.arange(t.shape[1])[None,:]
         pts = contour[i,col]+(contour[i+1,col]-contour[i,col])*(t-i)[:,:,None]

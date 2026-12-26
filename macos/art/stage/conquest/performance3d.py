@@ -23,7 +23,7 @@ CLOSEUP = (
     (.491, 1.650, .008, .416),    # Rjak
     (.698, 1.747,-.002, .842),    # Sss'ra
     (.455, 1.694, .008, .477),    # Tauron
-    (.435, 1.655, -.007,-.167),    # Freya
+    (.430, 1.649,-.018,-.244),    # Freya
     (.483, 1.69, .008, .526),    # Horus
     (.462, 1.673,-.004,.413),    # Ariel
     (.474, 1.706, .002, .139),    # Tlaloc
@@ -127,7 +127,7 @@ def vision_light(scene, index):
         lamp('Lacquer',(-.092,-.56,2.312),(1.,.597,.343),4.1,.134,(0.,-.113,1.81))
         lamp('Red earth',(-.433,-.679,1.648),(1.,.622,.418),8.6,.45,at)
     if index==9:
-        lamp('Snow',(-.29,-.61,1.666),(.769,.831,1.),5.8,.283,at)
+        lamp('Snow',(-.29,-.61,1.666),(.769,.831,1.),4.21,.283,at)
         lamp('Hair light',(.34,-.16,2.174),(1.,.578,.191),17.,.437,at)
     fill = 4.61 if index==0 else 6.9 if index in (1,3) else 11.6 if index in (2,10,13) else 1.6
     lamp('Scroll',(-.37,-.719,1.673),(1.,.72,.47),fill,.482,at)
@@ -239,6 +239,8 @@ def build(scene, role, index, library, motion=CLOTH):
         if index:
             scene.view_settings.exposure -= .204
             lamp('Face',(.652,-.422,1.802),(1.,.769,.604),1.79,.161,(.079,-.081,1.663),angle=.88)
+        if index==9:
+            scene.view_settings.exposure -= .393
         if index==0:
             # The centre of the beard catches the leading edge of the column.
             lamp('Narrow book light',(.425,-.504,1.599),(1.,.668,.417),1.55,.147,(.21,-.156,1.49),angle=.83)

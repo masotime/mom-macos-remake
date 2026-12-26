@@ -321,8 +321,8 @@ def vision(t, index=0):
         neck.y += .022
         frown += .172
     if index==9:
-        neck.x += .062*engage
-        neck.y += .051
+        neck.x += .034*engage
+        neck.y += .058
         frown -= .13
     if index==12:
         neck.x += .044*engage
@@ -342,7 +342,7 @@ def vision(t, index=0):
         if index in (2,11,13):
             neck.y += .081
     return Position(hip,body,neck,.008+.021*air,frown,
-                    blink,glance,1.31+.436*sin(u+.842)+.31*sin(2*u-.233),.019 if index==9 else 0.)
+                    blink,glance,1.31+.436*sin(u+.842)+.31*sin(2*u-.233),.032 if index==9 else 0.)
 
 
 def at_rest(side,t):

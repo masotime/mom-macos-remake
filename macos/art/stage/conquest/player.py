@@ -354,7 +354,7 @@ def eyebrows(c, head, look, close=False):
     soft = c.index in (2,9,11,13)
     hue = tuple(max(.015,d*(.65 if c.index==0 else .48)) for d in rgb(c.pattern.hair))
     if close and soft:
-        hue = tuple(t*(.34 if c.index==9 else .155) for t in hue)
+        hue = tuple(t*(.39 if c.index==9 else .155) for t in hue)
     fiber = surface('Eyebrow',hue,.59)
     brow, lines = [], []
     for sign in (-1,1):
@@ -377,14 +377,14 @@ def eyebrows(c, head, look, close=False):
                 if close:
                     z += 1.8+1.34*sin(4.3*t+.2)+1.03*h+.9*sin(i*2.7)*k
                     x += .85*sign*h
-                    if soft:
+                    if soft and c.index!=9:
                         z -= .753*h+1.03*t+1.32*k*t-.66*sign*(1.-t)
                         z += .72*sin(6.72*t)
                     elif c.index==12:
                         z -= 2.78*(1.-t)+3.55*sin(t*pi)+.691*h-1.41*k*sin(i*3.62)
                         x -= sign*2.1*(1.-t)
                     elif c.index==9:
-                        z += 1.64*h-.95*t-1.22*sin(pi*t)+.67*sin(i*2.89)*k
+                        z += .324*h-1.17*t-1.81*sin(pi*t)+.84*sin(i*2.89)*k+.85*sign*(1.-t)
                         x += sign*(1.05*h-1.7*k)
                     elif c.index==1:
                         z -= .56*(1.-t)+.57*h+.311*sign
@@ -403,7 +403,7 @@ def eyebrows(c, head, look, close=False):
                 path.append((x*.001,(look(x,z)-1.4-.65*k)*.001,z*.001,.7*(1.-k)+.06))
             paths.append(path)
         width = .00091 if soft else (.00153 if c.index==0 else .00184)
-        strand = {0:.632,1:.254,3:.632,9:.286,12:.205}.get(c.index,.534 if soft else .469)
+        strand = {0:.632,1:.254,3:.632,9:.256,12:.205}.get(c.index,.534 if soft else .469)
         if close and c.index==0:
             grey = surface('Brow roots',(.144,.118,.095),.69)
             ash = surface('Ash',(.38,.325,.279),.57)
@@ -603,10 +603,10 @@ class Lead:
             self.muscles['alarm'].value += .12*(1.-p.blink)
             self.muscles['wide'].value = .096
         if self.closeup and self.costume.index==9:
-            self.muscles['open'].value += .022
-            self.muscles['seal'].value *= .43
+            self.muscles['open'].value += .013
+            self.muscles['seal'].value *= .72
         if self.closeup and self.costume.index in (2,9,11,13):
-            self.muscles['alarm'].value += (.107 if self.costume.index==9 else .161)*(1.-p.blink)
+            self.muscles['alarm'].value += (.049 if self.costume.index==9 else .161)*(1.-p.blink)
             self.muscles['wide'].value = .187 if self.costume.index==9 else .123
         if self.costume.index == 0:
             dx = .158 if self.take.role=='study' else .17 if self.take.ritual else .183
@@ -620,7 +620,7 @@ class Lead:
             elif self.costume.index in (1,12):
                 dx += .059
             elif self.costume.index==9:
-                dx += .338
+                dx += .388
         glint = .016 if self.take.role=='study' and self.costume.index==0 else 0.
         for eye,brow in zip(self.gaze,self.brows):
             eye.rotation_euler.x = p.glance-glint

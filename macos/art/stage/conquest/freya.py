@@ -6,7 +6,7 @@ from mathutils import Matrix
 import numpy as np
 
 from anatomy import turn
-from brocade import fabric_mesh
+from brocade import fabric_mesh, fit
 from craft import cord, ellipsoid, grid, lathe, link, subdiv, surface
 from drape import unit
 from plumage import vane
@@ -28,26 +28,26 @@ def likeness(v,neutral,flush,stubble):
     temple = gauss(ax,52.,18.)*gauss(z,8.,21.)*front
     eyes = gauss(ax,32.,21.)*gauss(z,-1.,12.)*front
     v[:] = neutral
-    v[:,0] *= 1.-.181*sweep-.131*nose+.252*corners+.021*cheek
-    v[:,1] += 3.51*nose-4.68*cheek+.81*temple
-    v[:,1] -= 3.81*gauss(ax,41.,22.)*gauss(z,-59.,21.)*front
+    v[:,0] *= 1.-.236*sweep-.131*nose+.197*corners+.021*cheek
+    v[:,1] += 3.61*nose-4.13*cheek+.81*temple
+    v[:,1] -= 3.28*gauss(ax,41.,22.)*gauss(z,-59.,21.)*front
     v[:,1] += .56*corners-2.12*lip*gauss(ax,0.,19.)
-    v[:,2] += 12.45*unit((-z-26.)/69.)*unit((119.-y)/87.)
-    v[:,2] += (6.12+.896*np.sign(x))*corners+nose*3.57+temple*1.23
-    v[:,2] += (z+72.)*.491*lip*gauss(ax,0.,23.)
-    v[:,2] += (.65-1.35*unit((z+2)/3))*eyes
+    v[:,2] += 15.42*unit((-z-26.)/69.)*unit((119.-y)/87.)
+    v[:,2] += (4.34+.841*np.sign(x))*corners+nose*3.57+temple*1.23
+    v[:,2] += (z+72.)*.589*lip*gauss(ax,0.,23.)
+    v[:,2] += (.74-1.51*unit((z+2)/3))*eyes
     v[:,2] += (.42*gauss(ax,0.,11.)+.26)*gauss(z,-65.,5.)*front
     v[:,1] -= 1.7*gauss(ax,2.,7.)*gauss(z,-30.,11.)*front
-    v[:,1] += 1.72*gauss(ax,11.,5.)*gauss(z,-39.,6.)*front
-    v[:,1] += 1.42*eyes
+    v[:,1] += 2.21*gauss(ax,11.,5.)*gauss(z,-39.,6.)*front
+    v[:,1] += 1.53*eyes
     v[:,1] -= 1.16*gauss(ax,23.,20.)*gauss(z,16.,12.)*front
-    stubble[:] = .48*gauss(z,6.,6.)*gauss(ax,35.,16.)*front+.16*eyes
+    stubble[:] = .642*gauss(z,6.,6.)*gauss(ax,35.,16.)*front+.16*eyes
     stubble += .17*gauss(z,8.3+.131*(ax-32.),2.9)*gauss(ax,33.,17.)*front
     v[:,1] += .93*gauss(z,9.,3.)*gauss(ax,34.,15.)*front
     v[:,1] -= 1.42*gauss(ax,34.,18.)*gauss(z,-10.,5.)*front
     stubble += .371*gauss(ax,9.,5.)*gauss(z,-42.,3.8)*front
     stubble += .203*gauss(z,-8.,2.)*gauss(ax,34.,16.)*front
-    edge = 7.69-4.42*(ax/22.)**2
+    edge = 8.32-4.87*(ax/22.)**2
     edge += 1.1*gauss(ax,6.,3.)-1.52*gauss(ax,0.,3.6)
     lipstick = unit((edge-np.abs(z+72.3)+1.3)*.82)*unit((25.-ax)/4.)*unit((-y-10.)/5.)
     flush[:] = unit(.32*cheek+.083*nose+.897*lipstick)
@@ -56,7 +56,7 @@ def likeness(v,neutral,flush,stubble):
     v[:,0] *= 1.-.95*taper
     v[:,1] += (56.-v[:,1])*.97*taper
     v[:,2] += np.maximum(0.,-v[:,2]-130.)*.981
-    return flesh(False,skin=(.698,.349,.191),lips=(.344,.069,.069))
+    return flesh(False,skin=(.692,.335,.188),lips=(.328,.039,.053))
 
 
 def smile(head):
@@ -82,18 +82,18 @@ def waves(look,length):
             u = (i+rng.random())/111.
             h = rng.uniform(-3.,4.)
             jitter = rng.uniform(-5.,5.)
-            y = -14.+119.*u**1.47
+            y = -18.+123.*u**1.47
             z = np.interp(y,[-16.,-8.,5.,19.,44.,78.],[52.,68.,85.,96.,106.,112.])
-            part = -18.+11.*u
+            part = -26.+14.*u
             end = length*rng.uniform(.89,1.16)
-            ahead = i<(43 if side<0 else 4)
+            ahead = i<(36 if side<0 else 3)
             x = 87.+jitter+6.*u
             if ahead:
                 tail = [(side*x,-22.+.46*y,19.+h),
-                        (side*(x+7.),-32.+.7*y,-48.+jitter),
-                        (side*(x-11.),-39.+.73*y,-118.+jitter),
-                        (side*(x-4.),-61.+.69*y,-185.+h),
-                        (side*(x-19.),-86.+.8*y,-end)]
+                        (side*(x-4.),-34.+.7*y,-48.+jitter),
+                        (side*(x-19.),-32.+.73*y,-118.+jitter),
+                        (side*(x-24.),-61.+.69*y,-185.+h),
+                        (side*(x-37.),-94.+.8*y,-end)]
             else:
                 depth = 47.+.78*y
                 tail = [(side*(x-6.),depth,41.+h),
@@ -108,8 +108,8 @@ def waves(look,length):
         # Fill the temple with a return behind the post of the earring.
         for i in range(44):
             u = (i+rng.random())/44.
-            x = -18.+(68.*side+18.)*u
-            z = 62.+5.*sin(1.14*pi*u)-22.*u**3
+            x = -26.+(68.*side+26.)*u
+            z = 51.+11.*sin(1.14*pi*u)-16.*u**3
             y = look(x,z)
             k = rng.uniform(-4.,4.)
             d = 20.*u+k
@@ -122,6 +122,31 @@ def waves(look,length):
                    (side*(95.+k),68.+d,-103.+k),
                    (side*(127.+k),75.+d,-179.+k),
                    (side*(154.+k),111.+d,-length*(.77+.21*u))]
+        # Two sweeps come out of the part. The long right sweep opens
+        # over the ruby earring. The short left one crosses the temple.
+        for i in range(34):
+            t = (i+rng.random())/34.
+            h = rng.uniform(-3.,3.)
+            x = -15.+6.*t
+            root = (x,-13.+10.*t,56.+22.*t+h)
+            if side==1:
+                yield [root,(-3.+7.*t,-39.+8.*t,76.+20.*t+h),
+                       (35.+12.*t,-36.+5.*t,39.+38.*t+h),
+                       (76.+12.*t,22.+16.*t,13.+41.*t+h),
+                       (88.+11.*t,68.+18.*t,2.+33.*t+h),
+                       (97.+10.*t,85.+21.*t,-29.+41.*t+h),
+                       (106.+4.*t,66.+18.*t,-79.+21.*t+h),
+                       (143.+12.*t,68.+24.*t,-147.+12.*t),
+                       (184.+17.*t,113.+24.*t,-length*(.77+.08*t))]
+            else:
+                yield [root,(-36.+3.*t,-34.-4.*t,61.+19.*t+h),
+                       (-55.+3.*t,-36.-3.*t,42.+27.*t+h),
+                       (-62.-14.*t,-34.+5.*t,9.+32.*t+h),
+                       (-73.-17.*t,-36.+7.*t,-32.+15.*t+h),
+                       (-85.-14.*t,-30.+4.*t,-72.+14.*t+h),
+                       (-82.-16.*t,-31.+13.*t,-118.+21.*t+h),
+                       (-92.-18.*t,-52.+29.*t,-177.+12.*t),
+                       (-85.-17.*t,-78.+38.*t,-length*(.84+.11*t))]
         # Layered back of the head. These ends are free to lift in the gust.
         for i in range(62):
             q = (i+rng.random())/62.*pi*.5
@@ -140,8 +165,9 @@ def earrings(head,c):
     red = surface('Ruby',(.643,.003,.036),.23,.299,glow=.046)
     blue = surface('Lapis',(.012,.173,.968),.21,.266,glow=.122)
     for side in (-1,1):
-        hook = link('Ear wire',pos=(side*.08,.029,-.034),rot=(0.,0.,side*.644),parent=head)
-        cord('Wire',[(0.,.023,.011),(0.,0.,.003),(0.,-.01,-.012)],.0013,c.gimp,hook)
+        hook = link('Ear wire',pos=(side*.077,.036,-.034),rot=(0.,0.,side*.644),parent=head)
+        ellipsoid('Setting',(0.,.002,.006),(.006,.005,.007),c.gimp,hook,n=16)
+        cord('Wire',[(0.,.019,.014),(0.,.002,.006),(0.,-.01,-.009)],.0018,c.gimp,hook)
         pivot = link('Drop',pos=(0.,-.01,-.007),parent=hook)
         for j in range(3):
             ellipsoid('Ruby',(0.,0.,-.012*j),(.0074,.007,.0074),red,pivot,n=18)
@@ -176,10 +202,13 @@ def bodice(body,hide,fur):
     s,c = np.sin(a),np.cos(a)
     front = np.maximum(0.,-s)
     dip = front**14
-    level = (1.414+.031*front-.039*dip)*(1.-t)+(1.233+.018*c*c-.009*dip)*t
-    u = (.154+.011*np.sin(t*4.)-.004*t)*c
+    scallop = np.sin(2.*a)**2*front
+    upper = 1.405+.038*front-.049*dip+.017*scallop
+    lower = 1.28+.029*c*c+.012*dip-.019*scallop
+    level = upper*(1.-t)+lower*t
+    u = (.154+.004*np.sin(t*4.)-.015*t)*c
     x = u*(1.+.036*np.cos(11.*a+1.7*t))
-    depth = .112+.017*np.sin(t*pi)+front*(.015+.022*np.sin(t*pi)-.021*dip)
+    depth = .108+.013*np.sin(t*pi)+front*(.021+.023*np.sin(t*pi)-.032*dip+.019*scallop)
     y = -.008+s*depth*(1.+.103*c*c)+.006*np.sin(13.*a+3.*t)
     form = np.stack([x,y,level],axis=-1)
     fabric_mesh('Fur bodice',form,hide,body,thickness=.009)
@@ -187,26 +216,42 @@ def bodice(body,hide,fur):
     Fleece(body,fur,form[:8],4401,.029,.00035,378,reverse=True)
 
 
-def girdle(body,gold,edge):
-    # The back of the belt is higher and rounder. The front follows a V
-    # with nine hammered scales from one hip to the other.
-    a = (pi/2+np.arange(120)*tau/120)[None,:]
-    t = np.linspace(-1.,1.,9)[:,None]
-    c,s = np.cos(a),np.sin(a)
-    x = c*(.171-.005*t)*(1.+.026*s*s)
-    y = .014+s*(.137-.006*t)*(1.+.18*c*c)
-    z = 1.063+.019*t-.041*np.maximum(0.,-s)**4
-    form = np.stack([x,y,z],axis=2)
-    fabric_mesh('Girdle',form,gold,body,thickness=.008)
-    for row in (form[0],form[-1]):
-        cord('Lip',[*row,row[0]],.0035,edge,body)
-    for i in range(-4,5):
-        a = i*.285
-        x = .179*sin(a)
-        y = .014-.144*cos(a)*(1.+.236*sin(a)**2)
-        z = 1.062-.043*cos(a)**4
-        lathe('Belt scale',(x,y,z-.031),[(0.,.002,.002),(.011,.013,.009),
-              (.049,.011,.008),(.057,.005,.005)],edge,body,n=12)
+class Skirt(Wrap):
+    """Fit the gold belt and its nine hammered scales to the fur waist."""
+    def __init__(self,root,figure,hide,fur,gold,edge):
+        super().__init__(root,figure,hide,1.052,.186,fur=fur)
+        net = self.band(0,self.points(0))
+        self.girdle = fabric_mesh('Girdle',net,gold,root,thickness=.006)
+        self.scales = []
+        for j in range(9):
+            scale = lathe('Belt scale',(0.,0.,0.),[(-.032,.002,.002),(-.021,.014,.01),
+                          (.017,.012,.008),(.023,.005,.005)],edge,root,n=14)
+            scale.rotation_mode = 'QUATERNION'
+            self.scales.append((40+6*j,scale))
+
+    def band(self,n,net):
+        # Follow the low V in the front of the wrap. Turn back both edges,
+        # keeping the lower lip above the guard hairs as the hips rotate.
+        spin = self.figure.poses[n].spin
+        a = pi/2-np.arange(net.shape[1])*tau/net.shape[1]
+        out = np.stack([np.cos(a),np.sin(a),np.zeros_like(a)],axis=1)@spin.T
+        h = np.linspace(0.,1.,13)[:,None,None]
+        band = net[0]+(net[3]-net[0])*h+(.031-.031*h)*spin[:,2]
+        band += out*(.001+.011*h)
+        band[[0,1,-2,-1]] += .0035*out
+        return band
+
+    def pose(self,n):
+        net = self.points(n)
+        fit(self.wrap,net)
+        self.pile.fit(net)
+        band = self.band(n,net)
+        fit(self.girdle,band)
+        for i,scale in self.scales:
+            z = unit(band[0,i]-band[-1,i])
+            y = unit(np.cross(band[6,i+2]-band[6,i-2],z))
+            scale.location = band[6,i]-.008*y
+            scale.rotation_quaternion = Matrix(np.column_stack([np.cross(y,z),y,z])).to_quaternion()
 
 
 def lining(figure,hide,leather):
@@ -220,7 +265,11 @@ def lining(figure,hide,leather):
         z = figure.neutral[k,2].mean()
         layer = 0
         if arm[k].mean()<.24:
-            if 1.242<z<1.399 or .794<z<1.022:
+            x,y = figure.neutral[k,:2].mean(axis=0)
+            radius = max(.001,np.hypot(x,y))
+            front = max(0.,-y/radius)
+            side = abs(x/radius)
+            if 1.293<z<1.392 or .813+.097*side**3<z<1.024-.072*front**4:
                 layer = 1
             if z<.433:
                 layer = 2
@@ -299,7 +348,7 @@ class Wing:
         take = figure.take
         self.sockets = []
         colors = [surface('Falcon',color,.452,sheen=.174,grain=166,depth=.00033)
-                  for color in ((.099,.093,.096),(.16,.156,.161),(.235,.228,.212),(.12,.117,.131))]
+                  for color in ((.135,.128,.151),(.192,.192,.209),(.241,.248,.268),(.153,.151,.176))]
         shaft = surface('Spine',(.213,.186,.147),.53)
         joints = np.array([p.arms[side] for p in figure.poses])
         gust = np.array([p.gust for p in take.poses])[:,None]
@@ -321,7 +370,7 @@ class Wing:
                 line = a+(b-a)*t+unit(offset)*(r-.009)
                 delay = spring(take,line,84.+31.*tier,12.54)-line
                 forward = np.clip(delay,-.166,.166)*1.73
-                flare = .147+.439*u**2+rng.uniform(-.076,.075)
+                flare = .079+.327*u**2+rng.uniform(-.076,.075)
                 drift = .026*gust+(.19 if not tier else .049)+.048*np.sin(3.*u)
                 direction = np.column_stack([side*flare- .063*gust[:,0],drift[:,0],-np.ones(len(a))])
                 down = unit(direction+forward)
@@ -345,15 +394,14 @@ class Wing:
 class Freya:
     def __init__(self,root,body,c,figure):
         hide = surface('Sable',(.072,.023,.008),.85,sheen=.16,grain=147,depth=.0014)
-        fur = lustre('Chestnut',(.174,.056,.028))
+        fur = lustre('Chestnut',(.132,.036,.016))
         leather = surface('Leather',(.143,.048,.021),.573,grain=187,depth=.00069)
         gold = surface('Gold',(.985,.504,.062),.332,.69,grain=192,depth=.00036)
         welt = surface('Laces',(.316,.156,.06),.68,grain=106,depth=.00056)
         lining(figure,hide,leather)
         collar(body,gold)
         bodice(body,hide,fur)
-        girdle(body,gold,c.gimp)
-        self.parts = [Wrap(root,figure,hide,1.052,.217,fur=fur)]
+        self.parts = [Skirt(root,figure,hide,fur,gold,c.gimp)]
         for side in (-1,1):
             self.parts.extend([Boot(root,figure,side,hide,fur,leather,welt),Wing(root,figure,side)])
             self.parts.append(Bands(root,figure,side,True,[
