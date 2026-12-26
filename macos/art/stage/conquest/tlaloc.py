@@ -12,7 +12,7 @@ from craft import (bsdf, cord, ellipsoid, grid, link, mesh, mix, rgb_ramp,
 from drape import unit
 from faces import template, vertices_to_scalars
 from plumage import vane
-from regalia import Bands, Wrap, spring
+from regalia import Bands, Wrap, contour, contour_edges, spring, waist
 
 
 def lacquer(head,red,navy,gold):
@@ -205,6 +205,7 @@ class Kilt(Wrap):
     """
     def __init__(self,root,figure,gray,red,gold):
         super().__init__(root,figure,gray,1.052,.359)
+        self.waist = waist(figure,1.095,.011)
         belt,strip = self.pattern(0,self.points(0))
         self.belt = fabric_mesh('Belt',belt,red,root,thickness=.009)
         self.apron = fabric_mesh('Stepped panel',strip,cloth(),root,inside=red,
@@ -218,6 +219,21 @@ class Kilt(Wrap):
         raised = belt+.0023*outward
         return raised[:2],raised[-2:]
 
+    def points(self,n):
+        net = super().points(n)
+        # Bridge the inner hip arc on the front of the garment. The
+        # supporting rings for the outside of the turn can double back
+        # inside it. Preserve the folds and the sweep of the actual hem.
+        u = np.arange(net.shape[1])*tau/net.shape[1]
+        weight = smooth((.25-np.cos(u))/.62)
+        start,end = net[0],net[-1]
+        f = np.linspace(0.,1.,len(net))[:,None,None]
+        span = end-start
+        around = np.roll(end+start,-6,axis=0)-np.roll(end+start,6,axis=0)
+        normal = unit(np.cross(around,span))
+        panel = start+f*span+.032*np.sin(pi*f)*normal
+        return net+(panel-net)*weight[None,:,None]
+
     def pattern(self,n,net):
         p = self.figure.poses[n]
         a = pi/2-np.arange(net.shape[1])*tau/net.shape[1]
@@ -225,8 +241,16 @@ class Kilt(Wrap):
         # return under the near hip when a knee comes up in the recoil.
         out = np.stack([np.cos(a),np.sin(a),np.zeros_like(a)],axis=1)@p.spin.T
         h = np.linspace(0.,1.,12)[:,None,None]
-        belt = net[0]+(net[4]-net[0])*h+(.043-.043*h)*p.spin[:,2]
-        belt += out*(-.004+.014*h)
+        # The belt stays against the torso even when the rising thigh
+        # pushes the kilt forward. Pass over the first row of pleats
+        # and turn the lower edge over the next four.
+        top = self.waist@p.spin.T+p.origin
+        tangent = np.roll(net,-4,axis=1)-np.roll(net,4,axis=1)
+        normal = unit(np.cross(tangent,np.gradient(net,axis=0)))
+        middle = net[0]+.004*out+.011*normal[0]
+        bottom = net[4]+.003*out+.011*normal[4]
+        belt = top+(bottom-top)*h
+        belt += (1.-abs(2.*h-1.))*(middle-.5*(top+bottom))
         belt[[0,1,-2,-1]] += .002*out
         # A constant textile width requires a narrower angle at the hem.
         rows = np.arange(len(net))[:,None]
@@ -237,7 +261,10 @@ class Kilt(Wrap):
         points = net[rows,i]*(1.-f)+net[rows,i+1]*f
         v = np.linspace(-1.,1.,points.shape[1])[None,:]
         fold = .004*np.cos(6.7*v+rows*.033)
-        normal = unit(np.cross(np.gradient(points,axis=0),np.gradient(points,axis=1)))
+        # Measure the direction across the whole panel. An individual
+        # pleat can turn inwards and drag the checks inside the kilt.
+        tangent = points[:,0]-points[:,-1]
+        normal = unit(np.cross(tangent[:,None,:],np.gradient(points,axis=0)))
         apron = points+normal*(.016+fold)[:,:,None]
         apron[:5] += out[i[:5]]*.005
         t = np.linspace(0.,1.,29)[1:,None,None]
@@ -277,7 +304,7 @@ class Sandal:
         self.shin = link('Shin',parent=root)
         self.shin.rotation_mode = 'QUATERNION'
         index = 4 if side<0 else 9
-        self.patch = figure.weights[:,index]>.32
+        self.edges = contour_edges(figure,figure.weights[:,index]>.04)
         self.fittings = [fabric_mesh('Tie',net,red,self.shin,thickness=.005)
                          for net in self.rings(0)]
 
@@ -290,19 +317,23 @@ class Sandal:
         self.shin.rotation_quaternion = Matrix(frame).to_quaternion()
         # Fit the four straps to sections of the actual calf. The elliptical
         # cross section and its offset change when the knee bends.
-        v = (self.figure.frames[n,self.patch]-a)@frame
+        v = (self.figure.frames[n,self.edges]-a)@frame
         angle = np.arange(64)*tau/64.
         rays = np.stack([np.cos(angle),np.sin(angle)],axis=1)
         offset = np.array([self.side*.013,.019])
-        dist = (v[:,:2]-offset)@rays.T
-        denom = np.maximum(.001,rays@rays.T)
+        v[:,:,:2] -= offset
+        slope = np.arctan2(v[:,:,1],v[:,:,0])
         for h,width in ((.061,.026),(.121,.017),(.289,.025),(.353,.031)):
-            reach = np.max(dist-14.*(v[:,2:3]-h)**2,axis=0)
-            radius = np.min(reach/denom,axis=1)
-            t = np.linspace(-1.,1.,7)[:,None]
-            ring = offset+rays[None,:,:]*(radius+.002-.001*t*t)[:,:,None]
-            height = h+.5*width*t+.005*np.cos(angle+2.*h)
-            yield np.dstack([ring,height])
+            # Cut each course at its own height on the tapered calf and
+            # account for the angle of the tie at both edges.
+            edges = v.copy()
+            edges[:,:,2] -= .005*np.cos(slope+2.*h)
+            rows = []
+            for t in np.linspace(-1.,1.,7):
+                z = h+.5*width*t
+                xy = contour(edges,rays,z,.0047-.0005*t*t)
+                rows.append(np.column_stack([xy+offset,z+.005*np.cos(angle+2.*h)]))
+            yield np.array(rows)
 
     def pose(self,n):
         for band,points in zip(self.fittings,self.rings(n)):

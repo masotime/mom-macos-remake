@@ -197,6 +197,37 @@ class Bands:
         self.body.rotation_quaternion = Matrix(np.column_stack([x,y,z])).to_quaternion()
 
 
+def contour_edges(figure,mask):
+    """Edges crossing a section of the body, indexed in the neutral mesh."""
+    links = set()
+    for face in figure.faces:
+        if mask[face[0]]:
+            for i,j in zip(face,(*face[1:],face[0])):
+                links.add((min(i,j),max(i,j)))
+    return np.asarray(sorted(links)).T
+
+
+def contour(edges,ray,height,ease):
+    """Wrap a taut band around the section, bridging small depressions."""
+    lo,hi = edges
+    crosses = (lo[:,2]>height)!=(hi[:,2]>height)
+    start = lo[crosses]
+    step = hi[crosses]-start
+    cut = start[:,:2]+step[:,:2]*((height-start[:,2:])/step[:,2:])
+    projection = np.maximum(.001,ray@ray.T)
+    radius = np.min(((cut@ray.T).max(axis=0)+ease)/projection,axis=1)
+    return ray*radius[:,None]
+
+
+def waist(figure,height,ease):
+    """Measure the top edge just above the hip bend in torso space."""
+    indices = contour_edges(figure,figure.weights[:,0]>.9)
+    a = pi/2-np.arange(128)*tau/128
+    ray = np.stack([np.cos(a),np.sin(a)],axis=1)
+    xy = contour(figure.neutral[indices],ray,height,ease)
+    return np.column_stack([xy,np.full(len(a),height)])
+
+
 class Wrap:
     """A closed hip wrap. Follow the hips at its top and both thighs at the hem."""
     def __init__(self,root,figure,material,top,drop,*,fur=None):

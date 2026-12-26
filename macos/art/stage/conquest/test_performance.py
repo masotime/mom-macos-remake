@@ -368,6 +368,7 @@ class Performance(unittest.TestCase):
         import numpy as np
         from freya import Skirt
         from regalia import Wrap
+        from tlaloc import Kilt
 
         wrap, = (piece for piece in actor.outfit.parts if isinstance(piece,Wrap))
         form = actor.figure
@@ -377,6 +378,9 @@ class Performance(unittest.TestCase):
         if isinstance(wrap,Skirt):
             scales = [tuple(face.vertices) for face in wrap.girdle.data.polygons]
             self.assertEqual(len(wrap.scales),9)
+        elif isinstance(wrap,Kilt):
+            leather = [tuple(face.vertices) for face in wrap.belt.data.polygons]
+            panel = [tuple(face.vertices) for face in wrap.apron.data.polygons]
         last = None
         for n in range(actor.take.start,actor.take.count):
             surface = wrap.points(n)
@@ -397,6 +401,41 @@ class Performance(unittest.TestCase):
                 up = form.poses[n].spin[:,2]
                 self.assertGreater(((band[0]-band[-1])@up).min(),.017,n)
                 self.assertLess(np.linalg.norm(band[-1]-surface[3],axis=1).max(),.016,n)
+            elif isinstance(wrap,Kilt):
+                # A band fitted to the kilt alone left a gap of up to
+                # 95 mm at the top of the belt in the surrender bow.
+                band,strip = wrap.pattern(n,surface)
+                belt = BVHTree.FromPolygons(band.reshape(-1,3),leather)
+                apron = BVHTree.FromPolygons(strip.reshape(-1,3),panel)
+                self.assertFalse(belt.overlap(body),f'Body through belt at pose {n}')
+                self.assertFalse(belt.overlap(net),f'Kilt through belt at pose {n}')
+                self.assertFalse(apron.overlap(net),f'Kilt through panel at pose {n}')
+                self.assertFalse(apron.overlap(body),f'Knee through panel at pose {n}')
+                self.assertLess(max(body.find_nearest(v)[-1] for v in band[0]),.018,n)
+                self.assertLess(np.linalg.norm(band[-1]-surface[4],axis=1).max(),.017,n)
+
+    def check_sandals(self,actor):
+        """Both edges of each sloping red tie clear the narrowing calf."""
+        from mathutils.bvhtree import BVHTree
+        import numpy as np
+        from tlaloc import Sandal
+
+        form = actor.figure
+        shoes = [part for part in actor.outfit.parts if isinstance(part,Sandal)]
+        self.assertEqual([shoe.side for shoe in shoes],[-1,1])
+        for shoe in shoes:
+            index = 4 if shoe.side<0 else 9
+            calf = [face for face in form.faces if form.weights[face[0],index]>.02]
+            self.assertEqual(len(shoe.fittings),4)
+            faces = [tuple(face.vertices) for face in shoe.fittings[0].data.polygons]
+            for n in range(actor.take.start,actor.take.count):
+                bands = list(shoe.rings(n))
+                rotation = np.array(shoe.shin.rotation_quaternion.to_matrix())
+                local = (form.frames[n]-np.array(shoe.shin.location))@rotation
+                leg = BVHTree.FromPolygons(local,calf)
+                for band in bands:
+                    tie = BVHTree.FromPolygons(band.reshape(-1,3),faces)
+                    self.assertFalse(tie.overlap(leg),(shoe.side,n))
 
     def check_belt(self,actor):
         """Check Raven's back against the inside of the reverse-shot belt."""
@@ -455,6 +494,8 @@ class Performance(unittest.TestCase):
                         self.check_wings(actor)
                     if wizard in (9,12) and role!='vision':
                         self.check_wrap(actor)
+                    if wizard==12 and role!='vision':
+                        self.check_sandals(actor)
                     np.testing.assert_allclose(form.weights.sum(axis=1),1.,atol=1.e-6)
                     self.assertTrue(np.isfinite(form.frames).all())
                     self.assertLess(np.max(np.linalg.norm(np.diff(form.frames,axis=0),axis=2)),.113)
