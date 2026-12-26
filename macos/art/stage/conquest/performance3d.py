@@ -3,7 +3,7 @@ import bpy
 from math import cos
 import numpy as np
 
-from blocking import FIRST_TICK, Take
+from blocking import FIRST_TICK, INVOCATION, Take
 from craft import camera, grid, lamp, link, project, sky
 from player import Lead
 from tailoring import CLOTH
@@ -42,16 +42,28 @@ ATTACK = {
 }
 
 
+# Focal length in mm and vertical shift in gate heights. Register the
+# front sole with the paving. Leave room above Tlaloc's centre plume.
+BOOK_VIEW = {0:(79.3,-.006),1:(79.3,-.023),9:(79.3,-.010),12:(77.45,-.007)}
+
+
 def view(role, index):
+    if index in INVOCATION and role in ('study','summon','vortex'):
+        if role=='study':
+            lens,shift = BOOK_VIEW[index]
+        elif role=='vortex':
+            lens,shift = 75.1,{0:.021,1:.012,9:.008,12:.008}[index]
+        else:
+            lens,shift = 75.1,.019 if index==0 else .005
+        cam = camera((0.,-4.98,2.442),(0.,0.,1.011),lens)
+        cam.data.shift_y = shift
+        if role=='vortex':
+            # Keep the raised hand to the right of the near brazier.
+            cam.data.shift_x = -.121 if index==0 else -.135
+        return cam
     if role == 'study':
         cam = camera((0.,-7.,1.66),(0.,0.,1.014),62.)
         size = 2.186
-        if index == 12:
-            # Tlaloc's highest feather swings through the upper edge as
-            # he bows over the page. Open the top and keep the floor fixed.
-            extra = .028
-            size += extra
-            cam.data.shift_y = extra/(2*size)
     elif role == 'summon':
         cam = camera((0.,-7.,2.085),(0.,0.,1.027),62.)
         size = 2.293
@@ -255,16 +267,55 @@ class Actor:
         bpy.context.view_layer.update()
 
 
+def far_foot(actor):
+    """The back foot now lands above the game's foreground shadow pass.
+
+    Project the planted toes and heel onto the floor in actor space.
+    A tight contact and softer penumbra follow the actual foot outline.
+    """
+    from scipy.spatial import cKDTree
+
+    fig = actor.figure
+    v = fig.frames[0]
+    sole = v[(fig.source[:,0]>0.) & (v[:,2]<.039),:2]
+    lo,hi = sole.min(axis=0)-.189,sole.max(axis=0)+.189
+    columns,rows = 53,65
+    x,y = np.meshgrid(np.linspace(lo[0],hi[0],columns),np.linspace(lo[1],hi[1],rows))
+    floor = np.column_stack((x.ravel(),y.ravel(),np.zeros(x.size)))
+    dist,_ = cKDTree(sole).query(floor[:,:2])
+    alpha = .507*np.exp(-(dist/.039)**2)+.148*np.exp(-(dist/.099)**2)
+    color = np.ones((len(floor),4),dtype=np.float32)
+    color[:,:3] -= alpha[:,None]
+
+    mat = bpy.data.materials.new('Contact shadow')
+    mat.use_nodes = True
+    tree = mat.node_tree
+    attr = tree.nodes.new('ShaderNodeVertexColor')
+    attr.layer_name = 'Transmission'
+    glass = tree.nodes.new('ShaderNodeBsdfTransparent')
+    tree.links.new(attr.outputs['Color'],glass.inputs['Color'])
+    tree.links.new(glass.outputs[0],tree.nodes['Material Output'].inputs['Surface'])
+    shade = grid('Footprint',floor.tolist(),columns,mat,actor.root,smooth=False)
+    shade.visible_shadow = shade.visible_diffuse = shade.visible_glossy = shade.visible_transmission = False
+    colors = shade.data.color_attributes.new(name=attr.layer_name,type='FLOAT_COLOR',domain='POINT')
+    colors.data.foreach_set('color',color.ravel())
+    return shade
+
+
 def build(scene, role, index, library, motion=CLOTH):
     actor = Actor(role,index,library,motion)
     cam = view(role,index)
+    if actor.figure and actor.take.ritual:
+        far_foot(actor)
     if role=='study':
         study_light(scene, index, book=True)
         if index:
             scene.view_settings.exposure -= .204
             lamp('Face',(.652,-.422,1.802),(1.,.769,.604),1.79,.161,(.079,-.081,1.663),angle=.88)
         if index==9:
-            scene.view_settings.exposure -= .393
+            scene.view_settings.exposure -= .717
+        if index==12:
+            scene.view_settings.exposure -= .32
         if index==0:
             # The centre of the beard catches the leading edge of the column.
             lamp('Narrow book light',(.425,-.504,1.599),(1.,.668,.417),1.55,.147,(.21,-.156,1.49),angle=.83)

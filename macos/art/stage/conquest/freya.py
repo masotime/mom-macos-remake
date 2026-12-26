@@ -5,7 +5,7 @@ from random import Random
 from mathutils import Matrix
 import numpy as np
 
-from anatomy import turn
+from anatomy import smooth, turn
 from brocade import fabric_mesh, fit
 from craft import cord, ellipsoid, grid, lathe, link, subdiv, surface
 from drape import unit
@@ -69,12 +69,15 @@ def smile(head):
             ellipsoid('Incisor',centre,(.0048,.002,.0077),enamel,head,n=16)
 
 
-def waves(look,length):
+def waves(look,length,*,tucked=False):
     """A low side part, the right ear tucked back and loose front locks.
 
     Knot three separates the locks that fall over the front of the shoulder
     from those combed behind the ears. The roots turn with the skull.
     """
+    # Turning to the incoming creature brings the near temple across her
+    # eye. Comb that side back too, leaving the cheek locks free.
+    loose = 0 if tucked else 36
     rng = Random(335)
     for side in (-1,1):
         # Sweep from the part to a broad wave that turns over the ear.
@@ -86,7 +89,7 @@ def waves(look,length):
             z = np.interp(y,[-16.,-8.,5.,19.,44.,78.],[52.,68.,85.,96.,106.,112.])
             part = -26.+14.*u
             end = length*rng.uniform(.89,1.16)
-            ahead = i<(36 if side<0 else 3)
+            ahead = i<(loose if side<0 else 3)
             x = 87.+jitter+6.*u
             if ahead:
                 tail = [(side*x,-22.+.46*y,19.+h),
@@ -343,7 +346,7 @@ class Wing:
     """Two overlapping courses. Each socket follows the underside of the
     forearm or upper arm. The free tips swing under gravity and in the gust.
     """
-    def __init__(self,root,figure,side):
+    def __init__(self,root,figure,side,skin):
         rng = Random(713+side)
         take = figure.take
         self.sockets = []
@@ -352,6 +355,11 @@ class Wing:
         shaft = surface('Spine',(.213,.186,.147),.53)
         joints = np.array([p.arms[side] for p in figure.poses])
         gust = np.array([p.gust for p in take.poses])[:,None]
+        if skin:
+            # The far wrist already starts above the shoulder. Open each
+            # fan over the remainder of its own upward sweep.
+            lift = joints[:,2,2]-joints[:,0,2]
+            high = smooth((lift-.012)/.292 if side<0 else (lift-.211)/.102)
         for tier in range(2):
             count = 13-tier*2
             for j in range(count):
@@ -369,13 +377,31 @@ class Wing:
                 axis = unit(b-a)
                 # Roots run along a dark binding down the back of each arm.
                 normal = np.array([0.,.813,-.747])
-                offset = normal-(axis@normal)[:,None]*axis
-                line = a+(b-a)*t+unit(offset)*(r-.009)
+                radial = unit(normal-(axis@normal)[:,None]*axis)
+                origin = a+(b-a)*t
+                if skin:
+                    # The quills pivot nearly horizontal in the updraft.
+                    # Seat the roots 2 mm inside the moving skin.
+                    hits = [body.ray_cast(p,d,.143)[3] for body,p,d in zip(skin,origin,radial)]
+                    if None in hits:
+                        raise ValueError(f'Unattached wing at {side}, tier {tier}, feather {j}')
+                    line = origin+radial*(np.array(hits)[:,None]-.002)
+                else:
+                    line = origin+radial*(r-.009)
                 delay = spring(take,line,84.+31.*tier,12.54)-line
                 forward = np.clip(delay,-.166,.166)*1.73
                 flare = .079+.327*u**2+rng.uniform(-.076,.075)
                 drift = .026*gust+(.19 if not tier else .049)+.048*np.sin(3.*u)
-                direction = np.column_stack([side*flare- .063*gust[:,0],drift[:,0],-np.ones(len(a))])
+                if skin:
+                    angle = np.arctan(flare)+high*(.65+.541*u)
+                    direction = np.column_stack([side*np.sin(angle)-.021*gust[:,0],
+                                                 drift[:,0]*(1.-.51*high),-np.cos(angle)])
+                    if tier:
+                        # Fold the shorter coverts out around the elbow.
+                        ease = .467+.51*np.exp(-((u-.647)/.153)**2)
+                        direction[:,:2] += ease*radial[:,:2]
+                else:
+                    direction = np.column_stack([side*flare-.063*gust[:,0],drift[:,0],-np.ones(len(a))])
                 down = unit(direction+forward)
                 front = np.array([.16*side,-1.,-.121])
                 right = unit(np.cross(front,down))
@@ -385,8 +411,8 @@ class Wing:
                 self.sockets.append((linkpoint,line,basis))
                 length = (.181+.191*u+.023*np.sin(u*7.))*(.63 if tier else 1.)
                 shade = colors[(j+2*tier)%4]
-                vane(linkpoint,shade,shaft,rng,length*rng.uniform(.87,1.079),
-                     .037 if tier else .035,False,arch=-.152)
+                width = .043 if skin else .037 if tier else .035
+                vane(linkpoint,shade,shaft,rng,length*rng.uniform(.87,1.079),width,False,arch=-.152)
 
     def pose(self,n):
         for quill,base,basis in self.sockets:
@@ -405,8 +431,12 @@ class Freya:
         collar(body,gold)
         bodice(body,hide,fur)
         self.parts = [Skirt(root,figure,hide,fur,gold,c.gimp)]
+        skin = None
+        if figure.take.role=='vortex':
+            from mathutils.bvhtree import BVHTree
+            skin = [BVHTree.FromPolygons(v,figure.faces) for v in figure.frames]
         for side in (-1,1):
-            self.parts.extend([Boot(root,figure,side,hide,fur,leather,welt),Wing(root,figure,side)])
+            self.parts.extend([Boot(root,figure,side,hide,fur,leather,welt),Wing(root,figure,side,skin)])
             self.parts.append(Bands(root,figure,side,True,[
                 (.113,.174,.051,gold),(.114,.122,.053,c.gimp),(.164,.173,.053,c.gimp)]))
             self.parts.append(Bands(root,figure,side,False,[

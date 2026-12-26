@@ -533,18 +533,25 @@ class Performance(unittest.TestCase):
 
         wings = [part for part in actor.outfit.parts if isinstance(part,Wing)]
         self.assertEqual(len(wings),2)
-        for wing in wings:
-            for _,base,axes in wing.sockets:
+        for side,wing in zip((-1,1),wings):
+            for i,(_,base,axes) in enumerate(wing.sockets):
                 self.assertTrue(np.isfinite(base).all())
                 np.testing.assert_allclose(np.linalg.det(axes),1.,atol=1.e-6)
-                # Even at the top of the gesture the pinions hang below
-                # the elbow. A flipped feather puts its tip above the hand.
-                self.assertLess(axes[:,2,2].max(),-.5)
                 self.assertLess(np.linalg.norm(np.diff(base,axis=0),axis=-1).max(),.12)
                 if actor.take.role=='vortex':
-                    overlap = actor.take.start-1
+                    start = actor.take.start
+                    overlap = start-1
                     np.testing.assert_allclose(base[overlap],base[-1],atol=1.e-6)
                     np.testing.assert_allclose(axes[overlap],axes[-1],atol=1.e-6)
+                    tip = axes[start:,:,2]
+                    self.assertLess(tip[:,2].max(),.06)
+                    self.assertLess(np.linalg.norm(np.diff(tip,axis=0),axis=1).max(),.12)
+                    if i==12:  # The outermost primary fans out to either side.
+                        self.assertLess(tip[0,2],-.87)
+                        self.assertGreater(side*tip[44,0],.96)
+                        self.assertLess(abs(tip[44,2]),.09)
+                else:
+                    self.assertLess(axes[:,2,2].max(),-.5)
 
     def surface_tree(self,obj):
         import bpy
@@ -576,11 +583,16 @@ class Performance(unittest.TestCase):
 
     def check_raised_hands(self,actor):
         """The far hand starts up. The near wrist sweeps through a wider arc."""
+        import bpy
         from craft import project
 
+        # Measure the arc about the camera axis. The gate itself shifts
+        # sideways so the hand clears the fire beside the staircase.
+        shift = bpy.context.scene.camera.data.shift_x
         for n in (0,22,44,161,223,269):
             actor.pose(actor.take.start+n)
             (x,y),(u,v) = [project(arm.wrist) for arm in actor.arms]
+            x,u = x+shift,u+shift
             where = (actor.take.index,n,x,y,u,v)
             self.assertTrue(.21<x<.36 and .58<u<.76,where)
             if n in (0,269):
@@ -591,6 +603,30 @@ class Performance(unittest.TestCase):
             else:
                 self.assertTrue(.14<y<.22 and .13<v<.2,where)
                 self.assertLess(u-x,.38,where)
+
+    def check_footing(self,actor):
+        """Check the two levels in the Classic three-quarter view."""
+        import bpy
+        import numpy as np
+        from craft import project
+        from mathutils import Vector
+        from performance3d import far_foot
+
+        shade = far_foot(actor)
+        bpy.context.view_layer.update()
+        self.assertFalse(shade.visible_shadow)
+        form = actor.figure
+        near,far = [max(project(actor.root.matrix_world@Vector(v))[1] for v in
+                        form.frames[0,(form.source[:,0]*side>0.) & (form.source[:,2]<.025)])
+                    for side in (-1,1)]
+        self.assertTrue(.965<near<.99,near)
+        self.assertTrue(.13<near-far<.18,(near,far))
+        # The darkest shading sits immediately under the rear sole.
+        colors = shade.data.color_attributes['Transmission'].data
+        y = [project(shade.matrix_world@v.co)[1] for v,c in zip(shade.data.vertices,colors)
+             if c.color[0]<.76]
+        self.assertTrue(np.isfinite(y).all() and len(y)>50)
+        self.assertTrue(min(y)<far<max(y)<far+.025,(min(y),far,max(y)))
 
     def test_standing(self):
         """Check the actual skinned body through the bow and both loops."""
@@ -634,6 +670,8 @@ class Performance(unittest.TestCase):
                         self.assertLess(np.abs(points-points[:1]).max(),1.e-6)
                         self.assertGreaterEqual(points[:,:,2].min(),-.0001)
                         self.assertLess(points[:,:,2].min(),.014)
+                    if take.ritual:
+                        self.check_footing(actor)
                     if role=='defend':
                         guard = form.frames[:93].copy()
                     if role=='surrender':
@@ -688,15 +726,16 @@ class Performance(unittest.TestCase):
         # nod. Check the curved vanes, not just the quill attachment points.
         scene = bpy.context.scene
         cam = scene.camera
-        top = max(v.y for v in cam.data.view_frame(scene=scene))
-        to_camera = cam.matrix_world.inverted()
+        matrix = cam.calc_matrix_camera(bpy.context.evaluated_depsgraph_get(),
+                                        x=scene.render.resolution_x, y=scene.render.resolution_y)
+        to_camera = matrix @ cam.matrix_world.inverted()
         vanes = [obj for root, *_ in fan.tips for obj in root.children if obj.type == 'MESH']
         self.assertTrue(vanes)
         for n in (0, 2, 5, 193):
             actor.pose(n)
-            highest = max((to_camera @ obj.matrix_world @ vertex.co).y
-                          for obj in vanes for vertex in obj.data.vertices)
-            margin = (top - highest) / cam.data.ortho_scale
+            clip = (to_camera @ obj.matrix_world @ vertex.co.to_4d()
+                    for obj in vanes for vertex in obj.data.vertices)
+            margin = min(.5*(1-pt.y/pt.w) for pt in clip)
             self.assertGreater(margin, .008, f'Feathers cropped at exposure {n}')
 
     def test_loop(self):

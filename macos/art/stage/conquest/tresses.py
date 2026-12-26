@@ -519,7 +519,7 @@ class Tresses:
         close = take.role == 'vision'
         if self.freya:
             from freya import waves
-            guides = list(waves(look,c.pattern.length*1000))
+            guides = list(waves(look,c.pattern.length*1000,tucked=take.role=='summon'))
             if take.role=='cast':
                 # Tuck the near locks behind the ear so the eye stays
                 # visible over the raised shoulder in the chamber.

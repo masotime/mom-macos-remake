@@ -457,8 +457,11 @@ def follow_gate(index,t):
     p = vortex(t)
     height = ascent(0,t)[1]
     p.neck.z -= (.20 if index in (0,9) else .118)*(1.-.52*height)
+    p.neck.x -= .113-.06*height if index==0 else .051
     if index==1:
         p.neck.x -= .12-.075*height
+    if index==9:
+        p.neck.z -= .204
     return p
 
 
@@ -521,6 +524,18 @@ def beckon(side, t):
     return hand,turn,(-.36,.179,-.981),.806-.501*reach+.047*tail
 
 
+def reveal(index,role,t):
+    """Look up from the book or circle into the light of the spell."""
+    if role=='summon':
+        p = call(t)
+    else:
+        p = merlin_study(t) if index==0 else study(t)
+    if index==9:
+        p.neck.z -= .262 if role=='summon' else .126
+    p.neck.x -= .064 if index==0 else .041
+    return p
+
+
 class Take:
     def __init__(self, role, index):
         self.role = role
@@ -540,8 +555,8 @@ class Take:
         if role=='vortex' and index in INVOCATION:
             self.place = lambda t: follow_gate(index,t)
             self.reach = lambda side,t: invoke_arc(index,side,t)
-        if role == 'study' and index == 0:
-            self.place = merlin_study
+        if role in ('study','summon') and index in INVOCATION:
+            self.place = lambda t: reveal(index,role,t)
         if index==9 and role in ('defend','surrender'):
             self.place = lambda t: freya_guard(t,role=='surrender')
         if index==12 and role in ('defend','surrender'):

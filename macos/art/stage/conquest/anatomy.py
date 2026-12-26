@@ -5,7 +5,7 @@ from each wrist to the axilla to split those surfaces before weighting them.
 Use dual quaternion skinning to retain volume in the lifted shoulders. The
 pelvis follows the bow, with two independent knees reaching planted feet.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import cos, sin
 
 import numpy as np
@@ -38,6 +38,13 @@ PHYSIQUE = {
     1: Build(False,1.22,1.02,1.25,1.03,1.12,((.381,-.065,-.29),(.291,.128,.56))),
     9: Build(True,1.04,.993,1.057,1.068,1.04,((.351,-.12,-.383),(.294,.186,.478))),
     12: Build(False,1.31,1.09,1.34,1.075,1.139,((.327,-.061,-.2),(.36,.045,.508))),
+}
+# The summoning circle, the book and the gate are viewed from above.
+# Open the stance along the diagonal, with the near leg bearing the weight.
+RITUAL_STANCE = {
+    1: ((.392,-.166,-.422),(.355,.186,.716)),
+    9: ((.352,-.167,-.387),(.298,.203,.601)),
+    12: ((.346,-.166,-.25),(.362,.164,.777)),
 }
 SIDES = (-1,1)
 
@@ -251,7 +258,10 @@ class Figure:
     def __init__(self,root,library,c,take):
         self.take = take
         self.library = library
-        self.shape = shape = PHYSIQUE[c.index]
+        shape = PHYSIQUE[c.index]
+        if take.ritual:
+            shape = replace(shape,stance=RITUAL_STANCE[c.index])
+        self.shape = shape
         female = shape.female
         name = 'GEO-body_female_realistic' if female else 'GEO-body_male_realistic'
         v,faces,edges = template(library,name)
