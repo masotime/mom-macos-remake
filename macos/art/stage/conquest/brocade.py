@@ -467,3 +467,32 @@ def fabric_mesh(name, points, mat, parent, *, inside=None, closed=True, reverse=
 def fit(ob, points):
     ob.data.vertices.foreach_set('co',np.ascontiguousarray(points, np.float32).ravel())
     ob.data.update()
+
+
+def indigo(section, blue, lining):
+    """Merlin's blue velvet has two plain green facings and no goldwork."""
+    # The front is one half of the surcoat. In the aperture the simplified
+    # chest has one continuous wrap, like the train below the belt.
+    p = Loom(768,512,1)
+    green = (.012,.36,.117)
+    if section in ('surcoat','belt','coat','skirt'):
+        for side in (-1.,1.):
+            if section=='skirt':
+                # Flare into a short over-robe below the knotted belt.
+                strokes = [(384+side*(30+130*t**1.4),512-101*t**.87)
+                           for t in np.linspace(0.,1.,57)]
+                width = 18.
+            elif section=='coat':
+                strokes = [(384+side*(36+51*t**4),512*t)
+                           for t in np.linspace(0.,1.,29)]
+                width = 19.
+            else:
+                strokes = [(384+side*(64+(98*t**3+42*t if section=='surcoat' else 0)),512*t)
+                           for t in np.linspace(0.,1.,29)]
+                width = 42.
+            p.stitch(strokes,width, .88,silk=True)
+            p.stitch(strokes,width*.67,1.,silk=True)
+        return p.shader('Emerald binding', blue, green, green, velvet=True)
+    p.band(0,492,768,512,.92,silk=True)
+    p.band(0,488,768,489,.58,silk=True)
+    return p.shader('Turned indigo',blue,(.007,.013,.107),(.06,.14,.51),velvet=True,lining=lining)

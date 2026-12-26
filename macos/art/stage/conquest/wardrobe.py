@@ -14,7 +14,7 @@ class Dress:
 
 # sRGB swatches. Hair and beard lengths are in metres.
 CAST = (
-    Dress('Merlin', 0xffcc5e, 0xe3dbce, 0xdc9764, .41, .41),
+    Dress('Merlin', 0xffcc5e, 0xe3dbce, 0xdc9764, .245, .222),
     Dress('Raven', 0xc69957, 0x281917, 0xd89060, .37),
     Dress('Sharee', 0xffba36, 0x241612, 0x99522c, .52),
     Dress('Lo Pan', 0xfcd250, 0x1d1414, 0xca7645, .26, .29),

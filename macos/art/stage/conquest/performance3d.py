@@ -13,7 +13,7 @@ from vestments import Bell, Drape, Silks, Skirt, bodice
 # Width, aim height, lateral offset and turn for the circular portal.
 # Keep the eyes, chin and diadem in the aperture through the entire nod.
 CLOSEUP = (
-    (.496, 1.657, .013, .421),    # Merlin
+    (.467, 1.655,-.004, .091),    # Merlin
     (.437, 1.688, .015,.425),    # Raven
     (.428, 1.684, .008, .453),    # Sharee
     (.48, 1.697, .008, .366),    # Lo Pan
@@ -48,7 +48,8 @@ def view(role, index):
         cam = camera((0.,-7.,1.54),(0.,0.,1.102),62.)
     elif role == 'vision':
         size,level,offset,_ = CLOSEUP[index]
-        cam = camera((offset,-5.,level-.793),(offset,0.,level),62.)
+        drop = .038 if index==0 else .793
+        cam = camera((offset,-5.,level-drop),(offset,0.,level),62.)
     elif role == 'cast':
         cam = camera((-.075,-6.,2.41),(-.075,0.,1.43),62.)
         size = 156/81
@@ -113,7 +114,7 @@ def vision_light(scene, index):
     sky((.043,.066,.108))
     at = (0.,-.114,1.655)
     lamp('Sunset',(-.763,.58,2.261),(1.,.502,.224),229.,.347,at)
-    lamp('Candle',(.817,-.577,2.241),(1.,.815,.691),38.,.476,at)
+    lamp('Candle',(.817,-.577,2.241),(1.,.815,.691),18. if index==0 else 38.,.476,at)
     lamp('Velvet bounce',(-.784,-.91,1.651),(.461,.694,1.),7.,1.14,at)
     lamp('Ice rim',(.99,.771,2.008),(.353,.611,1.),52.,.592,at)
     lamp('Window',(.04,-.614,1.748),(.719,.847,1.),1.41,.086,at)
@@ -124,7 +125,9 @@ def vision_light(scene, index):
     fill = 4.61 if index==0 else 6.9 if index in (1,3) else 11.6 if index in (2,10,13) else 1.6
     lamp('Scroll',(-.37,-.719,1.673),(1.,.72,.47),fill,.482,at)
     if index==0:
-        lamp('Gold lining',(.512,-.191,1.573),(1.,.667,.316),4.8,.139,(.099,-.094,1.66))
+        lamp('Silver fill',(-.53,-.411,1.973),(1.,.822,.625),16.,.185,(0.,-.094,1.678))
+        lamp('Cheek',(-.32,-.535,1.629),(1.,.742,.597),4.,.131,(0.,-.094,1.673))
+        lamp('Beard',(.38,-.631,1.527),(.838,.843,1.),3.6,.4,(.099,-.094,1.52))
     lamp('Flag',(-1.27,.038,1.78),(1.,.631,.437),13.,.51,at)
 
 
@@ -187,7 +190,7 @@ class Actor:
         bodice(self.body,c,role=='vision',joined)
         self.arms = [Bell(side,library,self.body,c,take,self.skirt) for side in (-1,1)]
         self.mark = self.arms[1].mark
-        self.cloak = None if joined else Drape(root,self.body,take,c,self.arms)
+        self.cloak = None if joined or index==0 else Drape(root,self.body,take,c,self.arms)
         self.player = Lead(self.body,take,c,library)
         self.head = self.player.head
         self.hair = self.player.hair
@@ -219,8 +222,8 @@ def build(scene, role, index, library, motion=CLOTH):
             lamp('Narrow book light',(.425,-.504,1.599),(1.,.668,.417),1.55,.147,(.21,-.156,1.49),angle=.83)
             lamp('Beard rim',(.122,.231,1.816),(1.,.772,.613),2.78,.119,(.144,-.023,1.577),angle=.94)
             lamp('Blue catch',(-.421,.179,1.83),(.507,.687,1.),5.77,.091,(-.151,.09,1.558),angle=.92)
-            lamp('Diadem',(.302,.073,1.876),(1.,.76,.56),1.48,.07,(.05,-.1,1.78),angle=.74)
-            lamp('Cuff gold',(-.86,-.273,1.695),(1.,.687,.394),6.6,.092,(-.47,-.416,1.438),angle=.88)
+            lamp('Hairline',(.302,.073,1.876),(1.,.76,.56),1.48,.07,(.05,-.1,1.78),angle=.74)
+            lamp('Cuff',(-.86,-.273,1.695),(1.,.687,.394),6.6,.092,(-.47,-.416,1.438),angle=.88)
     elif role=='summon':
         study_light(scene, index, book=True)
         scene.view_settings.exposure -= .804

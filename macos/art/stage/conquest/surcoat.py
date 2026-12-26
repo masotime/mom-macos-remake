@@ -245,11 +245,18 @@ class Coat:
         from vestments import heraldry
         self.frames = frames
         uv, material = texture_coordinates(frames[0])
-        ob = self.surface = mesh('Embroidered robe',bind(frames[0]),TRIM_FACES.tolist(),costume.fabric('sleeve',lined=True),root)
+        ob = self.surface = mesh('Joined robe',bind(frames[0]),TRIM_FACES.tolist(),costume.fabric('sleeve',lined=True),root)
         ob.data.uv_layers.new(name='Cut').data.foreach_set('uv',uv.astype(np.float32).ravel())
         for part in ('surcoat','yoke','belt'):
             ob.data.materials.append(costume.fabric(part))
+        self.brooch = None
+        if costume.index==0:
+            # Only the front has a green facing. The reverse has the same
+            # coordinates on the loom, so give it the plain cloth instead.
+            material[len(FACES)-len(TEX):len(FACES)-len(TEX)//2] = 0
         ob.data.polygons.foreach_set('material_index',material.astype(np.int32))
+        if costume.index==0:
+            return
         self.brooch = heraldry(root,(0.,0.,0.),.043,costume,point=1.14)
         self.brooch.rotation_mode = 'QUATERNION'
         self.pose(0)
@@ -259,6 +266,8 @@ class Coat:
         from mathutils import Matrix
         points = self.frames[n]
         fit(self.surface,bind(points))
+        if self.brooch is None:
+            return
         # The clasp is sewn to the left breast. The tangents let the
         # setting ride with the folds during the bow and counter-turn.
         panel = points[PANELS[1]]

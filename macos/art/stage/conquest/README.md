@@ -12,9 +12,15 @@
 | vortex | Open both hands, raise them during the first 90 ticks for each rival, sustain the invocation and lower them during the last 90 | 0–539 per rival | 896 × 896 | 270 frames at 672 × 672 |
 | summon | Follow the rising visitor with the eyes and palm, draw the hand back as the sleeve settles | 0–400, or 300–400 in a short report | 896 × 896 | 201 frames at 784 × 784 |
 
+## Matching the Classic cast
+
+Start from the [Wizard roster](https://masterofmagic.fandom.com/wiki/Wizard) and look at the full turn of the casting gesture on each individual page. Compare the neutral face, raised hands, back view and moving portal with the corresponding [individual portrait](../../../../game/magic/skin/). Keep the reference captures local. The older spell discovery sheets below document the preceding HD designs.
+
+[Merlin](https://masterofmagic.fandom.com/wiki/Merlin) has a low central point in his silver hair, a compact white beard, green eyes and an unadorned blue robe. The two green bands follow the front panel and open below the tied brown cord. The cut uses his original joined sleeve motion. The new rope follows the waist and the train independently during the bow. The portal is near eye level so the gaze meets the viewer.
+
 ## Review the cast
 
-Use [the paintings](reference/) for likeness and the in-game chamber for composition. The paintings are the former project-authored spell discovery sheets. They stay outside the game. The [comparison viewer](review.py) reads them and the actual packed frames directly, with no game data, Blender or network access.
+Use the in-game chamber to check composition. The [paintings](reference/) are the former project-authored spell discovery sheets. They stay outside the game. The [comparison viewer](review.py) reads them and the actual packed frames directly, with no game data, Blender or network access.
 
 ```sh
 page="$(mktemp -d)/Cutscene-cast.html"

@@ -285,6 +285,10 @@ def vision(t, index=0):
     blink = .937*bell(t,.327,.059)+.944*bell(t,(LOOK+BREATH*.582)/FPS,.061)
     glance = -.13+.156*ramp(t,.032,.531)-.016*air
     frown = .326-.146*engage+.051*sin(u)
+    if index==0:
+        neck.x += .077*engage
+        glance += .018
+        frown += .271
     if index not in (0,6,7):
         # Turn the jaw to the angle of this wizard's painted likeness.
         # Aim pupils back at the viewer rather than looking into the sky.

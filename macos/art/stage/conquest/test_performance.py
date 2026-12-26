@@ -496,12 +496,19 @@ class Performance(unittest.TestCase):
         actor = self.stage('study')
         self.check_guides(actor)
         self.check_instep(actor)
-        # The long moving curls rest over an extra layer of short,
-        # jaw-rooted guides. Both layers must pass the constraint tests.
+        # The short cheek locks merge into the pointed beard well above
+        # the rope. The longer jaw guides narrow towards the tip.
         beard = actor.hair.bundles[1][0].rest
         lengths = np.linalg.norm(np.diff(beard,axis=1),axis=2).sum(axis=1)
-        self.assertGreater((lengths<.26).sum(),30)
-        self.assertGreater((lengths>.28).sum(),14)
+        self.assertGreater((lengths<.14).sum(),30)
+        self.assertGreater((lengths>.16).sum(),30)
+        self.assertLess(lengths.max(),.21)
+        chin = beard[beard[:,-1,2]<-.19]
+        self.assertGreater(len(chin),40)
+        self.assertLess(abs(chin[:,-1,0]).max(),.027)
+        self.assertIsNone(actor.skirt.coat.brooch)
+        self.assertIsNotNone(actor.skirt.rope)
+        self.assertIsNone(actor.player.drape)
         for n, pose in enumerate(actor.take.poses):
             up = np.asarray(pose.spine.to_matrix())[2]
             for arm in actor.arms:

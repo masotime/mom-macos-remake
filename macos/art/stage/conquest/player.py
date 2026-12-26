@@ -12,7 +12,6 @@ from edit import ramp
 from faces import age_lines, flesh, gauss, irises, sculpt, unit
 from headgear import Fall, Regalia
 from tresses import Tresses
-from vestments import heraldry
 from wardrobe import rgb
 
 
@@ -153,7 +152,7 @@ def likeness(c, close=False, book=False):
             # Fade the stage makeup under its softer, frontal light.
             stubble *= .72 if c.index in (0,3) else .73 if soft else .668
             if c.index == 0:
-                color = (.57,.222,.124)
+                color = (.604,.264,.155)
                 # Pinch the temple over the outer eye, then fill the lid.
                 crow = gauss(ax,49.,9.)*gauss(z,-6.2,10.)*front
                 v[:,1] += 2.17*crow
@@ -291,7 +290,7 @@ def likeness(c, close=False, book=False):
 
 def tint_irises(eyes,index):
     """Tint the radial fibres in the eye mesh. Keep the pupil and limbus."""
-    pigments = {0:(.454,.605,.72), 1:(1.75,.991,2.18), 9:(.43,1.16,6.88),
+    pigments = {0:(.966,1.58,.412), 1:(1.75,.991,2.18), 9:(.43,1.16,6.88),
                 10:(1.89,.87,.57), 11:(1.75,1.47,2.36)}
     pigments.update({2:(.984,.433,.31), 3:(.52,.24,.113), 4:(.846,.42,.32),
                      5:(1.243,1.57,1.18), 9:(.663,.873,4.76), 11:(.78,.951,4.12),
@@ -344,7 +343,7 @@ def lash_keys(lines, muscles):
 def eyebrows(c, head, look, close=False):
     rng = Random(901+c.index)
     soft = c.index in (2,9,11,13)
-    hue = tuple(max(.015,d*(.278 if c.index==0 else .48)) for d in rgb(c.pattern.hair))
+    hue = tuple(max(.015,d*(.65 if c.index==0 else .48)) for d in rgb(c.pattern.hair))
     if close and soft:
         hue = tuple(t*.155 for t in hue)
     fiber = surface('Eyebrow',hue,.59)
@@ -352,8 +351,9 @@ def eyebrows(c, head, look, close=False):
     for sign in (-1,1):
         arc = link('Brow',parent=head)
         paths = []
-        for i in range(101):
-            t = i/101.
+        count = 670 if c.index==0 and close else 101
+        for i in range(count):
+            t = i/count
             h = rng.uniform(-1.,1.)
             path = []
             for j in range(5):
@@ -362,7 +362,9 @@ def eyebrows(c, head, look, close=False):
                 z = 9.+(8.1 if soft else 5.)*sin(pi*t*.85)+h*(2.4 if soft else 3.84)*(1.-.51*t)
                 z += 4.*k*(1.-1.72*t)+(3. if soft else 0.)
                 if c.index==0:
-                    z -= 1.17+1.73*sin(t*pi)+1.75*sin(t*7.4+1.49)
+                    # Heavy downward inside edges and one lifted arch.
+                    z += -1.8+7.*t+4.84*(1.+.58*sign)*sin(t*pi*.96)+1.83*h
+                    x += sign*(6.*k-4.)
                 if close:
                     z += 1.8+1.34*sin(4.3*t+.2)+1.03*h+.9*sin(i*2.7)*k
                     x += .85*sign*h
@@ -373,13 +375,23 @@ def eyebrows(c, head, look, close=False):
                         z -= 2.9*(1.-t)+1.08*h+.532*sign
                     if c.index==0:
                         x += sign*1.51*sin(i*3.2)*k
+                        z += k*(2.24+sin(i*6.09))-.36
+                        z += 2.4*h*sin(t*pi)
+                        x += sign*(2.5*h+1.6*cos(i*2.1))
+                        z += (1.-t)*cos(i*3.574)+1.1*sin(i*7.2)*k
                         z -= 1.14+.74*t-.59*h+1.83*sin(i*4.89+h)*k
                     z -= 2.71 if c.index in (0,3) else 1.74
                 path.append((x*.001,(look(x,z)-1.4-.65*k)*.001,z*.001,.7*(1.-k)+.06))
             paths.append(path)
         width = .00091 if soft else (.00153 if c.index==0 else .00184)
         strand = .534 if soft else .632 if c.index in (0,3) else .469
-        strands('Brow hair',paths,width*(strand if close else 1.),fiber,arc,sides=0)
+        if close and c.index==0:
+            grey = surface('Brow roots',(.144,.118,.095),.69)
+            ash = surface('Ash',(.38,.325,.279),.57)
+            for i, pigment in enumerate((grey,ash,fiber)):
+                strands('Brow hair',paths[i::3],.000499,pigment,arc,sides=1)
+        else:
+            strands('Brow hair',paths,width*(strand if close else 1.),fiber,arc,sides=0)
         brow.append(arc)
         lid = []
         for j in range(31):
@@ -423,30 +435,6 @@ def grief(head,look,weight):
                     z = -4.-6.*sin(pi*t)-j*(2.54+2.*t)+6.*t**3+dz
                     line.append((x*.001,(look(x,z)-depth)*.001,z*.001,.124+.79*sin(pi*t)))
                 cord('Cheek',line,radius*(weight),mat,head,sides=1)
-
-
-def diadem(head,c,look):
-    """Set the rails just clear of the brow and ease into the hoop at the temples."""
-    def mount(side,t,delta=0.):
-        x = side*.093*sin(t)
-        z = .032+.012*cos(t)+.003*cos(4*t)+delta
-        y = .076-.105*cos(t)
-        if t < pi*.5:
-            skin = look(x*1000,z*1000)*.001
-            blend = np.clip((t-.69)/.31,0.,1.)
-            y = (1.-blend)*(skin-.0031)+blend*y
-        return x,y,z
-    paths = []
-    for i in (-1,0,1):
-        paths.append([mount(-1 if t<0 else 1,abs(t),.00331*i) for t in np.linspace(-pi,pi,159)])
-    strands('Crown',paths,.00162,c.metal,head,sides=2)
-    _,y,z = mount(1,0)
-    heraldry(head,(0,y-.0034,z),.0134,c,point=1.19,rays=6)
-    for sign in (-1.,1.):
-        for j in range(6):
-            t = j*.118+.191
-            x,y,z = mount(sign,t)
-            ellipsoid('Inlay',(x,y-.0018,z),(.00224,)*3,c.gimp if j%2==0 else c.gem,head,n=14)
 
 
 class Throat:
@@ -548,7 +536,7 @@ class Lead:
                     cord('Smile crease',path,.000128 if self.closeup else .00082,bronze if j==0 else blush,head,sides=1)
         if self.elder:
             age_lines(head,True,look,self.brows[0])
-            grief(head,look,(.476 if c.index==0 else .523) if self.closeup else 1.)
+            grief(head,look,(.17 if c.index==0 else .523) if self.closeup else 1.)
         # Mouth depth is inside the jaw, never pasted on the front lip.
         if self.closeup:
             ellipsoid('Oral cavity',(0,-.003,-.067),(.014,.005,.008),c.dark,head)
@@ -557,9 +545,7 @@ class Lead:
         self.throat = Throat(body,c,take,self.skin)
         head.scale = ((1.216 if take.ritual else 1.168) if c.index==0 else 1.162 if take.ritual else 1.075,)*3
         self.hair = Tresses(head,take,c,look,self.muscles)
-        if c.index==0:
-            diadem(head,c,look)
-        else:
+        if c.index!=0:
             self.drape = Regalia(head,take,c,look if self.closeup else None)
 
     def pose(self,n):
@@ -591,6 +577,8 @@ class Lead:
         if self.closeup:
             # Settle on the lens before the slight turn of the head.
             dx = -.064-.16*(1.-ramp(n,1,17))+.019*sin(n*tau/BREATH)
+            if self.costume.index==0:
+                dx += .145
         glint = .016 if self.take.role=='study' and self.costume.index==0 else 0.
         for eye,brow in zip(self.gaze,self.brows):
             eye.rotation_euler.x = p.glance-glint
