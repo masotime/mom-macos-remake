@@ -313,9 +313,10 @@ def vision(t, index=0):
     glance = -.13+.156*ramp(t,.032,.531)-.016*air
     frown = .326-.146*engage+.051*sin(u)
     if index==0:
-        neck.x += .077*engage
+        neck.x += .092*engage
+        neck.y += .032
         glance += .018
-        frown += .271
+        frown += .282
     if index==1:
         neck.x += .084*engage
         neck.y += .022
@@ -325,9 +326,9 @@ def vision(t, index=0):
         neck.y += .058
         frown -= .13
     if index==12:
-        neck.x += .044*engage
+        neck.x += .059*engage
         neck.y += .028
-        frown += .238
+        frown += .289
     if index not in (0,1,6,7,9,12):
         # Turn the jaw to the angle of this wizard's painted likeness.
         # Aim pupils back at the viewer rather than looking into the sky.

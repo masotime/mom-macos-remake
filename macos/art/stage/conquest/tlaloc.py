@@ -82,18 +82,21 @@ def headdress(fan):
     for side in (-1.,1.):
         # The blue and red flights are laid back along the head. Their
         # tips part in elevation when seen from the other side of the room.
+        # In the portal, fan the red row behind the blue so both show
+        # above the green lining even as the round mask clips the tips.
         for j in range(6):
             origin = (side*(.028+.006*j),.125-.007*j,.098-.007*j)
-            direction = (-.912-.056*j,side*(.675+.101*j),-side*.251) if close else (
+            direction = (-.857-.056*j,side*(.616+.116*j),-side*.141) if close else (
                 -.635-.049*j,side*(.223+.103*j),-side*(.217+.027*j))
             fan.plume(head,origin,direction,colors[j%2],colors[0],
-                      (.201-.012*j if close else .279-.019*j),.023,.108)
+                      (.206-.01*j if close else .279-.019*j),.023,.108)
         for j in range(5):
-            direction = (-.689-.037*j,side*(.562+.074*j),-side*.101) if close else (
+            direction = (-.731-.023*j,side*(.936-.101*j),-side*.088) if close else (
                 -.983-.053*j,side*(.211+.107*j),-side*(.139+.049*j))
-            fan.plume(head,(side*.036,.153,.102-.012*j),direction,
-                      colors[2+j%2],colors[3],(.203-.014*j if close else .368-.013*j),
-                      .023,.124 if close else .396)
+            root = (side*.037,.193,.111+.003*j) if close else (side*.036,.153,.102-.012*j)
+            fan.plume(head,root,direction,
+                      colors[2+j%2],colors[3],(.221-.014*j if close else .368-.013*j),
+                      .023,.141 if close else .396)
         for j in range(12):
             angle = .083+j*.151
             origin = (side*.068*sin(angle),.039,.054+.069*cos(angle))

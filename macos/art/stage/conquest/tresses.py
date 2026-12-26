@@ -441,8 +441,8 @@ def moustache(look, close=False, silver=False):
             d = k*.595
             if silver:
                 u = k/(19. if close else 12.)
-                v = u*18.
-                shift = 3.9*sin(k*2.19)+1.2*sin(k*5.91*side)
+                v = u*(15. if close else 18.)
+                shift = (6.5 if close else 3.9)*sin(k*2.19)+1.2*sin(k*5.91*side)
                 yield [(-side*(3.4+shift*.43),look(side,-50.-v),-50.-v),
                        (side*(1.+shift*.43),-41.-v,-50.-v),
                        (side*14.,-44.-v+shift,-51.-v),
@@ -498,6 +498,8 @@ class Tresses:
         base = (.319,.294,.315) if study else (.315,.288,.301)
         mat = lustre('Silver',base) if c.index==0 else lustre('Dressed hair',color)
         silver = (.776,.75,.739) if study else (.952,.931,.902)
+        if c.index==0 and take.role=='vision':
+            silver = (.777,.731,.71)
         beard = lustre('Silver',silver) if c.index==0 else mat
         if c.index==3:
             tone = (.129,.098,.083) if take.role=='vision' else (.232,.188,.159)
@@ -520,6 +522,21 @@ class Tresses:
             guides = list(waves(look,c.pattern.length*1000))
         elif self.merlin:
             guides = list(parted_hair(look,c.pattern.length*1000))
+            if close:
+                # Flatten the crown a little in the portal. Keep the
+                # temple roots attached to the face as the tips rise.
+                for guide in guides:
+                    for k,(x,y,z) in enumerate(guide):
+                        if z>78.:
+                            z = 78.+.623*(z-78.)
+                        elif z>39. and y<0. and abs(x)<30.:
+                            z += 12.6*(1.-(abs(x)/30.)**2)
+                        if k>3:
+                            x *= 1.+.084*sin(3.74*k-.21*(abs(x)-90.))
+                        if k<3 and abs(x)<6.:
+                            x *= .38
+                        guide[k] = (x,y,z)
+                mat = lustre('Ash',(.127,.113,.115))
         else:
             guides = list(groom(c))
         if close and c.index == 3:
@@ -541,6 +558,13 @@ class Tresses:
         if c.pattern.beard:
             if self.merlin:
                 roots = list(elder_beard(look,c.pattern.beard*1000))
+                if close:
+                    # Bring the front of the beard up to the moustache.
+                    # The last stations taper inside the round aperture.
+                    depth = (0.,6.,15.,17.,16.,16.,13.,10.,6.)
+                    for guide in roots:
+                        for k,(x,y,z) in enumerate(guide):
+                            guide[k] = (x*1.023,y-depth[k]*(1.-.37*abs(x)/62.),z+.099*max(0.,-z-96.))
             else:
                 roots = list(whiskers(c,look,self.ritual,close))
             roots.extend(cheeks(c,look,close))
