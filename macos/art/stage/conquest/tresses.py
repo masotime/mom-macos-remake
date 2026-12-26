@@ -276,7 +276,7 @@ def mane(c):
             h = length*(.794+.143*q+.083*f+.11*sin(23*f))
             if f<.25 and i%3==1:
                 h *= .74
-            if c.index in (3,4,12):
+            if c.index in (3,4):
                 h *= .6
             # Resolve the part high on one side. The first few locks come
             # from the temple and loop around the ear. The rest cover the
@@ -508,12 +508,12 @@ class Tresses:
         self.ritual = self.merlin and take.ritual
         book = self.merlin and take.role=='study'
         self.scale = head.scale.x
-        curl = {0:3.71,1:12.,2:13.,3:4.,4:6.,5:17.,8:16.,9:6.124,11:19.,12:6.,13:13.}[c.index]
+        curl = {0:3.71,2:13.,3:4.,4:6.,5:17.,8:16.,9:6.124,11:19.,13:13.}[c.index]
         # Fill only the inside of the groom, below the moving surface.
         scalp = surface('Scalp',tuple(t*.21 for t in color),.76)
         if not (self.merlin or self.freya):
             ellipsoid('Scalp',(0,.081,.043),(.083,.093,.075),scalp,head,n=44)
-        groom = pinned if c.index in (2,3,4,12,13) else mane
+        groom = pinned if c.index in (2,3,4,13) else mane
         close = take.role == 'vision'
         if self.freya:
             from freya import waves

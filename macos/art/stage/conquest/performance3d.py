@@ -26,7 +26,7 @@ CLOSEUP = (
     (.435, 1.655, -.007,-.167),    # Freya
     (.483, 1.69, .008, .526),    # Horus
     (.462, 1.673,-.004,.413),    # Ariel
-    (.472, 1.681, .008, .217),    # Tlaloc
+    (.474, 1.706, .002, .139),    # Tlaloc
     (.422, 1.683,-.002,.449),    # Kali
 )
 
@@ -123,6 +123,9 @@ def vision_light(scene, index):
     if index not in (0,6,7):
         lamp('Skylight',(-.18,-.36,2.21),(.686,.844,1.),3.77,.203,at)
         lamp('Gold flecks',(.286,-.619,2.2),(1.,.733,.454),3.91,.197,at)
+    if index==12:
+        lamp('Lacquer',(-.092,-.56,2.312),(1.,.597,.343),4.1,.134,(0.,-.113,1.81))
+        lamp('Red earth',(-.433,-.679,1.648),(1.,.622,.418),8.6,.45,at)
     if index==9:
         lamp('Snow',(-.29,-.61,1.666),(.769,.831,1.),5.8,.283,at)
         lamp('Hair light',(.34,-.16,2.174),(1.,.578,.191),17.,.437,at)
@@ -194,10 +197,11 @@ class Actor:
             from anatomy import Figure, Palm
             from raven import Raven
             from freya import Freya
+            from tlaloc import Tlaloc
             self.skirt = self.cloak = None
             self.figure = Figure(root,library,c,take)
             self.arms = [Palm(side,library,self.body,c,take) for side in (-1,1)]
-            tailor = {1:Raven,9:Freya}[index]
+            tailor = {1:Raven,9:Freya,12:Tlaloc}[index]
             self.outfit = tailor(root,self.body,c,self.figure)
         else:
             self.skirt = Skirt(root,c,take,motion) if role!='vision' else None

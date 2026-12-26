@@ -69,6 +69,8 @@ class Silks:
         self.outer = surface('Pile', self.ground, .56, sheen=.17, grain=57, depth=.00126, bruise=.51)
         self.inner = surface('Shot silk',self.trim,.395,.19,grain=74,depth=.0018,sheen=.21)
         self.skin = surface('Complexion',tuple((.53 if self.index==0 else .525)*v for v in rgb(d.skin)),.54,grain=90,depth=.00053)
+        if self.index==12:
+            self.skin = surface('Copper',(.369,.121,.042),.507,grain=128,depth=.00044,bruise=.187)
         if self.index==9:
             self.skin = surface('Peach',(.607,.285,.146),.547,grain=176,depth=.00023,bruise=.096)
         if self.index==1:

@@ -1,35 +1,12 @@
 """Layered feather vanes for the fitted costumes and Tlaloc's headdress."""
-from math import cos, sin, pi, tau
+from math import cos, sin, pi
 from random import Random
 
 import numpy as np
 
 from blocking import FPS
 from brocade import fabric_mesh
-from craft import block, bsdf, cord, ellipsoid, link, mix, shader_node, strands, surface
-from faces import vertices_to_scalars
-from vestments import heraldry
-from wardrobe import rgb
-
-
-def dye(mask,skin):
-    # Bind pigment to the skinned face before subdivision. This keeps the
-    # chin stripe on the jaw through the inhalation and the alarm take.
-    vertices = np.empty((len(mask.data.vertices),3),np.float32)
-    mask.data.vertices.foreach_get('co',vertices.ravel())
-    x,y,z = vertices.T*1000
-    d = np.abs(x)
-    def ink(x,w):
-        return np.clip((w+4.-np.abs(x))*.196,0.,1.)
-    traces = np.maximum(ink(z+23.+.16*(d-42.),4.2),
-                        ink(d-(23.+.57*(-z-24.)),4.24)*(z < -24.))
-    cheeks = traces*(d>=22.)*(z>-74.)*(y<21.)
-    chin = ink(x,4.8)*(z<-86.)*(z>-118.)*(y<2.)
-    forehead = ink(x,9.)*(z>10.)*(y<3.)
-    vertices_to_scalars(mask,'malachite',np.maximum.reduce([cheeks,chin,forehead]))
-    pigment = shader_node(skin,'Attribute',attribute_name='malachite').outputs['Fac']
-    base = skin.node_tree.nodes['Principled BSDF'].inputs['Base Color'].links[0].from_socket
-    bsdf(skin,'Base Color',mix(skin,base,(.003,.152,.135),pigment))
+from craft import cord, link, strands
 
 
 def vane(root, fabric, rib, rng, length, width, draped, *, arch=.351):
@@ -70,7 +47,8 @@ class Plumes:
         self.c = c
         self.head = head
         self.take = take
-        self.fan()
+        from tlaloc import headdress
+        self.drops = headdress(self)
         # The crown bears the change of head angle. The three lengths
         # respond to the angular velocity with different spring constants.
         spring = np.array([329.,249.,187.])
@@ -91,52 +69,20 @@ class Plumes:
             last = tilt
         take.settle(self.response)
 
-    def plume(self,parent,origin,direction,tone,rib,length,width):
+    def plume(self,parent,origin,direction,tone,rib,length,width,arch=.351):
         ob = link('Quill',pos=origin,rot=direction,parent=parent)
-        vane(ob,tone,rib,self.rng,length,width,False)
+        vane(ob,tone,rib,self.rng,length,width,False,arch=arch)
         self.tips.append((ob,direction,self.rng.randrange(3),length))
-
-    def fan(self):
-        c = self.c
-        # The fitted band runs above the eyebrows. Keep its underside
-        # clear of the moving eyelids even when the brow furrows.
-        ellipsoid('Head piece',(0.,.073,.093),(.114,.121,.076),c.inner,self.head,n=58)
-        # A jade mask with a lowered brow between two chased side plates.
-        head = self.head
-        jade = surface('Greenstone',(.017,.201,.137),.32,.124,grain=140,depth=.0024)
-        trim = surface('Patina',(.001,.029,.019),.533)
-        mask = link('Storm',parent=head,pos=(0.,-.064,.109),rot=(.193,0.,0.))
-        block('Idol',(0.,0.,0.),(.092,.051,.086),jade,mask,.016)
-        for i in (-1.,1.):
-            ellipsoid('Socket',(i*.023,-.029,.009),(.019,.004,.016),trim,mask,n=14)
-            ellipsoid('Inlay',(i*.023,-.032,.009),(.012,.006,.011),c.metal,mask,n=14)
-            block('Brow',(i*.024,-.036,.021),(.046,.016,.01),jade,mask,.003,rot=(0.,-i*.29,0.))
-            block('Fang',(i*.017,-.031,-.039),(.009,.009,.02),c.gimp,mask,.002)
-        block('Jaw',(0.,-.028,-.027),(.059,.015,.016),trim,mask,.004)
-        block('Bridge',(0.,-.034,0.),(.016,.023,.03),jade,mask,.003)
-        for i in range(-8,9):
-            a = pi/8*i
-            block('Tablet',(.111*sin(a),.07-.129*cos(a),.079),(.047,.026,.054),
-                  c.metal,head,.005,rot=(0.,0.,a))
-            block('Tile',(.118*sin(a),.07-.145*cos(a),.079),(.03,.007,.029),
-                  jade if i%2 else c.inner,head,.003,rot=(0.,0.,a))
-        for s in (-1.,1.):
-            heraldry(head,(s*.12,.062,.048),.045,c,s*1.57,rays=9)
-        colors = [surface('Iridescence',rgb(k),.33,.28,sheen=.43,grain=186,depth=.00056)
-                  for k in (0x016681,0x092c5c,0xaa2317,0xe49020,0x007d61)]
-        for layer,count in enumerate((29,22,17)):
-            for j in range(count):
-                k = j-count//2
-                a = 2.6*(k+.3*layer)/count*2.
-                color = colors[[0,1,2,1,0,0,3,2,4][(j*3+layer*2+(k%5))%9]]
-                self.plume(head,(.098*sin(a),.132-.029*layer,.083+.088*cos(a)),
-                           (-.85+.375*layer,a, .39*sin(a)),
-                           color,colors[3] if j%5==2 else color,
-                           (.244-.048*layer)*(.784+.197*cos(a))*(1.+.16*sin(7*a)),
-                           .031+.009*cos(a))
 
     def pose(self,n):
         bends = self.response[n]
+        for root,turns in self.drops:
+            root.rotation_euler = turns[n]
         for ob,(pitch,tilt,yaw),i,length in self.tips:
-            delta = bends[i]*length*3.47
+            delta = bends[i]*length*2.63
+            # The two long flights pivot in a joint behind the ears,
+            # carrying part of the head tilt while keeping their rake.
+            if length>.156 and self.take.role!='vision':
+                p = self.take.poses[n]
+                pitch -= .774*(p.spine.x+p.neck.x)
             ob.rotation_euler = (pitch+cos(tilt)*delta,tilt,yaw+sin(tilt)*delta)

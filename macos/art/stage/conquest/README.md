@@ -22,6 +22,8 @@ Start from the [Wizard roster](https://masterofmagic.fandom.com/wiki/Wizard) and
 
 [Freya](https://masterofmagic.fandom.com/wiki/Freya) wears gold armlets, blue drops, a triangular bead collar and fur boots. Her [two wings](freya.py) are separate courses of feathers suspended under the moving arms. The hair parts off centre, with the forward locks falling over the necklace. The short wrap follows the bend from waist to thigh. Check it at the shield impact and at the bottom of the bow.
 
+[Tlaloc](https://masterofmagic.fandom.com/wiki/Tlaloc) wears a peaked red crown with a gold rim, blue ear discs and green feather drops. The long red and blue plumes sweep back as he raises his arms. [His costume](tlaloc.py) includes a carved skull on strands of red and green beads and a grey kilt with a red and gold front panel. Check the crown from behind at the strike and the hem over the forward knee during recoil.
+
 [The standing rig](anatomy.py) uses the realistic adult bodies in the same Blender CC0 bundle as the hands and face. It fits each pose with dual quaternion skinning, two independent legs reaching fixed feet, and the same wrist and fingertip controls as the sleeve rig. [The fittings](regalia.py) move with the body, including at the cut from defense to surrender. The [standing cast](wardrobe.py) bypasses robe bakes in all seven shots. Historical motion archives for their old costumes stay available for comparison. Use a fresh output directory after changing a fitting. Run `python3.11 macos/art/stage/conquest/test_performance.py Performance.test_standing` with `MOM_CINEMA_BASE` set to check the moving mesh.
 
 ## Review the cast
@@ -42,7 +44,7 @@ Use ↑ and ↓ for actor, ← and → for pose and 1–7 for shot. **Overlay re
 
 The [4K motion comparison](../../../../dist/Previews/Chamber-cast.mp4) plays all 14 wizards together at 30 fps. Gold diamonds mark the costumes fitted from wrist to wrist. Watch the folds under the extended arm in Discovery and across the chest in Defense. Surrender starts at the raised guard and follows the other outcome. The silent comparison isolates each performance from the game effects. Use the chapter menu to switch shots.
 
-Rebuild both comparisons after packing the takes. The heading above the Blender figure in the still viewer identifies the robe cut for the current scene. It uses the same gold diamond as the movie. Both tools read the matching `motion/` files, so keep them together with the corresponding reels. [The movie exporter](review_motion.py) uses FFmpeg with libx264 and `rsvg-convert` from librsvg. No game installation is needed. Omit `--roles` for all seven chapters.
+Rebuild both comparisons after packing the takes. The heading above the Blender figure in the still viewer identifies the costume for the current scene. It uses the same gold diamond as the movie for joined robes. Both tools read the matching `motion/` files for robed figures, so keep them together with the corresponding reels. [The movie exporter](review_motion.py) uses FFmpeg with libx264 and `rsvg-convert` from librsvg. No game installation is needed. Omit `--roles` for all seven chapters.
 
 ```sh
 reel="$(mktemp -d)/Chamber-cast.mp4"
@@ -89,7 +91,7 @@ In [surcoat.py](surcoat.py) the fronts and backs share the 56 vertices around ea
 
 The two cuts can coexist. A motion archive with one set of positions per frame carries the joined garment. Two sets contain the earlier independent sleeves. The renderer checks the hash of the motion before it resumes an incomplete shot. Use a fresh directory when changing the pattern. Refit both `defend` and `surrender` together since they must match across the branch.
 
-Tlaloc’s discovery camera keeps the floor edge fixed and adds 28 mm of headroom. With the larger head proportions, the crest brushed the top of the shot during the opening nod. Exposure 2 now clears the top by eight pixels on the 672-pixel reel. `test_plumes` checks the curved feather surfaces at four poses. The packer checks all 206 silhouettes.
+Tlaloc’s discovery camera keeps the floor edge fixed and adds 28 mm of headroom. With the earlier crest, exposure 2 cleared the top by eight pixels on the 672-pixel reel. `test_plumes` checks the curved feather surfaces at four poses. The packer checks all 206 silhouettes.
 
 This table documents the December 18 wardrobe before the Classic pass.
 

@@ -197,6 +197,7 @@ class Figure:
     """The complete moving mesh, in the wizard's local floor coordinates."""
     def __init__(self,root,library,c,take):
         self.take = take
+        self.library = library
         self.shape = shape = PHYSIQUE[c.index]
         female = shape.female
         name = 'GEO-body_female_realistic' if female else 'GEO-body_male_realistic'

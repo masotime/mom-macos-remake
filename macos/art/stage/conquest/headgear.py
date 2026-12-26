@@ -173,15 +173,6 @@ def drops(parent,c,pos,kind,side):
     # Fixed stud and loose, bottom-weighted pendants.
     hook = link('Post',pos=pos,parent=parent,rot=(0.,0.,side*.774))
     pivot = link('Drop',parent=hook)
-    if kind=='jade':
-        ellipsoid('Disk',(0.,0.,-.016),(.037,.007,.037),c.gem,hook)
-        for r in (.009,.026,.032):
-            cord('Carving',[(r*cos(a),-.007,-.016+r*sin(a)) for a in np.linspace(0.,tau,40)],.0017,c.gimp,hook)
-        for i in (-1,0,1):
-            cord('Strings',[(i*.018,0.,-.044),(i*.019,0.,-.082)],.0028,c.metal,pivot)
-            for k in (0,1):
-                ellipsoid('Jade',(i*.019,0.,-.058-.019*k),(.007,.007,.0085),c.gem,pivot,n=12)
-        return pivot
     ellipsoid('Stud',(0.,0.,0.),(.008,.006,.009),c.gimp,hook)
     ellipsoid('Stud stone',(0.,-.004,0.),(.006,.005,.006),c.gem,hook)
     if kind=='chain':
@@ -318,7 +309,7 @@ class Regalia:
             antlers(head,c)
         if c.index==8:
             circlet(head,c)
-        drop = {2:'chain',10:'hoop',11:'hoop',12:'jade',13:'chain'}.get(c.index)
+        drop = {2:'chain',10:'hoop',11:'hoop',13:'chain'}.get(c.index)
         if drop:
             for s in (-1,1):
                 pos = (s*.094,.014,-.033) if c.index!=10 else (s*.087,.04,-.036)

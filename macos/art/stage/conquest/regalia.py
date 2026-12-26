@@ -270,7 +270,9 @@ class Wrap:
             supports.append(np.min(support/ray_distance,axis=1))
         f = np.minimum(dist[:,None]/self.drop,1.)
         pleat = np.cos(14*t-.61*f)+.63*np.sin(23*t+1.4*f)
-        ease = .006+.015*f+.019*f**1.7
+        # The longer, pleated kilt needs more room over the forward knee
+        # as the hem swings back through the recoil.
+        ease = .006+.015*f+(.019 if self.fur else .021)*f**1.7
         ease = ease+(.001+.005*f)*pleat*(1. if self.fur else 1.72)
         distance = np.array(supports)+ease
         return centre[:,None,:]+(distance[:,:,None]*rays)@basis

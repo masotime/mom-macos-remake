@@ -28,7 +28,7 @@ PROFILES = {
     9: (.74,   .99, -2., -4., -3., 1.5, .42),
     10:(.87,  1.04, -3., -3.,  .5, 2.6, .68),
     11:(.76,   .98, -3., -2., -2., 1.2, .38),
-    12:(.97,  1.11, -5., -1., 1.3, 1.6, .61),
+    12:(.978, 1.04, -3., -1., 1.2,  .4, .61),
     13:(.79,  1.01,  .7, -2., -2., 2.6, .31),
 }
 
@@ -87,6 +87,8 @@ def likeness(c, close=False, book=False):
             color = tuple(t*s for t,s in zip(color,(.731,.829,1.136)))
         if c.index == 1:
             color = (.571,.239,.094)
+        if c.index==12:
+            color = (.417,.141,.059)
         if c.index==0:
             color = (.633,.274,.172)
             # Sloping planes on the forehead, a hooked nose, compressed
@@ -147,6 +149,13 @@ def likeness(c, close=False, book=False):
             v[:,1] -= 3.62*lip
             v[:,0] *= 1.+.12*gauss(ax,4.,24.)*midface
             v[:,2] += 2.2*gauss(ax,40.,23.)*lipline
+            v[:,2] += 4.62*gauss(ax,0.,49.)*gauss(z,-103.,21.)*front
+            v[:,1] += 3.81*gauss(ax,41.,18.)*gauss(z,-53.,23.)*front
+            v[:,1] -= 2.26*gauss(ax,3.,14.)*gauss(z,-31.,19.)*front
+            v[:,1] -= 2.64*gauss(ax,46.,17.)*gauss(z,-31.,17.)*front
+            stubble += .126*gauss(ax,32.,17.)*gauss(z,4.,9.)*front
+            stubble += .192*gauss(ax,9.,6.)*gauss(z,-42.,4.)*front
+            v[:,2] -= 2.35*gauss(ax,19.,15.)*gauss(z,12.,9.)*front
         elif c.index in (3,4):
             v[:,2] += 4.*gauss(ax,32.,21.)*jawline
             v[:,1] -= 4.*gauss(ax,3.,21.)*lipline
@@ -351,7 +360,7 @@ def eyebrows(c, head, look, close=False):
     for sign in (-1,1):
         arc = link('Brow',parent=head)
         paths = []
-        count = {0:670,1:261,9:185}.get(c.index,101) if close else 101
+        count = {0:670,1:261,9:185,12:231}.get(c.index,101) if close else 101
         for i in range(count):
             t = i/count
             h = rng.uniform(-1.,1.)
@@ -371,6 +380,9 @@ def eyebrows(c, head, look, close=False):
                     if soft:
                         z -= .753*h+1.03*t+1.32*k*t-.66*sign*(1.-t)
                         z += .72*sin(6.72*t)
+                    elif c.index==12:
+                        z -= 2.78*(1.-t)+3.55*sin(t*pi)+.691*h-1.41*k*sin(i*3.62)
+                        x -= sign*2.1*(1.-t)
                     elif c.index==9:
                         z += 1.64*h-.95*t-1.22*sin(pi*t)+.67*sin(i*2.89)*k
                         x += sign*(1.05*h-1.7*k)
@@ -391,7 +403,7 @@ def eyebrows(c, head, look, close=False):
                 path.append((x*.001,(look(x,z)-1.4-.65*k)*.001,z*.001,.7*(1.-k)+.06))
             paths.append(path)
         width = .00091 if soft else (.00153 if c.index==0 else .00184)
-        strand = .286 if c.index==9 else .534 if soft else .632 if c.index in (0,3) else .254 if c.index==1 else .469
+        strand = {0:.632,1:.254,3:.632,9:.286,12:.205}.get(c.index,.534 if soft else .469)
         if close and c.index==0:
             grey = surface('Brow roots',(.144,.118,.095),.69)
             ash = surface('Ash',(.38,.325,.279),.57)
@@ -410,7 +422,7 @@ def eyebrows(c, head, look, close=False):
             lid.append((x*.001*sign,min(-9.,look(x*sign,z)-1.)*.001,z*.001,.1+.91*sin(pi*t)))
         rim = cord('Waterline',lid,.00109 if c.index==9 else .00151 if soft or c.index==10 else .00049,c.dark,head,sides=1)
         lines.append((rim,False))
-        if soft or c.index in (10,12):
+        if soft or c.index==10:
             lashes = [(x,y-.002,z+.0006,w) for x,y,z,w in lid]
             for j in range(1,4 if c.index==9 else 10):
                 x = 47.+j
@@ -511,9 +523,6 @@ class Lead:
         if c.index==1:
             from raven import paint_face
             paint_face(next(o for o in head.children if o.data and o.active_material==self.skin),self.skin)
-        if c.index==12:
-            from plumage import dye
-            dye(next(o for o in head.children if o.data and o.active_material==self.skin),self.skin)
         self.gaze = irises(head,self.elder,self.closeup,False)
         if self.closeup:
             tint_irises(self.gaze,c.index)
@@ -560,7 +569,7 @@ class Lead:
                 smile(head)
         else:
             ellipsoid('Oral cavity',(0,-.01,-.069),(.018,.006,.009),c.dark,head)
-        self.throat = Throat(body,c,take,c.skin if c.index in STANDING else self.skin)
+        self.throat = None if c.index==12 else Throat(body,c,take,c.skin if c.index in STANDING else self.skin)
         head.scale = ((1.216 if take.ritual else 1.168) if c.index==0 else 1.162 if take.ritual else 1.075,)*3
         if self.closeup and c.index==9:
             head.scale = (1.098,)*3
@@ -580,13 +589,16 @@ class Lead:
                 self.head.location.z += .065
                 self.throat.pose(n)
             return
-        self.throat.pose(n)
+        if self.throat:
+            self.throat.pose(n)
         self.muscles['open'].value = p.breath
         self.muscles['seal'].value = max(0.,1.-p.breath*9.)
         self.muscles['anger'].value = p.frown
         self.muscles['blink'].value = min(1.,p.blink+(.043 if self.elder else 0.))
         self.muscles['alarm'].value = min(.88,(.019 if self.elder else .109)+1.14*p.breath)
         self.muscles['raise'].value = .64*p.breath
+        if self.costume.index==12:
+            self.muscles['alarm'].value += .138*(1.-p.blink)
         if self.costume.index==1:
             self.muscles['alarm'].value += .12*(1.-p.blink)
             self.muscles['wide'].value = .096
@@ -605,7 +617,7 @@ class Lead:
             dx = -.064-.16*(1.-ramp(n,1,17))+.019*sin(n*tau/BREATH)
             if self.costume.index==0:
                 dx += .145
-            elif self.costume.index==1:
+            elif self.costume.index in (1,12):
                 dx += .059
             elif self.costume.index==9:
                 dx += .338

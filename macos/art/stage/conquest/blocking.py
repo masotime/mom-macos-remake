@@ -32,7 +32,7 @@ PIVOT = Vector((0., -.079, .008))
 # Reach and tempo are related to build but also to the individual poses
 # in the painted references. Merlin's turn has a separately fitted arc.
 GESTURE = (0.,1.08,.94,.93,1.04,1.19,.859,1.02,1.17,.86,1.,.893,1.,.922)
-BUILD = (1., 1.16, .886, .974, 1.02, 1.09, .903, .984, 1.115, .911, 1.027, .885, 1.056, .885)
+BUILD = (1., 1.16, .886, .974, 1.02, 1.09, .903, .984, 1.115, .911, 1.027, .885, 1.123, .885)
 
 
 @dataclass
@@ -205,6 +205,21 @@ def surrender(t):
     return p
 
 
+def tlaloc_guard(t, out):
+    # Plant the feet and turn the near shoulder under the blow, then bend
+    # at the waist as the guards advance.
+    p = surrender(t) if out else defend(t)
+    _, w, recoil = response(min(t,185./60.) if out else t)
+    # Straighten the knees on impact. The long blue plumes otherwise
+    # conceal the rebound as the head snaps back.
+    p.hip += Vector((.034*w,-.123*w,.069*w+.033*recoil))
+    p.spine.x -= .092*w
+    p.spine.z += .158*w
+    p.neck.x += .111*w
+    p.neck.z -= .142*w
+    return p
+
+
 def freya_guard(t, out):
     # Shift the weight to the rear foot, letting the near arm and feathers
     # come across the face. Keep the same shield cue and handover frame.
@@ -309,11 +324,15 @@ def vision(t, index=0):
         neck.x += .062*engage
         neck.y += .051
         frown -= .13
-    if index not in (0,1,6,7,9):
+    if index==12:
+        neck.x += .044*engage
+        neck.y += .028
+        frown += .238
+    if index not in (0,1,6,7,9,12):
         # Turn the jaw to the angle of this wizard's painted likeness.
         # Aim pupils back at the viewer rather than looking into the sky.
         pitch = {2:-.136,3:-.131,4:-.153,5:-.122,8:-.131,
-                 10:-.114,11:-.123,12:-.155,13:-.097}[index]
+                 10:-.114,11:-.123,13:-.097}[index]
         delta = pitch*(.49+.51*ramp(t,0,(LOOK-SETTLE)/FPS))
         neck.x += delta
         glance -= .19*delta
@@ -422,6 +441,8 @@ class Take:
             self.place = merlin_study
         if index==9 and role in ('defend','surrender'):
             self.place = lambda t: freya_guard(t,role=='surrender')
+        if index==12 and role in ('defend','surrender'):
+            self.place = lambda t: tlaloc_guard(t,role=='surrender')
         self.poses = [self.place(i/FPS) for i in range(self.count)]
 
     def settle(self, motion):
@@ -491,6 +512,11 @@ class Take:
             rise = ramp(t,.49,3.74) if self.role=='study' else emergence(t)[1]
             wrist += rise*np.array([side*.036,.065,.112 if side<0 else .028])
             pole = np.asarray(pole)+rise*np.array([side*.41,.33,.18])
+        if self.index==12 and self.role in ('study','summon'):
+            # A squared shoulder and a long, level reach underneath the arc.
+            charge = ramp(t,.52,3.79) if self.role=='study' else emergence(t)[1]
+            wrist += charge*np.array([side*.033,.048,.124 if side<0 else .051])
+            pole = np.asarray(pole)+charge*np.array([side*.44,.281,.315])
         if self.role != 'cast':
             wrist[0] += shoulder[0]-side*.188
         return shoulder, elbow(shoulder, wrist, pole), wrist, turn, curl

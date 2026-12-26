@@ -439,8 +439,8 @@ class Performance(unittest.TestCase):
                         self.check_belt(actor)
                     if wizard==9:
                         self.check_wings(actor)
-                        if role!='vision':
-                            self.check_wrap(actor)
+                    if wizard in (9,12) and role!='vision':
+                        self.check_wrap(actor)
                     np.testing.assert_allclose(form.weights.sum(axis=1),1.,atol=1.e-6)
                     self.assertTrue(np.isfinite(form.frames).all())
                     self.assertLess(np.max(np.linalg.norm(np.diff(form.frames,axis=0),axis=2)),.113)
@@ -483,6 +483,11 @@ class Performance(unittest.TestCase):
         import numpy as np
         actor = self.stage('study', 12)
         fan, = actor.player.drape.hanging
+        self.assertEqual(len(fan.drops),2)
+        for _,directions in fan.drops:
+            self.assertEqual(len(directions),actor.take.count)
+            self.assertTrue(np.isfinite(directions).all())
+            self.assertGreater(np.ptp(directions[:,0]),.05)
         self.assertEqual(len(fan.response), actor.take.count)
         self.assertTrue(np.isfinite(fan.response).all())
         self.assertGreater(np.ptp(fan.response), .01)
