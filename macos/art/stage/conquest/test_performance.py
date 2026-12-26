@@ -12,17 +12,17 @@ class Delivery(unittest.TestCase):
     """Check the same garment classification as the cast viewers, without Blender."""
 
     def test_full_body_costumes(self):
-        from review import CAST, REELS, ROLES, STANDING, read_reel
+        from review import CAST, REELS, ROLES, read_reel
 
-        # All six moving-arm shots, including both branches of the siege,
-        # must follow the same costume. The close-up ends above the elbows.
+        # The close-up ends above the elbows. All six moving-arm shots
+        # must use the common chest, including both branches of the siege.
         full_body = {'study', 'summon', 'cast', 'defend', 'surrender', 'vortex'}
         self.assertEqual({role for role, _, _ in ROLES}, full_body | {'vision'})
         for wizard, dress in enumerate(CAST):
             for role, _, poses in ROLES:
                 with self.subTest(wizard=dress.name, role=role):
                     _, one_piece = read_reel(REELS, wizard, role, poses)
-                    self.assertEqual(one_piece, role in full_body and wizard not in STANDING)
+                    self.assertEqual(one_piece, role in full_body)
 
 
 class Tailoring(unittest.TestCase):
@@ -331,50 +331,15 @@ class Performance(unittest.TestCase):
             for arm in actor.arms:
                 self.assertGreater((arm.cloth(n) @ up).min()+pose.chest()[2],.018)
 
-    def check_discharge(self,actor):
-        from blocking import FPS
+    def test_arc(self):
         from craft import project
-        from mathutils import Vector
-
-        # We should see the chest and the right palm, with the lightning
-        # still attached to the fingertip throughout the hold.
-        self.assertGreater(actor.root.rotation_euler.to_matrix()[1][1],.45)
-        self.assertIs(actor.mark,actor.arms[0].mark)
+        actor = self.stage('cast')
+        self.check_guides(actor)
         for n in (40, 56, 73, 103, 121):
             actor.pose(n)
             x, y = project(actor.mark)
             self.assertAlmostEqual(192+x*128, 214.75, delta=.24)
             self.assertAlmostEqual(44+y*156, 91.7, delta=.24)
-            u,v = project(actor.arms[1].wrist)
-            self.assertTrue(.58<u<.97,(n,u,v))
-            _,elbow,_,_,_ = actor.take.arm(1,n/FPS)
-            _,height = project(actor.body.matrix_world@Vector(elbow))
-            if actor.take.index==9:
-                self.assertLess(v,height-.081,(n,u,v,height))
-            else:
-                self.assertGreater(v,height+.055,(n,u,v,height))
-        if actor.figure:
-            hand = self.check_hand(actor.arms[0])
-            distance = hand.find_nearest(actor.mark.matrix_world.translation)[-1]
-            self.assertLess(distance,.01)
-        if actor.take.index==9:
-            # At the start of the lift the longest two quills used to
-            # cross the thumb before the pointing finger cleared them.
-            from freya import Wing
-            for n in (15,16):
-                actor.pose(n)
-                hand = self.check_hand(actor.arms[0])
-                for wing in actor.outfit.parts:
-                    if isinstance(wing,Wing):
-                        for root,_,_ in wing.sockets:
-                            for part in root.children:
-                                if part.type=='MESH':
-                                    self.assertFalse(hand.overlap(self.surface_tree(part)[0]),(n,part.name))
-
-    def test_arc(self):
-        actor = self.stage('cast')
-        self.check_guides(actor)
-        self.check_discharge(actor)
 
     def test_nonhuman_reactions(self):
         import numpy as np
@@ -397,320 +362,11 @@ class Performance(unittest.TestCase):
                 actor.pose(80)
                 self.assertAlmostEqual(opening(), braced)
 
-    def check_wrap(self,actor):
-        """Neither knee may break through the skirt as the weight shifts."""
-        from mathutils.bvhtree import BVHTree
-        import numpy as np
-        from freya import Skirt
-        from regalia import Wrap
-        from tlaloc import Kilt
-
-        wrap, = (piece for piece in actor.outfit.parts if isinstance(piece,Wrap))
-        form = actor.figure
-        torso = form.weights[:,[1,2,6,7]].sum(axis=1)<.5
-        skin = [face for face in form.faces if torso[face[0]] and .44<form.neutral[face[0],2]<1.225]
-        panels = [tuple(face.vertices) for face in wrap.wrap.data.polygons]
-        if isinstance(wrap,Skirt):
-            scales = [tuple(face.vertices) for face in wrap.girdle.data.polygons]
-            self.assertEqual(len(wrap.scales),9)
-        elif isinstance(wrap,Kilt):
-            leather = [tuple(face.vertices) for face in wrap.belt.data.polygons]
-            panel = [tuple(face.vertices) for face in wrap.apron.data.polygons]
-        last = None
-        for n in range(actor.take.start,actor.take.count):
-            surface = wrap.points(n)
-            v = surface.reshape(-1,3)
-            self.assertTrue(np.isfinite(v).all())
-            if last is not None:
-                self.assertLess(np.linalg.norm(v-last,axis=1).max(),.072,n)
-            last = v
-            body = BVHTree.FromPolygons(form.frames[n],skin)
-            net = BVHTree.FromPolygons(v,panels)
-            self.assertFalse(net.overlap(body),f'Leg through hem at pose {n}')
-            if isinstance(wrap,Skirt):
-                # The V in the belt must rise with the near thigh. A fixed
-                # belt used to leave a gap here at the impact.
-                band = wrap.band(n,surface)
-                metal = BVHTree.FromPolygons(band.reshape(-1,3),scales)
-                self.assertFalse(metal.overlap(body),f'Leg through girdle at pose {n}')
-                up = form.poses[n].spin[:,2]
-                self.assertGreater(((band[0]-band[-1])@up).min(),.017,n)
-                self.assertLess(np.linalg.norm(band[-1]-surface[3],axis=1).max(),.016,n)
-            elif isinstance(wrap,Kilt):
-                # A band fitted to the kilt alone left a gap of up to
-                # 95 mm at the top of the belt in the surrender bow.
-                band,strip = wrap.pattern(n,surface)
-                belt = BVHTree.FromPolygons(band.reshape(-1,3),leather)
-                apron = BVHTree.FromPolygons(strip.reshape(-1,3),panel)
-                self.assertFalse(belt.overlap(body),f'Body through belt at pose {n}')
-                self.assertFalse(belt.overlap(net),f'Kilt through belt at pose {n}')
-                self.assertFalse(apron.overlap(net),f'Kilt through panel at pose {n}')
-                self.assertFalse(apron.overlap(body),f'Knee through panel at pose {n}')
-                self.assertLess(max(body.find_nearest(v)[-1] for v in band[0]),.018,n)
-                self.assertLess(np.linalg.norm(band[-1]-surface[4],axis=1).max(),.017,n)
-
-    def check_sandals(self,actor):
-        """Both edges of each sloping red tie clear the narrowing calf."""
-        from mathutils.bvhtree import BVHTree
-        import numpy as np
-        from tlaloc import Sandal
-
-        form = actor.figure
-        shoes = [part for part in actor.outfit.parts if isinstance(part,Sandal)]
-        self.assertEqual([shoe.side for shoe in shoes],[-1,1])
-        for shoe in shoes:
-            index = 4 if shoe.side<0 else 9
-            calf = [face for face in form.faces if form.weights[face[0],index]>.02]
-            self.assertEqual(len(shoe.fittings),4)
-            faces = [tuple(face.vertices) for face in shoe.fittings[0].data.polygons]
-            for n in range(actor.take.start,actor.take.count):
-                bands = list(shoe.rings(n))
-                rotation = np.array(shoe.shin.rotation_quaternion.to_matrix())
-                local = (form.frames[n]-np.array(shoe.shin.location))@rotation
-                leg = BVHTree.FromPolygons(local,calf)
-                for band in bands:
-                    tie = BVHTree.FromPolygons(band.reshape(-1,3),faces)
-                    self.assertFalse(tie.overlap(leg),(shoe.side,n))
-
-    def check_belt(self,actor):
-        """Check the belt and both hanging panels on the posed hips."""
-        from mathutils.bvhtree import BVHTree
-        import numpy as np
-        from regalia import Panel,Sash
-
-        form = actor.figure
-        sash, = (part for part in actor.outfit.parts if isinstance(part,Sash))
-        panels = [part for part in actor.outfit.parts if isinstance(part,Panel)]
-        self.assertEqual(len(panels),2)
-        leather = [tuple(face.vertices) for face in sash.belt.data.polygons]
-        weave = [tuple(face.vertices) for face in panels[0].net.data.polygons]
-        torso = form.weights[:,[1,2,6,7]].sum(axis=1)<.5
-        hips = [face for face in form.faces if torso[face[0]] and .4<form.neutral[face[0],2]<1.25]
-        self.assertTrue(hips)
-        for n in range(actor.take.start,actor.take.count):
-            p = form.poses[n]
-            body = BVHTree.FromPolygons(form.frames[n],hips)
-            band = sash.points(n)@p.spin.T+p.origin
-            belt = BVHTree.FromPolygons(band.reshape(-1,3),leather)
-            self.assertFalse(belt.overlap(body),f'Body through belt at pose {n}')
-            self.assertLess(max(body.find_nearest(v)[-1] for v in band[0]),.02,n)
-            for panel in panels:
-                cloth = panel.points(n)
-                flap = BVHTree.FromPolygons(cloth.reshape(-1,3),weave)
-                self.assertTrue(np.isfinite(cloth).all())
-                self.assertFalse(flap.overlap(body),f'Leg through panel at pose {n}')
-                self.assertLess(max(belt.find_nearest(v)[-1] for v in cloth[0]),.003,n)
-
-    def check_arm_plumes(self,actor):
-        """Check Raven's paired vanes against the forearm and one another."""
-        import bpy
-        import numpy as np
-        from mathutils.bvhtree import BVHTree
-
-        bpy.context.view_layer.update()
-        attachments = []
-        for drop,_,_,_ in actor.outfit.drops:
-            pair = []
-            for leaf in drop.children_recursive:
-                if leaf.name.startswith('Vane'):
-                    points = np.array([leaf.parent.matrix_local@v.co for v in leaf.data.vertices])
-                    faces = [tuple(f.vertices) for f in leaf.data.polygons]
-                    pair.append((points,faces))
-            self.assertEqual(len(pair),2)
-            attachments.append((drop,pair))
-        self.assertEqual(len(attachments),2)
-        for n in range(actor.take.start,actor.take.count):
-            actor.outfit.swing(n)
-            skin = BVHTree.FromPolygons(actor.figure.frames[n],actor.figure.faces)
-            for drop,pair in attachments:
-                spin = np.array(drop.rotation_euler.to_matrix())
-                a,b = [BVHTree.FromPolygons(pts@spin.T+drop.location,faces) for pts,faces in pair]
-                self.assertFalse(a.overlap(skin) or b.overlap(skin) or a.overlap(b),n)
-
-    def check_wings(self,actor):
-        from freya import Wing
-        import numpy as np
-
-        wings = [part for part in actor.outfit.parts if isinstance(part,Wing)]
-        self.assertEqual(len(wings),2)
-        for side,wing in zip((-1,1),wings):
-            for i,(_,base,axes) in enumerate(wing.sockets):
-                self.assertTrue(np.isfinite(base).all())
-                np.testing.assert_allclose(np.linalg.det(axes),1.,atol=1.e-6)
-                self.assertLess(np.linalg.norm(np.diff(base,axis=0),axis=-1).max(),.12)
-                if actor.take.role=='vortex':
-                    start = actor.take.start
-                    overlap = start-1
-                    np.testing.assert_allclose(base[overlap],base[-1],atol=1.e-6)
-                    np.testing.assert_allclose(axes[overlap],axes[-1],atol=1.e-6)
-                    tip = axes[start:,:,2]
-                    self.assertLess(tip[:,2].max(),.06)
-                    self.assertLess(np.linalg.norm(np.diff(tip,axis=0),axis=1).max(),.12)
-                    if i==12:  # The outermost primary fans out to either side.
-                        self.assertLess(tip[0,2],-.87)
-                        self.assertGreater(side*tip[44,0],.96)
-                        self.assertLess(abs(tip[44,2]),.09)
-                else:
-                    self.assertLess(axes[:,2,2].max(),-.5)
-
-    def surface_tree(self,obj):
-        import bpy
-        from mathutils.bvhtree import BVHTree
-
-        final = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
-        points = [final.matrix_world@v.co for v in final.data.vertices]
-        faces = [tuple(f.vertices) for f in final.data.polygons]
-        return BVHTree.FromPolygons(points,faces),faces
-
-    def check_hand(self,palm):
-        hand,faces = self.surface_tree(palm.hand)
-        for a,b in hand.overlap(hand):
-            self.assertFalse(set(faces[a]).isdisjoint(faces[b]),(a,b))
-        return hand
-
-    def check_grip(self,palm):
-        """The stone and the folded fingers move as one rigid unit."""
-        from mathutils import Vector
-
-        hand = self.check_hand(palm)
-        self.assertEqual(palm.knife.parent,palm.wrist)
-        for piece in palm.knife.children:
-            self.assertFalse(hand.overlap(self.surface_tree(piece)[0]),piece.name)
-        for offset in (-.032,-.012,.01,.032):
-            centre = palm.knife.matrix_world@Vector((0.,0.,offset))
-            distance = hand.find_nearest(centre)[-1]
-            self.assertTrue(.013 < distance < .018,(offset,distance))
-
-    def check_raised_hands(self,actor):
-        """The far hand starts up. The near wrist sweeps through a wider arc."""
-        import bpy
-        from craft import project
-
-        # Measure the arc about the camera axis. The gate itself shifts
-        # sideways so the hand clears the fire beside the staircase.
-        shift = bpy.context.scene.camera.data.shift_x
-        for n in (0,22,44,161,223,269):
-            actor.pose(actor.take.start+n)
-            (x,y),(u,v) = [project(arm.wrist) for arm in actor.arms]
-            x,u = x+shift,u+shift
-            where = (actor.take.index,n,x,y,u,v)
-            self.assertTrue(.21<x<.36 and .58<u<.76,where)
-            if n in (0,269):
-                self.assertTrue(.34<y<.41 and .2<v<.27,where)
-                self.assertGreater(y-v,.105,where)
-            elif n==22:
-                self.assertTrue(.25<y<.31 and v<.24,where)
-            else:
-                self.assertTrue(.14<y<.22 and .13<v<.2,where)
-                self.assertLess(u-x,.38,where)
-
-    def check_footing(self,actor):
-        """Check the two levels in the Classic three-quarter view."""
-        import bpy
-        import numpy as np
-        from craft import project
-        from mathutils import Vector
-        from performance3d import far_foot
-
-        shade = far_foot(actor)
-        bpy.context.view_layer.update()
-        self.assertFalse(shade.visible_shadow)
-        form = actor.figure
-        near,far = [max(project(actor.root.matrix_world@Vector(v))[1] for v in
-                        form.frames[0,(form.source[:,0]*side>0.) & (form.source[:,2]<.025)])
-                    for side in (-1,1)]
-        self.assertTrue(.965<near<.99,near)
-        self.assertTrue(.13<near-far<.18,(near,far))
-        # The darkest shading sits immediately under the rear sole.
-        colors = shade.data.color_attributes['Transmission'].data
-        y = [project(shade.matrix_world@v.co)[1] for v,c in zip(shade.data.vertices,colors)
-             if c.color[0]<.76]
-        self.assertTrue(np.isfinite(y).all() and len(y)>50)
-        self.assertTrue(min(y)<far<max(y)<far+.025,(min(y),far,max(y)))
-
-    def test_standing(self):
-        """Check the actual skinned body through the bow and both loops."""
-        import numpy as np
-        from blocking import LENGTH, LOOK
-        from craft import project
-        from wardrobe import STANDING
-
-        for wizard in STANDING:
-            guard = None
-            for role in LENGTH:
-                with self.subTest(wizard=wizard, role=role):
-                    actor = self.stage(role,wizard)
-                    form,take = actor.figure,actor.take
-                    self.assertIsNone(actor.skirt)
-                    self.assertIsNone(actor.cloak)
-                    self.assertIsNotNone(actor.outfit)
-                    self.assertIsNotNone(form)
-                    near,far = actor.arms
-                    holding = wizard==12 and role in ('study','summon','vortex')
-                    self.assertEqual(near.knife is not None,holding)
-                    self.assertIsNone(far.knife)
-                    if wizard==1 and role!='vision':
-                        self.check_belt(actor)
-                        self.check_arm_plumes(actor)
-                    if wizard==9:
-                        self.check_wings(actor)
-                    if wizard in (9,12) and role!='vision':
-                        self.check_wrap(actor)
-                    if wizard==12 and role!='vision':
-                        self.check_sandals(actor)
-                    np.testing.assert_allclose(form.weights.sum(axis=1),1.,atol=1.e-6)
-                    self.assertTrue(np.isfinite(form.frames).all())
-                    self.assertLess(np.max(np.linalg.norm(np.diff(form.frames,axis=0),axis=2)),.113)
-                    # Both feet are planted independently, including during
-                    # the forward lunge. Sample the skin inside each shoe.
-                    for side in (-1,1):
-                        sole = (form.source[:,0]*side>0.) & (form.source[:,2]<.025)
-                        points = form.frames[:,sole]
-                        self.assertGreater(points.shape[1],12)
-                        self.assertLess(np.abs(points-points[:1]).max(),1.e-6)
-                        self.assertGreaterEqual(points[:,:,2].min(),-.0001)
-                        self.assertLess(points[:,:,2].min(),.014)
-                    if take.ritual:
-                        self.check_footing(actor)
-                    if role=='defend':
-                        guard = form.frames[:93].copy()
-                    if role=='surrender':
-                        np.testing.assert_allclose(form.frames[:take.start],guard,atol=.00001)
-                    if role in ('vision','vortex'):
-                        seam = LOOK if role=='vision' else take.start
-                        np.testing.assert_allclose(form.frames[seam-1],form.frames[-1],atol=1.e-6)
-                    if role=='vortex':
-                        self.check_raised_hands(actor)
-                    marks = []
-                    for n in (0,LENGTH[role]//2,LENGTH[role]-1):
-                        actor.pose(take.start+n)
-                        if holding:
-                            self.assertEqual(near.curl.value,1.)
-                        marks.append(project(actor.mark))
-                    if holding:
-                        self.check_grip(near)
-                    self.assertTrue(np.isfinite(marks).all())
-                    if role=='cast':
-                        self.check_discharge(actor)
-                    if role=='study':
-                        self.assertGreater(marks[0][1]-marks[-1][1],.18)
-                    if role=='summon':
-                        actor.pose(64)
-                        x,y = project(actor.mark)
-                        self.assertTrue(.64<x<.95)
-                        self.assertGreater(marks[0][1]-y,.16)
-                        self.assertGreater(marks[-1][1]-y,.14)
-
     def test_plumes(self):
         import bpy
         import numpy as np
         actor = self.stage('study', 12)
         fan, = actor.player.drape.hanging
-        self.assertEqual(len(fan.drops),2)
-        for _,directions in fan.drops:
-            self.assertEqual(len(directions),actor.take.count)
-            self.assertTrue(np.isfinite(directions).all())
-            self.assertGreater(np.ptp(directions[:,0]),.05)
         self.assertEqual(len(fan.response), actor.take.count)
         self.assertTrue(np.isfinite(fan.response).all())
         self.assertGreater(np.ptp(fan.response), .01)
@@ -726,20 +382,18 @@ class Performance(unittest.TestCase):
         # nod. Check the curved vanes, not just the quill attachment points.
         scene = bpy.context.scene
         cam = scene.camera
-        matrix = cam.calc_matrix_camera(bpy.context.evaluated_depsgraph_get(),
-                                        x=scene.render.resolution_x, y=scene.render.resolution_y)
-        to_camera = matrix @ cam.matrix_world.inverted()
+        top = max(v.y for v in cam.data.view_frame(scene=scene))
+        to_camera = cam.matrix_world.inverted()
         vanes = [obj for root, *_ in fan.tips for obj in root.children if obj.type == 'MESH']
         self.assertTrue(vanes)
         for n in (0, 2, 5, 193):
             actor.pose(n)
-            clip = (to_camera @ obj.matrix_world @ vertex.co.to_4d()
-                    for obj in vanes for vertex in obj.data.vertices)
-            margin = min(.5*(1-pt.y/pt.w) for pt in clip)
+            highest = max((to_camera @ obj.matrix_world @ vertex.co).y
+                          for obj in vanes for vertex in obj.data.vertices)
+            margin = (top - highest) / cam.data.ortho_scale
             self.assertGreater(margin, .008, f'Feathers cropped at exposure {n}')
 
     def test_loop(self):
-        import bpy
         import numpy as np
         from blocking import BREATH, FPS, LENGTH, LOOK, SETTLE, Take
         from craft import project
@@ -758,43 +412,18 @@ class Performance(unittest.TestCase):
                         for candidate in (end, take.poses[n]):
                             b = np.asarray(getattr(candidate,name))
                             np.testing.assert_allclose(a,b,atol=1.e-6)
-        for wizard in (0,1,2,3,9,12,13):
+        for wizard in (0,2,3,12,13):
             actor = self.stage('vision',wizard)
             take = actor.take
             if wizard in (0,3):
                 self.check_guides(actor)
-            if wizard==1:
-                # Both horns must clear the *round* portal even while
-                # Raven tips his head forward on the first blink.
-                cam = bpy.context.scene.camera
-                self.assertEqual(cam.data.type,'ORTHO')
-                horns = [ob for ob in actor.head.children if ob.name.startswith('Bison horn')]
-                self.assertEqual(len(horns),2)
-                tips = [np.array([(*v.co,1.) for v in ob.data.vertices]) for ob in horns]
-                for n in range(take.count):
-                    actor.pose(n)
-                    view = np.asarray(cam.matrix_world.inverted())[:2]
-                    for ob,points in zip(horns,tips):
-                        xy = points@(view@np.asarray(ob.matrix_world)).T
-                        self.assertLess(np.linalg.norm(xy,axis=1).max(),.49*cam.data.ortho_scale,n)
-            if wizard==9:
-                # Freya starts nearly face-on. The front of her throat
-                # used to reach the corners of the smile before the turn.
-                # In head space, check the whole band behind the jaw.
-                for n,p in enumerate(take.poses):
-                    throat = actor.player.throat.points(n)
-                    local = (throat-p.eyes())@np.asarray(p.neck.to_matrix())
-                    local /= np.asarray(actor.head.scale)
-                    jaw = local[(-.104<local[:,2]) & (local[:,2]<-.074)]
-                    self.assertGreater(len(jaw),0)
-                    self.assertGreater(jaw[:,1].min(),.02,n)
-            motion = [actor.figure.frames] if actor.figure else [s.move for s in actor.arms]
+            motion = [s.move for s in actor.arms]
             motion.extend(m for ob,m in actor.hair.bundles)
             if wizard:
                 hat = actor.player.drape
                 motion.append(hat.swing)
                 for layer in hat.hanging:
-                    motion.append(layer.response if wizard in (1,12) else layer.moves)
+                    motion.append(layer.response if wizard==12 else layer.moves)
             for track in motion:
                 track = np.asarray(track)
                 self.assertEqual(len(track),take.count)
@@ -814,6 +443,7 @@ class Performance(unittest.TestCase):
     def test_invocation(self):
         import numpy as np
         from blocking import FPS, LENGTH, SETTLE
+        from craft import project
 
         actor = self.stage('vortex')
         t = actor.take
@@ -829,7 +459,12 @@ class Performance(unittest.TestCase):
                        *(guide for _,guide in actor.hair.bundles)]:
             np.testing.assert_allclose(frames[t.start-1],frames[-1],atol=1.e-6)
             self.assertLess(np.abs(frames[t.start]-frames[-1]).max(),.035)
-        self.check_raised_hands(actor)
+        for n in (0, 44, 161, 223, 269):
+            actor.pose(t.start+n)
+            for arm in actor.arms:
+                x,y = project(arm.wrist)
+                self.assertTrue(.08<x<.92)
+                self.assertTrue(.075<y<.213 if 44<=n<=223 else .273<y<.49, (n,x,y))
 
     def test_summon(self):
         import numpy as np
@@ -861,19 +496,12 @@ class Performance(unittest.TestCase):
         actor = self.stage('study')
         self.check_guides(actor)
         self.check_instep(actor)
-        # The short cheek locks merge into the pointed beard well above
-        # the rope. The longer jaw guides narrow towards the tip.
+        # The long moving curls rest over an extra layer of short,
+        # jaw-rooted guides. Both layers must pass the constraint tests.
         beard = actor.hair.bundles[1][0].rest
         lengths = np.linalg.norm(np.diff(beard,axis=1),axis=2).sum(axis=1)
-        self.assertGreater((lengths<.14).sum(),30)
-        self.assertGreater((lengths>.16).sum(),30)
-        self.assertLess(lengths.max(),.21)
-        chin = beard[beard[:,-1,2]<-.19]
-        self.assertGreater(len(chin),40)
-        self.assertLess(abs(chin[:,-1,0]).max(),.027)
-        self.assertIsNone(actor.skirt.coat.brooch)
-        self.assertIsNotNone(actor.skirt.rope)
-        self.assertIsNone(actor.player.drape)
+        self.assertGreater((lengths<.26).sum(),30)
+        self.assertGreater((lengths>.28).sum(),14)
         for n, pose in enumerate(actor.take.poses):
             up = np.asarray(pose.spine.to_matrix())[2]
             for arm in actor.arms:

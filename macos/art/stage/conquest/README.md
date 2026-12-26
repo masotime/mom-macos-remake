@@ -12,35 +12,9 @@
 | vortex | Open both hands, raise them during the first 90 ticks for each rival, sustain the invocation and lower them during the last 90 | 0–539 per rival | 896 × 896 | 270 frames at 672 × 672 |
 | summon | Follow the rising visitor with the eyes and palm, draw the hand back as the sleeve settles | 0–400, or 300–400 in a short report | 896 × 896 | 201 frames at 784 × 784 |
 
-## Matching the Classic cast
-
-Start from the [Wizard roster](https://masterofmagic.fandom.com/wiki/Wizard) and look at the full turn of the casting gesture on each individual page. Compare the neutral face, raised hands, back view and moving portal with the corresponding [individual portrait](../../../../game/magic/skin/). Keep the reference captures local. The older spell discovery sheets below document the preceding HD designs.
-
-[Merlin](https://masterofmagic.fandom.com/wiki/Merlin) has a low central point in his silver hair, a compact white beard, green eyes and an unadorned blue robe. The two green bands follow the front panel and open below the tied brown cord. The rope follows the waist and the train independently during the bow. The portal is near eye level so the gaze meets the viewer.
-
-[Raven](https://masterofmagic.fandom.com/wiki/Raven) wears white hide, short dark horns and white cheek markings below an umber band. His elbows spread over a wide stance. [The costume](raven.py) uses ochre buckskin, a checked apron, brass bands and red-tipped feathers. The cheek markings move with the skin, and the side strips and feathers have their own delayed swing.
-
-[Freya](https://masterofmagic.fandom.com/wiki/Freya) wears gold armlets, blue drops, a triangular bead collar and fur boots. Her [two wings](freya.py) are separate courses of feathers suspended under the moving arms. The hair parts off centre, with the forward locks falling over the necklace. The short wrap follows the bend from waist to thigh. Check it at the shield impact and at the bottom of the bow.
-
-[Tlaloc](https://masterofmagic.fandom.com/wiki/Tlaloc) wears a peaked red crown with a gold rim, blue ear discs and green feather drops. The long red and blue plumes sweep back as he raises his arms. [His costume](tlaloc.py) includes a carved skull on strands of red and green beads and a grey kilt with a red and gold front panel. Check the feather tips at the strike and the hem over the forward knee during recoil.
-
-In the Classic laboratory, summoning circle and Spell of Mastery, the near hand closes around a short grey object. We interpreted its taper and the raised end above the thumb as a stone knife. The blade rolls with the wrist while the open hand still controls the spell. `Performance.test_standing` checks the grip against the subdivided fingers, including the two bindings and cap.
-
-Compare the [moving faces](player.py) with the portraits at exposure 42 of `vision`. Merlin's silver brows rise over a long bridge. Raven's brows sit flatter above the stripe across his nose. Tlaloc has a sharper arch tucked under the blue rim. The red flights fan out behind the blue ones inside the portal. For Freya, watch the smile from the entrance through the first blink to the three-quarter turn. `Performance.test_loop` checks the clearance behind her jaw throughout the shot as well as the return to the start of the breathing cycle.
-
-Watch the two wrists separately in the five poses of each Classic casting loop. The far palm is already high when the near arm sweeps up. [The four paths](blocking.py) preserve this difference through the longer hold in Spell of Mastery. Merlin's joined sleeves were simulated over four repetitions to let the long cuffs settle. `Performance.test_invocation` and `Performance.test_standing` check the rise, peak and return in the game camera.
-
-Compare the feet as well as the hands. In the Classic poses, the back foot of Raven, Freya and Tlaloc sits about a sixth of a frame higher than the front one. The [perspective camera](performance3d.py) looks down the diagonal of their stance. Both feet rest on the same floor. The back sole has its own contact shadow above the game's foreground shading. The same angle shows the depth of Merlin's train. Check the raised wrists against the brazier in the chamber and Tlaloc's central plume at the start of discovery.
-
-On Freya's upward sweep, the outer feathers rotate from hanging below the wrist to pointing almost horizontally. Each quill pivots just inside the arm surface. The short overlapping feathers turn around the elbow as the wing opens. Compare poses 0, 22 and 44 of `vortex-09` and watch the fold on the return.
-
-For banishment, compare the attackers in the Classic chamber. They turn far enough to see the front of the costume. Merlin crooks his fingers above the open sleeve, Raven spreads his thumb, Freya points while lifting the other wing, and Tlaloc brings his fingers together. [The camera placement](performance3d.py) keeps each shooting hand at the same point on the arc. Check the first lift at poses 15 and 16 for clearance between the hand and feathers. Check the different hand shapes at pose 95 in the blue light. The spell comes from the right hand in these four takes, so use `Take.cast_side` to pick the mark and fit the opposite cuff.
-
-[The standing rig](anatomy.py) uses the realistic adult bodies in the same Blender CC0 bundle as the hands and face. It fits each pose with dual quaternion skinning, two independent legs reaching fixed feet, and the same wrist and fingertip controls as the sleeve rig. [The fittings](regalia.py) move with the body, including at the cut from defense to surrender. The [standing cast](wardrobe.py) bypasses robe bakes in all seven shots. Historical motion archives for their old costumes stay available for comparison. Use a fresh output directory after changing a fitting. Run `python3.11 macos/art/stage/conquest/test_performance.py Performance.test_standing` with `MOM_CINEMA_BASE` set to check the moving mesh.
-
 ## Review the cast
 
-Use the in-game chamber to check composition. The [paintings](reference/) are the former project-authored spell discovery sheets. They stay outside the game. The [comparison viewer](review.py) reads them and the actual packed frames directly, with no game data, Blender or network access.
+Use [the paintings](reference/) for likeness and the in-game chamber for composition. The paintings are the former project-authored spell discovery sheets. They stay outside the game. The [comparison viewer](review.py) reads them and the actual packed frames directly, with no game data, Blender or network access.
 
 ```sh
 page="$(mktemp -d)/Cutscene-cast.html"
@@ -56,7 +30,7 @@ Use ↑ and ↓ for actor, ← and → for pose and 1–7 for shot. **Overlay re
 
 The [4K motion comparison](../../../../dist/Previews/Chamber-cast.mp4) plays all 14 wizards together at 30 fps. Gold diamonds mark the costumes fitted from wrist to wrist. Watch the folds under the extended arm in Discovery and across the chest in Defense. Surrender starts at the raised guard and follows the other outcome. The silent comparison isolates each performance from the game effects. Use the chapter menu to switch shots.
 
-Rebuild both comparisons after packing the takes. The heading above the Blender figure in the still viewer identifies the costume for the current scene. It uses the same gold diamond as the movie for joined robes. Both tools read the matching `motion/` files for robed figures, so keep them together with the corresponding reels. [The movie exporter](review_motion.py) uses FFmpeg with libx264 and `rsvg-convert` from librsvg. No game installation is needed. Omit `--roles` for all seven chapters.
+Rebuild both comparisons after packing the takes. The heading above the Blender figure in the still viewer identifies the robe cut for the current scene. It uses the same gold diamond as the movie. Both tools read the matching `motion/` files, so keep them together with the corresponding reels. [The movie exporter](review_motion.py) uses FFmpeg with libx264 and `rsvg-convert` from librsvg. No game installation is needed. Omit `--roles` for all seven chapters.
 
 ```sh
 reel="$(mktemp -d)/Chamber-cast.mp4"
@@ -103,9 +77,7 @@ In [surcoat.py](surcoat.py) the fronts and backs share the 56 vertices around ea
 
 The two cuts can coexist. A motion archive with one set of positions per frame carries the joined garment. Two sets contain the earlier independent sleeves. The renderer checks the hash of the motion before it resumes an incomplete shot. Use a fresh directory when changing the pattern. Refit both `defend` and `surrender` together since they must match across the branch.
 
-Tlaloc’s discovery camera keeps the floor edge fixed and adds 28 mm of headroom. With the earlier crest, exposure 2 cleared the top by eight pixels on the 672-pixel reel. `test_plumes` checks the curved feather surfaces at four poses. The packer checks all 206 silhouettes.
-
-This table documents the December 18 wardrobe before the Classic pass.
+Tlaloc’s discovery camera keeps the floor edge fixed and adds 28 mm of headroom. With the larger head proportions, the crest brushed the top of the shot during the opening nod. Exposure 2 now clears the top by eight pixels on the 672-pixel reel. `test_plumes` checks the curved feather surfaces at four poses. The packer checks all 206 silhouettes.
 
 | Wizard | First fitting, 47 performances | Second fitting, 37 performances |
 | --- | --- | --- |
@@ -115,13 +87,13 @@ This table documents the December 18 wardrobe before the Classic pass.
 | Raven, Rjak, Sss'ra, Tauron, Ariel | Mastery | Defense, surrender, casting, discovery, summoning |
 | Merlin | — | All six full-body roles |
 
-All 14 portal close-ups used short shoulder pieces in that fitting. All seven roles use 3D performances. Keep the still portraits in menus separate from this list. The [play notes](../../../../docs/rules/chamber-feedback.md) track the other cutscene requests.
+All 14 portal close-ups retain their short shoulder pieces. All seven roles use 3D performances. Keep the still portraits in menus separate from this list. The [play notes](../../../../docs/rules/chamber-feedback.md) track the other cutscene requests.
 
 ### Fitting checks on 18 December 2026
 
-At that point, all 84 full-body performances used one upper garment from wrist to wrist. The earlier 47 cover 9,662 visible frames. The second fitting covers the other 6,830. We checked both sets against the moving hands, floor, lined train and embroidered panels. The 14 portal close-ups add another 1,764 frames for a total of 18,256 wizard frames. Counts exclude settling before playback and the lead-in to the surrender branch.
+All 84 full-body performances now use one upper garment from wrist to wrist. The earlier 47 cover 9,662 visible frames. The second fitting covers the other 6,830. We checked both sets against the moving hands, floor, lined train and embroidered panels. The 14 portal close-ups add another 1,764 frames for a total of 18,256 wizard frames. Counts exclude settling before playback and the lead-in to the surrender branch.
 
-All 14 defense-to-surrender handovers and 14 Mastery loops passed the motion checks. The [delivery check](test_performance.py) reads every reel and checks the motion headers for the robed cast. Run `python3 macos/art/stage/conquest/test_performance.py Delivery` without Blender to catch a return to independent sleeves.
+All 14 defense-to-surrender handovers and 14 Mastery loops passed the motion checks. The [delivery check](test_performance.py) reads the actual reel and motion headers for every wizard and role. Run `python3 macos/art/stage/conquest/test_performance.py Delivery` without Blender to catch a return to independent sleeves.
 
 The [before and after movie](../../../../dist/Previews/Sleeves.mp4) follows Merlin through discovery and casting, then Raven through surrender. The [cast viewer](../../../../dist/Previews/Cutscene-cast.html) pairs the earlier and current renders for all 37 changes in the second fitting. Compare the embroidered shoulder as Merlin casts, Rjak’s hands as he lowers his guard and the gold edging on Ariel’s raised sleeve.
 

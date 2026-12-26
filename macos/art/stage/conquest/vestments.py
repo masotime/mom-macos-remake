@@ -17,7 +17,7 @@ import tailoring
 # Base, reverse, embroidery style, inset stone. Each name refers to a cut
 # in brocade.py. The same metal is picked up in the clasp and the crown.
 SILKS = (
-    (0x111dae, 0x101658, 'plain',   0x12298f),
+    (0x1d1c67, 0xf7ca71, 'star',    0x12298f),
     (0x180f2b, 0x572773, 'feather', 0x980cac),
     (0x074539, 0x176e5b, 'lotus',   0x009353),
     (0x7b050b, 0xffbd58, 'sun',     0x00a58f),
@@ -69,12 +69,6 @@ class Silks:
         self.outer = surface('Pile', self.ground, .56, sheen=.17, grain=57, depth=.00126, bruise=.51)
         self.inner = surface('Shot silk',self.trim,.395,.19,grain=74,depth=.0018,sheen=.21)
         self.skin = surface('Complexion',tuple((.53 if self.index==0 else .525)*v for v in rgb(d.skin)),.54,grain=90,depth=.00053)
-        if self.index==12:
-            self.skin = surface('Copper',(.369,.121,.042),.507,grain=128,depth=.00044,bruise=.187)
-        if self.index==9:
-            self.skin = surface('Peach',(.607,.285,.146),.547,grain=176,depth=.00023,bruise=.096)
-        if self.index==1:
-            self.skin = surface('Tanned',(.321,.132,.055),.526,grain=101,depth=.00032,bruise=.155)
         if self.index==7:
             from drake import hide
             self.skin = hide('Serpent',(.027,.061,.012),(.216,.287,.094),128.)
@@ -93,8 +87,10 @@ class Silks:
         book = role in ('study','summon')
         index = self.index
         if index==0:
-            return
-        if index==1:
+            if book:
+                self.trim = tuple(t*x for t,x in zip(self.trim,(.606,.549,.477)))
+                self.gold = tuple(t*x for t,x in zip(self.gold,(.701,.568,.412)))
+        elif index==1:
             self.gold = (.315,.236,.231)
             self.ground = (.016,.008,.026)
             self.trim = (.104,.028,.131)
@@ -121,10 +117,6 @@ class Silks:
             if lined:
                 nodes = self.fabric('facing').node_tree.nodes
                 facing = next(n.image for n in nodes if n.type=='TEX_IMAGE')
-            if self.index==0:
-                from brocade import indigo
-                self.parts[key] = indigo(section,self.ground,facing)
-                return self.parts[key]
             self.parts[key] = patterned(self.pattern.name+' '+section,section,
                                         self.motif,self.ground,self.trim,self.gold,
                                         dress=self.ceremony and self.index!=0,lining=facing)
@@ -148,8 +140,6 @@ def shoes(root, c):
         for pairs, material in [(rows[:3],leather),(rows[2:], c.inner)]:
             vs = [(w*cos(t),y+d*sin(t),z) for z,w,d,y in pairs for t in a]
             subdiv(grid('Slipper', vs, n, material, foot, closed=True),2)
-        if c.index==0:
-            continue
         # A stitched toe cap rolls up into the vamp.
         ellipsoid('Piping', (0.,-.309,.054),(.027,.018,.013),c.metal,foot)
         for t in np.linspace(-2.46,-.68,5):
@@ -160,8 +150,6 @@ def shoes(root, c):
 def bodice(body, c, close=False, joined=False):
     """Gather the surcoat under the belt. Keep the collar outside the neck."""
     if joined:
-        if c.index==0:
-            return
         heraldry(body,(0.,-.181,1.133),.048,c,point=1.098)
         return
     width = c.build
@@ -170,9 +158,6 @@ def bodice(body, c, close=False, joined=False):
     profile = [1.02,1.115,1.19,1.341,1.432,1.489,1.523,1.54,1.56]
     r = width*np.interp(z,profile,[.178,.174,.192,.208,.223,.235,.207,.124,.092])
     depth = np.interp(z,profile,[.153,.146,.16,.178,.173,.156,.132,.103,.091])
-    if close and c.index==0:
-        # Continue both green facings over the shoulders inside the disc.
-        r = np.interp(z,profile,[.18,.18,.205,.305,.296,.257,.197,.124,.092])
     front = np.maximum(0.,-np.sin(a))
     dx = np.cos(a)
     yoke = np.exp(-((z-1.342)/.076)**2)
@@ -184,11 +169,6 @@ def bodice(body, c, close=False, joined=False):
         y -= .031*front*yoke*np.exp(-((abs(dx)-.435)/.347)**2)
     vs = np.stack((r*dx*factor,y,z+0*a),axis=2)
     fabric_mesh('Surcoat',vs,c.fabric('coat'),body)
-    if c.index==0:
-        # The mantle folds inward at the neck. Close its top inside the skin.
-        lathe('Cowl',(0.,.01,0.),[(1.531,.106,.084),(1.55,.086,.076),
-              (1.555,.074,.069),(1.54,.054,.049)],c.outer,body,n=80)
-        return
     h = 1.112+.021*front**4
     for i in range(3):
         wide, mat = ((.052,c.fabric('belt')),(.005,c.gimp),(.004,c.gimp))[i]
@@ -352,60 +332,6 @@ class Train:
         return (crossing+np.stack((x+0*a,y,z),axis=2)).astype(np.float32)
 
 
-class Rope:
-    """Two courses of twisted brown cord and loose ends on the moving pleats."""
-    def __init__(self, root, coat, skirt):
-        from surcoat import PANELS
-        self.waist = coat.frames[:,PANELS[:,1]]
-        self.skirt = skirt
-        hemp = surface('Hemp',(.317,.086,.023),.64,grain=119,depth=.0008)
-        light = surface('Flax',(.516,.188,.043),.59,grain=215,depth=.0011)
-        self.cords = []
-        for i,path in enumerate(self.paths(0)):
-            size = .0058 if i<4 else .009
-            self.cords.append(cord('Cincture',path,size,hemp if i%2 else light,root,sides=1))
-
-    def paths(self,n):
-        back, front = self.waist[n]
-        loop = np.concatenate((front,back[-2::-1]))
-        # Subdivide the waist arc before twisting the yarns.
-        t = np.linspace(0.,len(loop)-1,283)
-        center = np.column_stack([np.interp(t,np.arange(len(loop)),xyz) for xyz in loop.T])
-        center += (center-center.mean(axis=0))*.065
-        high = unit(np.cross(center[24]-center[0],center[106]-center[0]))
-        axis = unit(np.cross(np.gradient(center,axis=0),high))
-        for sign in (-1.,1.):
-            for dy in (-1.,1.):
-                a = t[:,None]*2*np.pi*33/(len(loop)-1)
-                yield center+sign*.008*high+dy*.0043*(np.cos(a)*high+np.sin(a)*axis)
-        knot = center[len(center)//4]+.012*axis[len(center)//4]
-        # Rest each end on its own patch of cloth. Tie off at different
-        # lengths, finishing just above the front knee.
-        for side in (-1,1):
-            u = np.linspace(0.,1.,34)[:,None]
-            v = (1.-u[:,0]*(.379 if side<0 else .463))*(len(self.skirt[n])-1)
-            lower = np.minimum(v.astype(int),len(self.skirt[n])-2)
-            col = self.skirt.shape[2]//2+side*3
-            trace = self.skirt[n,:,col]
-            path = trace[lower]+(trace[lower+1]-trace[lower])*(v-lower)[:,None]
-            path[:,1] -= .032
-            path += (knot-path[0])*(1.-u)**4
-            path[:,0] += .007*side*np.sin(u[:,0]*7.)
-            # An overhand knot at the tip of each cord.
-            a = np.linspace(-pi,pi,18)[:,None]
-            end = path[-2]+np.hstack((.008*np.sin(a),.008*np.cos(a),-.005*a))
-            yield np.vstack([path[:-2],end,path[-1:]+[0.,0.,-.023]])
-        for sign in (-1.,1.):
-            a = np.linspace(-pi,pi,24)[:,None]
-            yield knot+.017*high*np.cos(a)+.019*axis[len(axis)//4]*np.sin(a)+[sign*.009,0.,0.]
-
-    def pose(self,n):
-        for ob,points in zip(self.cords,self.paths(n)):
-            line = ob.data.splines[0].points
-            line.foreach_set('co',np.c_[points,np.ones(len(points))].astype(np.float32).ravel())
-            ob.data.update_tag()
-
-
 class Skirt(Train):
     def __init__(self, root, c, take, folder=tailoring.CLOTH):
         motion = tailoring.read(take,folder,full=True)
@@ -417,11 +343,6 @@ class Skirt(Train):
             from surcoat import Coat
             self.coat = Coat(root,c,motion)
         self.cloth = fabric_mesh('Train',self.frames[0],c.fabric('skirt'),root,inside=c.inner)
-        self.rope = None
-        if c.index==0:
-            self.rope = Rope(root,self.coat,self.frames)
-            self.front = []
-            return
         # Two turned front edges above the skirt. Follow the deflection of
         # each pleat of the underskirt and let the shorter leaf show its gold
         # lining as the long one rolls over it at the bottom.
@@ -452,8 +373,6 @@ class Skirt(Train):
     def pose(self,index):
         if self.joined:
             self.coat.pose(index)
-        if self.rope:
-            self.rope.pose(index)
         fit(self.cloth,self.frames[index])
         for cut,sign in zip(self.front,(-1,1)):
             fit(cut,self.panel(index,sign))
@@ -514,30 +433,6 @@ def tailored_mesh(name,points,mat,parent,inside):
     return ob
 
 
-def spread_fingers(palm, side):
-    """Let the outside fingers fold first. Keep the thumb and index open."""
-    mesh = palm.hand.data
-    rest = mesh.shape_keys.key_blocks['Rest']
-    v = np.array([tuple(p.co) for p in rest.data])
-    x, y, z = v.T
-    x = -x*side
-    flex = np.clip((-z-.078)/.093,0.,1.)
-    little = np.clip((.041-x)/.084,0.,1.)
-    thumb = np.clip((x-.054)/.014,0.,1.)
-    t = np.maximum(-z-.094,0.)*(1.-thumb)
-    r = .083-.044*little
-    arc = t/r
-    hand = v.copy()
-    hand[:,1] += (r-y)*(1.-np.cos(arc))
-    hand[:,2] += t-(r-y)*np.sin(arc)
-    hand[:,0] *= 1.-(.13+.24*little)*flex
-    hand[:,1] += .018*thumb*flex
-    hand[:,0] -= side*.036*thumb*flex
-    for pt, co in zip(palm.curl.data,hand):
-        pt.co = co
-    return x,y,z
-
-
 class Bell(Sleeve):
     """The same hand, fingers and inner sleeve as the tower performance."""
     rows, cols = 57, 104
@@ -547,8 +442,9 @@ class Bell(Sleeve):
         self.take, self.c = take,c
         braid = c.gimp
         lining = c.inner
-        if c.index==0:
-            braid = c.outer
+        if c.index==0 and take.role=='study':
+            braid = surface('Old gold',(.365,.126,.017),.42,.83,grain=135,depth=.00038)
+            lining = c.outer
         super().__init__(side,library,body,c.outer,lining,braid,c.skin)
         self.digits = None
         if c.index == 0 and take.role=='vortex' and side>0:
@@ -563,9 +459,28 @@ class Bell(Sleeve):
             self.digits = Talons(self)
 
     def palm(self, side):
+        """Let the outside fingers fold first. Keep the thumb and index open."""
         from craft import bsdf, mix, rgb_ramp, shader_node, variation
-        x,y,z = spread_fingers(self,side)
         mesh = self.hand.data
+        rest = mesh.shape_keys.key_blocks['Rest']
+        v = np.array([tuple(p.co) for p in rest.data])
+        x, y, z = v.T
+        x = -x*side
+        flex = np.clip((-z-.078)/.093,0.,1.)
+        little = np.clip((.041-x)/.084,0.,1.)
+        thumb = np.clip((x-.054)/.014,0.,1.)
+        t = np.maximum(-z-.094,0.)*(1.-thumb)
+        r = .083-.044*little
+        arc = t/r
+        hand = v.copy()
+        hand[:,1] += (r-y)*(1.-np.cos(arc))
+        hand[:,2] += t-(r-y)*np.sin(arc)
+        hand[:,0] *= 1.-(.13+.24*little)*flex
+        hand[:,1] += .018*thumb*flex
+        hand[:,0] -= side*.036*thumb*flex
+        for pt, co in zip(self.curl.data,hand):
+            pt.co = co
+
         if self.c.index != 0:
             base = rgb(self.c.pattern.skin)
             self.hand.active_material = surface('Open hand',tuple(x*(.424 if self.c.index in (9,11) else .332) for x in base),.587,grain=57,depth=.00072)
@@ -600,9 +515,6 @@ class Bell(Sleeve):
         else:
             # Only the head and shoulder line appear in the vision aperture.
             self.move = self.short_sleeve()
-            if c.index==0:
-                self.outer = None
-                return
             self.outer = fabric_mesh('Shoulder',self.cloth(0),c.fabric('sleeve'),
                                      body,inside=c.fabric('facing'),thickness=.0039)
 

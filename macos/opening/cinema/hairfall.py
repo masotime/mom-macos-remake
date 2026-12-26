@@ -15,7 +15,7 @@ from performance import tower_pose
 def long_lock(sign, f, x, y, k):
     """Rest groom in mm, from the temple (f=0) around to the nape (f=1)."""
     angle = -1.15+f*2.67+.095*sin(k*.71)
-    radius = 161+13*sin(.39*k+3*f)
+    radius = 186+12*sin(.39*k+3*f)
     dx, dy = radius*cos(angle), radius*sin(angle)
     twist = sin(k*.82+f*17.)
     crown = (.5+.5*cos(f*33.*2.013+sign))*(1.-ramp(f, .26, .82))
@@ -26,9 +26,9 @@ def long_lock(sign, f, x, y, k):
             (sign*(x+18+4*twist), y+16-3*crown, -14+4*crown, 1.15),
             (sign*(x+37+8*twist), (y+14)*.72+(150+dy)*.28, -69, 1.19),
             (sign*((x+14)*.54+dx*.58), (y+14)*.34+(135+dy)*.66, -116, 1.08),
-            (sign*(dx+14-6*twist), 125+dy+6*twist, -143+k*.35, .92),
-            (sign*(dx*1.1+15+5*twist), 131+dy*1.14-6*twist, -187+k*.92, .61),
-            (sign*(dx*1.15+12+10*twist), 124+dy*1.2+8*twist, -232+k*1.67, .012)]
+            (sign*(dx+14-6*twist), 141+dy+6*twist, -157+k*.35, .92),
+            (sign*(dx*1.1+15+5*twist), 149+dy*1.14-6*twist, -207+k*.92, .61),
+            (sign*(dx*1.15+12+10*twist), 148+dy*1.2+9*twist, -279+k*1.85, .012)]
 
 
 def _outside(points, centre, radii, power):
@@ -54,13 +54,11 @@ def solve(guides, shot, head_transform, gravity=9.81):
         return (np.asarray(head.to_matrix()), np.asarray(neck),
                 np.asarray(Euler(body).to_matrix()), np.asarray(feet))
 
-    # Shorter locks sit against the raised collar throughout the reply.
-    # Resolve contact and segment lengths together before each substep ends.
-    return guide_motion(guides, SHOTS[shot].count, matrices, gravity, passes=9)
+    return guide_motion(guides, SHOTS[shot].count, matrices, gravity)
 
 
 def guide_motion(guides, count, matrices, gravity=9.81, *, contacts=None,
-                 breeze=None, stiffness=1., drag_rate=9.5, settle=1., passes=5):
+                 breeze=None, stiffness=1., drag_rate=9.5, settle=1.):
     """Shared world-space hair solver for movie and in-game performances.
 
     Each cut supplies the moving head and body transforms, plus optional
@@ -100,7 +98,7 @@ def guide_motion(guides, count, matrices, gravity=9.81, *, contacts=None,
             force[..., 0] += exposure*(1.04*cos(2*t)+.82*np.sin(4.7*t+phase))
         pos, previous = pos+drag*(pos-previous)+dt**2*force, pos
         pos[:, :ROOTS] = rest[:, :ROOTS]
-        for _ in range(passes):
+        for _ in range(5):
             for parity, (i, j) in enumerate(edges):
                 delta = pos[:, j]-pos[:, i]
                 delta *= 1.-lengths[:, parity::2]/np.linalg.norm(delta, axis=2, keepdims=True)

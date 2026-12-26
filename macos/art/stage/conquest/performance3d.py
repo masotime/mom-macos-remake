@@ -3,19 +3,18 @@ import bpy
 from math import cos
 import numpy as np
 
-from blocking import FIRST_TICK, INVOCATION, Take
+from blocking import FIRST_TICK, Take
 from craft import camera, grid, lamp, link, project, sky
 from player import Lead
 from tailoring import CLOTH
-from wardrobe import STANDING
 from vestments import Bell, Drape, Silks, Skirt, bodice
 
 
 # Width, aim height, lateral offset and turn for the circular portal.
 # Keep the eyes, chin and diadem in the aperture through the entire nod.
 CLOSEUP = (
-    (.427, 1.653,-.001, .146),    # Merlin
-    (.493, 1.697, .001, .142),    # Raven, including both horn tips
+    (.496, 1.657, .013, .421),    # Merlin
+    (.437, 1.688, .015,.425),    # Raven
     (.428, 1.684, .008, .453),    # Sharee
     (.48, 1.697, .008, .366),    # Lo Pan
     (.487, 1.722, .011, .488),    # Jafar
@@ -23,47 +22,24 @@ CLOSEUP = (
     (.491, 1.650, .008, .416),    # Rjak
     (.698, 1.747,-.002, .842),    # Sss'ra
     (.455, 1.694, .008, .477),    # Tauron
-    (.443, 1.639,-.024,-.302),    # Freya
+    (.425, 1.687, .012, .411),    # Freya
     (.483, 1.69, .008, .526),    # Horus
     (.462, 1.673,-.004,.413),    # Ariel
-    (.436, 1.722, .001, .158),    # Tlaloc
+    (.472, 1.681, .008, .217),    # Tlaloc
     (.422, 1.683,-.002,.449),    # Kali
 )
 
 
-# Chamber turn and placement in metres. Register the extended fingertip
-# with the flash at (214.75, 91.7) in the 320 by 200 game camera. Freya
-# stands a little further left to give her second wing room to open.
-ATTACK = {
-    0: (-1., .1582292, -.0829530),
-    1: (-.769, .18019618, -.15187751),
-    9: (-.729, .16399564, -.04760379),
-    12: (-.607, .21276917, -.12127816),
-}
-
-
-# Focal length in mm and vertical shift in gate heights. Register the
-# front sole with the paving. Leave room above Tlaloc's centre plume.
-BOOK_VIEW = {0:(79.3,-.006),1:(79.3,-.023),9:(79.3,-.010),12:(77.45,-.007)}
-
-
 def view(role, index):
-    if index in INVOCATION and role in ('study','summon','vortex'):
-        if role=='study':
-            lens,shift = BOOK_VIEW[index]
-        elif role=='vortex':
-            lens,shift = 75.1,{0:.021,1:.012,9:.008,12:.008}[index]
-        else:
-            lens,shift = 75.1,.019 if index==0 else .005
-        cam = camera((0.,-4.98,2.442),(0.,0.,1.011),lens)
-        cam.data.shift_y = shift
-        if role=='vortex':
-            # Keep the raised hand to the right of the near brazier.
-            cam.data.shift_x = -.121 if index==0 else -.135
-        return cam
     if role == 'study':
         cam = camera((0.,-7.,1.66),(0.,0.,1.014),62.)
         size = 2.186
+        if index == 12:
+            # Tlaloc's highest feather swings through the upper edge as
+            # he bows over the page. Open the top and keep the floor fixed.
+            extra = .028
+            size += extra
+            cam.data.shift_y = extra/(2*size)
     elif role == 'summon':
         cam = camera((0.,-7.,2.085),(0.,0.,1.027),62.)
         size = 2.293
@@ -72,8 +48,7 @@ def view(role, index):
         cam = camera((0.,-7.,1.54),(0.,0.,1.102),62.)
     elif role == 'vision':
         size,level,offset,_ = CLOSEUP[index]
-        drop = .038 if index==0 or index in STANDING else .793
-        cam = camera((offset,-5.,level-drop),(offset,0.,level),62.)
+        cam = camera((offset,-5.,level-.793),(offset,0.,level),62.)
     elif role == 'cast':
         cam = camera((-.075,-6.,2.41),(-.075,0.,1.43),62.)
         size = 156/81
@@ -137,31 +112,19 @@ def vision_light(scene, index):
     scene.view_settings.exposure = -1.135 if index in (2,8,10,12,13) else -1.342
     sky((.043,.066,.108))
     at = (0.,-.114,1.655)
-    # On Tlaloc the red outer feathers turn face-on to the rim lights.
-    # Reduce both rims to preserve the colour of the barbs.
-    lamp('Sunset',(-.763,.58,2.261),(1.,.502,.224),43. if index==12 else 229.,.347,at)
-    lamp('Candle',(.817,-.577,2.241),(1.,.815,.691),18. if index==0 else 27. if index==9 else 38.,.476,at)
+    lamp('Sunset',(-.763,.58,2.261),(1.,.502,.224),229.,.347,at)
+    lamp('Candle',(.817,-.577,2.241),(1.,.815,.691),38.,.476,at)
     lamp('Velvet bounce',(-.784,-.91,1.651),(.461,.694,1.),7.,1.14,at)
-    lamp('Ice rim',(.99,.771,2.008),(.353,.611,1.),22. if index==12 else 52.,.592,at)
+    lamp('Ice rim',(.99,.771,2.008),(.353,.611,1.),52.,.592,at)
     lamp('Window',(.04,-.614,1.748),(.719,.847,1.),1.41,.086,at)
     # The hand-held light reflected in the eyes reaches under veils.
     if index not in (0,6,7):
         lamp('Skylight',(-.18,-.36,2.21),(.686,.844,1.),3.77,.203,at)
         lamp('Gold flecks',(.286,-.619,2.2),(1.,.733,.454),3.91,.197,at)
-    if index==12:
-        lamp('Lacquer',(-.092,-.56,2.312),(1.,.597,.343),4.1,.134,(0.,-.113,1.81))
-        lamp('Red earth',(-.433,-.679,1.648),(1.,.622,.418),6.53,.256,at)
-        lamp('Bronze',(-.183,-.381,1.731),(1.,.819,.657),1.51,.119,(0.,-.114,1.682))
-    if index==9:
-        lamp('Snow',(-.29,-.61,1.666),(.785,.842,1.),4.04,.243,at)
-        lamp('Hair light',(.39,-.235,2.152),(1.,.598,.218),29.,.437,at)
     fill = 4.61 if index==0 else 6.9 if index in (1,3) else 11.6 if index in (2,10,13) else 1.6
     lamp('Scroll',(-.37,-.719,1.673),(1.,.72,.47),fill,.482,at)
     if index==0:
-        lamp('Silver fill',(-.446,-.488,2.112),(1.,.792,.632),19.4,.196,(0.,-.094,1.678))
-        lamp('Cheek',(-.41,-.51,1.782),(1.,.745,.617),4.38,.115,(0.,-.094,1.673))
-        lamp('Beard',(.38,-.631,1.527),(.838,.843,1.),3.64,.4,(.099,-.094,1.52))
-        lamp('Whiskers',(-.27,-.46,1.382),(.793,.845,1.),5.32,.371,(0.,-.16,1.53))
+        lamp('Gold lining',(.512,-.191,1.573),(1.,.667,.316),4.8,.139,(.099,-.094,1.66))
     lamp('Flag',(-1.27,.038,1.78),(1.,.631,.437),13.,.51,at)
 
 
@@ -180,19 +143,10 @@ def cast_light(scene, actor):
     rim = lamp('Arc',(-.92,.63,1.54),(.073,.27,1.),0.,.29,(0,0,1.38))
     orb = lamp('Fingertip',(.002,.024,-.048),(.048,.217,1.),0,.122,parent=actor.mark)
 
-    # The arc shines back onto the face and chest as the hand opens.
-    if actor.take.cast_side<0:
-        bounce = lamp('Mantle light',(-1.334,-1.13,1.92),(.073,.201,1.),22.,.74,(0,0,1.36))
-
     def illuminate(strength):
         key.data.energy = 108.+strength*201
-        if actor.take.cast_side<0:
-            bounce.data.energy = 22.+strength*89
-            fire.data.energy = 27.-strength*16
-            fill.data.energy = 20.-strength*11
-        else:
-            fire.data.energy = 29.+strength*7
-            fill.data.energy = 13.-strength*6
+        fire.data.energy = 29.+strength*7
+        fill.data.energy = 13.-strength*6
         rim.data.energy = 76.*strength
         orb.data.energy = strength*10.
     return illuminate
@@ -215,7 +169,7 @@ class Actor:
         root = self.root = link(c.pattern.name)
         self.body = link('Thorax',parent=root)
         if role=='study':
-            root.location.x,root.rotation_euler.z = (-.018 if index==0 else .034),.458 if index==9 else .583
+            root.location.x,root.rotation_euler.z = (-.018 if index==0 else .034),.583
         elif role=='summon':
             root.location.x,root.rotation_euler.z = (.013,.624)
         elif role=='vortex':
@@ -224,30 +178,16 @@ class Actor:
             root.rotation_euler.z = CLOSEUP[index][3]
         elif role in ('defend', 'surrender'):
             root.rotation_euler.z = .88
-        elif take.cast_side<0:
-            root.rotation_euler.z,root.location.x,root.location.z = ATTACK[index]
         else:
             root.rotation_euler.z = -2.245
             root.location.x = .107
             root.location.z = .0082
-        self.figure = self.outfit = None
-        if index in STANDING:
-            from anatomy import Figure, Palm
-            from raven import Raven
-            from freya import Freya
-            from tlaloc import Tlaloc
-            self.skirt = self.cloak = None
-            self.figure = Figure(root,library,c,take)
-            self.arms = [Palm(side,library,self.body,c,take) for side in (-1,1)]
-            tailor = {1:Raven,9:Freya,12:Tlaloc}[index]
-            self.outfit = tailor(root,self.body,c,self.figure)
-        else:
-            self.skirt = Skirt(root,c,take,motion) if role!='vision' else None
-            joined = self.skirt is not None and self.skirt.joined
-            bodice(self.body,c,role=='vision',joined)
-            self.arms = [Bell(side,library,self.body,c,take,self.skirt) for side in (-1,1)]
-            self.cloak = None if joined or index==0 else Drape(root,self.body,take,c,self.arms)
-        self.mark = self.arms[int(take.cast_side>0)].mark
+        self.skirt = Skirt(root,c,take,motion) if role!='vision' else None
+        joined = self.skirt is not None and self.skirt.joined
+        bodice(self.body,c,role=='vision',joined)
+        self.arms = [Bell(side,library,self.body,c,take,self.skirt) for side in (-1,1)]
+        self.mark = self.arms[1].mark
+        self.cloak = None if joined else Drape(root,self.body,take,c,self.arms)
         self.player = Lead(self.body,take,c,library)
         self.head = self.player.head
         self.hair = self.player.hair
@@ -258,9 +198,6 @@ class Actor:
         self.body.rotation_euler = p.spine
         if self.skirt:
             self.skirt.pose(n)
-        if self.figure:
-            self.figure.pose(n)
-            self.outfit.pose(n)
         self.player.pose(n)
         if self.cloak:
             self.cloak.pose(n)
@@ -269,62 +206,21 @@ class Actor:
         bpy.context.view_layer.update()
 
 
-def far_foot(actor):
-    """The back foot now lands above the game's foreground shadow pass.
-
-    Project the planted toes and heel onto the floor in actor space.
-    A tight contact and softer penumbra follow the actual foot outline.
-    """
-    from scipy.spatial import cKDTree
-
-    fig = actor.figure
-    v = fig.frames[0]
-    sole = v[(fig.source[:,0]>0.) & (v[:,2]<.039),:2]
-    lo,hi = sole.min(axis=0)-.189,sole.max(axis=0)+.189
-    columns,rows = 53,65
-    x,y = np.meshgrid(np.linspace(lo[0],hi[0],columns),np.linspace(lo[1],hi[1],rows))
-    floor = np.column_stack((x.ravel(),y.ravel(),np.zeros(x.size)))
-    dist,_ = cKDTree(sole).query(floor[:,:2])
-    alpha = .507*np.exp(-(dist/.039)**2)+.148*np.exp(-(dist/.099)**2)
-    color = np.ones((len(floor),4),dtype=np.float32)
-    color[:,:3] -= alpha[:,None]
-
-    mat = bpy.data.materials.new('Contact shadow')
-    mat.use_nodes = True
-    tree = mat.node_tree
-    attr = tree.nodes.new('ShaderNodeVertexColor')
-    attr.layer_name = 'Transmission'
-    glass = tree.nodes.new('ShaderNodeBsdfTransparent')
-    tree.links.new(attr.outputs['Color'],glass.inputs['Color'])
-    tree.links.new(glass.outputs[0],tree.nodes['Material Output'].inputs['Surface'])
-    shade = grid('Footprint',floor.tolist(),columns,mat,actor.root,smooth=False)
-    shade.visible_shadow = shade.visible_diffuse = shade.visible_glossy = shade.visible_transmission = False
-    colors = shade.data.color_attributes.new(name=attr.layer_name,type='FLOAT_COLOR',domain='POINT')
-    colors.data.foreach_set('color',color.ravel())
-    return shade
-
-
 def build(scene, role, index, library, motion=CLOTH):
     actor = Actor(role,index,library,motion)
     cam = view(role,index)
-    if actor.figure and actor.take.ritual:
-        far_foot(actor)
     if role=='study':
         study_light(scene, index, book=True)
         if index:
             scene.view_settings.exposure -= .204
             lamp('Face',(.652,-.422,1.802),(1.,.769,.604),1.79,.161,(.079,-.081,1.663),angle=.88)
-        if index==9:
-            scene.view_settings.exposure -= .717
-        if index==12:
-            scene.view_settings.exposure -= .32
         if index==0:
             # The centre of the beard catches the leading edge of the column.
             lamp('Narrow book light',(.425,-.504,1.599),(1.,.668,.417),1.55,.147,(.21,-.156,1.49),angle=.83)
             lamp('Beard rim',(.122,.231,1.816),(1.,.772,.613),2.78,.119,(.144,-.023,1.577),angle=.94)
             lamp('Blue catch',(-.421,.179,1.83),(.507,.687,1.),5.77,.091,(-.151,.09,1.558),angle=.92)
-            lamp('Hairline',(.302,.073,1.876),(1.,.76,.56),1.48,.07,(.05,-.1,1.78),angle=.74)
-            lamp('Cuff',(-.86,-.273,1.695),(1.,.687,.394),6.6,.092,(-.47,-.416,1.438),angle=.88)
+            lamp('Diadem',(.302,.073,1.876),(1.,.76,.56),1.48,.07,(.05,-.1,1.78),angle=.74)
+            lamp('Cuff gold',(-.86,-.273,1.695),(1.,.687,.394),6.6,.092,(-.47,-.416,1.438),angle=.88)
     elif role=='summon':
         study_light(scene, index, book=True)
         scene.view_settings.exposure -= .804

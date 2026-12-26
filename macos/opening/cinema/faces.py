@@ -131,12 +131,6 @@ def sculpt(library, root, elder, hostile, *, portrait=None):
                    +.24*hollow+.56*eye+.44*folds+.33*frown+.27*nasolabial)
     if hostile:
         stubble = unit(stubble+.42*eye+.36*frown)
-    if elder and portrait is None:
-        # From the balcony the bridge and beard read in profile.
-        v[:, 0] *= 1.+.043*jaw+.051*cheek
-        v[:, 1] += 3.4*folds+3.83*nasolabial-5.33*cheek-2.29*ridge-2.4*brow
-        v[:, 2] -= 1.69*gauss(a, 9., 12.)*gauss(z, -31., 15.)*front
-        stubble[:] = unit(stubble+.28*frown+.164*eye+.16*folds)
     if portrait:
         # Fit individual bone structure before binding expressions, hair
         # roots and lip weights to this particular face.
@@ -206,7 +200,7 @@ def sculpt(library, root, elder, hostile, *, portrait=None):
     return drivers, mat, look
 
 
-def irises(root, elder, close, hostile, *, green=False):
+def irises(root, elder, close, hostile):
     from craft import emitter
     eye_white = surface('Ivory', (.242, .198, .155), .19)
     glint = emitter('Sky catchlight', (.92, .96, 1.), 2.8)
@@ -232,8 +226,6 @@ def irises(root, elder, close, hostile, *, green=False):
         ellipsoid('Sclera', (0, 0, 0), (.01228,)*3, eye_white, ob, n=56)
         vs, colors = [], []
         base = (.064, .129, .2) if elder else (.065, .083, .018)
-        if green:
-            base = (.035, .137, .041)
         radii = [0., .00227, .00236, .003, .0041, .005, .00545, .00586, .0062]
         ring = [0., 0., 1.32, .96, 1.16, .98, .59, .16, .06]
         fib = [rng.uniform(.28, 1.4) for i in range(144)]
@@ -312,8 +304,8 @@ class Locks:
         self.guides = {}
         self.rng = Random(seed)
         if elder:
-            shades = [(.24, .217, .202), (.501, .46, .452), (.692, .657, .614),
-                      (.817, .807, .795), (.951, .92, .851)]
+            shades = [(.205, .198, .19), (.43, .46, .51), (.59, .626, .66),
+                      (.74, .766, .795), (.91, .87, .774)]
         else:
             shades = [(.009, .003, .002), (.02, .007, .0035), (.041, .014, .006),
                       (.097, .035, .014), (.13, .062, .019)]
@@ -371,11 +363,9 @@ def hair(root, elder, look, jaw, lips, brows, breeze):
     # Centre forelock conceals the scalp at steep angles.
     for j in range(18):
         f = j/17
-        x = (16 if elder else 24)*(f-.48)
+        x = 24*(f-.48)
         y = -18.2+2*f
-        z = (53+abs(x)*1.026 if elder else 57)+rnd.uniform(-4, 3)
-        if elder:
-            y = depth(x, z)-1.4
+        z = (67 if elder else 57)+rnd.uniform(-4, 3)
         g(root, [(x+10, .5, z+29, 1.), (x+4, y-3, z+20, 1.14),
                  (x-2, y-4, z+12, .97), (x, y-7, z+1, .65),
                  (x+3, y-5, z-rnd.uniform(6, 14), .017)], 2.53, density=12)
@@ -412,7 +402,7 @@ def hair(root, elder, look, jaw, lips, brows, breeze):
             f = i/25
             h = rnd.uniform(-4, 5)
             x = sign*(1.2+f*58)
-            z = (48+28*sin(1.065*pi*f) if elder else 53+10*sin(pi*f)-18*f**4) + h
+            z = (65 if elder else 53) + 10*sin(pi*f)-18*f**4 + h
             y = depth(x, z)
             path = [(x, y+6, z-1, .69), (x+sign*8, y-9, z+12, 1.1),
                     (x*.94+sign*14, y+4, z+34, 1.3),
@@ -429,7 +419,7 @@ def hair(root, elder, look, jaw, lips, brows, breeze):
             y = 9+f*119
             x = 69+9*sin(f*pi)+rnd.uniform(-3, 5)
             if elder:
-                k = rnd.uniform(-19, 18)
+                k = rnd.uniform(-23, 22)
                 g(breeze, long_lock(sign, f, x, y, k), rnd.uniform(8., 12.5),
                   density=29, width=2.1, wave=.8, wisp=.35, fall=True)
             else:
@@ -464,14 +454,14 @@ def hair(root, elder, look, jaw, lips, brows, breeze):
                 z -= 11
             y = depth(x, z)
             if elder:
-                k = rnd.uniform(-16, 16)+f*37
+                k = rnd.uniform(-14, 14)+f*41
                 path = [(x, y+3, z+4, .65), (x*1.15, y-10, z-4, 1.1),
                         (x*.98, y-21, z-25, 1.35),
-                        (x*.937+5, y-38, -132+f*17, 1.22),
-                        (x*.945, y-55, -163+k, 1.08),
-                        (x*.721-4, y-58, -192+k, .8),
-                        (x*.392, y-61, -213+k, .58),
-                        (x*.27+4*sign, y-63, -226+k, .01)]
+                        (x*.83+7, y-31, -132+f*17, 1.22),
+                        (x*.78, y-50, -170+k, 1.08),
+                        (x*.55-7, y-43, -204+k, .8),
+                        (x*.28, y-65, -234+k, .58),
+                        (x*.16+6*sign, y-67, -252+k, .01)]
                 g(beard, path, rnd.uniform(3.6, 6.9), density=17, width=1.6, wave=1.38)
             else:
                 h = rnd.uniform(-5, 5)
@@ -504,7 +494,7 @@ def hair(root, elder, look, jaw, lips, brows, breeze):
                           (x+4*sign, y-12, z-22, 1.24), (x, y-14, z-43, 1.11),
                           (.94*x, -39+u*35, -143+u*26, 1.16),
                           (.81*x, -44+u*38, -186+u*32+offset, .96),
-                          (.51*x, -61+u*42, -209+u*38+offset, .03)],
+                          (.45*x, -61+u*42, -213+u*27+offset, .03)],
                   rnd.uniform(3.5, 6.), density=12, width=1.53, wave=1.47)
     groom.bake()
     return beard, groom.fall
@@ -617,7 +607,7 @@ class Face:
         self.lips = link('Philtrum', parent=self.head)
         self.brows = link('Forehead', parent=self.head)
         breeze = link('Hair tips', parent=self.head)
-        self.gaze = irises(self.head, elder, close, hostile, green=elder)
+        self.gaze = irises(self.head, elder, close, hostile)
         self.tongue = teeth(self.head, self.jaw, close, hostile)
         age_lines(self.head, elder, look, self.brows)
         beard, self.fall = hair(self.head, elder, look, self.jaw, self.lips, self.brows, breeze)
