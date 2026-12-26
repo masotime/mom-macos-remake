@@ -12,17 +12,17 @@ class Delivery(unittest.TestCase):
     """Check the same garment classification as the cast viewers, without Blender."""
 
     def test_full_body_costumes(self):
-        from review import CAST, REELS, ROLES, read_reel
+        from review import CAST, REELS, ROLES, STANDING, read_reel
 
-        # The close-up ends above the elbows. All six moving-arm shots
-        # must use the common chest, including both branches of the siege.
+        # All six moving-arm shots, including both branches of the siege,
+        # must follow the same costume. The close-up ends above the elbows.
         full_body = {'study', 'summon', 'cast', 'defend', 'surrender', 'vortex'}
         self.assertEqual({role for role, _, _ in ROLES}, full_body | {'vision'})
         for wizard, dress in enumerate(CAST):
             for role, _, poses in ROLES:
                 with self.subTest(wizard=dress.name, role=role):
                     _, one_piece = read_reel(REELS, wizard, role, poses)
-                    self.assertEqual(one_piece, role in full_body)
+                    self.assertEqual(one_piece, role in full_body and wizard not in STANDING)
 
 
 class Tailoring(unittest.TestCase):
@@ -361,6 +361,60 @@ class Performance(unittest.TestCase):
                 self.assertGreater(opening(), braced+.12)
                 actor.pose(80)
                 self.assertAlmostEqual(opening(), braced)
+
+    def test_standing(self):
+        """Check the actual skinned body through the bow and both loops."""
+        import numpy as np
+        from blocking import LENGTH, LOOK
+        from craft import project
+        from wardrobe import STANDING
+
+        for wizard in STANDING:
+            guard = None
+            for role in LENGTH:
+                with self.subTest(wizard=wizard, role=role):
+                    actor = self.stage(role,wizard)
+                    form,take = actor.figure,actor.take
+                    self.assertIsNone(actor.skirt)
+                    self.assertIsNone(actor.cloak)
+                    self.assertIsNotNone(actor.outfit)
+                    self.assertIsNotNone(form)
+                    np.testing.assert_allclose(form.weights.sum(axis=1),1.,atol=1.e-6)
+                    self.assertTrue(np.isfinite(form.frames).all())
+                    self.assertLess(np.max(np.linalg.norm(np.diff(form.frames,axis=0),axis=2)),.113)
+                    # Both feet are planted independently, including during
+                    # the forward lunge. Sample the skin inside each shoe.
+                    for side in (-1,1):
+                        sole = (form.source[:,0]*side>0.) & (form.source[:,2]<.025)
+                        points = form.frames[:,sole]
+                        self.assertGreater(points.shape[1],12)
+                        self.assertLess(np.abs(points-points[:1]).max(),1.e-6)
+                        self.assertGreaterEqual(points[:,:,2].min(),-.0001)
+                        self.assertLess(points[:,:,2].min(),.014)
+                    if role=='defend':
+                        guard = form.frames[:93].copy()
+                    if role=='surrender':
+                        np.testing.assert_allclose(form.frames[:take.start],guard,atol=.00001)
+                    if role in ('vision','vortex'):
+                        seam = LOOK if role=='vision' else take.start
+                        np.testing.assert_allclose(form.frames[seam-1],form.frames[-1],atol=1.e-6)
+                    marks = []
+                    for n in (0,LENGTH[role]//2,LENGTH[role]-1):
+                        actor.pose(take.start+n)
+                        marks.append(project(actor.mark))
+                    self.assertTrue(np.isfinite(marks).all())
+                    if role=='cast':
+                        x,y = marks[1]
+                        self.assertAlmostEqual(192+128*x,214.75,delta=.24)
+                        self.assertAlmostEqual(44+156*y,91.7,delta=.24)
+                    if role=='study':
+                        self.assertGreater(marks[0][1]-marks[-1][1],.18)
+                    if role=='summon':
+                        actor.pose(64)
+                        x,y = project(actor.mark)
+                        self.assertTrue(.64<x<.95)
+                        self.assertGreater(marks[0][1]-y,.16)
+                        self.assertGreater(marks[-1][1]-y,.14)
 
     def test_plumes(self):
         import bpy

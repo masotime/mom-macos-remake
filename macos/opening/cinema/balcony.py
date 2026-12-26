@@ -147,16 +147,10 @@ def tower(wide):
     return stage, wall_torch
 
 
-class Sleeve:
-    """A tucked hand and close folds at rest, a hanging bell cuff in the cast."""
-    cap = 8
-    divisions = 3
-    density = 3
-
-    def __init__(self, side, library, body, cloth, lining, braid, skin):
+class Hand:
+    """Fingers, wrist and the casting cue shared by clothed and bare arms."""
+    def __init__(self, side, library, body, skin):
         self.side = side
-        self.forearm = subdiv(grid('Undersleeve', [(0.,)*3]*32*13, 32, lining,
-                                     body, closed=True), 1)
         self.wrist = link('Wrist', parent=body)
         v, faces, _ = template(library, BASE_HAND)
         v = v.copy()
@@ -191,6 +185,18 @@ class Sleeve:
         grip[:, 2] += t-(r-v[:, 1])*np.sin(t/r)
         self.tuck = expression(hand, 'Resting fingers', grip)
         self.mark = link('Fingertips', pos=(0, .015, -.179), parent=self.wrist)
+
+
+class Sleeve(Hand):
+    """A tucked hand and close folds at rest, a hanging bell cuff in the cast."""
+    cap = 8
+    divisions = 3
+    density = 3
+
+    def __init__(self, side, library, body, cloth, lining, braid, skin):
+        self.forearm = subdiv(grid('Undersleeve', [(0.,)*3]*32*13, 32, lining,
+                                     body, closed=True), 1)
+        super().__init__(side, library, body, skin)
         lathe('Vambrace', (0, -.0035, 0),
               [(.006, .022, .014), (.006, .035, .028), (.009, .037, .029),
                (.032, .039, .032), (.044, .041, .033), (.046, .023, .014)], lining, self.wrist)

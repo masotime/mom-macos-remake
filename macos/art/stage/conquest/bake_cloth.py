@@ -21,6 +21,7 @@ from contact import Contact, check_finish, check_hands, cycle, repeat, mesh
 from tailoring import CLOTH, SIDES, SCALE, check, path_for, pattern, read, reorder, sleeves, tube, write
 import surcoat
 from vestments import Train
+from wardrobe import STANDING
 
 
 def solve(base,config):
@@ -172,6 +173,9 @@ def main():
         p.error('Provide the root of a standalone macOS solver package with --solver or MOM_PPF')
     failed = []
     for index in args.wizards:
+        if index in STANDING:
+            print(f'{index:02} uses {STANDING[index]}. No robe to bake.')
+            continue
         for role in args.roles:
             take = Take(role,index)
             name = path_for(take).stem

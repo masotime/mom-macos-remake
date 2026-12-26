@@ -7,6 +7,7 @@ from blocking import FIRST_TICK, Take
 from craft import camera, grid, lamp, link, project, sky
 from player import Lead
 from tailoring import CLOTH
+from wardrobe import STANDING
 from vestments import Bell, Drape, Silks, Skirt, bodice
 
 
@@ -14,7 +15,7 @@ from vestments import Bell, Drape, Silks, Skirt, bodice
 # Keep the eyes, chin and diadem in the aperture through the entire nod.
 CLOSEUP = (
     (.467, 1.655,-.004, .091),    # Merlin
-    (.437, 1.688, .015,.425),    # Raven
+    (.452, 1.69, .001,.142),     # Raven
     (.428, 1.684, .008, .453),    # Sharee
     (.48, 1.697, .008, .366),    # Lo Pan
     (.487, 1.722, .011, .488),    # Jafar
@@ -48,7 +49,7 @@ def view(role, index):
         cam = camera((0.,-7.,1.54),(0.,0.,1.102),62.)
     elif role == 'vision':
         size,level,offset,_ = CLOSEUP[index]
-        drop = .038 if index==0 else .793
+        drop = .038 if index in (0,1) else .793
         cam = camera((offset,-5.,level-drop),(offset,0.,level),62.)
     elif role == 'cast':
         cam = camera((-.075,-6.,2.41),(-.075,0.,1.43),62.)
@@ -185,12 +186,21 @@ class Actor:
             root.rotation_euler.z = -2.245
             root.location.x = .107
             root.location.z = .0082
-        self.skirt = Skirt(root,c,take,motion) if role!='vision' else None
-        joined = self.skirt is not None and self.skirt.joined
-        bodice(self.body,c,role=='vision',joined)
-        self.arms = [Bell(side,library,self.body,c,take,self.skirt) for side in (-1,1)]
+        self.figure = self.outfit = None
+        if index in STANDING:
+            from anatomy import Figure, Palm
+            from raven import Raven
+            self.skirt = self.cloak = None
+            self.figure = Figure(root,library,c,take)
+            self.arms = [Palm(side,library,self.body,c,take) for side in (-1,1)]
+            self.outfit = Raven(root,self.body,c,self.figure)
+        else:
+            self.skirt = Skirt(root,c,take,motion) if role!='vision' else None
+            joined = self.skirt is not None and self.skirt.joined
+            bodice(self.body,c,role=='vision',joined)
+            self.arms = [Bell(side,library,self.body,c,take,self.skirt) for side in (-1,1)]
+            self.cloak = None if joined or index==0 else Drape(root,self.body,take,c,self.arms)
         self.mark = self.arms[1].mark
-        self.cloak = None if joined or index==0 else Drape(root,self.body,take,c,self.arms)
         self.player = Lead(self.body,take,c,library)
         self.head = self.player.head
         self.hair = self.player.hair
@@ -201,6 +211,9 @@ class Actor:
         self.body.rotation_euler = p.spine
         if self.skirt:
             self.skirt.pose(n)
+        if self.figure:
+            self.figure.pose(n)
+            self.outfit.pose(n)
         self.player.pose(n)
         if self.cloak:
             self.cloak.pose(n)

@@ -1,4 +1,4 @@
-"""Layered feather vanes for Raven's mantle and Tlaloc's dancing headdress."""
+"""Layered feather vanes for the fitted costumes and Tlaloc's headdress."""
 from math import cos, sin, pi, tau
 from random import Random
 
@@ -63,27 +63,23 @@ def vane(root, fabric, rib, rng, length, width, draped):
 
 class Plumes:
     """Feather shafts pivot in their sockets against elastic resistance."""
-    def __init__(self,head,body,take,c):
+    def __init__(self,head,take,c):
         self.tips = []
         self.rng = Random(653+c.index)
         self.response = []
         self.c = c
         self.head = head
         self.take = take
-        if c.index==12:
-            self.fan()
-        else:
-            self.mantle(body)
-        # Three characteristic shaft lengths (longest is most compliant).
-        # The crown bears the full change of head angle. The mantle only
-        # follows the spine. Velocity at the root drives the relative bend.
+        self.fan()
+        # The crown bears the change of head angle. The three lengths
+        # respond to the angular velocity with different spring constants.
         spring = np.array([329.,249.,187.])
         turn = np.zeros(3)
         v = np.zeros_like(turn)
         for j in range(-30,4*take.count):
             time = max(0.,j/(4*FPS))
             p = take.place(time)
-            tilt = p.spine.x+(p.neck.x if c.index==12 else 0.)
+            tilt = p.spine.x+p.neck.x
             if j==-30:
                 last = tilt
             motion = (tilt-last)*4*FPS
@@ -97,7 +93,7 @@ class Plumes:
 
     def plume(self,parent,origin,direction,tone,rib,length,width):
         ob = link('Quill',pos=origin,rot=direction,parent=parent)
-        vane(ob,tone,rib,self.rng,length,width,self.c.index==1 and parent is not self.head)
+        vane(ob,tone,rib,self.rng,length,width,False)
         self.tips.append((ob,direction,self.rng.randrange(3),length))
 
     def fan(self):
@@ -138,38 +134,6 @@ class Plumes:
                            color,colors[3] if j%5==2 else color,
                            (.244-.048*layer)*(.784+.197*cos(a))*(1.+.16*sin(7*a)),
                            .031+.009*cos(a))
-
-    def mantle(self,body):
-        head = self.head
-        c = self.c
-        # Steel mask above the hairline, beak pointing down between the brows.
-        bronze = surface('Black bronze',(.129,.074,.046),.217,.85,grain=100,depth=.00098)
-        shade = surface('Violet-black',(.014,.009,.021),.247,.469,grain=106,depth=.00041)
-        colors = [surface('Iridescence',rgb(n),.379,.376,sheen=.33,grain=135,depth=.00069)
-                  for n in (0x222342,0x2f1d47,0x1b2943,0x3d3a56)]
-        line = [(0.,-.061,.122),(0.,-.068,.087),(0.,-.076,.052,.6),(0.,-.05,.023,.05)]
-        cord('Bill',line,.017,bronze,head)
-        for s in (-1.,1.):
-            ellipsoid('Brow',(s*.023,-.05,.094),(.028,.013,.024),shade,head,n=20)
-            ellipsoid('Eye',(s*.021,-.062,.086),(.006,.005,.004),c.gimp,head,n=12)
-            for i in range(6):
-                self.plume(head,(s*.022,-.058+.007*i,.089-.006*i),(-.49,s*(.845+i*.13),.18*s),
-                           colors[(i+1)%4],bronze,.134+.018*sin(2.*i),.019)
-        for s in (-1.,1.):
-            for tier in range(3):
-                for i in range(13):
-                    a = (.21+i*.218+.043*tier)*s
-                    q = abs(sin(a))
-                    height = 1.479+.043*tier
-                    if self.take.role=='vision':
-                        height -= .037*cos(a)**4
-                    if self.take.ritual:
-                        height -= .03*cos(a)**6
-                    origin = (.124*sin(a),.015-.143*cos(a),height)
-                    aim = link('Mantle',parent=body,pos=origin,rot=(0.,0.,a))
-                    self.plume(aim,(0.,0.,0.),(2.19-.15*q-.174*tier,s*.383,-.15*s),
-                               self.rng.choice(colors),colors[3],
-                               (.063-.009*tier+.224*q+(.039+.031*q if self.take.ritual else 0.))*self.rng.uniform(.9,1.12),.043+.013*q)
 
     def pose(self,n):
         bends = self.response[n]

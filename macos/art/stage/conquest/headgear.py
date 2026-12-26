@@ -310,9 +310,12 @@ class Regalia:
             regent(head,c)
         if c.index==10:
             solar(head,c)
-        if c.index in (1,12):
+        if c.index==1:
+            from raven import Pelt
+            self.hanging.append(Pelt(head,take))
+        if c.index==12:
             from plumage import Plumes
-            self.hanging.append(Plumes(head,head.parent,take,c))
+            self.hanging.append(Plumes(head,take,c))
         if c.index==3:
             self.pendants.extend(court(head,c))
         if c.index==4:

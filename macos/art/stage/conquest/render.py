@@ -17,7 +17,7 @@ from blocking import FIRST_TICK, FPS, LENGTH
 from craft import sky
 from performance3d import build
 from shoot import setup
-from wardrobe import CAST
+from wardrobe import CAST, STANDING
 
 
 # Oversample the 7x game viewport, including the cropped rear angle.
@@ -50,7 +50,7 @@ def render(args, role, index):
     settings = dict(role=role, wizard=index, name=CAST[index].name, fps=FPS,
                     width=actual, height=scene.render.resolution_y, samples=scene.cycles.samples,
                     first_tick=FIRST_TICK[role], count=LENGTH[role])
-    if role!='vision':
+    if role!='vision' and index not in STANDING:
         settings['motion_sha256'] = sha256((args.motion/f'{stem}.npz').read_bytes()).hexdigest()
     header = folder/'take.json'
     if header.exists() and json.loads(header.read_text()) != settings:

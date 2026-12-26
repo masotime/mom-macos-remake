@@ -32,7 +32,7 @@ PIVOT = Vector((0., -.079, .008))
 # Reach and tempo are related to build but also to the individual poses
 # in the painted references. Merlin's turn has a separately fitted arc.
 GESTURE = (0.,1.08,.94,.93,1.04,1.19,.859,1.02,1.17,.86,1.,.893,1.,.922)
-BUILD = (1., .948, .886, .974, 1.02, 1.09, .903, .984, 1.115, .911, 1.027, .885, 1.056, .885)
+BUILD = (1., 1.16, .886, .974, 1.02, 1.09, .903, .984, 1.115, .911, 1.027, .885, 1.056, .885)
 
 
 @dataclass
@@ -289,16 +289,20 @@ def vision(t, index=0):
         neck.x += .077*engage
         glance += .018
         frown += .271
-    if index not in (0,6,7):
+    if index==1:
+        neck.x += .084*engage
+        neck.y += .022
+        frown += .172
+    if index not in (0,1,6,7):
         # Turn the jaw to the angle of this wizard's painted likeness.
         # Aim pupils back at the viewer rather than looking into the sky.
-        pitch = {1:.173,2:-.136,3:-.131,4:-.153,5:-.122,8:-.131,
+        pitch = {2:-.136,3:-.131,4:-.153,5:-.122,8:-.131,
                  9:-.125,10:-.114,11:-.123,12:-.155,13:-.097}[index]
         delta = pitch*(.49+.51*ramp(t,0,(LOOK-SETTLE)/FPS))
         neck.x += delta
-        glance += (.52 if index==1 else -.19)*delta
-        frown += .42 if index==1 else .341 if index in (4,5,8) else -.02
-        if index in (1,5,8):
+        glance -= .19*delta
+        frown += .341 if index in (4,5,8) else -.02
+        if index in (5,8):
             neck.y -= .073
         if index in (2,11,13):
             neck.y += .081
@@ -459,6 +463,11 @@ class Take:
                 wrist += reach*np.array([-.084,.022,.027])
                 curl += .051*reach
                 turn = (turn[0]-.058*reach,turn[1]-.133*reach,turn[2]+.108*reach)
+        if self.index==1 and self.role in ('study','summon'):
+            # Raven reaches out across the mesa, lifting the nearer elbow
+            # level with the shoulder. Keep the book and visitor cues.
+            spread = ramp(t,.53,3.62) if self.role=='study' else emergence(t)[0]
+            wrist += spread*np.array([side*.013,.062,.143 if side<0 else .043])
         if self.role != 'cast':
             wrist[0] += shoulder[0]-side*.188
         return shoulder, elbow(shoulder, wrist, pole), wrist, turn, curl

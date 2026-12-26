@@ -155,7 +155,7 @@ function show() {
   el("name").textContent = a.name;
   const sewn = a.joined[role];
   el("cut").toggleAttribute("data-sewn", sewn);
-  el("cut").textContent = take === "vision" ? "Close-up" : sewn ? "Joined robe" : "Separate sleeves";
+  el("cut").textContent = take === "vision" ? "Close-up" : a.costume || (sewn ? "Joined robe" : "Separate sleeves");
   el("index").textContent = take + " · " + String(exposure).padStart(3, "0");
   scenes.forEach((b, i) => press(b, i === role));
   moments.forEach((b, i) => press(b, i === pose));

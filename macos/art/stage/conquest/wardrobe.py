@@ -15,7 +15,7 @@ class Dress:
 # sRGB swatches. Hair and beard lengths are in metres.
 CAST = (
     Dress('Merlin', 0xffcc5e, 0xe3dbce, 0xdc9764, .245, .222),
-    Dress('Raven', 0xc69957, 0x281917, 0xd89060, .37),
+    Dress('Raven', 0xc69957, 0x1e1110, 0xc67a44, .0),
     Dress('Sharee', 0xffba36, 0x241612, 0x99522c, .52),
     Dress('Lo Pan', 0xfcd250, 0x1d1414, 0xca7645, .26, .29),
     Dress('Jafar', 0xffcc65, 0x351c15, 0xc16b39, .27, .16),
@@ -33,3 +33,8 @@ CAST = (
 
 def rgb(n):
     return tuple(((n >> i & 255)/255)**2.2 for i in (16, 8, 0))
+
+
+# These roles wear fitted garments over an articulated figure. The others
+# use a joined robe with the original baked wrist and shoulder positions.
+STANDING = {1: 'Bison hide and beadwork'}

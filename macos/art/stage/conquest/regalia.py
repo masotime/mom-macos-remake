@@ -1,0 +1,191 @@
+"""Body-space fittings, fur and articulated pendants for the standing poses."""
+from math import pi,tau
+
+import bpy
+from mathutils import Matrix
+import numpy as np
+from scipy.interpolate import CubicSpline
+
+from anatomy import smooth
+from blocking import FPS
+from brocade import fabric_mesh, fit
+from craft import cord, grid, link, subdiv
+from drape import unit
+
+
+def path(controls, steps=32):
+    knots = np.linspace(0.,1.,len(controls))
+    return CubicSpline(knots,controls)(np.linspace(0.,1.,steps))
+
+
+def tube(line, radius, columns=24, oval=1., axis=(0.,-1.,0.)):
+    """Elliptical sections perpendicular to the centre line."""
+    t = np.arange(columns)*tau/columns
+    up = unit(np.gradient(line,axis=0))
+    right = unit(np.cross(axis,up))
+    normal = np.cross(up,right)
+    offset = np.cos(t)[None,:,None]*right[:,None,:]+oval*np.sin(t)[None,:,None]*normal[:,None,:]
+    return line[:,None,:]+np.asarray(radius).reshape(-1,1,1)*offset
+
+
+class Fleece:
+    """Tapered hairs rooted in a fitted surface, combed along its columns."""
+    def __init__(self,parent,mat,form,count,length,width,seed,*,reverse=False):
+        rng = np.random.default_rng(seed)
+        # Fixed barycentric anchoring keeps every strand in place as
+        # the patch bends. The first sample is just inside the skin.
+        v,u = form.shape[:2]
+        j = rng.uniform(.04,.97,count)
+        i = rng.random(count)
+        self.row = j*(v-1)
+        self.col = i*u
+        t = np.linspace(0.,1.,9)
+        gain = rng.uniform(.6,1.34,count)[:,None]
+        self.ns = length*gain*(.56*np.sin(2.59*t)-.061)
+        self.ds = length*gain*t*(1 if not reverse else -1)
+        self.ws = length*t*(.19*rng.standard_normal((count,1))+
+                            .07*np.sin(t*7.+tau*rng.random((count,1))))
+        self.obj = hairs = bpy.data.hair_curves.new('Guard hairs')
+        hairs.add_curves([len(t)]*count)
+        hairs.materials.append(mat)
+        self.ob = link('Fleece',hairs,parent=parent)
+        radii = width*rng.uniform(.47,1.5,(count,1))*(1.-.988*t**1.32)
+        attr = hairs.attributes.new('radius','FLOAT','POINT')
+        attr.data.foreach_set('value',radii.astype(np.float32).ravel())
+        self.fit(form)
+
+    def fit(self,form):
+        v,u = form.shape[:2]
+        j,i = self.row.astype(int),self.col.astype(int)
+        a,b = (self.row-j)[:,None],(self.col-i)[:,None]
+        start = form[j,i]*(1.-b)+form[j,(i+1)%u]*b
+        end = form[j+1,i]*(1.-b)+form[j+1,(i+1)%u]*b
+        anchor = start+(end-start)*a
+        along = unit(end-start)
+        across = unit(form[j,(i+1)%u]-form[j,i])
+        out = unit(np.cross(across,along))
+        p = (anchor[:,None,:]+self.ns[:,:,None]*out[:,None,:]+self.ds[:,:,None]*along[:,None,:]
+             + self.ws[:,:,None]*across[:,None,:])
+        self.obj.position_data.foreach_set('vector',p.astype(np.float32).ravel())
+        self.obj.update_tag()
+
+
+def spring(take,target,force=106.,drag=13.):
+    """Damped secondary motion in world space, including the loop overlap."""
+    values = np.asarray(target)
+    rest = values[0].copy()
+    velocity = np.zeros_like(rest)
+    result = []
+    for value in values:
+        for _ in range(4):
+            velocity += (force*(value-rest)-drag*velocity)/(4*FPS)
+            rest += velocity/(4*FPS)
+        result.append(rest.copy())
+    return take.settle(np.asarray(result))
+
+
+def sash(parent, mat, radius, depth, level, width, *, buckle=0., trim=None):
+    """A belt closed round the moving torso. The ends meet in front."""
+    t = (pi/2+np.arange(112)*tau/112)[None,:]
+    k = np.linspace(-1.,1.,11)[:,None]
+    f = 1.+.017*k*k-.037*k+.005*np.cos(19.*t+3.*k)
+    x = radius*f*np.cos(t)
+    y = .002-.009*k+depth*f*np.sin(t)
+    z = level+width*k*.5-buckle*np.maximum(0.,-np.sin(t))**4
+    shape = np.stack([x,y,z],axis=-1)
+    ob = fabric_mesh('Belt',shape,mat,parent,thickness=.005)
+    if trim:
+        for row in (shape[0],shape[-1]):
+            cord('Welt',[*row,row[0]],.0039,trim,parent)
+    return ob
+
+
+class Panel:
+    """Free apron worn over trousers or kilt. Local -Y faces the viewer."""
+    def __init__(self,root,figure,cloth,edge,*,width,drop,y,level,back=False):
+        self.figure = figure
+        self.width,self.drop = width,drop
+        self.y,self.level = y,level
+        self.sign = 1. if back else -1.
+        self.drift = spring(figure.take,[
+            [p.hip.x+.009*p.gust,p.hip.y+.018*p.gust] for p in figure.take.poses])
+        self.net = fabric_mesh('Apron',self.points(0),cloth,root,inside=edge,
+                               closed=False,reverse=not back,thickness=.004)
+
+    def points(self,n):
+        p = self.figure.poses[n]
+        s = self.sign
+        a = np.linspace(-1.,1.,35)[None,:]
+        t = np.linspace(0.,1.,43)[:,None]
+        x = a*self.width*(.87+.17*t)
+        y = s*(self.y-.034*a*a+.04*t+.018*np.sin(t*2.33))
+        y += (.004+.007*t)*np.cos(10.*a+.53*t)
+        z = self.level-self.drop*t+.017*t*(a*a-.54)+.008*np.sin(a*6.)*t
+        # The cloth is secured to the top edge. The free end falls under
+        # gravity even when the torso pitches forward during the recoil.
+        local = np.stack([x,y,z],axis=2)
+        panel = local@p.spin.T+p.origin
+        gravity = np.array([0.,0.,-1.])+p.spin[:,2]
+        panel += gravity*self.drop*t[:,:,None]**1.38
+        panel += p.spin[:,1]*s*.039*np.sqrt(t)[:,:,None]
+        # The bent forward knee pushes the near corner of the apron out.
+        # Use interpolated, tapered thigh sections with a soft contact edge.
+        for hip,knee,_ in p.legs.values():
+            u = np.clip((hip[2]-panel[:,:,2])/(hip[2]-knee[2]),0.,1.)
+            leg = hip+(knee-hip)*u[:,:,None]
+            radius = .137-.043*u
+            dist = np.abs(panel[:,:,0]-leg[:,:,0])/radius
+            gap = (panel[:,:,1]-leg[:,:,1])*s
+            overlap = np.sqrt(np.maximum(.0,1.-dist**2))*radius-gap
+            panel[:,:,1] += s*np.maximum(0.,overlap)*np.clip(1.4-dist,0.,1.)*np.minimum(1.,t*6.)
+        delta = self.drift[n]-np.array(self.figure.take.poses[n].hip)[:2]
+        panel[:,:,:2] += t[:,:,None]**2*delta*.56
+        return panel
+
+    def pose(self,n):
+        fit(self.net,self.points(n))
+
+
+class Bands:
+    """A set of cuffs along an articulated limb, with a weighted attachment."""
+    def __init__(self,root,figure,side,upper,profile):
+        self.body = link('Armlet' if upper else 'Wrap',parent=root)
+        self.body.rotation_mode = 'QUATERNION'
+        ends = []
+        for p in figure.poses:
+            joints = p.arms[side]
+            a,b = joints[:2] if upper else joints[1:]
+            ends.append([a,b])
+        self.endpoints = np.array(ends)
+        # Bind a little skin under the jewellery. The scan is elliptical
+        # and off-axis here. Keep it just inside the metal in every pose,
+        # including when the upper arm rolls forward over the ribs.
+        bone = (1 if side<0 else 6)+(0 if upper else 1)
+        keep = figure.weights[:,bone]>.53
+        lo,hi,r,_ = profile[0]
+        a,b = self.endpoints.transpose(1,0,2)
+        z = unit(b-a)
+        radial = figure.frames[:,keep]-a[:,None,:]
+        t = (radial*z[:,None,:]).sum(axis=-1)
+        falloff = .037 if upper else .026
+        margin = np.maximum(lo-t,t-hi)
+        gain = smooth(1.-margin/falloff)
+        radial -= t[:,:,None]*z[:,None,:]
+        radius = np.maximum(.001,np.linalg.norm(radial,axis=2))
+        pressure = np.clip(1.-(r-.0027)/radius,-.086,.259)*gain
+        figure.frames[:,keep] -= radial*pressure[:,:,None]
+        k = np.arange(48)*tau/48
+        for start,end,radius,material in profile:
+            rows = [(start,radius*.48),(start,radius*.977),(start+.002,radius),
+                    (end-.002,radius),(end,radius*.977),(end,radius*.48)]
+            pts = [(r*np.cos(t),r*np.sin(t),z) for z,r in rows for t in k]
+            subdiv(grid('Binding',pts,48,material,self.body,closed=True),2)
+        self.pose(0)
+
+    def pose(self,n):
+        a,b = self.endpoints[n]
+        z = unit(b-a)
+        y = unit(np.cross(z,[0.,0.,-1.]))
+        x = np.cross(y,z)
+        self.body.location = a
+        self.body.rotation_quaternion = Matrix(np.column_stack([x,y,z])).to_quaternion()

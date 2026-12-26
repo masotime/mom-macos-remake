@@ -9,7 +9,7 @@ from pathlib import Path
 from subprocess import check_output
 from zipfile import ZipFile
 
-from wardrobe import CAST
+from wardrobe import CAST, STANDING
 
 
 ROOT = Path(__file__).resolve().parent
@@ -32,7 +32,7 @@ def uri(data, mime):
 
 def joined(stem, poses):
     """Identify the robe in both previews without loading a simulation or requiring NumPy."""
-    if stem.startswith("vision-"):
+    if stem.startswith("vision-") or int(stem.rsplit("-",1)[1]) in STANDING:
         return False
     # tailoring.py writes a little-endian NPY 1.0 array. Only read its short shape header.
     with ZipFile(ROOT / "motion" / f"{stem}.npz") as archive, archive.open("d2.npy") as data:
@@ -99,7 +99,8 @@ def review(wizards, folder=REELS, compare=None):
             path = folder / f"{role}-{wizard:02}.reel"
             if path.name in changed:
                 earlier[role] = earlier_poses(revision, path, poses)
-        actors.append(dict(id=wizard, name=CAST[wizard].name, frames=frames, joined=cuts, earlier=earlier))
+        actors.append(dict(id=wizard, name=CAST[wizard].name, frames=frames, joined=cuts,
+                           costume=STANDING.get(wizard), earlier=earlier))
     layout = (ROOT / "review.html").read_text(encoding="utf-8")
     content = json.dumps(dict(roles=ROLES, actors=actors, sheets=sheets, revision=revision[:7]), separators=(",", ":"))
     return layout.replace("/* CAST */null", content.replace("<", r"\u003c"))

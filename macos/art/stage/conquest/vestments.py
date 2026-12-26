@@ -69,6 +69,8 @@ class Silks:
         self.outer = surface('Pile', self.ground, .56, sheen=.17, grain=57, depth=.00126, bruise=.51)
         self.inner = surface('Shot silk',self.trim,.395,.19,grain=74,depth=.0018,sheen=.21)
         self.skin = surface('Complexion',tuple((.53 if self.index==0 else .525)*v for v in rgb(d.skin)),.54,grain=90,depth=.00053)
+        if self.index==1:
+            self.skin = surface('Tanned',(.321,.132,.055),.526,grain=101,depth=.00032,bruise=.155)
         if self.index==7:
             from drake import hide
             self.skin = hide('Serpent',(.027,.061,.012),(.216,.287,.094),128.)
@@ -508,6 +510,30 @@ def tailored_mesh(name,points,mat,parent,inside):
     return ob
 
 
+def spread_fingers(palm, side):
+    """Let the outside fingers fold first. Keep the thumb and index open."""
+    mesh = palm.hand.data
+    rest = mesh.shape_keys.key_blocks['Rest']
+    v = np.array([tuple(p.co) for p in rest.data])
+    x, y, z = v.T
+    x = -x*side
+    flex = np.clip((-z-.078)/.093,0.,1.)
+    little = np.clip((.041-x)/.084,0.,1.)
+    thumb = np.clip((x-.054)/.014,0.,1.)
+    t = np.maximum(-z-.094,0.)*(1.-thumb)
+    r = .083-.044*little
+    arc = t/r
+    hand = v.copy()
+    hand[:,1] += (r-y)*(1.-np.cos(arc))
+    hand[:,2] += t-(r-y)*np.sin(arc)
+    hand[:,0] *= 1.-(.13+.24*little)*flex
+    hand[:,1] += .018*thumb*flex
+    hand[:,0] -= side*.036*thumb*flex
+    for pt, co in zip(palm.curl.data,hand):
+        pt.co = co
+    return x,y,z
+
+
 class Bell(Sleeve):
     """The same hand, fingers and inner sleeve as the tower performance."""
     rows, cols = 57, 104
@@ -533,28 +559,9 @@ class Bell(Sleeve):
             self.digits = Talons(self)
 
     def palm(self, side):
-        """Let the outside fingers fold first. Keep the thumb and index open."""
         from craft import bsdf, mix, rgb_ramp, shader_node, variation
+        x,y,z = spread_fingers(self,side)
         mesh = self.hand.data
-        rest = mesh.shape_keys.key_blocks['Rest']
-        v = np.array([tuple(p.co) for p in rest.data])
-        x, y, z = v.T
-        x = -x*side
-        flex = np.clip((-z-.078)/.093,0.,1.)
-        little = np.clip((.041-x)/.084,0.,1.)
-        thumb = np.clip((x-.054)/.014,0.,1.)
-        t = np.maximum(-z-.094,0.)*(1.-thumb)
-        r = .083-.044*little
-        arc = t/r
-        hand = v.copy()
-        hand[:,1] += (r-y)*(1.-np.cos(arc))
-        hand[:,2] += t-(r-y)*np.sin(arc)
-        hand[:,0] *= 1.-(.13+.24*little)*flex
-        hand[:,1] += .018*thumb*flex
-        hand[:,0] -= side*.036*thumb*flex
-        for pt, co in zip(self.curl.data,hand):
-            pt.co = co
-
         if self.c.index != 0:
             base = rgb(self.c.pattern.skin)
             self.hand.active_material = surface('Open hand',tuple(x*(.424 if self.c.index in (9,11) else .332) for x in base),.587,grain=57,depth=.00072)
