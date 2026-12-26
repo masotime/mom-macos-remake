@@ -9,7 +9,7 @@ from scipy.interpolate import CubicSpline
 from anatomy import smooth
 from blocking import FPS
 from brocade import fabric_mesh, fit
-from craft import cord, grid, link, subdiv
+from craft import grid, link, subdiv
 from drape import unit
 
 
@@ -84,32 +84,55 @@ def spring(take,target,force=106.,drag=13.):
     return take.settle(np.asarray(result))
 
 
-def sash(parent, mat, radius, depth, level, width, *, buckle=0., trim=None, back=0.):
-    """A belt closed round the moving torso. The ends meet in front."""
-    t = (pi/2+np.arange(112)*tau/112)[None,:]
-    k = np.linspace(-1.,1.,11)[:,None]
-    f = 1.+.017*k*k-.037*k+.005*np.cos(19.*t+3.*k)
-    x = radius*f*np.cos(t)
-    y = .002-.009*k+depth*f*np.sin(t)
-    if back:
-        # The reverse camera looks straight across the raised hip. Ease
-        # the back of the belt over it, including the two rear quarters.
-        rear = np.maximum(0.,np.sin(t))
-        x += .36*back*rear*np.cos(t)
-        y += back*rear*(1.+.39*np.cos(t)**2)
-    z = level+width*k*.5-buckle*np.maximum(0.,-np.sin(t))**4
-    shape = np.stack([x,y,z],axis=-1)
-    ob = fabric_mesh('Belt',shape,mat,parent,thickness=.005)
-    if trim:
-        for row in (shape[0],shape[-1]):
-            cord('Welt',[*row,row[0]],.0039,trim,parent)
-    return ob
+class Sash:
+    """A fitted leather belt that rides up when a thigh meets the waist."""
+    first = 1.025
+    interval = .005
+
+    def __init__(self,parent,figure,leather,gold):
+        self.figure = figure
+        self.axis = pi/2-np.arange(128)*tau/128
+        self.out = np.stack([np.cos(self.axis),np.sin(self.axis),np.zeros(128)],axis=1)
+        indices = contour_edges(figure,figure.weights[:,0]>.9)
+        heights = self.first+self.interval*np.arange(27)
+        self.samples = np.stack([waist(figure,h,.0085,indices) for h in heights])
+        net = self.points(0)
+        self.belt = fabric_mesh('Belt',net,leather,parent,thickness=.005)
+        self.trim = [fabric_mesh('Welt',v,gold,parent,thickness=.003)
+                     for v in self.edges(net)]
+
+    def points(self,n):
+        p = self.figure.poses[n]
+        direction = unit(np.mean([k-h for h,k,_ in p.legs.values()],axis=0))
+        bend = np.arccos(np.clip(-direction@p.spin[:,2],-1.,1.))
+        lift = smooth((bend-.69)/.85)
+        t = np.linspace(0.,1.,15)[:,None]
+        front = smooth((.45-np.sin(self.axis))/.81)
+        height = 1.104-.073*t+(.034+.042*t)*lift*front
+        level = (height-self.first)/self.interval
+        i = level.astype(int)
+        j = np.arange(len(self.axis))
+        v = self.samples[i,j]+(level-i)[:,:,None]*(self.samples[i+1,j]-self.samples[i,j])
+        return v+.0015*np.cos(tau*t)[:,:,None]*self.out
+
+    def edges(self,net):
+        return net[:2]+.0015*self.out,net[-2:]+.0015*self.out
+
+    def pose(self,n):
+        net = self.points(n)
+        fit(self.belt,net)
+        for ob,v in zip(self.trim,self.edges(net)):
+            fit(ob,v)
 
 
 class Panel:
     """Free apron worn over trousers or kilt. Local -Y faces the viewer."""
-    def __init__(self,root,figure,cloth,edge,*,width,drop,y,level,back=False):
+    def __init__(self,root,figure,sash,cloth,edge,*,width,drop,y,level,back=False):
         self.figure = figure
+        self.sash = sash
+        legs = figure.weights[:,[1,2,6,7]].sum(axis=1)<.01
+        z = figure.neutral[:,2]
+        self.contact = legs & (z>.367) & (z<1.107)
         self.width,self.drop = width,drop
         self.y,self.level = y,level
         self.sign = 1. if back else -1.
@@ -124,7 +147,8 @@ class Panel:
         a = np.linspace(-1.,1.,35)[None,:]
         t = np.linspace(0.,1.,43)[:,None]
         x = a*self.width*(.87+.17*t)
-        y = s*(self.y-.034*a*a+.04*t+.018*np.sin(t*2.33))
+        reach = (.022 if s<0 else .037)*t+.018*np.sin(t*2.33)
+        y = s*(self.y-.027*a*a+reach)
         y += (.004+.007*t)*np.cos(10.*a+.53*t)
         z = self.level-self.drop*t+.017*t*(a*a-.54)+.008*np.sin(a*6.)*t
         # The cloth is secured to the top edge. The free end falls under
@@ -133,19 +157,29 @@ class Panel:
         panel = local@p.spin.T+p.origin
         gravity = np.array([0.,0.,-1.])+p.spin[:,2]
         panel += gravity*self.drop*t[:,:,None]**1.38
-        panel += p.spin[:,1]*s*.039*np.sqrt(t)[:,:,None]
-        # The bent forward knee pushes the near corner of the apron out.
-        # Use interpolated, tapered thigh sections with a soft contact edge.
-        for hip,knee,_ in p.legs.values():
-            u = np.clip((hip[2]-panel[:,:,2])/(hip[2]-knee[2]),0.,1.)
-            leg = hip+(knee-hip)*u[:,:,None]
-            radius = .137-.043*u
-            dist = np.abs(panel[:,:,0]-leg[:,:,0])/radius
-            gap = (panel[:,:,1]-leg[:,:,1])*s
-            overlap = np.sqrt(np.maximum(.0,1.-dist**2))*radius-gap
-            panel[:,:,1] += s*np.maximum(0.,overlap)*np.clip(1.4-dist,0.,1.)*np.minimum(1.,t*6.)
+        panel += p.spin[:,1]*s*(.029 if s<0 else .04)*np.sqrt(t)[:,:,None]
         delta = self.drift[n]-np.array(self.figure.take.poses[n].hip)[:2]
         panel[:,:,:2] += t[:,:,None]**2*delta*.56
+        # Attach both flaps inside the same strip of the belt. Its seam
+        # is at column zero on the back, half a turn from the checks.
+        ring = self.sash.points(n)[6]
+        column = (0. if s>0 else 64.)+s*15.*a[0]
+        idx = np.floor(column).astype(int)
+        at = ring[idx]+(ring[idx+1]-ring[idx])*(column-idx)[:,None]
+        at[:,1] -= s*.002
+        attached = at@p.spin.T+p.origin
+        panel += (attached-panel[0])*(1.-t[:,:,None])**3
+        # Sample the skin in the vertical plane of the hanging panel.
+        # Each vertex can lift the cloth nearby. A quadratic falloff
+        # blends contact around the knee. Work in four smaller blocks.
+        u = panel.reshape(-1,3)
+        skin = self.figure.frames[n,self.contact].astype(float)
+        gap = np.full(len(u),-np.inf)
+        for v in np.array_split(skin,4):
+            d2 = (v[:,0]-u[:,0:1])**2+(v[:,2]-u[:,2:3])**2
+            gap = np.maximum(gap,np.max(s*v[:,1]-12.*d2,axis=1))
+        diff = gap.reshape(panel.shape[:2])-s*panel[:,:,1]+.011
+        panel[:,:,1] += s*smooth(t/.073)*.5*(diff+np.hypot(diff,.014))
         return panel
 
     def pose(self,n):
@@ -219,9 +253,10 @@ def contour(edges,ray,height,ease):
     return ray*radius[:,None]
 
 
-def waist(figure,height,ease):
+def waist(figure,height,ease,indices=None):
     """Measure the top edge just above the hip bend in torso space."""
-    indices = contour_edges(figure,figure.weights[:,0]>.9)
+    if indices is None:
+        indices = contour_edges(figure,figure.weights[:,0]>.9)
     a = pi/2-np.arange(128)*tau/128
     ray = np.stack([np.cos(a),np.sin(a)],axis=1)
     xy = contour(figure.neutral[indices],ray,height,ease)

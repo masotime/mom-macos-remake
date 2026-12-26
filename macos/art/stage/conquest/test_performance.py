@@ -438,19 +438,33 @@ class Performance(unittest.TestCase):
                     self.assertFalse(tie.overlap(leg),(shoe.side,n))
 
     def check_belt(self,actor):
-        """Check Raven's back against the inside of the reverse-shot belt."""
+        """Check the belt and both hanging panels on the posed hips."""
         from mathutils.bvhtree import BVHTree
+        import numpy as np
+        from regalia import Panel,Sash
 
         form = actor.figure
-        belt = next(ob for ob in actor.body.children if ob.name=='Belt')
-        band = BVHTree.FromPolygons([v.co[:] for v in belt.data.vertices],
-                                    [f.vertices[:] for f in belt.data.polygons])
-        waist = [face for face in form.faces if form.weights[face[0],0]>.9
-                 and .89<form.neutral[face[0],2]<1.22]
-        self.assertTrue(waist)
-        for n,p in enumerate(form.poses):
-            local = (form.frames[n]-p.origin)@p.spin
-            self.assertFalse(band.overlap(BVHTree.FromPolygons(local,waist)),n)
+        sash, = (part for part in actor.outfit.parts if isinstance(part,Sash))
+        panels = [part for part in actor.outfit.parts if isinstance(part,Panel)]
+        self.assertEqual(len(panels),2)
+        leather = [tuple(face.vertices) for face in sash.belt.data.polygons]
+        weave = [tuple(face.vertices) for face in panels[0].net.data.polygons]
+        torso = form.weights[:,[1,2,6,7]].sum(axis=1)<.5
+        hips = [face for face in form.faces if torso[face[0]] and .4<form.neutral[face[0],2]<1.25]
+        self.assertTrue(hips)
+        for n in range(actor.take.start,actor.take.count):
+            p = form.poses[n]
+            body = BVHTree.FromPolygons(form.frames[n],hips)
+            band = sash.points(n)@p.spin.T+p.origin
+            belt = BVHTree.FromPolygons(band.reshape(-1,3),leather)
+            self.assertFalse(belt.overlap(body),f'Body through belt at pose {n}')
+            self.assertLess(max(body.find_nearest(v)[-1] for v in band[0]),.02,n)
+            for panel in panels:
+                cloth = panel.points(n)
+                flap = BVHTree.FromPolygons(cloth.reshape(-1,3),weave)
+                self.assertTrue(np.isfinite(cloth).all())
+                self.assertFalse(flap.overlap(body),f'Leg through panel at pose {n}')
+                self.assertLess(max(belt.find_nearest(v)[-1] for v in cloth[0]),.003,n)
 
     def check_wings(self,actor):
         from freya import Wing
@@ -488,7 +502,7 @@ class Performance(unittest.TestCase):
                     self.assertIsNone(actor.cloak)
                     self.assertIsNotNone(actor.outfit)
                     self.assertIsNotNone(form)
-                    if wizard==1 and role=='cast':
+                    if wizard==1 and role!='vision':
                         self.check_belt(actor)
                     if wizard==9:
                         self.check_wings(actor)
