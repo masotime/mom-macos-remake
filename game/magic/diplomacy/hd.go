@@ -121,7 +121,7 @@ func drawChoice(dst *ebiten.Image, box image.Rectangle, title string, enabled, h
 
 func drawAudience(dst *ebiten.Image, talk *Talk, enemy *playerlib.Player, rel *playerlib.Relationship, greeting bool, tick, age uint64, fade float64) {
 	skin.Image(dst, skin.Audience(), image.Rect(0, -7, 320, 127), 1)
-	skin.Orb(dst, skin.Wizard(int(enemy.Wizard.Base)), image.Pt(160, 47), 37, tick, min(1, float32(tick)/14))
+	skin.Orb(dst, skin.WizardMedallion(int(enemy.Wizard.Base)), image.Pt(160, 47), 37, tick, min(1, float32(tick)/14))
 	skin.Motes(dst, image.Pt(scale.Scale(160), scale.Scale(87)), scale.Scale(118), scale.Scale(63), float64(tick), skin.Gold, max(.15, 1-float32(age)/60))
 	skin.Center(dst, enemy.Wizard.Name, image.Rect(92, 87, 228, 103), 13, skin.Gold, 1)
 	if enemy.Personality.String() != "" {

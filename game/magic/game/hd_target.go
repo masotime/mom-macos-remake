@@ -209,7 +209,7 @@ func (game *Game) hdWizardSelection(finish context.CancelFunc, header string, ef
 				if !chosen && (!enabled || !ready) {
 					opacity *= .44
 				}
-				skin.Orb(dst, skin.Wizard(base), face.Min.Add(face.Max).Div(2), 20, group.Counter, opacity)
+				skin.Orb(dst, skin.WizardMedallion(base), face.Min.Add(face.Max).Div(2), 20, group.Counter, opacity)
 				skin.Text(dst, name, image.Rect(x+55, y+8, x+121, y+25), 10, skin.Gold, a)
 				skin.Text(dst, note, image.Rect(x+55, y+25, x+121, y+38), 7.8, skin.Cream, a)
 				skin.Text(dst, price, image.Rect(x+55, y+39, x+121, y+51), 7.5, priceInk, a)
@@ -352,7 +352,7 @@ func (game *Game) hdEnchantmentSelection(caster *player.Player, spell spellbook.
 				skin.Inset(dst, r, ready && hover || i == selected, a)
 				skin.Orb(dst, skin.Vision(item.spell), image.Pt(x+20, y+20), 15, group.Counter, a)
 				skin.Text(dst, item.spell.String(), image.Rect(x+42, y+4, x+122, y+19), 8.2, skin.Gold, a)
-				skin.Circle(dst, skin.Wizard(int(item.owner.Wizard.Base)), image.Pt(x+49, y+28), 7, a)
+				skin.Circle(dst, skin.WizardMedallion(int(item.owner.Wizard.Base)), image.Pt(x+49, y+28), 7, a)
 				skin.Text(dst, item.owner.Wizard.Name, image.Rect(x+59, y+20, x+122, y+36), 7.4, skin.Cream, a)
 			},
 		})

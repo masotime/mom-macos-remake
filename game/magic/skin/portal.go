@@ -60,6 +60,55 @@ func Circle(dst, src *ebiten.Image, center image.Point, radius int, a float32) {
 	circleAt(dst, src, float64(center.X), float64(center.Y), float64(radius), a)
 }
 
+// WizardMedallion frames a painted portrait for the circular audience and
+// spell targets. Raven's horns occupy the two corners of his square card.
+func WizardMedallion(base int) *ebiten.Image {
+	if base == int(data.WizardRaven) {
+		return ravenMedallion()
+	}
+	return Wizard(base)
+}
+
+// Map the top of the round opening back to the painting. Leave everything
+// from the eyebrows down in place. Above them, bend the top edge of the
+// sky along the rim and bring the horns a little closer together.
+func ravenCap(x, y float64) (float64, float64) {
+	t := min(1., max(0., (-y-.238)/.477))
+	t = t * t * (3 - 2*t)
+	halfHeight := math.Sqrt(max(.001, 1-x*x))
+	return min(1., max(-1., x*(1+.217*t))), max(-.998, y+t*(y/halfHeight-y-.034))
+}
+
+var ravenMedallion = sync.OnceValue(func() *ebiten.Image {
+	src := Wizard(int(data.WizardRaven))
+	size := src.Bounds().Dx()
+	dst := ebiten.NewImage(size, size)
+	// Sample the curved cap once at painting resolution. The whole lower
+	// part is a single row of flat quads, including the pendant.
+	const cols, rows = 64, 20
+	vertices := make([]ebiten.Vertex, 0, (cols+1)*(rows+2))
+	indices := make([]uint16, 0, cols*(rows+1)*6)
+	pixel := func(u float64) float32 { return float32((1 + u) * float64(size) / 2) }
+	for j := 0; j <= rows+1; j++ {
+		y := -1 + .762*float64(j)/rows
+		if j > rows {
+			y = 1
+		}
+		for i := 0; i <= cols; i++ {
+			x := -1 + 2*float64(i)/cols
+			u, v := ravenCap(x, y)
+			vertices = append(vertices, ebiten.Vertex{DstX: pixel(x), DstY: pixel(y), SrcX: pixel(u), SrcY: pixel(v), ColorR: 1, ColorG: 1, ColorB: 1, ColorA: 1})
+			if i > 0 && j > 0 {
+				d := uint16(len(vertices) - 1)
+				b := d - cols - 1
+				indices = append(indices, b-1, b, d, b-1, d, d-1)
+			}
+		}
+	}
+	dst.DrawTriangles(vertices, indices, src, &ebiten.DrawTrianglesOptions{Filter: ebiten.FilterLinear})
+	return dst
+})
+
 func circleAt(dst, src *ebiten.Image, x, y, radius float64, a float32) {
 	if src == nil || a <= 0 || radius <= 0 {
 		return
