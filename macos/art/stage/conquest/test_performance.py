@@ -739,6 +739,7 @@ class Performance(unittest.TestCase):
             self.assertGreater(margin, .008, f'Feathers cropped at exposure {n}')
 
     def test_loop(self):
+        import bpy
         import numpy as np
         from blocking import BREATH, FPS, LENGTH, LOOK, SETTLE, Take
         from craft import project
@@ -762,6 +763,20 @@ class Performance(unittest.TestCase):
             take = actor.take
             if wizard in (0,3):
                 self.check_guides(actor)
+            if wizard==1:
+                # Both horns must clear the *round* portal even while
+                # Raven tips his head forward on the first blink.
+                cam = bpy.context.scene.camera
+                self.assertEqual(cam.data.type,'ORTHO')
+                horns = [ob for ob in actor.head.children if ob.name.startswith('Bison horn')]
+                self.assertEqual(len(horns),2)
+                tips = [np.array([(*v.co,1.) for v in ob.data.vertices]) for ob in horns]
+                for n in range(take.count):
+                    actor.pose(n)
+                    view = np.asarray(cam.matrix_world.inverted())[:2]
+                    for ob,points in zip(horns,tips):
+                        xy = points@(view@np.asarray(ob.matrix_world)).T
+                        self.assertLess(np.linalg.norm(xy,axis=1).max(),.49*cam.data.ortho_scale,n)
             if wizard==9:
                 # Freya starts nearly face-on. The front of her throat
                 # used to reach the corners of the smile before the turn.

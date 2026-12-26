@@ -15,7 +15,7 @@ from vestments import Bell, Drape, Silks, Skirt, bodice
 # Keep the eyes, chin and diadem in the aperture through the entire nod.
 CLOSEUP = (
     (.427, 1.653,-.001, .146),    # Merlin
-    (.439, 1.683, .001,.142),     # Raven
+    (.493, 1.697, .001, .142),    # Raven, including both horn tips
     (.428, 1.684, .008, .453),    # Sharee
     (.48, 1.697, .008, .366),    # Lo Pan
     (.487, 1.722, .011, .488),    # Jafar
