@@ -386,6 +386,47 @@ def invoke(side, t):
     return hand, turn, (side*.38, .46, -.81), .49-.228*height+.062*pulse
 
 
+# The nearer palm sweeps through the wide arc. The other hand is
+# already facing the opening gate when that sweep begins.
+INVOCATION = {
+    # Relative to the shoulder, left and right on the screen.
+    1: (((.535,-.155,.024),(.367,-.129,.376)),
+        ((.396,.067,.285),(.253,.055,.383))),
+    9: (((.481,-.115,-.01),(.351,-.137,.341)),
+        ((.364,.092,.216),(.241,.051,.358))),
+    12: (((.53,-.151,-.014),(.387,-.138,.33)),
+         ((.421,.051,.25),(.257,.065,.359))),
+}
+
+
+def follow_gate(index,t):
+    p = vortex(t)
+    height = ascent(0,t)[1]
+    p.neck.z -= (.20 if index==9 else .118)*(1.-.52*height)
+    if index==1:
+        p.neck.x -= .12-.075*height
+    return p
+
+
+def invoke_arc(index,side,t):
+    arc,h,pulse = ascent(side,t)
+    a,b = INVOCATION[index][int(side>0)]
+    wide = sin(pi*h)
+    r,y,z = (1.-h)*np.array(a)+h*np.array(b)
+    hand = (side*(.188+r+.055*wide+.022*pulse),
+            .025+y-.042*wide-.017*side*sin(2.*arc),
+            1.459+z+.025*pulse)
+    turn = (2.269+.473*h+.029*pulse,side*(.382+.256*h),-side*(1.383+.276*h))
+    pole = (-.5,-.278+.223*h,-.102) if side<0 else (.385,.526,-.137)
+    # Lift Raven's far elbow clear of the pelt and let Freya's near
+    # wing fan out below the brass band as she opens her hand.
+    if side>0 and index==1:
+        pole = (.514+.121*h,.362-.258*h,-.111)
+    if side<0 and index==9:
+        pole = (-.43,-.165+.147*h,-.052)
+    return hand,turn,pole,.328-.108*h+.051*pulse
+
+
 def emergence(t):
     # The guest clears the plane of the circle over ticks 0 through 128.
     # Wind the arm up, draw the guest to eye level and release the spell.
@@ -438,6 +479,9 @@ class Take:
                                   'defend': (defend, shield), 'vision': (lambda t: vision(t,index), at_rest),
                                   'vortex': (vortex, invoke), 'summon': (call, beckon),
                                   'surrender': (surrender, lower_guard)}[role]
+        if role=='vortex' and index in INVOCATION:
+            self.place = lambda t: follow_gate(index,t)
+            self.reach = lambda side,t: invoke_arc(index,side,t)
         if role == 'study' and index == 0:
             self.place = merlin_study
         if index==9 and role in ('defend','surrender'):

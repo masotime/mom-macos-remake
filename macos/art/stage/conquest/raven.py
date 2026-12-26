@@ -199,27 +199,33 @@ class Raven:
         self.tilt = spring(figure.take,[p.gust for p in figure.take.poses])
         rng = Random(478)
         for side in (-1.,1.):
-            band = Bands(root,figure,side,True,[(.137,.189,.07,gold),(.14,.148,.073,c.gimp),
-                                               (.177,.186,.073,c.gimp)])
+            band = Bands(root,figure,side,True,[(.231,.286,.055,gold),(.234,.242,.057,c.gimp),
+                                               (.274,.283,.057,c.gimp)])
             wrist = Bands(root,figure,side,False,[(.259,.301,.036,blue),(.266,.28,.039,gold)])
             self.parts.extend([band,wrist])
             a,b = band.endpoints.transpose(1,0,2)
             direction = (b-a)/.342
             down = -np.array([0.,0.,1.])+direction[:,2:]*direction
             down /= np.linalg.norm(down,axis=1,keepdims=True)
-            center = (a+b)*.5
-            lag = spring(figure.take,center)-center
+            # Tie both vanes to one knot on the underside of the armlet.
+            # The short stand-off leaves room for the bent forearm when
+            # he shields his face. Both sockets swing together in the bow.
+            cord('Knot',[(.053,0.,.25),(.083,0.,.25)],.004,blue,band.body)
+            line = a+.25*direction+.083*down
+            drop = link('Tie',parent=root)
+            self.drops.append((drop,line,spring(figure.take,line)-line,side))
             for j in range(2):
-                drop = link('Tie',parent=root)
-                cord('Thong',[(0.,0.,0.),(0.,0.,-.026)],.0024,blue,drop)
-                feather = link('Eagle tip',pos=(0.,0.,-.022),rot=(pi,side*(.24 if j else -.29),.06),parent=drop)
-                eagle(feather,rng,.111+.021*j,.018,True)
-                line = a+(b-a)*(.423+.097*j)+.068*down
-                self.drops.append((drop,line,lag,side))
+                socket = ((2*j-1)*side*.012,(1-2*j)*.009,-.013)
+                cord('Thong',[(0.,0.,0.),socket],.0024,blue,drop)
+                feather = link('Eagle tip',pos=socket,rot=(pi,side*(-.224 if j else .206),-.32),parent=drop)
+                eagle(feather,rng,.12+.014*j,.027,True)
 
     def pose(self,n):
         for piece in self.parts:
             piece.pose(n)
+        self.swing(n)
+
+    def swing(self,n):
         for ob,point,lag,side in self.drops:
             dx,dy = .49*np.tanh(lag[n,:2]*8.)
             ob.location = point[n]

@@ -466,6 +466,32 @@ class Performance(unittest.TestCase):
                 self.assertFalse(flap.overlap(body),f'Leg through panel at pose {n}')
                 self.assertLess(max(belt.find_nearest(v)[-1] for v in cloth[0]),.003,n)
 
+    def check_arm_plumes(self,actor):
+        """Check Raven's paired vanes against the forearm and one another."""
+        import bpy
+        import numpy as np
+        from mathutils.bvhtree import BVHTree
+
+        bpy.context.view_layer.update()
+        attachments = []
+        for drop,_,_,_ in actor.outfit.drops:
+            pair = []
+            for leaf in drop.children_recursive:
+                if leaf.name.startswith('Vane'):
+                    points = np.array([leaf.parent.matrix_local@v.co for v in leaf.data.vertices])
+                    faces = [tuple(f.vertices) for f in leaf.data.polygons]
+                    pair.append((points,faces))
+            self.assertEqual(len(pair),2)
+            attachments.append((drop,pair))
+        self.assertEqual(len(attachments),2)
+        for n in range(actor.take.start,actor.take.count):
+            actor.outfit.swing(n)
+            skin = BVHTree.FromPolygons(actor.figure.frames[n],actor.figure.faces)
+            for drop,pair in attachments:
+                spin = np.array(drop.rotation_euler.to_matrix())
+                a,b = [BVHTree.FromPolygons(pts@spin.T+drop.location,faces) for pts,faces in pair]
+                self.assertFalse(a.overlap(skin) or b.overlap(skin) or a.overlap(b),n)
+
     def check_wings(self,actor):
         from freya import Wing
         import numpy as np
@@ -509,6 +535,24 @@ class Performance(unittest.TestCase):
             distance = hand.find_nearest(centre)[-1]
             self.assertTrue(.013 < distance < .018,(offset,distance))
 
+    def check_raised_hands(self,actor):
+        """The far hand starts up. The near wrist sweeps through a wider arc."""
+        from craft import project
+
+        for n in (0,22,44,161,223,269):
+            actor.pose(actor.take.start+n)
+            (x,y),(u,v) = [project(arm.wrist) for arm in actor.arms]
+            where = (actor.take.index,n,x,y,u,v)
+            self.assertTrue(.21<x<.36 and .58<u<.76,where)
+            if n in (0,269):
+                self.assertTrue(.34<y<.41 and .2<v<.27,where)
+                self.assertGreater(y-v,.105,where)
+            elif n==22:
+                self.assertTrue(.25<y<.31 and v<.24,where)
+            else:
+                self.assertTrue(.14<y<.22 and .13<v<.2,where)
+                self.assertLess(u-x,.38,where)
+
     def test_standing(self):
         """Check the actual skinned body through the bow and both loops."""
         import numpy as np
@@ -532,6 +576,7 @@ class Performance(unittest.TestCase):
                     self.assertIsNone(far.knife)
                     if wizard==1 and role!='vision':
                         self.check_belt(actor)
+                        self.check_arm_plumes(actor)
                     if wizard==9:
                         self.check_wings(actor)
                     if wizard in (9,12) and role!='vision':
@@ -557,6 +602,8 @@ class Performance(unittest.TestCase):
                     if role in ('vision','vortex'):
                         seam = LOOK if role=='vision' else take.start
                         np.testing.assert_allclose(form.frames[seam-1],form.frames[-1],atol=1.e-6)
+                    if role=='vortex':
+                        self.check_raised_hands(actor)
                     marks = []
                     for n in (0,LENGTH[role]//2,LENGTH[role]-1):
                         actor.pose(take.start+n)
