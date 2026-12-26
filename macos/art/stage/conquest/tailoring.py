@@ -275,7 +275,7 @@ def pattern(take,skirt,sides,*,joined=False):
             pins,seam = gather(cloth,pins,seam,side,take.role in ('study','summon'))
         # During the rituals the palms extend upward, away from the cuff.
         # The caster's free hand and both defensive hands brush the silk.
-        elif take.role in ('defend','surrender') or (take.role=='cast' and side<0):
+        elif take.role in ('defend','surrender') or (take.role=='cast' and side!=take.cast_side):
             hands.append(palm(take,path,along,side,ring,seam,joined=joined))
         anchors.append(pins+len(pieces)*len(cloth))
         pieces.append(cloth)

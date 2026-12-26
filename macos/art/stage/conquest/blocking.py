@@ -275,6 +275,58 @@ def cast(t):
                     .88+1.92*turn+6.83*bell(t,2.34,.36)-1.51*free)
 
 
+# In the Classic chamber these four attackers show the front of the
+# costume. The wizard's right hand reaches screen left. Offsets from the
+# common throw are in metres and radians before reflection into that arm.
+# Each row gives reach, wrist tilt, finger curl, free arm drop and gaze.
+STRIKE = {
+    0: ((.307,.19,.082),(-.11,.253,.124),.085,0.,.133),
+    1: ((.332,.199,.128),(-.384,.29,.174),-.389,.042,.204),
+    9: ((.259,.21,.101),(-.078,.317,.369),0.,0.,.088),
+    12: ((.353,.221,.127),(-.22,.174,.372),0.,.165,.315),
+}
+
+
+def challenge(index,t):
+    p = cast(t)
+    turn = ramp(t,.4,1.33)
+    p.spine.z = -p.spine.z
+    p.neck.z = -.147+(.147-STRIKE[index][-1])*turn+.121*release(t)
+    p.neck.x -= .175 if index==1 else .111 if index==9 else .086
+    return p
+
+
+def cast_extension(t):
+    return ramp(t,.14,1.14)*(1.-release(t))
+
+
+def strike(index,side,t):
+    wrist,turn,pole,curl = throw(-side,t)
+    reach,tilt,close,drop,_ = STRIKE[index]
+    q = cast_extension(t)
+    if side<0:
+        wrist = np.asarray(wrist)+q*np.asarray(reach)
+        turn = np.asarray(turn)+q*np.asarray(tilt)
+        # Freya and Tlaloc transition to their own hand shapes.
+        curl = (1.-q)*curl if index in (9,12) else curl+close*q
+        if index in (1,12):
+            pole = (.225,.357,-.841)
+    elif index==9:
+        # Freya opens the second wing behind her. Lead with the elbow
+        # and let the wrist roll out as the flight feathers spread.
+        u = ramp(t,.19,1.45)*(1.-ramp(t,3.93,6.21))
+        wrist = (1.-u)*np.asarray(wrist)+u*np.array([-.609,-.103,1.614])
+        roll = ramp(u,.41,1.)
+        s = np.array([roll,ramp(u,.179,.709),roll])
+        turn = (1.-s)*np.asarray(turn)+s*np.array([-.088,2.467,.028])
+        pole = (1.-u)*np.asarray(pole)+u*np.array([-.051,-.165,-1.])
+        curl -= u*.371
+    else:
+        wrist = np.asarray(wrist)+q*drop*np.array([-.31,.85,-.57])
+    return ((-wrist[0],wrist[1],wrist[2]), (turn[0],-turn[1],-turn[2]),
+            (-pole[0],pole[1],pole[2]), curl)
+
+
 def throw(side, t):
     extend = ramp(t, .26, 1.27)
     aim = ramp(t, .14, 1.14)
@@ -481,6 +533,10 @@ class Take:
                                   'defend': (defend, shield), 'vision': (lambda t: vision(t,index), at_rest),
                                   'vortex': (vortex, invoke), 'summon': (call, beckon),
                                   'surrender': (surrender, lower_guard)}[role]
+        self.cast_side = -1 if role=='cast' and index in STRIKE else 1
+        if self.cast_side<0:
+            self.place = lambda t: challenge(index,t)
+            self.reach = lambda side,t: strike(index,side,t)
         if role=='vortex' and index in INVOCATION:
             self.place = lambda t: follow_gate(index,t)
             self.reach = lambda side,t: invoke_arc(index,side,t)
@@ -521,8 +577,10 @@ class Take:
                     e.rotate_axis('Z', -.029 if side<0 else -.124)
                 else:
                     e.rotate_axis('Z', .285 if side<0 else -.086)
-        if self.role=='cast' and side>0:
-            e.rotate_axis('Z', -.956)
+        if self.role=='cast' and side==self.cast_side:
+            e.rotate_axis('Z', -.956*side)
+            if self.index==12:
+                e.rotate_axis('Z',-.03+.123*ramp(-turn[0],1.46,2.13))
         return e
 
     def arm(self, side, t):

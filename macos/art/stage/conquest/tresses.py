@@ -520,6 +520,14 @@ class Tresses:
         if self.freya:
             from freya import waves
             guides = list(waves(look,c.pattern.length*1000))
+            if take.role=='cast':
+                # Tuck the near locks behind the ear so the eye stays
+                # visible over the raised shoulder in the chamber.
+                for guide in guides:
+                    if guide[3][1]<8. and guide[3][0]>0.:
+                        for k in range(3,len(guide)):
+                            x,y,z = guide[k]
+                            guide[k] = (x+10.,max(y,26.+15.*(k-3)),z)
         elif self.merlin:
             guides = list(parted_hair(look,c.pattern.length*1000))
             if close:

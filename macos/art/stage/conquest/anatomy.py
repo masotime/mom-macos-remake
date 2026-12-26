@@ -14,7 +14,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial.transform import Rotation
 
 from balcony import Hand
-from blocking import FPS
+from blocking import FPS, cast_extension
 from brocade import fit
 from craft import ellipsoid, mesh, subdiv
 from drape import unit
@@ -175,13 +175,60 @@ class Pose:
         return Rotation.from_quat(real).apply(vertices)+shift
 
 
+def finger_guides(palm):
+    """Follow each digit of the splayed right hand from knuckle to tip."""
+    rest = np.array([tuple(p.co) for p in palm.hand.data.shape_keys.key_blocks['Rest'].data])
+    x,_,z = rest.T
+    thumb = smooth((x-.036-.012*smooth((-z-.064)/.027))/.025)*smooth((z+.13)/.022)
+    flex = smooth((-z-.076)/.052)
+    taper = np.clip((-z-.106)/.066,0.,1.)
+    rays = np.array([-.034,-.012,.012,.036])+taper[:,None]*[-.02,-.001,.004,.017]
+    digit = np.argmin(abs(x[:,None]-rays),axis=1)
+    axis = rays[np.arange(len(x)),digit]
+    centre = np.array([-.033,-.0125,.0095,.033])[digit]
+    return rest,thumb,flex,taper,axis,centre
+
+
+def casting_hand(palm,index):
+    """Make the gesture and the source of the lightning agree."""
+    rest,thumb,flex,taper,axis,centre = finger_guides(palm)
+    x,y,z = rest.T
+    hand = rest.copy()
+    if index==12:
+        centre *= 1.-.168*taper
+    hand[:,0] += flex*(centre+1.024*(x-axis)-x)
+    if index==9:
+        # Freya points with the index finger and leaves the thumb open.
+        fold = np.maximum(0.,-z-.083)
+        r = .036
+        curl = fold/r
+        bent = smooth((.032-x+.012*taper)/.011)
+        hand[:,1] += bent*(r-y)*(1.-np.cos(curl))
+        hand[:,2] += bent*(fold-(r-y)*np.sin(curl))
+        hand += thumb[:,None]*(rest-hand)
+        hand[:,0] += .006*thumb
+        palm.mark.location = (.033,.011,-.192)
+    else:
+        # Tlaloc holds the fingers together, thumb against the palm.
+        hand += thumb[:,None]*(rest-hand)
+        hand[:,0] -= .041*thumb*smooth((-z-.057)/.052)
+        hand[:,2] -= .018*thumb*smooth((-z-.041)/.072)
+        palm.mark.location = (.009,.008,-.199)
+    palm.tuck.name = 'Banishment'
+    for pt,co in zip(palm.tuck.data,hand):
+        pt.co = co
+
+
 class Palm(Hand):
     """Same fingertip mark and finger articulation as the robed cast."""
     def __init__(self,side,library,parent,c,take):
         super().__init__(side,library,parent,c.skin)
         self.take = take
         self.knife = None
-        if take.index==12 and side<0 and take.ritual:
+        self.point = take.role=='cast' and take.index in (9,12) and side==take.cast_side
+        if self.point:
+            casting_hand(self,take.index)
+        elif take.index==12 and side<0 and take.ritual:
             from tlaloc import knife
             self.knife = knife(self)
         elif take.role in ('study','summon'):
@@ -195,6 +242,8 @@ class Palm(Hand):
         self.wrist.location = wrist
         self.wrist.rotation_euler = self.take.wrist(self.side,turn)
         self.curl.value = 1. if self.knife else curl
+        if self.point:
+            self.tuck.value = cast_extension(n/FPS)
 
 
 class Figure:

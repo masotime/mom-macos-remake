@@ -357,6 +357,9 @@ class Wing:
             for j in range(count):
                 u = j/(count-1)
                 distance = .098+.517*u
+                if take.role=='cast' and side<0:
+                    # Leave clearance for the bent wrist on the upswing.
+                    distance -= .035*u*u
                 if distance<.342:
                     a,b = joints[:,0],joints[:,1]
                     t,r = distance/.342,.05-.007*u

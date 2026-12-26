@@ -331,15 +331,50 @@ class Performance(unittest.TestCase):
             for arm in actor.arms:
                 self.assertGreater((arm.cloth(n) @ up).min()+pose.chest()[2],.018)
 
-    def test_arc(self):
+    def check_discharge(self,actor):
+        from blocking import FPS
         from craft import project
-        actor = self.stage('cast')
-        self.check_guides(actor)
+        from mathutils import Vector
+
+        # We should see the chest and the right palm, with the lightning
+        # still attached to the fingertip throughout the hold.
+        self.assertGreater(actor.root.rotation_euler.to_matrix()[1][1],.45)
+        self.assertIs(actor.mark,actor.arms[0].mark)
         for n in (40, 56, 73, 103, 121):
             actor.pose(n)
             x, y = project(actor.mark)
             self.assertAlmostEqual(192+x*128, 214.75, delta=.24)
             self.assertAlmostEqual(44+y*156, 91.7, delta=.24)
+            u,v = project(actor.arms[1].wrist)
+            self.assertTrue(.58<u<.97,(n,u,v))
+            _,elbow,_,_,_ = actor.take.arm(1,n/FPS)
+            _,height = project(actor.body.matrix_world@Vector(elbow))
+            if actor.take.index==9:
+                self.assertLess(v,height-.081,(n,u,v,height))
+            else:
+                self.assertGreater(v,height+.055,(n,u,v,height))
+        if actor.figure:
+            hand = self.check_hand(actor.arms[0])
+            distance = hand.find_nearest(actor.mark.matrix_world.translation)[-1]
+            self.assertLess(distance,.01)
+        if actor.take.index==9:
+            # At the start of the lift the longest two quills used to
+            # cross the thumb before the pointing finger cleared them.
+            from freya import Wing
+            for n in (15,16):
+                actor.pose(n)
+                hand = self.check_hand(actor.arms[0])
+                for wing in actor.outfit.parts:
+                    if isinstance(wing,Wing):
+                        for root,_,_ in wing.sockets:
+                            for part in root.children:
+                                if part.type=='MESH':
+                                    self.assertFalse(hand.overlap(self.surface_tree(part)[0]),(n,part.name))
+
+    def test_arc(self):
+        actor = self.stage('cast')
+        self.check_guides(actor)
+        self.check_discharge(actor)
 
     def test_nonhuman_reactions(self):
         import numpy as np
@@ -511,25 +546,29 @@ class Performance(unittest.TestCase):
                     np.testing.assert_allclose(base[overlap],base[-1],atol=1.e-6)
                     np.testing.assert_allclose(axes[overlap],axes[-1],atol=1.e-6)
 
-    def check_grip(self,palm):
-        """The stone and the folded fingers move as one rigid unit."""
+    def surface_tree(self,obj):
         import bpy
-        from mathutils import Vector
         from mathutils.bvhtree import BVHTree
 
-        deps = bpy.context.evaluated_depsgraph_get()
-        def surface(obj):
-            final = obj.evaluated_get(deps)
-            points = [final.matrix_world@v.co for v in final.data.vertices]
-            faces = [tuple(f.vertices) for f in final.data.polygons]
-            return BVHTree.FromPolygons(points,faces),faces
+        final = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        points = [final.matrix_world@v.co for v in final.data.vertices]
+        faces = [tuple(f.vertices) for f in final.data.polygons]
+        return BVHTree.FromPolygons(points,faces),faces
 
-        hand,faces = surface(palm.hand)
+    def check_hand(self,palm):
+        hand,faces = self.surface_tree(palm.hand)
         for a,b in hand.overlap(hand):
             self.assertFalse(set(faces[a]).isdisjoint(faces[b]),(a,b))
+        return hand
+
+    def check_grip(self,palm):
+        """The stone and the folded fingers move as one rigid unit."""
+        from mathutils import Vector
+
+        hand = self.check_hand(palm)
         self.assertEqual(palm.knife.parent,palm.wrist)
         for piece in palm.knife.children:
-            self.assertFalse(hand.overlap(surface(piece)[0]),piece.name)
+            self.assertFalse(hand.overlap(self.surface_tree(piece)[0]),piece.name)
         for offset in (-.032,-.012,.01,.032):
             centre = palm.knife.matrix_world@Vector((0.,0.,offset))
             distance = hand.find_nearest(centre)[-1]
@@ -614,9 +653,7 @@ class Performance(unittest.TestCase):
                         self.check_grip(near)
                     self.assertTrue(np.isfinite(marks).all())
                     if role=='cast':
-                        x,y = marks[1]
-                        self.assertAlmostEqual(192+128*x,214.75,delta=.24)
-                        self.assertAlmostEqual(44+156*y,91.7,delta=.24)
+                        self.check_discharge(actor)
                     if role=='study':
                         self.assertGreater(marks[0][1]-marks[-1][1],.18)
                     if role=='summon':

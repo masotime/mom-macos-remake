@@ -5,7 +5,7 @@ from random import Random
 from mathutils import Matrix
 import numpy as np
 
-from anatomy import smooth, turn
+from anatomy import finger_guides, smooth, turn
 from brocade import Loom, fabric_mesh, fit
 from craft import (bsdf, cord, ellipsoid, grid, lathe, link, mesh, mix, rgb_ramp,
                    shader_node, subdiv, surface, variation)
@@ -19,19 +19,12 @@ def knife(palm):
     """Tlaloc holds the point down in the three outstretched poses."""
     # X follows the grip from the little finger towards the thumb.
     # Wrap each finger in an arc about that common axis.
-    rest = np.array([tuple(p.co) for p in palm.hand.data.shape_keys.key_blocks['Rest'].data])
+    rest,thumb,flex,_,axis,centre = finger_guides(palm)
     x,y,z = rest.T
-    thumb = smooth((x-.036-.012*smooth((-z-.064)/.027))/.025)*smooth((z+.13)/.022)
     fold = np.maximum(0.,-z-.079)
     reach = smooth(fold/.101)
     curl = fold/.031
     # Bring the four splayed digits together, keeping their widths.
-    flex = smooth((-z-.076)/.052)
-    taper = np.clip((-z-.106)/.066,0.,1.)
-    rays = np.array([-.034,-.012,.012,.036])+taper[:,None]*[-.02,-.001,.004,.017]
-    digit = np.argmin(abs(x[:,None]-rays),axis=1)
-    axis = rays[np.arange(len(x)),digit]
-    centre = np.array([-.033,-.0125,.0095,.033])[digit]
     r = .033-y
     r += flex*(.024+1.19*(.012*reach**2-y)-r)
     r = np.maximum(.0125,r)

@@ -31,6 +31,17 @@ CLOSEUP = (
 )
 
 
+# Chamber turn and placement in metres. Register the extended fingertip
+# with the flash at (214.75, 91.7) in the 320 by 200 game camera. Freya
+# stands a little further left to give her second wing room to open.
+ATTACK = {
+    0: (-1., .1582292, -.0829530),
+    1: (-.769, .18019618, -.15187751),
+    9: (-.729, .16399564, -.04760379),
+    12: (-.607, .21276917, -.12127816),
+}
+
+
 def view(role, index):
     if role == 'study':
         cam = camera((0.,-7.,1.66),(0.,0.,1.014),62.)
@@ -155,10 +166,19 @@ def cast_light(scene, actor):
     rim = lamp('Arc',(-.92,.63,1.54),(.073,.27,1.),0.,.29,(0,0,1.38))
     orb = lamp('Fingertip',(.002,.024,-.048),(.048,.217,1.),0,.122,parent=actor.mark)
 
+    # The arc shines back onto the face and chest as the hand opens.
+    if actor.take.cast_side<0:
+        bounce = lamp('Mantle light',(-1.334,-1.13,1.92),(.073,.201,1.),22.,.74,(0,0,1.36))
+
     def illuminate(strength):
         key.data.energy = 108.+strength*201
-        fire.data.energy = 29.+strength*7
-        fill.data.energy = 13.-strength*6
+        if actor.take.cast_side<0:
+            bounce.data.energy = 22.+strength*89
+            fire.data.energy = 27.-strength*16
+            fill.data.energy = 20.-strength*11
+        else:
+            fire.data.energy = 29.+strength*7
+            fill.data.energy = 13.-strength*6
         rim.data.energy = 76.*strength
         orb.data.energy = strength*10.
     return illuminate
@@ -190,6 +210,8 @@ class Actor:
             root.rotation_euler.z = CLOSEUP[index][3]
         elif role in ('defend', 'surrender'):
             root.rotation_euler.z = .88
+        elif take.cast_side<0:
+            root.rotation_euler.z,root.location.x,root.location.z = ATTACK[index]
         else:
             root.rotation_euler.z = -2.245
             root.location.x = .107
@@ -211,7 +233,7 @@ class Actor:
             bodice(self.body,c,role=='vision',joined)
             self.arms = [Bell(side,library,self.body,c,take,self.skirt) for side in (-1,1)]
             self.cloak = None if joined or index==0 else Drape(root,self.body,take,c,self.arms)
-        self.mark = self.arms[1].mark
+        self.mark = self.arms[int(take.cast_side>0)].mark
         self.player = Lead(self.body,take,c,library)
         self.head = self.player.head
         self.hair = self.player.hair
