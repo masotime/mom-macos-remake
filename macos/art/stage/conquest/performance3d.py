@@ -14,8 +14,8 @@ from vestments import Bell, Drape, Silks, Skirt, bodice
 # Width, aim height, lateral offset and turn for the circular portal.
 # Keep the eyes, chin and diadem in the aperture through the entire nod.
 CLOSEUP = (
-    (.445, 1.653,-.001, .146),    # Merlin
-    (.452, 1.69, .001,.142),     # Raven
+    (.427, 1.653,-.001, .146),    # Merlin
+    (.439, 1.683, .001,.142),     # Raven
     (.428, 1.684, .008, .453),    # Sharee
     (.48, 1.697, .008, .366),    # Lo Pan
     (.487, 1.722, .011, .488),    # Jafar
@@ -23,10 +23,10 @@ CLOSEUP = (
     (.491, 1.650, .008, .416),    # Rjak
     (.698, 1.747,-.002, .842),    # Sss'ra
     (.455, 1.694, .008, .477),    # Tauron
-    (.430, 1.649,-.018,-.244),    # Freya
+    (.443, 1.639,-.024,-.302),    # Freya
     (.483, 1.69, .008, .526),    # Horus
     (.462, 1.673,-.004,.413),    # Ariel
-    (.444, 1.716, .003, .155),    # Tlaloc
+    (.436, 1.722, .001, .158),    # Tlaloc
     (.422, 1.683,-.002,.449),    # Kali
 )
 
@@ -137,10 +137,12 @@ def vision_light(scene, index):
     scene.view_settings.exposure = -1.135 if index in (2,8,10,12,13) else -1.342
     sky((.043,.066,.108))
     at = (0.,-.114,1.655)
-    lamp('Sunset',(-.763,.58,2.261),(1.,.502,.224),229.,.347,at)
+    # On Tlaloc the red outer feathers turn face-on to the rim lights.
+    # Reduce both rims to preserve the colour of the barbs.
+    lamp('Sunset',(-.763,.58,2.261),(1.,.502,.224),43. if index==12 else 229.,.347,at)
     lamp('Candle',(.817,-.577,2.241),(1.,.815,.691),18. if index==0 else 27. if index==9 else 38.,.476,at)
     lamp('Velvet bounce',(-.784,-.91,1.651),(.461,.694,1.),7.,1.14,at)
-    lamp('Ice rim',(.99,.771,2.008),(.353,.611,1.),52.,.592,at)
+    lamp('Ice rim',(.99,.771,2.008),(.353,.611,1.),22. if index==12 else 52.,.592,at)
     lamp('Window',(.04,-.614,1.748),(.719,.847,1.),1.41,.086,at)
     # The hand-held light reflected in the eyes reaches under veils.
     if index not in (0,6,7):
@@ -151,14 +153,14 @@ def vision_light(scene, index):
         lamp('Red earth',(-.433,-.679,1.648),(1.,.622,.418),6.53,.256,at)
         lamp('Bronze',(-.183,-.381,1.731),(1.,.819,.657),1.51,.119,(0.,-.114,1.682))
     if index==9:
-        lamp('Snow',(-.29,-.61,1.666),(.769,.831,1.),4.21,.283,at)
-        lamp('Hair light',(.34,-.16,2.174),(1.,.578,.191),17.,.437,at)
+        lamp('Snow',(-.29,-.61,1.666),(.785,.842,1.),4.04,.243,at)
+        lamp('Hair light',(.39,-.235,2.152),(1.,.598,.218),29.,.437,at)
     fill = 4.61 if index==0 else 6.9 if index in (1,3) else 11.6 if index in (2,10,13) else 1.6
     lamp('Scroll',(-.37,-.719,1.673),(1.,.72,.47),fill,.482,at)
     if index==0:
-        lamp('Silver fill',(-.53,-.411,1.973),(1.,.822,.625),16.,.185,(0.,-.094,1.678))
-        lamp('Cheek',(-.32,-.535,1.629),(1.,.742,.597),4.,.131,(0.,-.094,1.673))
-        lamp('Beard',(.38,-.631,1.527),(.838,.843,1.),4.9,.4,(.099,-.094,1.52))
+        lamp('Silver fill',(-.446,-.488,2.112),(1.,.792,.632),19.4,.196,(0.,-.094,1.678))
+        lamp('Cheek',(-.41,-.51,1.782),(1.,.745,.617),4.38,.115,(0.,-.094,1.673))
+        lamp('Beard',(.38,-.631,1.527),(.838,.843,1.),3.64,.4,(.099,-.094,1.52))
         lamp('Whiskers',(-.27,-.46,1.382),(.793,.845,1.),5.32,.371,(0.,-.16,1.53))
     lamp('Flag',(-1.27,.038,1.78),(1.,.631,.437),13.,.51,at)
 

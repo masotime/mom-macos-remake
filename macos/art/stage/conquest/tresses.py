@@ -441,7 +441,7 @@ def moustache(look, close=False, silver=False):
             d = k*.595
             if silver:
                 u = k/(19. if close else 12.)
-                v = u*(15. if close else 18.)
+                v = 5.9+14.2*u if close else 18.*u
                 shift = (6.5 if close else 3.9)*sin(k*2.19)+1.2*sin(k*5.91*side)
                 yield [(-side*(3.4+shift*.43),look(side,-50.-v),-50.-v),
                        (side*(1.+shift*.43),-41.-v,-50.-v),

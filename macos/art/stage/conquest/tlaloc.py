@@ -140,22 +140,22 @@ def headdress(fan):
         # above the green lining even as the round mask clips the tips.
         for j in range(6):
             origin = (side*(.028+.006*j),.125-.007*j,.098-.007*j)
-            direction = (-.857-.056*j,side*(.616+.116*j),-side*.141) if close else (
+            direction = (-.81-.041*j,side*(.676+.15*j),-side*.16) if close else (
                 -.635-.049*j,side*(.223+.103*j),-side*(.217+.027*j))
             fan.plume(head,origin,direction,colors[j%2],colors[0],
-                      (.206-.01*j if close else .279-.019*j),.023,.108)
+                      (.162-.004*j if close else .279-.019*j),.016 if close else .023,.08 if close else .108)
         for j in range(5):
-            direction = (-.731-.023*j,side*(.936-.101*j),-side*.088) if close else (
+            direction = (-.712-.034*j,side*(1.182-.153*j),-side*.033) if close else (
                 -.983-.053*j,side*(.211+.107*j),-side*(.139+.049*j))
-            root = (side*.037,.193,.111+.003*j) if close else (side*.036,.153,.102-.012*j)
+            root = (side*.056,.194,.118+.002*j) if close else (side*.036,.153,.102-.012*j)
             fan.plume(head,root,direction,
-                      colors[2+j%2],colors[3],(.221-.014*j if close else .368-.013*j),
-                      .023,.141 if close else .396)
+                      colors[2+j%2],colors[3],(.237-.014*j if close else .368-.013*j),
+                      .017 if close else .023,.118 if close else .396)
         for j in range(12):
             angle = .083+j*.151
             origin = (side*.068*sin(angle),.039,.054+.069*cos(angle))
-            fan.plume(head,origin,(-.437,side*angle,0.),colors[4+j%3],colors[5],
-                      .072+.015*sin(j*1.84),.017,.182)
+            fan.plume(head,origin,(-.39 if close else -.437,side*angle,0.),colors[4+j%3],colors[5],
+                      (.065 if close else .072)+.015*sin(j*1.84),.015 if close else .017,.182)
         cap = link('Ear post',pos=(side*.086,-.016,-.019),rot=(0.,0.,side*.523),parent=head)
         ellipsoid('Bezel',(0.,0.,0.),(.021,.014,.024),red,cap)
         ellipsoid('Lapis',(0.,-.007,0.),(.017,.01,.021),blue,cap)

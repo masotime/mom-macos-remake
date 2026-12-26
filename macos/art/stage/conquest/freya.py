@@ -14,7 +14,7 @@ from regalia import Bands, Fleece, Wrap, spring
 from tresses import lustre
 
 
-def likeness(v,neutral,flush,stubble):
+def likeness(v,neutral,flush,stubble,*,close=False):
     """Shape the jaw and cheeks from the neutral scan, retaining the eyelids."""
     from faces import flesh, gauss, unit
     x,y,z = neutral.T
@@ -51,6 +51,21 @@ def likeness(v,neutral,flush,stubble):
     edge += 1.1*gauss(ax,6.,3.)-1.52*gauss(ax,0.,3.6)
     lipstick = unit((edge-np.abs(z+72.3)+1.3)*.82)*unit((25.-ax)/4.)*unit((-y-10.)/5.)
     flush[:] = unit(.32*cheek+.083*nose+.897*lipstick)
+    if close:
+        # Round the jaw below the smiling cheek. Lift the centre
+        # of the upper lip to expose the lower edge of the incisors.
+        chin = gauss(z,-101.,23.)*unit((99.-y)/75.)
+        apple = gauss(ax,35.,23.)*gauss(z,-50.,27.)*front
+        cheek_line = gauss(ax,28.,21.)*gauss(z,-80.,21.)*front
+        v[:,0] *= 1.-.084*chin+.011*apple+.046*cheek_line
+        v[:,1] += 1.1*chin-2.1*apple-2.43*cheek_line
+        v[:,2] += 3.99*chin+1.07*apple+1.46*corners
+        v[:,2] += 1.68*gauss(ax,2.,10.)*gauss(z,-70.,5.)*front
+        v[:,1] -= 1.87*gauss(ax,11.,5.)*gauss(z,-68.,5.)*front
+        v[:,2] -= 1.27*gauss(ax,0.,12.)*gauss(z,-30.,14.)*front
+        v[:,2] += 1.37*gauss(ax,44.,9.)*gauss(z,1.,8.)*front
+        flush[:] = unit(flush-.033*lipstick+.137*cheek)
+        stubble[:] = unit(stubble+.219*gauss(ax,36.,17.)*gauss(z,7.,5.)*front)
     # The lower edge fits inside the animated throat.
     taper = unit((-z-111.)/39.)
     v[:,0] *= 1.-.95*taper
@@ -65,7 +80,7 @@ def smile(head):
     enamel = surface('Ivory',(.331,.281,.24),.365,glow=.033)
     for side in (-1,1):
         for j in range(3):
-            centre = (side*(.0033+.0061*j),-.024+.00148*j*j,-.06+.00031*j)
+            centre = (side*(.0033+.0061*j),-.0256+.00204*j*j,-.0614+.00084*j)
             ellipsoid('Incisor',centre,(.0048,.002,.0077),enamel,head,n=16)
 
 

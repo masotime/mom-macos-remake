@@ -762,6 +762,17 @@ class Performance(unittest.TestCase):
             take = actor.take
             if wizard in (0,3):
                 self.check_guides(actor)
+            if wizard==9:
+                # Freya starts nearly face-on. The front of her throat
+                # used to reach the corners of the smile before the turn.
+                # In head space, check the whole band behind the jaw.
+                for n,p in enumerate(take.poses):
+                    throat = actor.player.throat.points(n)
+                    local = (throat-p.eyes())@np.asarray(p.neck.to_matrix())
+                    local /= np.asarray(actor.head.scale)
+                    jaw = local[(-.104<local[:,2]) & (local[:,2]<-.074)]
+                    self.assertGreater(len(jaw),0)
+                    self.assertGreater(jaw[:,1].min(),.02,n)
             motion = [actor.figure.frames] if actor.figure else [s.move for s in actor.arms]
             motion.extend(m for ob,m in actor.hair.bundles)
             if wizard:
