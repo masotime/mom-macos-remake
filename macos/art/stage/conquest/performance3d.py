@@ -23,7 +23,7 @@ CLOSEUP = (
     (.491, 1.650, .008, .416),    # Rjak
     (.698, 1.747,-.002, .842),    # Sss'ra
     (.455, 1.694, .008, .477),    # Tauron
-    (.425, 1.687, .012, .411),    # Freya
+    (.435, 1.655, -.007,-.167),    # Freya
     (.483, 1.69, .008, .526),    # Horus
     (.462, 1.673,-.004,.413),    # Ariel
     (.472, 1.681, .008, .217),    # Tlaloc
@@ -49,7 +49,7 @@ def view(role, index):
         cam = camera((0.,-7.,1.54),(0.,0.,1.102),62.)
     elif role == 'vision':
         size,level,offset,_ = CLOSEUP[index]
-        drop = .038 if index in (0,1) else .793
+        drop = .038 if index==0 or index in STANDING else .793
         cam = camera((offset,-5.,level-drop),(offset,0.,level),62.)
     elif role == 'cast':
         cam = camera((-.075,-6.,2.41),(-.075,0.,1.43),62.)
@@ -115,7 +115,7 @@ def vision_light(scene, index):
     sky((.043,.066,.108))
     at = (0.,-.114,1.655)
     lamp('Sunset',(-.763,.58,2.261),(1.,.502,.224),229.,.347,at)
-    lamp('Candle',(.817,-.577,2.241),(1.,.815,.691),18. if index==0 else 38.,.476,at)
+    lamp('Candle',(.817,-.577,2.241),(1.,.815,.691),18. if index==0 else 27. if index==9 else 38.,.476,at)
     lamp('Velvet bounce',(-.784,-.91,1.651),(.461,.694,1.),7.,1.14,at)
     lamp('Ice rim',(.99,.771,2.008),(.353,.611,1.),52.,.592,at)
     lamp('Window',(.04,-.614,1.748),(.719,.847,1.),1.41,.086,at)
@@ -123,6 +123,9 @@ def vision_light(scene, index):
     if index not in (0,6,7):
         lamp('Skylight',(-.18,-.36,2.21),(.686,.844,1.),3.77,.203,at)
         lamp('Gold flecks',(.286,-.619,2.2),(1.,.733,.454),3.91,.197,at)
+    if index==9:
+        lamp('Snow',(-.29,-.61,1.666),(.769,.831,1.),5.8,.283,at)
+        lamp('Hair light',(.34,-.16,2.174),(1.,.578,.191),17.,.437,at)
     fill = 4.61 if index==0 else 6.9 if index in (1,3) else 11.6 if index in (2,10,13) else 1.6
     lamp('Scroll',(-.37,-.719,1.673),(1.,.72,.47),fill,.482,at)
     if index==0:
@@ -173,7 +176,7 @@ class Actor:
         root = self.root = link(c.pattern.name)
         self.body = link('Thorax',parent=root)
         if role=='study':
-            root.location.x,root.rotation_euler.z = (-.018 if index==0 else .034),.583
+            root.location.x,root.rotation_euler.z = (-.018 if index==0 else .034),.458 if index==9 else .583
         elif role=='summon':
             root.location.x,root.rotation_euler.z = (.013,.624)
         elif role=='vortex':
@@ -190,10 +193,12 @@ class Actor:
         if index in STANDING:
             from anatomy import Figure, Palm
             from raven import Raven
+            from freya import Freya
             self.skirt = self.cloak = None
             self.figure = Figure(root,library,c,take)
             self.arms = [Palm(side,library,self.body,c,take) for side in (-1,1)]
-            self.outfit = Raven(root,self.body,c,self.figure)
+            tailor = {1:Raven,9:Freya}[index]
+            self.outfit = tailor(root,self.body,c,self.figure)
         else:
             self.skirt = Skirt(root,c,take,motion) if role!='vision' else None
             joined = self.skirt is not None and self.skirt.joined

@@ -189,3 +189,88 @@ class Bands:
         x = np.cross(y,z)
         self.body.location = a
         self.body.rotation_quaternion = Matrix(np.column_stack([x,y,z])).to_quaternion()
+
+
+class Wrap:
+    """A closed hip wrap. Follow the hips at its top and both thighs at the hem."""
+    def __init__(self,root,figure,material,top,drop,*,fur=None):
+        self.figure,self.level,self.drop = figure,top,drop
+        self.fur = fur
+        arms = figure.weights[:,[1,2,6,7]].sum(axis=1)
+        z = figure.neutral[:,2]
+        self.contact = (arms<.01) & (z>top-drop-.25) & (z<top+.127)
+        self.drift = spring(figure.take,[[p.hip.x,p.hip.y,p.gust] for p in figure.take.poses])
+        form = self.points(0)
+        self.wrap = fabric_mesh('Hip wrap',form,material,root,thickness=.007)
+        if fur:
+            self.pile = Fleece(root,fur,form,10409,.031,.00039,123)
+
+    def points(self,n):
+        p = self.figure.poses[n]
+        # The near thigh can rise above the hips in the bow. Sweep the
+        # fabric down the torso, around the hip hinge and onto the thighs.
+        # The centre of each ring follows an arc tangent to both lines.
+        legs = np.array([(k-h)@p.spin for h,k,_ in p.legs.values()])
+        down = unit(legs.mean(axis=0))
+        up = np.array([0.,0.,1.])
+        bend = np.arccos(np.clip(-down[2],-1.,1.))
+        ahead = unit(down-up*down[2])
+        radius = .136
+        rise = radius*np.tan(.5*bend)
+        dist = np.linspace(0.,self.drop+.147,44)
+        run = dist-self.level+.937+rise
+        angle = np.clip(run/radius,0.,bend)[:,None]
+        c,s = np.cos(angle),np.sin(angle)
+        head = (rise-radius*s-np.minimum(run[:,None],0.))*up
+        shoulder = radius*(1.-c)*ahead
+        tail = np.maximum(run[:,None]-bend*radius,0.)*down
+        centre = np.array([0.,.017,.937])+head+shoulder+tail
+        normal = c*up-s*ahead
+        # Carry the rest directions around the bend without extra twist.
+        basis = np.eye(3)[:2]+ahead[None,:2,None]*((c-1.)*ahead+s*up)[:,None,:]
+        skin = (self.figure.frames[n,self.contact]-p.origin)@p.spin
+        z = self.figure.neutral[self.contact,2]
+        contour = self.envelope(skin,z,dist,centre,normal,basis)
+        # Start at the back. Cut the two sides higher than the front.
+        a = (pi/2-np.arange(128)*tau/128)[None,:]
+        f = np.linspace(0.,1.,34)[:,None]
+        sn,cs = np.sin(a),np.cos(a)
+        hem = (.063 if self.fur else .025)*(cs*cs-.5)+.005*np.cos(9.*a)
+        if self.fur:
+            hem -= .045*sn**14
+        length = self.drop-hem+.083*(1.-np.cos(bend))
+        t = f*length/dist[-1]*(len(dist)-1)
+        i = t.astype(int)
+        col = np.arange(t.shape[1])[None,:]
+        pts = contour[i,col]+(contour[i+1,col]-contour[i,col])*(t-i)[:,:,None]
+        lag = self.drift[n]-np.array([*self.figure.take.poses[n].hip[:2],self.figure.take.poses[n].gust])
+        drift = (.139*lag[0],.139*lag[1]-.002*lag[2],.001*lag[2])
+        return pts@p.spin.T+p.origin+f[:,:,None]**2*drift
+
+    def envelope(self,skin,z,dist,centre,normal,basis):
+        """Fit each ring to smooth supporting planes around both legs."""
+        a = np.arange(48)*tau/48
+        normals = np.stack([np.cos(a),np.sin(a)])
+        t = pi/2-np.arange(128)*tau/128
+        rays = np.stack([np.cos(t),np.sin(t)],axis=1)
+        ray_distance = np.maximum(.001,rays@normals)
+        supports = []
+        for h,axis,origin,frame in zip(dist,normal,centre,basis):
+            # Exclude the far end of the leg when the knee doubles back
+            # alongside the abdomen. Adjacent rows give a soft transition.
+            v = skin-origin
+            margin = 6.*(v@axis)**2+21.*np.maximum(0.,np.abs(z-self.level+h)-.32)**2
+            support = np.maximum(.05,((v@frame.T)@normals-margin[:,None]).max(axis=0))
+            supports.append(np.min(support/ray_distance,axis=1))
+        f = np.minimum(dist[:,None]/self.drop,1.)
+        pleat = np.cos(14*t-.61*f)+.63*np.sin(23*t+1.4*f)
+        ease = .006+.015*f+.019*f**1.7
+        ease = ease+(.001+.005*f)*pleat*(1. if self.fur else 1.72)
+        distance = np.array(supports)+ease
+        return centre[:,None,:]+(distance[:,:,None]*rays)@basis
+
+    def pose(self,n):
+        net = self.points(n)
+        fit(self.wrap,net)
+        if self.fur:
+            self.pile.fit(net)

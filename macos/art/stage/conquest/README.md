@@ -20,6 +20,8 @@ Start from the [Wizard roster](https://masterofmagic.fandom.com/wiki/Wizard) and
 
 [Raven](https://masterofmagic.fandom.com/wiki/Raven) wears white hide, short dark horns and white cheek markings below an umber band. His elbows spread over a wide stance. [The costume](raven.py) uses ochre buckskin, a checked apron, brass bands and red-tipped feathers. The cheek markings move with the skin, and the side strips and feathers have their own delayed swing.
 
+[Freya](https://masterofmagic.fandom.com/wiki/Freya) wears gold armlets, blue drops, a triangular bead collar and fur boots. Her [two wings](freya.py) are separate courses of feathers suspended under the moving arms. The hair parts off centre, with the forward locks falling over the necklace. The short wrap follows the bend from waist to thigh. Check it at the shield impact and at the bottom of the bow.
+
 [The standing rig](anatomy.py) uses the realistic adult bodies in the same Blender CC0 bundle as the hands and face. It fits each pose with dual quaternion skinning, two independent legs reaching fixed feet, and the same wrist and fingertip controls as the sleeve rig. [The fittings](regalia.py) move with the body, including at the cut from defense to surrender. The [standing cast](wardrobe.py) bypasses robe bakes in all seven shots. Historical motion archives for their old costumes stay available for comparison. Use a fresh output directory after changing a fitting. Run `python3.11 macos/art/stage/conquest/test_performance.py Performance.test_standing` with `MOM_CINEMA_BASE` set to check the moving mesh.
 
 ## Review the cast

@@ -23,7 +23,7 @@ CAST = (
     Dress('Rjak', 0xc89970, 0x322436, 0xebd497, .0),
     Dress("Sss'ra", 0xf3b844, 0x51652d, 0x849a42, .0),
     Dress('Tauron', 0xf3ad3c, 0xa1431e, 0xab5228, .43, .20),
-    Dress('Freya', 0xe5efff, 0xfaf5df, 0xf6b698, .58),
+    Dress('Freya', 0xffba2b, 0xff950a, 0xf4b78e, .312),
     Dress('Horus', 0xffbd42, 0x1a1318, 0x934626, 0.),
     Dress('Ariel', 0xffd157, 0xe7bc67, 0xf5ab84, .55),
     Dress('Tlaloc', 0xe4aa4b, 0x251718, 0xb5582e, .34),
@@ -37,4 +37,4 @@ def rgb(n):
 
 # These roles wear fitted garments over an articulated figure. The others
 # use a joined robe with the original baked wrist and shoulder positions.
-STANDING = {1: 'Bison hide and beadwork'}
+STANDING = {1: 'Bison hide and beadwork', 9: 'Fur and falcon feathers'}

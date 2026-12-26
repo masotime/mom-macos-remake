@@ -190,13 +190,6 @@ def drops(parent,c,pos,kind,side):
             ellipsoid('Beads',(0.,-.004,-.009-.012*j),(.0044,)*3,c.metal,pivot,n=13)
         heraldry(pivot,(0,-.004,-.048),.012,c,point=1.63,rays=6)
         ellipsoid('Pendant',(0.,-.004,-.074),(.005,.005,.013),c.gem,pivot,n=14)
-    elif kind=='snow':
-        for k in range(6):
-            twig = link('Frost',parent=pivot,pos=(0.,0.,-.034),rot=(0.,k*pi/3.,0.))
-            cord('Flake',[(0.,0.,.026),(0.,0.,.0)],.0018,c.gimp,twig)
-            for s in (1,-1):
-                cord('Frond',[(0.,0.,.011),(s*.008,0.,.018)],.0016,c.gimp,twig)
-        ellipsoid('Sapphire',(0.,-.002,-.034),(.007,)*3,c.gem,pivot,n=16)
     else:
         cord('Hoop',[(.012*cos(a),0.,-.019+.016*sin(a)) for a in np.linspace(0,tau,41)],.0028,c.gimp,pivot)
         for i in range(5):
@@ -206,28 +199,26 @@ def drops(parent,c,pos,kind,side):
 
 
 def regent(head,c):
-    """Temple-shaped diadem, inset stones and an open sun or ice crown."""
+    """Temple-shaped diadem, inset stones and an open sun crown."""
     band(head,c,.115,.061,.119,profile=.0093)
-    sun = c.index==11
-    length = .132 if sun else .070
-    count = 24 if sun else 18
+    length = .132
+    count = 24
     for i,a in enumerate(np.arange(count)*tau/count):
         x,y = .114*sin(a),.072-.124*cos(a)
         h = .051+.009*cos(a*6)
-        ray = link('Ray',pos=(x,y,h),parent=head,rot=(.965 if sun else .32,0.,a))
+        ray = link('Ray',pos=(x,y,h),parent=head,rot=(.965,0.,a))
         reach = length*(1. if not i%2 else .669)*(.84+.16*cos(a))
         lathe('Blade',(0.,0.,0.),[(0.,.008,.007),(.017,.013,.011),
               (reach*.46,.007,.005),(reach,.0005,.0008)],c.metal,ray,n=18,flutes=6)
-        ellipsoid('Ice' if not sun else 'Amber',(0.,-.008,.019),(.006,.008,.011),c.gem,ray,n=12)
+        ellipsoid('Amber',(0.,-.008,.019),(.006,.008,.011),c.gem,ray,n=12)
         for sign in (-1.,1.):
             cord('Crochet',[(0.,-.008,.017),(sign*.014,-.01,.042),
                             (sign*.024,.006,.009)],.0023,c.gimp,ray)
-    heraldry(head,(0.,-.055,.058),.022 if sun else .0154,c,point=1.18 if sun else 1.72,rays=9)
-    if sun:
-        for j in range(13):
-            th = pi*j/12
-            cord('Flare',[(.014*cos(th),-.057,.059+.014*sin(th),1.3),
-                         (.054*cos(th),-.065,.063+.054*sin(th),.02)],.0021,c.metal,head)
+    heraldry(head,(0.,-.055,.058),.022,c,point=1.18,rays=9)
+    for j in range(13):
+        th = pi*j/12
+        cord('Flare',[(.014*cos(th),-.057,.059+.014*sin(th),1.3),
+                     (.054*cos(th),-.065,.063+.054*sin(th),.02)],.0021,c.metal,head)
 
 
 def jewels(head,c,look):
@@ -306,7 +297,10 @@ class Regalia:
             self.hanging.append(Fall(head,take,c))
         if c.index in (2,13):
             jewels(head,c,look)
-        if c.index in (9,11):
+        if c.index==9:
+            from freya import earrings
+            self.pendants.extend(earrings(head,c))
+        if c.index==11:
             regent(head,c)
         if c.index==10:
             solar(head,c)
@@ -324,7 +318,7 @@ class Regalia:
             antlers(head,c)
         if c.index==8:
             circlet(head,c)
-        drop = {2:'chain',9:'snow',10:'hoop',11:'hoop',12:'jade',13:'chain'}.get(c.index)
+        drop = {2:'chain',10:'hoop',11:'hoop',12:'jade',13:'chain'}.get(c.index)
         if drop:
             for s in (-1,1):
                 pos = (s*.094,.014,-.033) if c.index!=10 else (s*.087,.04,-.036)

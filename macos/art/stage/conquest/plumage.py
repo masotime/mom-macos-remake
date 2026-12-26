@@ -32,11 +32,11 @@ def dye(mask,skin):
     bsdf(skin,'Base Color',mix(skin,base,(.003,.152,.135),pigment))
 
 
-def vane(root, fabric, rib, rng, length, width, draped):
+def vane(root, fabric, rib, rng, length, width, draped, *, arch=.351):
     t = np.linspace(0.,1.,46)[:,None]
     v = np.linspace(-1.,1.,9)[None,:]
     run = length*t
-    curve = length*((-.522 if draped else .351)*t**2+.074*np.sin(t*2.3))
+    curve = length*((-.522 if draped else arch)*t**2+.074*np.sin(t*2.3))
     sway = width*t*t*rng.uniform(-.954,.81)
     w = (np.sin(t*pi)**.54+.006)*(1.27-.68*t)
     x = v*width*w+sway

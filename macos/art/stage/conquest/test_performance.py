@@ -362,6 +362,47 @@ class Performance(unittest.TestCase):
                 actor.pose(80)
                 self.assertAlmostEqual(opening(), braced)
 
+    def check_wrap(self,actor):
+        """Neither knee may break through the skirt as the weight shifts."""
+        from mathutils.bvhtree import BVHTree
+        import numpy as np
+        from regalia import Wrap
+
+        wrap, = (piece for piece in actor.outfit.parts if isinstance(piece,Wrap))
+        form = actor.figure
+        torso = form.weights[:,[1,2,6,7]].sum(axis=1)<.5
+        skin = [face for face in form.faces if torso[face[0]] and .44<form.neutral[face[0],2]<1.225]
+        panels = [tuple(face.vertices) for face in wrap.wrap.data.polygons]
+        last = None
+        for n in range(actor.take.start,actor.take.count):
+            v = wrap.points(n).reshape(-1,3)
+            self.assertTrue(np.isfinite(v).all())
+            if last is not None:
+                self.assertLess(np.linalg.norm(v-last,axis=1).max(),.072,n)
+            last = v
+            body = BVHTree.FromPolygons(form.frames[n],skin)
+            net = BVHTree.FromPolygons(v,panels)
+            self.assertFalse(net.overlap(body),f'Leg through hem at pose {n}')
+
+    def check_wings(self,actor):
+        from freya import Wing
+        import numpy as np
+
+        wings = [part for part in actor.outfit.parts if isinstance(part,Wing)]
+        self.assertEqual(len(wings),2)
+        for wing in wings:
+            for _,base,axes in wing.sockets:
+                self.assertTrue(np.isfinite(base).all())
+                np.testing.assert_allclose(np.linalg.det(axes),1.,atol=1.e-6)
+                # Even at the top of the gesture the pinions hang below
+                # the elbow. A flipped feather puts its tip above the hand.
+                self.assertLess(axes[:,2,2].max(),-.5)
+                self.assertLess(np.linalg.norm(np.diff(base,axis=0),axis=-1).max(),.12)
+                if actor.take.role=='vortex':
+                    overlap = actor.take.start-1
+                    np.testing.assert_allclose(base[overlap],base[-1],atol=1.e-6)
+                    np.testing.assert_allclose(axes[overlap],axes[-1],atol=1.e-6)
+
     def test_standing(self):
         """Check the actual skinned body through the bow and both loops."""
         import numpy as np
@@ -379,6 +420,10 @@ class Performance(unittest.TestCase):
                     self.assertIsNone(actor.cloak)
                     self.assertIsNotNone(actor.outfit)
                     self.assertIsNotNone(form)
+                    if wizard==9:
+                        self.check_wings(actor)
+                        if role!='vision':
+                            self.check_wrap(actor)
                     np.testing.assert_allclose(form.weights.sum(axis=1),1.,atol=1.e-6)
                     self.assertTrue(np.isfinite(form.frames).all())
                     self.assertLess(np.max(np.linalg.norm(np.diff(form.frames,axis=0),axis=2)),.113)
@@ -466,18 +511,18 @@ class Performance(unittest.TestCase):
                         for candidate in (end, take.poses[n]):
                             b = np.asarray(getattr(candidate,name))
                             np.testing.assert_allclose(a,b,atol=1.e-6)
-        for wizard in (0,2,3,12,13):
+        for wizard in (0,1,2,3,9,12,13):
             actor = self.stage('vision',wizard)
             take = actor.take
             if wizard in (0,3):
                 self.check_guides(actor)
-            motion = [s.move for s in actor.arms]
+            motion = [actor.figure.frames] if actor.figure else [s.move for s in actor.arms]
             motion.extend(m for ob,m in actor.hair.bundles)
             if wizard:
                 hat = actor.player.drape
                 motion.append(hat.swing)
                 for layer in hat.hanging:
-                    motion.append(layer.response if wizard==12 else layer.moves)
+                    motion.append(layer.response if wizard in (1,12) else layer.moves)
             for track in motion:
                 track = np.asarray(track)
                 self.assertEqual(len(track),take.count)

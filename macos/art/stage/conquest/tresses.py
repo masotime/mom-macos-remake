@@ -504,17 +504,24 @@ class Tresses:
             beard = lustre('Salt and pepper',tone)
         self.take = take
         self.merlin = c.index == 0
+        self.freya = c.index == 9
         self.ritual = self.merlin and take.ritual
         book = self.merlin and take.role=='study'
         self.scale = head.scale.x
-        curl = {0:3.71,1:12.,2:13.,3:4.,4:6.,5:17.,8:16.,9:16.,11:19.,12:6.,13:13.}[c.index]
+        curl = {0:3.71,1:12.,2:13.,3:4.,4:6.,5:17.,8:16.,9:6.124,11:19.,12:6.,13:13.}[c.index]
         # Fill only the inside of the groom, below the moving surface.
         scalp = surface('Scalp',tuple(t*.21 for t in color),.76)
-        if not self.merlin:
+        if not (self.merlin or self.freya):
             ellipsoid('Scalp',(0,.081,.043),(.083,.093,.075),scalp,head,n=44)
         groom = pinned if c.index in (2,3,4,12,13) else mane
         close = take.role == 'vision'
-        guides = list(parted_hair(look,c.pattern.length*1000)) if self.merlin else list(groom(c))
+        if self.freya:
+            from freya import waves
+            guides = list(waves(look,c.pattern.length*1000))
+        elif self.merlin:
+            guides = list(parted_hair(look,c.pattern.length*1000))
+        else:
+            guides = list(groom(c))
         if close and c.index == 3:
             # Lo Pan's high hat covers the part. Comb individual wisps
             # past the ears with the tips tucked into the dark hair.
@@ -526,10 +533,10 @@ class Tresses:
                     guides.append([(x*(.953+.137*sin(pi*p)+.125*p**3),
                                     y+10.*p+72.*p**3+13.*sin(p*4.+q*pi),
                                     41.-h*p) for p in np.linspace(0.,1.,9)])
-        back = Groom('Waves',head,mat,guides,146+c.index,88 if c.index==0 else 112 if take.ritual else 56,curl,7.9 if c.index==0 else 8.43,
-                     .154 if study else .14 if self.ritual else .135 if c.index==0 else .294 if take.ritual else .477,
-                     29. if self.merlin else 31.9 if curl>12. else 23.,
-                     silver=c.index==0,loose=take.ritual and c.index in (1,5,8,9,11))
+        back = Groom('Waves',head,mat,guides,146+c.index,88 if c.index in (0,9) else 112 if take.ritual else 56,curl,7.9 if c.index==0 else 8.43,
+                     .147 if self.freya else .154 if study else .14 if self.ritual else .135 if c.index==0 else .294 if take.ritual else .477,
+                     29. if self.merlin else 31.9 if curl>12. else 20.46 if self.freya else 23.,
+                     silver=c.index==0,loose=take.ritual and c.index in (5,8,11))
         self.prepare(back,False)
         if c.pattern.beard:
             if self.merlin:
@@ -566,6 +573,8 @@ class Tresses:
         # Separate the temple locks from the hair at the back. They fall
         # on opposite sides of the shoulder during the forward bow.
         temples = (groom.rest[:,3,1]<.075)[:,None]
+        if self.freya:
+            temples = (groom.rest[:,3,1]<.008)[:,None]
         def collide(points, shoulders):
             x,y,z = points.transpose(2,0,1)
             if front:
@@ -573,7 +582,7 @@ class Tresses:
                 depth = np.clip((1.612-z)/.103,0.,1.)
                 y[:] = np.minimum(y,-.082-.151*depth+.051*np.minimum(1.,(x/.18)**2))
             else:
-                if self.merlin:
+                if self.merlin or self.freya:
                     depth = np.clip((1.622-z)/.116,0.,1.)
                     barrier = -.054-.126*depth+.048*np.minimum(1.,(x/.18)**2)
                     front_y = np.minimum(y,barrier)
@@ -581,7 +590,7 @@ class Tresses:
                 _outside(points,shoulders,(.125,.126,.081),2)
                 depth = np.clip((1.6-z)/.202,0.,1.)
                 y[:] = np.maximum(y,-.031+.232*depth-.121*np.minimum(1.,(x/.302)**2))
-                if self.merlin:
+                if self.merlin or self.freya:
                     y[:] = np.where(temples,front_y,y)
 
         # Same four pinned scalp handles and 120 Hz length constraints as

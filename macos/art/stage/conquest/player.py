@@ -39,8 +39,11 @@ def eye_shadow(ax,z):
 
 def likeness(c, close=False, book=False):
     """Sculpt in the opening rig's eye coordinates before skinning the jaw."""
+    if c.index==9:
+        from freya import likeness as freya
+        return freya
     jaw, cheek, projection, tip, brow, tilt, blush = PROFILES[c.index]
-    soft = c.index in (2,9,11,13)
+    soft = c.index in (2,11,13)
     def shape(v, neutral, flush, stubble):
         x,y,z = neutral.T
         ax = np.abs(x)
@@ -109,9 +112,9 @@ def likeness(c, close=False, book=False):
                 v[:,1] -= 2.48*gauss(ax,5.,5.)*gauss(z,-34.,7.)*front
                 v[:,1] += 1.96*gauss(ax,9.,5.)*gauss(z,-38.,8.)*front
                 v[:,1] -= 2.41*gauss(ax,29.5,12.)*gauss(z,-8.,7.)*front
-        if c.index in (1,9,11):
+        if c.index in (1,11):
             color = tuple(t*s for t,s in zip(color,(.789,.872,.921)))
-        if book and c.index in (9,11):
+        if book and c.index==11:
             color = tuple(t*s for t,s in zip(color,(.721,.676,.608)))
             stubble[:] = unit(stubble + .121*eye_shadow(ax,z))
         lips = (color[0]*(.635 if soft else (.506 if c.index==0 else .461)),color[1]*blush*.584,color[2]*blush*.89)
@@ -225,9 +228,6 @@ def likeness(c, close=False, book=False):
                     lips = (.088,.018,.031)
                     stubble[:] = unit(stubble+.127*mask+.063*ramus)
                     v[:,1] -= .57*lip+1.02*arch
-                elif c.index==9:
-                    color = tuple(k*v for k,v in zip(color,(1.08,1.037,.988)))
-                    lips = (.277,.06,.078)
                 elif c.index==11:
                     v[:,1] -= .12*point-2.45*hollow-2.92*arch
                     v[:,0] *= 1.-.021*ramus
@@ -290,10 +290,10 @@ def likeness(c, close=False, book=False):
 
 def tint_irises(eyes,index):
     """Tint the radial fibres in the eye mesh. Keep the pupil and limbus."""
-    pigments = {0:(.966,1.58,.412), 1:(1.12,.53,.38), 9:(.43,1.16,6.88),
+    pigments = {0:(.966,1.58,.412), 1:(1.12,.53,.38),
                 10:(1.89,.87,.57), 11:(1.75,1.47,2.36)}
     pigments.update({2:(.984,.433,.31), 3:(.52,.24,.113), 4:(.846,.42,.32),
-                     5:(1.243,1.57,1.18), 9:(.663,.873,4.76), 11:(.78,.951,4.12),
+                     5:(1.243,1.57,1.18), 9:(.94,2.31,18.1), 11:(.78,.951,4.12),
                      12:(.983,.375,.146), 13:(1.41,.557,.584)})
     dye = pigments.get(index,(1.673,.73,.654))
     for eye in eyes:
@@ -345,13 +345,13 @@ def eyebrows(c, head, look, close=False):
     soft = c.index in (2,9,11,13)
     hue = tuple(max(.015,d*(.65 if c.index==0 else .48)) for d in rgb(c.pattern.hair))
     if close and soft:
-        hue = tuple(t*.155 for t in hue)
+        hue = tuple(t*(.34 if c.index==9 else .155) for t in hue)
     fiber = surface('Eyebrow',hue,.59)
     brow, lines = [], []
     for sign in (-1,1):
         arc = link('Brow',parent=head)
         paths = []
-        count = {0:670,1:261}.get(c.index,101) if close else 101
+        count = {0:670,1:261,9:185}.get(c.index,101) if close else 101
         for i in range(count):
             t = i/count
             h = rng.uniform(-1.,1.)
@@ -371,6 +371,9 @@ def eyebrows(c, head, look, close=False):
                     if soft:
                         z -= .753*h+1.03*t+1.32*k*t-.66*sign*(1.-t)
                         z += .72*sin(6.72*t)
+                    elif c.index==9:
+                        z += 1.64*h-.95*t-1.22*sin(pi*t)+.67*sin(i*2.89)*k
+                        x += sign*(1.05*h-1.7*k)
                     elif c.index==1:
                         z -= .56*(1.-t)+.57*h+.311*sign
                         x += sign*(3.*k+1.64*h)
@@ -388,7 +391,7 @@ def eyebrows(c, head, look, close=False):
                 path.append((x*.001,(look(x,z)-1.4-.65*k)*.001,z*.001,.7*(1.-k)+.06))
             paths.append(path)
         width = .00091 if soft else (.00153 if c.index==0 else .00184)
-        strand = .534 if soft else .632 if c.index in (0,3) else .254 if c.index==1 else .469
+        strand = .286 if c.index==9 else .534 if soft else .632 if c.index in (0,3) else .254 if c.index==1 else .469
         if close and c.index==0:
             grey = surface('Brow roots',(.144,.118,.095),.69)
             ash = surface('Ash',(.38,.325,.279),.57)
@@ -405,15 +408,15 @@ def eyebrows(c, head, look, close=False):
             if close and soft:
                 z += .89*sin(pi*t)
             lid.append((x*.001*sign,min(-9.,look(x*sign,z)-1.)*.001,z*.001,.1+.91*sin(pi*t)))
-        rim = cord('Waterline',lid,.00151 if soft or c.index==10 else .00049,c.dark,head,sides=1)
+        rim = cord('Waterline',lid,.00109 if c.index==9 else .00151 if soft or c.index==10 else .00049,c.dark,head,sides=1)
         lines.append((rim,False))
         if soft or c.index in (10,12):
             lashes = [(x,y-.002,z+.0006,w) for x,y,z,w in lid]
-            for j in range(1,10):
+            for j in range(1,4 if c.index==9 else 10):
                 x = 47.+j
                 z = -1.+PROFILES[c.index][5]+j*.438
                 lashes.append((x*.001*sign,(look(x*sign,z)-.79)*.001,z*.001,1.-.1*j))
-            ink = cord('Kohl',lashes,.0013,c.dark,head,sides=1)
+            ink = cord('Kohl',lashes,.00101 if c.index==9 else .0013,c.dark,head,sides=1)
             lines.append((ink,False))
             paths = []
             for j in range(6,31):
@@ -521,13 +524,14 @@ class Lead:
                         child.scale = (1.15,1.07,1.16)
                         child.location = (-.00137,-.01333,.00102)
                     if child.name.startswith('Sclera'):
-                        bsdf(child.active_material, 'Base Color', (.242,.21,.183,1.))
+                        tint = (.415,.362,.329,1.) if c.index==9 else (.242,.21,.183,1.)
+                        bsdf(child.active_material, 'Base Color', tint)
                         bsdf(child.active_material, 'Roughness', .184)
             if c.index in (2,9,11,13):
                 # The softer, flatter eye sockets sit behind the plane of
                 # the original cornea. Recess it beneath the closed lid.
                 for eye in self.gaze:
-                    eye.location.y += .00269
+                    eye.location.y += .00151 if c.index==9 else .00269
                     eye.location.z += .00042
         self.brows,lines = eyebrows(c,head,look,self.closeup)
         self.lids = lash_keys(lines,self.muscles) if self.closeup else []
@@ -551,10 +555,15 @@ class Lead:
         # Mouth depth is inside the jaw, never pasted on the front lip.
         if self.closeup:
             ellipsoid('Oral cavity',(0,-.003,-.067),(.014,.005,.008),c.dark,head)
+            if c.index==9:
+                from freya import smile
+                smile(head)
         else:
             ellipsoid('Oral cavity',(0,-.01,-.069),(.018,.006,.009),c.dark,head)
         self.throat = Throat(body,c,take,c.skin if c.index in STANDING else self.skin)
         head.scale = ((1.216 if take.ritual else 1.168) if c.index==0 else 1.162 if take.ritual else 1.075,)*3
+        if self.closeup and c.index==9:
+            head.scale = (1.098,)*3
         self.hair = Tresses(head,take,c,look,self.muscles)
         if c.index!=0:
             self.drape = Regalia(head,take,c,look if self.closeup else None)
@@ -581,9 +590,12 @@ class Lead:
         if self.costume.index==1:
             self.muscles['alarm'].value += .12*(1.-p.blink)
             self.muscles['wide'].value = .096
+        if self.closeup and self.costume.index==9:
+            self.muscles['open'].value += .022
+            self.muscles['seal'].value *= .43
         if self.closeup and self.costume.index in (2,9,11,13):
-            self.muscles['alarm'].value += .161*(1.-p.blink)
-            self.muscles['wide'].value = .123
+            self.muscles['alarm'].value += (.107 if self.costume.index==9 else .161)*(1.-p.blink)
+            self.muscles['wide'].value = .187 if self.costume.index==9 else .123
         if self.costume.index == 0:
             dx = .158 if self.take.role=='study' else .17 if self.take.ritual else .183
         else:
@@ -595,6 +607,8 @@ class Lead:
                 dx += .145
             elif self.costume.index==1:
                 dx += .059
+            elif self.costume.index==9:
+                dx += .338
         glint = .016 if self.take.role=='study' and self.costume.index==0 else 0.
         for eye,brow in zip(self.gaze,self.brows):
             eye.rotation_euler.x = p.glance-glint

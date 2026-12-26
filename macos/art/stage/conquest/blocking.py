@@ -46,12 +46,13 @@ class Position:
     blink: float
     glance: float
     gust: float
+    chin: float = 0.
 
     def chest(self):
         return self.hip-self.spine.to_matrix()@HIP
 
     def eyes(self):
-        return NECK+self.neck.to_matrix()@PIVOT
+        return NECK+self.neck.to_matrix()@PIVOT+Vector((0.,0.,-self.chin))
 
     def matrices(self):
         return (np.asarray(self.neck.to_matrix()), np.asarray(self.eyes()),
@@ -204,6 +205,17 @@ def surrender(t):
     return p
 
 
+def freya_guard(t, out):
+    # Shift the weight to the rear foot, letting the near arm and feathers
+    # come across the face. Keep the same shield cue and handover frame.
+    p = surrender(t) if out else defend(t)
+    guard = response(min(t,185./60.) if out else t)[1]
+    p.hip += Vector((.055*guard,-.114*guard,.058*guard))
+    p.spine.x -= .061*guard
+    p.neck.x += .072*guard
+    return p
+
+
 def lower_guard(side,t):
     wrist, turn, pole, curl = shield(side,min(t,185./60.))
     a, look, fall, settle, breathe = retreat(t)
@@ -293,11 +305,15 @@ def vision(t, index=0):
         neck.x += .084*engage
         neck.y += .022
         frown += .172
-    if index not in (0,1,6,7):
+    if index==9:
+        neck.x += .062*engage
+        neck.y += .051
+        frown -= .13
+    if index not in (0,1,6,7,9):
         # Turn the jaw to the angle of this wizard's painted likeness.
         # Aim pupils back at the viewer rather than looking into the sky.
         pitch = {2:-.136,3:-.131,4:-.153,5:-.122,8:-.131,
-                 9:-.125,10:-.114,11:-.123,12:-.155,13:-.097}[index]
+                 10:-.114,11:-.123,12:-.155,13:-.097}[index]
         delta = pitch*(.49+.51*ramp(t,0,(LOOK-SETTLE)/FPS))
         neck.x += delta
         glance -= .19*delta
@@ -307,7 +323,7 @@ def vision(t, index=0):
         if index in (2,11,13):
             neck.y += .081
     return Position(hip,body,neck,.008+.021*air,frown,
-                    blink,glance,1.31+.436*sin(u+.842)+.31*sin(2*u-.233))
+                    blink,glance,1.31+.436*sin(u+.842)+.31*sin(2*u-.233),.019 if index==9 else 0.)
 
 
 def at_rest(side,t):
@@ -404,6 +420,8 @@ class Take:
                                   'surrender': (surrender, lower_guard)}[role]
         if role == 'study' and index == 0:
             self.place = merlin_study
+        if index==9 and role in ('defend','surrender'):
+            self.place = lambda t: freya_guard(t,role=='surrender')
         self.poses = [self.place(i/FPS) for i in range(self.count)]
 
     def settle(self, motion):
@@ -468,6 +486,11 @@ class Take:
             # level with the shoulder. Keep the book and visitor cues.
             spread = ramp(t,.53,3.62) if self.role=='study' else emergence(t)[0]
             wrist += spread*np.array([side*.013,.062,.143 if side<0 else .043])
+        if self.index==9 and self.role in ('study','summon'):
+            # Lift the near flight feathers first, elbow outside the rib cage.
+            rise = ramp(t,.49,3.74) if self.role=='study' else emergence(t)[1]
+            wrist += rise*np.array([side*.036,.065,.112 if side<0 else .028])
+            pole = np.asarray(pole)+rise*np.array([side*.41,.33,.18])
         if self.role != 'cast':
             wrist[0] += shoulder[0]-side*.188
         return shoulder, elbow(shoulder, wrist, pole), wrist, turn, curl
