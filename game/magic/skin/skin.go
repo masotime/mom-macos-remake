@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/internal/hdresources"
 )
 
@@ -69,7 +70,19 @@ var sages = sync.OnceValue(func() [15]*ebiten.Image {
 	return portraits
 })
 
+// Keep the individual paintings at full resolution for setup and the
+// mirror. Loading one wizard need not decode the rest of the cast.
+var wizardPaintings = map[data.WizardBase]func() *ebiten.Image{
+	data.WizardMerlin: sync.OnceValue(func() *ebiten.Image { return sheet("wizard-merlin") }),
+	data.WizardRaven:  sync.OnceValue(func() *ebiten.Image { return sheet("wizard-raven") }),
+	data.WizardFreya:  sync.OnceValue(func() *ebiten.Image { return sheet("wizard-freya") }),
+	data.WizardTlaloc: sync.OnceValue(func() *ebiten.Image { return sheet("wizard-tlaloc") }),
+}
+
 func Wizard(base int) *ebiten.Image {
+	if portrait := wizardPaintings[data.WizardBase(base)]; portrait != nil {
+		return portrait()
+	}
 	if base < 0 || base >= 14 {
 		base = 14
 	}

@@ -2664,6 +2664,10 @@ game/magic/skin/wardstones.png	2177416	1448	1086	17dcd8adddf604b0f8f05707fd4807c
 game/magic/skin/watcher.png	1554006	1218	1291	330eb1c557b7156057b9ec024db10cd131c46c0f9240c9a2db2f635cfff9bc0e	macos/art/prompts/watcher.txt		added
 game/magic/skin/weather.kage	4597			fc2d04294d227c30d554392f86f147ad48c555815c9fa6c84d9efe63484096da			added
 game/magic/skin/wildlings.png	2983709	1536	1024	60fa7f1aedd2a701fe13535af4e3825c966aa7f3caf638dead4e96cf4af4531d	macos/art/prompts/wildlings.txt	S55,S60,S61,S63,S67	unchanged
+game/magic/skin/wizard-freya.png	3366924	1254	1254	581f6b3cb8af970a692892391c50721a8cccd2664740f112f08e1daaa39b2eaf	macos/art/prompts/wizard-freya.txt	F02,F03,F09,F16,F36,F37,F38,F39,F40,F42,F43,F44,T17	added
+game/magic/skin/wizard-merlin.png	3255616	1254	1254	10aefdce273d8db1983b25c6508988dac623f21da6b26848899c5153523b9635	macos/art/prompts/wizard-merlin.txt	F02,F03,F04,F05,F06,F07,F08,F10,F16,F17,F18,F23,F24,F25,F26,F27,F28,F31,F32,F33,F34,F35,F36,F37,F38,F39,F40,F41,T17	added
+game/magic/skin/wizard-raven.png	3511801	1254	1254	2f9f1ff12117d1cbf8bea70cb95fa649bde3d8bd0a06fc3371d1c44627a08853	macos/art/prompts/wizard-raven.txt	F02,F03,F16,F39,F40,F42,F43,F44,T17	added
+game/magic/skin/wizard-tlaloc.png	2893784	1254	1254	9e6e0b58e50a3b64f0574b75f14a7ba19346ed0e9b9216eaa096a72fae7eb367	macos/art/prompts/wizard-tlaloc.txt	F02,F03,F16,F39,F42,F43,F44,T17	added
 game/magic/skin/wonders.png	2301286	1254	1254	1536689a2f758da4c16e0b9880b5fe0c6a935e7c1ae0575584ee03f45e4fda43	macos/art/prompts/wonders.txt	C09,C19,CK01,CK02,CK03,CK04,CK05,CK12,CS01,CS02,CS03,CS04,CS05,CS06,CS07,CS08,CS09,ES09,ES10,ES12,GR13,GR14,H037,H146,H148,H153,H163,H750,H751,H752,H754,H755,I01,I04,I05,N01,N02,O07,O08,P02,P06,P07,P14,T01,T04,T05,T19	unchanged
 game/magic/unitview/founders.png	4466016	2816	2464	f7b7ea31f7d2d7ab86880896f586a46438117b9ad53bc9d80b31a19139f9aee0	macos/art/stage/founders.py		added
 game/magic/unitview/hd_contour.kage	1467			ef798e46f95cc9be8bdaad81f10b5df863792ddc9a335dddb0a26674678f9937			added
