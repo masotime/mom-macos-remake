@@ -181,7 +181,8 @@ class Raven:
         pale = surface('Braid',(.726,.672,.554),.71)
         leggings(figure)
         necklet(body,gold)
-        sash(body,blue,.165,.119,1.058,.075,trim=gold)
+        reverse = figure.take.role=='cast'
+        sash(body,blue,.165,.119,1.058,.075,trim=gold,back=.034 if reverse else 0.)
         loom = Loom(192,384,3)
         for j in range(3):
             for i in range(8):
@@ -191,7 +192,8 @@ class Raven:
             loom.band(0,381-y,192,384-y,silk=True)
         cloth = loom.shader('Checked cotton',(.732,.663,.506),(.015,.027,.181),(.466,.241,.052))
         self.parts = [Panel(root,figure,cloth,pale,width=.113,drop=.457,y=.124,level=1.064),
-                      Panel(root,figure,blue,blue,width=.112,drop=.336,y=.126,level=1.049,back=True)]
+                      Panel(root,figure,blue,blue,width=.112,drop=.336,
+                            y=.171 if reverse else .126,level=1.048 if reverse else 1.049,back=True)]
         self.drops = []
         self.tilt = spring(figure.take,[p.gust for p in figure.take.poses])
         rng = Random(478)

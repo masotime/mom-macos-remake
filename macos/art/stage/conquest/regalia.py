@@ -84,13 +84,19 @@ def spring(take,target,force=106.,drag=13.):
     return take.settle(np.asarray(result))
 
 
-def sash(parent, mat, radius, depth, level, width, *, buckle=0., trim=None):
+def sash(parent, mat, radius, depth, level, width, *, buckle=0., trim=None, back=0.):
     """A belt closed round the moving torso. The ends meet in front."""
     t = (pi/2+np.arange(112)*tau/112)[None,:]
     k = np.linspace(-1.,1.,11)[:,None]
     f = 1.+.017*k*k-.037*k+.005*np.cos(19.*t+3.*k)
     x = radius*f*np.cos(t)
     y = .002-.009*k+depth*f*np.sin(t)
+    if back:
+        # The reverse camera looks straight across the raised hip. Ease
+        # the back of the belt over it, including the two rear quarters.
+        rear = np.maximum(0.,np.sin(t))
+        x += .36*back*rear*np.cos(t)
+        y += back*rear*(1.+.39*np.cos(t)**2)
     z = level+width*k*.5-buckle*np.maximum(0.,-np.sin(t))**4
     shape = np.stack([x,y,z],axis=-1)
     ob = fabric_mesh('Belt',shape,mat,parent,thickness=.005)

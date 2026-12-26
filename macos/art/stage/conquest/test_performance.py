@@ -384,6 +384,21 @@ class Performance(unittest.TestCase):
             net = BVHTree.FromPolygons(v,panels)
             self.assertFalse(net.overlap(body),f'Leg through hem at pose {n}')
 
+    def check_belt(self,actor):
+        """Check Raven's back against the inside of the reverse-shot belt."""
+        from mathutils.bvhtree import BVHTree
+
+        form = actor.figure
+        belt = next(ob for ob in actor.body.children if ob.name=='Belt')
+        band = BVHTree.FromPolygons([v.co[:] for v in belt.data.vertices],
+                                    [f.vertices[:] for f in belt.data.polygons])
+        waist = [face for face in form.faces if form.weights[face[0],0]>.9
+                 and .89<form.neutral[face[0],2]<1.22]
+        self.assertTrue(waist)
+        for n,p in enumerate(form.poses):
+            local = (form.frames[n]-p.origin)@p.spin
+            self.assertFalse(band.overlap(BVHTree.FromPolygons(local,waist)),n)
+
     def check_wings(self,actor):
         from freya import Wing
         import numpy as np
@@ -420,6 +435,8 @@ class Performance(unittest.TestCase):
                     self.assertIsNone(actor.cloak)
                     self.assertIsNotNone(actor.outfit)
                     self.assertIsNotNone(form)
+                    if wizard==1 and role=='cast':
+                        self.check_belt(actor)
                     if wizard==9:
                         self.check_wings(actor)
                         if role!='vision':
