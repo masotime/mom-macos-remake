@@ -71,7 +71,13 @@ when finished.
 - [The modelling helpers](craft.py) build meshes in metres and use linear
   RGB. The player only sees finished frames.
 - [The balcony](balcony.py) shares an arched passage, stone gallery and
-  rig between the walk (6), answer (7) and invocation (10). The last shot
+  rig between the walk (6), answer (7) and invocation (10).
+  [Merlin](https://masterofmagic.fandom.com/wiki/Merlin) wears the same
+  blue velvet, green facings and double cord as in his
+  [in-game scenes](../../art/stage/conquest/README.md). Compare the
+  hairline and folded arms at frame 42 of shot 7 with the open sleeves
+  at frame 61 of shot 10. The green strip runs over each shoulder as part
+  of the lapel mesh so it follows the turn under his beard. The last shot
   records a second camera distance EXR for each frame. Keep the matching
   `NNN.z.exr` with the colour plate. The plasma builds from the fingertips
   and passes behind the shoulder, with the face occluding the plume.
@@ -79,21 +85,22 @@ when finished.
   The [crossed sleeves](folds.py) tuck curled fingers into narrow cuffs.
   Blender Cloth settles the velvet over arm supports with gravity, contact
   and self-collision. Keep the shoulder and cuff pinned. The solver runs
-  once per side for the resting pose and the braid follows the final surface.
-  The rolled collar ends at the shoulder. The moon rakes the far cheek, leaving the
-  near side in shadow until the light from the spell reaches the face.
+  once per side for the resting pose. Light from above catches the silver
+  hair, brow and far cheek. The fireball casts a red glint on his face.
   The elder's lower jaw opens on a hinge. His moustache, cheek and chin
   locks follow the nearby moving skin at each root. The free ends trail
   the motion over six samples, computed even when seeking to a single frame.
   [Long hair](hairfall.py) uses 68 guides for 2,040 strands. Four roots on
   each guide travel with the scalp. The free lengths respond to gravity,
   wind, drag, bending and contact with the shoulders and collar at 120 Hz.
+  For this shoulder-length cut the solver uses nine passes per substep to keep the
+  locks from stretching against the raised collar.
   These are NURBS curves, so they use the guide solver in place of a
   particle system. Neither rig needs a physics add-on.
   [The casting sleeve solver](drape.py) locates the elbow from the shoulder and wrist.
   It settles the fabric for a second before frame zero, then advances at
-  120 Hz with gravity, drag and a heavier embroidered hem. One shell carries
-  the lining and rim. The braid follows the subdivided surface. Supplying
+  120 Hz with gravity, drag and a weighted hem. One shell carries the green
+  lining and the rim. Two seams follow the subdivided surface. Supplying
   `MOM_CINEMA_BASE` to the tests checks the two hands, sleeve clearance
   and trim attachment on all 481 frames, sightlines into the folded
   cuffs, hair motion and the fit of the hood.

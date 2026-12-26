@@ -187,6 +187,30 @@ class Collapse(unittest.TestCase):
 
 
 class Wardrobe(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs Blender')
+    def test_merlin_facings(self):
+        import bpy  # Register mathutils when running this test in isolation.
+        from balcony import robe
+        from craft import link
+
+        body = link('Balcony costume')
+        cloth, lining, facing = robe(body)
+        self.assertGreater(cloth.diffuse_color[2], cloth.diffuse_color[1])
+        for fabric in (lining, facing):
+            self.assertGreater(fabric.diffuse_color[1], fabric.diffuse_color[2])
+        lapels = [o for o in body.children if o.name.startswith('Lapel')]
+        self.assertEqual(len(lapels), 2)
+        for roll in lapels:
+            # A separate tube disappeared into the blue fold above the
+            # chest. Follow the actual green faces all the way to the neck.
+            data = roll.data
+            green = [p for p in data.polygons if data.materials[p.material_index] == facing]
+            self.assertGreater(max(p.center.z for p in green), 1.51)
+            self.assertLess(min(p.center.z for p in green), .21)
+            front = [p for p in green if 1.1 < p.center.z < 1.41]
+            self.assertTrue(front)
+            self.assertTrue(all(p.normal.y < 0 for p in front))
+
     @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
     def test_follicles_follow_the_performance(self):
         from pathlib import Path
@@ -374,7 +398,7 @@ class Wardrobe(unittest.TestCase):
         import numpy as np
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
-        from balcony import Sleeve
+        from balcony import Sleeve, robe
         from craft import link
         from folds import folded_pattern
 
@@ -385,8 +409,14 @@ class Wardrobe(unittest.TestCase):
             return BVHTree.FromPolygons(verts, [p.vertices[:] for p in evaluated.data.polygons])
 
         body = link("Costume test")
-        arms = [Sleeve(side, os.environ["MOM_CINEMA_BASE"], body, None, None, None, None)
+        fabrics = robe(body)
+        arms = [Sleeve(side, os.environ["MOM_CINEMA_BASE"], body, *fabrics, None, studs=False)
                 for side in (-1, 1)]
+        for arm in arms:
+            sleeve = arm.outer.data
+            self.assertEqual(len(arm.bands), 2)
+            self.assertEqual(sleeve.materials[sleeve.polygons[-1].material_index], fabrics[2])
+            self.assertEqual(sleeve.materials[sleeve.polygons[0].material_index], fabrics[0])
         for shot in (6, 7, 10):
             for i in SHOTS[shot].frames():
                 for arm in arms:
@@ -418,7 +448,7 @@ class Wardrobe(unittest.TestCase):
                                 if sleeve.ray_cast(p, eye-p)[0] is None:
                                     self.assertIsNotNone(other.ray_cast(p, eye-p)[0],
                                                          (arm.side, camera, p))
-                    for _, _, braid, _ in arm.bands:
+                    for _, braid in arm.bands:
                         points = braid.data.splines[0].points
                         gap = max(sleeve.find_nearest(Vector(p.co[:3]))[3] for p in points)
                         self.assertLess(gap, braid.data.bevel_depth, (shot, i, arm.side, gap))
