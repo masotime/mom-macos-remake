@@ -1532,7 +1532,11 @@ func (combat *CombatScreen) MakeUI(player ArmyPlayer) *uilib.UI {
     if scale.HD && combat.Model.Remote == nil {
         auto.Tooltip = func(_ *uilib.UIElement) (string, *font.Font) {
             if combat.ButtonsDisabled || combat.Model.GetArmyForPlayer(player).Auto { return "", nil }
-            return "Auto uses unit spells and saves your wizard's mana. Click or press Esc to take over. Control-click for this unit only.", nil
+            spells := "Auto uses unit spells and saves your wizard's mana."
+            if combat.Model.WizardCastsOnAuto {
+                spells = "Auto uses unit spells and can spend your wizard's mana."
+            }
+            return spells + " Click or press Esc to take over. Control-click for this unit only.", nil
         }
     }
     elements = append(elements, auto)

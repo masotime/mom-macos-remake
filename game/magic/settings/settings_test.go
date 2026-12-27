@@ -16,6 +16,10 @@ func TestMakeSettingsDefaults(test *testing.T) {
         test.Errorf("StrategicCombatOnly should default to false")
      }
 
+    if s.WizardCastsOnAuto {
+        test.Error("Auto should leave wizard casting to the player by default")
+    }
+
     if !s.RandomEvents {
         test.Errorf("RandomEvents should default to true")
      }

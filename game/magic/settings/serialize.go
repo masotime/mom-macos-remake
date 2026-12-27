@@ -9,6 +9,7 @@ import (
 type SerializedSettings struct {
     EndOfTurnWait *bool `json:"end-of-turn-wait,omitempty"`
     StrategicCombatOnly *bool `json:"strategic-combat-only,omitempty"`
+    WizardCastsOnAuto *bool `json:"wizard-casts-on-auto,omitempty"`
     RandomEvents *bool `json:"random-events,omitempty"`
     EnemySpells *bool `json:"enemy-spells,omitempty"`
     AggressiveAI *bool `json:"aggressive-ai,omitempty"`
@@ -23,6 +24,7 @@ func SerializeSettings(settings *Settings) *SerializedSettings {
     out := &SerializedSettings{
         EndOfTurnWait: new(settings.EndOfTurnWait),
         StrategicCombatOnly: new(settings.StrategicCombatOnly),
+        WizardCastsOnAuto: new(settings.WizardCastsOnAuto),
         RandomEvents: new(settings.RandomEvents),
         EnemySpells: new(settings.EnemySpells),
         AggressiveAI: new(settings.AggressiveAI),
@@ -48,6 +50,9 @@ func (serialized *SerializedSettings) Apply(settings *Settings) {
     }
     if serialized.StrategicCombatOnly != nil {
         settings.StrategicCombatOnly = *serialized.StrategicCombatOnly
+    }
+    if serialized.WizardCastsOnAuto != nil {
+        settings.WizardCastsOnAuto = *serialized.WizardCastsOnAuto
     }
     if serialized.RandomEvents != nil {
         settings.RandomEvents = *serialized.RandomEvents

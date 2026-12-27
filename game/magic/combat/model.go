@@ -1776,6 +1776,7 @@ type CombatModel struct {
 
     // Arena matches have no campaign difficulty or computer retreat policy.
     CampaignDifficulty *data.DifficultySetting
+    WizardCastsOnAuto bool
     DiedWhileFleeing int
 
     Turn Team

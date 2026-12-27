@@ -292,6 +292,7 @@ func (q *audit) autocast() {
 		}
 		land, plane, zone := combat.CombatLandscapeGrass, data.PlaneArcanus, combat.ZoneType{Site: &combat.BattleSite{}}
 		m := combat.MakeCombatModel(all, away, home, land, plane, zone, data.MagicNone, 0, 0, make(chan combat.CombatEvent, 1000), nil)
+		m.WizardCastsOnAuto = true
 		c := combat.MakeCombatScreen(q.Cache, away, home, optional.Of[combat.ArmyPlayer](p), land, plane, zone, m)
 		defer c.Cancel()
 		m.Turn, m.SelectedUnit = combat.TeamAttacker, u

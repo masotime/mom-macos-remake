@@ -199,8 +199,11 @@ func (m *CombatModel) planCast(a *Army, u *ArmyUnit, roll func(int) int) (spellb
 }
 
 func (m *CombatModel) doAiCast(system SpellSystem, a *Army) bool {
-	// Auto delegates the human's units, leaving wizard casts to the player.
-	if a.Player.IsHuman() || a.Casted || a.considered || !a.IsAI() {
+	if a.Casted || a.considered || !a.IsAI() {
+		return false
+	}
+	// In 1.31 Auto controls only the human's units. Wizard casting is opt-in.
+	if a.Player.IsHuman() && !m.WizardCastsOnAuto {
 		return false
 	}
 	a.considered = true

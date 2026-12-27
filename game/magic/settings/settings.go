@@ -209,6 +209,12 @@ func MakeSettingsUI(yield coroutine.YieldFunc, parentUI *uilib.UI, cache *lbx.Lb
         func(value bool) { settings.StrategicCombatOnly = value },
     )
 
+    const rightColumn = 163
+    addCheckbox(group, fonts, &getAlpha, rightColumn, 106, "Wizard casts spells on AUTO",
+        func() bool { return settings.WizardCastsOnAuto },
+        func(value bool) { settings.WizardCastsOnAuto = value },
+    )
+
     // maps to the single existing music on/off flag - the original game's separate
     // "Event Music" checkbox would need songs classified into background vs. event
     // categories, which doesn't exist yet, so it's left as a future addition.
@@ -224,11 +230,11 @@ func MakeSettingsUI(yield coroutine.YieldFunc, parentUI *uilib.UI, cache *lbx.Lb
         func(value bool) { settings.RandomEvents = value },
     )
 
-    addCheckbox(group, fonts, &getAlpha, 175, 128, "Enemy Spells",
+    addCheckbox(group, fonts, &getAlpha, rightColumn, 128, "Enemy Spells",
         func() bool { return settings.EnemySpells },
         func(value bool) { settings.EnemySpells = value },
     )
-    addCheckbox(group, fonts, &getAlpha, 175, 150, "Aggressive AI",
+    addCheckbox(group, fonts, &getAlpha, rightColumn, 150, "Aggressive AI",
         func() bool { return settings.AggressiveAI },
         func(value bool) { settings.AggressiveAI = value },
     )

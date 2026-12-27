@@ -504,17 +504,22 @@ func createArtifactPool(lbxCache *lbx.LbxCache) *artifact.Catalog {
 
 // Intro clears the event switch on both entry paths. Scope that reset
 // to the campaign so a later game can still use the menu preferences.
-func campaignPreferences(base *settingslib.Settings, difficulty data.DifficultySetting, saved *settingslib.SerializedSettings) *settingslib.Settings {
+func campaignPreferences(base *settingslib.Settings, difficulty data.DifficultySetting, saved *SerializedGame) *settingslib.Settings {
     if base == nil {
         return nil
     }
     if difficulty == data.DifficultyIntro {
         local := *base
-        saved.Apply(&local)
-        local.RandomEvents = false
-        return &local
+        base = &local
     }
-    saved.Apply(base)
+    if saved != nil {
+        // Older saves must not inherit permission to spend mana from another campaign.
+        base.WizardCastsOnAuto = false
+        saved.Preferences.Apply(base)
+    }
+    if difficulty == data.DifficultyIntro {
+        base.RandomEvents = false
+    }
     return base
 }
 
@@ -574,7 +579,7 @@ func MakeGameFromSerialized(lbxCache *lbx.LbxCache, music *musiclib.Music, gameS
         return nil
     }
 
-    gameSettings = campaignPreferences(gameSettings, serializedGame.Settings.Difficulty, serializedGame.Preferences)
+    gameSettings = campaignPreferences(gameSettings, serializedGame.Settings.Difficulty, serializedGame)
     game := MakeGameWithModel(lbxCache, music, gameSettings, func (lbxCache *lbx.LbxCache, events chan GameEvent) *GameModel {
         return MakeModelFromSerialized(serializedGame, events, heroNames, allSpells, createArtifactPool(lbxCache), buildingInfo, terrainData)
     })
@@ -4637,6 +4642,8 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         controllingPlayer := optional.Of[combat.ArmyPlayer](game.Model.GetHumanPlayer())
         if game.WatchMode {
             controllingPlayer = optional.Empty[combat.ArmyPlayer]()
+        } else {
+            combatModel.WizardCastsOnAuto = game.Settings.WizardCastsOnAuto
         }
 
         attackingArmy.UpkeepReserve = game.Model.combatUpkeepReserve(attacker)

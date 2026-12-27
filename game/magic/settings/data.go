@@ -12,6 +12,7 @@ import (
 type Settings struct {
     EndOfTurnWait bool
     StrategicCombatOnly bool
+    WizardCastsOnAuto bool
     RandomEvents bool
     EnemySpells bool
     // AggressiveAI enables the more aggressive expansion and attack settings.
@@ -23,6 +24,7 @@ func MakeSettings(cache *lbx.LbxCache) *Settings {
     return &Settings{
         EndOfTurnWait: true,
         StrategicCombatOnly: false,
+        WizardCastsOnAuto: false,
         RandomEvents: true,
         EnemySpells: true,
         AggressiveAI: false,

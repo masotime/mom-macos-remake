@@ -576,6 +576,49 @@ func TestAutoLeavesHumanWizardInControl(t *testing.T) {
 	}
 }
 
+type singleUnitAuto struct{ *ProxyActions }
+
+func (singleUnitAuto) SingleAuto() bool { return true }
+
+func TestWizardCastsOnlyOnFullAuto(t *testing.T) {
+	for _, side := range []Team{TeamAttacker, TeamDefender} {
+		m := planningField(spellbook.Spells{})
+		m.WizardCastsOnAuto = true
+		a := m.GetArmyForTeam(side)
+		p := a.Player.(*playerlib.Player)
+		p.Human = true
+		p.KnownSpells.AddSpell(spellbook.Spell{Name: "Healing", CastCost: 10, SpellType: 5, Magic: data.LifeMagic})
+		u := a.units[0]
+		u.TakeDamage(3, DamageNormal)
+		m.Turn, m.SelectedUnit = side, u
+		system, actions := &ProxySpellSystem{Model: m}, &ProxyActions{Model: m}
+		m.Update(system, actions, false, 0, 0)
+		m.Update(system, singleUnitAuto{actions}, false, 0, 0)
+		if a.Casted || a.considered || p.Mana != 500 || a.ManaPool != 250 {
+			t.Fatalf("side %v delegated wizard during manual or single-unit orders", side)
+		}
+
+		a.Auto = true
+		m.Update(system, actions, false, 0, 0)
+		if !a.Casted || p.Mana != 490 || a.ManaPool != 240 || u.GetHealth() != u.GetMaxHealth() {
+			t.Fatalf("side %v: cast %v, mana %d, skill %d, health %d", side, a.Casted, p.Mana, a.ManaPool, u.GetHealth())
+		}
+		u.TakeDamage(3, DamageNormal)
+		if m.doAiCast(system, a) || p.Mana != 490 {
+			t.Fatal("wizard cast twice in one round")
+		}
+		m.NextTurn()
+		a.Auto = false
+		if m.doAiCast(system, a) || a.considered {
+			t.Fatal("wizard kept casting after taking back control")
+		}
+		a.Auto = true
+		if !m.doAiCast(system, a) || p.Mana != 480 {
+			t.Fatal("wizard did not resume on the next round")
+		}
+	}
+}
+
 func TestAutoLightTargets(t *testing.T) {
 	for _, name := range []string{"True Light", "Darkness"} {
 		m := planningField(spellbook.Spells{})

@@ -5,6 +5,7 @@ import (
     "testing"
 
     "github.com/hajimehoshi/ebiten/v2"
+    "github.com/kazzmir/master-of-magic/game/magic/data"
     "github.com/kazzmir/master-of-magic/game/magic/keybinds"
     settingslib "github.com/kazzmir/master-of-magic/game/magic/settings"
     "github.com/kazzmir/master-of-magic/game/magic/setup"
@@ -28,6 +29,7 @@ func TestSerializedGamePreferencesRoundTrip(test *testing.T) {
     prefs := settingslib.MakeSettings(nil)
     prefs.EndOfTurnWait = false
     prefs.StrategicCombatOnly = true
+    prefs.WizardCastsOnAuto = true
     prefs.Keybindings.Set(keybinds.ActionNextTurn, ebiten.KeySpace)
 
     original := SerializedGame{
@@ -52,12 +54,30 @@ func TestSerializedGamePreferencesRoundTrip(test *testing.T) {
         test.Fatalf("preferences missing after round trip")
     }
 
-    restored := settingslib.MakeSettings(nil)
-    loaded.Preferences.Apply(restored)
+    restored := campaignPreferences(settingslib.MakeSettings(nil), loaded.Settings.Difficulty, &loaded)
+    if !restored.WizardCastsOnAuto {
+        test.Error("missing opt-in for wizard spells on Auto")
+    }
     if restored.EndOfTurnWait || !restored.StrategicCombatOnly {
         test.Errorf("bools: wait=%v strategic=%v", restored.EndOfTurnWait, restored.StrategicCombatOnly)
     }
     if restored.Keybindings.Get(keybinds.ActionNextTurn) != ebiten.KeySpace {
         test.Errorf("keybindings did not round trip")
+    }
+}
+
+func TestWizardAutoDoesNotCarryOverToOlderSaves(t *testing.T) {
+    for _, difficulty := range []data.DifficultySetting{data.DifficultyAverage, data.DifficultyIntro} {
+        menu := settingslib.MakeSettings(nil)
+        menu.WizardCastsOnAuto = true
+        if !campaignPreferences(menu, difficulty, nil).WizardCastsOnAuto {
+            t.Fatal("new game ignored the menu choice")
+        }
+        for _, prefs := range []*settingslib.SerializedSettings{nil, {}, {WizardCastsOnAuto: new(false)}} {
+            menu.WizardCastsOnAuto = true
+            if campaignPreferences(menu, difficulty, &SerializedGame{Preferences: prefs}).WizardCastsOnAuto {
+                t.Fatal("loading a campaign without an opt-in enabled wizard casting")
+            }
+        }
     }
 }

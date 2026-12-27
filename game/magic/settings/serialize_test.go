@@ -12,6 +12,7 @@ func TestSerializeSettingsRoundTrip(test *testing.T) {
     original := MakeSettings(nil)
     original.EndOfTurnWait = false
     original.StrategicCombatOnly = true
+    original.WizardCastsOnAuto = true
     original.RandomEvents = false
     original.EnemySpells = false
     original.AggressiveAI = true
@@ -25,6 +26,9 @@ func TestSerializeSettingsRoundTrip(test *testing.T) {
     }
     if !restored.StrategicCombatOnly {
         test.Errorf("StrategicCombatOnly should restore true")
+    }
+    if !restored.WizardCastsOnAuto {
+        test.Error("WizardCastsOnAuto should restore true")
     }
     if restored.RandomEvents {
         test.Errorf("RandomEvents should restore false")
@@ -88,7 +92,7 @@ func TestSerializeSettingsJSONKeys(test *testing.T) {
         test.Fatalf("unmarshal: %v", err)
     }
 
-    for _, key := range []string{"end-of-turn-wait", "strategic-combat-only", "random-events", "enemy-spells", "aggressive-ai", "keybindings"} {
+    for _, key := range []string{"end-of-turn-wait", "strategic-combat-only", "wizard-casts-on-auto", "random-events", "enemy-spells", "aggressive-ai", "keybindings"} {
         if _, ok := payload[key]; !ok {
             test.Errorf("expected %q in preferences JSON", key)
         }

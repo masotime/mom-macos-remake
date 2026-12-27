@@ -136,9 +136,11 @@ func checkCampaign(t *testing.T, env string, legacy bool) {
 			towns += cities
 			troops += count
 			before, after := checkpointJSON(t, src), checkpointJSON(t, out)
-			// The campaign predates the Enemy Spells option. A missing preference
-			// inherits the enabled default. An explicit false must survive.
+			// Fill in defaults only for options missing from the archived campaign.
 			if prefs, ok := before["preferences"].(map[string]any); ok {
+				if _, exists := prefs["wizard-casts-on-auto"]; !exists {
+					prefs["wizard-casts-on-auto"] = false
+				}
 				if _, exists := prefs["enemy-spells"]; !exists {
 					prefs["enemy-spells"] = true
 				}

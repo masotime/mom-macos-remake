@@ -100,7 +100,7 @@ MOM_TEST_CAMPAIGN="/absolute/path/to/current-run" \
   python3 macos/with_go_cache.py go test -mod=readonly -count=1 -v -run '^TestCampaignCheckpoints$' ./game/magic/game
 ```
 
-The test skips the rotating autosave. It checks the HD map view, unit ownership, location and health as well as all serialized fields. It ignores the write timestamp and order within sets and maps. It requires saves made before the Enemy Spells preference was added to pick up its enabled default. Explicit values must survive. Use the [separate import checks](../../docs/rules/saves.md) for DOS saves.
+The test skips the rotating autosave. It checks the HD map view, unit ownership, location and health as well as all serialized fields. It ignores the write timestamp and order within sets and maps. Older saves default to **Enemy Spells** on and **Wizard casts spells on AUTO** off when those preferences are missing. Explicit values must survive. Use the [separate import checks](../../docs/rules/saves.md) for DOS saves.
 
 For older HD runs such as [Solstice and Merlin](../../docs/rules/byte-match.md#campaign-archives-and-garrison-limits), allow the first load to migrate the format. The legacy check includes the rotating autosave, checks gameplay facts across migration and then applies the full comparison on the next round trip. Both tests work entirely in memory.
 
