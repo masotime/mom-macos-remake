@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
+	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
@@ -59,6 +60,72 @@ func TestDisappearedHero(t *testing.T) {
 		t.Fatal("disappeared hero can return or equipment survived")
 	}
 }
+
+func TestRecallAnimatedEnemy(t *testing.T) {
+	for _, won := range []bool{false, true} {
+		m, red, _ := raidWorld()
+		red.Wizard.Banner = data.BannerRed
+		blue := m.Players[0]
+		home := blue.GetCities()[0]
+		home.AddBuilding(building.BuildingSummoningCircle)
+		stack := blue.FindStackByUnit(armyMember(blue, units.HighMenSpearmen, 2))
+		u := armyMember(red, units.GreatDrake, 2)
+		u.SetUndead()
+		other := red.FindStackByUnit(u)
+		a := &combat.Army{Player: blue, RecalledUnits: []*combat.ArmyUnit{{Unit: u}}}
+		fight := &combat.CombatModel{AttackingArmy: a, DefendingArmy: &combat.Army{Player: red}}
+		if won {
+			fight.Captured = a.RecalledUnits
+			joinBattleRecruits(fight, blue, red, stack, other)
+		} else {
+			a.EscapedUndead = []units.StackUnit{u}
+			joinBattleRecruits(fight, red, blue, other, stack)
+		}
+		g := &Game{Model: m}
+		for _, target := range a.RecalledUnits {
+			g.RelocateUnit(blue, target.Unit)
+		}
+		if red.FindStackByUnit(u) != nil || blue.FindStackByUnit(u) == nil || stack.Size() != 1 {
+			t.Fatalf("victory %t: recalled enemy left in a battle stack", won)
+		}
+		saved := roundTripFieldwork(t, m)
+		count := 0
+		for _, p := range saved.Players {
+			for unit := range p.Units() {
+				if unit.IsUndead() {
+					count++
+					atHome := unit.GetX() == home.X && unit.GetY() == home.Y && unit.GetPlane() == home.Plane
+					if p.GetBanner() != data.BannerBlue || unit.GetBanner() != p.GetBanner() || !atHome || unit.GetHealth() <= 0 {
+						t.Errorf("victory %t: wrong owner, destination or health after recall", won)
+					}
+				}
+			}
+		}
+		if count != 1 {
+			t.Errorf("victory %t: found %d copies after reload", won, count)
+		}
+	}
+}
+
+func TestAnimatedEnemiesSwapCompanies(t *testing.T) {
+	m, red, _ := raidWorld()
+	blue := m.Players[0]
+	a, b := armyMember(blue, units.GreatDrake, 2), armyMember(red, units.Warlocks, 2)
+	a.SetUndead()
+	b.SetUndead()
+	holding, withdrawing := blue.FindStackByUnit(a), red.FindStackByUnit(b)
+	fight := &combat.CombatModel{
+		AttackingArmy: &combat.Army{Player: blue},
+		DefendingArmy: &combat.Army{Player: red, EscapedUndead: []units.StackUnit{a}},
+		Captured:      []*combat.ArmyUnit{{Unit: b}},
+	}
+	raised := joinBattleRecruits(fight, blue, red, holding, withdrawing)
+	if len(raised) != 1 || raised[0].Unit != b || blue.FindStackByUnit(b) != holding || red.FindStackByUnit(a) != withdrawing ||
+		holding.Size() != 1 || withdrawing.Size() != 1 || a.GetX() != 2 || b.GetX() != 2 {
+		t.Fatal("lost a company or credited the wrong animator")
+	}
+}
+
 func TestUndeadJoinCorrectStack(t *testing.T) {
 	m, red, _ := raidWorld()
 	red.Wizard.Banner = data.BannerRed

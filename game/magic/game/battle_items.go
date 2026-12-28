@@ -79,6 +79,30 @@ func (b battleItems) report() string {
 	return fmt.Sprintf("%d artifacts %s", count, verb)
 }
 
+func enlistBattleUnit(owner *player.Player, stack *player.UnitStack, u units.StackUnit) {
+	u.SetX(stack.X())
+	u.SetY(stack.Y())
+	u.SetPlane(stack.Plane())
+	u.SetBusy(units.BusyStatusNone)
+	owner.AddUnitToStack(stack, owner.UpdateUnit(u))
+}
+
+// Animate Dead can transfer recruits in both directions. Enlist survivors
+// before detaching the last original member of either company, since an
+// empty stack loses its location and registration. Only report the victor's
+// recruits. The other side can still take theirs home by retreat or recall.
+func joinBattleRecruits(m *combat.CombatModel, winner, loser *player.Player, holding, withdrawing *player.UnitStack) []*combat.ArmyUnit {
+	escaped := m.GetArmyForPlayer(loser).EscapedUndead
+	for _, u := range escaped {
+		enlistBattleUnit(loser, withdrawing, u)
+	}
+	raised := joinRaised(m, winner, loser, holding)
+	for _, u := range escaped {
+		winner.RemoveUnit(u)
+	}
+	return raised
+}
+
 // Recruits join this particular company before casualties are detached.
 // This keeps the stack registered even if its last survivor is a newly
 // animated enemy. The combat model has already reserved the living slots.
@@ -95,11 +119,7 @@ func joinRaised(m *combat.CombatModel, winner, loser *player.Player, stack *play
 		if lair && !guardSlotAvailable(stack, u.GetRawUnit()) {
 			return
 		}
-		u.SetX(x)
-		u.SetY(y)
-		u.SetPlane(plane)
-		u.SetBusy(units.BusyStatusNone)
-		winner.AddUnitToStack(stack, winner.UpdateUnit(u))
+		enlistBattleUnit(winner, stack, u)
 		raised = append(raised, &combat.ArmyUnit{Unit: u})
 	}
 	for _, a := range m.Captured {

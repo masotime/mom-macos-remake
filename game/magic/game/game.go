@@ -4701,9 +4701,9 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
     humanCompany := defenderStack.Units()
     if attacker.IsHuman() { humanCompany = attackerStack.Units() }
     if state.HoldsField(combat.TeamAttacker) {
-        raised = joinRaised(combatModel, attacker, defender, attackerStack)
+        raised = joinBattleRecruits(combatModel, attacker, defender, attackerStack, groups[0])
     } else if state.HoldsField(combat.TeamDefender) {
-        raised = joinRaised(combatModel, defender, attacker, groups[0])
+        raised = joinBattleRecruits(combatModel, defender, attacker, groups[0], attackerStack)
     }
     // Rebuild the view after changing ownership of captured troops.
     defenderStack = playerlib.CombinedArmy(groups)

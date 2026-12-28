@@ -227,6 +227,33 @@ func TestAnimateDeadBattleCredit(t *testing.T) {
 	}
 }
 
+func TestAnimatedEnemyLeavesBattle(t *testing.T) {
+	battle := func() (*CombatModel, *ArmyUnit) {
+		m := strategicFixture(true, units.HighMenSpearmen, units.GreatDrake)
+		u := m.DefendingArmy.units[0]
+		u.TakeDamage(u.GetHealth(), DamageNormal)
+		m.DefendingArmy.KillUnit(u)
+		m.doAnimateDeadUnit(m.AttackingArmy, u, 1, 1)
+		return m, u
+	}
+
+	m, u := battle()
+	m.FinishCombat(CombatStateAttackerFlee)
+	if !slices.Equal(m.AttackingArmy.EscapedUndead, []units.StackUnit{u.Unit}) || len(m.Captured) != 0 {
+		t.Fatal("surviving recruit did not leave with the retreating animator")
+	}
+
+	m, u = battle()
+	for range data.MaxUnitsInStack - 1 {
+		m.AttackingArmy.AddNoncombatant(units.MakeOverworldUnit(units.Trireme, 1, 1, data.PlaneArcanus))
+	}
+	m.RecallUnit(u)
+	m.FinishCombat(CombatStateAttackerWin)
+	if u.GetHealth() > 0 || len(m.AttackingArmy.RecalledUnits) != 0 || len(m.Captured) != 0 {
+		t.Fatal("a recruit lost to the stack limit was still scheduled for transfer")
+	}
+}
+
 func TestAnimatedRegenerationFollowsCaster(t *testing.T) {
 	for _, result := range []CombatState{CombatStateAttackerWin, CombatStateDefenderWin} {
 		m := strategicFixture(true, units.HighMenSpearmen, units.TrollSpearmen)

@@ -1462,6 +1462,7 @@ type Army struct {
     // Original losses controlled by the winner. Exclude these from kill XP and fame.
     Uncredited map[units.StackUnit]bool
     RaisedLosses []units.StackUnit // enemy corpses animated by this side and lost in battle
+    EscapedUndead []units.StackUnit // animated enemies that survived this side's defeat
     RegeneratedUnits []*ArmyUnit
     considered bool
     heroes heroOrders

@@ -3,6 +3,7 @@ package combat
 import (
 	"math/rand/v2"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
@@ -448,6 +449,76 @@ func TestWizardDispelDuringUnitTurn(t *testing.T) {
 			}
 			if u.MovesLeft != moves || u.LastTurn != last || m.Turn != TeamAttacker || m.SelectedUnit == nil || m.SelectedUnit.controller() != m.Turn {
 				t.Fatalf("%s (auto %t) spent the freed unit's turn or left the wrong side selected", name, auto)
+			}
+		}
+	}
+}
+
+func recallBattle(control string, caster Team) (*CombatModel, *ArmyUnit) {
+	a, b := &Army{Player: makeTestCombatPlayer(false)}, &Army{Player: makeTestCombatPlayer(true)}
+	p := a.Player.(*playerlib.Player)
+	p.Mana, p.Wizard.Banner = 250, data.BannerBlue
+	p.AddCity(&city.City{Buildings: set.NewSet(building.BuildingSummoningCircle)})
+	s := spellbook.Spell{Name: "Word of Recall", CastCost: 20, Magic: data.SorceryMagic, SpellType: 1}
+	var u *ArmyUnit
+	switch control {
+	case "own unit":
+		u = a.AddUnit(units.MakeOverworldUnit(units.GreatDrake, 1, 1, data.PlaneArcanus))
+	case "Possession":
+		s.Name, s.Magic = "Recall Hero", data.ArcaneMagic
+		u = b.AddUnit(hero.MakeHeroSimple(hero.HeroBrax))
+	default:
+		u = b.AddUnit(units.MakeOverworldUnit(units.GreatDrake, 1, 1, data.PlaneArcanus))
+	}
+	p.KnownSpells.AddSpell(s)
+	for _, army := range []*Army{a, b} {
+		army.AddUnit(units.MakeOverworldUnit(units.HighMenSpearmen, 1, 1, data.PlaneArcanus))
+	}
+	attacker, defender := a, b
+	if caster == TeamDefender {
+		attacker, defender = b, a
+	}
+	m := MakeCombatModel(spellbook.Spells{}, defender, attacker, CombatLandscapeGrass, data.PlaneArcanus, ZoneType{}, data.MagicNone, 1, 1, make(chan CombatEvent, 100), nil)
+	a.ManaPool, a.Range = 250, fraction.FromInt(1)
+	switch control {
+	case "Creature Binding":
+		m.ApplyCreatureBinding(u)
+	case "Possession":
+		m.ApplyPossession(u)
+	case "Animate Dead":
+		u.TakeDamage(u.GetHealth(), DamageNormal)
+		m.KillUnit(u)
+		m.doAnimateDeadUnit(a, u, u.X, u.Y)
+	}
+	u.TakeDamage(u.GetHealth()-2, DamageNormal)
+	return m, u
+}
+
+func TestRecallAfterControl(t *testing.T) {
+	for _, control := range []string{"own unit", "Creature Binding", "Possession", "Animate Dead"} {
+		for _, caster := range []Team{TeamAttacker, TeamDefender} {
+			for _, result := range []CombatState{CombatStateAttackerWin, CombatStateDefenderWin} {
+				m, u := recallBattle(control, caster)
+				a, b := m.GetArmyForTeam(caster), m.GetOppositeArmyForTeam(caster)
+				x, y, moves := u.X, u.Y, u.MovesLeft
+				m.Turn, m.SelectedUnit = caster, u
+				m.Update(&ProxySpellSystem{Model: m}, &ProxyActions{Model: m}, false, 0, 0)
+				if !a.Casted || m.GetUnit(x, y) != nil || m.SelectedUnit == u || u.MovesLeft != moves || u.GetHealth() != 2 {
+					t.Fatalf("%s, %v: failed to recall the active unit cleanly", control, caster)
+				}
+				m.FinishCombat(result)
+				temporary := control == "Creature Binding" || control == "Possession"
+				won := result.HoldsField(caster)
+				survives := !temporary || !won
+				transferred, escaped := slices.Contains(m.Captured, u), slices.Contains(a.EscapedUndead, u.Unit)
+				if control == "Animate Dead" && (transferred != won || escaped == won) {
+					t.Errorf("%v, %v: missing or duplicate ownership transfer", caster, result)
+				}
+				recalls := slices.Contains(a.RecalledUnits, u)
+				returns := slices.Contains(b.RecalledUnits, u)
+				if (u.GetHealth() > 0) != survives || recalls != (!temporary) || returns != (temporary && survives) {
+					t.Errorf("%s, %v, %v: %d HP, caster recalls %d, opponent recalls %d", control, caster, result, u.GetHealth(), len(a.RecalledUnits), len(b.RecalledUnits))
+				}
 			}
 		}
 	}

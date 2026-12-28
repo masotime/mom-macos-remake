@@ -77,23 +77,17 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 	won := m.FinishState.HoldsField(side)
 	fled := side == TeamAttacker && m.FinishState == CombatStateAttackerFlee ||
 		side == TeamDefender && m.FinishState == CombatStateDefenderFlee
-	// In 1.31 regeneration runs before the recall check and reactivates a
-	// winning regenerator where it fought. Only surviving units can relocate.
-	army.RecalledUnits = slices.DeleteFunc(army.RecalledUnits, func(u *ArmyUnit) bool {
-		if u.GetHealth() <= 0 {
-			return true
-		}
-		if won {
-			return u.HasAbility(data.AbilityRegeneration)
-		}
-		return u.HasCurse(data.UnitCurseConfusion)
-	})
 	for _, u := range army.deployed {
 		// 1.31 tallies experience from the controller at cleanup, even
 		// when the enemy's unit is lost for good (Combat.c:16404).
 		// Deployment stays in original slot order. Animate Dead changes which
 		// army owns a casualty even after the raised unit leaves the field.
 		raisedEnemy := u.animatedBy != nil && u.animatedBy != army
+		owner := side
+		if raisedEnemy {
+			owner = m.GetTeamForArmy(u.animatedBy)
+		}
+		held := m.FinishState.HoldsField(owner)
 		controlled := u.HasCurse(data.UnitCurseConfusion) || u.HasCurse(data.UnitCurseCreatureBinding) || u.HasCurse(data.UnitCursePossession)
 		if !won && m.FinishState.HoldsField(u.controller()) && (raisedEnemy || controlled) {
 			if army.Uncredited == nil {
@@ -101,7 +95,7 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 			}
 			army.Uncredited[u.Unit] = true
 		}
-		if !won && u.HasCurse(data.UnitCurseConfusion) && u.GetHealth() > 0 {
+		if !held && u.HasCurse(data.UnitCurseConfusion) && u.GetHealth() > 0 {
 			u.TakeDamage(u.GetHealth(), DamageNormal)
 		}
 		if u.uninvolved {
@@ -117,23 +111,12 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 			}
 		}
 		if u.HasCurse(data.UnitCurseCreatureBinding) || u.HasCurse(data.UnitCursePossession) {
-			if !won && u.Team != side {
+			if !held && u.Team != owner {
 				u.TakeDamage(200, DamageIrreversable)
 			}
-			u.Team = side
-		}
-		if slices.Contains(army.RecalledUnits, u) {
-			if u.HasAbility(data.AbilityRegeneration) {
-				u.regenerate()
-			}
-			alive++
-			continue
+			u.Team = owner
 		}
 		dead := u.GetHealth() <= 0
-		held := won
-		if raisedEnemy {
-			held = m.FinishState.HoldsField(m.GetTeamForArmy(u.animatedBy))
-		}
 		if dead && u.DeathReason() == DamageIrreversable {
 			m.Erased[u.Unit] = true
 		} else if (!dead || held && u.DeathReason() == DamageNormal) && u.HasAbility(data.AbilityRegeneration) {
@@ -155,8 +138,13 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 			lost++
 			continue
 		}
-		if won && raisedEnemy && u.GetHealth() <= 0 {
-			u.animatedBy.RaisedLosses = append(u.animatedBy.RaisedLosses, u.Unit)
+		if won && raisedEnemy {
+			if u.GetHealth() <= 0 {
+				u.animatedBy.RaisedLosses = append(u.animatedBy.RaisedLosses, u.Unit)
+			} else {
+				// The animator may have recalled the unit or escaped with it.
+				u.animatedBy.EscapedUndead = append(u.animatedBy.EscapedUndead, u.Unit)
+			}
 		}
 		if u.GetHealth() <= 0 || u.Team != side {
 			lost++
@@ -166,6 +154,25 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 	}
 	army.KilledUnits = slices.DeleteFunc(army.KilledUnits, func(u *ArmyUnit) bool { return u.GetHealth() > 0 || m.Erased[u.Unit] })
 	return
+}
+
+// A recall records the unit's team at cast time. Resolve both lists together
+// after temporary control ends and both armies have settled their casualties.
+// In 1.31 a winning regenerator stays on the field instead of returning home.
+func (m *CombatModel) settleRecalls() {
+	a, d := m.AttackingArmy, m.DefendingArmy
+	pending := slices.Concat(a.RecalledUnits, d.RecalledUnits)
+	a.RecalledUnits, d.RecalledUnits = nil, nil
+	for _, u := range pending {
+		if u.GetHealth() <= 0 || slices.Contains(m.UndeadUnits, u) {
+			continue
+		}
+		if m.FinishState.HoldsField(u.Team) && u.HasAbility(data.AbilityRegeneration) {
+			continue
+		}
+		owner := m.GetArmy(u)
+		owner.RecalledUnits = append(owner.RecalledUnits, u)
+	}
 }
 
 // Keep the original slot order even when kills occur in a different order.
@@ -219,6 +226,7 @@ func (m *CombatModel) FinishCombat(state CombatState) {
 	case state.HoldsField(TeamDefender):
 		m.raiseAfterBattle(m.DefendingArmy, m.AttackingArmy, data.MaxUnitsInStack-d)
 	}
+	m.settleRecalls()
 	m.DefendingArmy.Cleanup()
 	m.AttackingArmy.Cleanup()
 	for _, cleanup := range m.Cleanups {
