@@ -584,10 +584,29 @@ func MakeGameFromSerialized(lbxCache *lbx.LbxCache, music *musiclib.Music, gameS
         return MakeModelFromSerialized(serializedGame, events, heroNames, allSpells, createArtifactPool(lbxCache), buildingInfo, terrainData)
     })
     if game != nil {
-        game.Sample = serializedGame.Sample
-        if scale.HD { game.restoreMapView(serializedGame.Overworld) }
+        game.restoreCampaignState(serializedGame)
     }
     return game
+}
+
+func (game *Game) restoreCampaignState(saved *SerializedGame) {
+    game.Sample = saved.Sample
+    if scale.HD { game.restoreMapView(saved.Overworld) }
+
+    // Older battles could relocate a slain recall target before casualties
+    // were removed. Resolve saved stack and spell target indices first, then
+    // vacate the hero slot without replaying the battle or its rewards.
+    for _, player := range game.Model.Players {
+        for _, h := range player.Heroes {
+            if h == nil || (h.Status != herolib.StatusDead && h.Status != herolib.StatusUnavailable) || h.GetHealth() > 0 {
+                continue
+            }
+            if player.CastingSpellTarget == h {
+                player.CastingSpellTarget = nil
+            }
+            player.RemoveUnit(h)
+        }
+    }
 }
 
 func MakeGameWithModel(lbxCache *lbx.LbxCache, music *musiclib.Music, gameSettings *settingslib.Settings, makeModel func (*lbx.LbxCache, chan GameEvent) *GameModel) *Game {

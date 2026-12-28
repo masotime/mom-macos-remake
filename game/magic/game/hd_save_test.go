@@ -7,8 +7,10 @@ import (
 
 	"github.com/kazzmir/master-of-magic/game/magic/camera"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
+	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 	"github.com/kazzmir/master-of-magic/game/magic/terrain"
 )
 
@@ -52,6 +54,46 @@ func TestSavedViewAcrossLoad(t *testing.T) {
 		}
 		if selected != 0 && human.SelectedStack != human.Stacks[selected-1] {
 			t.Fatal("lost army selection")
+		}
+	}
+}
+
+func TestLoadFallenHeroesInActiveStacks(t *testing.T) {
+	useHDMap(t)
+	m, _, _ := raidWorld()
+	p := m.GetHumanPlayer()
+	alone, fallen, wounded := p.HeroPool[hero.HeroBrax], p.HeroPool[hero.HeroFang], p.HeroPool[hero.HeroBShan]
+	if !p.AddHero(alone, 1, 1, data.PlaneArcanus) || !p.AddHero(fallen, 2, 2, data.PlaneMyrror) || !p.AddHero(wounded, 2, 2, data.PlaneMyrror) {
+		t.Fatal("could not deploy the heroes")
+	}
+	alone.AdjustHealth(-alone.GetHealth())
+	fallen.AdjustHealth(-fallen.GetHealth())
+	fallen.SetStatus(hero.StatusUnavailable)
+	wounded.AdjustHealth(1 - wounded.GetHealth())
+	m.Plane = data.PlaneMyrror
+	p.SelectedStack = p.FindStackByUnit(wounded)
+	p.SelectedStack.SetActive(wounded, false)
+	p.CastingSpell = spellbook.Spell{Name: "Flight"}
+	p.CastingSpellTarget = wounded
+	m.allSpells.AddSpell(p.CastingSpell)
+
+	g := &Game{Model: m}
+	g.hd.setZoom(6)
+	for range 2 {
+		saved := SerializeModel(g.Model, "Recall", nil)
+		saved.Overworld = g.saveMapView()
+		g = &Game{Model: MakeModelFromSerialized(&saved, nil, nil, m.allSpells, m.ArtifactPool, m.BuildingInfo, m.ArcanusMap.Data)}
+		g.restoreCampaignState(&saved)
+		p = g.Model.GetHumanPlayer()
+		wounded = p.Heroes[2]
+		if len(p.Stacks) != 1 || p.SelectedStack != p.Stacks[0] || p.SelectedStack.Size() != 1 ||
+			wounded == nil || !p.SelectedStack.ContainsUnit(wounded) || p.SelectedStack.IsActive(wounded) ||
+			wounded.GetHealth() != 1 || p.CastingSpellTarget != wounded {
+			t.Fatal("lost surviving hero, selection or spell target")
+		}
+		if p.Heroes[0] != nil || p.Heroes[1] != nil || len(p.GetDeadHeroes()) != 1 ||
+			p.GetDeadHeroes()[0] != p.HeroPool[hero.HeroBrax] || p.HeroPool[hero.HeroFang].Status != hero.StatusUnavailable {
+			t.Fatal("fallen hero still employed or resurrection eligibility changed")
 		}
 	}
 }
