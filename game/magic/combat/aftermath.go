@@ -78,8 +78,11 @@ func (m *CombatModel) survivors(army *Army, side Team) (alive, lost int) {
 	fled := side == TeamAttacker && m.FinishState == CombatStateAttackerFlee ||
 		side == TeamDefender && m.FinishState == CombatStateDefenderFlee
 	// In 1.31 regeneration runs before the recall check and reactivates a
-	// winning regenerator where it fought. All other recalls still relocate.
+	// winning regenerator where it fought. Only surviving units can relocate.
 	army.RecalledUnits = slices.DeleteFunc(army.RecalledUnits, func(u *ArmyUnit) bool {
+		if u.GetHealth() <= 0 {
+			return true
+		}
 		if won {
 			return u.HasAbility(data.AbilityRegeneration)
 		}

@@ -426,6 +426,47 @@ func TestRecallGate(t *testing.T) {
 	}
 }
 
+func TestWizardRecallDuringUnitTurn(t *testing.T) {
+	for _, order := range []string{"hero first", "hero alone", "guard first"} {
+		p := makeTestCombatPlayer(false)
+		p.Mana, p.Wizard.Banner = 100, data.BannerBlue
+		p.AddCity(&city.City{Buildings: set.NewSet(building.BuildingSummoningCircle)})
+		p.KnownSpells.AddSpell(spellbook.Spell{Name: "Recall Hero", Magic: data.ArcaneMagic, CastCost: 10, SpellType: 1})
+		defense, offense := &Army{Player: p}, &Army{Player: makeTestCombatPlayer(true)}
+		spearmen := func() *units.OverworldUnit {
+			return units.MakeOverworldUnit(units.HighMenSpearmen, 1, 1, data.PlaneArcanus)
+		}
+		var guard *ArmyUnit
+		if order == "guard first" {
+			guard = defense.AddUnit(spearmen())
+		}
+		u := defense.AddUnit(hero.MakeHeroSimple(hero.HeroBrax))
+		if order == "hero first" {
+			guard = defense.AddUnit(spearmen())
+		}
+		offense.AddUnit(spearmen())
+		m := MakeCombatModel(spellbook.Spells{}, defense, offense, CombatLandscapeGrass, data.PlaneArcanus, ZoneType{}, data.MagicNone, 1, 1, make(chan CombatEvent, 100), nil)
+		defense.ManaPool, defense.Range = 100, fraction.FromInt(1)
+		defense.heroes.takeRisks = true
+		u.TakeDamage(u.GetHealth()-3, DamageNormal)
+		x, y, moves := u.X, u.Y, u.MovesLeft
+		m.Update(&ProxySpellSystem{Model: m}, &ProxyActions{Model: m}, false, 0, 0)
+		if len(defense.RecalledUnits) != 1 || defense.RecalledUnits[0] != u {
+			t.Fatalf("%s: wizard did not recall the hero", order)
+		}
+		if u.X != x || u.Y != y || u.MovesLeft != moves || m.GetUnit(x, y) != nil {
+			t.Fatalf("%s: recalled hero acted after removal at (%d,%d), now (%d,%d)", order, x, y, u.X, u.Y)
+		}
+		if order == "guard first" {
+			if !guard.MovesLeft.IsZero() {
+				t.Fatal("recalling a different unit interrupted the guard's turn")
+			}
+		} else if m.SelectedUnit != guard {
+			t.Fatalf("%s: expected the next defender or the end of battle", order)
+		}
+	}
+}
+
 func TestHeroTacticalRace(t *testing.T) {
 	m := planningField(spellbook.Spells{})
 	a, b := m.AttackingArmy, m.DefendingArmy

@@ -31,6 +31,19 @@ func TestBattleDisappearanceAndRecall(t *testing.T) {
 		}
 	}
 }
+
+func TestDeadRecallTargetStaysWithCasualties(t *testing.T) {
+	m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSwordsmen)
+	u := m.DefendingArmy.units[0]
+	m.DefendingArmy.RecalledUnits = append(m.DefendingArmy.RecalledUnits, u)
+	u.TakeDamage(u.GetHealth(), DamageNormal)
+	m.DefendingArmy.KillUnit(u)
+	m.FinishCombat(CombatStateAttackerWin)
+	if len(m.DefendingArmy.RecalledUnits) != 0 || m.DefeatedDefenders != 1 {
+		t.Fatal("dead unit will be relocated before casualty removal")
+	}
+}
+
 func TestAftermathReanimation(t *testing.T) {
 	for _, kind := range []DamageType{DamageNormal, DamageUndead, DamageIrreversable} {
 		m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSwordsmen)

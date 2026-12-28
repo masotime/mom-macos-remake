@@ -4261,9 +4261,10 @@ func (model *CombatModel) Update(spellSystem SpellSystem, actions CombatActionsI
             }
         }
 
-        // keep making choices until the unit runs out of moves
+        // Recall can advance selection while the acting unit is still
+        // healthy and has moves left. Only issue orders on its own turn.
         var order aiOrder
-        for aiUnit.MovesLeft.GreaterThan(fraction.FromInt(0)) && aiUnit.GetHealth() > 0 {
+        for aiUnit == model.SelectedUnit && aiUnit.MovesLeft.GreaterThan(fraction.FromInt(0)) && aiUnit.GetHealth() > 0 {
             // A human can take back control during a spell or movement.
             // Leave remaining moves intact. Control-click still plays out the unit.
             if !actions.SingleAuto() && !model.IsAIControlled(aiUnit) { return }
