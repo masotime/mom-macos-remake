@@ -80,6 +80,21 @@ func (s *CombatScreen) inspectOnRightClick(u *ArmyUnit) bool {
 	return true
 }
 
+// A wizard's dispel can free the selected unit without changing its
+// pointer. Give the acting side another selection without spending the
+// freed unit's turn. The other peer follows the Next event.
+func (m *CombatModel) advanceIfControlChanged() bool {
+	u := m.SelectedUnit
+	if u == nil || u.controller() == m.Turn {
+		return false
+	}
+	if m.IsLocalTeam(m.Turn) {
+		m.RemoteNextUnit(u)
+		m.NextUnit()
+	}
+	return true
+}
+
 func (m *CombatModel) waitUnit() {
 	if m.SelectedUnit == nil {
 		return

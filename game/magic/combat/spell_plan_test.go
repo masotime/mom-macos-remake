@@ -426,6 +426,33 @@ func TestRecallGate(t *testing.T) {
 	}
 }
 
+func TestWizardDispelDuringUnitTurn(t *testing.T) {
+	for _, name := range []string{"Disenchant Area", "Disenchant True", "Dispel Magic", "Dispel Magic True"} {
+		for _, auto := range []bool{false, true} {
+			m := planningField(spellbook.Spells{})
+			m.DefendingArmy.Player.(*playerlib.Player).Human = true
+			m.DefendingArmy.Auto = auto
+			s := spellbook.Spell{Name: name, CastCost: 10, Magic: data.ArcaneMagic, SpellType: 19}
+			if name == "Dispel Magic" || name == "Dispel Magic True" {
+				s.SpellType = 18
+			}
+			m.AttackingArmy.Player.(*playerlib.Player).KnownSpells.AddSpell(s)
+			u := m.DefendingArmy.units[2]
+			m.ApplyCreatureBinding(u)
+			u.AddCurse(data.UnitCurseWeakness)
+			m.Turn, m.SelectedUnit = TeamAttacker, u
+			moves, last := u.MovesLeft, u.LastTurn
+			m.Update(&ProxySpellSystem{Model: m}, &ProxyActions{Model: m}, false, 0, 0)
+			if !m.AttackingArmy.Casted || u.controller() != TeamDefender {
+				t.Fatalf("%s (auto %t) did not free the selected unit", name, auto)
+			}
+			if u.MovesLeft != moves || u.LastTurn != last || m.Turn != TeamAttacker || m.SelectedUnit == nil || m.SelectedUnit.controller() != m.Turn {
+				t.Fatalf("%s (auto %t) spent the freed unit's turn or left the wrong side selected", name, auto)
+			}
+		}
+	}
+}
+
 func TestWizardRecallDuringUnitTurn(t *testing.T) {
 	for _, order := range []string{"hero first", "hero alone", "guard first"} {
 		p := makeTestCombatPlayer(false)

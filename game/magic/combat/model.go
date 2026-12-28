@@ -4238,6 +4238,10 @@ func (model *CombatModel) Update(spellSystem SpellSystem, actions CombatActionsI
         }
     }
 
+    if model.advanceIfControlChanged() {
+        return
+    }
+
     if model.SelectedUnit != nil && model.SelectedUnit.ConfusionAction == ConfusionActionMoveRandomly && !model.IsAIControlled(model.SelectedUnit) {
         model.HandleConfusedUnit(actions)
         return
@@ -4258,6 +4262,9 @@ func (model *CombatModel) Update(spellSystem SpellSystem, actions CombatActionsI
             casted := model.doAiCast(spellSystem, aiArmy)
             if casted {
                 actions.DoProjectiles()
+                if model.advanceIfControlChanged() {
+                    return
+                }
             }
         }
 
