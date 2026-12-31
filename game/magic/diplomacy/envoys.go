@@ -497,22 +497,44 @@ func (m *audienceMenu) welcome(e *Envoy) {
 		}
 	}
 	if ally != nil {
-		m.question(m.line(dialogue.Message{Group: dialogue.DemandBreak, Subject: ally.Wizard.Name}))
-		m.AddItem("End alliance", true, func() {
+		request := dialogue.Message{Group: dialogue.DemandBreak, Subject: ally.Wizard.Name}
+		m.askTerms(e, request, func(promised bool) {
 			m.you.BreakTreaty(ally)
-			m.incomingOffer(e)
-		})
-		m.addExit("Refuse (Hate)", func() {
+			m.incomingOffer(e, promised)
+		}, func() {
+			dice.IntN(6) // DOS rolls a penalty, then overwrites it with Hate.
 			m.opinion.VisibleRelation, m.mirror.VisibleRelation = -100, -100
 			m.adjustInterests(10)
 			m.exit()
 		})
 		return
 	}
-	m.incomingOffer(e)
+	m.incomingOffer(e, false)
 }
 
-func (m *audienceMenu) incomingOffer(e *Envoy) {
+// DOS runs Get_Proposal_Reply for both the alliance condition and
+// the treaty. Each can prompt for the same incentive after a refusal.
+// Report whether it was promised, leaving payment to the final agreement.
+func (m *audienceMenu) askTerms(e *Envoy, msg dialogue.Message, accept func(bool), refuse func()) {
+	options := m.prompts.Options()
+	yes, no := options.Accept, options.Reject
+	if msg.Group == dialogue.DemandBreak {
+		yes, no = options.Agree, options.Cancel
+	}
+	m.question(m.line(msg))
+	m.AddItem(yes, true, func() { accept(false) })
+	m.addExit(no, func() {
+		if e.gold <= 0 && !e.spell.Valid() {
+			refuse()
+			return
+		}
+		m.question(m.prompts.Incentive(e.gold, e.spell.Name, dice.IntN))
+		m.AddItem(yes, true, func() { accept(true) })
+		m.addExit(no, refuse)
+	})
+}
+
+func (m *audienceMenu) incomingOffer(e *Envoy, promised bool) {
 	// A proposal may include several pages and a second offer. Charge
 	// the audience once, on the final answer, including a refusal.
 	finish := func() {
@@ -538,9 +560,8 @@ func (m *audienceMenu) incomingOffer(e *Envoy) {
 		m.pause(m.line(e.terms()), func() { m.welcomeExchange(e, finish) }, false)
 		return
 	}
-	m.question(m.line(e.terms()))
-	accept := func(extra bool) {
-		if extra {
+	m.askTerms(e, e.terms(), func(extra bool) {
+		if promised || extra {
 			if e.gold > 0 {
 				// As with tribute obtained by threats, DOS credits the
 				// amount quoted without debiting the rival's treasury.
@@ -559,18 +580,7 @@ func (m *audienceMenu) incomingOffer(e *Envoy) {
 			m.adjustInterests(20)
 		}
 		finish()
-	}
-	options := m.prompts.Options()
-	m.AddItem(options.Accept, true, func() { accept(false) })
-	m.addExit(options.Reject, func() {
-		if e.gold <= 0 && !e.spell.Valid() {
-			finish()
-			return
-		}
-		m.question(m.prompts.Incentive(e.gold, e.spell.Name, dice.IntN))
-		m.AddItem(options.Accept, true, func() { accept(true) })
-		m.addExit(options.Reject, finish)
-	})
+	}, finish)
 }
 
 func (m *audienceMenu) welcomeExchange(e *Envoy, finish func()) {

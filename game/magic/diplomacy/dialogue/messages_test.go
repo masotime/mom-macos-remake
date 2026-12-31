@@ -86,24 +86,30 @@ func TestRetailMessages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := Context{Player: "Ada", Speaker: "Rival", Year: 1413, Wizards: 5, Treaty: data.TreatyAlliance, BrokenTreaty: data.TreatyPact}
-	h := sha256.New()
-	total := 0
-	for group := Group(1); group < groups; group++ {
-		m := Message{Group: group, Subject: "Opal", City: "Haven", CitySize: "Town", Gold: 125}
-		for i := 0; i < db.count(group); i++ {
-			text := db.Text(m, c, func(int) int { return i })
-			if text == "" {
-				t.Fatalf("empty group %d variant %d", group, i)
+	// Each digest covers all 383 rolls in group/variant order with the
+	// substitutions below and one LF per line. Checked against the 1.31
+	// formatter at 0x682D9, including the shifted draw in a two-wizard game.
+	for wizards, digest := range map[int]string{
+		5: "0a7f3f1bf569dea0fe1de0c54e01448fb8d8f5871134933fdee5bec7776f639f",
+		2: "2f66ce28da5090fe9cd9683c2843bc277f8723fb6178ef155c54e11216f0003a",
+	} {
+		c := Context{Player: "Ada", Speaker: "Rival", Year: 1413, Wizards: wizards, Treaty: data.TreatyAlliance, BrokenTreaty: data.TreatyPact}
+		h := sha256.New()
+		total := 0
+		for group := Group(1); group < groups; group++ {
+			m := Message{Group: group, Subject: "Opal", City: "Haven", CitySize: "Town", Gold: 125}
+			for i := 0; i < db.count(group); i++ {
+				text := db.Text(m, c, func(int) int { return i })
+				if text == "" {
+					t.Fatalf("empty group %d variant %d", group, i)
+				}
+				fmt.Fprintln(h, text)
+				total++
 			}
-			fmt.Fprintln(h, text)
-			total++
 		}
-	}
-	// Independent decoding of the owner's tables, one expanded line per
-	// record in group/variant order. No game text is stored in this test.
-	if total != 383 || fmt.Sprintf("%x", h.Sum(nil)) != "0a7f3f1bf569dea0fe1de0c54e01448fb8d8f5871134933fdee5bec7776f639f" {
-		t.Fatalf("unexpected English archive expansion (%d lines, %x)", total, h.Sum(nil))
+		if total != 383 || fmt.Sprintf("%x", h.Sum(nil)) != digest {
+			t.Fatalf("unexpected English archive expansion (%d wizards, %d lines, %x)", wizards, total, h.Sum(nil))
+		}
 	}
 }
 

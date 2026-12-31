@@ -135,7 +135,12 @@ func (m *audienceMenu) pressure() {
 		m.AddItem("Make the demand", true, func() { m.reply(m.threaten(dice.IntN)) })
 		m.addExit("Back", m.pressure)
 	})
-	m.addExit(options.Cancel, m.main)
+	m.addExit(options.Cancel, func() {
+		// The DOS penalty is for leaving this menu, even via Escape
+		// or Forget It. A cancelled HD confirmation stays in the menu.
+		m.adjustInterests(100)
+		m.main()
+	})
 }
 
 func (m *audienceMenu) tribute() {

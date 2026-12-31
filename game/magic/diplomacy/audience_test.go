@@ -197,3 +197,38 @@ func TestClassicActionMenu(t *testing.T) {
 		}
 	}
 }
+
+func TestLeavingPressureCanEndAudience(t *testing.T) {
+	for _, start := range []int{-1, 0} {
+		for _, escape := range []bool{false, true} {
+			n := bargaining()
+			r := n.opinion
+			r.Treaty, n.mirror.Treaty = data.TreatyPact, data.TreatyPact
+			r.TreatyInterest, r.TradeInterest, r.PeaceInterest = 20, start, 10
+			m := testAudience(t, n)
+			m.prompts = dialogue.ReadPrompts(nil)
+			m.pressure()
+			m.Items[2].Action() // inspect the demand
+			m.Items[1].Action() // back to the pressure menu
+			if r.TradeInterest != start || r.Threats != 0 || len(m.Items) != 4 {
+				t.Fatal("going back from confirmation spent interest")
+			}
+			if escape {
+				button := m.Elements[3]
+				button.Escape(button)
+			} else {
+				m.Items[3].Action()
+			}
+			if r.TreatyInterest != -80 || r.TradeInterest != start-100 || r.PeaceInterest != -90 || r.Threats != 0 || r.Treaty != data.TreatyPact {
+				t.Fatalf("wrong cancellation cost, escape=%t: %+v", escape, r)
+			}
+			if start == 0 {
+				if m.Title != m.prompts.Main || len(m.Items) != 5 {
+					t.Fatal("dismissed at exactly -100")
+				}
+			} else if m.Title != m.line(dialogue.Message{Group: dialogue.Dismiss}) || m.UI.LeftClick == nil || len(m.Items) != 0 {
+				t.Fatal("missing dismissal below -100")
+			}
+		}
+	}
+}

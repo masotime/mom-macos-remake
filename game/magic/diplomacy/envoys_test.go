@@ -1,6 +1,7 @@
 package diplomacy
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/kazzmir/master-of-magic/game/magic/building"
@@ -110,7 +111,7 @@ func TestEnvoyRequiresEndingAnAlliance(t *testing.T) {
 		n.rival.DeclareWar(last)
 		m := testAudience(t, n)
 		m.welcome(&Envoy{Rival: n.rival, wizards: []*player.Player{n.you, n.rival, first, last}, treaty: data.TreatyPact})
-		if len(m.Items) != 2 || m.Items[0].Text != "End alliance" {
+		if len(m.Items) != 2 || m.Items[0].Text != m.prompts.Options().Agree {
 			t.Fatal("proposal skipped the alliance condition")
 		}
 		if accept {
@@ -128,6 +129,58 @@ func TestEnvoyRequiresEndingAnAlliance(t *testing.T) {
 				t.Fatalf("refusal: %+v", n.opinion)
 			}
 		}
+	}
+}
+
+func TestAllianceConditionAndTreatyShareIncentive(t *testing.T) {
+	for _, path := range []string{"refuse condition", "accept treaty", "accept repeat", "decline repeat"} {
+		t.Run(path, func(t *testing.T) {
+			n := bargaining()
+			_, ally := alliedPair(n)
+			n.rival.DeclareWar(ally)
+			m := testAudience(t, n)
+			m.prompts = dialogue.ReadPrompts(nil)
+			exits := 0
+			m.exit = func() { exits++ }
+			e := &Envoy{Rival: n.rival, wizards: []*player.Player{n.you, n.rival, ally}, treaty: data.TreatyPact, gold: 75}
+			m.welcome(e)
+			counter := func() {
+				t.Helper()
+				m.Items[1].Action()
+				if !strings.Contains(m.Title, "75") || exits != 0 || n.you.Gold != 0 || n.opinion.Treaty != data.TreatyNone {
+					t.Fatal("missing incentive or premature agreement")
+				}
+			}
+			counter()
+			if !n.you.ProtectedFrom(ally) || m.Items[1].Text != m.prompts.Options().Cancel {
+				t.Fatal("lost ally or changed prompt before accepting")
+			}
+			if path == "refuse condition" {
+				m.Items[1].Action()
+				if exits != 1 || !n.you.ProtectedFrom(ally) || n.opinion.VisibleRelation != -100 || n.you.Gold != 0 {
+					t.Fatal("incorrect refusal of improved alliance condition")
+				}
+				return
+			}
+			m.Items[0].Action()
+			if n.you.ProtectedFrom(ally) || m.Items[1].Text != m.prompts.Options().Reject || n.you.Gold != 0 {
+				t.Fatal("expected treaty proposal before any payment")
+			}
+			if path != "accept treaty" {
+				counter()
+			}
+			if path == "decline repeat" {
+				m.Items[1].Action()
+				if exits != 1 || n.opinion.Treaty != data.TreatyNone || n.you.Gold != 0 {
+					t.Fatal("declined agreement granted an incentive")
+				}
+			} else {
+				m.Items[0].Action()
+				if exits != 1 || n.opinion.Treaty != data.TreatyPact || n.you.Gold != 75 {
+					t.Fatal("expected exactly one incentive on final acceptance")
+				}
+			}
+		})
 	}
 }
 
