@@ -1,11 +1,11 @@
 package diplomacy
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
+	"github.com/kazzmir/master-of-magic/game/magic/diplomacy/dialogue"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/spellbook"
 )
@@ -106,8 +106,7 @@ func (n negotiation) adjustInterests(penalty int) {
 	n.opinion.PeaceInterest -= penalty
 }
 func (n negotiation) impatient() bool {
-	r := n.opinion
-	return min(r.PeaceInterest, r.TradeInterest, r.TreatyInterest) < -100
+	return lowestInterest(n.opinion) < -100
 }
 func (n negotiation) proposalScore(difficulty, roll int) int {
 	r := n.opinion
@@ -132,7 +131,7 @@ func (n negotiation) consider(kind proposal, target *player.Player) response {
 	var score int
 	if kind == attackRival && n.opinion.Treaty == data.TreatyAlliance && n.you.PlayerRelations[target].Treaty == data.TreatyWar {
 		// Asking an ally to join an existing war skips the ordinary test.
-		if dice.IntN(2) == 0 {
+		if dice.IntN(8) < 4 {
 			return response{accepted: true}
 		}
 		score = -1
@@ -301,7 +300,7 @@ func (n negotiation) endAgreement() {
 	n.adjustInterests(100)
 }
 
-func (n negotiation) threaten(roll func(int) int) string {
+func (n negotiation) threaten(roll func(int) int) dialogue.Message {
 	// The audience charges the human after any war or treaty reset.
 	defer n.adjustInterests(100)
 	r := n.opinion
@@ -313,12 +312,12 @@ func (n negotiation) threaten(roll func(int) int) string {
 	switch {
 	case score < 0:
 		n.you.DeclareWar(n.rival)
-		return "You have gone too far. We are at war."
+		return dialogue.Message{Group: dialogue.War}
 	case score >= 200:
 		if spells := offers(n.rival, n.you, 0, 1); len(spells) > 0 {
 			r.PeaceCounter = 6 + roll(15)
 			n.you.LearnSpell(spells[0])
-			return fmt.Sprintf("I will teach you %s in exchange for peace.", spells[0].DisplayName())
+			return dialogue.Message{Group: dialogue.TeachSpell, Subject: spells[0].Name}
 		}
 	case score >= 90:
 		amount := (3 + roll(8)) * n.turn / 25 * 25
@@ -328,8 +327,8 @@ func (n negotiation) threaten(roll func(int) int) string {
 		if amount > 0 {
 			r.PeaceCounter = 6 + roll(15)
 			n.you.AddGold(amount)
-			return fmt.Sprintf("Take %d gold and leave my people in peace.", amount)
+			return dialogue.Message{Group: dialogue.PayGold, Gold: amount}
 		}
 	}
-	return "Your threats mean nothing to me."
+	return dialogue.Message{Group: dialogue.Defy}
 }

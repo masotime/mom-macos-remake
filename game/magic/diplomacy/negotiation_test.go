@@ -7,6 +7,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/diplomacy/dialogue"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
@@ -299,7 +300,9 @@ func TestThreatStartsWarBeforeInterestLoss(t *testing.T) {
 	n.invading, n.defending = 75, 240
 	r := n.opinion
 	r.ActionStrength = -3
-	n.threaten(func(die int) int { return die - 1 })
+	if msg := n.threaten(func(die int) int { return die - 1 }); msg.Group != dialogue.War {
+		t.Fatal("wrong response to provocation", msg)
+	}
 	if r.ActionStrength != -8 || r.Threats != 1 || r.Treaty != data.TreatyWar {
 		t.Fatal("missing threat reaction", r)
 	}
@@ -349,12 +352,21 @@ func TestThreatTributeAndTruce(t *testing.T) {
 		if tc.available {
 			n.rival.KnownSpells.AddSpell(s)
 		}
-		n.threaten(func(size int) int {
+		msg := n.threaten(func(size int) int {
 			if size == 100 {
 				return tc.die - 1
 			}
 			return 0
 		})
+		want := dialogue.Message{Group: dialogue.Defy}
+		if tc.learn {
+			want = dialogue.Message{Group: dialogue.TeachSpell, Subject: s.Name}
+		} else if tc.gold > 0 {
+			want = dialogue.Message{Group: dialogue.PayGold, Gold: tc.gold}
+		}
+		if msg != want {
+			t.Errorf("%+v: got %+v, want %+v", tc, msg, want)
+		}
 		// B49 credits the recipient without debiting the rival.
 		if n.you.Gold != tc.gold || n.rival.Gold != tc.treasury || n.opinion.PeaceCounter != tc.peace || n.you.KnownSpells.Contains(s) != tc.learn {
 			t.Errorf("%+v gave balances %d/%d, truce %d, learned %t", tc, n.you.Gold, n.rival.Gold, n.opinion.PeaceCounter, n.you.KnownSpells.Contains(s))

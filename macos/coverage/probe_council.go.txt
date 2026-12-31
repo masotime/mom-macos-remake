@@ -325,7 +325,8 @@ func (q *audit) embassy() {
 				if !r.KnownSpells.Contains(offered) || !p.KnownSpells.Contains(asked) {
 					panic("exchange did not commit")
 				}
-				click(0) // Continue
+				// Classic returns straight to the main audience menu.
+				panelPoint(-1, -1, "")
 			}
 		case 55:
 			click(0)

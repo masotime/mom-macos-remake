@@ -1,10 +1,9 @@
 package diplomacy
 
 import (
-	"fmt"
-
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
+	"github.com/kazzmir/master-of-magic/game/magic/diplomacy/dialogue"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/scale"
@@ -22,6 +21,7 @@ type DiplomaticWorld interface {
 type Envoy struct {
 	Rival    *player.Player
 	Notice   string
+	Message  dialogue.Message
 	treaty   data.TreatyType
 	gold     int
 	spell    spellbook.Spell
@@ -499,7 +499,7 @@ func (m *audienceMenu) welcome(e *Envoy) {
 		}
 	}
 	if ally != nil {
-		m.page("First, end your alliance with " + ally.Wizard.Name + ".")
+		m.question(m.line(dialogue.Message{Group: dialogue.DemandBreak, Subject: ally.Wizard.Name}))
 		m.AddItem("End alliance", true, func() {
 			m.you.BreakTreaty(ally)
 			m.incomingOffer(e)
@@ -530,11 +530,11 @@ func (m *audienceMenu) incomingOffer(e *Envoy) {
 		m.exit()
 	}
 	if e.wanted.Valid() {
-		m.welcomeExchange(e, finish)
+		m.pause(m.line(dialogue.Message{Group: dialogue.OfferTrade, Subject: e.wanted.Name}), func() { m.welcomeExchange(e, finish) }, false)
 		return
 	}
-	name := map[data.TreatyType]string{data.TreatyPact: "a wizard pact", data.TreatyAlliance: "an alliance", data.TreatyNone: "peace"}[e.treaty]
-	m.page("I propose " + name + ".")
+	group := map[data.TreatyType]dialogue.Group{data.TreatyPact: dialogue.OfferPact, data.TreatyAlliance: dialogue.OfferAlliance, data.TreatyNone: dialogue.OfferPeace}[e.treaty]
+	m.question(m.line(dialogue.Message{Group: group}))
 	accept := func(extra bool) {
 		if extra {
 			if e.gold > 0 && m.rival.Gold >= e.gold {
@@ -557,15 +557,11 @@ func (m *audienceMenu) incomingOffer(e *Envoy) {
 	}
 	m.AddItem("Accept", true, func() { accept(false) })
 	m.addExit("Decline", func() {
-		switch {
-		case e.gold > 0:
-			m.page(fmt.Sprintf("What if I include %d gold?", e.gold))
-		case e.spell.Valid():
-			m.page("I will also teach you " + e.spell.DisplayName() + ".")
-		default:
+		if e.gold <= 0 && !e.spell.Valid() {
 			finish()
 			return
 		}
+		m.question(m.prompts.Incentive(e.gold, e.spell.Name, dice.IntN))
 		m.AddItem("Accept", true, func() { accept(true) })
 		m.addExit("Decline", finish)
 	})
@@ -592,15 +588,11 @@ func (m *audienceMenu) welcomeExchange(e *Envoy, finish func()) {
 		}
 	}
 	choose = func() {
-		m.page("What will you take for " + e.wanted.DisplayName() + "?")
+		m.page(m.prompts.Receive)
 		for _, payment := range e.payments {
 			m.addSpell(payment, func() { compare(payment) })
 		}
 		m.addExit("Decline", finish)
 	}
-	if len(e.payments) == 1 {
-		compare(e.payments[0])
-	} else {
-		choose()
-	}
+	choose()
 }

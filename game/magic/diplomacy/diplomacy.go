@@ -2,7 +2,6 @@ package diplomacy
 
 import (
     "log"
-    "fmt"
     "image"
     "image/color"
 
@@ -27,6 +26,9 @@ type TalkItem struct {
 
 type Talk struct {
     Title string
+    prose bool
+    leave bool
+    titleHeight int
     UI *uilib.UI
     Font *font.Font
     TitleFont *font.Font
@@ -38,11 +40,17 @@ type Talk struct {
 func (talk *Talk) SetTitle(title string) {
     talk.Title = title
     if scale.HD { return }
-    wrap := talk.TitleFont.CreateWrappedText(float64(220), 1, title)
+    face := talk.TitleFont
+    wrap := face.CreateWrappedText(245, 1, title)
+    if wrap.TotalHeight > 42 {
+        face = talk.Font
+        wrap = face.CreateWrappedText(245, 1, title)
+    }
+    talk.titleHeight = int(wrap.TotalHeight)
 
     newElement := &uilib.UIElement{
         Draw: func(element *uilib.UIElement, screen *ebiten.Image){
-            talk.TitleFont.RenderWrapped(screen, float64(50), float64(140), wrap, font.FontOptions{Scale: scale.ScaleAmount})
+            face.RenderWrapped(screen, 38, 138, wrap, font.FontOptions{Scale: scale.ScaleAmount})
         },
     }
 
@@ -51,6 +59,8 @@ func (talk *Talk) SetTitle(title string) {
 }
 
 func (talk *Talk) Clear() {
+    talk.UI.LeftClick = nil
+    talk.prose, talk.leave = false, false
     talk.offer = false
     talk.Items = nil
     talk.UI.RemoveElements(talk.Elements)
@@ -70,16 +80,17 @@ func (talk *Talk) AddItem(item string, available bool, action func()){
         Action: action,
     })
 
-    posY := 145
+    posY := 140 + talk.titleHeight
     var rect image.Rectangle
     if scale.HD {
         rect = choiceBox(len(talk.Items)-1)
+        if talk.prose { rect = rect.Add(image.Pt(0, 38)) }
         if talk.offer {
             rect = rect.Add(image.Pt(0, 23))
             if item == "Yes" { item = "Accept trade" } else { item = "Decline" }
         }
     } else {
-        posY += len(talk.Elements) * (talk.Font.Height() + 1)
+        posY += (len(talk.Items) - 1) * (talk.Font.Height() + 1)
         textWidth := talk.Font.MeasureTextWidth(item, 1)
         rect = image.Rect(70, posY, 70 + int(textWidth), posY + talk.Font.Height())
     }
@@ -318,27 +329,13 @@ func ShowAudience(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerli
         }
     }
 
-    var talkMain func()
-
-    clickedOnce := false
-
     ui := &uilib.UI{
         Cache: cache,
         Draw: func (ui *uilib.UI, screen *ebiten.Image){
             ui.StandardDraw(screen)
         },
-        LeftClick: func(){
-            if !clickedOnce {
-                talkMain()
-                clickedOnce = true
-            }
-        },
     }
-
-    greeting := &uilib.UIElement{Escape: func(*uilib.UIElement){
-        if !clickedOnce { quit = true }
-    }}
-    ui.SetElementsFromArray([]*uilib.UIElement{greeting})
+    ui.SetElementsFromArray(nil)
 
     talk := Talk{
         UI: ui,
@@ -354,14 +351,8 @@ func ShowAudience(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerli
         speak: func(){doTalk = true},
         exit: func(){quit = true},
     }
-    talkMain = menu.main
-
-    if envoy == nil {
-        talk.Clear()
-        talk.SetTitle(fmt.Sprintf("Hail, mighty %v. I bear greetings and words of wisdom.", player.Wizard.Name))
-    } else {
-        clickedOnce = true
-        menu.welcome(envoy)
+    if !menu.open(cache, world, gameYear, envoy) {
+        return nil, nil
     }
 
     fadeOut := 0.0
@@ -407,7 +398,7 @@ func ShowAudience(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerli
 
     draw := func (screen *ebiten.Image) {
         if scale.HD {
-            drawAudience(screen, &talk, enemy, relationship, !clickedOnce, counter, counter-spoke, fadeOut)
+            drawAudience(screen, &talk, enemy, relationship, talk.leave, counter, counter-spoke, fadeOut)
             return
         }
         background, _ := imageCache.GetImage("diplomac.lbx", 0, 0)

@@ -152,17 +152,18 @@ func drawAudience(dst *ebiten.Image, talk *Talk, enemy *playerlib.Player, rel *p
 	uilib.DrawHDPanel(dst, image.Rect(0, 116, 320, 200), 1)
 	if talk.offer {
 		skin.Center(dst, "Right-click a spell for details", image.Rect(20, 176, 300, 192), 8, skin.Quiet, 1)
-	} else if len(talk.Items) == 0 {
-		lines := skin.Lines(talk.Title, 262, 10.5)
-		dy := min(15, 47/max(1, len(lines)))
-		for i, s := range lines {
-			y := 151 - dy*len(lines)/2 + i*dy
-			skin.Center(dst, s, image.Rect(20, y, 300, y+dy), min(10.5, float64(dy)*.86), skin.Cream, 1)
+	} else if talk.prose || len(talk.Items) == 0 {
+		lines, size, dy := speechLines(talk.Title)
+		for i, line := range lines {
+			y := 147 - dy*len(lines)/2 + i*dy
+			skin.Center(dst, line, image.Rect(15, y, 305, y+dy), size, skin.Cream, 1)
 		}
-		if greeting {
-			skin.Center(dst, "Click to continue   ·   Esc to leave", image.Rect(50, 174, 270, 190), 8, skin.Gold, 1)
-		} else {
-			skin.Line(dst, 90, 181, int(140-min(140, age)), .96)
+		if len(talk.Items) == 0 {
+			hint := "Click to continue"
+			if greeting {
+				hint += "   ·   Esc to leave"
+			}
+			skin.Center(dst, hint, image.Rect(50, 174, 270, 190), 8, skin.Gold, 1)
 		}
 	} else {
 		skin.Center(dst, talk.Title, image.Rect(15, 118, 305, 135), 10, skin.Gold, 1)
@@ -170,5 +171,17 @@ func drawAudience(dst *ebiten.Image, talk *Talk, enemy *playerlib.Player, rel *p
 	talk.UI.Draw(talk.UI, dst)
 	if fade > 0 {
 		skin.Fill(dst, image.Rect(0, 0, 320, 200), color.NRGBA{0, 0, 0, 255}, float32(fade))
+	}
+}
+
+// Reserve the last row for a continuation hint or two responses. Rewrap
+// long speeches at each size before reducing the type further.
+func speechLines(title string) ([]string, float64, int) {
+	for size := 10.5; ; size -= 0.5 {
+		lines := skin.Lines(title, 278, size)
+		dy := min(15, 50/max(1, len(lines)))
+		if float64(dy) >= size+1 || size <= 7.5 {
+			return lines, min(size, float64(dy)*.86), dy
+		}
 	}
 }

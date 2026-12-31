@@ -173,6 +173,9 @@ func TestIncomingProposalCosts(t *testing.T) {
 				e.treaty = data.TreatyNone
 			}
 			m.welcome(e)
+			if path == "trade" {
+				m.UI.LeftClick()
+			}
 			if path == "incentive" {
 				m.Items[1].Action() // ask for more
 				if exits != 0 || r.TreatyInterest != 0 {
@@ -259,6 +262,7 @@ func TestRivalSpellChoices(t *testing.T) {
 
 	m := testAudience(t, n)
 	m.welcome(e)
+	m.UI.LeftClick()
 	if len(m.Items) != 5 {
 		t.Fatalf("choices and decline: %d", len(m.Items))
 	}

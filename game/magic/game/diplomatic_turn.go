@@ -8,6 +8,18 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 )
 
+// Preserve slot order and the original number of wizards. Eliminated
+// rivals still count for the two-wizard dialogue rule, raiders do not.
+func (model *GameModel) DiplomaticPlayers() []*player.Player {
+	var wizards []*player.Player
+	for _, p := range model.Players {
+		if !p.IsNeutral() {
+			wizards = append(wizards, p)
+		}
+	}
+	return wizards
+}
+
 // Apply the diplomatic cost when the order is issued, independent of
 // whether or when a player sees the warning.
 func (model *GameModel) startMastery(caster *player.Player) {
