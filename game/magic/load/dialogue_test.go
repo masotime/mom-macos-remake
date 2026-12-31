@@ -37,12 +37,12 @@ func TestDialogueRecord(t *testing.T) {
 	players := []*player.Player{{}, {}, {}}
 	players[2].Wizard.Name = "Third"
 	got := d.dialogueState(1, players, cities, spells)
-	if !got.GreetingDue || got.BrokenTreaty != data.TreatyAlliance || got.FinalWar || got.SpellGift != "Gift" ||
+	if got.Greeting != player.GreetingDue || got.BrokenTreaty != data.TreatyAlliance || got.FinalWar || got.SpellGift != "Gift" ||
 		got.Pending.Group != dialogue.CitySpell || got.Pending.Subject != "Curse" || got.Pending.City != "Highport" ||
 		got.Reply.Group != 61 || got.Reply.CitySize != "City" || got.Bounty.Gold != 75 || got.Bounty.Subject != "Third" {
 		t.Fatalf("lost diplomacy fields: %+v", got)
 	}
-	if next := d.dialogueState(2, players, nil, spells); next.GreetingDue || !next.FinalWar {
+	if next := d.dialogueState(2, players, nil, spells); next.Greeting != player.GreetingDone || !next.FinalWar {
 		t.Fatal(next)
 	}
 }

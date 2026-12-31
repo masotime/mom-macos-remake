@@ -7,17 +7,35 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 )
 
+// Older native campaigns only recorded awareness. A missing field
+// means the introduction has already been handled for known wizards.
+type GreetingState uint8
+
+const (
+	GreetingDone GreetingState = iota
+	ContactMade
+	GreetingDue
+)
+
 // DialogueState belongs to the listener's record of the speaker. Keep the
 // event separate from the randomly chosen wording, including across saves.
 // Zero state means no outstanding business for existing native campaigns.
 type DialogueState struct {
-	GreetingDue  bool
+	Greeting     GreetingState
 	FinalWar     bool
 	Pending      dialogue.Message
 	Reply        dialogue.Message
 	Bounty       dialogue.Message
 	BrokenTreaty data.TreatyType
 	SpellGift    string
+}
+
+// SetMessage mirrors the presence bit used by older native saves.
+// Clearing a line does not clear the reaction against which a later
+// incident competes in the same month.
+func (r *Relationship) SetMessage(m dialogue.Message) {
+	r.Dialogue.Pending = m
+	r.PendingAction = m.Group != 0
 }
 
 // 1.31 uses the sum for Life and the larger count for Death and Chaos.
@@ -194,10 +212,10 @@ func (p *Player) RecoverInterestWith(other *Player) {
 		b.recoverInterest(p.IsAI(), dice.IntN)
 	}
 	// Discard the amount and message even if no meeting took place.
-	a.PendingAction, a.ActionStrength = false, 0
-	b.PendingAction, b.ActionStrength = false, 0
 	for _, r := range []*Relationship{a, b} {
-		r.Dialogue.Pending, r.Dialogue.Bounty = dialogue.Message{}, dialogue.Message{}
+		r.SetMessage(dialogue.Message{})
+		r.ActionStrength = 0
+		r.Dialogue.Bounty = dialogue.Message{}
 	}
 }
 
@@ -290,8 +308,7 @@ func (p *Player) ReactToIncident(actor *Player, message dialogue.Message, amount
 		}
 		if actor.IsHuman() && message.Group != 0 && max(delta, -delta) > max(back.ActionStrength, -back.ActionStrength) {
 			back.ActionStrength = delta
-			back.Dialogue.Pending = message
-			back.PendingAction = true
+			back.SetMessage(message)
 		}
 	}
 	switch r.Treaty {

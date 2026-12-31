@@ -37,14 +37,8 @@ func (m *audienceMenu) open(cache *lbx.LbxCache, world World, year int, e *Envoy
 		}
 		return true
 	}
-	if e.Message.Group != 0 {
-		if e.Message.Group == dialogue.Bounty {
-			m.pause(m.line(dialogue.Message{Group: dialogue.Warm}), func() { m.pause(m.line(e.Message), m.exit, false) }, false)
-		} else {
-			m.pause(m.line(e.Message), m.exit, true)
-		}
-	} else if e.Notice != "" {
-		m.pause(e.Notice, m.exit, true)
+	if !e.proposal() {
+		m.welcome(e)
 	} else {
 		// Escape advances a visiting wizard's opening like a click.
 		// No agreement is made until the player chooses it explicitly.

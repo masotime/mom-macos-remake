@@ -78,12 +78,19 @@ func (d *DiplomacyData) dialogueState(j int, players []*player.Player, cities []
 		return m
 	}
 	state := player.DialogueState{
-		GreetingDue:  d.ContactProgress[j] == 1 || (d.ContactProgress[j] == 0 && d.Contacted[j] == 1),
 		FinalWar:     d.DiplomacyStatus[j] == finalWar,
 		Pending:      message(dialogue.Group(d.Action[j])),
 		Reply:        message(dialogue.Group(d.ReplyMessage[j])),
 		BrokenTreaty: importedTreaty(d.BrokenTreaty[j]),
 		SpellGift:    spell(d.TributeSpell[j]),
+	}
+	switch d.ContactProgress[j] {
+	case 0:
+		if d.Contacted[j] == 1 {
+			state.Greeting = player.ContactMade
+		}
+	case 1:
+		state.Greeting = player.GreetingDue
 	}
 	if d.PendingProposal[j] != 0 {
 		state.Bounty = message(dialogue.Bounty)

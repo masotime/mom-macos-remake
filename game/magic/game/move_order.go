@@ -132,7 +132,7 @@ func (game *Game) orderMove(yield coroutine.YieldFunc, owner *player.Player, tar
 		owner.RefreshGarrison(x, y, plane)
 		owner.RefreshGarrison(target.X, target.Y, plane)
 		owner.UpdateFogVisibility()
-		game.discoverWizards(yield)
+		game.discoverWizards()
 		game.RefreshUI()
 		return
 	}

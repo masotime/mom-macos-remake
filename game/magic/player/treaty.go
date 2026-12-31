@@ -122,7 +122,16 @@ func (p *Player) DeclareWar(other *Player) {
 	if p == other || p.IsNeutral() || other.IsNeutral() || p.Defeated || other.Defeated {
 		return
 	}
+	newA, newB := !p.IsAwareOf(other), !other.IsAwareOf(p)
 	a, b := p.treatyPair(other)
+	// A first encounter in battle still gets an introduction. Moving
+	// straight to "due" keeps the contact pass from undoing this war.
+	if p.IsHuman() && (newA || a.Dialogue.Greeting == ContactMade) {
+		a.Dialogue.Greeting = GreetingDue
+	}
+	if other.IsHuman() && (newB || b.Dialogue.Greeting == ContactMade) {
+		b.Dialogue.Greeting = GreetingDue
+	}
 	if a.Treaty == data.TreatyWar {
 		return
 	}

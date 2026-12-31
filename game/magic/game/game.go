@@ -3537,7 +3537,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, order *GameEvent
                     stack.Move(step.X - stack.X(), step.Y - stack.Y(), terrainCost, game.Model.GetNormalizeCoordinateFunc())
                     game.showMovement(yield, oldX, oldY, stack, true)
                     game.Model.scoutArrival(player, stack)
-                    game.discoverWizards(yield)
+                    game.discoverWizards()
 
                     stack.ExhaustMoves()
                     state := game.doEncounter(yield, player, stack, encounter, mapUse, stack.X(), stack.Y())
@@ -3562,7 +3562,7 @@ func (game *Game) doMoveSelectedUnit(yield coroutine.YieldFunc, order *GameEvent
             stack.Move(step.X - stack.X(), step.Y - stack.Y(), terrainCost, game.Model.GetNormalizeCoordinateFunc())
             game.showMovement(yield, oldX, oldY, stack, true)
             game.Model.scoutArrival(player, stack)
-            metWizard := game.discoverWizards(yield)
+            metWizard := game.discoverWizards()
 
             if entityInfo.ContainsEnemy(stack.X(), stack.Y(), stack.Plane(), player) {
                 // doCombat assembles the full garrison from this stack and its location.
@@ -3647,7 +3647,7 @@ func (game *Game) InOverworldArea(x int, y int) bool {
 func (game *Game) doPlayerUpdate(yield coroutine.YieldFunc, player *playerlib.Player) {
     // log.Printf("Game.Update")
     if scale.Wide && game.handleHD(yield, player) { return }
-    game.discoverWizards(yield)
+    game.discoverWizards()
     keys := make([]ebiten.Key, 0)
     keys = inpututil.AppendJustPressedKeys(keys)
 
@@ -3883,7 +3883,7 @@ func (handlers *GameMoveHandlers) DefeatCity(player *playerlib.Player, stack *pl
 }
 
 func (handlers *GameMoveHandlers) DiscoverWizards() {
-    handlers.Game.discoverWizards(handlers.Yield)
+    handlers.Game.discoverWizards()
 }
 
 func MakeMoveHandlers(game *Game, yield coroutine.YieldFunc) MovementHandler {
@@ -4064,7 +4064,7 @@ func (game *Game) doAiUpdate(yield coroutine.YieldFunc, player *playerlib.Player
         player.AIBehavior.PostUpdate(player, game.Model)
     }
 
-    game.discoverWizards(yield)
+    game.discoverWizards()
 
     // if len(decisions) == 0 {
         game.advanceTurn(yield)

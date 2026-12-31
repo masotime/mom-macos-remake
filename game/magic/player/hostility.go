@@ -20,8 +20,12 @@ func (p *Player) AttackedBy(other *Player) {
 	if other == nil || other == p || other.IsNeutral() || p.IsNeutral() {
 		return
 	}
+	newContact := p.IsHuman() && !p.IsAwareOf(other)
 	p.AwarePlayer(other)
 	r := p.PlayerRelations[other]
+	if newContact {
+		r.Dialogue.Greeting = ContactMade
+	}
 	// This assignment can even lower a previous hostility level.
 	switch r.Treaty {
 	case data.TreatyAlliance:

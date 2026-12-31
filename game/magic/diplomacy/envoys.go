@@ -1,6 +1,7 @@
 package diplomacy
 
 import (
+	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/diplomacy/dialogue"
@@ -20,7 +21,6 @@ type DiplomaticWorld interface {
 // An offer cannot spend or teach anything until the human accepts it.
 type Envoy struct {
 	Rival    *player.Player
-	Notice   string
 	Message  dialogue.Message
 	treaty   data.TreatyType
 	gold     int
@@ -30,16 +30,42 @@ type Envoy struct {
 	wizards  []*player.Player
 }
 
+func (e *Envoy) terms() dialogue.Message {
+	if e.wanted.Valid() {
+		return dialogue.Message{Group: dialogue.OfferTrade, Subject: e.wanted.Name}
+	}
+	switch e.treaty {
+	case data.TreatyPact:
+		return dialogue.Message{Group: dialogue.OfferPact}
+	case data.TreatyAlliance:
+		return dialogue.Message{Group: dialogue.OfferAlliance}
+	default:
+		return dialogue.Message{Group: dialogue.OfferPeace}
+	}
+}
+
+func (e *Envoy) queue(human *player.Player) *Envoy {
+	e.Message = e.terms()
+	human.PlayerRelations[e.Rival].SetMessage(e.Message)
+	return e
+}
+
+func (e *Envoy) proposal() bool {
+	// Don't turn an incomplete notice from an imported save into a
+	// different bargain. Normal proposals carry their actual terms.
+	return e.Message.Group == 0 || e.Message.Group == dialogue.Bounty || e.Message == e.terms()
+}
+
 func active(p *player.Player) bool {
 	return p != nil && !p.IsNeutral() && !p.Banished && !p.Defeated && p.FindFortressCity() != nil
 }
 
-func population(p *player.Player) int {
+func populationRating(p *player.Player) int {
 	pop := 0
 	for _, c := range p.Cities {
 		pop += c.Citizens()
 	}
-	return pop
+	return pop / 10
 }
 
 // WIZARDS.EXE 0x67B55 and 0x67B94 use identical thresholds.
@@ -84,7 +110,7 @@ func betweenComputers(a, b *player.Player, world DiplomaticWorld, roll func(int)
 func warCount(p *player.Player) int {
 	n := 0
 	for other, r := range p.PlayerRelations {
-		if r.Treaty == data.TreatyWar && !other.Defeated {
+		if r.Treaty == data.TreatyWar && !other.IsNeutral() {
 			n++
 		}
 	}
@@ -93,10 +119,18 @@ func warCount(p *player.Player) int {
 
 func moveTowardsWar(target, rival *player.Player, difficulty int, roll func(int) int) {
 	r := target.PlayerRelations[rival]
-	if r.PeaceCounter > 0 || r.Treaty == data.TreatyWar {
+	if r.PeaceCounter > 0 {
 		return
 	}
-	if r.Treaty == data.TreatyNone {
+	if r.Treaty != data.TreatyAlliance && r.Treaty != data.TreatyPact {
+		if target.IsHuman() {
+			group := dialogue.War
+			if r.VisibleRelation >= 0 {
+				group = dialogue.EndOfPeace
+			}
+			r.SetMessage(dialogue.Message{Group: group})
+			r.ActionStrength = 10000
+		}
 		rival.DeclareWar(target)
 		return
 	}
@@ -104,8 +138,12 @@ func moveTowardsWar(target, rival *player.Player, difficulty int, roll func(int)
 		return
 	}
 	expansion := rival.Objective == player.Expansionist
-	if (r.Treaty == data.TreatyAlliance && (roll(4) == 0 || expansion && roll(2) == 0)) ||
+	if (r.Treaty == data.TreatyAlliance && (roll(4) == 0 || roll(2) == 0 && expansion)) ||
 		(r.Treaty == data.TreatyPact && (roll(2) == 0 || expansion)) {
+		if target.IsHuman() {
+			r.SetMessage(dialogue.Message{Group: dialogue.Withdraw})
+			r.ActionStrength = 10000
+		}
 		rival.BreakTreaty(target)
 		r.VisibleRelation = min(30, r.VisibleRelation)
 		rival.PlayerRelations[target].VisibleRelation = r.VisibleRelation
@@ -119,37 +157,35 @@ func needForWar(world DiplomaticWorld, human, target, rival *player.Player, roll
 	}
 	level := int(world.GetDifficulty())
 	if rival.Personality == player.Chaotic && roll(300) < level {
+		if target.IsHuman() {
+			r.SetMessage(dialogue.Message{Group: dialogue.Whim})
+			r.ActionStrength = 2000
+		}
 		rival.DeclareWar(target)
-		return
-	}
-	// The military, alliance and opinion checks are independent. An
-	// earlier attempt can fail or just dissolve a pact, leaving the
-	// next check free to act on the new treaty status.
-	for i := range 2 {
-		if roll(20) != 0 {
-			continue
-		}
-		if i == 0 && (rival.Personality == player.Lawful || (rival.Objective != player.Militarist && rival.Objective != player.Expansionist)) {
-			continue
-		}
-		n := negotiation{you: target, rival: rival}
-		n.measureForces(world)
-		if n.militaryModifier(true)+r.VisibleRelation+r.HiddenRelation+rival.Personality.Modifier() <= -150 {
-			moveTowardsWar(target, rival, level, roll)
-			if r.Treaty == data.TreatyWar {
-				return
+	} else {
+		// The military, alliance and opinion checks are independent. An
+		// earlier attempt can fail or just dissolve a pact, leaving the
+		// next check free to act on the new treaty status.
+		for i := range 2 {
+			if roll(20) != 0 {
+				continue
+			}
+			if i == 0 && (rival.Personality == player.Lawful || (rival.Objective != player.Militarist && rival.Objective != player.Expansionist)) {
+				continue
+			}
+			n := negotiation{you: target, rival: rival}
+			n.measureForces(world)
+			if n.militaryModifier(true)+r.VisibleRelation+r.HiddenRelation+rival.Personality.Modifier() <= -150 {
+				moveTowardsWar(target, rival, level, roll)
 			}
 		}
 	}
-	for ally, relation := range human.PlayerRelations {
-		if relation.Treaty != data.TreatyWar || ally == rival || r.Treaty == data.TreatyAlliance {
+	for _, ally := range human.GetKnownPlayers() {
+		if !hasTreaty(human, ally, data.TreatyWar) || ally == rival || human.PlayerRelations[ally].Dialogue.FinalWar {
 			continue
 		}
-		if partner := rival.PlayerRelations[ally]; partner != nil && partner.Treaty == data.TreatyAlliance && roll(10) == 0 {
+		if partner := rival.PlayerRelations[ally]; partner != nil && partner.Treaty == data.TreatyAlliance && roll(10) == 0 && !hasTreaty(rival, target, data.TreatyAlliance) {
 			moveTowardsWar(target, rival, level, roll)
-			if r.Treaty == data.TreatyWar {
-				return
-			}
 		}
 	}
 	if level >= 2 && warCount(human) < level && r.VisibleRelation < -30 && roll(15) < -r.VisibleRelation/10 {
@@ -159,7 +195,10 @@ func needForWar(world DiplomaticWorld, human, target, rival *player.Player, roll
 
 // A formation at an open tower can threaten cities on either plane.
 // Use wrapped Chebyshev distance. Workers and settlers do not count.
-func trespassing(world DiplomaticWorld, owner, visitor *player.Player) bool {
+func threatenedCity(world DiplomaticWorld, owner, visitor *player.Player) *city.City {
+	// The first qualifying city in slot order supplies the name. Imported
+	// towns retain their old slots in Founded, even across ownership changes.
+	towns := owner.GetCities()
 	for _, stack := range visitor.Stacks {
 		soldiers := false
 		for _, u := range stack.Units() {
@@ -175,48 +214,59 @@ func trespassing(world DiplomaticWorld, owner, visitor *player.Player) bool {
 		if board == nil {
 			continue
 		}
-		for _, city := range owner.Cities {
+		for _, city := range towns {
 			if city.Plane != stack.Plane() && !board.HasOpenTower(stack.X(), stack.Y()) {
 				continue
 			}
 			dx, dy := board.XDistance(city.X, stack.X()), city.Y-stack.Y()
 			if max(dx, -dx, dy, -dy) < 3 {
-				return true
+				return city
 			}
 		}
 	}
-	return false
+	return nil
 }
 
-func borderIncident(world DiplomaticWorld, rival, visitor *player.Player, violation bool) string {
+// 1.31 routes even the first warning through Change_Relations. A small
+// penalty can round to zero or lose to an earlier reaction. The warning
+// counter advances either way.
+func borderIncident(world DiplomaticWorld, rival, visitor *player.Player, town *city.City, roll func(int) int) {
 	r := visitor.PlayerRelations[rival]
-	if !violation || r.Treaty == data.TreatyWar {
-		r.WarningCounter = 0
-		return ""
+	if r.Treaty == data.TreatyWar {
+		return
 	}
-	if r.Treaty == data.TreatyAlliance || r.Treaty == data.TreatyPact {
-		r.WarningCounter++
+	if town == nil {
+		r.WarningCounter = 0
+		return
+	}
+	turn, difficulty := world.GetTurnNumber(), int(world.GetDifficulty())
+	warn := func(group dialogue.Group, loss int) {
+		rival.ReactToIncident(visitor, dialogue.Message{Group: group, City: town.Name}, -loss, turn, difficulty)
+	}
+	if r.Treaty == data.TreatyPact || r.Treaty == data.TreatyAlliance {
 		switch r.WarningCounter {
+		case 0:
+			warn(dialogue.NearCity, 1+roll(5))
+			r.WarningCounter = 1
 		case 1:
-			rival.AdjustDiplomaticRelation(visitor, -1-dice.IntN(5), world.GetTurnNumber(), int(world.GetDifficulty()))
-			return "Withdraw your soldiers at least three squares from my cities, or our treaty will end."
-		case 2:
-			return ""
+			r.WarningCounter = 2
 		default:
 			r.WarningCounter = 0
-			rival.AdjustDiplomaticRelation(visitor, -5, world.GetTurnNumber(), int(world.GetDifficulty()))
+			warn(dialogue.Broken, 5)
 			rival.BreakTreaty(visitor)
-			return "Your army stayed within my borders. Our agreement is over."
+			visitor.BreakTreaty(rival)
 		}
+		return
 	}
 	r.WarningCounter = 0
-	if dice.IntN(100) < 5 {
-		rival.AdjustDiplomaticRelation(visitor, -1-dice.IntN(5), world.GetTurnNumber(), int(world.GetDifficulty()))
-		if dice.IntN(5) == 0 {
-			return "Keep your soldiers away from my cities."
+	if roll(100) < 5 {
+		loss := 1 + roll(5)
+		if roll(5) == 0 {
+			warn(dialogue.NearCity, loss)
+		} else {
+			rival.AdjustDiplomaticRelation(visitor, -loss, turn, difficulty)
 		}
 	}
-	return ""
 }
 
 func positiveEnvoy(human, rival *player.Player, roll func(int) int) *Envoy {
@@ -232,15 +282,12 @@ func positiveEnvoy(human, rival *player.Player, roll func(int) int) *Envoy {
 	if proposal != nil {
 		return proposal
 	}
-	if r.Treaty == data.TreatyWar {
-		return nil
-	}
 	if score+1+roll(100) >= 25 {
 		if offer, found := rivalExchange(human, rival, roll); found {
 			return offer
 		}
 	}
-	if r.VisibleRelation > 0 && r.Treaty == data.TreatyNone && population(human) > population(rival) {
+	if r.VisibleRelation > 0 && r.Treaty == data.TreatyNone && populationRating(human) > populationRating(rival) {
 		return &Envoy{Rival: rival, treaty: data.TreatyPact}
 	}
 	return nil
@@ -317,65 +364,6 @@ func respondToOffense(human, rival *player.Player, strength int, roll func(int) 
 	}
 }
 
-func considerPeace(r *player.Relationship, modifier, strength int, roll func(int) int) bool {
-	if strength == 0 {
-		return false
-	}
-	// Negative incidents use the offense gate even at war. Other
-	// reactions first test willingness to discuss a peace treaty.
-	if strength < 0 {
-		if r.Threats == 0 && 1+roll(75) >= -2*strength {
-			return false
-		}
-	} else if 31+roll(100) >= r.PeaceInterest {
-		return false
-	}
-	mood := r.HiddenRelation + r.VisibleRelation + modifier
-	return mood+1+roll(100)+r.PeaceInterest >= 50 && roll(8) == 0
-}
-
-func responseToPlayer(human, rival *player.Player, turn int) *Envoy {
-	r := human.PlayerRelations[rival]
-	v := r.ActionStrength
-	if r.Treaty == data.TreatyWar {
-		if considerPeace(r, rival.Personality.Modifier(), v, dice.IntN) {
-			return &Envoy{Rival: rival, treaty: data.TreatyNone}
-		}
-		return nil
-	}
-	if v < 0 {
-		if r.PeaceCounter == 0 && (r.Threats > 0 || 1+dice.IntN(75) < -2*v) {
-			respondToOffense(human, rival, v, dice.IntN)
-		}
-		return nil
-	}
-	chance := 2 * v
-	if r.Threats == 0 {
-		chance += 3
-	}
-	if dice.IntN(100)+1 < chance && dice.IntN(4) == 0 {
-		if r.Threats > 0 {
-			r.Threats = 0
-			return nil
-		}
-		if offer := positiveEnvoy(human, rival, dice.IntN); offer != nil {
-			if offer.wanted.Valid() {
-				return offer
-			}
-			count := population(rival)
-			if count > 0 && rival.Personality > player.Ruthless && dice.IntN(100) < population(human)*30/count && dice.IntN(8) == 0 {
-				if dice.IntN(4) != 0 {
-					offer.gold = min(rival.Gold, (count/(dice.IntN(3)+2)+turn)/25*25)
-				} else if spells := offers(rival, human, 0, 1); len(spells) > 0 {
-					offer.spell = spells[0]
-				}
-			}
-			return offer
-		}
-	}
-	return nil
-}
-
 // Player numbers in the DOS diplomacy loops visit each ordered pair.
 func computerDiplomacy(world DiplomaticWorld, players []*player.Player, roll func(int) int) {
 	human := players[0]
@@ -391,48 +379,47 @@ func computerDiplomacy(world DiplomaticWorld, players []*player.Player, roll fun
 			betweenComputers(a, b, world, roll)
 			breakConflictingAlliances(players)
 			needForWar(world, human, a, b, roll)
-			borderIncident(world, b, a, trespassing(world, b, a))
+			borderIncident(world, b, a, threatenedCity(world, b, a), roll)
 		}
 	}
 	joinWars(players)
 }
 
 func Negotiate(world DiplomaticWorld, players []*player.Player) []*Envoy {
-	if len(players) < 2 || players[0].Banished {
+	if len(players) < 2 {
 		return nil
 	}
 	human := players[0]
+	if human.IsHuman() {
+		queueGreetings(human)
+	}
+	if human.Banished || human.CastingSpell.Name == "Spell of Return" {
+		return nil
+	}
 	computerDiplomacy(world, players, dice.IntN)
 	if !human.IsHuman() || !active(human) {
 		return nil
 	}
 	player.ClampTreatyInterests(players)
 	var events []*Envoy
-	for _, rival := range players {
-		if rival == human || !active(rival) || !human.IsAwareOf(rival) || !rival.IsAwareOf(human) {
+	for _, rival := range players[1:] {
+		r := human.PlayerRelations[rival]
+		if r == nil || !active(rival) || r.Dialogue.FinalWar {
 			continue
 		}
-		r := human.PlayerRelations[rival]
-		old := r.Treaty
-		if envoy := responseToPlayer(human, rival, int(world.GetTurnNumber())); envoy != nil {
+		envoy := responseToPlayer(human, rival, int(world.GetTurnNumber()), dice.IntN)
+		if envoy == nil {
+			needForWar(world, human, human, rival, dice.IntN)
+			if r.Dialogue.Pending.Group == 0 {
+				borderIncident(world, rival, human, threatenedCity(world, rival, human), dice.IntN)
+			}
+			if r.Dialogue.Pending.Group != 0 {
+				envoy = &Envoy{Rival: rival, Message: r.Dialogue.Pending}
+			}
+		}
+		if envoy != nil && envoy.Message.Group != dialogue.Thanks && envoy.Message.Group != dialogue.RememberGift {
 			envoy.wizards = players
 			events = append(events, envoy)
-			continue
-		}
-		if r.Treaty == old {
-			needForWar(world, human, human, rival, dice.IntN)
-		}
-		var notice string
-		if r.Treaty != old {
-			notice = "I am ending our treaty."
-			if r.Treaty == data.TreatyWar {
-				notice = "I declare war on you."
-			}
-		} else {
-			notice = borderIncident(world, rival, human, trespassing(world, rival, human))
-		}
-		if notice != "" {
-			events = append(events, &Envoy{Rival: rival, Notice: notice})
 		}
 	}
 	return events
@@ -485,9 +472,8 @@ func breakConflictingAlliances(wizards []*player.Player) {
 }
 
 func (m *audienceMenu) welcome(e *Envoy) {
-	if e.Notice != "" {
-		m.page(e.Notice)
-		m.addExit("Continue", m.exit)
+	if !e.proposal() {
+		m.pause(m.line(e.Message), m.exit, true)
 		return
 	}
 	// Recheck alliances at the audience, since an earlier envoy can
@@ -520,6 +506,8 @@ func (m *audienceMenu) incomingOffer(e *Envoy) {
 	finish := func() {
 		m.adjustInterests(10)
 		switch {
+		case e.Message.Group == dialogue.Bounty:
+			// This unused proposal has no extra cost in 1.31.
 		case e.wanted.Valid():
 			m.opinion.TradeInterest -= 21 + dice.IntN(30)
 		case e.treaty == data.TreatyNone:
@@ -529,16 +517,21 @@ func (m *audienceMenu) incomingOffer(e *Envoy) {
 		}
 		m.exit()
 	}
-	if e.wanted.Valid() {
-		m.pause(m.line(dialogue.Message{Group: dialogue.OfferTrade, Subject: e.wanted.Name}), func() { m.welcomeExchange(e, finish) }, false)
+	if e.Message.Group == dialogue.Bounty {
+		// DOS allows acknowledgement, with no choice to take the bounty.
+		m.pause(m.line(e.Message), finish, false)
 		return
 	}
-	group := map[data.TreatyType]dialogue.Group{data.TreatyPact: dialogue.OfferPact, data.TreatyAlliance: dialogue.OfferAlliance, data.TreatyNone: dialogue.OfferPeace}[e.treaty]
-	m.question(m.line(dialogue.Message{Group: group}))
+	if e.wanted.Valid() {
+		m.pause(m.line(e.terms()), func() { m.welcomeExchange(e, finish) }, false)
+		return
+	}
+	m.question(m.line(e.terms()))
 	accept := func(extra bool) {
 		if extra {
-			if e.gold > 0 && m.rival.Gold >= e.gold {
-				m.rival.Gold -= e.gold
+			if e.gold > 0 {
+				// As with tribute obtained by threats, DOS credits the
+				// amount quoted without debiting the rival's treasury.
 				m.you.AddGold(e.gold)
 			}
 			if e.spell.Valid() && m.rival.CanOfferSpell(m.you, e.spell) {

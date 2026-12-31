@@ -6,6 +6,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/building"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/diplomacy/dialogue"
 	"github.com/kazzmir/master-of-magic/game/magic/maplib"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
@@ -30,25 +31,35 @@ func TestBorderIncidents(t *testing.T) {
 	w := sampleWorld{board: &maplib.Map{Map: terrain.MakeMap(8, 12)}}
 	c := city.MakeCity("Far", 1, 2, data.RaceHighMen, nil, nil, nil, nil)
 	n.rival.AddCity(c)
+	nearer := city.MakeCity("Near", 0, 3, data.RaceHighMen, nil, nil, nil, nil)
+	nearer.Founded = c.Founded + 1
+	n.rival.AddCity(nearer)
 	n.you.AddUnit(units.MakeOverworldUnit(units.HighMenSettlers, 11, 4, data.PlaneArcanus))
 	n.you.AddUnit(units.MakeOverworldUnit(units.HighMenEngineer, 11, 4, data.PlaneArcanus))
 	n.you.AddUnit(units.MakeOverworldUnit(units.HighMenSwordsmen, 1, 3, data.PlaneMyrror))
-	if trespassing(w, n.rival, n.you) {
+	if threatenedCity(w, n.rival, n.you) != nil {
 		t.Error("workers or other plane counted")
 	}
 	n.you.AddUnit(units.MakeOverworldUnit(units.HighMenSwordsmen, 11, 4, data.PlaneArcanus))
-	if !trespassing(w, n.rival, n.you) {
+	if threatenedCity(w, n.rival, n.you) != c {
 		t.Fatal("missed wrapped diagonal")
 	}
-	if borderIncident(w, n.rival, n.you, true) == "" {
-		t.Fatal("no warning")
+	roll := func(int) int { return 0 }
+	borderIncident(w, n.rival, n.you, c, roll)
+	if m := n.opinion.Dialogue.Pending; m.Group != dialogue.NearCity || m.City != "Far" {
+		t.Fatal("no warning", m)
 	}
-	borderIncident(w, n.rival, n.you, false)
+	n.you.RecoverInterestWith(n.rival)
+	borderIncident(w, n.rival, n.you, nil, roll)
 	if n.opinion.WarningCounter != 0 {
 		t.Error("withdrawing should reset warning")
 	}
-	for range 2 {
-		borderIncident(w, n.rival, n.you, true)
+	for _, want := range []dialogue.Group{dialogue.NearCity, 0} {
+		borderIncident(w, n.rival, n.you, c, roll)
+		if n.opinion.Dialogue.Pending.Group != want {
+			t.Fatal("warning sequence", n.opinion)
+		}
+		n.you.RecoverInterestWith(n.rival)
 	}
 	if !n.you.ProtectedFrom(n.rival) {
 		t.Fatal("ended pact before third turn")
@@ -57,8 +68,29 @@ func TestBorderIncidents(t *testing.T) {
 	if n.opinion.WarningCounter != 2 {
 		t.Fatal("upgrading the pact erased ongoing border warnings")
 	}
-	if borderIncident(w, n.rival, n.you, true) == "" || n.you.ProtectedFrom(n.rival) {
+	borderIncident(w, n.rival, n.you, c, roll)
+	if n.opinion.Dialogue.Pending.Group != dialogue.Broken || n.you.ProtectedFrom(n.rival) || n.opinion.Dialogue.BrokenTreaty != data.TreatyAlliance {
 		t.Fatal("ignored prolonged violation")
+	}
+}
+
+func TestBorderWarningKeepsStrongerReaction(t *testing.T) {
+	n := bargaining()
+	n.you.SignTreaty(n.rival, data.TreatyPact)
+	w := sampleWorld{board: &maplib.Map{Map: terrain.MakeMap(8, 12)}}
+	first := &city.City{Name: "Old", X: 2, Y: 2, Founded: 3, Plane: data.PlaneMyrror}
+	n.rival.AddCity(&city.City{Name: "New", X: 1, Y: 1, Founded: 9, Plane: first.Plane})
+	n.rival.AddCity(first)
+	n.you.AddUnit(units.MakeOverworldUnit(units.HighMenSwordsmen, 1, 0, first.Plane))
+	if town := threatenedCity(w, n.rival, n.you); town != first {
+		t.Fatal("should warn about the first town in slot order")
+	}
+	previous := dialogue.Message{Group: dialogue.CitySpell, City: "Elsewhere", Subject: "Curse"}
+	n.opinion.SetMessage(previous)
+	n.opinion.ActionStrength = -30
+	borderIncident(w, n.rival, n.you, first, func(int) int { return 0 })
+	if n.opinion.Dialogue.Pending != previous || n.opinion.WarningCounter != 1 {
+		t.Fatal("the warning should count even if it loses to another reaction", n.opinion)
 	}
 }
 
@@ -148,7 +180,7 @@ func TestConflictingComputerAlliances(t *testing.T) {
 }
 
 func TestIncomingProposalCosts(t *testing.T) {
-	for _, path := range []string{"notice", "decline", "incentive", "trade", "reject peace", "accept peace", "friendly peace"} {
+	for _, path := range []string{"notice", "bounty", "decline", "incentive", "trade", "reject peace", "accept peace", "friendly peace"} {
 		t.Run(path, func(t *testing.T) {
 			n := bargaining()
 			r := n.opinion
@@ -158,7 +190,9 @@ func TestIncomingProposalCosts(t *testing.T) {
 			m.exit = func() { exits++ }
 			switch path {
 			case "notice":
-				e.Notice = "Hello"
+				e.Message.Group = dialogue.Introduction
+			case "bounty":
+				e.Message = dialogue.Message{Group: dialogue.Bounty, Subject: "Third", Gold: 25}
 			case "trade":
 				e.wanted = spellbook.Spell{Name: "A", Magic: data.ArcaneMagic}
 				e.payments = []spellbook.Spell{{Name: "B", Magic: data.ArcaneMagic}}
@@ -182,7 +216,9 @@ func TestIncomingProposalCosts(t *testing.T) {
 					t.Fatal("charged before the final answer")
 				}
 			}
-			if path == "decline" || path == "trade" || path == "reject peace" {
+			if path == "notice" || path == "bounty" {
+				m.UI.LeftClick()
+			} else if path == "decline" || path == "trade" || path == "reject peace" {
 				m.Items[1].Action()
 			} else {
 				m.Items[0].Action()
@@ -195,6 +231,10 @@ func TestIncomingProposalCosts(t *testing.T) {
 			case "notice":
 				if a != 0 || b != 0 || c != 0 {
 					t.Fatal("charged for a notice")
+				}
+			case "bounty":
+				if a != -10 || b != -10 || c != -10 || n.opinion.Treaty != data.TreatyNone {
+					t.Fatal("wrong cost or action for a bounty")
 				}
 			case "trade":
 				if a != -10 || b < -60 || b > -31 || c != -10 {
@@ -327,7 +367,7 @@ func TestOffenseEscalatesFromWarningToBrokenPactToWar(t *testing.T) {
 	r.TreatyInterest = -200
 	for i, want := range []data.TreatyType{data.TreatyPact, data.TreatyNone, data.TreatyWar} {
 		r.ActionStrength = -130 // guarantee the reaction and any war roll
-		responseToPlayer(n.you, n.rival, 10+i)
+		responseToPlayer(n.you, n.rival, 10+i, func(int) int { return 0 })
 		if r.Treaty != want || r.Threats != []int{1, 2, 1}[i] {
 			t.Fatalf("incident %d: treaty %v, threats %d", i+1, r.Treaty, r.Threats)
 		}
@@ -340,30 +380,34 @@ func TestOffenseCountsEvenWhenWarRollFails(t *testing.T) {
 	r := n.opinion
 	r.TreatyInterest, r.VisibleRelation = -200, -74
 	r.ActionStrength, r.Threats = -1, 2
-	responseToPlayer(n.you, n.rival, 10)
+	responseToPlayer(n.you, n.rival, 10, func(int) int { return 0 })
 	if r.Treaty == data.TreatyWar || r.Threats != 3 {
 		t.Fatalf("failed war roll: treaty %v, threats %d", r.Treaty, r.Threats)
 	}
 	r.VisibleRelation, r.ActionStrength, r.Threats = -75, -130, 0
-	responseToPlayer(n.you, n.rival, 11)
+	responseToPlayer(n.you, n.rival, 11, func(int) int { return 0 })
 	if r.Treaty != data.TreatyWar {
 		t.Fatal("an already hostile wizard waited for another warning")
 	}
 }
 
 func TestPeaceAfterIncident(t *testing.T) {
-	r := &player.Relationship{Treaty: data.TreatyWar, VisibleRelation: -50, PeaceInterest: 20}
-	best := func(n int) int {
-		if n == 100 {
+	n := bargaining()
+	n.rival.Personality = player.Maniacal
+	r := n.opinion
+	*r = player.Relationship{Treaty: data.TreatyWar, VisibleRelation: -50, PeaceInterest: 20, TradeInterest: -1}
+	best := func(size int) int {
+		if size == 100 {
 			return 99
 		}
 		return 0
 	}
-	if !considerPeace(r, 0, -1, best) {
-		t.Fatal("an offense can prompt peace even below the ordinary willingness cutoff")
-	}
-	if considerPeace(r, 0, 1, best) || considerPeace(r, 0, 0, best) {
-		t.Fatal("positive and absent incidents must not bypass peace interest")
+	for _, strength := range []int{-1, 0, 1} {
+		r.ActionStrength = strength
+		offer := responseToPlayer(n.you, n.rival, 100, best)
+		if (offer != nil) != (strength < 0) || offer != nil && offer.treaty != data.TreatyNone {
+			t.Fatalf("peace after reaction %d: %+v", strength, offer)
+		}
 	}
 }
 

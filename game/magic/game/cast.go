@@ -289,7 +289,7 @@ func (game *Game) doCastSpell(player *playerlib.Player, spell spellbook.Spell) {
                 if player.IsHuman() {
                     player.ExploreFogSquare(city.X, city.Y, 5, city.Plane)
                     player.UpdateFogVisibility()
-                    game.discoverWizards(nil)
+                    game.discoverWizards()
                 }
                 return true
             }
@@ -567,7 +567,7 @@ func (game *Game) ApplyGlobalEnchantment(enchantment data.Enchantment, player *p
         case data.EnchantmentNatureAwareness:
             player.LiftFogAll(data.PlaneArcanus)
             player.LiftFogAll(data.PlaneMyrror)
-            game.discoverWizards(nil)
+            game.discoverWizards()
         case data.EnchantmentGreatWasting:
             for _, player := range game.Model.Players {
                 player.UpdateUnrest()
@@ -2071,7 +2071,7 @@ func (game *Game) summonIsland(p *playerlib.Player, x, y int, plane data.Plane) 
     p.DidSummonUnit(u)
     p.LiftFog(x, y, 1, plane)
     game.ResolveStackAt(x, y, plane)
-    game.discoverWizards(nil)
+    game.discoverWizards()
 }
 
 func (game *Game) doCastFloatingIsland(yield coroutine.YieldFunc, player *playerlib.Player, tileX int, tileY int) {

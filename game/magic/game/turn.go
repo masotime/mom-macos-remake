@@ -243,7 +243,7 @@ func (g *Game) finishMonth(present func(GameEvent)) {
 			}
 		}
 	}
-	g.discoverWizards(nil)
+	g.discoverWizards()
 	g.logTurn()
 }
 

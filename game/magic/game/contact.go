@@ -1,7 +1,6 @@
 package game
 
 import (
-    "github.com/kazzmir/master-of-magic/lib/coroutine"
     playerlib "github.com/kazzmir/master-of-magic/game/magic/player"
 )
 
@@ -26,9 +25,11 @@ func (model *GameModel) MakeWizardContact(a *playerlib.Player, b *playerlib.Play
     b.AwarePlayer(a)
 
     if a.IsHuman() && !knewA {
+        a.PlayerRelations[b].Dialogue.Greeting = playerlib.ContactMade
         return &GameEventDiplomacy{Player: a, Enemy: b}
     }
     if b.IsHuman() && !knewB {
+        b.PlayerRelations[a].Dialogue.Greeting = playerlib.ContactMade
         return &GameEventDiplomacy{Player: b, Enemy: a}
     }
 
@@ -65,32 +66,8 @@ func (model *GameModel) DiscoverVisibleWizards() []*GameEventDiplomacy {
     return meetings
 }
 
-func (game *Game) playFirstMeeting(yield coroutine.YieldFunc, event *GameEventDiplomacy) {
-    if event == nil {
-        return
-    }
-
-    if yield != nil {
-        game.doDiplomacy(yield, event.Player, event.Enemy)
-        return
-    }
-
-    if game.Events != nil {
-        select {
-            case game.Events <- event:
-            default:
-        }
-    }
-}
-
-func (game *Game) discoverWizards(yield coroutine.YieldFunc) bool {
-    if game.Model == nil {
-        return false
-    }
-
-    meetings := game.Model.DiscoverVisibleWizards()
-    for _, meeting := range meetings {
-        game.playFirstMeeting(yield, meeting)
-    }
-    return len(meetings) > 0
+// Contact updates visibility and movement immediately. The audience
+// waits for turn-end diplomacy, even when contact happened during a move.
+func (game *Game) discoverWizards() bool {
+    return len(game.Model.DiscoverVisibleWizards()) > 0
 }

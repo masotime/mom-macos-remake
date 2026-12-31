@@ -74,7 +74,7 @@ func (game *Game) crossPlanes(stack *player.UnitStack, owner *player.Player) {
 	owner.RefreshGarrison(x, y, src.Opposite())
 	owner.UpdateFogVisibility()
 	game.Model.scoutTowns(owner, stack)
-	game.discoverWizards(nil)
+	game.discoverWizards()
 }
 
 // The spell selects a square. One square may have several groups with

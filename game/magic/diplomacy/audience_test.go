@@ -124,8 +124,8 @@ func TestRetailAudience(t *testing.T) {
 		t.Fatal("wrong counteroffer")
 	}
 	m.Items[0].Action()
-	if exits != 3 || n.opinion.Treaty != data.TreatyPact || n.you.Gold != 50 || n.rival.Gold != 25 {
-		t.Fatal("wrong transfer")
+	if exits != 3 || n.opinion.Treaty != data.TreatyPact || n.you.Gold != 50 || n.rival.Gold != 50 {
+		t.Fatal("wrong incentive payment")
 	}
 	offer = &Envoy{Rival: n.rival, wanted: spellbook.Spell{Name: "A", Magic: data.ArcaneMagic}, payments: []spellbook.Spell{{Name: "B", Magic: data.ArcaneMagic}}}
 	m.open(cache, nil, 1405, offer)
