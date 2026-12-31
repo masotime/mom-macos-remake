@@ -131,6 +131,17 @@ def licenses(resources):
         shutil.copyfile(path, resources/path.name)
 
 
+def include_dialogue(source, data):
+    # The audience reads DIPLOMSG.LBX directly. Only the menu prompts
+    # and counteroffer fragments live in the English 1.31 executable.
+    original = next((p for p in source.iterdir() if p.name.upper() == 'WIZARDS.EXE'), None)
+    if original:
+        buf = original.read_bytes()
+        prompts = buf[0x2e256:0x2e339] + buf[0x2e360:0x2e3bc] + buf[0x2e3fc:0x2e47c]
+        if hashlib.sha256(prompts).hexdigest() == 'ebd50c9fc7da1354d71b00b6147811ede0ceca37fc427ee31dfd88ff5bbea190':
+            (data / 'DIPLO131.DAT').write_bytes(prompts)
+
+
 def package(binary, source, classic=False, hd=False, images=(), packed=False):
     name = 'ReMoM Classic' if classic else 'Master of Magic'
     identifier = 'local.masotime.' + ('remomclassic' if classic else 'masterofmagic')
@@ -139,7 +150,7 @@ def package(binary, source, classic=False, hd=False, images=(), packed=False):
         identifier += '.hd'
     target = DIST / (name + '.app')
     files = {p.name.upper(): p for p in source.iterdir() if p.suffix.lower() == '.lbx'}
-    required = {'MAGIC.LBX', 'TERRAIN.LBX', 'UNITS1.LBX', 'SPELLS.LBX', 'MAINSCRN.LBX', 'INTRO.LBX'}
+    required = {'MAGIC.LBX', 'TERRAIN.LBX', 'UNITS1.LBX', 'SPELLS.LBX', 'MAINSCRN.LBX', 'INTRO.LBX', 'DIPLOMSG.LBX'}
     if len(files) != 101 or not required.issubset(files):
         raise ValueError(f'Expected the 101 English Classic LBX files in {source}')
     if classic:
@@ -159,6 +170,7 @@ def package(binary, source, classic=False, hd=False, images=(), packed=False):
         # The original starting picks are stored outside SPELLDAT.LBX.
         # Include only a verified local table, never an executable.
         if not classic:
+            include_dialogue(source, data)
             original = next((p for p in source.iterdir() if p.name.upper() == 'MAGIC.EXE'), None)
             if original:
                 with original.open('rb') as game:

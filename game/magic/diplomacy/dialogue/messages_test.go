@@ -1,0 +1,136 @@
+package dialogue
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/lib/lbx"
+)
+
+func table(rows, size int) []byte {
+	b := make([]byte, 4+rows*size)
+	binary.LittleEndian.PutUint16(b, uint16(rows))
+	binary.LittleEndian.PutUint16(b[2:], uint16(size))
+	return b
+}
+
+func TestMessageTables(t *testing.T) {
+	header, lines := table(groups, 6), table(groups*variants, width)
+	const index = int(Warm)
+	header[4+6*index+4] = 3
+	for i, s := range []string{"\x81 / \x80", "\x90", "\x8e \x8d"} {
+		copy(lines[4+width*(index*variants+i):], s)
+	}
+	cache := lbx.MakeCacheFromLbxFiles(map[string]*lbx.LbxFile{"diplomsg.lbx": {Data: [][]byte{header, lines}}})
+	db, err := Read(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := Message{Group: Warm, Subject: "Archer"}
+	c := Context{Player: "Λ", Speaker: "Béa", Year: 1422}
+	for n, expected := range map[int][]string{
+		2: {"Béa / Λ", "Béa / Λ", "1422"},
+		3: {"Béa / Λ", "1422", "an Archer"},
+	} {
+		c.Wizards = n
+		for i, want := range expected {
+			if got := db.Text(m, c, func(count int) int {
+				if count != 3 {
+					t.Fatal(count)
+				}
+				return i
+			}); got != want {
+				t.Fatalf("wizards %d roll %d: %q", n, i, got)
+			}
+		}
+	}
+	if (Archive{}).Text(m, c, nil) != "" || db.Text(Message{Group: 74}, c, nil) != "" {
+		t.Fatal("no archive or invalid message number")
+	}
+	header[4+6*index+4] = 16
+	if db.Text(m, c, nil) != "" {
+		t.Fatal("read past last slot")
+	}
+	header[4+6*index+4] = 1
+	line := lines[4+width*index*variants:][:width]
+	for i := range line {
+		line[i] = 'a'
+	}
+	if db.Text(m, c, func(int) int { return 0 }) != "" {
+		t.Fatal("unterminated line")
+	}
+	line[0], line[1] = 0x86, 0
+	if db.Text(m, c, func(int) int { return 0 }) != "" {
+		t.Fatal("unknown control byte")
+	}
+	for _, entries := range [][][]byte{nil, {header}, {header[:2], lines}, {header, lines[:len(lines)-1]}, {header, table(1, 200)}} {
+		_, err := Read(lbx.MakeCacheFromLbxFiles(map[string]*lbx.LbxFile{"DIPLOMSG.LBX": {Data: entries}}))
+		if err == nil {
+			t.Fatal("invalid table")
+		}
+	}
+}
+
+func TestRetailMessages(t *testing.T) {
+	path := os.Getenv("MOM_DATA")
+	if path == "" {
+		t.Skip("set MOM_DATA to check all English 1.31 records")
+	}
+	db, err := Read(lbx.CacheFromPath(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := Context{Player: "Ada", Speaker: "Rival", Year: 1413, Wizards: 5, Treaty: data.TreatyAlliance, BrokenTreaty: data.TreatyPact}
+	h := sha256.New()
+	total := 0
+	for group := Group(1); group < groups; group++ {
+		m := Message{Group: group, Subject: "Opal", City: "Haven", CitySize: "Town", Gold: 125}
+		for i := 0; i < db.count(group); i++ {
+			text := db.Text(m, c, func(int) int { return i })
+			if text == "" {
+				t.Fatalf("empty group %d variant %d", group, i)
+			}
+			fmt.Fprintln(h, text)
+			total++
+		}
+	}
+	// Independent decoding of the owner's tables, one expanded line per
+	// record in group/variant order. No game text is stored in this test.
+	if total != 383 || fmt.Sprintf("%x", h.Sum(nil)) != "0a7f3f1bf569dea0fe1de0c54e01448fb8d8f5871134933fdee5bec7776f639f" {
+		t.Fatalf("unexpected English archive expansion (%d lines, %x)", total, h.Sum(nil))
+	}
+}
+
+func TestPromptSource(t *testing.T) {
+	bad := fstest.MapFS{"DIPLO131.DAT": {Data: make([]byte, 447)}, "wizards.exe": {Data: []byte("short")}}
+	if ReadPrompts(bad) != ReadPrompts(nil) {
+		t.Fatal("unrecognized prompt edition")
+	}
+	path := os.Getenv("MOM_DATA")
+	if path == "" {
+		t.Skip("set MOM_DATA to compare packaged prompts")
+	}
+	p := ReadPrompts(os.DirFS(path))
+	if p == ReadPrompts(nil) {
+		t.Skip("LBX-only installation")
+	}
+	for _, item := range []string{p.Main, p.Treaty, p.Actions, p.WarTarget, p.AllyTarget, p.Tribute, p.Learn, p.Pay, p.Receive} {
+		if item == "" {
+			t.Fatal("missing prompt")
+		}
+	}
+	for _, fn := range []func(int, string, func(int) int) string{p.Request, p.Incentive} {
+		first := func(int) int { return 0 }
+		second := func(int) int { return 1 }
+		a, b := fn(725, "", first), fn(725, "", second)
+		if a == b || !strings.Contains(a, "725") || !strings.Contains(b, "725") || !strings.Contains(fn(0, "Opal", second), "Opal") {
+			t.Fatal("counteroffer substitution")
+		}
+	}
+}
