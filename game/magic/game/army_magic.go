@@ -253,9 +253,7 @@ func (g *Game) castArmy(p *player.Player, s spellbook.Spell, blocked func(*city.
 			g.Model.strikeArmy(owner, army, s.Name, dice.IntN)
 		}
 		g.completedMagic(p, s)
-		if s.Name == "Fire Storm" || s.Name == "Ice Storm" {
-			owner.ReactToIncident(p, dialogue.Message{Group: dialogue.Attack}, -3, g.Model.TurnNumber, int(g.Model.GetDifficulty()))
-		}
+		g.Model.armySpellReaction(p, owner, s.Name)
 		if len(observed.units) > 0 {
 			result := observed.result(s.Name)
 			if p.IsHuman() {
@@ -288,6 +286,19 @@ func (g *Game) castArmy(p *player.Player, s spellbook.Spell, blocked func(*city.
 		location = LocationTypeFriendlyUnit
 	}
 	g.Events <- &GameEventSelectLocationForSpell{Spell: s, Player: p, LocationType: location, SelectedFunc: func(yield coroutine.YieldFunc, x, y int) { strike(yield, x, y, g.Model.Plane) }}
+}
+
+func (m *GameModel) attackedTroops(attacker, owner *player.Player, loss int) {
+	owner.ReactToIncident(attacker, dialogue.Message{Group: dialogue.Attack}, -loss, m.TurnNumber, int(m.GetDifficulty()))
+}
+
+func (m *GameModel) armySpellReaction(caster, owner *player.Player, name string) {
+	switch name {
+	case "Fire Storm", "Ice Storm", "Black Wind":
+		// Use the owner of the target for Black Wind as well. DOS confused
+		// the map column with a unit index and could blame a bystander.
+		m.attackedTroops(caster, owner, 3)
+	}
 }
 
 // Diplomatic response to a successful attack, independent of casualties.

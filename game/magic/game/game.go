@@ -4687,6 +4687,9 @@ func (game *Game) doCombat(yield coroutine.YieldFunc, attacker *playerlib.Player
         game.Music.PopSong()
     }
 
+    if state != combat.CombatStateRunning && !useStrategicCombat && !defender.IsHuman() && !defender.IsNeutral() && !attacker.IsNeutral() {
+        game.Model.attackedTroops(attacker, defender, combatModel.TacticalRelationLoss(dice.IntN))
+    }
     defeatedDefenders = combatModel.DefeatedDefenders
     defeatedAttackers = combatModel.DefeatedAttackers
 

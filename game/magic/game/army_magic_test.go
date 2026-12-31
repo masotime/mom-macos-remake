@@ -5,6 +5,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/artifact"
 	"github.com/kazzmir/master-of-magic/game/magic/city"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/diplomacy/dialogue"
 	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
@@ -346,5 +347,22 @@ func TestHumanStasisNeedsAnUnfrozenTarget(t *testing.T) {
 	armyMember(defender, units.OrcSpearmen, x)
 	if !canAim("Stasis") {
 		t.Fatal("missed a visible mobile unit on the same square")
+	}
+}
+
+func TestArmySpellReaction(t *testing.T) {
+	for _, name := range []string{"Black Wind", "Fire Storm", "Ice Storm", "Stasis", "Nature's Cures"} {
+		g, caster, owner, _ := conquestFixture()
+		g.Model.MakeWizardContact(caster, owner)
+		owner.Personality = player.Aggressive
+		g.Model.armySpellReaction(caster, owner, name)
+		r := caster.PlayerRelations[owner]
+		if name == "Stasis" || name == "Nature's Cures" {
+			if r.Dialogue.Pending.Group != 0 || r.ActionStrength != 0 {
+				t.Fatal(name, r)
+			}
+		} else if r.Dialogue.Pending.Group != dialogue.Attack || r.ActionStrength != -3 {
+			t.Fatal(name, r)
+		}
 	}
 }

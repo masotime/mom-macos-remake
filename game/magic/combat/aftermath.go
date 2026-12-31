@@ -214,6 +214,29 @@ func (m *CombatModel) raiseAfterBattle(winner, loser *Army, free int) {
 	}
 }
 
+// TacticalRelationLoss runs after revivals and before campaign transfers.
+// DOS rolls for each fallen defender but resets the loss on every battle
+// slot. A surviving last unit or even a dead temporary summon cancels it.
+// Strategic combat puts the attackers last, so it never incurs this loss.
+func (m *CombatModel) TacticalRelationLoss(roll func(int) int) int {
+	loss := 0
+	for _, u := range m.battleSlots() {
+		loss = 0
+		if u.Team != TeamDefender || u.Summoned || u.GetHealth() > 0 || slices.Contains(m.ZombieSources, u.Unit) {
+			continue
+		}
+		if u.Unit.IsHero() {
+			loss = 20
+		} else {
+			loss = 1 + roll(20)
+		}
+		if u.Unit.HasAbility(data.AbilityConstruction) || u.Unit.HasAbility(data.AbilityCreateOutpost) {
+			loss += 1 + roll(10)
+		}
+	}
+	return loss
+}
+
 func (m *CombatModel) FinishCombat(state CombatState) {
 	m.FinishState = state
 	m.Erased = make(map[units.StackUnit]bool)

@@ -2,6 +2,7 @@ package combat
 
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/hero"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/units"
 	"slices"
@@ -303,5 +304,54 @@ func TestSummonReservesRoomUntilRaisingIsOver(t *testing.T) {
 				t.Errorf("damage %v, summon %+v, zombies %d, drained %d", damage, tc, len(m.ZombieSources), len(m.UndeadUnits))
 			}
 		}
+	}
+}
+
+func TestLastCasualtyReaction(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		raw  units.Unit
+		want int
+	}{
+		{"soldier", units.HighMenSwordsmen, 11},
+		{"engineer", units.HighMenEngineer, 17},
+		{"settler", units.HighMenSettlers, 17},
+		{"hero", units.HighMenSpearmen, 20},
+		{"survivor", units.HighMenSpearmen, 0},
+		{"summon", units.HighMenSpearmen, 0},
+		{"raised", units.HighMenSpearmen, 0},
+		{"zombie", units.HighMenSpearmen, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := strategicFixture(true, units.HighMenSpearmen, units.HighMenSwordsmen)
+			a := m.DefendingArmy
+			first := a.units[0]
+			first.TakeDamage(first.GetHealth(), DamageNormal)
+			a.KillUnit(first)
+			var last units.StackUnit = units.MakeOverworldUnit(tc.raw, 1, 1, data.PlaneArcanus)
+			if tc.name == "hero" {
+				last = hero.MakeHeroSimple(hero.HeroBrax)
+			}
+			u := a.AddUnit(last)
+			u.Team, u.Model = TeamDefender, m
+			if tc.name == "summon" {
+				u.Summoned = true
+			}
+			if tc.name == "zombie" {
+				m.AttackingArmy.Player.(*player.Player).AddEnchantment(data.EnchantmentZombieMastery)
+			}
+			if tc.name != "survivor" {
+				kind := DamageNormal
+				if tc.name == "raised" {
+					kind = DamageUndead
+				}
+				u.TakeDamage(u.GetHealth(), kind)
+				a.KillUnit(u)
+			}
+			m.FinishCombat(CombatStateAttackerWin)
+			if got := m.TacticalRelationLoss(func(d int) int { return d / 2 }); got != tc.want {
+				t.Errorf("loss %d, want %d", got, tc.want)
+			}
+		})
 	}
 }
