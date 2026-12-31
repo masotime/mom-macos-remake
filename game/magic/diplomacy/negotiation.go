@@ -257,15 +257,17 @@ type exchange struct {
 
 func (n negotiation) exchanges() []exchange {
 	var choices []exchange
-	for _, s := range offers(n.rival, n.you, 0, 10) {
+	// The result of the exchange mood roll is never used in 1.31.
+	dice.IntN(100)
+	for i, s := range offers(n.rival, n.you, 0, 10) {
 		// The counteroffer threshold is stored in one byte by DOS 1.31.
 		price := int(uint8(n.you.SpellTradeValue(s)))
-		payments := offers(n.you, n.rival, price, 4)
-		if len(payments) > 0 {
-			choices = append(choices, exchange{s, payments})
+		if i < len(n.you.ExchangePrices) {
+			n.you.ExchangePrices[i] = uint8(price)
 		}
-		if len(choices) == 5 {
-			break
+		payments := offers(n.you, n.rival, price, 4)
+		if len(payments) > 0 && len(choices) < 5 {
+			choices = append(choices, exchange{s, payments})
 		}
 	}
 	if len(choices) > 0 {

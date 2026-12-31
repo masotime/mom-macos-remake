@@ -406,6 +406,10 @@ type Player struct {
     // relations with other players (treaties, etc)
     PlayerRelations map[*Player]*Relationship
     unmetRelations map[data.BannerType]*Relationship
+    // 1.31 reuses the first five exchange prices in the tribute menu.
+    // Visits to different wizards share these temporary prices.
+    // They reset on load just like the original menu variables.
+    ExchangePrices [5]uint8
     Personality Personality
     Objective Objective
     AIMagic AIMagicPlan

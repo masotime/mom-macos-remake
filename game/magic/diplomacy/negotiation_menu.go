@@ -28,6 +28,9 @@ func (m *audienceMenu) page(title string) {
 }
 
 func (m *audienceMenu) main() {
+	// DOS makes a fresh draw here, before the patience check. The
+	// actual tribute submenu makes a separate draw with its own price.
+	gifts := offers(m.you, m.rival, 0, 1)
 	if m.impatient() {
 		m.dismiss()
 		return
@@ -36,7 +39,7 @@ func (m *audienceMenu) main() {
 	war := m.opinion.Treaty == data.TreatyWar
 	m.AddItem("Propose Treaty", true, m.treaties)
 	m.AddItem("Threaten/Break Treaty", !war, m.pressure)
-	m.AddItem("Offer Tribute", hasOffer(m.you, m.rival) || m.you.Gold >= 25, m.tribute)
+	m.AddItem("Offer Tribute", len(gifts) != 0 || m.you.Gold >= 25, m.tribute)
 	m.AddItem("Exchange spells", !war, m.trade)
 	m.addExit("Good Bye", m.exit)
 }
@@ -138,7 +141,8 @@ func (m *audienceMenu) pressure() {
 
 func (m *audienceMenu) tribute() {
 	m.page(m.prompts.Tribute)
-	for i, gold := range tributeAmounts(m.rival.Gold) {
+	amounts := tributeAmounts(m.rival.Gold)
+	for i, gold := range amounts {
 		m.AddItem(fmt.Sprintf("%d gold", gold), gold <= m.you.Gold, func() {
 			if m.giveGold(i, dice.IntN(3)+1) {
 				m.reply(dialogue.Message{Group: dialogue.Thanks})
@@ -148,7 +152,10 @@ func (m *audienceMenu) tribute() {
 		})
 	}
 	m.AddItem("Spells", true, func() {
-		spells := offers(m.you, m.rival, 0, 4)
+		// WIZARDS.EXE 0x66df4 uses the loop index left after listing
+		// gold amounts. A previous exchange can therefore cause reply 71.
+		minimum := int(m.you.ExchangePrices[len(amounts)])
+		spells := offers(m.you, m.rival, minimum, 4)
 		if len(spells) == 0 {
 			m.dismiss()
 			return

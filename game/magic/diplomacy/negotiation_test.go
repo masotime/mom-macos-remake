@@ -373,3 +373,51 @@ func TestThreatTributeAndTruce(t *testing.T) {
 		}
 	}
 }
+
+func TestTributeAfterExchange(t *testing.T) {
+	n := bargaining()
+	gift := spellbook.Spell{Name: "Gift", Magic: data.ArcaneMagic, ResearchCost: 10}
+	asked := spellbook.Spell{Name: "Asked", Magic: data.ArcaneMagic, ResearchCost: 100}
+	n.you.KnownSpells.AddSpell(gift)
+	n.rival.KnownSpells.AddSpell(asked)
+	if len(n.exchanges()) != 0 || n.you.ExchangePrices[0] != 150 {
+		t.Fatal("the failed exchange did not record its price")
+	}
+	// The shared list survives leaving one audience and visiting another.
+	other := player.MakePlayer(setup.WizardCustom{Banner: data.BannerBlue}, false, 4, 4, nil, nil)
+	m := testAudience(t, newNegotiation(n.you, other, 1405, nil))
+	n.you.Gold, other.Gold = 0, 0
+	m.main()
+	m.Elements[2].LeftClick(m.Elements[2])
+	if len(m.Items) != 2 {
+		t.Fatal("the old price disabled the tribute menu itself")
+	}
+	m.Items[0].Action()
+	if !m.leave || m.Title != m.line(dialogue.Message{Group: dialogue.Dismiss}) {
+		t.Fatal("the previous price should rule out the cheap tribute")
+	}
+	other.Gold = 25
+	m.tribute()
+	m.Items[1].Action()
+	if len(m.Items) != 2 || m.Items[0].Text != gift.Name {
+		t.Fatal("one gold amount should use the next price slot")
+	}
+	if bargaining().you.ExchangePrices[0] != 0 {
+		t.Fatal("prices leaked to another campaign")
+	}
+}
+
+func TestUnusedWarRequest(t *testing.T) {
+	n := bargaining()
+	n.rival.Personality = player.Maniacal
+	foe := player.MakePlayer(setup.WizardCustom{Banner: data.BannerBlue}, false, 4, 4, nil, nil)
+	n.rival.DeclareWar(foe)
+	for _, expected := range [][]int{{10, 3, 100}, {100}} {
+		var dice []int
+		e := positiveEnvoy(n.you, n.rival, func(d int) int { dice = append(dice, d); return 0 })
+		if e != nil || !slices.Equal(dice, expected) {
+			t.Fatal("discarded request changed the next roll", e, dice)
+		}
+		n.you.AwarePlayer(foe)
+	}
+}

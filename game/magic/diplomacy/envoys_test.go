@@ -296,7 +296,7 @@ func TestRivalSpellChoices(t *testing.T) {
 		t.Fatal("offered a trade below the mood threshold")
 	}
 	e := offer(25)
-	if e == nil || len(e.payments) != 4 || e.payments[1].Name != counter[2].Name || e.payments[3].Name != counter[4].Name {
+	if e == nil || n.you.ExchangePrices[0] != 50 || len(e.payments) != 4 || e.payments[1].Name != counter[2].Name || e.payments[3].Name != counter[4].Name {
 		t.Fatalf("trade options: %+v", e)
 	}
 

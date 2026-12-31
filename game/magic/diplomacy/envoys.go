@@ -282,6 +282,17 @@ func positiveEnvoy(human, rival *player.Player, roll func(int) int) *Envoy {
 	if proposal != nil {
 		return proposal
 	}
+	// Before trying a trade, 1.31 sometimes prices a request to
+	// attack an unknown enemy. It discards the request but the rolls
+	// affect which offer and spells the player sees next.
+	for other, relation := range rival.PlayerRelations {
+		if other != human && !other.IsNeutral() && relation.Treaty == data.TreatyWar && !human.IsAwareOf(other) {
+			if roll(10) == 0 && len(rival.ExchangeSpells(human, 0, roll)) == 0 {
+				roll(3)
+			}
+			break
+		}
+	}
 	if score+1+roll(100) >= 25 {
 		if offer, found := rivalExchange(human, rival, roll); found {
 			return offer
@@ -314,6 +325,7 @@ func rivalExchange(human, rival *player.Player, roll func(int) int) (*Envoy, boo
 		return nil, false
 	}
 	threshold := int(uint8(100 * int(uint8(rival.SpellTradeValue(wants[0]))) / divisor))
+	human.ExchangePrices[0] = uint8(threshold)
 	// The minimum uses the full cost. The second comparison uses a
 	// byte. Any match spends both interests, but only matches among
 	// the first six candidates can fill the four menu slots.
