@@ -30,23 +30,25 @@ func (m *audienceMenu) page(title string) {
 func (m *audienceMenu) main() {
 	// DOS makes a fresh draw here, before the patience check. The
 	// actual tribute submenu makes a separate draw with its own price.
-	gifts := offers(m.you, m.rival, 0, 1)
+	gifts := hasOffer(m.you, m.rival)
 	if m.impatient() {
 		m.dismiss()
 		return
 	}
 	m.page(m.prompts.Main)
+	menu := m.prompts.Options().Main
 	war := m.opinion.Treaty == data.TreatyWar
-	m.AddItem("Propose Treaty", true, m.treaties)
-	m.AddItem("Threaten/Break Treaty", !war, m.pressure)
-	m.AddItem("Offer Tribute", len(gifts) != 0 || m.you.Gold >= 25, m.tribute)
-	m.AddItem("Exchange spells", !war, m.trade)
-	m.addExit("Good Bye", m.exit)
+	m.AddItem(menu[0], true, m.treaties)
+	m.AddItem(menu[1], !war, m.pressure)
+	m.AddItem(menu[2], gifts || m.you.Gold >= 25, m.tribute)
+	m.AddItem(menu[3], !war, m.trade)
+	m.addExit(menu[4], m.exit)
 }
 
 func (m *audienceMenu) treaties() {
 	m.page(m.prompts.Treaty)
-	for kind, label := range []string{"Wizard Pact", "Alliance", "Peace Treaty"} {
+	options := m.prompts.Options()
+	for kind, label := range options.Treaties[:3] {
 		treaty := proposal(kind)
 		allowed := m.opinion.Treaty == data.TreatyNone
 		if treaty == alliance {
@@ -75,11 +77,7 @@ func (m *audienceMenu) treaties() {
 				targets = append(targets, p)
 			}
 		}
-		label := "Declare war on another wizard"
-		if kind == breakAlliance {
-			label = "Break another alliance"
-		}
-		m.AddItem(label, len(targets) > 0, func() {
+		m.AddItem(options.Treaties[kind], len(targets) > 0, func() {
 			if kind == breakAlliance {
 				m.page(m.prompts.AllyTarget)
 			} else {
@@ -88,10 +86,10 @@ func (m *audienceMenu) treaties() {
 			for _, target := range targets {
 				m.AddItem(target.Wizard.Name, true, func() { m.propose(kind, target) })
 			}
-			m.addExit("Back", m.treaties)
+			m.addExit(options.Cancel, m.main)
 		})
 	}
-	m.addExit("Back", m.main)
+	m.addExit(options.Cancel, m.main)
 }
 
 func (m *audienceMenu) propose(kind proposal, target *player.Player) {
@@ -108,12 +106,12 @@ func (m *audienceMenu) propose(kind proposal, target *player.Player) {
 		commit()
 	case answer.gold > 0 || answer.spell.Valid():
 		m.question(m.prompts.Request(answer.gold, answer.spell.Name, dice.IntN))
-		if answer.spell.Valid() {
-			m.addSpell(answer.spell, commit)
-		} else {
-			m.AddItem(fmt.Sprintf("Pay %d gold", answer.gold), true, commit)
+		options := m.prompts.Options()
+		m.AddItem(options.Agree, true, commit)
+		if answer.spell.Valid() && scale.HD {
+			m.Elements[len(m.Elements)-1].RightClick = m.describe(answer.spell)
 		}
-		m.addExit("Decline", m.main)
+		m.addExit(options.Cancel, m.main)
 	default:
 		m.reply(m.proposalReply(kind, target, false, dice.IntN))
 	}
@@ -121,22 +119,23 @@ func (m *audienceMenu) propose(kind proposal, target *player.Player) {
 
 func (m *audienceMenu) pressure() {
 	m.page(m.prompts.Actions)
-	m.AddItem("Demand tribute", true, func() {
+	options := m.prompts.Options()
+	confirmBreak := func() {
+		m.page("End your agreement with " + m.rival.Wizard.Name + "?")
+		m.AddItem("Break treaty", true, func() {
+			m.endAgreement()
+			m.reply(dialogue.Message{Group: dialogue.Broken})
+		})
+		m.addExit("Back", m.pressure)
+	}
+	m.AddItem(options.BreakPact, m.opinion.Treaty == data.TreatyPact, confirmBreak)
+	m.AddItem(options.BreakAlliance, m.opinion.Treaty == data.TreatyAlliance, confirmBreak)
+	m.AddItem(options.Threaten, true, func() {
 		m.page("A threat may provoke war.")
 		m.AddItem("Make the demand", true, func() { m.reply(m.threaten(dice.IntN)) })
 		m.addExit("Back", m.pressure)
 	})
-	if m.opinion.Treaty == data.TreatyPact || m.opinion.Treaty == data.TreatyAlliance {
-		m.AddItem("Break our treaty", true, func() {
-			m.page("End your agreement with " + m.rival.Wizard.Name + "?")
-			m.AddItem("Break treaty", true, func() {
-				m.endAgreement()
-				m.reply(dialogue.Message{Group: dialogue.Broken})
-			})
-			m.addExit("Back", m.pressure)
-		})
-	}
-	m.addExit("Back", m.main)
+	m.addExit(options.Cancel, m.main)
 }
 
 func (m *audienceMenu) tribute() {
@@ -151,7 +150,8 @@ func (m *audienceMenu) tribute() {
 			}
 		})
 	}
-	m.AddItem("Spells", true, func() {
+	options := m.prompts.Options()
+	m.AddItem(options.Spells, true, func() {
 		// WIZARDS.EXE 0x66df4 uses the loop index left after listing
 		// gold amounts. A previous exchange can therefore cause reply 71.
 		minimum := int(m.you.ExchangePrices[len(amounts)])
@@ -170,9 +170,9 @@ func (m *audienceMenu) tribute() {
 				}
 			})
 		}
-		m.addExit("Back", m.tribute)
+		m.addExit(options.Cancel, m.main)
 	})
-	m.addExit("Back", m.main)
+	m.addExit(options.Cancel, m.main)
 }
 
 func (m *audienceMenu) trade() {
@@ -181,6 +181,11 @@ func (m *audienceMenu) trade() {
 		m.finishExchange()
 		m.reply(dialogue.Message{Group: dialogue.NoTrade})
 		return
+	}
+	cancel := m.prompts.Options().Cancel
+	finish := func() {
+		m.finishExchange()
+		m.main()
 	}
 	var choose func()
 	choose = func() {
@@ -206,13 +211,10 @@ func (m *audienceMenu) trade() {
 						m.addExit("Decline", choose)
 					})
 				}
-				m.addExit("Back", choose)
+				m.addExit(cancel, finish)
 			})
 		}
-		m.addExit("Back", func() {
-			m.finishExchange()
-			m.main()
-		})
+		m.addExit(cancel, finish)
 	}
 	choose()
 }

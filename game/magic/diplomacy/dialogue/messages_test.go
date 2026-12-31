@@ -120,6 +120,17 @@ func TestPromptSource(t *testing.T) {
 	if p == ReadPrompts(nil) {
 		t.Skip("LBX-only installation")
 	}
+	labels := p.Options()
+	if labels == (Prompts{}).Options() || labels.Main[0] == labels.Treaties[0] || labels.BreakPact == labels.BreakAlliance {
+		t.Fatal("missing original choices")
+	}
+	for _, list := range [][]string{labels.Main[:], labels.Treaties[:], {labels.Cancel, labels.BreakPact, labels.BreakAlliance, labels.Threaten, labels.Spells, labels.Accept, labels.Reject, labels.Agree}} {
+		for _, option := range list {
+			if option == "" || strings.HasPrefix(option, "[") {
+				t.Fatal("invalid option", option)
+			}
+		}
+	}
 	for _, item := range []string{p.Main, p.Treaty, p.Actions, p.WarTarget, p.AllyTarget, p.Tribute, p.Learn, p.Pay, p.Receive} {
 		if item == "" {
 			t.Fatal("missing prompt")

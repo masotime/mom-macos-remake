@@ -560,15 +560,16 @@ func (m *audienceMenu) incomingOffer(e *Envoy) {
 		}
 		finish()
 	}
-	m.AddItem("Accept", true, func() { accept(false) })
-	m.addExit("Decline", func() {
+	options := m.prompts.Options()
+	m.AddItem(options.Accept, true, func() { accept(false) })
+	m.addExit(options.Reject, func() {
 		if e.gold <= 0 && !e.spell.Valid() {
 			finish()
 			return
 		}
 		m.question(m.prompts.Incentive(e.gold, e.spell.Name, dice.IntN))
-		m.AddItem("Accept", true, func() { accept(true) })
-		m.addExit("Decline", finish)
+		m.AddItem(options.Accept, true, func() { accept(true) })
+		m.addExit(options.Reject, finish)
 	})
 }
 
@@ -597,7 +598,7 @@ func (m *audienceMenu) welcomeExchange(e *Envoy, finish func()) {
 		for _, payment := range e.payments {
 			m.addSpell(payment, func() { compare(payment) })
 		}
-		m.addExit("Decline", finish)
+		m.addExit(m.prompts.Options().Cancel, finish)
 	}
 	choose()
 }

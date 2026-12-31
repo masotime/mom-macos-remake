@@ -8,13 +8,49 @@ import (
 	"strings"
 )
 
-// Prompts are the menu headings and offer fragments outside DIPLOMSG.
-// macos/build.py copies only these three verified ranges into the app.
+// The 1.31 executable holds menu headings, offer fragments and options
+// outside DIPLOMSG. The app bundles only the verified text ranges.
 type Prompts struct {
 	Main, Treaty, Actions, WarTarget, AllyTarget string
 	Tribute, Learn, Pay, Receive                 string
 	request, incentive                           [2][2]string
 	spell, gold                                  string
+	options                                      Options
+}
+
+// Options preserves the DOS order, including disabled treaty actions.
+type Options struct {
+	Main, Treaties                             [5]string
+	BreakPact, BreakAlliance, Threaten, Cancel string
+	Spells, Accept, Reject, Agree              string
+}
+
+func (p Prompts) Options() Options {
+	if p.options.Main[0] != "" {
+		return p.options
+	}
+	return Options{
+		Main:      [5]string{"Propose Treaty", "Threaten/Break Treaty", "Offer Tribute", "Exchange spells", "Good Bye"},
+		Treaties:  [5]string{"Wizard Pact", "Alliance", "Peace Treaty", "Declare war on another wizard", "Break another alliance"},
+		BreakPact: "End pact", BreakAlliance: "End alliance", Threaten: "Demand tribute", Cancel: "Back",
+		Spells: "Spells", Accept: "Accept", Reject: "Decline", Agree: "Accept",
+	}
+}
+
+func readOptions(raw []byte) Options {
+	const digest = "2c43ce32abba46bf9b2e675d5db7b1cd9abb83310e1db193a0a5605d78c50b96"
+	if fmt.Sprintf("%x", sha256.Sum256(raw)) != digest {
+		return Options{}
+	}
+	s := strings.Split(string(raw), "\x00")
+	for i := range s {
+		s[i] = strings.TrimPrefix(s[i], "[ ")
+	}
+	return Options{
+		Main: [5]string(s[:5]), Treaties: [5]string(s[5:10]),
+		Cancel: s[10], BreakPact: s[11], BreakAlliance: s[12], Threaten: s[13],
+		Spells: s[16], Accept: s[20], Reject: s[21], Agree: s[22],
+	}
 }
 
 func ReadPrompts(base fs.FS) Prompts {
@@ -29,11 +65,17 @@ func ReadPrompts(base fs.FS) Prompts {
 			if err != nil {
 				continue
 			}
+			var options Options
 			if name == "WIZARDS.EXE" {
 				if len(buf) < 0x2e47c {
 					continue
 				}
+				options = readOptions(bytes.Join([][]byte{buf[0x2e146:0x2e256], buf[0x2e3bc:0x2e3fc]}, nil))
 				buf = bytes.Join([][]byte{buf[0x2e256:0x2e339], buf[0x2e360:0x2e3bc], buf[0x2e3fc:0x2e47c]}, nil)
+			} else if len(buf) > 447 {
+				// The first version of the local file ended after the prompts.
+				options = readOptions(buf[447:])
+				buf = buf[:447]
 			}
 			const digest = "ebd50c9fc7da1354d71b00b6147811ede0ceca37fc427ee31dfd88ff5bbea190"
 			if fmt.Sprintf("%x", sha256.Sum256(buf)) != digest {
@@ -41,7 +83,8 @@ func ReadPrompts(base fs.FS) Prompts {
 			}
 			s := strings.Split(string(buf), "\x00")
 			return Prompts{
-				Main: s[0], Treaty: strings.TrimSpace(s[1]), Actions: strings.TrimSpace(s[2]),
+				options: options,
+				Main:    s[0], Treaty: strings.TrimSpace(s[1]), Actions: strings.TrimSpace(s[2]),
 				spell: s[3], gold: s[4], WarTarget: s[6], AllyTarget: s[7],
 				request: [2][2]string{{s[8], s[9]}, {s[10], s[11]}},
 				Tribute: s[12], Learn: s[13], Pay: s[14], Receive: s[15],
@@ -60,9 +103,9 @@ func ReadPrompts(base fs.FS) Prompts {
 func (p Prompts) Request(gold int, spell string, roll func(int) int) string {
 	if p.request[0][0] == "" {
 		if spell != "" {
-			return "I will agree if you teach me this spell."
+			return "I will agree if you teach me " + spell + "."
 		}
-		return "I will agree on one condition."
+		return fmt.Sprintf("I will agree for %d gold.", gold)
 	}
 	return p.offer(p.request[roll(2)], gold, spell)
 }

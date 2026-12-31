@@ -140,3 +140,60 @@ func TestRetailAudience(t *testing.T) {
 		t.Fatal("declining did not exit")
 	}
 }
+
+func TestClassicActionMenu(t *testing.T) {
+	cache := retailAudience(t)
+	options := dialogue.ReadPrompts(cache.Base).Options()
+	for _, row := range [][5]string{options.Main, options.Treaties, {options.BreakAlliance, options.BreakPact, options.Threaten, options.Cancel, options.Spells}} {
+		for _, label := range row {
+			if choiceArt(label) == nil {
+				t.Fatal("missing icon for", label)
+			}
+		}
+	}
+	for _, tc := range []struct {
+		kind   data.TreatyType
+		active int
+	}{
+		{data.TreatyNone, -1}, {data.TreatyPact, 0}, {data.TreatyAlliance, 1},
+	} {
+		n := bargaining()
+		n.opinion.Treaty, n.mirror.Treaty = tc.kind, tc.kind
+		m := testAudience(t, n)
+		m.open(cache, nil, 1405, nil)
+		m.UI.LeftClick()
+		for i, label := range options.Main {
+			if m.Items[i].Text != label {
+				t.Fatal("wrong main menu item", i)
+			}
+		}
+		click := func(i int) { e := m.Elements[i]; e.LeftClick(e) }
+		click(1)
+		for i, label := range []string{options.BreakPact, options.BreakAlliance, options.Threaten, options.Cancel} {
+			if m.Items[i].Text != label {
+				t.Fatal("wrong action", i)
+			}
+			if i < 2 && i != tc.active {
+				click(i)
+				if len(m.Items) != 4 {
+					t.Fatal("inactive treaty action opened confirmation", tc)
+				}
+			}
+		}
+		click(2)
+		click(1)
+		if n.opinion.Threats != 0 || n.opinion.Treaty != tc.kind || len(m.Items) != 4 {
+			t.Fatal("cancelled threat took effect")
+		}
+		if tc.active >= 0 {
+			click(tc.active)
+			if len(m.Items) != 2 || n.opinion.Treaty != tc.kind {
+				t.Fatal("premature treaty break")
+			}
+			click(0)
+			if m.UI.LeftClick == nil || n.opinion.Treaty != data.TreatyNone || n.opinion.Dialogue.BrokenTreaty != tc.kind {
+				t.Fatal("no reply to treaty break")
+			}
+		}
+	}
+}

@@ -24,12 +24,7 @@ func choiceBox(index int) image.Rectangle {
 }
 
 func hasOffer(from, to *playerlib.Player) bool {
-	for _, s := range from.KnownSpells.Spells {
-		if from.CanOfferSpell(to, s) {
-			return true
-		}
-	}
-	return false
+	return len(offers(from, to, 0, 1)) > 0
 }
 
 func (talk *Talk) describe(sp spellbook.Spell) func(*uilib.UIElement) {
@@ -79,6 +74,12 @@ func (talk *Talk) showOffer(give, receive spellbook.Spell) {
 }
 
 func choiceArt(title string) *ebiten.Image {
+	if strings.EqualFold(title, "Exchange spells") {
+		return skin.Emblem(1)
+	}
+	if strings.HasPrefix(title, "Break ") || strings.HasPrefix(title, "Threaten ") {
+		return skin.Treaty(data.TreatyWar)
+	}
 	switch title {
 	case "Wizard Pact", "Propose Treaty", "Peace Treaty":
 		return skin.Treaty(data.TreatyPact)
@@ -88,13 +89,13 @@ func choiceArt(title string) *ebiten.Image {
 		return skin.Treaty(data.TreatyAlliance)
 	case "Offer Tribute":
 		return skin.Heirloom(10)
-	case "Spells", "Exchange spells", "No spells to offer", "No spells to exchange":
+	case "Spells", "No spells to offer", "No spells to exchange":
 		return skin.Emblem(1)
 	case "Forget It", "Good Bye":
 		return skin.Symbol("Page Back")
-	case "Accept trade":
+	case "Accept trade", "Accept", "Agree":
 		return skin.Symbol("OK")
-	case "Decline":
+	case "Decline", "Reject":
 		return skin.Symbol("Cancel")
 	}
 	if strings.HasSuffix(title, " gold") {

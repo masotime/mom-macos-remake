@@ -132,13 +132,16 @@ def licenses(resources):
 
 
 def include_dialogue(source, data):
-    # The audience reads DIPLOMSG.LBX directly. Only the menu prompts
-    # and counteroffer fragments live in the English 1.31 executable.
+    # The audience reads DIPLOMSG.LBX directly. Extract the prompts,
+    # counteroffer fragments and choices from the English 1.31 executable.
     original = next((p for p in source.iterdir() if p.name.upper() == 'WIZARDS.EXE'), None)
     if original:
         buf = original.read_bytes()
         prompts = buf[0x2e256:0x2e339] + buf[0x2e360:0x2e3bc] + buf[0x2e3fc:0x2e47c]
         if hashlib.sha256(prompts).hexdigest() == 'ebd50c9fc7da1354d71b00b6147811ede0ceca37fc427ee31dfd88ff5bbea190':
+            choices = buf[0x2e146:0x2e256] + buf[0x2e3bc:0x2e3fc]
+            if hashlib.sha256(choices).hexdigest() == '2c43ce32abba46bf9b2e675d5db7b1cd9abb83310e1db193a0a5605d78c50b96':
+                prompts += choices
             (data / 'DIPLO131.DAT').write_bytes(prompts)
 
 
