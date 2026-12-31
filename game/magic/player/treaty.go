@@ -100,6 +100,7 @@ func (p *Player) BreakTreaty(other *Player) {
 		b.StartingRelation = a.StartingRelation
 	}
 	if bonus > 0 {
+		a.Dialogue.BrokenTreaty, b.Dialogue.BrokenTreaty = a.Treaty, a.Treaty
 		a.VisibleRelation = max(-100, a.VisibleRelation-1-dice.IntN(20))
 		b.VisibleRelation = a.VisibleRelation
 	}

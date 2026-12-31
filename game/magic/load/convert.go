@@ -984,33 +984,15 @@ func (saveGame *SaveGame) convertArtifacts(spells spellbook.Spells) []*artifact.
     return artifacts
 }
 
-func setupRelations(player *playerlib.Player, index int, playerData *PlayerData, allPlayers []*playerlib.Player) {
-    const (
-        NoTreaty int8 = 0
-        Pact int8 = 1
-        Alliance int8 = 2
-        War int8 = 3
-        FinalWar int8 = 4
-    )
-
-    convertTreatyType := func(treaty int8) data.TreatyType {
-        switch treaty {
-            case NoTreaty: return data.TreatyNone
-            case Pact: return data.TreatyPact
-            case Alliance: return data.TreatyAlliance
-            case War, FinalWar: return data.TreatyWar
-        }
-
-        return data.TreatyNone
-    }
-
+func setupRelations(player *playerlib.Player, index int, playerData *PlayerData, allPlayers []*playerlib.Player, cities []CityData, spells spellbook.Spells) {
     d := &playerData.Diplomacy
     for j, other := range allPlayers {
         if j == index || j >= len(d.Contacted) || other.IsNeutral() {
             continue
         }
         r := playerlib.Relationship{
-            Treaty: convertTreatyType(d.DiplomacyStatus[j]),
+            Treaty: importedTreaty(d.DiplomacyStatus[j]),
+            Dialogue: d.dialogueState(j, allPlayers, cities, spells),
             TreatyInterest: int(d.TreatyInterest[j]),
             TradeInterest: int(d.TradeInterest[j]),
             PeaceInterest: int(d.PeaceInterest[j]),
@@ -1093,7 +1075,7 @@ func (saveGame *SaveGame) Convert(cache *lbx.LbxCache, music *musiclib.Music, se
     for playerIndex := range saveGame.NumPlayers {
         data := &saveGame.PlayerData[playerIndex]
         player := game.Model.Players[playerIndex]
-        setupRelations(player, int(playerIndex), data, game.Model.Players)
+        setupRelations(player, int(playerIndex), data, game.Model.Players, saveGame.Cities, game.AllSpells())
     }
 
     // the players must exist before we can convert the maps

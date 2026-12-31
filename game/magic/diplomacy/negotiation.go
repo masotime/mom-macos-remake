@@ -234,6 +234,7 @@ func (n negotiation) giveSpell(s spellbook.Spell) bool {
 		return false
 	}
 	n.rival.LearnSpell(s)
+	n.opinion.Dialogue.SpellGift = s.Name
 	factor := (100 - n.opinion.VisibleRelation) / 10
 	if n.opinion.VisibleRelation < 0 {
 		factor = 20

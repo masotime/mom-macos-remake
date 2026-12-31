@@ -12,6 +12,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/combat"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
+	"github.com/kazzmir/master-of-magic/game/magic/diplomacy/dialogue"
 	"github.com/kazzmir/master-of-magic/game/magic/music"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
@@ -31,6 +32,10 @@ const (
 
 func (r cityResult) rampage() bool { return r == cityPillaged || r == cityRuins }
 
+func cityAttack(town *city.City) dialogue.Message {
+	return dialogue.Message{Group: dialogue.CityAttack, City: town.Name, CitySize: town.GetSize().String()}
+}
+
 // A failed assault still angers the owner of a settled town, even
 // when both armies survive. The town remains in the defender's hands.
 func (m *GameModel) defendedTown(attacker, defender *player.Player, town *city.City) {
@@ -41,7 +46,7 @@ func (m *GameModel) defendedTown(attacker, defender *player.Player, town *city.C
 	if town.HasFortress() {
 		penalty = -60
 	}
-	defender.AdjustDiplomaticRelation(attacker, penalty, m.TurnNumber, int(m.GetDifficulty()))
+	defender.ReactToIncident(attacker, cityAttack(town), penalty, m.TurnNumber, int(m.GetDifficulty()))
 }
 
 // Resolve both an empty city and a battle through this same transaction.
@@ -80,7 +85,7 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 		}
 	}
 	if !town.Outpost && !attacker.IsNeutral() && !defender.IsNeutral() {
-		defender.AdjustDiplomaticRelation(attacker, -40, g.Model.TurnNumber, int(g.Model.GetDifficulty()))
+		defender.ReactToIncident(attacker, cityAttack(town), -40, g.Model.TurnNumber, int(g.Model.GetDifficulty()))
 		attacker.DeclareWar(defender)
 	}
 	if raze {
@@ -196,7 +201,7 @@ func (g *Game) takeCity(attacker, defender *player.Player, town *city.City, resu
 	report()
 	for _, p := range g.Model.Players {
 		if p != attacker && p != defender {
-			p.AdjustDiplomaticRelation(attacker, penalty, g.Model.TurnNumber, int(g.Model.GetDifficulty()))
+			p.ReactToIncident(attacker, dialogue.Message{Group: dialogue.Army}, penalty, g.Model.TurnNumber, int(g.Model.GetDifficulty()))
 		}
 	}
 	if (attacker.IsHuman() || defender.IsHuman()) && !g.WatchMode {
@@ -254,7 +259,7 @@ func (m *GameModel) resignInExile(winner, loser *player.Player) {
 	}
 	for _, p := range m.Players {
 		if p != winner && p != loser {
-			p.AdjustDiplomaticRelation(winner, -40, m.TurnNumber, int(m.GetDifficulty()))
+			p.ReactToIncident(winner, dialogue.Message{Group: dialogue.Army}, -40, m.TurnNumber, int(m.GetDifficulty()))
 		}
 	}
 	m.eliminate(winner, loser)

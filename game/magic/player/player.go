@@ -242,6 +242,7 @@ type Relationship struct {
     HiddenRelation int
     PendingAction bool
     ActionStrength int
+    Dialogue DialogueState `json:",omitzero"`
     Threats int
 
     // these values indicate how likely the player will be to accept a treaty or trade

@@ -3,8 +3,22 @@ package player
 import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
+	"github.com/kazzmir/master-of-magic/game/magic/diplomacy/dialogue"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 )
+
+// DialogueState belongs to the listener's record of the speaker. Keep the
+// event separate from the randomly chosen wording, including across saves.
+// Zero state means no outstanding business for existing native campaigns.
+type DialogueState struct {
+	GreetingDue  bool
+	FinalWar     bool
+	Pending      dialogue.Message
+	Reply        dialogue.Message
+	Bounty       dialogue.Message
+	BrokenTreaty data.TreatyType
+	SpellGift    string
+}
 
 // 1.31 uses the sum for Life and the larger count for Death and Chaos.
 // The shared-rank bonus deliberately skips Death.
@@ -149,9 +163,9 @@ func (p *Player) advanceTreatyWith(other *Player, turn uint64, difficulty int, r
 	if roll(2) == 0 {
 		switch a.Treaty {
 		case data.TreatyPact:
-			other.react(p, 1+roll(3), turn, difficulty, true)
+			other.AdjustDiplomaticRelation(p, 1+roll(3), turn, difficulty)
 		case data.TreatyAlliance:
-			other.react(p, 1+roll(6), turn, difficulty, true)
+			other.AdjustDiplomaticRelation(p, 1+roll(6), turn, difficulty)
 		}
 	}
 }
@@ -182,6 +196,9 @@ func (p *Player) RecoverInterestWith(other *Player) {
 	// Discard the amount and message even if no meeting took place.
 	a.PendingAction, a.ActionStrength = false, 0
 	b.PendingAction, b.ActionStrength = false, 0
+	for _, r := range []*Relationship{a, b} {
+		r.Dialogue.Pending, r.Dialogue.Bounty = dialogue.Message{}, dialogue.Message{}
+	}
 }
 
 func (r *Relationship) scaledChange(amount int, personality Personality) int {
@@ -212,16 +229,18 @@ func (r *Relationship) scaledChange(amount int, personality Personality) int {
 // The receiver is the wizard reacting to the actor. Charismatic applies to
 // the actor after all ordinary scaling. Direct tribute changes bypass this.
 func (p *Player) AdjustDiplomaticRelation(actor *Player, amount int, turn uint64, difficulty int) {
-	p.react(actor, amount, turn, difficulty, false)
+	p.ReactToIncident(actor, dialogue.Message{}, amount, turn, difficulty)
 }
 
 // The human pays with a more valuable spell. As with treaty growth and
 // Aura of Majesty, DOS action 0 never queues an audience response.
 func (p *Player) RewardSpellTrade(human *Player) {
-	p.react(human, 5, 0, 0, true)
+	p.AdjustDiplomaticRelation(human, 5, 0, 0)
 }
 
-func (p *Player) react(actor *Player, amount int, turn uint64, difficulty int, passive bool) {
+// ReactToIncident queues only the strongest adjusted reaction for the
+// human. An empty message is a passive change, even if the amount is large.
+func (p *Player) ReactToIncident(actor *Player, message dialogue.Message, amount int, turn uint64, difficulty int) {
 	if p == actor || p.IsHuman() || p.IsNeutral() || actor.IsNeutral() || amount == 0 || p.Defeated || actor.Defeated {
 		return
 	}
@@ -229,7 +248,7 @@ func (p *Player) react(actor *Player, amount int, turn uint64, difficulty int, p
 	// can have one-way contact. Looking up the observer's record must
 	// not turn a private reaction into a meeting.
 	back := actor.PlayerRelations[p]
-	if back == nil {
+	if back == nil || back.Dialogue.FinalWar {
 		return
 	}
 	r := p.reaction(actor)
@@ -269,10 +288,9 @@ func (p *Player) react(actor *Player, amount int, turn uint64, difficulty int, p
 		} else {
 			r.PeaceInterest += unmodified
 		}
-		if actor.IsHuman() && !passive {
-			if max(delta, -delta) > max(back.ActionStrength, -back.ActionStrength) {
-				back.ActionStrength = delta
-			}
+		if actor.IsHuman() && message.Group != 0 && max(delta, -delta) > max(back.ActionStrength, -back.ActionStrength) {
+			back.ActionStrength = delta
+			back.Dialogue.Pending = message
 			back.PendingAction = true
 		}
 	}
@@ -372,7 +390,11 @@ func (p *Player) ReactToGlobal(actor *Player, e data.Enchantment, maintained boo
 	if maintained {
 		value /= 10
 	}
-	p.react(actor, value, turn, difficulty, e == data.EnchantmentAuraOfMajesty)
+	var message dialogue.Message
+	if e != data.EnchantmentAuraOfMajesty {
+		message = dialogue.Message{Group: dialogue.Enchantment, Subject: e.String()}
+	}
+	p.ReactToIncident(actor, message, value, turn, difficulty)
 }
 
 func (p *Player) ReactToMastery(actor *Player, maintained bool, turn uint64, difficulty int) {
@@ -380,5 +402,5 @@ func (p *Player) ReactToMastery(actor *Player, maintained bool, turn uint64, dif
 	if maintained {
 		amount /= 2
 	}
-	p.react(actor, amount, turn, difficulty, false)
+	p.ReactToIncident(actor, dialogue.Message{Group: dialogue.Mastery}, amount, turn, difficulty)
 }

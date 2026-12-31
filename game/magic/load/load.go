@@ -9,6 +9,7 @@ import (
     "errors"
     "compress/gzip"
     "archive/zip"
+    "encoding/binary"
 
     "github.com/kazzmir/master-of-magic/lib/lbx"
     "github.com/kazzmir/master-of-magic/lib/set"
@@ -356,158 +357,46 @@ func loadPlayerHeroData(reader io.Reader) (PlayerHeroData, error) {
     }, nil
 }
 
+// Each wizard's 306-byte record. Fixed arrays keep the original field
+// widths and padding on round trips. The two adjacent spell fields have
+// different sizes and only the first records a previous tribute.
 type DiplomacyData struct {
-    Contacted []int8
-    TreatyInterest []int16
-    PeaceInterest []int16
-    TradeInterest []int16
-    VisibleRelations []int8
-    DiplomacyStatus []int8
-    Strength []int16
-    Action []int8
-    Spell []int16
-    City []int8
-    DefaultRelations []int8
-    ContactProgress []int8
-    BrokenTreaty []int8
-    HiddenRelations []int8
-    TributeSpell []int8
-    TributeGold []int16
-    WarningProgress []int8
-
-    Unknown1 []int16 // 6 bytes, unknown
-    Unknown2 []int8  // 24 bytes, unknown
-    Unknown3 []int8  // 90 bytes, unknown
-    Unknown4 []int8  // 30 bytes, unknown
-    Unknown5 []int8  // 6 bytes, unknown
-    Threats []int8   // offense warnings, separate from border WarningProgress
+    Contacted [NumPlayers]int8
+    TreatyInterest [NumPlayers]int16
+    PeaceInterest [NumPlayers]int16
+    TradeInterest [NumPlayers]int16
+    VisibleRelations [NumPlayers]int8
+    DiplomacyStatus [NumPlayers]int8
+    Strength [NumPlayers]int16
+    Action [NumPlayers]int8
+    Spell [NumPlayers]int16 // subject (also used for wizard and unit IDs)
+    City [NumPlayers]uint8
+    DefaultRelations [NumPlayers]int8
+    ContactProgress [NumPlayers]int8
+    BrokenTreaty [NumPlayers]int8
+    ProposedEnemy [NumPlayers]int16
+    HiddenRelations [NumPlayers]int8
+    BreakAllianceTarget [NumPlayers]int8
+    ReplyMessage [NumPlayers]int8
+    TributeSpell [NumPlayers]int16
+    IncentiveSpell [NumPlayers]uint8
+    ExchangeWanted [NumPlayers]int16
+    ExchangeSpells [NumPlayers][6]int16
+    ExchangeCount [NumPlayers]int8
+    IncentiveGold [NumPlayers]int16
+    WarRequestTarget [NumPlayers]int8
+    Padding [12]byte
+    ProposedGold [NumPlayers]int16
+    PendingProposal [NumPlayers]int8
+    Threats [NumPlayers]int8
+    WarningProgress [NumPlayers]int8
 }
 
 func loadDiplomacy(reader io.Reader) (DiplomacyData, error) {
-    data := make([]byte, 306)
-    _, err := io.ReadFull(reader, data)
-    if err != nil {
-        return DiplomacyData{}, fmt.Errorf("Unable to read diplomacy data: %v", err)
-    }
-    dataReader := bytes.NewReader(data)
-
     var out DiplomacyData
-
-    out.Contacted, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
+    if err := binary.Read(reader, binary.LittleEndian, &out); err != nil {
+        return DiplomacyData{}, fmt.Errorf("read diplomacy data: %w", err)
     }
-
-    out.TreatyInterest, err = lbx.ReadArrayN[int16](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.PeaceInterest, err = lbx.ReadArrayN[int16](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.TradeInterest, err = lbx.ReadArrayN[int16](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.VisibleRelations, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.DiplomacyStatus, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.Strength, err = lbx.ReadArrayN[int16](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.Action, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.Spell, err = lbx.ReadArrayN[int16](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.City, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.DefaultRelations, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.ContactProgress, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.BrokenTreaty, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.Unknown1, err = lbx.ReadArrayN[int16](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.HiddenRelations, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.Unknown2, err = lbx.ReadArrayN[int8](dataReader, 24)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.TributeSpell, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.Unknown3, err = lbx.ReadArrayN[int8](dataReader, 90)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.TributeGold, err = lbx.ReadArrayN[int16](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.Unknown4, err = lbx.ReadArrayN[int8](dataReader, 30)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.Unknown5, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.Threats, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
-    out.WarningProgress, err = lbx.ReadArrayN[int8](dataReader, NumPlayers)
-    if err != nil {
-        return DiplomacyData{}, err
-    }
-
     return out, nil
 }
 

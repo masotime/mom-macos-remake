@@ -4,6 +4,7 @@ import (
 	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/dice"
 	"github.com/kazzmir/master-of-magic/game/magic/diplomacy"
+	"github.com/kazzmir/master-of-magic/game/magic/diplomacy/dialogue"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 )
 
@@ -123,7 +124,7 @@ func (model *GameModel) empireReactions() {
 		}
 		army := other.LatestWizardPower().Army
 		if army > 0 && army < strength && 1+dice.IntN(100) >= strength*50/army && dice.IntN(20) == 0 {
-			other.AdjustDiplomaticRelation(human, -10, model.TurnNumber, int(model.GetDifficulty()))
+			other.ReactToIncident(human, dialogue.Message{Group: dialogue.Army}, -10, model.TurnNumber, int(model.GetDifficulty()))
 		}
 	}
 	land := model.Settings.LandSize
@@ -141,7 +142,7 @@ func (model *GameModel) empireReactions() {
 		}
 		for other, r := range p.PlayerRelations {
 			if r.Treaty != data.TreatyAlliance {
-				other.AdjustDiplomaticRelation(p, -min(15, penalty), model.TurnNumber, int(model.GetDifficulty()))
+				other.ReactToIncident(p, dialogue.Message{Group: dialogue.Expansion}, -min(15, penalty), model.TurnNumber, int(model.GetDifficulty()))
 			}
 		}
 	}

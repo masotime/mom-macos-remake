@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/diplomacy/dialogue"
 	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/ui"
 	"github.com/kazzmir/master-of-magic/lib/coroutine"
@@ -35,7 +36,7 @@ func (model *GameModel) confirmedAttack(attacker, defender *player.Player) {
 	// A peace counter protects against AI action. Only pacts and alliances
 	// count as broken agreements here. A city capture can declare war later.
 	if attackTreaty(attacker, defender) != data.TreatyNone {
-		defender.AdjustDiplomaticRelation(attacker, -40, model.TurnNumber, int(model.GetDifficulty()))
+		defender.ReactToIncident(attacker, dialogue.Message{Group: dialogue.Broken}, -40, model.TurnNumber, int(model.GetDifficulty()))
 		defender.BreakTreaty(attacker)
 	}
 }

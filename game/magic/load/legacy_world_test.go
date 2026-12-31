@@ -612,7 +612,7 @@ func TestLegacyIncident(t *testing.T) {
 	q := &player.Player{Wizard: setup.WizardCustom{Banner: data.BannerGreen}}
 	r := &player.Player{Wizard: setup.WizardCustom{Banner: data.BannerBlue}}
 	rec := &PlayerData{Diplomacy: d, PeaceDuration: make([]uint8, NumPlayers)}
-	setupRelations(p, 0, rec, []*player.Player{p, q, r})
+	setupRelations(p, 0, rec, []*player.Player{p, q, r}, nil, spellbook.Spells{})
 	a := p.PlayerRelations[q]
 	if a == nil || a.Treaty != data.TreatyPact || !a.PendingAction || a.ActionStrength != -31 || a.Threats != 1 || a.WarningCounter != 2 {
 		t.Error("lost prior warnings or incident", a)
