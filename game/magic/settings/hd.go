@@ -27,8 +27,8 @@ func sliderValue(rect image.Rectangle, x int) float64 {
 	return min(1, max(0, float64(x)/float64(max(1, rect.Dx()-1))))
 }
 
-func drawVolume(dst *ebiten.Image, rect image.Rectangle, volume float64, alpha float32) {
-	skin.Text(dst, fmt.Sprintf("Music volume   %.0f%%", volume*100), image.Rect(30, 35, 196, 48), 9.4, skin.Cream, alpha)
+func drawVolume(dst *ebiten.Image, rect image.Rectangle, label string, volume float64, alpha float32) {
+	skin.Text(dst, fmt.Sprintf("%s volume   %.0f%%", label, volume*100), image.Rect(rect.Min.X, 35, rect.Max.X, 48), 9.4, skin.Cream, alpha)
 	skin.Inset(dst, rect, false, alpha)
 	knob := rect.Min.X + int(math.Round(float64(rect.Dx()-1)*volume))
 	if knob > rect.Min.X {

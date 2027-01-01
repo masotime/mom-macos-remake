@@ -207,6 +207,8 @@ type Music struct {
     XmiCache map[Song]*smf.SMF
     volumeMutex sync.Mutex // Guards volume and publishing/replacing MusicEvents.
     volume float64 // 1 for loud, 0 for silence
+    voiceVolume float64
+    speechReduction float64
     cue *CuePlayer // Guarded by volumeMutex, like MusicEvents.
     discoveryPCM []byte
 
@@ -224,6 +226,7 @@ func MakeMusic(cache *lbx.LbxCache) *Music {
         XmiCache: make(map[Song]*smf.SMF),
         Enabled: true,
         volume: 1.0,
+        voiceVolume: 1.0,
     }
 }
 
@@ -241,6 +244,45 @@ func (music *Music) SetVolume(volume float64) {
     music.volumeMutex.Lock()
     defer music.volumeMutex.Unlock()
     music.volume = volume
+    music.publishVolumeLocked()
+}
+
+func (music *Music) GetVoiceVolume() float64 {
+    music.volumeMutex.Lock()
+    defer music.volumeMutex.Unlock()
+    return music.voiceVolume
+}
+
+func (music *Music) SetVoiceVolume(volume float64) {
+    music.volumeMutex.Lock()
+    defer music.volumeMutex.Unlock()
+    music.voiceVolume = min(1, max(0, volume))
+}
+
+// SetSpeechReduction temporarily lowers the score without changing the
+// player's music preference. Zero restores the latest chosen volume.
+func (music *Music) SetSpeechReduction(amount float64) {
+    music.volumeMutex.Lock()
+    defer music.volumeMutex.Unlock()
+    amount = min(1, max(0, amount))
+    if amount != music.speechReduction {
+        music.speechReduction = amount
+        music.publishVolumeLocked()
+    }
+}
+
+func (music *Music) playbackVolume() float64 {
+    music.volumeMutex.Lock()
+    defer music.volumeMutex.Unlock()
+    return music.playbackVolumeLocked()
+}
+
+func (music *Music) playbackVolumeLocked() float64 {
+    return music.volume * (1 - music.speechReduction)
+}
+
+func (music *Music) publishVolumeLocked() {
+    volume := music.playbackVolumeLocked()
     if music.cue != nil {
         music.cue.SetVolume(volume)
     }
@@ -481,7 +523,7 @@ func (music *Music) PlaySong(index Song, options... PlayOptions){
             }
         }
 
-        err := playMidi(song, index, music.done, soundFont, music.GetVolume(), musicEvents, options)
+        err := playMidi(song, index, music.done, soundFont, music.playbackVolume(), musicEvents, options)
         if err != nil {
             log.Printf("Error: could not play midi %v: %v", index, err)
         }

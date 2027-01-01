@@ -40,6 +40,39 @@ func TestSetVolumeKeepsLatestUpdate(t *testing.T) {
 	requireQueuedVolume(t, music, 0)
 }
 
+func TestSpeechMixPreservesUserSettings(t *testing.T) {
+	m := MakeMusic(nil)
+	defer m.Stop()
+	m.MusicEvents = make(chan MusicEvent, 1)
+	if m.GetVoiceVolume() != 1 {
+		t.Fatal("speech should be audible by default")
+	}
+	m.SetVolume(.75)
+	m.SetVoiceVolume(.25)
+	m.SetSpeechReduction(.5)
+	if m.GetVolume() != .75 || m.GetVoiceVolume() != .25 || m.playbackVolume() != .375 {
+		t.Fatal("mixing speech into the score changed a user preference")
+	}
+	if e := <-m.MusicEvents; e != (MusicEventSetVolume{Volume: .375}) {
+		t.Fatalf("unexpected music level during speech %v", e)
+	}
+	m.SetVolume(.5)
+	if m.playbackVolume() != .25 {
+		t.Fatal("new music setting lost the active speech reduction")
+	}
+	m.SetSpeechReduction(0)
+	requireQueuedVolume(t, m, .5)
+	m.SetVoiceVolume(-1)
+	if m.GetVoiceVolume() != 0 || m.GetVolume() != .5 {
+		t.Fatal("muting speech changed music")
+	}
+	m.SetVoiceVolume(2)
+	m.SetMusicEnabled(false)
+	if m.GetVoiceVolume() != 1 {
+		t.Fatal("muting music changed speech")
+	}
+}
+
 func TestSetVolumeBurstDoesNotBlock(t *testing.T) {
 	music := MakeMusic(nil)
 	defer music.Stop()

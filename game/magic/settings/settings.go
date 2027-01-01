@@ -70,8 +70,31 @@ func addCheckbox(group *uilib.UIElementGroup, fonts *fontslib.SettingsFonts, get
 type MusicSettings interface {
     GetVolume() float64
     SetVolume(float64)
+    GetVoiceVolume() float64
+    SetVoiceVolume(float64)
     IsMusicEnabled() bool
     SetMusicEnabled(bool)
+}
+
+func volumeSlider(rect image.Rectangle, set func(float64)) *uilib.UIElement {
+    dragging := false
+    return &uilib.UIElement{
+        Layer: settingsLayer,
+        Rect: rect,
+        Inside: func(element *uilib.UIElement, x, _ int){
+            if dragging {
+                set(sliderValue(element.Rect, x))
+            }
+        },
+        LeftClick: func(element *uilib.UIElement){
+            dragging = true
+            x, _ := inputmanager.MousePosition()
+            set(sliderValue(element.Rect, scale.Unscale(x) - element.Rect.Min.X))
+        },
+        LeftClickRelease: func(*uilib.UIElement){
+            dragging = false
+        },
+    }
 }
 
 func MakeSettingsUI(yield coroutine.YieldFunc, parentUI *uilib.UI, cache *lbx.LbxCache, imageCache *util.ImageCache, settings *Settings, musicSettings MusicSettings) (*uilib.UIElementGroup, context.Context) {
@@ -143,45 +166,23 @@ func MakeSettingsUI(yield coroutine.YieldFunc, parentUI *uilib.UI, cache *lbx.Lb
         },
     })
 
-    group.AddElement(&uilib.UIElement{
-        Layer: settingsLayer,
-        Draw: func(element *uilib.UIElement, screen *ebiten.Image){
-            var options ebiten.DrawImageOptions
-            options.ColorScale.ScaleAlpha(getAlpha())
-            if scale.HD { return }
-            fonts.OptionFont.PrintOptions(screen, 30, 40, font.FontOptions{Scale: scale.ScaleAmount, DropShadow: true, Options: &options}, fmt.Sprintf("Volume: %02d%%", int(musicSettings.GetVolume() * 100)))
-        },
-    })
-
     slider, _ := imageCache.GetImage("spellscr.lbx", 3, 0)
-
-    volumeClicked := false
-    volumeRect := image.Rect(30, 50, 30 + 80, 50 + slider.Bounds().Dy())
-    if scale.HD { volumeRect = image.Rect(30, 52, 288, 61) }
-    group.AddElement(&uilib.UIElement{
-        Layer: settingsLayer,
-        Rect: volumeRect,
-        Inside: func(this *uilib.UIElement, x int, y int){
-            if volumeClicked {
-                musicSettings.SetVolume(min(1, float64(x) / float64(this.Rect.Dx() - 1)))
-            }
-        },
-        LeftClick: func(element *uilib.UIElement){
-            volumeClicked = true
+    addVolume := func(x int, label string, get func() float64, set func(float64)){
+        rect := image.Rect(x, 50, x + 80, 50 + slider.Bounds().Dy())
+        if scale.HD { rect = image.Rect(x, 52, x + 120, 61) }
+        control := volumeSlider(rect, set)
+        control.Draw = func(element *uilib.UIElement, screen *ebiten.Image){
+            volume := get()
             if scale.HD {
-                x, _ := inputmanager.MousePosition()
-                musicSettings.SetVolume(sliderValue(element.Rect, scale.Unscale(x) - element.Rect.Min.X))
-            }
-        },
-        LeftClickRelease: func(element *uilib.UIElement){
-            volumeClicked = false
-        },
-        Draw: func(element *uilib.UIElement, screen *ebiten.Image){
-            if scale.HD {
-                drawVolume(screen, element.Rect, musicSettings.GetVolume(), getAlpha())
+                drawVolume(screen, rect, label, volume, getAlpha())
                 return
             }
-            backgroundRect := element.Rect
+
+            var options ebiten.DrawImageOptions
+            options.ColorScale.ScaleAlpha(getAlpha())
+            fonts.OptionFont.PrintOptions(screen, float64(x), 40, font.FontOptions{Scale: scale.ScaleAmount, DropShadow: true, Options: &options}, fmt.Sprintf("%s: %02d%%", label, int(volume * 100)))
+
+            backgroundRect := rect
             backgroundRect.Max.X += 5
             backgroundRect.Min.X -= 1
             backgroundRect.Min.Y -= 1
@@ -189,15 +190,14 @@ func MakeSettingsUI(yield coroutine.YieldFunc, parentUI *uilib.UI, cache *lbx.Lb
             vector.FillRect(screen, float32(scale.Scale(backgroundRect.Min.X)), float32(scale.Scale(backgroundRect.Min.Y)), float32(scale.Scale(backgroundRect.Dx())), float32(scale.Scale(backgroundRect.Dy())), color.NRGBA{R: 32, G: 32, B: 32, A: uint8(200 * getAlpha())}, false)
             util.DrawRect(screen, scale.ScaleRect(backgroundRect), color.NRGBA{R: 255, G: 255, B: 255, A: uint8(200 * getAlpha())})
 
-            var options ebiten.DrawImageOptions
-            options.ColorScale.ScaleAlpha(getAlpha())
-            options.GeoM.Translate(float64(element.Rect.Min.X) + float64(element.Rect.Dx()) * musicSettings.GetVolume(), float64(element.Rect.Min.Y))
+            options.GeoM.Translate(float64(rect.Min.X) + float64(rect.Dx()-1) * volume, float64(rect.Min.Y))
             options.GeoM.Translate(float64(-slider.Bounds().Dx()/2), 0)
             scale.DrawScaled(screen, slider, &options)
-
-            // util.DrawRect(screen, scale.ScaleRect(element.Rect), color.RGBA{R: 255, A: 255})
-        },
-    })
+        }
+        group.AddElement(control)
+    }
+    addVolume(30, "Music", musicSettings.GetVolume, musicSettings.SetVolume)
+    addVolume(168, "Voice", musicSettings.GetVoiceVolume, musicSettings.SetVoiceVolume)
 
     addCheckbox(group, fonts, &getAlpha, 30, 84, "End Of Turn Wait",
         func() bool { return settings.EndOfTurnWait },

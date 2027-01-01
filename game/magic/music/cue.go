@@ -209,7 +209,7 @@ func (m *Music) PushDiscovery() *CuePlayer {
 	m.volumeMutex.Lock()
 	defer m.volumeMutex.Unlock()
 	m.cue = cue
-	cue.SetVolume(m.volume)
+	cue.SetVolume(m.playbackVolumeLocked())
 	cue.Play()
 	return cue
 }
