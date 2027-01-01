@@ -231,6 +231,10 @@ func ShowDiplomacyScreen(cache *lbx.LbxCache, player *playerlib.Player, enemy *p
 }
 
 func ShowAudience(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerlib.Player, gameYear int, world World, envoy *Envoy) (func (coroutine.YieldFunc), func (*ebiten.Image)) {
+    return ShowAudienceWithMusic(cache, player, enemy, gameYear, world, envoy, nil)
+}
+
+func ShowAudienceWithMusic(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerlib.Player, gameYear int, world World, envoy *Envoy, score *music.Music) (func (coroutine.YieldFunc), func (*ebiten.Image)) {
 
     imageCache := util.MakeImageCache(cache)
 
@@ -359,6 +363,8 @@ func ShowAudience(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerli
 
     var counter, spoke uint64
     logic := func (yield coroutine.YieldFunc) {
+        speech := newAudienceVoice(cache.Base, enemy.Wizard.Base, menu.context, score)
+        defer speech.close()
         animating := true
 
         for !quit {
@@ -378,6 +384,7 @@ func ShowAudience(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerli
 
             if doTalk {
                 doTalk = false
+                speech.say(menu.current)
                 spoke = counter
                 if !scale.HD {
                     // talking
@@ -387,10 +394,13 @@ func ShowAudience(cache *lbx.LbxCache, player *playerlib.Player, enemy *playerli
                 }
             }
 
+            if quit { speech.stop() }
+            speech.update()
             if yield() != nil { return }
         }
 
         for fadeOut < 1 {
+            speech.update()
             fadeOut += 0.07
             yield()
         }

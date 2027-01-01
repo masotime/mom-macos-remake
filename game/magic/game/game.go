@@ -1074,7 +1074,7 @@ func (game *Game) showAudience(yield coroutine.YieldFunc, event *GameEventDiplom
     }
     humanStudy, rivalStudy := player.ResearchingSpell, enemy.ResearchingSpell
     playerlib.ClampTreatyInterests(game.Model.Players)
-    logic, draw := diplomacy.ShowAudience(game.Cache, player, enemy, 1400 + int(game.Model.TurnNumber / 12), game.Model, event.Envoy)
+    logic, draw := diplomacy.ShowAudienceWithMusic(game.Cache, player, enemy, 1400 + int(game.Model.TurnNumber / 12), game.Model, event.Envoy, game.Music)
     if logic == nil || draw == nil { return }
 
     // Close the audience before opening the research book.
