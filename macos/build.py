@@ -129,7 +129,8 @@ def include_art(resources, images):
 
 def licenses(resources):
     shutil.copyfile(ROOT/'LICENSE', resources/'Engine-License.txt')
-    for path in [ROOT/'lib/font/Alegreya-OFL.txt', ROOT/'game/magic/game/hdart/Cinzel-OFL.txt']:
+    for path in [ROOT/'lib/font/Alegreya-OFL.txt', ROOT/'game/magic/game/hdart/Cinzel-OFL.txt',
+                 ROOT/'macos/voices/Vorbis-License.txt']:
         shutil.copyfile(path, resources/path.name)
 
 

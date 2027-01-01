@@ -140,7 +140,7 @@ func (p Prompts) offer(kind string, variants [2][2]string, gold int, spell strin
 }
 
 // Only headings from the verified executable have matching voice takes.
-// Player choices and remaster confirmation dialogs never reach this method.
+// Player choices and remaster confirmation dialogs have no cue.
 func (p Prompts) Heading(text string) Line {
 	line := Line{Text: text}
 	if p.spell == "" {
