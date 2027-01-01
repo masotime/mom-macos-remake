@@ -177,9 +177,6 @@ func TestLocalWizardVoices(t *testing.T) {
 	ctx := dialogue.Context{Player: "Oak", Speaker: "Sol", Year: 1400, Wizards: 5}
 	expected := map[string]bool{}
 	for g := dialogue.Group(1); g <= dialogue.NearCity; g++ {
-		if g == dialogue.Bounty || g == 3 || g == 4 || g == 6 || g == 11 || g == 50 || g == 68 || (g >= 21 && g <= 29) || (g >= 31 && g <= 38) || (g >= 59 && g <= 66) {
-			continue
-		}
 		msg := dialogue.Message{Group: g, Subject: "Rain", City: "Port", CitySize: "Town", Gold: 50}
 		for i, count := 0, 1; i < count; i++ {
 			line := archive.Choose(msg, ctx, func(n int) int { count = n; return i })
@@ -205,7 +202,7 @@ func TestLocalWizardVoices(t *testing.T) {
 			expected[p.IncentiveLine(5, spell, roll).Cue] = true
 		}
 	}
-	if len(expected) != 1380 || expected[""] {
+	if len(expected) != 1828 || expected[""] {
 		t.Fatalf("wrong number of playable takes %d", len(expected))
 	}
 	checked := 0

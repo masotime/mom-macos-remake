@@ -38,12 +38,12 @@ class ScriptTest(unittest.TestCase):
     def test_local_cast(self):
         source = Path(os.environ["MOM_DATA"])
         names = pack.names(source)
-        self.assertEqual(len(names), 1380)
+        self.assertEqual(len(names), 1828)
         for actor in range(len(script.CAST)):
             takes = list(script.script(source, actor))
             self.assertEqual(len(takes), len(names))
             self.assertEqual({t.cue + ".ogg" for t in takes}, names)
-            self.assertEqual(sum(len(t.cue) == 25 for t in takes), 78 * 14)
+            self.assertEqual(sum(len(t.cue) == 25 for t in takes), 102 * 14)
             for t in takes:
                 self.assertTrue(t.text.isprintable() and t.text.isascii(), t.cue)
                 self.assertNotIn("  ", t.text, t.cue)

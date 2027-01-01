@@ -20,9 +20,11 @@ Each row has a `cue` and the corresponding spoken `text`. The two-digit wizard
 number follows `data.WizardBase` in the game. Use `--actor 0` to work only on
 Merlin, for example.
 
-Each wizard has 271 reachable archive records and 17 menu or offer lines.
-For the 78 records that address the player by name, the script also emits
-14 variants with an extra two-digit suffix. The suffix selects the **name**
+Each wizard has all 383 archive records, including 112 outside the ordinary
+turn logic that may surface in imported games, plus 17 menu or offer lines.
+For the 102 records that address the player by name, the script also emits
+14 variants with an extra two-digit suffix. That gives 1,828 playable takes
+per wizard and 25,592 across the cast. The suffix selects the **name**
 the player actually chose. An arbitrary name uses the unsuffixed take.
 Unpredictable values such as a player-named city, spell, gold amount or
 current year stay exact on screen. Spoken references are generalized.
@@ -36,6 +38,16 @@ Listen back to joins, difficult names and the mix with the game score.
 Encode the result as mono 44,100 Hz Ogg Vorbis. Put each take under
 `.build/voices/ogg/NN/<cue>.ogg`, without any speaker or name prefix.
 
+The optional finishing tool uses NumPy, pyloudnorm, soundfile (0.13 or
+newer with Vorbis support) and soxr. It trims the edges, matches loudness
+at −22 LUFS mono, leaves peak headroom and checks the result after decoding.
+Pass the output filename followed by one or more recorded utterances.
+
+```sh
+python3 -m macos.voices.master .build/voices/ogg/00/main.ogg /path/to/take.wav
+python3 -m unittest macos.voices.test_master
+```
+
 ```sh
 python3 -m macos.voices.pack
 python3 -m macos.voices.pack --verify
@@ -47,6 +59,16 @@ also accept `--actor`. The build picks up finished, numbered archives in
 `.build/voices/WizardVoices`. Set `MOM_VOICES` to override this directory.
 It must point directly at the folder containing `00.zip` through `13.zip`.
 Only the remasters package speech. The Classic build stays unchanged.
+
+Verify the installed banks with the game reader. This walks the original
+variant rolls and exercises loading, playback dispatch and cancellation.
+Add `MOM_DECODE_ALL_VOICES=1` to decode every take. The full pass can take
+several minutes.
+
+```sh
+MOM_VOICES="$PWD/.build/voices/WizardVoices" python3 macos/with_go_cache.py \
+  go test -count=1 -mod=readonly -run TestLocalWizardVoices ./game/magic/diplomacy
+```
 
 Keep scripts, audio, banks and packaged games private. They contain material
 from the local game. Git only carries the tools, playback code and tests.

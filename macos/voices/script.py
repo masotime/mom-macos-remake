@@ -16,10 +16,10 @@ LOCAL = ROOT / ".build" / "voices"
 CAST = ("Merlin", "Raven", "Sharee", "Lo Pan", "Jafar", "Oberic", "Rjak", "Sss'ra",
         "Tauron", "Freya", "Horus", "Ariel", "Tlaloc", "Kali")
 SPOKEN = {"Sss'ra": "Sess-rah", "Rjak": "Ryak", "Tlaloc": "Tlah-lock"}
-# Keep in sync with the groups the diplomacy simulation can deliver. Exclude
-# unused archive slots including the bounty and old personality experiments.
-GROUPS = (1, 5, *range(7, 11), *range(12, 21), 30, *range(39, 50),
-          *range(51, 59), 67, *range(69, 74))
+# Ordinary play uses 41 groups. Imported DOS campaigns can carry messages
+# from the remaining groups as pending proposals, refusals or replies.
+GROUPS = range(1, 74)
+TAKES = 383 + 17 + 102 * len(CAST)
 ARCHIVE = "4c02c445a364cffb513f2a7a67432a75877487116a6d3e129ae11ee913ed5653"
 PROMPTS = "ebd50c9fc7da1354d71b00b6147811ede0ceca37fc427ee31dfd88ff5bbea190"
 HEADINGS = {"main": 0, "treaty": 1, "actions": 2, "war-target": 6, "ally-target": 7,
@@ -73,11 +73,13 @@ def offers(raw):
 
 def address(text, variant, player):
     """Keep stock names in the sentence. Adapt only the spoken custom address."""
+    if variant == "04.01":
+        return (player or "Wizard") + "."
     if player:
         if variant == "72.02":
             player += "'s"
-        if variant in {"01.01", "01.10", "01.15", "05.01", "05.09", "15.01", "15.02",
-                       "15.03", "15.07", "16.01", "16.03", "17.02", "18.05", "18.06", "19.06"}:
+        if variant in {"01.01", "01.10", "01.15", "04.10", "04.14", "05.01", "05.09", "15.01", "15.02",
+                       "15.03", "15.07", "16.01", "16.03", "17.02", "18.05", "18.06", "19.06", "50.01"}:
             text = text.replace(" \x80", ", \x80")
         if variant in {"19.01", "39.09"}:
             text = text.replace(" \x80 ", ", \x80, ")
@@ -87,7 +89,7 @@ def address(text, variant, player):
     if variant in {"51.01", "52.01", "52.04", "53.01", "56.05"}:
         return text.replace("\x81 and \x80", "You and I" if variant == "52.04" else "you and I")
     if variant in {"18.03", "19.03", "40.05", "41.01", "41.05", "42.01", "42.02",
-                   "42.03", "49.01", "49.04", "49.06", "69.03", "70.01", "71.05"}:
+                   "42.03", "49.01", "49.04", "49.06", "68.03", "69.03", "70.01", "71.05"}:
         return text.replace("\x80", "wizard" if variant in {"19.03", "49.01"} else "one")
     if variant == "39.04":
         return text.replace("the \x80", "this")
@@ -110,14 +112,27 @@ def spoken(variant, record, speaker, player=""):
     # the variable part. Slot 55.05 omits the space after the ally's name.
     text = (text.replace("the \x84 of \x83", "my city")
             .replace("the \x91 spell", "that spell")
-            .replace("your \x8c spell", "your spell")
+            .replace("\x8c spell", "spell")
+            .replace("\x88 gold", "gold")
+            .replace("a \x8e", "\x8e")
+            .replace("\x8e\x8d", "\x8e \x8d")
             .replace("spell of \x8c", "spell")
             .replace("the spell of \x89", "that spell")
             .replace("\x93an ", "\x93 an ")
             .replace("the \x92 ", "this ")
             .replace("this \x94 ", "this ")
             .replace("\x94 ", "this "))
-    # Spoken punctuation, and a repeated word in one attack report.
+    # The archived text has a few doubled words, spelling and spacing errors.
+    if variant == "06.03":
+        text = text.replace("you to ", "you too ")
+    if variant == "27.01":
+        text = text.replace(".If", ". If")
+    if variant == "60.04":
+        text = text.replace("the \x81", "\x81")
+    if variant == "64.01":
+        text = text.replace("immpossible", "impossible")
+    if variant == "65.01":
+        text = text.replace("\x8c", "that spell")
     if variant == "09.11":
         text = text.replace("both by", "by")
     if variant == "42.02":
@@ -128,8 +143,10 @@ def spoken(variant, record, speaker, player=""):
         text = text.replace("\x92", "enemy")
     text = address(text, variant, player)
     replacements = {
-        "\x81": speaker, "\x83": "my city", "\x85": "that wizard",
+        "\x81": speaker, "\x82": "that wizard", "\x83": "my city", "\x85": "that wizard",
+        "\x87": "that wizard", "\x88": "gold", "\x8a": "gold",
         "\x89": "that spell", "\x8b": "treaty", "\x91": "that spell",
+        "\x8c": "spell", "\x8d": "creature", "\x8e": "a", "\x8f": "treaty",
         "\x92": "our enemy", "\x93": "that wizard",
     }
     for marker, word in replacements.items():
@@ -158,7 +175,7 @@ def script(source, actor):
 
 def write_script(source, actor, folder):
     takes = list(script(source, actor))
-    if len(takes) != 1380 or len({t.cue for t in takes}) != len(takes):
+    if len(takes) != TAKES or len({t.cue for t in takes}) != len(takes):
         raise ValueError("Unexpected coverage of the 1.31 script")
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / f"wizard-speech-{actor:02d}.jsonl"
