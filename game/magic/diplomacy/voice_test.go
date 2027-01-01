@@ -270,9 +270,12 @@ func TestLocalWizardVoices(t *testing.T) {
 					t.Fatal(err)
 				}
 				if os.Getenv("MOM_DECODE_ALL_VOICES") != "" || cue == "main" {
-					if len(decodeSpeech(b.read(cue))) < audio.SampleRate {
+					take := decodeReply(slot.Base, b.read(cue))
+					if len(take.pcm) < audio.SampleRate {
 						t.Errorf("missing, short or invalid speech %s", cue)
+						continue
 					}
+					checkRecordedMotion(t, slot.Base, cue, take)
 				}
 			}
 			checkVoicedVisit(t, cache, slot, "Tlaloc", "-12")

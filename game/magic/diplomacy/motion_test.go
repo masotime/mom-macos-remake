@@ -127,3 +127,30 @@ func TestSilentSpeech(t *testing.T) {
 		}
 	}
 }
+
+// Run on the installed banks in TestLocalWizardVoices. Check the audio
+// independently of the computed poses so that a long quiet tail is allowed.
+func checkRecordedMotion(t *testing.T, actor data.WizardBase, cue string, take recordedReply) {
+	t.Helper()
+	frames := take.motion
+	samples := len(take.pcm) / 4
+	if len(frames) != (samples*60+audio.SampleRate-1)/audio.SampleRate || len(frames) == 0 {
+		t.Fatalf("%s has %d samples and %d motion ticks", cue, samples, len(frames))
+	}
+	if !gestures[actor].rest(int(frames[len(frames)-1])) {
+		t.Errorf("%s ended mid-gesture", cue)
+	}
+	// In the old player the last frame held from 2.8s until the end.
+	// Test every later burst of speech rather than just the first wrap.
+	held := 0
+	for i, level := range speechEnvelope(take.pcm) {
+		if level > .12 && i > 0 && frames[i] == frames[i-1] {
+			held++
+			if held >= 4 {
+				t.Fatalf("%s held frame %d during speech at tick %d", cue, frames[i], i)
+			}
+		} else {
+			held = 0
+		}
+	}
+}

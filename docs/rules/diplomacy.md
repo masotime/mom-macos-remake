@@ -47,6 +47,13 @@ doesn't replay it. Player choices stay silent. Music softens during speech
 and returns to the selected level afterward. The voice volume has its own
 control.
 
+The game and Diplomacy Studio use the [voice playhead](../../game/magic/diplomacy/motion.go)
+to time each wizard's mouth movements. Long lines can span several gestures,
+with rests during pauses and after the last word. The HD portrait follows
+the rhythm and emphasis of the recording. Individual vowel and consonant
+shapes come from the wizard's existing animation. Pages without a recording
+keep the original short gesture.
+
 The portrait determines the rival's voice. The player's actual name selects
 one of fourteen named performances where the line addresses the player.
 A custom name uses a version with a neutral form of address or the name

@@ -60,6 +60,11 @@ the mix with a fixed score. It uses the same recordings as the HD app.
 Press **/** and enter a number such as `42.01` to select a specific
 variant. **T** plays it once for each wizard.
 
+For a timing check, play Merlin's `42.01` to Tlaloc and watch the pause
+after the name. Try `35.02` for a longer speech. Drag the waveform into
+the last sentence, pause and seek back. The portrait and voice share the
+same clock. A change of music or voice volume leaves that timing intact.
+
 ## Listen in an interactive audience
 
 The diplomacy test opens a real audience with the matching portrait, lines
@@ -111,9 +116,10 @@ The remasters and Diplomacy Studio package speech. The Classic build stays uncha
 Verify the installed banks with the game reader. This walks the original
 variant rolls, then opens an audience with a stock and a custom player
 name. It follows the greeting into the main and treaty menus, checking
-the recording and stopping the previous voice at each step.
-Add `MOM_DECODE_ALL_VOICES=1` to decode every take. The full pass can take
-several minutes.
+the recording and stopping the previous voice at each step. It compares
+the studio and campaign poses. Add `MOM_DECODE_ALL_VOICES=1` to decode
+every take and check that the portrait keeps moving through speech and
+returns to rest. The full pass can take several minutes.
 
 ```sh
 MOM_VOICES="$PWD/.build/voices/WizardVoices" python3 macos/with_go_cache.py \
@@ -127,3 +133,22 @@ The check then opens the banks under `GameData/WizardVoices`.
 Keep scripts, audio, banks and packaged games private. They contain material
 from the local game. Git carries the tools, playback code, tests and checksums.
 The script and pack commands never synthesize speech or spend credits.
+
+## Updating a wizard's animation
+
+New recordings need no timing files. The game matches the decoded speech
+to the wizard's existing performance when it loads the line. If the
+[reply rig](../art/stage/conquest/portrait/reply.py) changes, update
+`gestures` in [motion.go](../../game/magic/diplomacy/motion.go) along with
+the new reels. Each row holds the blink frame from `address` and one digit
+of jaw opening per frame. In the portrait rendering environment, print
+the digits in cast order with the following snippet.
+
+```python
+from portrait import reply
+
+for index in range(len(reply.LINES)):
+    jaw = reply.controls(index)[:, 0] / reply.INFLECTION[index][0]
+    opening = jaw / reply.SHAPES["a"][0]
+    print(index, "".join(str(round(9 * value)) for value in opening))
+```
