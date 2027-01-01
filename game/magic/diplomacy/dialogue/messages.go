@@ -149,6 +149,20 @@ func (a Archive) Choose(m Message, c Context, roll func(int) int) Line {
 	if c.Wizards == 2 {
 		index = max(0, index-1)
 	}
+	return a.line(m, c, index)
+}
+
+// Variants returns the pages in archive order, including choices a
+// two-wizard game would skip. Empty pages keep their original positions.
+func (a Archive) Variants(m Message, c Context) []Line {
+	lines := make([]Line, a.count(m.Group))
+	for i := range lines {
+		lines[i] = a.line(m, c, i)
+	}
+	return lines
+}
+
+func (a Archive) line(m Message, c Context, index int) Line {
 	start := (int(m.Group)*variants + index) * width
 	record := a.records[start : start+width]
 	end := bytes.IndexByte(record, 0)

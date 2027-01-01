@@ -157,15 +157,23 @@ func (v *audienceVoice) close() {
 // Never use an entered player name as a filename. If a named take is absent
 // the unsuffixed one has been written to work for an arbitrary addressee.
 func (v *audienceVoice) recording(line dialogue.Line) []byte {
-	if v.bank == nil || line.Cue == "" || (line.NamesSpeaker && !v.namedSpeaker) || v.volume() == 0 {
+	if (line.NamesSpeaker && !v.namedSpeaker) || v.volume() == 0 {
 		return nil
 	}
-	if line.AddressesPlayer && v.listener >= 0 {
-		if raw := v.bank.read(fmt.Sprintf("%s-%02d", line.Cue, v.listener)); len(raw) > 0 {
-			return raw
+	raw, _ := v.bank.take(line, v.listener)
+	return raw
+}
+
+func (b *voiceBank) take(line dialogue.Line, listener data.WizardBase) ([]byte, bool) {
+	if b == nil || line.Cue == "" {
+		return nil, false
+	}
+	if line.AddressesPlayer && listener >= 0 {
+		if raw := b.read(fmt.Sprintf("%s-%02d", line.Cue, listener)); len(raw) > 0 {
+			return raw, true
 		}
 	}
-	return v.bank.read(line.Cue)
+	return b.read(line.Cue), false
 }
 
 func (v *audienceVoice) say(line dialogue.Line) {
@@ -198,15 +206,18 @@ func (v *audienceVoice) update() {
 	if v.score == nil {
 		return
 	}
-	// At 60 ticks/sec, ease down over five ticks and recover over twenty.
-	// Silence, missing recordings and a muted voice never lower the score.
-	const depth = 0.58
-	if v.playing != nil {
-		v.reduction = min(depth, v.reduction+depth/5)
-	} else if v.reduction > 0 {
-		v.reduction = max(0, v.reduction-depth/20)
-	} else {
-		return
+	if next := SpeechReduction(v.reduction, v.playing != nil); next != v.reduction {
+		v.reduction = next
+		v.score.SetSpeechReduction(next)
 	}
-	v.score.SetSpeechReduction(v.reduction)
+}
+
+// SpeechReduction is the audience mix at 60 ticks/sec. Ease down over
+// five ticks and recover over twenty, including after a pause or mute.
+func SpeechReduction(current float64, speaking bool) float64 {
+	const depth = 0.58
+	if speaking {
+		return min(depth, current+depth/5)
+	}
+	return max(0, current-depth/20)
 }

@@ -120,6 +120,24 @@ func drawChoice(dst *ebiten.Image, box image.Rectangle, title string, enabled, h
 	skin.Center(dst, title, label, 8.6, fg, a)
 }
 
+func drawChamber(dst *ebiten.Image, actor *speaker, base data.WizardBase, name string, tick, age uint64) {
+	skin.Image(dst, skin.Audience(), image.Rect(0, -7, 320, 127), 1)
+	skin.OrbMotes(dst, 160, 47, 37, float64(tick), max(.15, 1-float32(age)/60))
+	skin.Orb(dst, actor.portrait(base, tick), image.Pt(160, 47), 37, tick, min(1, float32(tick)/14))
+	skin.Center(dst, name, image.Rect(92, 87, 228, 103), 13, skin.Gold, 1)
+}
+
+func drawSpeech(dst *ebiten.Image, title, hint string) {
+	lines, size, dy := speechLines(title)
+	for i, line := range lines {
+		y := 147 - dy*len(lines)/2 + i*dy
+		skin.Center(dst, line, image.Rect(15, y, 305, y+dy), size, skin.Cream, 1)
+	}
+	if hint != "" {
+		skin.Center(dst, hint, image.Rect(50, 174, 270, 190), 8, skin.Gold, 1)
+	}
+}
+
 func drawAudience(dst *ebiten.Image, talk *Talk, enemy *playerlib.Player, rel *playerlib.Relationship, greeting bool, tick, age uint64, fade float64) {
 	// The game may still draw the last, fully faded frame after the
 	// dialogue has closed its movie.
@@ -127,10 +145,7 @@ func drawAudience(dst *ebiten.Image, talk *Talk, enemy *playerlib.Player, rel *p
 		skin.Fill(dst, image.Rect(0, 0, 320, 200), color.NRGBA{A: 255}, 1)
 		return
 	}
-	skin.Image(dst, skin.Audience(), image.Rect(0, -7, 320, 127), 1)
-	skin.OrbMotes(dst, 160, 47, 37, float64(tick), max(.15, 1-float32(age)/60))
-	skin.Orb(dst, talk.speaker.portrait(enemy.Wizard.Base, tick), image.Pt(160, 47), 37, tick, min(1, float32(tick)/14))
-	skin.Center(dst, enemy.Wizard.Name, image.Rect(92, 87, 228, 103), 13, skin.Gold, 1)
+	drawChamber(dst, &talk.speaker, enemy.Wizard.Base, enemy.Wizard.Name, tick, age)
 	if enemy.Personality.String() != "" {
 		skin.Center(dst, enemy.Personality.String(), image.Rect(12, 88, 90, 102), 8.2, skin.Cream, 1)
 		skin.Center(dst, enemy.Objective.String(), image.Rect(230, 88, 308, 102), 8.2, skin.Cream, 1)
@@ -160,18 +175,14 @@ func drawAudience(dst *ebiten.Image, talk *Talk, enemy *playerlib.Player, rel *p
 	if talk.offer {
 		skin.Center(dst, "Right-click a spell for details", image.Rect(20, 176, 300, 192), 8, skin.Quiet, 1)
 	} else if talk.prose || len(talk.Items) == 0 {
-		lines, size, dy := speechLines(talk.Title)
-		for i, line := range lines {
-			y := 147 - dy*len(lines)/2 + i*dy
-			skin.Center(dst, line, image.Rect(15, y, 305, y+dy), size, skin.Cream, 1)
-		}
+		hint := ""
 		if len(talk.Items) == 0 {
-			hint := "Click to continue"
+			hint = "Click to continue"
 			if greeting {
 				hint += "   ·   Esc to leave"
 			}
-			skin.Center(dst, hint, image.Rect(50, 174, 270, 190), 8, skin.Gold, 1)
 		}
+		drawSpeech(dst, talk.Title, hint)
 	} else {
 		skin.Center(dst, talk.Title, image.Rect(15, 118, 305, 135), 10, skin.Gold, 1)
 	}

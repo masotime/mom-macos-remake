@@ -149,7 +149,12 @@ func GetSong(player *playerlib.Player, enemy *playerlib.Player) music.Song {
     if ok && (relationship.Treaty == data.TreatyWar || relationship.VisibleRelation < -50) {
         mad = true
     }
-    switch enemy.Wizard.Base {
+    return Theme(enemy.Wizard.Base, mad)
+}
+
+// Theme is the same pair of audience scores for campaign and studio.
+func Theme(wizard data.WizardBase, mad bool) music.Song {
+    switch wizard {
         case data.WizardMerlin:
             if mad {
                 return music.SongMerlinMad

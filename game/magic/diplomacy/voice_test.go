@@ -86,6 +86,30 @@ func TestSpeechRouting(t *testing.T) {
 	}
 }
 
+func TestAudienceThemes(t *testing.T) {
+	n := bargaining()
+	songs := make(map[music.Song]bool)
+	for base := data.WizardMerlin; base <= data.WizardKali; base++ {
+		n.rival.Wizard.Base = base
+		n.mirror.Treaty = data.TreatyNone
+		for _, hostile := range []bool{false, true} {
+			n.mirror.VisibleRelation = -50
+			if hostile {
+				n.mirror.VisibleRelation--
+			}
+			song := Theme(base, hostile)
+			if song == music.SongNone || songs[song] || song != GetSong(n.you, n.rival) {
+				t.Fatalf("bad theme for %v, hostile %t, song %v", base, hostile, song)
+			}
+			songs[song] = true
+		}
+		n.mirror.VisibleRelation, n.mirror.Treaty = 0, data.TreatyWar
+		if GetSong(n.you, n.rival) != Theme(base, true) {
+			t.Fatalf("wrong wartime theme for %v", base)
+		}
+	}
+}
+
 type fakeVoice struct {
 	playing, closed bool
 	gain            float64
@@ -279,6 +303,8 @@ func checkVoicedVisit(t *testing.T, cache *lbx.LbxCache, slot setup.WizardSlot, 
 	defer v.close()
 	var player *fakeVoice
 	v.makePlayer = func([]byte) voicePlayer { player = &fakeVoice{}; return player }
+	var preview Preview
+	defer preview.Close()
 	check := func(cue string) {
 		t.Helper()
 		if len(announced) != 1 || announced[0] != menu.current || menu.Title != menu.current.Text {
@@ -287,6 +313,10 @@ func checkVoicedVisit(t *testing.T, cache *lbx.LbxCache, slot setup.WizardSlot, 
 		announced = nil
 		if want := v.bank.read(cue); len(want) == 0 || !bytes.Equal(want, v.recording(menu.current)) {
 			t.Fatalf("wrong recording for %s in %s", name, cue)
+		}
+		pcm, named := preview.Load(cache.Base, slot, name, menu.current)
+		if named != (menu.current.AddressesPlayer && suffix != "") || len(pcm) == 0 || !bytes.Equal(pcm, decodeSpeech(v.bank.read(cue))) {
+			t.Fatalf("preview differs from campaign for %s in %s", name, cue)
 		}
 		old := player
 		v.say(menu.current)

@@ -34,6 +34,12 @@ func TestMessageTables(t *testing.T) {
 	}
 	m := Message{Group: Warm, Subject: "Archer"}
 	c := Context{Player: "Λ", Speaker: "Béa", Year: 1422}
+	c.Wizards = 2
+	pages := db.Variants(m, c)
+	if len(pages) != 3 || pages[2].Text != "an Archer" || !strings.HasPrefix(pages[2].Cue, "42.03-") ||
+		!pages[0].NamesSpeaker || !pages[0].AddressesPlayer || len((Archive{}).Variants(m, c)) != 0 {
+		t.Fatalf("archive order or cue lost: %+v", pages)
+	}
 	for n, expected := range map[int][]string{
 		2: {"Béa / Λ", "Béa / Λ", "1422"},
 		3: {"Béa / Λ", "1422", "an Archer"},
