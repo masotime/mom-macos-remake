@@ -14,6 +14,7 @@ import (
 type speaker struct {
 	actor      *cinema.Actor
 	start, end uint64
+	speech     playback
 }
 
 func (s *speaker) open(base data.WizardBase) {
@@ -35,7 +36,7 @@ func (s *speaker) close() {
 // breath. Several clicks in quick succession never build up a queue.
 func (s *speaker) answer(now uint64) {
 	duration := uint64(2 * cinema.Reply.Timeline().Count)
-	if now >= s.end {
+	if len(s.speech.frames) > 0 || now >= s.end {
 		s.start, s.end = now, now+duration
 	} else if s.end-now <= duration/2 {
 		s.end += duration
@@ -43,6 +44,9 @@ func (s *speaker) answer(now uint64) {
 }
 
 func (s *speaker) tick(now uint64) int {
+	if len(s.speech.frames) > 0 {
+		return 2 * s.speech.exposure()
+	}
 	duration := uint64(2 * cinema.Reply.Timeline().Count)
 	if now >= s.end {
 		return int(duration - 1)

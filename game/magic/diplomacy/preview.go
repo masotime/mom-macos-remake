@@ -38,10 +38,9 @@ func (p *Preview) Load(base fs.FS, wizard setup.WizardSlot, player string, line 
 		p.bank = openVoiceBank(base, wizard.Base)
 	}
 	raw, named := p.bank.take(line, stockName(player))
-	if len(raw) == 0 {
-		return nil, false
-	}
-	return decodeSpeech(raw), named
+	take := decodeReply(wizard.Base, raw)
+	p.actor.speech = playback{frames: take.motion}
+	return take.pcm, named
 }
 
 // Draw uses the campaign's reply gesture and caption layout. The portrait
@@ -53,6 +52,7 @@ func (p *Preview) Draw(dst *ebiten.Image, tick uint64, title, detail, hint strin
 		p.actor.answer(start)
 		p.opened = true
 	}
+	p.actor.speech.tick = tick
 	drawChamber(dst, &p.actor, p.wizard.Base, p.wizard.Name, start+tick, tick)
 	skin.Center(dst, detail, image.Rect(62, 102, 258, 115), 8.2, skin.Cream, 1)
 	ui.DrawHDPanel(dst, image.Rect(0, 116, 320, 200), 1)

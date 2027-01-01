@@ -308,6 +308,7 @@ func ShowAudienceWithMusic(cache *lbx.LbxCache, player *playerlib.Player, enemy 
     relationship := session.opinion
 
     var wizardAnimation *util.Animation
+    var listeningPortrait *ebiten.Image
     var makeCutoutMask util.ImageTransformFunc
     if !scale.HD {
         // the fade in animation
@@ -337,6 +338,7 @@ func ShowAudienceWithMusic(cache *lbx.LbxCache, player *playerlib.Player, enemy 
 
             return imageOut
         }
+        listeningPortrait, _ = imageCache.GetImageTransform("moodwiz.lbx", animationIndex, 0, "cutout", makeCutoutMask)
     }
 
     ui := &uilib.UI{
@@ -375,20 +377,13 @@ func ShowAudienceWithMusic(cache *lbx.LbxCache, player *playerlib.Player, enemy 
             talk.speaker.open(enemy.Wizard.Base)
             defer talk.speaker.close()
         }
-        animating := true
-
         for !quit {
             ui.StandardUpdate()
             counter += 1
-            if !scale.HD && counter % 7 == 0 {
-                if animating && wizardAnimation.Done() {
-                    // 0 = happy, 1 = angry, 2 = neutral
-                    moodIndex := 0
-                    mood, _ := imageCache.GetImageTransform("moodwiz.lbx", animationIndex, moodIndex, "cutout", makeCutoutMask)
-                    wizardAnimation = util.MakeAnimation([]*ebiten.Image{mood}, false)
-                    animating = false
+            if !scale.HD && len(speech.motion.frames) == 0 && counter % 7 == 0 {
+                if wizardAnimation.Done() {
+                    wizardAnimation = util.MakeAnimation([]*ebiten.Image{listeningPortrait}, true)
                 }
-
                 wizardAnimation.Next()
             }
 
@@ -402,12 +397,12 @@ func ShowAudienceWithMusic(cache *lbx.LbxCache, player *playerlib.Player, enemy 
                     // talking
                     images, _ := imageCache.GetImagesTransform("diplomac.lbx", 24 + animationIndex, "cutout", makeCutoutMask)
                     wizardAnimation = util.MakeAnimation(images, false)
-                    animating = true
                 }
             }
 
             if quit { speech.stop() }
             speech.update()
+            talk.speaker.speech = speech.motion
             if yield() != nil { return }
         }
 
@@ -450,7 +445,14 @@ func ShowAudienceWithMusic(cache *lbx.LbxCache, player *playerlib.Player, enemy 
 
         options.GeoM.Reset()
         options.GeoM.Translate(106, 11)
-        scale.DrawScaled(screen, wizardAnimation.Frame(), &options)
+        portrait := wizardAnimation.Frame()
+        if motion := talk.speaker.speech; len(motion.frames) > 0 {
+            portrait = listeningPortrait
+            if i := motion.sprite(len(wizardAnimation.Frames)); i >= 0 {
+                portrait = wizardAnimation.Frames[i]
+            }
+        }
+        scale.DrawScaled(screen, portrait, &options)
 
         ui.Draw(ui, screen)
 

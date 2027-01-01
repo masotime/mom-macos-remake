@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2/audio/vorbis"
 	"github.com/kazzmir/master-of-magic/game/magic/audio"
@@ -102,23 +103,39 @@ type voicePlayer interface {
 	SetVolume(float64)
 	Play()
 	IsPlaying() bool
+	Position() time.Duration
 	Pause()
 	Close() error
 }
 
+type recordedReply struct {
+	pcm    []byte
+	motion replyMotion
+}
+
+func decodeReply(actor data.WizardBase, raw []byte) recordedReply {
+	if len(raw) == 0 {
+		return recordedReply{}
+	}
+	pcm := decodeSpeech(raw)
+	return recordedReply{pcm, planReply(actor, pcm)}
+}
+
 type audienceVoice struct {
 	bank         *voiceBank
+	actor        data.WizardBase
 	listener     data.WizardBase
 	namedSpeaker bool
 	score        *music.Music
 	reduction    float64
-	pending      <-chan []byte
+	pending      <-chan recordedReply
 	playing      voicePlayer
+	motion       playback
 	makePlayer   func([]byte) voicePlayer
 }
 
 func newAudienceVoice(base fs.FS, actor data.WizardBase, names dialogue.Context, score *music.Music) *audienceVoice {
-	v := &audienceVoice{score: score, listener: stockName(names.Player), namedSpeaker: stockName(names.Speaker) == actor}
+	v := &audienceVoice{actor: actor, score: score, listener: stockName(names.Player), namedSpeaker: stockName(names.Speaker) == actor}
 	if audio.Context != nil && v.volume() > 0 {
 		v.bank = openVoiceBank(base, actor)
 		v.makePlayer = func(pcm []byte) voicePlayer { return audio.Context.NewPlayerFromBytes(pcm) }
@@ -135,6 +152,7 @@ func (v *audienceVoice) volume() float64 {
 
 func (v *audienceVoice) stop() {
 	v.pending = nil
+	v.motion.tick = uint64(len(v.motion.frames))
 	if v.playing != nil {
 		v.playing.Pause()
 		v.playing.Close()
@@ -178,30 +196,39 @@ func (b *voiceBank) take(line dialogue.Line, listener data.WizardBase) ([]byte, 
 
 func (v *audienceVoice) say(line dialogue.Line) {
 	v.stop()
+	v.motion = playback{}
 	raw := v.recording(line)
 	if len(raw) == 0 {
 		return
 	}
 	// The worker only owns a copy of this page's bytes. Replacing its
 	// buffered result channel cancels playback even if a click races decode.
-	ready := make(chan []byte, 1)
+	ready := make(chan recordedReply, 1)
 	v.pending = ready
-	go func() { ready <- decodeSpeech(raw) }()
+	v.motion = playback{frames: replyMotion{0}} // wait in repose for the player
+	actor := v.actor
+	go func() { ready <- decodeReply(actor, raw) }()
 }
 
 func (v *audienceVoice) update() {
 	select {
-	case pcm := <-v.pending:
+	case take := <-v.pending:
 		v.pending = nil
-		if gain := v.volume(); gain > 0 && len(pcm) > 0 {
-			v.playing = v.makePlayer(pcm)
+		v.motion = playback{}
+		if gain := v.volume(); gain > 0 && len(take.pcm) > 0 {
+			v.motion.frames = take.motion
+			v.playing = v.makePlayer(take.pcm)
 			v.playing.SetVolume(gain)
 			v.playing.Play()
 		}
 	default:
 	}
-	if v.playing != nil && !v.playing.IsPlaying() {
-		v.stop()
+	if v.playing != nil {
+		if v.playing.IsPlaying() {
+			v.motion.tick = uint64(max(0, v.playing.Position()) * 60 / time.Second)
+		} else {
+			v.stop()
+		}
 	}
 	if v.score == nil {
 		return

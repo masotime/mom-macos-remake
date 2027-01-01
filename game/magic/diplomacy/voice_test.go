@@ -114,13 +114,15 @@ type fakeVoice struct {
 	playing, closed bool
 	gain            float64
 	starts          int
+	position        time.Duration
 }
 
-func (p *fakeVoice) SetVolume(g float64) { p.gain = g }
-func (p *fakeVoice) Play()               { p.starts++; p.playing = true }
-func (p *fakeVoice) IsPlaying() bool     { return p.playing }
-func (p *fakeVoice) Pause()              { p.playing = false }
-func (p *fakeVoice) Close() error        { p.closed = true; return nil }
+func (p *fakeVoice) SetVolume(g float64)     { p.gain = g }
+func (p *fakeVoice) Play()                   { p.starts++; p.playing = true }
+func (p *fakeVoice) IsPlaying() bool         { return p.playing }
+func (p *fakeVoice) Position() time.Duration { return p.position }
+func (p *fakeVoice) Pause()                  { p.playing = false }
+func (p *fakeVoice) Close() error            { p.closed = true; return nil }
 
 func TestSpeechPageLifetime(t *testing.T) {
 	m := music.MakeMusic(nil)
@@ -132,7 +134,11 @@ func TestSpeechPageLifetime(t *testing.T) {
 	p := &fakeVoice{}
 	v.makePlayer = func([]byte) voicePlayer { return p }
 	defer v.close()
-	queue := func() { ready := make(chan []byte, 1); ready <- []byte{1, 1, 1, 1}; v.pending = ready }
+	queue := func() {
+		ready := make(chan recordedReply, 1)
+		ready <- recordedReply{pcm: []byte{1, 1, 1, 1}, motion: replyMotion{0}}
+		v.pending = ready
+	}
 	queue()
 	v.say(dialogue.Line{Text: "Silent confirmation"})
 	v.update()
@@ -330,6 +336,17 @@ func checkVoicedVisit(t *testing.T, cache *lbx.LbxCache, slot setup.WizardSlot, 
 		}
 		if player == nil || player == old || !player.playing || player.starts != 1 {
 			t.Fatalf("%s did not play once", cue)
+		}
+		if len(v.motion.frames) == 0 || !bytes.Equal(preview.actor.speech.frames, v.motion.frames) {
+			t.Fatalf("studio and campaign gestures differ for %s", cue)
+		}
+		// Seek near the end and leave the player active. The next page
+		// must still interrupt the old recording and replace its poses.
+		player.position = time.Duration(len(pcm)/4)*time.Second/audio.SampleRate - 300*time.Millisecond
+		v.update()
+		preview.actor.speech.tick = uint64(max(0, player.position) * 60 / time.Second)
+		if v.motion.exposure() != preview.actor.speech.exposure() {
+			t.Fatalf("mismatched late pose for %s", cue)
 		}
 	}
 	check(menu.current.Cue + suffix)
