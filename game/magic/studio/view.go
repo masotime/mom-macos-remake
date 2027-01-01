@@ -60,6 +60,7 @@ const (
 	resetMix
 	storeTake
 	compareTake
+	syncMusic
 )
 
 const (

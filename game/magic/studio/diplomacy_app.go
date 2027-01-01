@@ -45,16 +45,17 @@ type DiplomacyStudio struct {
 	take   audienceTake
 	saved  *audienceTake
 
-	preview     diplomacy.Preview
-	panel       *ebiten.Image
-	panelTick   uint64
-	panelPage   speechPage
-	panelHint   string
-	score       *music.Music
-	track       speechTrack
-	reduction   float64
-	currentSong music.Song
-	musicError  bool
+	preview      diplomacy.Preview
+	panel        *ebiten.Image
+	panelTick    uint64
+	panelPage    speechPage
+	panelHint    string
+	score        *music.Music
+	track        speechTrack
+	reduction    float64
+	currentSong  music.Song
+	musicError   bool
+	restartMusic bool
 
 	fields                      []field
 	controls                    []control
@@ -108,10 +109,14 @@ func (a *DiplomacyStudio) Close() {
 func (a *DiplomacyStudio) Layout(int, int) (int, int) { return scale.HDWidth, scale.HDHeight }
 
 func (a *DiplomacyStudio) listener() string {
-	if a.take.player < 0 {
-		return a.take.custom
+	return a.take.listener(a.cast)
+}
+
+func (t audienceTake) listener(cast []setup.WizardSlot) string {
+	if t.player < 0 {
+		return t.custom
 	}
-	return a.cast[a.take.player].Name
+	return cast[t.player].Name
 }
 
 func (a *DiplomacyStudio) page() speechPage { return a.pages[a.take.line] }
@@ -140,6 +145,7 @@ func (a *DiplomacyStudio) load() {
 	a.track.load(a.preview.Load(a.cache.Base, a.cast[t.speaker], a.listener(), a.page().Line))
 	a.applyMix()
 	a.playing = a.track.duration > 0
+	a.restartMusic = t.mix.sync
 	if !a.playing {
 		a.tour = noTour
 	}
@@ -149,6 +155,7 @@ func (a *DiplomacyStudio) load() {
 
 func (a *DiplomacyStudio) replay() error {
 	a.playing = a.track.duration > 0
+	a.restartMusic = a.take.mix.sync
 	a.gap = 0
 	return a.track.seek(0)
 }
@@ -240,6 +247,7 @@ func (a *DiplomacyStudio) startTour(k int) error {
 // at the last take unless the user asks to loop the tour.
 func (a *DiplomacyStudio) advance() error {
 	if a.tour == noTour && !a.loop {
+		a.gap = 0
 		a.playing = false
 		return nil
 	}
@@ -318,6 +326,8 @@ func (a *DiplomacyStudio) input(in input) error {
 		return a.activate(control{action: repeat}, in)
 	case in.mute:
 		return a.activate(control{action: mute}, in)
+	case in.full:
+		return a.activate(control{action: syncMusic}, in)
 	case in.saveTake:
 		a.save()
 	case in.compare:
@@ -339,6 +349,7 @@ func (a *DiplomacyStudio) input(in input) error {
 		a.cycle(lineField, in.vertical)
 	case in.home || in.end:
 		a.playing = false
+		a.gap = 0
 		if in.end {
 			return a.track.seek(a.track.duration)
 		}
@@ -418,6 +429,11 @@ func (a *DiplomacyStudio) activate(c control, in input) error {
 		a.compare()
 	case toggleDuck:
 		a.take.mix.duck = !a.take.mix.duck
+	case syncMusic:
+		a.take.mix.sync = !a.take.mix.sync
+		if a.take.mix.sync {
+			return a.replay()
+		}
 	case resetMix:
 		a.take.mix = gameMix()
 		a.applyMix()

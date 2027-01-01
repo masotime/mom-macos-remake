@@ -111,6 +111,10 @@ func TestDiplomacySelections(t *testing.T) {
 	if a.score.GetVolume() != .25 {
 		t.Fatal("mute lost level")
 	}
+	send(input{full: true})
+	if !a.take.mix.sync || !a.restartMusic {
+		t.Fatal("missing score restart")
+	}
 	b := a.take
 	send(input{compare: true})
 	if a.take != start || *a.saved != b || a.score.GetVolume() != 1 || a.song() != music.SongMerlin {
@@ -141,7 +145,7 @@ func TestLineSearchPreview(t *testing.T) {
 	start := a.take
 	a.open(lineField, true)
 	point := image.Pt(list.Min.X+40, list.Min.Y+2*rowHeight+20)
-	a.browse(input{text: "war", pointer: point})
+	a.browse(input{text: "war!", pointer: point})
 	if len(a.menu.matches) != 3 {
 		t.Fatal("matched the middle of a word")
 	}
@@ -236,6 +240,17 @@ func TestSpeechTransport(t *testing.T) {
 	if !p.playing || p.pos != 0 {
 		t.Fatal("replay")
 	}
+	send(input{click: true, pointer: image.Pt(1956, 920)})
+	for range 25 {
+		send(input{})
+	}
+	if !p.playing || p.gain != 0 || a.reduction != 0 {
+		t.Fatal("silent voice ducked the score or moved the playhead")
+	}
+	send(input{click: true, pointer: image.Pt(2350, 1120)})
+	if p.gain != 1 || a.take.mix != gameMix() {
+		t.Fatal("game mix was not restored")
+	}
 	send(input{tour: true})
 	p.playing = false
 	for range 47 {
@@ -247,6 +262,45 @@ func TestSpeechTransport(t *testing.T) {
 	send(input{})
 	if a.take.speaker != data.WizardRaven || !p.closed || a.listener() != "Tlaloc" || !strings.HasPrefix(a.page().Cue, "42.01-") {
 		t.Fatal("tour failed to stop and replace just the wizard")
+	}
+}
+
+func TestSpeechEndAndReplay(t *testing.T) {
+	a := rehearsal(t)
+	p := &testSpeech{}
+	a.track = speechTrack{duration: time.Second, player: p}
+	a.playing, a.ready = true, true
+	send := func(in input) {
+		t.Helper()
+		if err := a.handle(in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send(input{})
+	p.playing = false
+	send(input{})
+	if a.playing || a.track.position != a.track.duration {
+		t.Fatal("single take ran on")
+	}
+	send(input{loop: true})
+	if !a.loop || !p.playing {
+		t.Fatal("loop did not restart a completed take")
+	}
+	p.playing = false
+	send(input{})
+	send(input{space: true})
+	for range 60 {
+		send(input{})
+	}
+	if a.playing || p.playing || a.track.position != time.Second {
+		t.Fatal("could not pause between loops")
+	}
+	send(input{space: true})
+	for range 48 {
+		send(input{})
+	}
+	if !a.playing || !p.playing || p.pos != 0 {
+		t.Fatal("loop lost voice after pause")
 	}
 }
 

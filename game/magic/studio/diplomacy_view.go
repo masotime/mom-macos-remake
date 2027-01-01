@@ -78,6 +78,7 @@ func (a *DiplomacyStudio) buildUI() {
 	add(box(1333, 24, 246, 64), playTour, playerField, "Tour names")
 	add(box(1591, 24, 289, 64), swap, 0, "Swap roles   X")
 	add(trackbar, seekSpeech, 0, "")
+	add(box(2124, 814, 400, 54), syncMusic, 0, "Sync music to replay   C")
 	add(voiceSlider, voiceGain, 0, "")
 	add(musicSlider, musicGain, 0, "")
 	add(box(1956, 1085, 278, 65), toggleDuck, 0, "Duck music")
@@ -210,6 +211,8 @@ func (a *DiplomacyStudio) drawControl(dst *ebiten.Image, c control) {
 		disabled = a.take.player < 0
 	case toggleDuck:
 		active = a.take.mix.duck
+	case syncMusic:
+		active = a.take.mix.sync
 	case compareTake:
 		disabled = a.saved == nil
 	case selectItem:
@@ -259,7 +262,19 @@ func (a *DiplomacyStudio) drawMix(dst *ebiten.Image) {
 		text(dst, box(1956, 1194, 568, 54), "A   Save this take to compare", 31, skin.Quiet, false)
 	} else {
 		t := a.saved
-		text(dst, box(1956, 1194, 568, 54), "A    "+a.cast[t.speaker].Name+"   ·   "+a.pages[t.line].title, 31, accent, false)
+		page := a.pages[t.line]
+		title := page.title
+		if page.category != questions && page.category != bargaining {
+			title, _, _ = strings.Cut(title, " ")
+		}
+		label := fmt.Sprintf("A    %s to %s    ·    %s", a.cast[t.speaker].Name, t.listener(a.cast), title)
+		text(dst, box(1956, 1181, 568, 39), label, 30, accent, false)
+		level := t.mix.music
+		if t.mix.muted {
+			level = 0
+		}
+		label = fmt.Sprintf("Voice %d%%    ·    Music %d%%", t.mix.voice, level)
+		text(dst, box(1956, 1217, 568, 36), label, 26, skin.Quiet, false)
 	}
 	text(dst, box(1956, 1256, 568, 44), "Left / right   Wizard      Up / down   Line", 28, skin.Quiet, false)
 	text(dst, box(1956, 1305, 568, 44), "N   Next name       Space   Play / pause", 28, skin.Quiet, false)

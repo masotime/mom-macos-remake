@@ -45,6 +45,7 @@ func searchLines(items []item, words []string) []int {
 		tokens := strings.Fields(strings.ToLower(strings.ReplaceAll(x.title+" "+x.detail, "’", "'")))
 		complete, valid := true, true
 		for _, word := range words {
+			word = strings.Trim(word, ".,!?;:\"()")
 			full, prefix := false, false
 			for _, token := range tokens {
 				token = strings.Trim(token, ".,!?;:\"()")

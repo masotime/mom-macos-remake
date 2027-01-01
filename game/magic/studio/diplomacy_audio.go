@@ -96,8 +96,8 @@ func (t *speechTrack) tick(play bool) {
 }
 
 type audienceMix struct {
-	voice, music int
-	muted, duck  bool
+	voice, music      int
+	muted, duck, sync bool
 }
 
 func gameMix() audienceMix { return audienceMix{voice: 100, music: 100, duck: true} }
@@ -134,7 +134,9 @@ func (a *DiplomacyStudio) applyMix() {
 
 func (a *DiplomacyStudio) syncScore() {
 	song := a.song()
-	if song == a.currentSong || audio.Context == nil {
+	restart := a.restartMusic
+	a.restartMusic = false
+	if (song == a.currentSong && !restart) || audio.Context == nil {
 		return
 	}
 	a.musicError = false
