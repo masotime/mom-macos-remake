@@ -34,6 +34,11 @@ class ScriptTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(script.offers(bytes(447)))
 
+    def test_pronunciation_spelling(self):
+        take = script.spoken("08.04", b"A sensless raid in our terrritory angrered me.", "Sky")
+        self.assertEqual(take, "A senseless raid in our territory angered me.")
+        self.assertEqual(script.spoken("07.02", b"Still ammassing books?", "Sky"), "Still amassing books?")
+
     @unittest.skipUnless(os.environ.get("MOM_DATA"), "requires private Classic data")
     def test_local_cast(self):
         source = Path(os.environ["MOM_DATA"])

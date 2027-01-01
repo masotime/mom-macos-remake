@@ -123,6 +123,11 @@ def spoken(variant, record, speaker, player=""):
             .replace("this \x94 ", "this ")
             .replace("\x94 ", "this "))
     # The archived text has a few doubled words, spelling and spacing errors.
+    # Keep the original bytes for page selection, captions and cue hashes.
+    text = (text.replace("ammassing", "amassing")
+            .replace("terrritory", "territory")
+            .replace("sensless", "senseless")
+            .replace("angrered", "angered"))
     if variant == "06.03":
         text = text.replace("you to ", "you too ")
     if variant == "27.01":
