@@ -11,6 +11,8 @@
 *.pth
 *.app.zip
 **/WizardPresets/
+**/WizardVoices/
+**/wizard-speech-*.jsonl
 **/IntroHD/
 **/Opening.f32
 **/Opening.mp4

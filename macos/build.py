@@ -14,10 +14,12 @@ if __package__:
     from . import compact
     from .screenshots import clone
     from .opening import picture
+    from .voices.pack import include_voices
 else:
     import compact
     from screenshots import clone
     from opening import picture
+    from voices.pack import include_voices
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / '.build'
@@ -174,6 +176,7 @@ def package(binary, source, classic=False, hd=False, images=(), packed=False):
         # Include only a verified local table, never an executable.
         if not classic:
             include_dialogue(source, data)
+            include_voices(source, data, store)
             original = next((p for p in source.iterdir() if p.name.upper() == 'MAGIC.EXE'), None)
             if original:
                 with original.open('rb') as game:
