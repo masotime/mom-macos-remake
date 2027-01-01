@@ -38,6 +38,8 @@ class ScriptTest(unittest.TestCase):
         take = script.spoken("08.04", b"A sensless raid in our terrritory angrered me.", "Sky")
         self.assertEqual(take, "A senseless raid in our territory angered me.")
         self.assertEqual(script.spoken("07.02", b"Still ammassing books?", "Sky"), "Still amassing books?")
+        self.assertEqual(script.spoken("25.01", b"Move closes to me.", "Sky"), "Move closer to me.")
+        self.assertEqual(script.spoken("01.01", b"The gate closes today.", "Sky"), "The gate closes today.")
 
     @unittest.skipUnless(os.environ.get("MOM_DATA"), "requires private Classic data")
     def test_local_cast(self):

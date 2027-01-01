@@ -33,6 +33,22 @@ The engine previously left the negotiation menu to the player. Rivals also faile
 
 The [audience](../../game/magic/diplomacy/audience.go) uses the English Classic message numbers. The [reader](../../game/magic/diplomacy/dialogue/messages.go) takes the variant count from the first table in `DIPLOMSG.LBX`, then expands the chosen record from the second table. Pick once when the page opens. A redraw or spell inspection keeps the same wording. In a game started with exactly two wizards, two rolls select the first variant and no roll selects the last when there are multiple variants. Count all wizard slots, including defeated wizards. Exclude raiders. For example, the first warm greeting (42.01) comes up on two of three rolls with one rival and one of three with more. [Original formatter](https://github.com/ankrh/mom-matching-decomp/blob/e2f7675329ffef9ad4680492040ec998aa911dde/src/wizards/diplo/DIPLOTLK.C#L427-L577)
 
+### Spoken audiences in the remaster
+
+With [wizard recordings](../../macos/voices/README.md) installed, the rival
+speaks the chosen variant once when the page opens. Advancing the conversation
+cuts off that line. Reading the spell details or redrawing the same page
+doesn't replay it. Player choices stay silent. Music softens during speech
+and returns to the selected level afterward. The voice volume has its own
+control.
+
+The portrait determines the rival's voice. The player's actual name selects
+one of fourteen named performances where the line addresses the player.
+A custom name uses a version with a neutral form of address or the name
+omitted. The text still shows the exact name, city, spell and terms of the
+offer. The recording can refer to them generically. The game keeps the
+written dialogue and its normal timing when a recording is unavailable.
+
 ### Choosing the next page
 
 | Situation | Message groups | Rule |

@@ -140,6 +140,8 @@ def spoken(variant, record, speaker, player=""):
         text = text.replace("\x8c", "that spell")
     if variant == "09.11":
         text = text.replace("both by", "by")
+    if variant == "25.01":
+        text = text.replace("closes to", "closer to")
     if variant == "42.02":
         text = text.replace("\x81 ", "\x81, ")
     if variant == "52.03":
