@@ -61,6 +61,8 @@ open "dist/Master of Magic HD.app"
 
 The default HD build converts the checked-in artwork to [JPEG XL and HEVC with alpha](docs/distribution.md#macos-hd-build). It reuses unchanged, hash-checked files from the last compact game bundle. Keep the original images, Blender projects and WebP reels in the checkout for development. Source runs still use those files directly.
 
+For [spoken wizard dialogue](macos/voices/README.md), put the private English voice banks in `.build/voices/WizardVoices/` before packaging. The remaster plays them offline. Use **Voice** in Settings to adjust speech independently of music. Builds without the banks keep the written dialogue.
+
 To package the original artwork for development, run `python3 macos/with_go_cache.py python3 macos/build.py --hd --original-art --data "$MOM_DATA"`. This option keeps the macOS 13 deployment target and skips the codec tools. Both modes publish to the same app names. Switching back to compact mode after an original-art build re-encodes the assets.
 
 The builder signs four arm64 apps in `dist/`. [**Map Studio**](macos/studios/README.md#map-studio) generates and paints both campaign planes, including nodes, resources, lairs, linked towers and starting cities.

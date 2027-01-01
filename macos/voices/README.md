@@ -4,6 +4,28 @@ Diplomacy uses prerecorded, English dialogue. A game with no recordings still
 runs with its usual written text. Speech requires no network, TTS service,
 credentials or system voices at play time.
 
+## Use the English voice pack
+
+Keep the numbered ZIP files intact. For a local Mac build, place them in
+`.build/voices/WizardVoices/` before [packaging](../../README.md#package-and-launch).
+For an existing speech-enabled game, set `MOM_VOICES` to the directory
+containing those files when launching it. A game reading an unpacked
+Classic directory can also find them in its `WizardVoices` subdirectory.
+The game reads only the current speaker's bank. A missing bank leaves that
+wizard's dialogue on screen with no voice.
+
+The [reference checksums](SHA256SUMS) identify the first complete English
+cast, with 37 hours and 16 minutes of performances in 14 banks. To check
+a local copy from the repository root, run
+
+```sh
+(cd .build/voices/WizardVoices && shasum -a 256 -c ../../../macos/voices/SHA256SUMS)
+```
+
+Replacing even one take changes the digest of that wizard's bank. Use
+`pack --verify` below to check a revised cast. The game accepts replacement
+performances without comparing them to the original recording checksums.
+
 ## Prepare a recording session
 
 Use the local English Classic 1.31 directory. The recording script checks the
@@ -95,5 +117,5 @@ To test the game as packaged, set `MOM_DATA` to the app's
 The check then opens the banks under `GameData/WizardVoices`.
 
 Keep scripts, audio, banks and packaged games private. They contain material
-from the local game. Git only carries the tools, playback code and tests.
+from the local game. Git carries the tools, playback code, tests and checksums.
 The script and pack commands never synthesize speech or spend credits.
