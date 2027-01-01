@@ -79,7 +79,9 @@ It must point directly at the folder containing `00.zip` through `13.zip`.
 Only the remasters package speech. The Classic build stays unchanged.
 
 Verify the installed banks with the game reader. This walks the original
-variant rolls and exercises loading, playback dispatch and cancellation.
+variant rolls, then opens an audience with a stock and a custom player
+name. It follows the greeting into the main and treaty menus, checking
+the recording and stopping the previous voice at each step.
 Add `MOM_DECODE_ALL_VOICES=1` to decode every take. The full pass can take
 several minutes.
 
@@ -87,6 +89,10 @@ several minutes.
 MOM_VOICES="$PWD/.build/voices/WizardVoices" python3 macos/with_go_cache.py \
   go test -count=1 -mod=readonly -run TestLocalWizardVoices ./game/magic/diplomacy
 ```
+
+To test the game as packaged, set `MOM_DATA` to the app's
+`Contents/Resources/GameData` directory and leave `MOM_VOICES` unset.
+The check then opens the banks under `GameData/WizardVoices`.
 
 Keep scripts, audio, banks and packaged games private. They contain material
 from the local game. Git only carries the tools, playback code and tests.

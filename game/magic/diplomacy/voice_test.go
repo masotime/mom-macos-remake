@@ -166,10 +166,19 @@ func TestSpeechPageLifetime(t *testing.T) {
 // actual roll with the retail reader, independently of the packing tool.
 func TestLocalWizardVoices(t *testing.T) {
 	dir, source := os.Getenv("MOM_VOICES"), os.Getenv("MOM_DATA")
-	if dir == "" || source == "" {
-		t.Skip("set MOM_VOICES and MOM_DATA for a local bank check")
+	if source == "" {
+		t.Skip("set MOM_DATA for a local bank check")
+	}
+	if dir == "" {
+		dir = filepath.Join(source, "WizardVoices")
+		if _, err := os.Stat(dir); os.IsNotExist(err) {
+			t.Skip("set MOM_VOICES or use a GameData folder containing WizardVoices")
+		}
 	}
 	cache := lbx.CacheFromPath(source)
+	if cache == nil {
+		t.Fatal("could not open local game data")
+	}
 	archive, err := dialogue.Read(cache)
 	if err != nil {
 		t.Fatal(err)
@@ -217,7 +226,7 @@ func TestLocalWizardVoices(t *testing.T) {
 			continue
 		}
 		t.Run(slot.Name, func(t *testing.T) {
-			b := openVoiceBank(nil, slot.Base)
+			b := openVoiceBank(cache.Base, slot.Base)
 			if b == nil {
 				t.Fatal("cannot open voice bank")
 			}
@@ -236,22 +245,8 @@ func TestLocalWizardVoices(t *testing.T) {
 					}
 				}
 			}
-			v := &audienceVoice{bank: b, listener: data.WizardSssra, namedSpeaker: true}
-			p := &fakeVoice{}
-			v.makePlayer = func([]byte) voicePlayer { return p }
-			v.say(archive.Choose(dialogue.Message{Group: dialogue.Warm}, ctx, func(int) int { return 0 }))
-			deadline := time.Now().Add(3 * time.Second)
-			for v.pending != nil && time.Now().Before(deadline) {
-				v.update()
-				time.Sleep(time.Millisecond)
-			}
-			if !p.playing || p.starts != 1 {
-				t.Fatal("greeting failed to start")
-			}
-			v.stop()
-			if !p.closed {
-				t.Fatal("greeting failed to stop")
-			}
+			checkVoicedVisit(t, cache, slot, "Tlaloc", "-12")
+			checkVoicedVisit(t, cache, slot, "Traveller", "")
 		})
 		checked++
 	}
@@ -259,4 +254,61 @@ func TestLocalWizardVoices(t *testing.T) {
 		t.Fatal("no voice banks found")
 	}
 	t.Logf("checked %d banks, %d playable takes", checked, len(expected)*checked)
+}
+
+// Use real menu callbacks and the actual decoder, without playing sound on
+// the test machine. The cue must follow the page's own random greeting.
+func checkVoicedVisit(t *testing.T, cache *lbx.LbxCache, slot setup.WizardSlot, name, suffix string) {
+	t.Helper()
+	n := bargaining()
+	n.you.Wizard.Name = name
+	n.rival.Wizard.Name, n.rival.Wizard.Base = slot.Name, slot.Base
+	menu := testAudience(t, n)
+	var announced []dialogue.Line
+	menu.speak = func() { announced = append(announced, menu.current) }
+	if !menu.open(cache, nil, 1405, nil) || menu.UI.LeftClick == nil || !menu.current.AddressesPlayer {
+		t.Fatal("missing greeting")
+	}
+	v := newAudienceVoice(cache.Base, slot.Base, menu.context, nil)
+	if v.bank == nil { // The tests normally run without an audio device.
+		v.bank = openVoiceBank(cache.Base, slot.Base)
+	}
+	if v.bank == nil {
+		t.Fatal("could not open speaker's bank")
+	}
+	defer v.close()
+	var player *fakeVoice
+	v.makePlayer = func([]byte) voicePlayer { player = &fakeVoice{}; return player }
+	check := func(cue string) {
+		t.Helper()
+		if len(announced) != 1 || announced[0] != menu.current || menu.Title != menu.current.Text {
+			t.Fatalf("speech does not match the visible page for %s", cue)
+		}
+		announced = nil
+		if want := v.bank.read(cue); len(want) == 0 || !bytes.Equal(want, v.recording(menu.current)) {
+			t.Fatalf("wrong recording for %s in %s", name, cue)
+		}
+		old := player
+		v.say(menu.current)
+		if old != nil && (old.playing || !old.closed) {
+			t.Fatal("previous line continued after changing pages")
+		}
+		deadline := time.Now().Add(3 * time.Second)
+		for v.pending != nil && time.Now().Before(deadline) {
+			v.update()
+			time.Sleep(time.Millisecond)
+		}
+		if player == nil || player == old || !player.playing || player.starts != 1 {
+			t.Fatalf("%s did not play once", cue)
+		}
+	}
+	check(menu.current.Cue + suffix)
+	menu.UI.LeftClick()
+	check("main")
+	menu.Items[0].Action()
+	check("treaty")
+	v.stop()
+	if !player.closed {
+		t.Fatal("final question did not stop")
+	}
 }
