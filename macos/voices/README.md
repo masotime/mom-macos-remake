@@ -30,6 +30,24 @@ Unpredictable values such as a player-named city, spell, gold amount or
 current year stay exact on screen. Spoken references are generalized.
 The spoken spellings of some wizard names guide pronunciation.
 
+## Listen in the game
+
+The diplomacy test opens a real audience with the matching portrait, lines
+and score. It runs without opening a save or starting a campaign. With
+`MOM_DATA` set as above and banks in the default directory, run
+
+```sh
+MOM_VOICES="$PWD/.build/voices/WizardVoices" python3 macos/with_go_cache.py \
+  go run -mod=readonly ./test/diplomacy -wizard Freya -name Tlaloc
+```
+
+Left and Right switch wizards. R starts a new visit with the same wizard,
+using the game's random greeting roll. N switches between a stock name
+and a custom one. M toggles music. Click through the conversation as in
+the game. Saying goodbye advances to the next wizard. Escape closes the
+preview. Use `-hd=false` for the standard edition or `-music=false` to
+start without the score.
+
 ## Package finished takes
 
 Record one self-contained performance per cue. Keep the same actor for a
