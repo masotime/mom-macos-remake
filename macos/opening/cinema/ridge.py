@@ -109,12 +109,11 @@ def party(library):
     staff, tip, _, _ = focus_staff(leader, gold, brass, black)
     staff.location = (-.438, -.196, .063)
     staff.scale = (1.81, 1.6, 1.147)
-    leader.scale = (1.14, 1.14, 1.)
-    lathe('Travel cloak', (0., .064, 0.), [(-1.79, .447, .322, .114), (-1.322, .26, .218),
-          (-.683, .199, .166), (-.62, .209, .157)], silk, leader, flutes=14)
+    lathe('Travel cloak', (0., .064, 0.), [(-1.79, .447, .322, .114), (-1.322, .246, .218),
+          (-.683, .189, .166), (-.62, .192, .157)], silk, leader, flutes=14)
     ellipsoid('Forearm', (-.303, -.086, -.372), (.089, .123, .212), silk, leader,
               rot=(.296, .99, .56))
-    lathe('Belt', (0., .057, -.651), [(-.07, .238, .185), (.012, .234, .184)], brass, leader)
+    lathe('Belt', (0., .057, -.651), [(-.07, .216, .185), (.012, .214, .184)], brass, leader)
     pole = surface('Yew', (.147, .031, .011), .632)
     crimson = surface('Dyed wool', (.247, .006, .002), .764, sheen=.101)
     figures = [(leader, staff, 0., 0., None)]

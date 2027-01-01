@@ -121,9 +121,15 @@ func drawChoice(dst *ebiten.Image, box image.Rectangle, title string, enabled, h
 }
 
 func drawAudience(dst *ebiten.Image, talk *Talk, enemy *playerlib.Player, rel *playerlib.Relationship, greeting bool, tick, age uint64, fade float64) {
+	// The game may still draw the last, fully faded frame after the
+	// dialogue has closed its movie.
+	if fade >= 1 {
+		skin.Fill(dst, image.Rect(0, 0, 320, 200), color.NRGBA{A: 255}, 1)
+		return
+	}
 	skin.Image(dst, skin.Audience(), image.Rect(0, -7, 320, 127), 1)
-	skin.Orb(dst, skin.Wizard(int(enemy.Wizard.Base)), image.Pt(160, 47), 37, tick, min(1, float32(tick)/14))
-	skin.Motes(dst, image.Pt(scale.Scale(160), scale.Scale(87)), scale.Scale(118), scale.Scale(63), float64(tick), skin.Gold, max(.15, 1-float32(age)/60))
+	skin.OrbMotes(dst, 160, 47, 37, float64(tick), max(.15, 1-float32(age)/60))
+	skin.Orb(dst, talk.speaker.portrait(enemy.Wizard.Base, tick), image.Pt(160, 47), 37, tick, min(1, float32(tick)/14))
 	skin.Center(dst, enemy.Wizard.Name, image.Rect(92, 87, 228, 103), 13, skin.Gold, 1)
 	if enemy.Personality.String() != "" {
 		skin.Center(dst, enemy.Personality.String(), image.Rect(12, 88, 90, 102), 8.2, skin.Cream, 1)

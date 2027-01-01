@@ -102,7 +102,7 @@ def _ridge(f, at, spread):
     return exp(-w*w)-.84*exp(-1.5*(w-1.21)**2)
 
 
-def _pleats(f, s, u, v, cols):
+def _pleats(f, s, u, v, cols, side):
     # The velvet narrows to the forearm and widens just over the tucked
     # fingers. Diagonal compression creases start inside the elbow.
     radius = .085-.026*ramp(f, .06, .38)+.002*ramp(f, .38, .53)+.007*ramp(s, -.036, .066)
@@ -122,27 +122,44 @@ def _pleats(f, s, u, v, cols):
         hang = max(0., -delta.z/radius)
         delta.z -= slack*.021*hang**2*(1.+.39*sin(22*f+3*a))
         delta.y += slack*.004*sin(8*a+4*f)
+        # Past the elbow the weight of the excess velvet is close to
+        # vertical, even though the wrist and clenched fingers turn up.
+        # The upper sleeve spills over the lower, gathering at the elbow.
+        fall = ramp(f, .45, .96)
+        crown = max(0., delta.z/radius)
+        delta.z -= .022*crown**1.82*ramp(f, .39, .65)*(1.-.74*ramp(s, -.039, .055))
+        q = max(.0, .265-.735*delta.z/radius)
+        drop = (.159*ramp(f, .37, .76)+.281*fall)*q**1.62
+        fingers = ramp(s, -.133, -.004)
+        front = ramp(drop, .011+.011*fingers, .083+.035*fingers)
+        delta.z -= drop
+        delta.y -= (.103 if side > 0 else .008)*front
+        delta.y += .010*front*sin(37*f+2*q+2*a)
+        delta.y += .008*front*sin(19*f+1.4*q+a)
+        delta.y -= .009*front*_ridge(f, .837+.071*(q-.54), .039)
+        delta.y += .011*front*_ridge(f, .642+.067*(q-.22), .046)
+        delta.z -= .008*front*cos(19*f+1.4*q)
         ring.append(delta[:])
     return ring
 
 
 @lru_cache(maxsize=2)
 def folded_pattern(side, rows, cols, cap):
-    shoulder = Vector((side*.184, .035, 1.454))
+    shoulder = Vector((side*.184, (-.042 if side > 0 else .027), 1.454))
     if side < 0:
-        elbow = Vector((-.269, -.14, 1.152))
-        target = Vector((.038, -.185, 1.147))
-        turn = (-1.89, -.11, 1.40)
+        elbow = Vector((-.275, -.198, 1.199))
+        target = Vector((.038, -.244, 1.147))
+        turn = (-1.645, -.11, 1.271)
     else:
-        elbow = Vector((.259, -.242, 1.277))
-        target = Vector((-.056, -.242, 1.305))
-        turn = (-1.86, .02, -1.51)
+        elbow = Vector((.236, -.333, 1.281))
+        target = Vector((-.085, -.318, 1.286))
+        turn = (-1.737, .02, -1.295)
     elbow = shoulder+.342*(elbow-shoulder).normalized()
     wrist = elbow+.306*(target-elbow).normalized()
     # Transport the section around a rounded elbow. The lower sleeve
     # reaches farther under the opposite upper arm to hide the hand.
     upper = (elbow-shoulder).normalized()
-    reach = .158 if side > 0 else .325
+    reach = .149 if side > 0 else .294
     cuff = wrist+reach*(wrist-elbow).normalized()
     lower = (cuff-elbow).normalized()
     axis = upper.cross(lower).normalized()
@@ -172,17 +189,19 @@ def folded_pattern(side, rows, cols, cap):
                               for b in (tau*j/cols for j in range(cols))])
         # Take the cuff back towards the ribs past the wrist.
         s = distance-extent+reach
-        d = max(0., s-(.075 if side > 0 else .057))
-        arc = min(d/.105, .59 if side > 0 else 1.88)
+        d = max(0., s-(.112 if side > 0 else .078))
+        arc = min(d/.122, .59 if side > 0 else 1.58)
         bend = Matrix.Rotation(-side*arc, 3, 'Z')
         p -= d*lower
-        p += (.105*sin(arc))*lower+(.105*(1.-cos(arc)))*inward
-        p += max(0., d-.105*arc)*(bend@lower)
-        if side < 0:
-            p.y += .017*ramp(s, -.075, .1)
-        p.z += .007*ramp(s, -.08, .083)
+        p += (.122*sin(arc))*lower+(.122*(1.-cos(arc)))*inward
+        p += max(0., d-.122*arc)*(bend@lower)
+
+        # Let the lip soften over the knuckles, past the last support.
+        p.z += .006*ramp(s, -.08, .048)-(.019 if side > 0 else .031)*ramp(s, .062, reach+.014)
+        if side > 0:
+            p.y -= .021*ramp(s, .045, .139)
         centers.append(p[:])
-        rings.append(_pleats(f, s, bend@u, bend@v, cols))
+        rings.append(_pleats(f, s, bend@u, bend@v, cols, side))
     centers = np.asarray(centers, np.float32)[:, None, :]
     rings = np.asarray(rings, np.float32)
     rings[cap:] += _settle(centers[cap:]+rings[cap:], centers[cap:])

@@ -35,6 +35,7 @@ type Talk struct {
     Items []TalkItem
     Elements []*uilib.UIElement
     offer bool
+    speaker speaker
 }
 
 func (talk *Talk) SetTitle(title string) {
@@ -365,6 +366,10 @@ func ShowAudienceWithMusic(cache *lbx.LbxCache, player *playerlib.Player, enemy 
     logic := func (yield coroutine.YieldFunc) {
         speech := newAudienceVoice(cache.Base, enemy.Wizard.Base, menu.context, score)
         defer speech.close()
+        if scale.HD {
+            talk.speaker.open(enemy.Wizard.Base)
+            defer talk.speaker.close()
+        }
         animating := true
 
         for !quit {
@@ -386,7 +391,9 @@ func ShowAudienceWithMusic(cache *lbx.LbxCache, player *playerlib.Player, enemy 
                 doTalk = false
                 speech.say(menu.current)
                 spoke = counter
-                if !scale.HD {
+                if scale.HD {
+                    talk.speaker.answer(counter)
+                } else {
                     // talking
                     images, _ := imageCache.GetImagesTransform("diplomac.lbx", 24 + animationIndex, "cutout", makeCutoutMask)
                     wizardAnimation = util.MakeAnimation(images, false)

@@ -49,13 +49,22 @@ when finished.
 
 ## Where to edit
 
-- [The challenger](challenger.py) controls shots 5, 8 and 12. The staff marker
+- [Tauron](https://masterofmagic.fandom.com/wiki/Tauron) approaches on the
+  ridge in shot 4 and challenges Merlin in shots 5, 8 and 12. The
+  [challenger rig](challenger.py) keeps the blue hood and gold fittings
+  from the opening. The lower crown and narrower jaw use the same
+  [contours](../../art/stage/conquest/portrait/mandible.py) as the unhooded
+  figure. Compare the slope from cheekbone to jaw, the ends of the brows,
+  the widow's peak and swept moustache with [his chamber portrait](../../../game/magic/skin/wizard-tauron.png).
+  The staff marker
   follows the animated finial in projection. It drives both [the discharge](effects.py)
   and the illumination of the [storm deck](atmosphere.metal). The fitted
   crown turns with the skull. The folds below the jaw gradually pick up the
   shoulder motion. The trim is sampled on the rounded cloth surface.
-- [The faces](faces.py) use mesh-distance lip weights to distinguish the
-  upper and lower lips. The [mouth poses](performance.py) are in
+- [Merlin and Tauron](performers.py) use the [chamber sculpts](../../art/stage/conquest/portrait/actor.py)
+  for their skin, eyes, brows and facial proportions. [The animation](faces.py)
+  drives each lip, the moving jaw and the gaze separately. The
+  [mouth poses](performance.py) are in
   shot-local seconds. The closed lips, stressed vowels and pauses follow
   the original recordings. The strongest vowel of the threat lands at
   frame 114 in shot 8. [The checks](test_cinema.py) cover these timing
@@ -65,38 +74,67 @@ when finished.
   of intent. Save the larger recoil for the reaction in shot 12.
   Shots 5 and 8 have their own narrowed lids, inner brow compression,
   outer arches and recessed eye lighting. The underlying forehead and
-  the brow strands follow the same keys. The teeth stay out of the
-  speaking silhouette. Keep the open eyes, visible teeth and lighting
-  of the scream independent of this performance.
+  the brow strands follow the same keys. The upper teeth stay with
+  the skull. The lower arch recedes as the jaw opens. Compare frame
+  114 of shot 8 with the open mouth in shot 12. The teeth catch a little
+  more light in the scream. Check the [evaluated surfaces](../../art/stage/conquest/portrait/clearance.py)
+  for contact with the tongue and lips after changing a vowel.
 - [The modelling helpers](craft.py) build meshes in metres and use linear
   RGB. The player only sees finished frames.
 - [The balcony](balcony.py) shares an arched passage, stone gallery and
-  rig between the walk (6), answer (7) and invocation (10). The last shot
-  records a second camera distance EXR for each frame. Keep the matching
+  rig between the walk (6), answer (7) and invocation (10).
+  [Merlin](https://masterofmagic.fandom.com/wiki/Merlin) wears the same
+  blue velvet, green facings and double cord as in his
+  [in-game scenes](../../art/stage/conquest/README.md). Compare the
+  folds below the wrist at frame 27 of shot 7 with the open sleeves
+  at frames 84 and 121 of shot 10. The green facings turn back over the blue
+  underrobe. Follow the shared seams up from the cord and over the
+  shoulders as he turns. Shot 10 records a second camera distance EXR
+  for each frame. Keep the matching
   `NNN.z.exr` with the colour plate. The plasma builds from the fingertips
   and passes behind the shoulder, with the face occluding the plume.
   The folded and extended poses share arm lengths and articulated undersleeves.
-  The [crossed sleeves](folds.py) tuck curled fingers into narrow cuffs.
-  Blender Cloth settles the velvet over arm supports with gravity, contact
+  In the [folded pose](folds.py) the fingers curl into the opposite sleeve.
+  The upper edge lies across the forearm and knuckles. Each wide cuff
+  gathers below the arm, exposing a slim green facing around a dark lining.
+  Blender Cloth settles the velvet over the supports with gravity, contact
   and self-collision. Keep the shoulder and cuff pinned. The solver runs
-  once per side for the resting pose and the braid follows the final surface.
-  The rolled collar ends at the shoulder. The moon rakes the far cheek, leaving the
-  near side in shadow until the light from the spell reaches the face.
-  The elder's lower jaw opens on a hinge. His moustache, cheek and chin
-  locks follow the nearby moving skin at each root. The free ends trail
+  once per side for the resting pose. Light from above catches the silver
+  hair, brow and far cheek. The fireball casts a red glint on his face.
+  Merlin uses the same [dental arches and tongue](../../art/stage/conquest/portrait/dental.py)
+  as in Audience. His lower jaw opens on a hinge. The lips reach forward
+  on the long vowel in shot 10 while the corners follow the cheeks.
+  His moustache, cheek and chin locks follow the skin at each root. The free ends trail
   the motion over six samples, computed even when seeking to a single frame.
+  [The beard](faces.py) turns with the jaw. Its tips hang towards the
+  ground, sliding over the chest and the raised edges of the lapels.
+  Check the drop below the chin on the last words of shot 7 and at the
+  top of the gesture in shot 10.
   [Long hair](hairfall.py) uses 68 guides for 2,040 strands. Four roots on
   each guide travel with the scalp. The free lengths respond to gravity,
   wind, drag, bending and contact with the shoulders and collar at 120 Hz.
+  The solver uses thirteen passes per substep to keep the locks from
+  stretching against the raised collar. The breeze is slight enough to
+  let them settle as the elder turns his head. The [shoulder fit](silver.py)
+  projects the front and back folds separately. In shot 10 the far locks
+  fall behind the lifted arm. `Wardrobe.test_tower_hair` checks the
+  finished curves against the robe and sleeves in shots 6, 7 and 10.
   These are NURBS curves, so they use the guide solver in place of a
   particle system. Neither rig needs a physics add-on.
   [The casting sleeve solver](drape.py) locates the elbow from the shoulder and wrist.
   It settles the fabric for a second before frame zero, then advances at
-  120 Hz with gravity, drag and a heavier embroidered hem. One shell carries
-  the lining and rim. The braid follows the subdivided surface. Supplying
+  120 Hz with gravity, drag and a weighted hem. `rest_on_arm` seats
+  the top of each section on the moving undersleeve and lets the rest
+  hang below. The sleeve and its two lines of stitching follow the same
+  subdivision. The wardrobe checks measure the extent of the opening,
+  the taper below each forearm and the contact at its upper edge. Supplying
   `MOM_CINEMA_BASE` to the tests checks the two hands, sleeve clearance
   and trim attachment on all 481 frames, sightlines into the folded
-  cuffs, hair motion and the fit of the hood.
+  cuffs, hair motion and the fit of the hood. For Tauron,
+  [`test_hood_fit`](test_cinema.py) follows the inner lining past the
+  swept hair and the temples in all 463 frames of shots 4, 5, 8 and 12.
+  Keep the strand checks when changing the hairline. A cap can clear
+  the scalp yet still clip the curls.
 - [Stonework](stone.py) and the [mountain folds](valley.py) use seeded
   variation. The skyline is defined in the starting frame and stays in
   world space on a camera move.

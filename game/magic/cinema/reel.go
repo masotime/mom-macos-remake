@@ -27,6 +27,7 @@ const (
 	Defend    Role = "defend"
 	Surrender Role = "surrender"
 	Vision    Role = "vision"
+	Reply     Role = "reply"
 	Vortex    Role = "vortex"
 	Summon    Role = "summon"
 	familiar  Role = "familiar"
@@ -55,6 +56,9 @@ func (r Role) Timeline() Timeline {
 		return Timeline{186, 131, 560, 756, 0}
 	case Vision:
 		return Timeline{0, 126, 512, 512, 84}
+	case Reply:
+		// A single spoken phrase returns to rest and holds there.
+		return Timeline{0, 84, 512, 512, 0}
 	case Vortex:
 		return Timeline{0, 270, 672, 672, 270}
 	case Summon:
@@ -317,7 +321,7 @@ func (a *Actor) prefetch(n int) {
 }
 
 // At supplies the image and the projected fingertips (head pivot for
-// Vision, zero for companions) in normalized image space. Draw the image
+// Vision and Reply, zero for companions) in normalized image space. Draw the image
 // before asking this actor for another exposure.
 func (a *Actor) At(tick int) (*ebiten.Image, float64, float64) {
 	n := a.reel.Index(tick)

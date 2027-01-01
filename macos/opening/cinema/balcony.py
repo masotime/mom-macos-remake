@@ -7,7 +7,7 @@ from mathutils import Vector
 from craft import (link, block, lathe, surface, grid, mesh, subdiv, thicken, cord,
                    ellipsoid, lamp, camera, orient, sky)
 from edit import FPS, ramp, flicker, conjure
-from drape import casting_arm, hanging_sleeve
+from drape import casting_arm, hanging_sleeve, robe_section
 from folds import folded_pattern
 from performance import tower_pose
 from faces import Face, template, BASE_HAND, expression
@@ -147,16 +147,10 @@ def tower(wide):
     return stage, wall_torch
 
 
-class Sleeve:
-    """A tucked hand and close folds at rest, a hanging bell cuff in the cast."""
-    cap = 8
-    divisions = 3
-    density = 3
-
-    def __init__(self, side, library, body, cloth, lining, braid, skin):
+class Hand:
+    """Fingers, wrist and the casting cue shared by clothed and bare arms."""
+    def __init__(self, side, library, body, skin):
         self.side = side
-        self.forearm = subdiv(grid('Undersleeve', [(0.,)*3]*32*13, 32, lining,
-                                     body, closed=True), 1)
         self.wrist = link('Wrist', parent=body)
         v, faces, _ = template(library, BASE_HAND)
         v = v.copy()
@@ -191,6 +185,18 @@ class Sleeve:
         grip[:, 2] += t-(r-v[:, 1])*np.sin(t/r)
         self.tuck = expression(hand, 'Resting fingers', grip)
         self.mark = link('Fingertips', pos=(0, .015, -.179), parent=self.wrist)
+
+
+class Sleeve(Hand):
+    """The bell drops over the folded hands or hangs open from the extended arm."""
+    cap = 8
+    divisions = 3
+    density = 3
+
+    def __init__(self, side, library, body, cloth, lining, braid, skin, *, studs=True):
+        self.forearm = subdiv(grid('Undersleeve', [(0.,)*3]*32*13, 32, lining,
+                                     body, closed=True), 1)
+        super().__init__(side, library, body, skin)
         lathe('Vambrace', (0, -.0035, 0),
               [(.006, .022, .014), (.006, .035, .028), (.009, .037, .029),
                (.032, .039, .032), (.044, .041, .033), (.046, .023, .014)], lining, self.wrist)
@@ -198,70 +204,51 @@ class Sleeve:
             lathe('Cuff', (0, -.0035, z), [(0, .024, .015), (0, .037, .029),
                   (.003, .043, .035), (.012, .043, .035), (.015, .041, .034),
                   (.015, .027, .021)], braid, self.wrist)
-        for j in range(28):
-            a = tau*j/28
-            ellipsoid('Stud', (.038*cos(a), -.0035+.031*sin(a), .025),
-                      (.0025, .0025, .004), braid, self.wrist, n=8)
+        if studs:
+            for j in range(28):
+                a = tau*j/28
+                ellipsoid('Stud', (.038*cos(a), -.0035+.031*sin(a), .025),
+                          (.0025, .0025, .004), braid, self.wrist, n=8)
         self.tailor(body, cloth, lining, braid)
 
     def tailor(self, body, cloth, lining, braid):
         """Keep the fitted arm, articulation and casting mark independent of the cut."""
         self.rows, self.cols = 18*self.divisions+1, 72
-        # One tailored shell. The purple bands are woven into the outer
-        # panel, with the lining and narrow golden lip on the same mesh.
+        # One plain emerald facing along the opening of each bell.
         count = self.cap+self.rows
         self.outer = grid('Outer sleeve', [(0.,)*3]*(self.cols*count),
                           self.cols, cloth, body, closed=True)
         subdiv(self.outer, 1)
+        # The braids use this first subdivision in stitch(). A further
+        # projection to the limit surface would pull the cloth away
+        # from the stitches inside a tight pleat.
+        self.outer.modifiers['Finish'].use_limit_surface = False
         thicken(self.outer, .001)
+        end = count-1
+        facing = end-2
         if cloth is not None:
             mesh_data = self.outer.data
-            edge = surface('Woven gold', (.58, .271, .061), .54, .55, grain=120, depth=.00032)
-            for mat in (lining, lining, edge):
+            tucked = surface('Indigo lining', (.017, .050, .209), .61, .06,
+                             grain=86., depth=.0016, sheen=.196, glow=.061)
+            for mat in (braid, tucked, braid):
                 mesh_data.materials.append(mat)
             shell = self.outer.modifiers['Lining']
-            # Both the blue and the embroidered panels have purple backs.
-            shell.material_offset = 1
-            shell.material_offset_rim = 3
-            stations = (np.arange(count-1)-self.cap)//self.divisions
-            rows = (stations == 1) | (stations == 16)
+            shell.material_offset = 2
+            shell.material_offset_rim = 1
+            rows = np.arange(end) >= facing
             mesh_data.polygons.foreach_set('material_index', np.repeat(rows, self.cols).astype(np.int32))
-        # Keep the goldwork in sleeve coordinates. All four threads follow
-        # the folds and the delayed motion of the fabric.
+        # Keep a narrow line of piping on each side of the green facing.
         self.bands = []
-        for row in (1, 16):
-            for braid_index in range(4):
-                n = self.cols*self.density
-                a = np.arange(n+3)*tau/n
-                if braid_index < 2:
-                    s = np.full_like(a, .028 if braid_index == 0 else .972)
-                    w = .00176
-                else:
-                    s = .5+(.317 if braid_index == 2 else -.317)*np.cos(15*a)
-                    w = .00113
-                trim = cord('Brocade', [(0, 0, 0)]*len(a), w, braid, body, res=2, sides=1)
-                self.bands.append((row*self.divisions+self.cap, s, trim, braid_index < 2))
+        n = self.cols*self.density
+        inset = self.divisions*.028
+        for row in (facing+inset, end-inset):
+            trim = cord('Binding', [(0, 0, 0)]*(n+3), .00176, braid, body, res=2, sides=1)
+            self.bands.append((row, trim))
 
     def underlayer(self, wrist, elbow, bend=.062, fit=1.):
-        # Follow the local bracelet axes at one end and the elbow at the
-        # other. Transport a frame along the curve so the fabric never
-        # turns inside out when the arm bends.
-        basis = self.wrist.rotation_euler.to_matrix()
-        x, z = basis.col[0], basis.col[2]
-        p = wrist+basis @ Vector((0, -.0035, .032))
-        q = p+bend*z
-        points = []
-        for i in range(13):
-            f = i/12
-            at = (1-f)**2*p+2*f*(1-f)*q+f*f*elbow
-            tangent = ((1-f)*(q-p)+f*(elbow-q)).normalized()
-            u = z.rotation_difference(tangent) @ x
-            v = tangent.cross(u)
-            for j in range(32):
-                a = tau*j/32
-                flutes = 1+.033*cos(8*a+3*f)
-                offset = (.035+.017*f)*cos(a)*u+(.028+.019*f)*sin(a)*v
-                points.append((at+offset*(fit*flutes))[:])
+        from drape import undersleeve
+        points = undersleeve(np.asarray(wrist), np.asarray(elbow), self.wrist.rotation_euler[:],
+                             bend, fit)
         self.forearm.data.vertices.foreach_set('co', np.asarray(points, np.float32).ravel())
         self.forearm.data.update()
 
@@ -299,82 +286,102 @@ class Sleeve:
         silk[2:-1:2] = .75*around[1:-1]+.125*(around[2:]+around[:-2])
         normal = np.cross(np.roll(silk, -1, axis=1)-np.roll(silk, 1, axis=1), np.gradient(silk, axis=0))
         normal /= np.linalg.norm(normal, axis=2, keepdims=True)
-        # The wider piping sits a little higher than the fine brocade.
-        piping, brocade = silk+.00093*normal, silk+.00038*normal
-        for row, s, trim, border in self.bands:
-            panel = piping if border else brocade
-            v = 2*(row+s*self.divisions)
-            u = 2*np.arange(len(s))/self.density
-            j, i = v.astype(int), u.astype(int)
-            dv, du = (v-j)[:, None], (u-i)[:, None]
-            a, b = i%silk.shape[1], (i+1)%silk.shape[1]
+        panel = silk+.00093*normal
+        u = 2*np.arange(self.cols*self.density+3)/self.density
+        i = u.astype(int)
+        du = (u-i)[:, None]
+        a, b = i%silk.shape[1], (i+1)%silk.shape[1]
+        for row, trim in self.bands:
+            j = int(2*row)
+            dv = 2*row-j
             low = panel[j, a]*(1.-du)+panel[j, b]*du
             high = panel[j+1, a]*(1.-du)+panel[j+1, b]*du
-            thread = np.ones((len(s), 4), np.float32)
+            thread = np.ones((len(u), 4), np.float32)
             thread[:, :3] = low*(1.-dv)+high*dv
             trim.data.splines[0].points.foreach_set('co', thread.ravel())
 
 
-def robe(body):
-    silk = surface('Peacock velvet', (.009, .053, .156), .57, .115, sheen=.159,
+def robe(body, contact=None):
+    silk = surface('Blue velvet', (.003, .064, .295), .57, .115, sheen=.159,
                    grain=62., depth=.0023, bruise=.6)
-    lining = surface('Amethyst lining', (.094, .029, .216), .54, .147,
-                     grain=89., depth=.0016, sheen=.16)
-    deep = surface('Indigo', (.006, .023, .092), .61, grain=82., depth=.0022, sheen=.17)
-    sea = surface('Azurite', (.011, .168, .173), .51, .19, grain=81., depth=.002)
-    gold = surface('Ancient filigree', (.873, .474, .095), .314, .869, grain=67., depth=.00079)
-    profile = [(.017, .416, .321, .095), (.21, .36, .313, .088),
-               (.54, .292, .258, .09), (.806, .209, .183, .07),
-               (.96, .172, .149, .07), (1.031, .189, .164, .047),
-               (1.147, .192, .178, .053), (1.365, .238, .184, .045),
-               (1.47, .24, .145, .064), (1.545, .151, .131, .048),
-               (1.602, .076, .089, .015)]
-    coat = lathe('Folds', (0, .053, 0), profile, silk, body, n=128, flutes=18, twist=3.64)
-    subdiv(coat)
-    for j, side in enumerate((-1, 1)):
-        # Run the metal threads down the same path as the velvet. A
-        # separate, offset spline can leave a disembodied line of gold.
-        path = [(side*.111, .041, 1.565), (side*.145, -.039, 1.516),
-                (side*.107, -.118, 1.401), (side*.043, -.148, 1.28),
-                (side*.037, -.109, 1.014), (side*.061, -.155, .8),
-                (side*.145, -.239, .22), (side*.183, -.281, .031)]
-        cord('Stole', path, .042, lining if j else deep, body)
-        for i in (-1, 0, 1):
-            cord('Goldwork', [(x+i*.012, y-(.041 if i else .042), z)
-                               for x, y, z in path], .0019 if i else .005, gold, body)
-    for z, dz, r, mat in ((1.011, .077, .221, deep), (1.006, .012, .223, gold),
-                          (1.078, .016, .224, gold), (1.033, .018, .224, sea)):
-        lathe('Girdle', (0, .04, z), [(0, r, .215), (dz, r, .211)], mat, body)
-    # The rolled collar finishes the back of the robe at the shoulders.
-    for i in range(5):
-        lathe('Cowl', (0, .096, 1.416+.018*i),
-              [(-.04, .187-.011*i, .171), (0, .227-.008*i, .199-.003*i),
-               (.045, .213-.009*i, .18-.002*i), (.057, .16-.012*i, .104)],
-              (deep, silk, deep, sea, silk)[i], body, n=72).rotation_euler.x = -.15+i*.05
-    ellipsoid('Placket', (0., -.118, 1.365), (.101, .058, .147), deep, body)
-    ellipsoid('Clasp', (.027, -.178, 1.375), (.045, .015, .044), gold, body)
-    ellipsoid('Cabochon', (.027, -.192, 1.375), (.024, .014, .024), sea, body)
-    return silk, lining, gold
+    lining = surface('Folded silk', (.006, .319, .118), .54, .147,
+                     grain=89., depth=.0016, sheen=.16, glow=.071)
+    deep = surface('Indigo', (.005, .016, .15), .61, grain=82., depth=.0022, sheen=.17)
+    green = surface('Emerald binding', (.006, .332, .123), .55, grain=115., depth=.001, glow=.075)
+    brown = surface('Russet cord', (.331, .104, .026), .669, grain=68., depth=.00079)
+    # A close dress below the cord and a coat with two free front edges.
+    # Cut the facings out of the same sections as the main panel so the
+    # turn of the velvet is continuous from shoulder to hem.
+    height = np.linspace(.017, 1.60, 142)[:, None]
+    linen = surface('Underdress', (.004, .037, .219), .68, grain=97, depth=.0013, sheen=.136)
+    def cut(z, angle, ease):
+        w, d, flute, _ = np.moveaxis(robe_section(z), -1, 0)
+        drape = 1.+flute*np.cos(angle*18.+z*3.64)
+        return np.stack(((w*drape+ease)*np.sin(angle), .038-(d*drape+ease)*np.cos(angle),
+                         z+0.*angle), axis=-1)
 
+    # The narrower linen layer shares the folds pressed into the hem.
+    # Following a different grain here let its ridges break through the coat.
+    skirt = cut(height, np.linspace(0., tau, 216, endpoint=False)[None, :], -.024)
+    dress = grid('Underdress', skirt.reshape(-1, 3), skirt.shape[1], linen, body, closed=True)
+    subdiv(dress, 1)
 
-def diadem(head, gold):
-    base = surface('Old silver', (.397, .436, .484), .279, .88, grain=58, depth=.00043)
-    sapphire = surface('Sapphire', (.006, .055, .218), .115, .55, glow=.62)
-    pts = []
-    for j in range(101):
-        a = tau*j/100
-        pts.append((.084*sin(a), .051-.084*cos(a), .042+.008*sin(3*a)**2))
-    cord('Coronet', pts, .0054, base, head, res=2)
+    w, _, _, gap = robe_section(height[:, 0]).T
+    opening = np.arcsin(gap/w)[:, None]
+    facing = (.052-.021*np.clip((height-1.477)/.116, .0, 1.))/w[:, None]
+    edge = opening+facing
+    around = np.linspace(0., 1., 197)[None, :]
+    panel = cut(height, edge+(tau-2.*edge)*around, 0.)
+    # The green facings are turned out of the coat itself. Share a seam
+    # with the blue silk on both sides before subdivision and lining.
+    u = np.linspace(0., 1., 16, endpoint=False)[None, :]
+    turn = .006*np.cos(.5*pi*u)+.005*np.sin(pi*u)
+    right, left = [cut(height, side*(opening+facing*u), turn) for side in (1, -1)]
+    velvet = np.concatenate((right, panel, left[:, ::-1]), axis=1)
+    coat = grid('Folds', velvet.reshape(-1, 3), velvet.shape[1], silk, body)
+    coat.data.materials.append(deep)
+    coat.data.materials.append(green)
+    binding = [1]*2+[2]*10+[1]*4
+    stripe = binding+[0]*(panel.shape[1]-1)+binding[::-1]
+    coat.data.polygons.foreach_set('material_index', np.tile(np.int32(stripe), len(height)-1))
+    thicken(subdiv(coat, 1), .004)
+    # Both turns follow the waist of the gathered coat. The twist is
+    # in the individual strands and continues around the far side.
+    a = np.linspace(-pi, pi, 513)
     for sign in (-1, 1):
-        cord('Wire', [(x, y, z+.005*sign) for x, y, z in pts],
-             .00146, gold, head, res=2)
-    for i in (-2, -1, 0, 1, 2):
-        a = i*.39
-        x, y = .083*sin(a), .051-.084*cos(a)
-        z = .042+.008*sin(3*a)**2
-        r = .011 if i == 0 else .0056
-        ellipsoid('Setting', (x, y, z), (r, r*.87, r*1.2), gold, head, n=18)
-        ellipsoid('Sapphire', (x, y-.005, z), (r*.8, r*.73, r), sapphire, head, n=18)
+        z = 1.008+sign*.0097-.011*np.cos(a+.07)
+        slack = .012+.009*np.exp(-((abs(a)-.268)/.252)**2)
+        for layer in (0., pi):
+            twist = 68.*a+layer
+            yarn = cut(z+.0036*np.cos(twist), a, slack+.0036*np.sin(twist))
+            cord('Cord', yarn, .0058, brown, body, res=1, sides=1)
+    # A single piece of cloth falls in shallow folds across the back,
+    # held at either shoulder. It stops behind the two open front edges.
+    a = np.linspace(-1., 1., 103)[None, :]
+    t = np.linspace(0., 1., 41)[:, None]
+    z = 1.364+.122*t+(.131-.079*t)*a*a
+    depth = (1.-a*a)*(.061+.009*np.cos(8.*pi*t)+.022*t)+.009
+    mantle = cut(z, pi+a*(1.11-.072*t), depth)
+    cowl = grid('Cowl', mantle.reshape(-1, 3), mantle.shape[1], deep, body)
+    cowl.data.materials.append(silk)
+    cowl.data.materials.append(green)
+    stripes = ([0]*5+[1]*5)*3+[0]*5+[2]*5
+    cowl.data.polygons.foreach_set('material_index', np.repeat(np.int32(stripes), a.size-1))
+    thicken(subdiv(cowl, 1), .001)
+    if contact is not None:
+        contact.extend((dress, coat, cowl))
+    return silk, lining, green
+
+
+def tower_wizard(body, library):
+    from silver import Yoke
+    panels = []
+    silk, lining, trim = robe(body, panels)
+    face = Face(library, body, elder=True)
+    sleeves = [Sleeve(side, library, body, silk, lining, trim, face.skin, studs=False)
+               for side in (-1, 1)]
+    face.fall.yoke = Yoke(panels+[s.outer for s in sleeves])
+    return face, sleeves
 
 
 def build(args):
@@ -383,11 +390,7 @@ def build(args):
     sky((.034, .055, .098))
     _, sconce = tower(wide)
     merlin = link('Merlin')
-    silk, lining, trim = robe(merlin)
-    face = Face(args.base, merlin, elder=True)
-    diadem(face.head, trim)
-    sleeves = [Sleeve(side, args.base, merlin, silk, lining, trim, face.skin)
-               for side in (-1, 1)]
+    face, sleeves = tower_wizard(merlin, args.base)
     red = lamp('Magic', (0, -.031, .024), (1., .019, .003), 0., .144, parent=sleeves[0].mark)
     halo = lamp('Nimbus', (0, .503, 1.514), (1., .028, .008), 0., .29, parent=merlin)
     key = lamp('Moon', (-1.7, -1.434, 4.), (.55, .68, 1.), 173, 2., (0, 0, 1.43))
@@ -399,9 +402,15 @@ def build(args):
         key.location = (-1.97, -1.33, 3.71)
         orient(key, (0, 0, 1.48))
         key.data.size = .87
-        key.data.energy = 136
+        key.data.energy = 151
         fire.data.energy = 6.5
-        fill.data.energy = 3.2
+        fill.data.energy = 4.6
+        lamp('Moon on the brow', (-.494, -.507, 2.022), (.747, .811, 1.), 1.899, .345,
+             (.097, -.053, 1.68), angle=1.061)
+        lamp('Silver', (.65, -.376, 2.043), (.568, .754, 1.), .372, .383,
+             (.103, .03, 1.683), angle=1.21)
+        lamp('Cheek', (.14, -.569, 1.593), (.636, .787, 1.), .216, .258,
+             (.097, -.081, 1.626), angle=.865)
     if wide:
         lamp('Silver rim', (-6.2, 1.98, 9.8), (.394, .53, 1.), 1740, 5., (0, 0, .5))
         lamp('Sundown', (5.89, -9.6, 1.63), (1., .48, .219), 639, 7., (0, 0, 0))
@@ -420,9 +429,9 @@ def build(args):
         active = number == 10
         cast = 1. if active else 0.
         merlin.rotation_euler, merlin.location = tower_pose(number, t)
-        face.perform(number, f)
         for sleeve in sleeves:
             sleeve.pose(t, cast)
+        face.perform(number, f)
         power = conjure(f) if active else 0.
         red.data.energy = 7.3*power
         halo.data.energy = 36.1*power*ramp(f, 21, 43)

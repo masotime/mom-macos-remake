@@ -85,7 +85,7 @@ def hood(body, gold, brass, fabric):
     # a few millimetres for the flyaways above the main hair mass.
     support = ease(t/.26)*(1.-ease((t-.435)/.23))
     hood_top = .018*ease(t/.36)-.124*ease((t-.496)/.519)+gather*pinch
-    hood_top = hood_top-.019*support*np.exp(-(u/.269)**2)
+    hood_top -= (.014+.0275*support)*np.exp(-(u/.259)**2)
     crown = z+hood_top*(1.-fall)-fall*.027*ease(t/.37)
     room = .017*ease(t/.16)+.024*fall*gather
     pleat = (.016*np.sin(23*t+1.6*fall+.73*side)+.008*np.sin(39*t-4*fall+.45*side))
@@ -129,13 +129,31 @@ def regalia(body, gold, brass, black, fabric):
                    sheen=.07)
     jade = surface('Peacock glass', (.001, .095, .106), .18, .59, glow=.28)
     lathe('Torso', (0, .054, 0),
-          [(-.86, .185, .16), (-.34, .25, .181), (-.222, .251, .144),
+          [(-.86, .169, .16), (-.34, .229, .181), (-.222, .234, .144),
            (-.194, .164, .128), (-.163, .091, .083), (-.155, .07, .072)], silk, body)
+    # High black facing behind the open collar. Keep the back of the
+    # mantle continuous where the shorter fork of the beard reveals it.
+    facing = lathe('Collar lining', (0., .051, 0.),
+                   [(-.225, .105, .102), (-.17, .093, .093), (-.141, .079, .078),
+                    (-.118, .069, .066), (-.108, .065, .061)], silk, body, n=96)
+    # The centre of the facing dips under the point of the beard.
+    for v in facing.data.vertices:
+        v.co.z -= .031*max(0., -v.co.y/.078)**4
+    subdiv(facing, 1)
     # Padded silk under the armour. A split collar leaves the jaw free.
     for j in (-1, 1):
-        ellipsoid('Upper sleeve', (.217*j, .064, -.389), (.116, .153, .209),
+        ellipsoid('Upper sleeve', (.206*j, .064, -.389), (.106, .153, .209),
                   fabric, body, rot=(.13, -.28*j, -.09*j))
-        ellipsoid('Under sleeve', (.226*j, .055, -.29), (.091, .132, .104), silk, body)
+        ellipsoid('Under sleeve', (.214*j, .055, -.29), (.086, .132, .104), silk, body)
+        # Gold-thread returns flank the dark opening above the three rolls.
+        trim = np.array([(j*.08, .014, -.102), (j*.073, -.018, -.111),
+                         (j*.062, -.043, -.123), (j*.048, -.057, -.131),
+                         (j*.029, -.065, -.146), (j*.019, -.073, -.171),
+                         (j*.017, -.082, -.19)])
+        cord('Welt', trim+[0., .0064, -.003], .0077, silk, body)
+        for row in range(2):
+            cord('Gorget edging', trim-[0., .0007, .006*row],
+                 .0014 if not row else .00069, brass, body)
         for row in range(3):
             dz = -.013*row
             cord('Stand collar', [(j*.086, .026, -.105+dz), (j*.087, -.064, -.14+dz),
@@ -151,14 +169,14 @@ def regalia(body, gold, brass, black, fabric):
                 u = i/56
                 y = .125-.225*sin(u*pi*.94)-.135*f
                 y += (.012+.019*f)*sin(9*u*pi+2.2*f+.7*j)
-                x = (.096+.186*u+f*(.033+.188*u)+.018*sin(u*15+1.4*f))
+                x = (.091+.178*u+f*(.027+.176*u)+.018*sin(u*15+1.4*f))
                 vs.append((j*x, y, -.206-.099*u-.59*f+.014*sin(u*3+f)))
         cape = grid('Falling folds', vs, 57, fabric, body, reverse=j > 0)
         subdiv(cape, 1)
         thicken(cape, .003)
         cord('Mantle border', vs[0::57], .003, gold, body)
         # Cast half shells flaring out from the collar.
-        arm = link('Pauldron', pos=(j*.196, .012, -.195), parent=body,
+        arm = link('Pauldron', pos=(j*.185, .012, -.195), parent=body,
                    rot=(0, .225*j, .05*j))
         shape = [(-.027, .12, .135), (-.022, .133, .15), (-.012, .134, .149),
                  (-.007, .131, .148), (.012, .12, .138), (.034, .092, .111),
@@ -178,13 +196,13 @@ def regalia(body, gold, brass, black, fabric):
         # Chained links of office.
         for i in range(27):
             f = i/26
-            x = (.022+.174*f)*j
+            x = (.022+.163*f)*j
             y = -.153-.007*f+.006*sin(f*pi)
             z = -.301+.084*f**1.7
             cord('Collar chain', [(x+.0052*cos(a*.52), y+.0017*sin(a*.52)*(-1)**i,
                   z+.004*sin(a*.52)+.003*f*cos(a*.52)) for a in range(14)], .00123,
                  gold if i % 2 else brass, body, res=2, sides=1)
-        seam = [(j*.16, -.031, -.162), (j*.088, -.076, -.157),
+        seam = [(j*.151, -.031, -.162), (j*.088, -.076, -.157),
                 (j*.074, -.127, -.17), (j*.041, -.137, -.259), (0, -.171, -.32)]
         cord('Cowl trim', seam, .006, brass, body)
         cord('Narrow braid', [(x, y-.005, z) for x, y, z in seam], .0022, gold, body)

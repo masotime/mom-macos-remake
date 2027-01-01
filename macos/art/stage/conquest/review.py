@@ -9,21 +9,39 @@ from pathlib import Path
 from subprocess import check_output
 from zipfile import ZipFile
 
-from wardrobe import CAST
+from wardrobe import CAST, STANDING
 
 
 ROOT = Path(__file__).resolve().parent
 REELS = ROOT.parents[3] / "game" / "magic" / "cinema"
-# Exposure numbers in the render, before camera moves or per-rival time scaling.
+# Both viewers use exposure numbers in the render, before compositing and
+# per-rival time scaling. Defense gets a second close-up after the hit.
+CLOSE_UPS = {
+    "study": 193, "summon": 64, "cast": 82, "defend": 17, "recoil": 119,
+    "surrender": 25, "vortex": 44, "vision": 42, "reply": 9,
+}
 ROLES = [
-    ("study", "Discovery", [("Read", 15), ("Open", 103), ("Crescendo", 193)]),
-    ("defend", "Banishment · defender", [("Wait", 4), ("Shield", 87), ("Recoil", 106)]),
-    ("cast", "Banishment · caster", [("Approach", 7), ("Gather", 59), ("Strike", 66)]),
-    ("vortex", "Mastery", [("Reach", 25), ("Invoke", 97), ("Release", 240)]),
-    ("vision", "Apparition", [("Arrival", 4), ("Look up", 42), ("Hold", 88)]),
-    ("summon", "Summoning", [("Call", 4), ("Arrival", 69), ("Release", 173)]),
-    ("surrender", "Raiders", [("Shield", 0), ("Look up", 25), ("Yield", 109)]),
+    ("study", "Discovery", [("Read", 15), ("Open", 103), ("Crescendo", CLOSE_UPS["study"])]),
+    ("defend", "Banishment · defender", [
+        ("Wait", 4), ("Watch", CLOSE_UPS["defend"]), ("Shield", 87),
+        ("Impact", 106), ("Recoil", CLOSE_UPS["recoil"])]),
+    ("cast", "Banishment · caster", [
+        ("Approach", 7), ("Gather", 59), ("Strike", 66), ("Hold", CLOSE_UPS["cast"])]),
+    ("vortex", "Mastery", [
+        ("Reach", 25), ("Lift", CLOSE_UPS["vortex"]), ("Invoke", 97), ("Release", 240)]),
+    ("vision", "Apparition", [("Arrival", 4), ("Look up", CLOSE_UPS["vision"]), ("Hold", 88)]),
+    ("summon", "Summoning", [
+        ("Call", 4), ("Rise", CLOSE_UPS["summon"]), ("Arrival", 69), ("Release", 173)]),
+    ("surrender", "Raiders", [("Shield", 0), ("Look up", CLOSE_UPS["surrender"]), ("Yield", 109)]),
+    ("reply", "Audience", [
+        ("Greeting", CLOSE_UPS["reply"]), ("Answer", 37), ("Release", 61), ("Rest", 83)]),
 ]
+
+
+def close_ups(role):
+    yield role, CLOSE_UPS[role]
+    if role == "defend":
+        yield "recoil", CLOSE_UPS["recoil"]
 
 
 def uri(data, mime):
@@ -32,7 +50,7 @@ def uri(data, mime):
 
 def joined(stem, poses):
     """Identify the robe in both previews without loading a simulation or requiring NumPy."""
-    if stem.startswith("vision-"):
+    if stem.startswith(("vision-", "reply-")) or int(stem.rsplit("-", 1)[1]) in STANDING:
         return False
     # tailoring.py writes a little-endian NPY 1.0 array. Only read its short shape header.
     with ZipFile(ROOT / "motion" / f"{stem}.npz") as archive, archive.open("d2.npy") as data:
@@ -83,6 +101,12 @@ def earlier_poses(commit, path, poses):
         return [uri(old.read(f"{n:03}.webp"), "webp") for _, n in poses]
 
 
+def painting(wizard):
+    """Use the actual HD card. The separate discovery sheets predate the fitted costumes."""
+    slug = CAST[wizard].name.lower().replace(" ", "-").replace("'", "")
+    return REELS.parent / "skin" / f"wizard-{slug}.png"
+
+
 def review(wizards, folder=REELS, compare=None):
     sheets = {}
     actors = []
@@ -99,7 +123,9 @@ def review(wizards, folder=REELS, compare=None):
             path = folder / f"{role}-{wizard:02}.reel"
             if path.name in changed:
                 earlier[role] = earlier_poses(revision, path, poses)
-        actors.append(dict(id=wizard, name=CAST[wizard].name, frames=frames, joined=cuts, earlier=earlier))
+        actors.append(dict(id=wizard, name=CAST[wizard].name, frames=frames, joined=cuts,
+                           portrait=uri(painting(wizard).read_bytes(), "png"),
+                           costume=STANDING.get(wizard), earlier=earlier))
     layout = (ROOT / "review.html").read_text(encoding="utf-8")
     content = json.dumps(dict(roles=ROLES, actors=actors, sheets=sheets, revision=revision[:7]), separators=(",", ":"))
     return layout.replace("/* CAST */null", content.replace("<", r"\u003c"))

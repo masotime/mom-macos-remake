@@ -74,6 +74,12 @@ var portraitShader = sync.OnceValue(func() *ebiten.Shader {
 func drawPortrait(dst, src *ebiten.Image, box image.Rectangle) {
 	r := scale.ScaleRect(box)
 	b := src.Bounds()
+	// Use mipmaps when reducing the full paintings. The reconstruction
+	// shader below is for enlarging the smaller portrait sheet.
+	if b.Dx() >= r.Dx() && b.Dy() >= r.Dy() {
+		skin.Image(dst, src, box, 1)
+		return
+	}
 	var op ebiten.DrawRectShaderOptions
 	op.Images[0] = src
 	op.GeoM.Scale(float64(r.Dx())/float64(b.Dx()), float64(r.Dy())/float64(b.Dy()))

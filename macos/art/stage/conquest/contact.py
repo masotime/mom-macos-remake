@@ -103,6 +103,19 @@ def check_hands(take,sleeves,library,joined=None):
                 raise ValueError(f'Hand {arm.side:+} crosses sleeve or floor at exposure {i}')
 
 
+def yarn_surface(cord, graph):
+    """Use the final bevel and caps, including the twist and end knots."""
+    rendered = cord.evaluated_get(graph)
+    data = rendered.to_mesh()
+    try:
+        vertices = np.empty(len(data.vertices)*3, dtype=np.float32)
+        data.vertices.foreach_get('co', vertices)
+        return BVHTree.FromPolygons(vertices.reshape(-1, 3),
+                                    [tuple(face.vertices) for face in data.polygons])
+    finally:
+        rendered.to_mesh_clear()
+
+
 def check_finish(actor,exposures):
     """Test the actual Blender surfaces after subdivision and lining.
 
@@ -111,11 +124,12 @@ def check_finish(actor,exposures):
     solver knows nothing about modifiers or the rolled neck binding.
     """
     import bpy
-    from surcoat import TRIM_FACES, bind
+    from surcoat import TRIM_FACES, bind, gather
 
     skirt = actor.skirt
     ob = skirt.coat.surface
-    lower = (skirt.cloth,*skirt.front)
+    facings = getattr(skirt, 'lapels', None)
+    lower = (skirt.cloth, *skirt.front, *(facings.parts if facings else ()))
     if actor.cloak or any(arm.outer for arm in actor.arms):
         raise ValueError('Extra shoulder or sleeve over the joined robe')
     if len(ob.modifiers) or len(ob.data.polygons)!=len(TRIM_FACES):
@@ -130,19 +144,36 @@ def check_finish(actor,exposures):
         actor.pose(n)
         graph = bpy.context.evaluated_depsgraph_get()
         ob.evaluated_get(graph).data.vertices.foreach_get('co',points.ravel())
-        target = bind(skirt.coat.frames[n])
+        solved = skirt.coat.frames[n]
+        target = bind(gather(solved) if facings else solved)
         if not np.allclose(points,target,atol=1.e-6,rtol=0.):
             raise ValueError(f'Finished coat differs from bake at exposure {n}')
         cloth = mesh(points,faces)
         for a,b in cloth.overlap(cloth):
             if a<b and set(faces[a]).isdisjoint(faces[b]):
                 raise ValueError(f'Crossed robe faces {a}, {b} at exposure {n}')
+        surfaces = [(ob, cloth)]
         for panel in lower:
             if panel.matrix_world!=ob.matrix_world:
                 raise ValueError(f'Different coordinate space for {panel.name}')
-            hits = cloth.overlap(BVHTree.FromObject(panel,graph))
+            surface = BVHTree.FromObject(panel,graph)
+            surfaces.append((panel, surface))
+            if panel == skirt.cloth:
+                train = surface
+            elif facings:
+                if train.overlap(surface):
+                    raise ValueError(f'Underdress crosses {panel.name} at exposure {n}')
+            hits = cloth.overlap(surface)
             if hits:
                 raise ValueError(f'Robe crosses {panel.name} at exposure {n} ({hits[0]})')
+        if skirt.rope:
+            for cord in skirt.rope.cords:
+                if cord.matrix_world != ob.matrix_world:
+                    raise ValueError(f'Different coordinate space for {cord.name}')
+                braid = yarn_surface(cord, graph)
+                for layer, surface in surfaces:
+                    if surface.overlap(braid):
+                        raise ValueError(f'{cord.name} crosses {layer.name} at exposure {n}')
 
 
 def repeat(take,config,cycles):

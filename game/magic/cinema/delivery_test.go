@@ -16,7 +16,7 @@ func TestDeliveredFrames(t *testing.T) {
 		t.Skip("set MOM_CHECK_REELS=1 to decode the entire cast")
 	}
 	for wizard := data.WizardMerlin; wizard <= data.WizardKali; wizard++ {
-		for _, role := range []Role{Study, Cast, Defend, Vision, Vortex, Summon, Surrender} {
+		for _, role := range []Role{Study, Cast, Defend, Vision, Reply, Vortex, Summon, Surrender} {
 			t.Run(fmt.Sprintf("%02d/%s", wizard, role), func(t *testing.T) {
 				t.Parallel()
 				r, err := readReel(files, role, wizard)
@@ -29,7 +29,7 @@ func TestDeliveredFrames(t *testing.T) {
 					if err := r.read(n, frame); err != nil {
 						t.Fatal(err)
 					}
-					if role == Vision {
+					if role == Vision || role == Reply {
 						if frame[4*(r.Height/2*r.Width+r.Width/2)+3] < 192 {
 							t.Fatalf("empty aperture at %d", n)
 						}

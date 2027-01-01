@@ -89,16 +89,24 @@ func Motes(dst *ebiten.Image, center image.Point, width, height int, t float64, 
 	var lights beads
 	for i := range moteCount {
 		k := float64(i)
-		life := math.Mod(.618034*k+t*(.009+.003*math.Sin(k)), 1)
+		life := moteLife(k, t)
 		theta := k*2.39996 + t*.045 + life*2.6
 		rx := float64(width) * (.29 + .19*math.Cos(k*3.7))
 		x := float32(float64(center.X) + math.Cos(theta)*rx*(1-.37*life))
 		y := float32(float64(center.Y) + math.Sin(theta)*rx*.18 - life*float64(height))
-		v := float32(math.Sin(life * math.Pi))
-		size := max(.9, min(4, float32(width)*.008)) * (.6 + .5*v)
-		lights.fill(x, y, 3.7*size, fade(tint, .1*a*v))
-		lights.fill(x, y, 1.9*size, fade(tint, .32*a*v))
-		lights.fill(x, y, size, fade(Cream, a*v))
+		lights.mote(x, y, float32(width), life, tint, a)
 	}
 	lights.draw(dst)
+}
+
+func moteLife(k, t float64) float64 {
+	return math.Mod(.618034*k+t*(.009+.003*math.Sin(k)), 1)
+}
+
+func (b *beads) mote(x, y, width float32, life float64, tint color.NRGBA, a float32) {
+	v := float32(math.Sin(life * math.Pi))
+	size := max(.9, min(4, width*.008)) * (.6 + .5*v)
+	b.fill(x, y, 3.7*size, fade(tint, .1*a*v))
+	b.fill(x, y, 1.9*size, fade(tint, .32*a*v))
+	b.fill(x, y, size, fade(Cream, a*v))
 }

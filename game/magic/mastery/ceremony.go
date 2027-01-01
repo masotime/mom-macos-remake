@@ -116,11 +116,11 @@ func (s *Ceremony) Draw(dst *ebiten.Image, tick int) {
 	progress := float64(elapsed) / RivalTicks
 	rx, ry, size := orbit(width, index, progress)
 	alpha := smooth(float64(elapsed)/27) * smooth((size-2)/7)
+	skin.OrbMotes(dst, rx, ry, size, float64(tick)*1.94, float32(math.Sin(progress*math.Pi)))
 	if alpha > 0 {
 		rival, _, _ := s.rivals[index].At(elapsed)
 		skin.OrbAt(dst, rival, rx, ry, size, at, float32(alpha))
 	}
-	skin.Motes(dst, image.Pt(int(scale.Scale(rx)), int(scale.Scale(ry+size))), int(scale.Scale(size*3+13)), int(scale.Scale(size*2+32)), float64(tick)*1.94, skin.Gold, float32(math.Sin(progress*math.Pi)))
 }
 
 func focus(width int) int { return 205 + (width-320)/3 }

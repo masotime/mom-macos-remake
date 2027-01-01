@@ -32,7 +32,7 @@ PIVOT = Vector((0., -.079, .008))
 # Reach and tempo are related to build but also to the individual poses
 # in the painted references. Merlin's turn has a separately fitted arc.
 GESTURE = (0.,1.08,.94,.93,1.04,1.19,.859,1.02,1.17,.86,1.,.893,1.,.922)
-BUILD = (1., .948, .886, .974, 1.02, 1.09, .903, .984, 1.115, .911, 1.027, .885, 1.056, .885)
+BUILD = (1., 1.16, .886, .974, 1.02, 1.09, .903, .984, 1.044, .911, 1.027, .885, 1.123, .885)
 
 
 @dataclass
@@ -46,12 +46,13 @@ class Position:
     blink: float
     glance: float
     gust: float
+    chin: float = 0.
 
     def chest(self):
         return self.hip-self.spine.to_matrix()@HIP
 
     def eyes(self):
-        return NECK+self.neck.to_matrix()@PIVOT
+        return NECK+self.neck.to_matrix()@PIVOT+Vector((0.,0.,-self.chin))
 
     def matrices(self):
         return (np.asarray(self.neck.to_matrix()), np.asarray(self.eyes()),
@@ -97,8 +98,8 @@ def study(t):
 def merlin_study(t):
     """Turn into the light, counterturn with the head and lift the chin."""
     p = study(t)
-    p.neck.x += .013*ramp(t,.51,4.62)
-    p.neck.z -= .107*ramp(t,.52,3.76)
+    p.neck.x += .198*ramp(t,.51,4.62)+.051*ramp(t,5.08,6.34)
+    p.neck.z -= .17*ramp(t,.52,3.76)
     p.spine.z += .083*ramp(t,.33,3.52)
     p.hip.x += .026*ramp(t,.45,3.88)
     p.hip.y += .011*ramp(t,.45,3.88)
@@ -204,6 +205,32 @@ def surrender(t):
     return p
 
 
+def tlaloc_guard(t, out):
+    # Plant the feet and turn the near shoulder under the blow, then bend
+    # at the waist as the guards advance.
+    p = surrender(t) if out else defend(t)
+    _, w, recoil = response(min(t,185./60.) if out else t)
+    # Straighten the knees on impact. The long blue plumes otherwise
+    # conceal the rebound as the head snaps back.
+    p.hip += Vector((.034*w,-.123*w,.069*w+.033*recoil))
+    p.spine.x -= .092*w
+    p.spine.z += .158*w
+    p.neck.x += .111*w
+    p.neck.z -= .142*w
+    return p
+
+
+def freya_guard(t, out):
+    # Shift the weight to the rear foot, letting the near arm and feathers
+    # come across the face. Keep the same shield cue and handover frame.
+    p = surrender(t) if out else defend(t)
+    guard = response(min(t,185./60.) if out else t)[1]
+    p.hip += Vector((.055*guard,-.114*guard,.058*guard))
+    p.spine.x -= .061*guard
+    p.neck.x += .072*guard
+    return p
+
+
 def lower_guard(side,t):
     wrist, turn, pole, curl = shield(side,min(t,185./60.))
     a, look, fall, settle, breathe = retreat(t)
@@ -248,6 +275,89 @@ def cast(t):
                     .88+1.92*turn+6.83*bell(t,2.34,.36)-1.51*free)
 
 
+# The wizard’s right hand reaches screen left. Offsets from the
+# common throw are in metres and radians before reflection into that arm.
+# Each row gives reach, wrist tilt, finger curl, free arm drop and gaze.
+STRIKE = {
+    0: ((.307,.19,.082),(-.11,.253,.124),.085,0.,.133),
+    1: ((.332,.199,.128),(-.384,.29,.174),-.389,.042,.204),
+    2: ((.276,.213,.116),(-.168,.297,.327),-.168,.152,.304),
+    3: ((.319,.217,.098),(-.212,.251,.301),-.255,.022,.101),
+    4: ((.293,.211,.131),(-.206,.338,.293),-.312,.0,.346),
+    5: ((.312,.225,.117),(-.264,.271,.232),-.311,.0,.245),
+    6: ((.276,.174,.086),(-.283,.204,.181),-.051,.076,.259),
+    7: ((.318,.252,.048),(-.357,.318,.314),.039,.122,.153),
+    8: ((.34,.225,.119),(-.217,.256,.262),-.36,.092,.164),
+    10: ((.273,.218,.137),(-.187,.372,.293),-.292,.048,.267),
+    11: ((.267,.228,.132),(-.299,.234,.319),-.38,.056,.212),
+    13: ((.24,.223,.142),(-.219,.261,.361),-.247,.073,.291),
+    9: ((.259,.21,.101),(-.078,.317,.369),0.,0.,.088),
+    12: ((.353,.221,.127),(-.22,.174,.372),0.,.165,.315),
+}
+
+
+def challenge(index,t):
+    p = cast(t)
+    turn = ramp(t,.4,1.33)
+    p.spine.z = -p.spine.z
+    p.neck.z = -.147+(.147-STRIKE[index][-1])*turn+.121*release(t)
+    p.neck.x -= .175 if index==1 else .111 if index==9 else .086
+    return p
+
+
+def cast_extension(t):
+    return ramp(t,.14,1.14)*(1.-release(t))
+
+
+def strike(index,side,t):
+    wrist,turn,pole,curl = throw(-side,t)
+    reach,tilt,close,drop,_ = STRIKE[index]
+    q = cast_extension(t)
+    if side<0:
+        wrist = np.asarray(wrist)+q*np.asarray(reach)
+        turn = np.asarray(turn)+q*np.asarray(tilt)
+        # Freya and Tlaloc transition to their own hand shapes.
+        curl = (1.-q)*curl if index in (3,5,9,12) else curl+close*q
+        if index in (1,12):
+            pole = (.225,.357,-.841)
+    elif index in (1,3):
+        # The trailing arm follows the body's weight shift. Leave a
+        # little play at the elbow, with the fingers below the wrist.
+        sway = sin(5.2*t-.3)*(1.-ramp(t,.7,1.74))
+        wrist = (-.275-.017*q if index == 3 else -.297-.021*q,
+                 -.076-.026*sway+.02*q, .846+.008*sway-.008*q)
+        turn = (-.284-.05*sway, .117, -.784)
+        pole = (-.341, .86, -.37)
+        curl = .359+.13*q
+    elif index in (4,5,13):
+        # A raised fist for Jafar, a wide sweep for Oberic, and Kali
+        # gathering her cape at the sternum.
+        target,twist,bend,hold={
+            4: ((-.612,.04,1.557),(-2.728,-.161,.615),(-.27,.08,-1.),.86),
+            5: ((-.641,-.134,1.697),(-2.167,-.831,.447),(-.45,.17,-.72),.294),
+            13: ((-.135,-.229,1.387),(-2.38,.611,-.93),(-.468,.387,-1.),.57),
+        }[index]
+        v=ramp(t,.34,1.434)*(1.-ramp(t,4.11,6.28))
+        wrist=(1.-v)*np.asarray(wrist)+v*np.array(target)
+        turn=(1.-v)*np.asarray(turn)+v*np.array(twist)
+        pole=(1.-v)*np.asarray(pole)+v*np.array(bend)
+        curl+=v*(hold-curl)
+    elif index==9:
+        # Freya opens the second wing behind her. Lead with the elbow
+        # and let the wrist roll out as the flight feathers spread.
+        u = ramp(t,.19,1.45)*(1.-ramp(t,3.93,6.21))
+        wrist = (1.-u)*np.asarray(wrist)+u*np.array([-.609,-.103,1.614])
+        roll = ramp(u,.41,1.)
+        s = np.array([roll,ramp(u,.179,.709),roll])
+        turn = (1.-s)*np.asarray(turn)+s*np.array([-.088,2.467,.028])
+        pole = (1.-u)*np.asarray(pole)+u*np.array([-.051,-.165,-1.])
+        curl -= u*.371
+    else:
+        wrist = np.asarray(wrist)+q*drop*np.array([-.31,.85,-.57])
+    return ((-wrist[0],wrist[1],wrist[2]), (turn[0],-turn[1],-turn[2]),
+            (-pole[0],pole[1],pole[2]), curl)
+
+
 def throw(side, t):
     extend = ramp(t, .26, 1.27)
     aim = ramp(t, .14, 1.14)
@@ -285,21 +395,36 @@ def vision(t, index=0):
     blink = .937*bell(t,.327,.059)+.944*bell(t,(LOOK+BREATH*.582)/FPS,.061)
     glance = -.13+.156*ramp(t,.032,.531)-.016*air
     frown = .326-.146*engage+.051*sin(u)
-    if index not in (0,6,7):
-        # Turn the jaw to the angle of this wizard's painted likeness.
-        # Aim pupils back at the viewer rather than looking into the sky.
-        pitch = {1:.173,2:-.136,3:-.131,4:-.153,5:-.122,8:-.131,
-                 9:-.125,10:-.114,11:-.123,12:-.155,13:-.097}[index]
-        delta = pitch*(.49+.51*ramp(t,0,(LOOK-SETTLE)/FPS))
-        neck.x += delta
-        glance += (.52 if index==1 else -.19)*delta
-        frown += .42 if index==1 else .341 if index in (4,5,8) else -.02
-        if index in (1,5,8):
-            neck.y -= .073
-        if index in (2,11,13):
-            neck.y += .081
+    if index==0:
+        neck.x += .092*engage
+        neck.y += .032
+        glance += .018
+        frown += .282
+    if index==1:
+        neck.x += .101*engage
+        neck.y += .022
+        frown += .172
+    if index==9:
+        neck.x -= .033*engage
+        neck.y += .075
+        frown -= .098
+    if index==12:
+        neck.x += .103*engage
+        neck.y += .028
+        frown += .367
+    if index in (6,7):
+        neck.x += (.046 if index==6 else .153)*engage
+        neck.y += .037
+    if index not in (0,1,6,7,9,12):
+        # The head pose and the painting use the same sign for pitch.
+        # Preserve the entrance and let the gaze settle at the far edge.
+        from portrait.sittings import FITS
+        fit=FITS[index]
+        neck.x+=(.054-fit.pitch*np.pi/180.)*engage
+        neck.y+={2:.008,3:.037,4:.019,5:.021,8:.039,10:.055,11:.046,13:.046}[index]
+        frown+=.26 if index in (3,4,8) else .092 if index in (2,5) else -.08
     return Position(hip,body,neck,.008+.021*air,frown,
-                    blink,glance,1.31+.436*sin(u+.842)+.31*sin(2*u-.233))
+                    blink,glance,1.31+.436*sin(u+.842)+.31*sin(2*u-.233),.032 if index==9 else 0.)
 
 
 def at_rest(side,t):
@@ -342,6 +467,72 @@ def invoke(side, t):
     return hand, turn, (side*.38, .46, -.81), .49-.228*height+.062*pulse
 
 
+# The nearer palm sweeps through the wide arc. The other hand is
+# already facing the opening gate when that sweep begins.
+INVOCATION = {
+    # Relative to the shoulder, left and right on the screen.
+    0: (((.504,-.148,.014),(.363,-.124,.364)),
+        ((.412,.078,.264),(.232,.061,.373))),
+    1: (((.535,-.155,.024),(.367,-.129,.376)),
+        ((.396,.067,.285),(.253,.055,.383))),
+    2: (((.516,-.142,.013),(.339,-.137,.368)),
+        ((.455,.067,.242),(.249,.058,.393))),
+    3: (((.508,-.151,.019),(.382,-.141,.338)),
+        ((.407,.074,.242),(.256,.081,.372))),
+    4: (((.527,-.166,.055),(.376,-.109,.366)),
+        ((.397,.041,.241),(.259,.024,.387))),
+    5: (((.492,-.142,.003),(.33,-.104,.316)),
+        ((.389,.089,.244),(.24,.037,.331))),
+    6: (((.528,-.13,.031),(.354,-.144,.364)),
+        ((.45,.064,.218),(.27,.053,.386))),
+    7: (((.542,-.146,.026),(.398,-.136,.361)),
+        ((.392,.067,.213),(.279,.033,.345))),
+    8: (((.541,-.153,.073),(.382,-.124,.374)),
+        ((.422,.07,.254),(.298,.059,.387))),
+    10: (((.503,-.144,.006),(.331,-.145,.382)),
+         ((.359,.064,.225),(.238,.059,.353))),
+    11: (((.487,-.117,.016),(.338,-.124,.347)),
+         ((.351,.081,.219),(.258,.039,.366))),
+    13: (((.51,-.138,.011),(.34,-.142,.37)),
+         ((.413,.069,.218),(.267,.049,.356))),
+    9: (((.481,-.115,-.01),(.351,-.137,.341)),
+        ((.364,.092,.216),(.241,.051,.358))),
+    12: (((.53,-.151,-.014),(.387,-.138,.33)),
+         ((.421,.051,.25),(.257,.065,.359))),
+}
+
+
+def follow_gate(index,t):
+    p = vortex(t)
+    height = ascent(0,t)[1]
+    p.neck.z -= (.20 if index in (0,9) else .118)*(1.-.52*height)
+    p.neck.x -= .113-.06*height if index==0 else .051
+    if index==1:
+        p.neck.x -= .12-.075*height
+    if index==9:
+        p.neck.z -= .204
+    return p
+
+
+def invoke_arc(index,side,t):
+    arc,h,pulse = ascent(side,t)
+    a,b = INVOCATION[index][int(side>0)]
+    wide = sin(pi*h)
+    r,y,z = (1.-h)*np.array(a)+h*np.array(b)
+    hand = (side*(.188+r+.055*wide+.022*pulse),
+            .025+y-.042*wide-.017*side*sin(2.*arc),
+            1.459+z+.025*pulse)
+    turn = (2.269+.473*h+.029*pulse,side*(.382+.256*h),-side*(1.383+.276*h))
+    pole = (-.5,-.278+.223*h,-.102) if side<0 else (.385,.526,-.137)
+    # Lift Raven's far elbow clear of the pelt and let Freya's near
+    # wing fan out below the brass band as she opens her hand.
+    if side>0 and index==1:
+        pole = (.514+.121*h,.362-.258*h,-.111)
+    if side<0 and index==9:
+        pole = (-.43,-.165+.147*h,-.052)
+    return hand,turn,pole,.328-.108*h+.051*pulse
+
+
 def emergence(t):
     # The guest clears the plane of the circle over ticks 0 through 128.
     # Wind the arm up, draw the guest to eye level and release the spell.
@@ -382,6 +573,23 @@ def beckon(side, t):
     return hand,turn,(-.36,.179,-.981),.806-.501*reach+.047*tail
 
 
+def reveal(index,role,t):
+    """Look up from the book or circle into the light of the spell."""
+    if role=='summon':
+        p = call(t)
+    else:
+        p = merlin_study(t) if index==0 else study(t)
+    if index in (2,3,4,5,6,7,8,10,11,13):
+        aim,tilt={2:(-.24,-.088),3:(-.116,-.051),4:(-.193,-.073),5:(-.17,-.031),
+                  6:(-.369,.039),7:(-.213,.0),8:(-.151,-.042),10:(-.232,-.049),11:(-.241,-.074),13:(-.184,-.08)}[index]
+        p.neck.z+=aim
+        p.neck.x+=tilt
+    if index==9:
+        p.neck.z -= .262 if role=='summon' else .126
+    p.neck.x -= .064 if index==0 else .041
+    return p
+
+
 class Take:
     def __init__(self, role, index):
         self.role = role
@@ -394,8 +602,31 @@ class Take:
                                   'defend': (defend, shield), 'vision': (lambda t: vision(t,index), at_rest),
                                   'vortex': (vortex, invoke), 'summon': (call, beckon),
                                   'surrender': (surrender, lower_guard)}[role]
-        if role == 'study' and index == 0:
-            self.place = merlin_study
+        self.cast_side = -1 if role=='cast' and index in STRIKE else 1
+        if self.cast_side<0:
+            self.place = lambda t: challenge(index,t)
+            self.reach = lambda side,t: strike(index,side,t)
+        if role=='vortex' and index in INVOCATION:
+            self.place = lambda t: follow_gate(index,t)
+            self.reach = lambda side,t: invoke_arc(index,side,t)
+        if role in ('study','summon') and index in INVOCATION:
+            self.place = lambda t: reveal(index,role,t)
+        if index==9 and role in ('defend','surrender'):
+            self.place = lambda t: freya_guard(t,role=='surrender')
+        if index==12 and role in ('defend','surrender'):
+            self.place = lambda t: tlaloc_guard(t,role=='surrender')
+        # Each shoulder line sits at a different distance below the
+        # mandible. Carry the eye pivot and the guide solver together.
+        drop = {1:.04,2:.039,3:.046,4:.049,5:.043,6:.024,7:.053,8:.054,10:.052,11:.05,12:.032,13:.053}.get(index)
+        if role == 'vision' and index == 7:
+            drop += .015
+        if drop:
+            place=self.place
+            def position(t):
+                pose=place(t)
+                pose.chin+=drop
+                return pose
+            self.place=position
         self.poses = [self.place(i/FPS) for i in range(self.count)]
 
     def settle(self, motion):
@@ -417,13 +648,20 @@ class Take:
         e = Euler(turn)
         if self.ritual:
             e.rotate_axis('Z', .462 if side<0 else -.032)
+            if self.index==12 and side<0:
+                # Roll the grip as the forearm rises, keeping the point out
+                # from the arm bands and clear of the long feathers.
+                roll = .168+.857*ramp(turn[0],2.27,2.74) if self.role=='vortex' else .779
+                e.rotate_axis('Z',roll)
             if self.index==0:
                 if self.role=='study':
                     e.rotate_axis('Z', -.029 if side<0 else -.124)
                 else:
                     e.rotate_axis('Z', .285 if side<0 else -.086)
-        if self.role=='cast' and side>0:
-            e.rotate_axis('Z', -.956)
+        if self.role=='cast' and side==self.cast_side:
+            e.rotate_axis('Z', -.956*side)
+            if self.index==12:
+                e.rotate_axis('Z',-.03+.123*ramp(-turn[0],1.46,2.13))
         return e
 
     def arm(self, side, t):
@@ -452,9 +690,52 @@ class Take:
                 curl += .072*reach
                 turn = (turn[0]-.19*reach,turn[1]+.073*reach,turn[2]-.06*reach)
             else:
-                wrist += reach*np.array([-.084,.022,.027])
+                wrist += reach*np.array([-.084,.103,.235])
                 curl += .051*reach
                 turn = (turn[0]-.058*reach,turn[1]-.133*reach,turn[2]+.108*reach)
+        if self.index==0 and self.role=='summon' and side<0:
+            reach = ramp(t,.16,1.71)*(1.-ramp(t,4.03,6.49))
+            wrist += reach*np.array([-.072,.132,.203])
+        if self.index==1 and self.role in ('study','summon'):
+            # Raven reaches out across the mesa, lifting the nearer elbow
+            # level with the shoulder. Keep the book and visitor cues.
+            spread = ramp(t,.53,3.62) if self.role=='study' else emergence(t)[0]
+            wrist += spread*np.array([side*.013,.062,.143 if side<0 else .043])
+        if self.index==9 and self.role in ('study','summon'):
+            # Lift the near flight feathers first, elbow outside the rib cage.
+            rise = ramp(t,.49,3.74) if self.role=='study' else emergence(t)[1]
+            wrist += rise*np.array([side*.036,.065,.112 if side<0 else .028])
+            pole = np.asarray(pole)+rise*np.array([side*.41,.33,.18])
+        if self.index==12 and self.role in ('study','summon'):
+            # A squared shoulder and a long, level reach underneath the arc.
+            charge = ramp(t,.52,3.79) if self.role=='study' else emergence(t)[1]
+            wrist += charge*np.array([side*.033,.048,.124 if side<0 else .051])
+            pole = np.asarray(pole)+charge*np.array([side*.44,.281,.315])
+            if side<0:
+                # Start the knife arm out to the side. Preserve the lift
+                # at the book or circle, leaving room to see the elbow
+                # and forearm in the three-quarter camera.
+                study = self.role == 'study'
+                lift = charge if study else ramp(t,.16,1.71)*(1.-ramp(t,4.03,6.49))
+                wrist += [.0, .104-.062*lift if study else .126-.064*lift,
+                          .032-.027*lift]
+                reach = .581+.041*lift
+                offset = wrist[1:]-shoulder[1:]
+                wrist[0] = -.188-np.sqrt(reach**2-offset@offset)
+                pole = (.018,-.414,-.926)
+        if self.index in (2,3,4,5,6,7,8,10,11,13) and self.role in ('study','summon'):
+            pose=ramp(t,.489,3.68) if self.role=='study' else emergence(t)[1]
+            # Clear the near shoulder and open the two palms at different
+            # heights. Both movements end on the existing reveal cue.
+            s,y,near,far={
+                2:(.026,.064,.136,.048),3:(.043,.059,.113,.079),
+                4:(.043,.073,.121,.068),5:(.02,.053,.094,.042),
+                6:(.031,.067,.167,.053),7:(.036,.058,.153,.059),
+                8:(.032,.065,.162,.054),10:(.037,.051,.147,.064),
+                11:(.02,.073,.13,.067),13:(.044,.062,.141,.056),
+            }[self.index]
+            wrist+=pose*np.array([side*s,y,near if side<0 else far])
+            pole=np.asarray(pole)+pose*np.array([side*.41,.271,.18])
         if self.role != 'cast':
             wrist[0] += shoulder[0]-side*.188
         return shoulder, elbow(shoulder, wrist, pole), wrist, turn, curl

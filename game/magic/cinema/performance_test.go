@@ -29,6 +29,31 @@ func extent(p []byte, width, height int) image.Rectangle {
 	return r
 }
 
+// Measure the top of a moving part in the delivered picture. Count a
+// small patch of opaque pixels so a single stray hair or feather cannot
+// set the height. Sss'ra's green scales move in front of his purple wings.
+func topOfPose(t *testing.T, wizard data.WizardBase, p []byte, width, columns int) int {
+	t.Helper()
+	area := 0
+	for y := range len(p) / (4 * width) {
+		row := p[4*y*width : 4*(y*width+columns)]
+		for x := 0; x < len(row); x += 4 {
+			if row[x+3] < 96 {
+				continue
+			}
+			if wizard == data.WizardSssra && (row[x+1] <= row[x] || row[x+1] <= row[x+2]) {
+				continue
+			}
+			area++
+			if area == 300 {
+				return y
+			}
+		}
+	}
+	t.Fatalf("%v: no figure in the first %d columns", wizard, columns)
+	return -1
+}
+
 func TestPerformances(t *testing.T) {
 	for wizard := data.WizardMerlin; wizard <= data.WizardKali; wizard++ {
 		for _, role := range []Role{Study, Defend, Cast} {

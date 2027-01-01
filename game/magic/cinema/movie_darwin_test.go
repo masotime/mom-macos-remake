@@ -94,7 +94,7 @@ func TestPackagedMovies(t *testing.T) {
 		seek = append(seek, time.Since(start))
 	}
 	for w := data.WizardMerlin; w <= data.WizardKali; w++ {
-		for _, role := range []Role{Study, Cast, Defend, Surrender, Vision, Vortex, Summon} {
+		for _, role := range []Role{Study, Cast, Defend, Surrender, Vision, Reply, Vortex, Summon} {
 			take(role, int(w))
 		}
 	}

@@ -110,15 +110,16 @@ func drawAugury(dst *ebiten.Image, face *cinema.Actor, wizard setup.WizardCustom
 	if human {
 		label = "You have finished casting"
 	}
-	var picture *ebiten.Image
-	if phase == 0 && face != nil {
-		picture, _, _ = face.At(int(tick))
-	} else {
-		picture = skin.Vision(spell)
-	}
 	skin.Fill(dst, image.Rect(0, 0, dst.Bounds().Dx()/scale.Scale(1)+1, dst.Bounds().Dy()/scale.Scale(1)+1), color.NRGBA{2, 7, 16, 124}, 1)
-	skin.Orb(dst, picture, image.Pt(cx, 86), 48, tick, a)
-	skin.Motes(dst, image.Pt(scale.Scale(cx), scale.Scale(137)), scale.Scale(143), scale.Scale(92), float64(tick), skin.Gold, a)
+	center := image.Pt(cx, 86)
+	if phase == 0 && face != nil {
+		picture, _, _ := face.At(int(tick))
+		skin.OrbMotes(dst, float64(cx), 86, 48, float64(tick), a)
+		skin.Orb(dst, picture, center, 48, tick, a)
+	} else {
+		skin.Orb(dst, skin.Vision(spell), center, 48, tick, a)
+		skin.Motes(dst, image.Pt(scale.Scale(cx), scale.Scale(137)), scale.Scale(143), scale.Scale(92), float64(tick), skin.Gold, a)
+	}
 	uilib.DrawHDPanel(dst, image.Rect(cx-91, 142, cx+91, 181), 1)
 	skin.Center(dst, label, image.Rect(cx-82, 146, cx+82, 158), 9, skin.Cream, 1)
 	skin.Center(dst, spell.String(), image.Rect(cx-82, 158, cx+82, 177), 13, skin.Gold, 1)

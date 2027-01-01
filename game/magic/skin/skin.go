@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/kazzmir/master-of-magic/game/magic/data"
 	"github.com/kazzmir/master-of-magic/game/magic/internal/hdresources"
 )
 
@@ -57,23 +58,51 @@ var denizens = sync.OnceValue(func() [6]*ebiten.Image { return portraitSheet("de
 
 func Codex() *ebiten.Image { return codex() }
 
-// Sages are indexed in WizardBase order. The last portrait is anonymous,
-// for an uncontacted wizard whose identity is still hidden from the player.
-var sages = sync.OnceValue(func() [15]*ebiten.Image {
+// Keep the uncontacted wizard hidden. Only the last cell of the old
+// sheet is used, so revealing a known wizard never loads that atlas.
+var unknownWizard = sync.OnceValue(func() *ebiten.Image {
 	src := sheet("sages")
-	var portraits [15]*ebiten.Image
-	for i := range portraits {
-		x, y := src.Bounds().Dx()*(2*(i%5)+1)/10, src.Bounds().Dy()*(2*(i/5)+1)/6
-		portraits[i] = src.SubImage(image.Rect(x-150, y-150, x+150, y+150)).(*ebiten.Image)
-	}
-	return portraits
+	x, y := src.Bounds().Dx()*9/10, src.Bounds().Dy()*5/6
+	return src.SubImage(image.Rect(x-150, y-150, x+150, y+150)).(*ebiten.Image)
 })
 
+// Preserve the full painting for the mirror and setup. The canvas can
+// extend slightly beyond the square card on its longer axis.
+func wizardPainting(name string) func() *ebiten.Image {
+	return sync.OnceValue(func() *ebiten.Image {
+		src := sheet(name)
+		w, h := src.Bounds().Dx(), src.Bounds().Dy()
+		dim := min(w, h)
+		if w == h {
+			return src
+		}
+		x, y := (w-dim)/2, (h-dim)/2
+		return src.SubImage(image.Rect(x, y, x+dim, y+dim)).(*ebiten.Image)
+	})
+}
+
+var wizardPaintings = map[data.WizardBase]func() *ebiten.Image{
+	data.WizardMerlin: wizardPainting("wizard-merlin"),
+	data.WizardRaven:  wizardPainting("wizard-raven"),
+	data.WizardSharee: wizardPainting("wizard-sharee"),
+	data.WizardLoPan:  wizardPainting("wizard-lo-pan"),
+	data.WizardJafar:  wizardPainting("wizard-jafar"),
+	data.WizardOberic: wizardPainting("wizard-oberic"),
+	data.WizardRjak:   wizardPainting("wizard-rjak"),
+	data.WizardSssra:  wizardPainting("wizard-sssra"),
+	data.WizardTauron: wizardPainting("wizard-tauron"),
+	data.WizardFreya:  wizardPainting("wizard-freya"),
+	data.WizardHorus:  wizardPainting("wizard-horus"),
+	data.WizardAriel:  wizardPainting("wizard-ariel"),
+	data.WizardTlaloc: wizardPainting("wizard-tlaloc"),
+	data.WizardKali:   wizardPainting("wizard-kali"),
+}
+
 func Wizard(base int) *ebiten.Image {
-	if base < 0 || base >= 14 {
-		base = 14
+	if portrait := wizardPaintings[data.WizardBase(base)]; portrait != nil {
+		return portrait()
 	}
-	return sages()[base]
+	return unknownWizard()
 }
 
 // Atlas cells are resolved only when first displayed. A large campaign

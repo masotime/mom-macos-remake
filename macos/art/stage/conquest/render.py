@@ -13,16 +13,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]/'opening/cinema'))
 
 import bpy
 import tailoring
-from blocking import FIRST_TICK, FPS, LENGTH
+from blocking import BREATH, FIRST_TICK, FPS, LENGTH
 from craft import sky
 from performance3d import build
 from shoot import setup
-from wardrobe import CAST
+from wardrobe import CAST, STANDING
 
 
 # Oversample the 7x game viewport, including the cropped rear angle.
 CAMERA = {'study': (896, 896), 'cast': (1024, 1248), 'defend': (720, 972),
           'vision': (752, 752), 'vortex': (896, 896), 'summon': (896, 896), 'surrender': (720, 972)}
+CAMERA['reply'] = CAMERA['vision']
+COUNTS = {**LENGTH, 'reply': BREATH}
 GUARDS = ('axe', 'spear')
 
 
@@ -49,14 +51,14 @@ def render(args, role, index):
     scene = stage(args, actual, round(actual*height/width), 64)
     settings = dict(role=role, wizard=index, name=CAST[index].name, fps=FPS,
                     width=actual, height=scene.render.resolution_y, samples=scene.cycles.samples,
-                    first_tick=FIRST_TICK[role], count=LENGTH[role])
-    if role!='vision':
+                    first_tick=0 if role == 'reply' else FIRST_TICK[role], count=COUNTS[role])
+    if role not in ('vision', 'reply') and index not in STANDING:
         settings['motion_sha256'] = sha256((args.motion/f'{stem}.npz').read_bytes()).hexdigest()
     header = folder/'take.json'
     if header.exists() and json.loads(header.read_text()) != settings:
         raise ValueError(f'Incompatible settings in {folder}. Choose a fresh output folder.')
     header.write_text(json.dumps(settings, indent=2)+'\n')
-    frames = args.frames or range(LENGTH[role])
+    frames = args.frames or range(COUNTS[role])
     remaining = [n for n in frames if args.replace or not (
         (folder/f'{n:03}.png').is_file() and (folder/f'{n:03}.json').is_file())]
     if not remaining:
@@ -126,7 +128,7 @@ def main():
     if any(n is not None and n <= 0 for n in (args.width, args.samples)):
         parser.error('use positive image dimensions and sample counts')
     for role in args.roles:
-        if args.frames and any(n not in range(LENGTH.get(role, 16)) for n in args.frames):
+        if args.frames and any(n not in range(COUNTS.get(role, 16)) for n in args.frames):
             parser.error(f'frame out of range for {role}')
     args.out.mkdir(parents=True, exist_ok=True)
     for wizard in dict.fromkeys(args.wizards):

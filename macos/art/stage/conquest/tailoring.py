@@ -65,6 +65,108 @@ def cut(path,along,width,depth):
     return cloth.reshape(-1,3),np.flatnonzero(fixed.ravel()),seam
 
 
+def bell(path, along, width, height, padding_up, side, *, idle=False, ritual=False, loop=0):
+    """Bias cut a single bell with a supported rim around the wrist.
+
+    The cloth at the armpit remains close to the body. Most of the
+    spare length is on the underside toward the hand. A few stays
+    keep the mouth from turning inside out when the arm reaches up.
+    """
+    v = np.linspace(0., 1., ROWS)[:, None]
+    a = np.arange(RING)[None, :]*(2.*np.pi/RING)
+    q = .5-.5*np.cos(a)
+    drop = .184+(height-.184)*v**1.231+.065*np.sin(np.pi*v)**1.327
+    # The upturned book hand straightens while the elbow is still
+    # bent. Remove fullness at the elbow, leaving the mouth intact.
+    open_arm = ritual and not loop and side > 0
+    if open_arm:
+        drop -= .055*np.sin(np.pi*v)**1.12
+    crown = .095-.035*v
+    # Give the hem one low point underneath the hand. The opening
+    # tapers towards that point. The underside has no crossed pleat.
+    half = .117-.021*v+.026*np.sin(np.pi*v)
+    broad = half*(1.-.591*v*q**1.4)*np.sin(a)
+    down = crown-q*(crown+drop)
+    cloth = path[0, :, None, :]+broad[..., None]*width[0]
+    cloth[:, :, 2] += down
+    # A little ease across the arm lets the elbow flex unhindered.
+    f = np.sin(24.*v+q*5.+np.sin(a))*np.sin(v*np.pi)
+    cloth += (.012*f*np.sin(a))[..., None]*width[0]
+    cloth[:, :, 2] += .011*f*(1.-q)
+    cloth += (.023*q*v**1.25)[..., None]*along[0]
+    # Turn the cross-grain towards the rim in the flat pattern too.
+    # Otherwise the last pleat folds over the one before it as soon
+    # as the arm tilts down into the first gesture.
+    bias = .036*side
+    if ritual:
+        bias = (-.011 if side < 0 else .036) if loop else (.028 if side < 0 else .021)
+    if ritual:
+        cloth += (bias*v**2.76*np.sin(a)*q**.68)[..., None]*along[0]
+    # Top seam and the stiffened part of the hem. At the top they
+    # follow the axis of the wrist. The underside hangs vertically,
+    # lagging the hand as it comes up into the light.
+    y = width[:, None, :]
+    x = along[:, None, :]
+    upper = padding_up[:, -1:, :]
+    rim = path[:, -1:, :]+y*broad[-1, :, None]
+    balance = np.clip((q-.024)/.317, 0., 1.)
+    balance = (balance*balance*(3.-2.*balance))[:, :, None]
+    plumb = np.array([.0, .0, 1.])
+    rim += (upper+(plumb-upper)*balance)*down[-1, :, None]
+    # Set the lower sweep on the bias. A little slack in each
+    # return trails the wrist on the rise, then settles under it.
+    from scipy.ndimage import gaussian_filter1d
+    anchor = path[:, -1:]
+    drift = gaussian_filter1d(anchor, 2.6, axis=0, mode='nearest')-anchor
+    velocity = np.gradient(anchor, axis=0)
+    lag = np.clip(2.6*drift-2.48*velocity, -.067, .067)
+    if loop:
+        # On a repeated invocation the first and last velocities
+        # are neighbours, including the warm-up before the first pose.
+        period = anchor[DRESS+loop:]
+        drift = gaussian_filter1d(period, 2.6, axis=0, mode='wrap')-period
+        speed = (np.roll(period, -1, axis=0)-np.roll(period, 1, axis=0))*.5
+        sweep = np.clip(2.6*drift-2.48*speed, -.067, .067)
+        lag[DRESS:] = np.concatenate([sweep[-loop:], sweep])
+    lag[:DRESS] *= np.linspace(0., 1., DRESS)[:, None, None]
+    lag[:, :, 2] *= .23
+    # The bias opens the rim around the underside of the wrist.
+    rim += (.023*x+lag)*q[:, :, None]
+    rim += (bias*x)*(np.sin(a)*q**.68)[:, :, None]
+    top = path+padding_up*crown
+    tacks = np.arange(0, ROWS-1, 3)
+    stops = (np.array([0, 1, 2, 3, 4, 7, 20, 24, 28, 33, 39, 44, 49, 52, 53, 54, 55])
+             if idle else np.arange(RING))
+    pins = np.r_[tacks*RING, (ROWS-1)*RING+stops]
+    seam = np.concatenate([top[:, tacks], rim[:, stops]], axis=1)
+    low = np.array([6, 10, 14, 17, 19] if open_arm else [13, 17, 19])
+    plait = path[:, low]+x*.019+lag*v[low, 0][None, :, None]
+    plait[:, :, 2] -= drop[low, 0]
+    if ritual and not loop:
+        raised = np.clip((path[:, -1, 2]-path[:, 0, 2]-.116)/.393, 0., 1.)
+        lift = np.array([.061, .068, .061, .043, .016] if open_arm else [.087, .052, .018])
+        plait[:, :, 2] += raised[:, None]*lift
+        if open_arm:
+            # As the wrist rises, draw the bias back towards the
+            # elbow along the lower seam. The lining and the outer
+            # velvet hang together on either side of this fold.
+            fan = np.clip((path[:, -1, 2]-path[:, 0, 2]+.235)/.265, 0., 1.)
+            fan *= fan*(3.-2.*fan)
+            fan[:DRESS] *= np.linspace(0., 1., DRESS)
+            plait -= x*(fan[:, None]*np.array([.047, .050, .036, .019, .006]))[:, :, None]
+            plait[:, :, 2] += fan[:, None]*np.array([-.003, .0, -.005, -.002, .0])
+    pins = np.r_[pins, low*RING+RING//2]
+    if idle:
+        ease = np.clip(np.arange(len(path))/(DRESS-14.), 0., 1.)
+        open_out = np.array([.078, -.052, .014])*(ease*ease*(3.-2.*ease))[:, None]
+        seam[:, len(tacks):] += open_out[:, None]*(np.clip((q[:, stops]-.436)/.538, 0., 1.)**1.49)[:, :, None]
+        plait += open_out[:, None]*v[low, 0][None, :, None]
+    seam = np.concatenate([seam, plait], axis=1)
+    cloth = cloth.reshape(-1, 3)
+    cloth[pins] = seam[0]
+    return cloth, pins, seam
+
+
 def gather(cloth,pins,seam,side,low_hand):
     """Cut extra length into the formal sleeves before they are dressed."""
     crown = cloth.reshape(ROWS,RING,3)
@@ -271,11 +373,20 @@ def pattern(take,skirt,sides,*,joined=False):
         seam = centreline+width[:,None,:]*np.sum(rest*width[:,None,:],axis=-1,keepdims=True)
         seam += rest[...,2:]*up[:,ring]
         cloth[pins] = seam[0]
-        if take.ritual:
+        if joined and take.index == 0 and (take.ritual or take.role == 'cast'):
+            height = (.657 if side < 0 else .631) if take.ritual else (.586 if side < 0 else .451)
+            if take.role == 'vortex' and side > 0:
+                height += .024
+            cloth, pins, seam = bell(path, along, width, height, up, side,
+                                     idle=take.role == 'cast' and side != take.cast_side,
+                                     ritual=take.ritual, loop=take.start if take.role == 'vortex' else 0)
+            if take.role == 'cast' and side != take.cast_side:
+                hands.append(palm(take, path, along, side, pins//RING, seam, joined=True))
+        elif take.ritual:
             pins,seam = gather(cloth,pins,seam,side,take.role in ('study','summon'))
         # During the rituals the palms extend upward, away from the cuff.
         # The caster's free hand and both defensive hands brush the silk.
-        elif take.role in ('defend','surrender') or (take.role=='cast' and side<0):
+        elif take.role in ('defend','surrender') or (take.role=='cast' and side!=take.cast_side):
             hands.append(palm(take,path,along,side,ring,seam,joined=joined))
         anchors.append(pins+len(pieces)*len(cloth))
         pieces.append(cloth)

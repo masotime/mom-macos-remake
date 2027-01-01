@@ -42,29 +42,7 @@ func TestSurrender(t *testing.T) {
 				if b.Empty() || b.Min.X < 1 || b.Min.Y < 1 || b.Max.X >= r.Width || math.Abs(float64(b.Max.Y-feet)) > 3 {
 					t.Fatal("lost contact or clipped at", n, b)
 				}
-				// Raven's loose hair rises above his head in the bow.
-				// Follow the upper fifth of the opaque silhouette, which
-				// includes the guard, head and shoulders. Blender also
-				// checks the head pivot and both wrists before delivery.
-				rows := make([]int, r.Height)
-				area := 0
-				for j := 3; j < len(frame); j += 4 {
-					if frame[j] >= 96 {
-						rows[j/(4*r.Width)]++
-						area++
-					}
-				}
-				if area == 0 {
-					t.Fatal("empty actor", n)
-				}
-				total := 0
-				for y, row := range rows {
-					total += row
-					if total*5 >= area {
-						shoulders[n] = y
-						break
-					}
-				}
+				shoulders[n] = bowHeight(t, wizard, frame, r.Width, r.Height)
 				if n == 0 {
 					union, change := 0, 0
 					for j := 3; j < len(frame); j += 4 {
@@ -86,4 +64,35 @@ func TestSurrender(t *testing.T) {
 			}
 		})
 	}
+}
+
+func bowHeight(t *testing.T, wizard data.WizardBase, frame []byte, width, height int) int {
+	t.Helper()
+	// Sss'ra keeps his wings raised throughout the bow. His head is
+	// the highest patch of scales, well above the hands at both cues.
+	if wizard == data.WizardSssra {
+		return topOfPose(t, wizard, frame, width, width)
+	}
+	// Raven's loose hair rises above his head in the bow. Follow the
+	// upper fifth of the silhouette, including the guard and shoulders.
+	rows := make([]int, height)
+	area := 0
+	for j := 3; j < len(frame); j += 4 {
+		if frame[j] >= 96 {
+			rows[j/(4*width)]++
+			area++
+		}
+	}
+	if area == 0 {
+		t.Fatal("empty actor")
+	}
+	total := 0
+	for y, row := range rows {
+		total += row
+		if total*5 >= area {
+			return y
+		}
+	}
+	t.Fatal("missing shoulders")
+	return -1
 }

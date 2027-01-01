@@ -15,7 +15,7 @@ from wardrobe import CAST
 SHOTS = {
     "study": "Discovery", "summon": "Summoning", "cast": "Banishment",
     "defend": "Defense", "surrender": "Surrender", "vision": "Apparition",
-    "vortex": "Mastery",
+    "vortex": "Mastery", "reply": "Audience",
 }
 FFMPEG = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-xerror", "-n"]
 FPS = 30
@@ -34,7 +34,7 @@ def backdrop(role, cuts, chapter, directory):
             <text x="384" y="699" font-size="39" fill="{colour}">{escape(wizard.name)}</text>
             {diamond}
           </g>""")
-    if role == "vision":
+    if role in ("vision", "reply"):
         legend, count = "Head and shoulders", "All 14 close-ups"
     else:
         legend, count = "Gold marks the joined robe", f"{sum(cuts)} of {len(cuts)} wizards"
@@ -67,7 +67,7 @@ def chapter_movie(role, number, work, directory):
     # Scale the long axis once. The remaining part of each cell is transparent.
     cuts, inputs, filters, positions = [], [], [], []
     count = None
-    height = 568 if role == "vision" else 638
+    height = 568 if role in ("vision", "reply") else 638
     for i in range(len(CAST)):
         stem = f"{role}-{i:02}"
         with ZipFile(REELS/f"{stem}.reel") as reel:
@@ -87,13 +87,16 @@ def chapter_movie(role, number, work, directory):
     plate = backdrop(role, cuts, number, directory)
     streams = "".join(f"[p{i}]" for i in range(len(CAST)))
     filters.append(f"{streams}xstack=inputs={len(CAST)}:layout={'|'.join(positions)}:fill=0x00000000[cast]")
+    # The renders are sRGB. Keep their transfer curve when converting the
+    # composite to YCbCr so a paused film matches the still viewer on Mac.
     filters.append("[0:v][cast]overlay=format=rgb:shortest=1,"
-                   "scale=out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p[out]")
+                   "scale=out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p,"
+                   "setparams=color_primaries=bt709:color_trc=iec61966-2-1:colorspace=bt709[out]")
     run([*FFMPEG, "-filter_complex_threads", "3", "-threads", "1", "-loop", "1",
          "-framerate", str(FPS), "-i", plate, *inputs, "-filter_complex", ";".join(filters),
          "-map", "[out]", "-frames:v", str(count), "-c:v", "libx264", "-threads", "5",
          "-preset", "slow", "-crf", "18", "-colorspace", "bt709", "-color_primaries", "bt709",
-         "-color_trc", "bt709", "-g", "60", work/f"{role}.mp4"], check=True)
+         "-color_trc", "iec61966-2-1", "-g", "60", work/f"{role}.mp4"], check=True)
     print(f"{role}  {count} frames  {sum(cuts)} joined", flush=True)
     return count
 

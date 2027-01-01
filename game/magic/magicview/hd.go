@@ -239,12 +239,12 @@ func rivalCaption(self, rival *playerlib.Player, hovered *pact) string {
 func drawRival(dst *ebiten.Image, box image.Rectangle, self *playerlib.Player, known []*playerlib.Player, i int, hovered *pact) {
 	cx := box.Min.X + box.Dx()/2
 	name := "Unknown"
-	art := skin.Wizard(-1)
+	base := -1
 	alpha := float32(.55)
 	if i < len(known) {
 		enemy := known[i]
 		name = enemy.Wizard.Name
-		art = skin.Wizard(int(enemy.Wizard.Base))
+		base = int(enemy.Wizard.Base)
 		alpha = 1
 		if enemy.Defeated {
 			name += "  ·  Defeated"
@@ -260,7 +260,7 @@ func drawRival(dst *ebiten.Image, box image.Rectangle, self *playerlib.Player, k
 			skin.Center(dst, caption, image.Rect(left, 35, cx+21, 44), 6.8, tone, 1)
 		}
 	}
-	skin.Icon(dst, art, cx-14, 7, 28, alpha)
+	skin.Icon(dst, skin.Wizard(base), cx-14, 7, 28, alpha)
 	skin.Center(dst, name, image.Rect(cx-22, 47, cx+22, 58), 7.6, skin.Gold, 1)
 }
 func drawPact(dst *ebiten.Image, r image.Rectangle, p pact, active bool) {

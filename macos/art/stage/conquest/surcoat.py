@@ -173,7 +173,10 @@ def sew(take,config):
             # Press the deepest part of the bell outward so the skirt
             # starts inside the coat, even on the narrowest shoulders.
             drop = (.5-.5*np.cos(np.arange(RING)*2*pi/RING))**1.48
-            cut[i,:,:,0] += side*.157*np.sin(pi*v[:,:,0])**1.27*drop
+            # Keep the book arm over the elbow as it opens. A deep
+            # outward press would send the whole fold under the wrist.
+            ease = .031 if take.index == 0 and side > 0 and take.role in ('study', 'summon') else .157
+            cut[i,:,:,0] += side*ease*np.sin(pi*v[:,:,0])**1.27*drop
     # Pin the neckline, belt and a few darts. Let the seam itself carry
     # load so lifting an arm draws the silk across the shoulder and chest.
     keep = (config['pins']%(ROWS*RING))//RING>=4
@@ -195,6 +198,24 @@ NECK = np.r_[PANELS[1,-1,5:19],PANELS[0,-1,19:5:-1]]
 BAND = 9
 TRIM = tube(BAND,len(NECK))
 TRIM_FACES = np.vstack([FACES,np.r_[NECK,np.arange(COUNT,COUNT+(BAND-1)*len(NECK))][TRIM]])
+
+
+def gather(frames):
+    """Cinch the pinned waist beneath Merlin's braided cord.
+
+    The solved shell marks the outside of the dressed waist, including
+    the belt. Tuck the wool *inside* that envelope before adding the
+    yarns. A belt laid over the shell snags the sleeve during the bow.
+    """
+    points = frames.copy()
+    rings = np.concatenate((PANELS[1, :3, :-1], PANELS[0, :3, :0:-1]), axis=1)
+    waist = points[..., rings, :]
+    centre = .5*(waist[..., :1, :]+waist[..., 24:25, :])
+    radial = unit(waist-centre)
+    pressure = np.array([.009, .031, .011])[:, None, None]
+    waist -= pressure*radial
+    points[..., rings, :] = waist
+    return points
 
 
 def bind(points):
@@ -244,12 +265,27 @@ class Coat:
         from craft import mesh
         from vestments import heraldry
         self.frames = frames
+        self.cloth = gather(frames) if costume.index == 0 else frames
         uv, material = texture_coordinates(frames[0])
-        ob = self.surface = mesh('Embroidered robe',bind(frames[0]),TRIM_FACES.tolist(),costume.fabric('sleeve',lined=True),root)
+        ob = self.surface = mesh('Joined robe',bind(self.cloth[0]),TRIM_FACES.tolist(),costume.fabric('sleeve',lined=True),root)
         ob.data.uv_layers.new(name='Cut').data.foreach_set('uv',uv.astype(np.float32).ravel())
         for part in ('surcoat','yoke','belt'):
             ob.data.materials.append(costume.fabric(part))
+        self.brooch = None
+        if costume.index==0:
+            # The opening between the two emerald turnbacks reveals
+            # the same blue underdress that falls to the floor.
+            ob.data.materials.append(costume.fabric('skirt'))
+            start = len(FACES)-len(TEX)//2
+            strip = abs(TEX[len(TEX)//2:, :, 0].mean(axis=1)-.5) < 2./WIDTH
+            material[start:len(FACES)][strip] = 4
+            # Continue the turned edge over the last course of each
+            # bell. Its two faces share the moving seam at the wrist.
+            ob.data.materials.append(costume.fabric('binding'))
+            material[(material == 0) & (uv[:, :, 1].min(axis=1) >= 1.-1./(ROWS-1))] = 5
         ob.data.polygons.foreach_set('material_index',material.astype(np.int32))
+        if costume.index==0:
+            return
         self.brooch = heraldry(root,(0.,0.,0.),.043,costume,point=1.14)
         self.brooch.rotation_mode = 'QUATERNION'
         self.pose(0)
@@ -257,8 +293,10 @@ class Coat:
     def pose(self,n):
         from brocade import fit
         from mathutils import Matrix
-        points = self.frames[n]
+        points = self.cloth[n]
         fit(self.surface,bind(points))
+        if self.brooch is None:
+            return
         # The clasp is sewn to the left breast. The tangents let the
         # setting ride with the folds during the bow and counter-turn.
         panel = points[PANELS[1]]

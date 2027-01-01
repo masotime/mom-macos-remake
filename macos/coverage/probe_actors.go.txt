@@ -8,7 +8,9 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/kazzmir/master-of-magic/game/magic/cinema"
 	"github.com/kazzmir/master-of-magic/game/magic/data"
+	"github.com/kazzmir/master-of-magic/game/magic/diplomacy"
 	"github.com/kazzmir/master-of-magic/game/magic/mastery"
+	"github.com/kazzmir/master-of-magic/game/magic/player"
 	"github.com/kazzmir/master-of-magic/game/magic/setup"
 	"github.com/kazzmir/master-of-magic/game/magic/skin"
 	"github.com/kazzmir/master-of-magic/game/magic/summon"
@@ -132,7 +134,30 @@ func (q *audit) familiars() {
 	}
 }
 
-// One study, summoning, invocation and moving close-up per wizard.
+// Use a fresh pair for each audience. Discovering a rival can otherwise
+// change the campaign's diplomacy, even if we leave before the first click.
+func (q *audit) greeting(id string, visitor, host setup.WizardSlot) {
+	defer panelSession()()
+	guest := &player.Player{Human: true, Wizard: setup.WizardCustom{
+		Name: visitor.Name, Base: visitor.Base, Books: visitor.Books, Banner: data.BannerGreen,
+	}}
+	rival := &player.Player{Wizard: setup.WizardCustom{
+		Name: host.Name, Base: host.Base, Books: host.Books, Banner: data.BannerBlue,
+	}}
+	talk, draw := diplomacy.ShowDiplomacyScreen(q.Cache, guest, rival, 1400)
+	if talk == nil || draw == nil {
+		panic("cannot open audience " + id)
+	}
+	advance(talk, func(tick int) bool {
+		if tick != 75 { // greeting starts at tick 1, sample pose 37
+			return false
+		}
+		q.centered(id, q.expectActors(id, draw, map[cinema.Role]data.WizardBase{cinema.Reply: host.Base}))
+		return true
+	})
+}
+
+// One study, summoning, invocation, apparition and greeting per wizard.
 // The victors test covers both sides of banishment.
 func (q *audit) actors() {
 	spells := q.AllSpells()
@@ -140,7 +165,8 @@ func (q *audit) actors() {
 	if !spell.Valid() {
 		panic("missing study spell")
 	}
-	for _, slot := range castSlots() {
+	slots := castSlots()
+	for _, slot := range slots {
 		w := setup.WizardCustom{Base: slot.Base, Books: slot.Books}
 		other := (slot.Base + 1) % (data.WizardKali + 1)
 		id := fmt.Sprintf("WA%02d", slot.Base)
@@ -169,5 +195,7 @@ func (q *audit) actors() {
 			portal.Draw(dst, mastery.FirstRival+120)
 		}, map[cinema.Role]data.WizardBase{cinema.Vortex: slot.Base, cinema.Vision: other}))
 		portal.Close()
+
+		q.greeting(id+"-reply", slots[other], slot)
 	}
 }

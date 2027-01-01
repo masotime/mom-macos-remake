@@ -467,3 +467,21 @@ def fabric_mesh(name, points, mat, parent, *, inside=None, closed=True, reverse=
 def fit(ob, points):
     ob.data.vertices.foreach_set('co',np.ascontiguousarray(points, np.float32).ravel())
     ob.data.update()
+
+
+def indigo(section, blue, lining):
+    """Merlin's blue velvet has two plain green facings and no goldwork."""
+    p = Loom(768, 512, 1)
+    if section == 'binding':
+        return p.shader('Emerald silk', (.004, .116, .044), (.035, .28, .121),
+                        (.053, .346, .178), velvet=True)
+    if section == 'skirt':
+        # The long, lighter underdress also shows through the parted
+        # outer coat. The two green edges are actual folded strips.
+        return p.shader('Royal blue', (.004, .039, .342), blue, blue, velvet=True)
+    blue = tuple(factor*v for factor, v in zip((.754, .629, .69), blue))
+    if section in ('surcoat', 'belt', 'coat', 'lapel', 'yoke'):
+        return p.shader('Cobalt velvet', blue, blue, blue, velvet=True)
+    p.band(0,492,768,512,.92,silk=True)
+    p.band(0,488,768,489,.58,silk=True)
+    return p.shader('Turned indigo',blue,(.007,.013,.107),(.06,.14,.51),velvet=True,lining=lining)

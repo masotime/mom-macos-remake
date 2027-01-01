@@ -15,6 +15,7 @@ import numpy as np
 # The runtime draws the actors at 7x in both the studio and the game.
 VIEW = {'study': (672, 672), 'defend': (560, 756), 'cast': (896, 1092), 'vision': (512, 512),
         'vortex': (672, 672), 'summon': (784, 784), 'surrender': (560, 756)}
+VIEW['reply'] = VIEW['vision']
 
 
 def frame(folder, spec, n, quality):
@@ -26,7 +27,7 @@ def frame(folder, spec, n, quality):
     if art is None or art.shape != (spec['height'], spec['width'], 4):
         raise ValueError(f'Wrong size or missing alpha in {source}')
     width, height = VIEW[spec['role']]
-    if spec['role']=='vision' and art[spec['height']//2,spec['width']//2,3] < 96:
+    if spec['role'] in ('vision', 'reply') and art[spec['height']//2,spec['width']//2,3] < 96:
         raise ValueError(f'Empty portal centre in {source}')
     alpha = cv2.resize(art[:,:,3], (width,height), interpolation=cv2.INTER_AREA)
     x,y,w,h = cv2.boundingRect((alpha >= 96).astype(np.uint8))
@@ -45,7 +46,7 @@ def validate(role, boxes, path):
     left, top, right, base = zip(*boxes)
     bounds = min(left), min(top), max(right), max(base)
     print(f'{path.name} extent {bounds}, foot {min(base)} to {max(base)}', flush=True)
-    if role == 'vision':
+    if role in ('vision', 'reply'):
         # The wide embroidered shoulders and feather fans continue
         # outside the disc. Every pose should fill the centre.
         for x0, y0, x1, y1 in boxes:
@@ -109,7 +110,7 @@ def main():
         parser.error('positive worker count and quality in 1..100 required')
     cv2.setNumThreads(1)
     for folder in args.folders:
-        quality = 89 if folder.name.startswith('vision-') else 91
+        quality = 89 if folder.name.startswith(('vision-', 'reply-')) else 91
         pack(folder, args.out, args.quality or quality, args.workers)
 
 

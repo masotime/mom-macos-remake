@@ -187,29 +187,135 @@ class Collapse(unittest.TestCase):
 
 
 class Wardrobe(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs Blender')
+    def test_merlin_facings(self):
+        import bpy  # noqa: F401  Register mathutils when running this test in isolation.
+        from balcony import robe
+        from craft import link
+
+        body = link('Balcony costume')
+        cloth, lining, facing = robe(body)
+        self.assertGreater(cloth.diffuse_color[2], cloth.diffuse_color[1])
+        for fabric in (lining, facing):
+            self.assertGreater(fabric.diffuse_color[1], fabric.diffuse_color[2])
+        from itertools import combinations
+        from mathutils.bvhtree import BVHTree
+        # The facings share vertices with the coat. Follow each green
+        # strip from the hem to the open neck and check it turns outward.
+        coat = next(o for o in body.children if o.name.startswith('Folds'))
+        data = coat.data
+        facing_faces = [p for p in data.polygons if data.materials[p.material_index] == facing]
+        for side in (-1, 1):
+            green = [p for p in facing_faces if side*p.center.x > 0.]
+            self.assertGreater(max(p.center.z for p in green), 1.51)
+            self.assertLess(min(p.center.z for p in green), .21)
+            front = [p for p in green if 1.1 < p.center.z < 1.41]
+            self.assertTrue(front)
+            self.assertTrue(all(p.normal.y < 0 for p in front))
+
+        # Test the finished fabric and cord after subdivision, thickness
+        # and bevel. In particular the rear cowl must end behind the lapels.
+        bpy.context.view_layer.update()
+        deps = bpy.context.evaluated_depsgraph_get()
+        layers = {}
+        for part in body.children:
+            obj = part.evaluated_get(deps)
+            mesh = obj.to_mesh()
+            try:
+                mesh.transform(obj.matrix_world)
+                tree = BVHTree.FromPolygons([v.co[:] for v in mesh.vertices],
+                                            [p.vertices[:] for p in mesh.polygons])
+                if not part.name.startswith('Cord'):
+                    self.assertFalse(tree.overlap(tree), part.name)
+                layers[part.name] = tree
+            finally:
+                obj.to_mesh_clear()
+        for a, b in combinations(layers, 2):
+            if not (a.startswith('Cord') and b.startswith('Cord')):
+                self.assertFalse(layers[a].overlap(layers[b]), (a, b))
+
+    @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
+    def test_tower_hair(self):
+        """Test the final thickness of the hair over the robe and raised arms."""
+        from pathlib import Path
+        import bpy
+        from mathutils.bvhtree import BVHTree
+        from balcony import tower_wizard
+        from craft import link
+
+        face, sleeves = tower_wizard(link('Tower costume'), Path(os.environ['MOM_CINEMA_BASE']))
+        locks = next(o for o in face.head.children if o.name.startswith('Hair tips'))
+        self.assertTrue(locks.children)
+
+        def surface(part):
+            obj = part.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            mesh = obj.to_mesh()
+            try:
+                mesh.transform(obj.matrix_world)
+                return BVHTree.FromPolygons([v.co[:] for v in mesh.vertices],
+                                            [p.vertices[:] for p in mesh.polygons])
+            finally:
+                obj.to_mesh_clear()
+
+        for shot in (6, 7, 10):
+            for n in (0, SHOTS[shot].count//2, SHOTS[shot].count-1):
+                for sleeve in sleeves:
+                    sleeve.pose(n/FPS, shot == 10)
+                face.perform(shot, n)
+                bpy.context.view_layer.update()
+                panels = {part.name: surface(part) for part in face.fall.yoke.panels}
+                for bundle in locks.children:
+                    tree = surface(bundle)
+                    for name, panel in panels.items():
+                        self.assertFalse(tree.overlap(panel), (shot, n, bundle.name, name))
+
     @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
     def test_follicles_follow_the_performance(self):
         from pathlib import Path
         import numpy as np
         from craft import link
+        from mathutils import Euler
         from faces import Face, head_transform
+        from performance import tower_pose
         from hairfall import ROOTS, solve
         elder = Face(Path(os.environ['MOM_CINEMA_BASE']), link('Speaker'), elder=True)
-        self.assertTrue(elder.beard)
+        self.assertIn('corners', {name for key, name in elder.beard})
         rest = np.array(elder.fall.guides)*.001
         self.assertEqual(rest.shape, (68, 9, 3))
         self.assertEqual(sum(len(t[0]) for t in elder.fall.targets), len(rest)*30)
         splines, indices, original, _ = elder.fall.targets[0]
+        chin = []
+        for key, points, span, _ in elder.tips:
+            roots = np.flatnonzero(np.all(span == 0., axis=1))
+            ends = np.r_[roots[1:], len(points)]-1
+            long = (np.linalg.norm(span[ends], axis=-1) > .114) & (points[roots, 2] < -.065)
+            if np.any(long):
+                chin.append((key, np.empty_like(points), roots[long], ends[long]))
+        self.assertTrue(chin)
         for shot in (6, 7, 10):
             readings = []
             for i in SHOTS[shot].frames():
                 elder.perform(shot, i)
+                # A raised head must not lever the beard up with it.
+                # Measure the long locks relative to their own skin roots
+                # in world space, before the short speech displacement.
+                locks = []
+                for key, points, roots, ends in chin:
+                    key.data.foreach_get('co', points.ravel())
+                    locks.append(points[ends]-points[roots])
+                body, _ = tower_pose(shot, i/FPS)
+                world = Euler(body).to_matrix() @ elder.head.rotation_euler.to_matrix()
+                fall = np.median(np.concatenate(locks)@np.asarray(world).T, axis=0)
+                self.assertLess(fall[2], -.11, (shot, i, fall))
+                self.assertLess(np.linalg.norm(fall[:2]), .055, (shot, i, fall))
                 # Check a real render curve, including a later seek backwards.
                 line = np.array([p.co[:3] for p in splines[0].points])
                 np.testing.assert_allclose(line, original[0, :, :3]+elder.fall.moves[i, indices[0]],
                                            atol=1e-7)
                 if i == 11:
                     snapshot = line
+                for key, name in elder.portrait.fibres:
+                    self.assertAlmostEqual(key.value,elder.muscle[name].value)
                 for key, name in elder.beard:
                     if name != 'trail':
                         self.assertAlmostEqual(key.value, elder.muscle[name].value)
@@ -250,10 +356,68 @@ class Wardrobe(unittest.TestCase):
             for frame in frames:
                 actor.perform(shot, frame)
                 press, lift = challenge(shot, frame)
-                for a, b in actor.frown:
-                    self.assertAlmostEqual(a.value, press, places=6)
-                    self.assertAlmostEqual(b.value, lift, places=6)
+                controls={'gather':press,'arch':lift}
+                fibres=[(key,name) for key,name in actor.portrait.fibres if name in controls]
+                self.assertCountEqual([name for key,name in fibres],list(controls)*6)
+                for key,name in fibres:
+                    self.assertAlmostEqual(key.value,controls[name],places=6)
                 self.assertAlmostEqual(actor.muscle['gather'].value, press, places=6)
+
+    @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
+    def test_speech_clearance(self):
+        """The tongue, teeth and lip rolls remain separate at the sound cues."""
+        from pathlib import Path
+        from craft import link
+        from faces import Face
+
+        from portrait.clearance import mouth
+
+        # Include Merlin at rest beneath the beard and the full range of
+        # rounding from the balcony walk through the sustained invocation.
+        for shot, samples in [(5, (0, 6, 26, 48)), (6, (0, 66, 85, 90, 111, 122)),
+                              (7, (0, 13, 26, 99, 104, 105)), (8, (40, 78, 114, 144)),
+                              (10, (0, 36, 109, 112, 114, 121)),
+                              (12, (0, 16, 24, 45, 55, 64))]:
+            actor = Face(Path(os.environ['MOM_CINEMA_BASE']), link('Speech'),
+                         elder=shot in (6, 7, 10), close=shot == 12, hostile=shot in (5, 8))
+            for n in samples:
+                with self.subTest(shot=shot, frame=n):
+                    actor.perform(shot, n)
+                    self.assertEqual(mouth(actor.head, actor.portrait.face), [])
+
+    @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
+    def test_startle(self):
+        """The mouth opens around the teeth, then widens again on the shout."""
+        from pathlib import Path
+        from craft import link
+        from faces import Face
+
+        actor = Face(Path(os.environ['MOM_CINEMA_BASE']), link('Recoil'), close=True)
+        from portrait.sitter import UIN, LIN
+
+        def lip(index):
+            rest = actor.muscle['open'].relative_key.data[index].co.z
+            return rest + sum(k.value*(k.data[index].co.z-rest) for k in actor.muscle.values())
+
+        top = min(v.co.z for ob in actor.head.children if ob.name.startswith('Upper incisor')
+                  for v in ob.data.vertices)
+        bottom = max(v.co.z for ob in actor.jaw.children if ob.name.startswith('Lower incisor')
+                     for v in ob.data.vertices)
+        values = []
+        for n in (0, 16, 45, 55, 63):
+            actor.perform(12, n)
+            low = actor.jaw.location.z + bottom
+            upper, lower = lip(int(UIN[0])), lip(int(LIN[0]))
+            gap = min(upper, top)-max(lower, low)
+            if n >= 55:
+                self.assertGreater(upper-top, .002)
+                self.assertGreater(low-lower, .001)
+                self.assertGreater(gap, .014)
+            values.append(gap)
+        self.assertLess(values[0], .002)
+        self.assertGreater(values[1], .008)
+        self.assertLess(values[2], values[1])
+        self.assertGreater(values[3], values[1])
 
     def test_speaking_gestures(self):
         import math
@@ -286,7 +450,7 @@ class Wardrobe(unittest.TestCase):
                 centers, rings = hanging_sleeve(side, t, 55, 72, 8)
                 lip = centers[-1]+rings[-1]
                 fall = lip[18]-lip[54]
-                self.assertTrue(-.49 < fall[2] < -.43, (side, i))
+                self.assertTrue(-.63 < fall[2] < -.57, (side, i))
                 self.assertLess(np.linalg.norm(fall[:2]), .043, (side, i))
 
     @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs Blender')
@@ -320,6 +484,8 @@ class Wardrobe(unittest.TestCase):
     @unittest.skipUnless(os.environ.get('MOM_CINEMA_BASE'), 'needs the Blender base mesh')
     def test_hood_fit(self):
         import bpy
+        import numpy as np
+        from scipy.spatial import cKDTree
         from pathlib import Path
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
@@ -334,8 +500,18 @@ class Wardrobe(unittest.TestCase):
         threads = [p.data.splines[0] for p in panels if p.name.startswith('Twined laurel')]
         self.assertEqual(len(threads), 2)
         face = Face(Path(os.environ['MOM_CINEMA_BASE']), body, close=True)
-        parts = [p for p in face.head.children if p.name.startswith(('Countenance', 'Hair cap', 'Nape'))]
-        self.assertEqual(len(parts), 3)
+        parts = [p for p in face.head.children if p.name.startswith(('Tauron • face', 'Roots'))]
+        self.assertEqual(len(parts), 2)
+        # Roots is the dark undercoat. Measure support against the actual
+        # swept hair above it. These strands keep the same head-local comb.
+        hair = []
+        for part in face.head.children:
+            if part.name.startswith(('Swept hair', 'Silver threads', 'Sideburns')):
+                pts = np.empty((len(part.data.points), 3), np.float32)
+                part.data.points.foreach_get('position', pts.ravel())
+                hair.append(pts)
+        self.assertEqual(len(hair), 3)
+        comb = cKDTree(np.concatenate(hair))
         for shot in (4, 5, 8, 12):
             for frame in SHOTS[shot].frames():
                 move(shot, frame/FPS)
@@ -351,6 +527,27 @@ class Wardrobe(unittest.TestCase):
                 # The centre of each thread should stay within its own radius of the cloth.
                 gap = max(silk.find_nearest(Vector(p.co[:3]))[3] for s in threads for p in s.points)
                 self.assertLess(gap, .00068, (shot, frame, gap))
+                # Look up nearby fibres in head coordinates, then check
+                # the inner surface after the cloth has been thickened.
+                panel = cloth.evaluated_get(deps).data
+                points = np.empty((len(panel.vertices), 3), np.float32)
+                panel.vertices.foreach_get('co', points.ravel())
+                turn = np.asarray(face.head.rotation_euler.to_matrix())
+                shift = np.asarray(face.head.location)
+                nearby = comb.query_ball_point((points-shift)@turn, .0065)
+                selected = set()
+                for indices in nearby:
+                    selected.update(indices)
+                self.assertTrue(selected, (shot, frame))
+                tip = comb.data[list(selected)]@turn.T+shift
+                gap = []
+                for point in tip:
+                    p = Vector(point)
+                    surface, normal, _, distance = silk.find_nearest(p)
+                    self.assertGreater((p-surface).dot(normal), .0003, (shot, frame, point))
+                    gap.append(distance)
+                self.assertLess(min(gap), .006, (shot, frame, min(gap)))
+
                 if frame not in (0, 20, SHOTS[shot].count-1):
                     continue
                 for part in parts:
@@ -362,9 +559,6 @@ class Wardrobe(unittest.TestCase):
                                                     [p.vertices[:] for p in mesh.polygons])
                         if silk.overlap(head):
                             self.fail(f'Hood crosses {part.name} in shot {shot} frame {frame}')
-                        if part.name.startswith('Hair cap'):
-                            distance = min(silk.find_nearest(v.co)[3] for v in mesh.vertices)
-                            self.assertLess(distance, .006, (shot, frame, distance))
                     finally:
                         obj.to_mesh_clear()
 
@@ -374,7 +568,7 @@ class Wardrobe(unittest.TestCase):
         import numpy as np
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
-        from balcony import Sleeve
+        from balcony import Sleeve, robe
         from craft import link
         from folds import folded_pattern
 
@@ -385,8 +579,14 @@ class Wardrobe(unittest.TestCase):
             return BVHTree.FromPolygons(verts, [p.vertices[:] for p in evaluated.data.polygons])
 
         body = link("Costume test")
-        arms = [Sleeve(side, os.environ["MOM_CINEMA_BASE"], body, None, None, None, None)
+        fabrics = robe(body)
+        arms = [Sleeve(side, os.environ["MOM_CINEMA_BASE"], body, *fabrics, None, studs=False)
                 for side in (-1, 1)]
+        for arm in arms:
+            sleeve = arm.outer.data
+            self.assertEqual(len(arm.bands), 2)
+            self.assertEqual(sleeve.materials[sleeve.polygons[-1].material_index], fabrics[2])
+            self.assertEqual(sleeve.materials[sleeve.polygons[0].material_index], fabrics[0])
         for shot in (6, 7, 10):
             for i in SHOTS[shot].frames():
                 for arm in arms:
@@ -397,13 +597,24 @@ class Wardrobe(unittest.TestCase):
                 for arm in arms:
                     sleeve = parts[f'{arm.side}/outer']
                     if shot == 7 and i == 0:
-                        # Measure the actual resting cloth, including the cuff.
-                        # Keep ease under the elbow without a tube on the arm.
+                        # Account for the whole bell when crossing the arms.
+                        # It should narrow into a hanging fold below the hand.
                         rings = folded_pattern(arm.side, arm.rows, arm.cols, arm.cap)[-1][arm.cap:]
-                        radius = np.linalg.norm(rings, axis=-1)
-                        self.assertLess(radius[-1].max(), .078)
-                        self.assertLess(np.median(radius[arm.rows//2:]), .069)
-                        self.assertGreater(np.ptp(radius[arm.rows//3]), .008)
+                        lip = rings[-1]
+                        self.assertGreater(np.ptp(lip[:, 2]), .51)
+                        self.assertLess(np.ptp(lip[:, 2]), .63)
+                        self.assertLess(np.median(np.max(rings[arm.rows//2:, :, 2], axis=1)), .063)
+                        def span(depth):
+                            z = lip[:, 2].max()-depth*np.ptp(lip[:, 2])
+                            edges = np.flatnonzero((lip[:, 2] > z) != (np.roll(lip[:, 2], -1) > z))
+                            self.assertEqual(len(edges), 2)
+                            return np.linalg.norm(lip[edges[0], :2]-lip[edges[1], :2])
+                        self.assertLess(span(.93), .56*span(.3))
+                        def length(points):
+                            return np.linalg.norm(np.roll(points, -1, axis=0)-points, axis=1).sum()
+                        from drape import hanging_sleeve
+                        opened = hanging_sleeve(arm.side, 0., arm.rows, arm.cols, arm.cap)[1][-1]
+                        self.assertLess(abs(length(lip)/length(opened)-1.), .1)
                         # Wrists cross the centre line. Check that the hands
                         # are enclosed from both camera positions, including
                         # the low angle during the walk up the stone step.
@@ -418,7 +629,15 @@ class Wardrobe(unittest.TestCase):
                                 if sleeve.ray_cast(p, eye-p)[0] is None:
                                     self.assertIsNotNone(other.ray_cast(p, eye-p)[0],
                                                          (arm.side, camera, p))
-                    for _, _, braid, _ in arm.bands:
+                    if shot == 10:
+                        # Test the crown against the actual fitted undersleeve
+                        # at the wrist as it turns and extends.
+                        lip = arm.outer.data.vertices[-arm.cols:]
+                        crown = max(lip, key=lambda v: v.co.z)
+                        linen = parts[f'{arm.side}/forearm']
+                        gap = linen.find_nearest(crown.co)[3]
+                        self.assertLess(gap, .010, (arm.side, i, gap))
+                    for _, braid in arm.bands:
                         points = braid.data.splines[0].points
                         gap = max(sleeve.find_nearest(Vector(p.co[:3]))[3] for p in points)
                         self.assertLess(gap, braid.data.bevel_depth, (shot, i, arm.side, gap))

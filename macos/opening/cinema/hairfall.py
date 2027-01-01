@@ -15,7 +15,7 @@ from performance import tower_pose
 def long_lock(sign, f, x, y, k):
     """Rest groom in mm, from the temple (f=0) around to the nape (f=1)."""
     angle = -1.15+f*2.67+.095*sin(k*.71)
-    radius = 186+12*sin(.39*k+3*f)
+    radius = 161+13*sin(.39*k+3*f)
     dx, dy = radius*cos(angle), radius*sin(angle)
     twist = sin(k*.82+f*17.)
     crown = (.5+.5*cos(f*33.*2.013+sign))*(1.-ramp(f, .26, .82))
@@ -26,9 +26,9 @@ def long_lock(sign, f, x, y, k):
             (sign*(x+18+4*twist), y+16-3*crown, -14+4*crown, 1.15),
             (sign*(x+37+8*twist), (y+14)*.72+(150+dy)*.28, -69, 1.19),
             (sign*((x+14)*.54+dx*.58), (y+14)*.34+(135+dy)*.66, -116, 1.08),
-            (sign*(dx+14-6*twist), 141+dy+6*twist, -157+k*.35, .92),
-            (sign*(dx*1.1+15+5*twist), 149+dy*1.14-6*twist, -207+k*.92, .61),
-            (sign*(dx*1.15+12+10*twist), 148+dy*1.2+9*twist, -279+k*1.85, .012)]
+            (sign*(dx+14-6*twist), 125+dy+6*twist, -143+k*.35, .92),
+            (sign*(dx*1.1+15+5*twist), 131+dy*1.14-6*twist, -197+k*.92, .61),
+            (sign*(dx*1.15+12+10*twist), 117+dy*1.12+8*twist, -267+k*1.67, .012)]
 
 
 def _outside(points, centre, radii, power):
@@ -41,7 +41,7 @@ ROOTS = 4
 
 
 def solve(guides, shot, head_transform, gravity=9.81):
-    """Verlet integration and inextensible links, including a one-second lead-in.
+    """Verlet integration and inextensible links, including a two-second lead-in.
 
     Return local poses for the entire shot. A reshoot of an arbitrary frame has
     the same inertia and contacts as a render starting at the beginning.
@@ -54,11 +54,19 @@ def solve(guides, shot, head_transform, gravity=9.81):
         return (np.asarray(head.to_matrix()), np.asarray(neck),
                 np.asarray(Euler(body).to_matrix()), np.asarray(feet))
 
-    return guide_motion(guides, SHOTS[shot].count, matrices, gravity)
+    # Shorter locks sit against the raised collar throughout the reply.
+    # Resolve contact and segment lengths together before each substep ends.
+    def wind(t, exposure, phase):
+        f=np.zeros((len(phase),len(exposure),3))
+        f[:,:,0] = exposure*(.19*cos(2.*t)+.08*np.sin(2.7*t+phase))
+        f[:,:,1] = exposure*(.41+.33*sin(2.1*t)+.08*np.sin(2.8*t+phase))
+        return f
+    return guide_motion(guides, SHOTS[shot].count, matrices, gravity, settle=2., passes=13,
+                        stiffness=.49, drag_rate=16., breeze=wind)
 
 
 def guide_motion(guides, count, matrices, gravity=9.81, *, contacts=None,
-                 breeze=None, stiffness=1., drag_rate=9.5, settle=1.):
+                 breeze=None, stiffness=1., drag_rate=9.5, settle=1., passes=5):
     """Shared world-space hair solver for movie and in-game performances.
 
     Each cut supplies the moving head and body transforms, plus optional
@@ -98,7 +106,7 @@ def guide_motion(guides, count, matrices, gravity=9.81, *, contacts=None,
             force[..., 0] += exposure*(1.04*cos(2*t)+.82*np.sin(4.7*t+phase))
         pos, previous = pos+drag*(pos-previous)+dt**2*force, pos
         pos[:, :ROOTS] = rest[:, :ROOTS]
-        for _ in range(5):
+        for _ in range(passes):
             for parity, (i, j) in enumerate(edges):
                 delta = pos[:, j]-pos[:, i]
                 delta *= 1.-lengths[:, parity::2]/np.linalg.norm(delta, axis=2, keepdims=True)
@@ -123,6 +131,7 @@ class Hair:
         self.guides = []
         self.targets = []
         self.shot = None
+        self.yoke = None
 
     def add(self, points):
         self.guides.append([p[:3] for p in points])
@@ -137,9 +146,20 @@ class Hair:
     def pose(self, shot, frame, head_transform):
         if self.shot != shot:
             rest = np.array(self.guides)*.001
+            # The far arm reaches straight forward in the casting shot.
+            # Its locks pass behind that shoulder, clear of the raised bell.
+            self.front = rest[:, -1, 1] < .072
+            if shot == 10:
+                self.front &= rest[:, 0, 0] > 0.
             self.moves = (solve(rest, shot, head_transform)-rest).astype(np.float32)
             self.shot = shot
+        if self.yoke:
+            head, pivot = head_transform(shot, frame/FPS)
+            self.yoke.project(np.asarray(head.to_matrix()), np.asarray(pivot))
         for splines, indices, rest, coords in self.targets:
-            coords[:, :, :3] = rest[:, :, :3]+self.moves[frame, indices]
+            points = rest[:, :, :3]+self.moves[frame, indices]
+            if self.yoke:
+                points = self.yoke.drape(points, self.front[indices], .018)
+            coords[:, :, :3] = points
             for spline, line in zip(splines, coords):
                 spline.points.foreach_set('co', line.ravel())

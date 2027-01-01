@@ -39,16 +39,25 @@ func TestVisionScrub(t *testing.T) {
 }
 
 func TestVisions(t *testing.T) {
+	checkAperture(t, Vision, 0, 9, 42, 69, 98, 125)
+}
+
+func TestAudiences(t *testing.T) {
+	checkAperture(t, Reply, 0, 9, 37, 61, 83)
+}
+
+func checkAperture(t *testing.T, role Role, poses ...int) {
+	t.Helper()
 	for wizard := data.WizardMerlin; wizard <= data.WizardKali; wizard++ {
 		t.Run(fmt.Sprintf("%02d", wizard), func(t *testing.T) {
-			r, err := readReel(files, Vision, wizard)
+			r, err := readReel(files, role, wizard)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer r.src.Close()
 			p := make([]byte, 4*r.Width*r.Height)
 			var first []byte
-			for _, n := range []int{0, 9, 42, 69, 98, 125} {
+			for _, n := range poses {
 				if err := r.read(n, p); err != nil {
 					t.Fatal(err)
 				}
