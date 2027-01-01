@@ -34,8 +34,10 @@ func Run(mode, path string, sound bool, profile string) error {
 		title = "Combat Studio"
 	case "map":
 		title = "Map Studio"
+	case "diplomacy":
+		title = "Diplomacy Studio"
 	default:
-		return fmt.Errorf("unknown sandbox %q, choose cutscenes, combat or map", mode)
+		return fmt.Errorf("unknown sandbox %q, choose cutscenes, combat, diplomacy or map", mode)
 	}
 	var cache *lbx.LbxCache
 	if path == "" {
@@ -67,6 +69,14 @@ func Run(mode, path string, sound bool, profile string) error {
 		return runWindow(title, app)
 	}
 	audio.Initialize()
+	if mode == "diplomacy" {
+		app, err := NewDiplomacyStudio(cache, sound)
+		if err != nil {
+			return err
+		}
+		defer app.Close()
+		return runWindow(title, app)
+	}
 	app, err := New(cache, scene)
 	if err != nil {
 		return err
@@ -240,6 +250,7 @@ type input struct {
 	replay, loop, focus, mute, speed, swap, full            bool
 	tab                                                     int
 	find, tour                                              bool
+	nextName, saveTake, compare                             bool
 	text                                                    string
 }
 
@@ -262,6 +273,7 @@ func readInput() input {
 	return input{
 		pointer: image.Pt(ebiten.CursorPosition()),
 		tab:     tab, find: hit(ebiten.KeySlash), tour: hit(ebiten.KeyT),
+		nextName: hit(ebiten.KeyN), saveTake: hit(ebiten.KeyA), compare: hit(ebiten.KeyB),
 		click:  inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft),
 		down:   ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft),
 		cancel: hit(ebiten.KeyEscape) || inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight),
@@ -521,17 +533,24 @@ type picker struct {
 	matches    []int
 	first, cur int
 	dragging   bool
+	freeText   bool // the last item accepts the typed text
+	preview    bool // follow the highlighted line in a text search
+	pointer    image.Point
 }
 
 func (p *picker) filter(q string, preferred int) {
 	p.query = q
 	p.matches = p.matches[:0]
 	p.first, p.cur = 0, 0
-	words := strings.Fields(strings.ToLower(q))
+	words := strings.Fields(strings.ToLower(strings.ReplaceAll(q, "’", "'")))
+	if p.preview && len(words) > 0 {
+		p.matches = searchLines(p.field.items, words)
+		return
+	}
 	for i, x := range p.field.items {
 		// With a race and a unit in the same query, "men" must not
 		// accidentally select High Elf Spearmen ahead of High Men.
-		name := " " + strings.ToLower(x.title+" "+x.detail)
+		name := " " + strings.ToLower(strings.ReplaceAll(x.title+" "+x.detail, "’", "'"))
 		valid := true
 		for _, w := range words {
 			if len(words) > 1 {
@@ -542,7 +561,7 @@ func (p *picker) filter(q string, preferred int) {
 				break
 			}
 		}
-		if valid {
+		if valid || p.freeText && i == len(p.field.items)-1 {
 			if preferred == i {
 				p.cur = len(p.matches)
 			}
@@ -553,7 +572,23 @@ func (p *picker) filter(q string, preferred int) {
 }
 
 func (a *App) browse(in input) error {
-	p := a.menu
+	index, done := a.menu.browse(in)
+	if !done {
+		return nil
+	}
+	if index >= 0 {
+		return a.pick(a.menu.field, index)
+	}
+	a.menu = nil
+	a.syncAudio()
+	return nil
+}
+
+// browse returns the selected item, or -1 when dismissed. Each studio
+// decides how to resume its own playback after the list closes.
+func (p *picker) browse(in input) (index int, done bool) {
+	moved := p.pointer != in.pointer || in.scroll != 0
+	p.pointer = in.pointer
 	var q = []rune(p.query)
 	if in.backspace && len(q) > 0 {
 		q = q[:len(q)-1]
@@ -565,12 +600,11 @@ func (a *App) browse(in input) error {
 	}
 	if p.query != string(q) {
 		p.filter(string(q), -1)
+		moved = false
 	}
 	n := len(p.matches)
 	if in.cancel || (in.click && (!in.pointer.In(rail) || in.pointer.In(closeList))) {
-		a.menu = nil
-		a.syncAudio()
-		return nil
+		return -1, true
 	}
 	if in.click && in.pointer.In(scrollBar) && n > visible {
 		p.dragging = true
@@ -579,7 +613,7 @@ func (a *App) browse(in input) error {
 		p.dragging = in.down
 		p.first = max(0, min(n-visible, (in.pointer.Y-scrollBar.Min.Y)*n/scrollBar.Dy()-visible/2))
 		p.cur = max(p.first, min(p.cur, p.first+visible-1))
-		return nil
+		return -1, false
 	}
 	if in.scroll != 0 {
 		p.first = max(0, min(n-visible, p.first+in.scroll))
@@ -595,14 +629,19 @@ func (a *App) browse(in input) error {
 		}
 		p.first = max(0, min(max(p.cur-visible+1, p.first), p.cur))
 	}
-	if in.click && in.pointer.In(list) {
+	// A stationary pointer must not override the result being previewed
+	// after a keystroke. Return always confirms the highlighted row.
+	if (in.click || p.preview && moved && in.vertical == 0 && !in.home && !in.end) && in.pointer.In(list) {
 		i := p.first + (in.pointer.Y-list.Min.Y)/rowHeight
 		if i < n {
-			return a.pick(p.field, p.matches[i])
+			p.cur = i
+			if in.click {
+				return p.matches[i], true
+			}
 		}
 	}
 	if in.enter && n > 0 {
-		return a.pick(p.field, p.matches[p.cur])
+		return p.matches[p.cur], true
 	}
-	return nil
+	return -1, false
 }

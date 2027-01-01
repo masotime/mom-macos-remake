@@ -1103,7 +1103,7 @@ func loadGameConfig() GameConfig {
     var aiMode string
     var config string
 
-    flag.StringVar(&sandbox, "sandbox", studioMode, "open a standalone HD studio: cutscenes, combat or map")
+    flag.StringVar(&sandbox, "sandbox", studioMode, "open a standalone HD studio: cutscenes, combat, diplomacy or map")
     flag.StringVar(&dataPath, "data", "", "path to master of magic lbx data files. Give either a directory or a zip file. Data is searched for in the current directory if not given.")
     flag.BoolVar(&enableMusic, "music", true, "enable music and the opening soundtrack")
     flag.BoolVar(&startSample, "sample", false, "open the Alderkeep demonstration (HD only)")

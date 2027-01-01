@@ -53,6 +53,13 @@ const (
 	playTour
 	closeUp
 	selectItem
+	seekSpeech
+	voiceGain
+	musicGain
+	toggleDuck
+	resetMix
+	storeTake
+	compareTake
 )
 
 const (
@@ -70,6 +77,19 @@ type control struct {
 
 func box(x, y, width, height int) image.Rectangle { return image.Rect(x, y, x+width, y+height) }
 
+func (f field) controls(index, x, y, width int) []control {
+	var out []control
+	r := box(x, y+40, width, 82)
+	if width > 400 && len(f.items) > 1 {
+		out = append(out,
+			control{box: box(x, r.Min.Y, 60, 82), action: selectItem, index: index, delta: -1},
+			control{box: box(x+width-60, r.Min.Y, 60, 82), action: selectItem, index: index, delta: 1})
+		r.Min.X += 60
+		r.Max.X -= 60
+	}
+	return append(out, control{box: r, action: selectItem, index: index})
+}
+
 func (a *App) buildUI() {
 	a.fields = a.stage.fields()
 	a.ui = a.ui[:0]
@@ -77,16 +97,7 @@ func (a *App) buildUI() {
 		a.ui = append(a.ui, control{box: r, action: act, index: k, title: title})
 	}
 	fieldAt := func(index, x, y, width int) {
-		r := box(x, y+40, width, 82)
-		if width > 400 && len(a.fields[index].items) > 1 {
-			add(box(x, r.Min.Y, 60, 82), selectItem, index, "")
-			a.ui[len(a.ui)-1].delta = -1
-			add(box(x+width-60, r.Min.Y, 60, 82), selectItem, index, "")
-			a.ui[len(a.ui)-1].delta = 1
-			r.Min.X += 60
-			r.Max.X -= 60
-		}
-		add(r, selectItem, index, "")
+		a.ui = append(a.ui, a.fields[index].controls(index, x, y, width)...)
 	}
 	if a.stage.take.Scene == Combat {
 		t := a.stage.take
@@ -243,7 +254,7 @@ func (a *App) Draw(dst *ebiten.Image) {
 	}
 	a.drawTimeline(dst)
 	if a.menu != nil {
-		a.drawList(dst)
+		a.menu.draw(dst, a.cursor, a.drawItem)
 	}
 }
 
@@ -386,6 +397,21 @@ func (a *App) drawControl(dst *ebiten.Image, c control) {
 		view, _ := a.chamberDetail()
 		active = c.index == view
 	}
+	fg := controlFace(dst, r, active, hover)
+	switch c.action {
+	case step:
+		arrow(dst, r, c.index, fg)
+	case selectItem:
+		a.fields[c.index].draw(dst, c, a.drawItem)
+	case jump:
+		text(dst, box(r.Min.X+13, r.Min.Y, 177, r.Dy()), label, 29, fg, false)
+		text(dst, box(r.Max.X-75, r.Min.Y, 66, r.Dy()), fmt.Sprintf("%03d", c.index), 24, skin.Quiet, true)
+	default:
+		text(dst, r.Inset(8), label, 34, fg, true)
+	}
+}
+
+func controlFace(dst *ebiten.Image, r image.Rectangle, active, hover bool) color.NRGBA {
 	bg, stroke, fg := sea, rule, skin.Cream
 	if active {
 		bg, stroke, fg = skin.Selected, skin.Brass, skin.Gold
@@ -395,27 +421,23 @@ func (a *App) drawControl(dst *ebiten.Image, c control) {
 	}
 	fill(dst, r, bg)
 	frame(dst, r, stroke)
-	switch c.action {
-	case step:
-		arrow(dst, r, c.index, fg)
-	case selectItem:
-		f := a.fields[c.index]
-		if c.delta != 0 {
-			arrow(dst, r, c.delta, skin.Gold)
-			return
-		}
-		offset := 0
-		if r.Dx() > 300 && len(f.items) > 1 {
-			offset = 60
-		}
-		text(dst, box(r.Min.X-offset, r.Min.Y-44, r.Dx(), 42), f.label, 29, skin.Quiet, false)
-		a.drawItem(dst, f.label, f.items[f.selected], r, len(f.items) > 1)
-	case jump:
-		text(dst, box(r.Min.X+13, r.Min.Y, 177, r.Dy()), label, 29, fg, false)
-		text(dst, box(r.Max.X-75, r.Min.Y, 66, r.Dy()), fmt.Sprintf("%03d", c.index), 24, skin.Quiet, true)
-	default:
-		text(dst, r.Inset(8), label, 34, fg, true)
+	return fg
+}
+
+type drawItemFunc func(*ebiten.Image, string, item, image.Rectangle, bool)
+
+func (f field) draw(dst *ebiten.Image, c control, drawItem drawItemFunc) {
+	r := c.box
+	if c.delta != 0 {
+		arrow(dst, r, c.delta, skin.Gold)
+		return
 	}
+	offset := 0
+	if r.Dx() > 300 && len(f.items) > 1 {
+		offset = 60
+	}
+	text(dst, box(r.Min.X-offset, r.Min.Y-44, r.Dx(), 42), f.label, 29, skin.Quiet, false)
+	drawItem(dst, f.label, f.items[f.selected], r, len(f.items) > 1)
 }
 
 func (a *App) drawItem(dst *ebiten.Image, label string, v item, r image.Rectangle, caret bool) {
@@ -463,6 +485,10 @@ func (a *App) drawItem(dst *ebiten.Image, label string, v item, r image.Rectangl
 			pic = skin.School(a.stage.spells.Spells[v.key].Magic)
 		}
 	}
+	drawChoiceItem(dst, v, r, pic, caret, strings.Contains(strings.ToLower(label), "banner"))
+}
+
+func drawChoiceItem(dst *ebiten.Image, v item, r image.Rectangle, pic *ebiten.Image, caret, banner bool) {
 	area := r.Inset(12)
 	if pic != nil {
 		icon := box(r.Min.X+10, r.Min.Y+10, r.Dy()-20, r.Dy()-20)
@@ -471,7 +497,7 @@ func (a *App) drawItem(dst *ebiten.Image, label string, v item, r image.Rectangl
 		paint(dst, pic, box(icon.Min.X+(icon.Dx()-w)/2, icon.Min.Y+(icon.Dy()-h)/2, w, h))
 		area.Min.X = icon.Max.X + 15
 	}
-	if strings.Contains(strings.ToLower(label), "banner") {
+	if banner {
 		tint := data.BannerType(v.key).Color()
 		fill(dst, box(area.Min.X+2, area.Min.Y+5, 17, area.Dy()-10), color.NRGBA{tint.R, tint.G, tint.B, 255})
 		area.Min.X += 34
@@ -490,8 +516,7 @@ func (a *App) drawItem(dst *ebiten.Image, label string, v item, r image.Rectangl
 	}
 }
 
-func (a *App) drawList(dst *ebiten.Image) {
-	p := a.menu
+func (p *picker) draw(dst *ebiten.Image, cursor image.Point, drawItem drawItemFunc) {
 	text(dst, box(1956, 12, 414, 85), p.field.label, 45, skin.Gold, false)
 	frame(dst, closeList, rule)
 	text(dst, closeList, "Back", 32, skin.Cream, true)
@@ -501,6 +526,11 @@ func (a *App) drawList(dst *ebiten.Image) {
 	q, c := p.query+"|", skin.Cream
 	if p.query == "" {
 		q, c = "Type to filter…", skin.Quiet
+		if p.freeText {
+			q = "Find or type a custom name…"
+		} else if p.preview {
+			q = "Search words or line number…"
+		}
 	}
 	text(dst, search.Inset(14), q, 34, c, false)
 	n := len(p.matches)
@@ -514,19 +544,24 @@ func (a *App) drawList(dst *ebiten.Image) {
 		if k == p.field.selected {
 			shade = skin.Selected
 		}
-		if a.cursor.In(r) {
+		hover := cursor.In(r) && !p.preview
+		if hover {
 			shade = teal
 		}
 		fill(dst, r, shade)
-		if i == p.cur || a.cursor.In(r) {
+		if i == p.cur || hover {
 			frame(dst, r, skin.Gold)
 		}
-		a.drawItem(dst, p.field.label, p.field.items[k], r, false)
+		drawItem(dst, p.field.label, p.field.items[k], r, false)
 	}
 	if n > visible {
 		u := float64(scrollBar.Dy()) / float64(n)
 		fill(dst, box(2509, scrollBar.Min.Y, 11, scrollBar.Dy()), rule)
 		fill(dst, box(2507, scrollBar.Min.Y+int(u*float64(p.first)), 15, int(u*visible)), skin.Brass)
 	}
-	text(dst, box(1954, 1348, 570, 70), fmt.Sprintf("%d results    ·    Enter to select    ·    Esc to close", n), 28, skin.Quiet, true)
+	count := fmt.Sprintf("%d results", n)
+	if n == 1 {
+		count = "1 result"
+	}
+	text(dst, box(1954, 1348, 570, 70), count+"    ·    Enter to select    ·    Esc to close", 28, skin.Quiet, true)
 }
