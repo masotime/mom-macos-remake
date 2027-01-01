@@ -40,6 +40,30 @@ int main(int argc, const char **argv) {
         if (combat) {
             [image drawInRect:body fromRect:NSMakeRect(5,5,502,502)
                 operation:NSCompositingOperationSourceOver fraction:1];
+        } else if (strcmp(argv[1], "diplomacy") == 0) {
+            // The chamber's brass orb and a short speech waveform.
+            NSRect orb = NSMakeRect(192,245,640,640);
+            NSBezierPath *rim = [NSBezierPath bezierPathWithOvalInRect:orb];
+            [NSGraphicsContext saveGraphicsState];
+            [rim addClip];
+            [image drawInRect:orb fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1];
+            [NSGraphicsContext restoreGraphicsState];
+            [rgb(0xffd98b) setStroke];
+            rim.lineWidth = 15;
+            [rim stroke];
+            flare(232,745,64);
+            flare(812,409,39);
+            const double heights[] = {32,66,99,58,116,164,94,54,108,74,40};
+            for (int i = 0; i < 11; i++) {
+                double h = heights[i];
+                NSRect bar = NSMakeRect(496+51*(i-5),230-h/2,32,h);
+                NSBezierPath *pulse = [NSBezierPath bezierPathWithRoundedRect:bar xRadius:16 yRadius:16];
+                [rgb(0x061b29) setStroke];
+                pulse.lineWidth = 14;
+                [pulse stroke];
+                [rgb(0x84f8e1) setFill];
+                [pulse fill];
+            }
         } else if (strcmp(argv[1], "map") == 0) {
             // Chart and compass from the project's advisors atlas.
             [image drawInRect:NSMakeRect(102,177,820,757) fromRect:NSMakeRect(420,842,414,411)

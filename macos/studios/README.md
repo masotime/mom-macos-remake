@@ -1,6 +1,6 @@
-# Map Studio, Cutscene Studio and Combat Studio
+# Map, Cutscene, Combat and Diplomacy Studios
 
-Use the standalone apps in `dist/` to inspect maps and animations without loading a campaign. They share the game's Metal renderer. Map Studio saves layouts in a separate Maps folder. The animation studios use your local Classic sound and music archives.
+Use the standalone apps in `dist/` to inspect maps, animations and dialogue without loading a campaign. They share the game's Metal renderer. Map Studio saves layouts in a separate Maps folder. The other studios use your local Classic sound and music archives.
 
 From the repository root, follow the [setup guide](../../README.md) to set `MOM_DATA`. Build once, then open any app whenever needed.
 
@@ -9,9 +9,38 @@ python3 macos/with_go_cache.py python3 macos/build.py --hd --data "$MOM_DATA"
 open "dist/Map Studio.app"
 open "dist/Cutscene Studio.app"
 open "dist/Combat Studio.app"
+open "dist/Diplomacy Studio.app"
 ```
 
-The game still starts at the opening movie. To work from source, run `python3 macos/with_go_cache.py go run -mod=readonly ./game/magic -sandbox=cutscenes -data "$MOM_DATA"`. Use `-sandbox=combat` for the unit viewer. Add `-music=false` to start muted.
+The game still starts at the opening movie. To work from source, run `python3 macos/with_go_cache.py go run -mod=readonly ./game/magic -sandbox=cutscenes -data "$MOM_DATA"`. Use `-sandbox=combat` for the unit viewer. Add `-music=false` to start these two studios muted.
+
+## Diplomacy Studio
+
+Start with Merlin greeting Tlaloc on line **42.01**. Tap **← / →** to change who speaks. The line stays selected. To compare voices against the same musical opening, choose a **Fixed** theme under **Background music**, turn on **Sync music to replay** and click **Tour wizards**.
+
+| Try this | Control |
+| --- | --- |
+| Pick an exchange | Choose **Situation**, then **Line**. **↑ / ↓** steps through that list. **Find line** or **/** searches all situations by words or number. Hover over a result or use the arrow keys to read the full page. Click or press Return to play it. Escape cancels. |
+| Hear the same line with different names | Choose **Player name** or press **N**. Type your own name and select the custom entry to hear the neutral recording. **X** swaps the two roles when both are stock wizards. |
+| Compare several takes hands-free | **Tour wizards** or **T** cycles the cast. **Tour names** cycles the 14 stock names and the custom entry on a line that addresses the player. **Tour lines** walks the selected situation. Each tour starts with your current choice and makes one pass. **L** loops a tour or a single line. |
+| Compare two setups | Press **A** to save the current setup. Change the cast, line, score or mix. Press **B** to switch back and forth. The comparison lasts until you close the window. |
+| Check the mix | **Follow speaker** uses each wizard's own normal or hostile theme. A **Fixed** theme stays with you across the cast. **M** toggles music. Drag the two volume sliders independently. **Duck music** softens the score during speech. **Game mix** restores the defaults. |
+| Repeat a passage | **R** replays the line. Music continues between pages by default. **C** toggles **Sync music to replay** to restart the score with each take. Space or a click on the picture pauses or resumes the voice. Drag the waveform to seek. **F** hides the controls. Escape brings them back. |
+
+The full English installation has 383 archive lines and 17 prompts and counteroffers. **Addresses by name** collects the 102 lines with named takes. **Archive only** includes 112 lines without an ordinary campaign trigger. The studio uses example cities, spells, treaty terms, gold and dates to fill in the text. The recordings handle these details generically, just as they do [in a campaign](../../docs/rules/diplomacy.md#spoken-audiences-in-the-remaster).
+
+The HD build includes the [private voice banks](../voices/README.md#use-the-english-voice-pack) if installed. Missing recordings leave the words on screen. To rebuild just this studio from the existing HD app's installed data, run the following command.
+
+```sh
+python3 macos/with_go_cache.py python3 macos/build.py --studio diplomacy
+```
+
+For a source run, point at the local banks and Classic directory. Add `-music=false` to start with just the voices.
+
+```sh
+MOM_VOICES="$PWD/.build/voices/WizardVoices" python3 macos/with_go_cache.py \
+  go run -mod=readonly ./game/magic -sandbox=diplomacy -data "$MOM_DATA"
+```
 
 ## Map Studio
 

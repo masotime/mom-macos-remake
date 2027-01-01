@@ -16,7 +16,7 @@ For the compact HD build, use an Apple silicon Mac running macOS 14 or later, Ap
 
 ## Build the latest version
 
-Use Git with SHA-256 repository support. The original checkpoint used Git 2.56.1. Clone `main` for the game and all three studios. The historical tag `hd-checkpoint-2026-12-13` predates the studios. Set `MOM_DATA` to the directory containing `MAGIC.LBX`, `INTRO.LBX` and the other English Classic archives.
+Use Git with SHA-256 repository support. The original checkpoint used Git 2.56.1. Clone `main` for the game and all four studios. The historical tag `hd-checkpoint-2026-12-13` predates the studios. Set `MOM_DATA` to the directory containing `MAGIC.LBX`, `INTRO.LBX` and the other English Classic archives.
 
 ```sh
 git clone https://github.com/masotime/mom-macos-remake.git
@@ -65,11 +65,13 @@ For [spoken wizard dialogue](macos/voices/README.md), put the private English vo
 
 To package the original artwork for development, run `python3 macos/with_go_cache.py python3 macos/build.py --hd --original-art --data "$MOM_DATA"`. This option keeps the macOS 13 deployment target and skips the codec tools. Both modes publish to the same app names. Switching back to compact mode after an original-art build re-encodes the assets.
 
-The builder signs four arm64 apps in `dist/`. [**Map Studio**](macos/studios/README.md#map-studio) generates and paints both campaign planes, including nodes, resources, lairs, linked towers and starting cities.
+The builder signs five arm64 apps in `dist/`. [**Map Studio**](macos/studios/README.md#map-studio) generates and paints both campaign planes, including nodes, resources, lairs, linked towers and starting cities.
 
 **Cutscene Studio** previews spell discoveries, [summoning](macos/studios/README.md#summoning), [outpost founding](macos/studios/README.md#outpost-landscapes), [banishment](macos/studios/README.md#banishment) and [the Spell of Mastery](macos/studios/README.md#mastery-and-apparitions). Pause a scene to compare the fourteen wizards in motion, inspect a close-up or change the landscape. **Combat Studio** previews units, formations, attacks and [combat effects](macos/studios/README.md#combat-effects). Press **/** to find a spell or **T** to play through the selected list. Open either app directly, pick a scene and drag the timeline. See [studio controls, timing and sources](macos/studios/README.md) for details.
 
-The game uses the optional GOG icon if `gog_master_of_magic_2.0.0.3.sh` is next to the DOS directory. All four apps contain licensed files. Keep them private.
+[**Diplomacy Studio**](macos/studios/README.md#diplomacy-studio) plays a chosen line with the animated wizard and the game's audience music. Press **/** to find a line and **T** to hear it across the cast. Choose a fixed theme to compare voices against the same music.
+
+The game uses the optional GOG icon if `gog_master_of_magic_2.0.0.3.sh` is next to the DOS directory. All five apps contain licensed files. Keep them private.
 
 To verify the HD build, run the following checks. They compare the artwork, assembled movie and any optional restoration with recorded hashes, check the signature and the 101 copied archives, and run the opening through to the main menu in an isolated background process. Optional restoration hashes can differ across inference hardware.
 
@@ -98,6 +100,7 @@ Back up `~/Library/Application Support/Master of Magic HD/` separately for perso
 | Deliberate rule changes from Classic 1.31 | [Deliberate changes and their regression tests](docs/rules/deviations.md) |
 | Generate, edit and save both planes | [Map Studio](macos/studios/README.md#map-studio) |
 | Preview spells, settlers and combat units | [Cutscene Studio and Combat Studio](macos/studios/README.md) |
+| Compare wizard dialogue, names and music | [Diplomacy Studio](macos/studios/README.md#diplomacy-studio) |
 | Unit cards, saves, movement and earlier animations | [Playtest changes and checks](docs/rules/field-notes.md) |
 | Wizard presets and research | [Presets](macos/opening/presets.md) · [Classic spellbook rules](macos/opening/spellbooks.md) |
 | Find or change artwork | [Art guide](macos/art/README.md) · [Runtime asset inventory](macos/coverage/assets.tsv) |

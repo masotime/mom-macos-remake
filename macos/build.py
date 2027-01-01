@@ -249,7 +249,27 @@ def compile_game(binary, hd, mode=None):
              'CGO_LDFLAGS':'-O2 -g -mmacosx-version-min=13.0'}, check=True)
 
 
-def studios(images, packed):
+STUDIOS = (
+    ('cutscenes', 'Cutscene Studio', 'lectern', ('SPELLDAT', 'DESC', 'MUSIC', 'SOUNDFX', 'BUILDDAT')),
+    ('combat', 'Combat Studio', 'company', ('CMBTSND', 'SOUNDFX', 'SPELLDAT', 'NEWSOUND')),
+    ('map', 'Map Studio', 'advisors', ('TERRAIN', 'TERRSTAT')),
+    ('diplomacy', 'Diplomacy Studio', 'wizard-merlin', ('DIPLOMSG', 'MUSIC')),
+)
+
+
+def studio_dialogue(game, data):
+    # Reuse exactly the installed cast, including partial and text-only builds.
+    # Nothing else from the game or the recording workspace belongs here.
+    if (game/'DIPLO131.DAT').is_file():
+        store(game/'DIPLO131.DAT', data/'DIPLO131.DAT')
+    for actor in range(14):
+        path = Path('WizardVoices')/f'{actor:02d}.zip'
+        if (game/path).is_file():
+            (data/path.parent).mkdir(exist_ok=True)
+            store(game/path, data/path)
+
+
+def studios(images, packed, only=None):
     # Each bundle has its own Mach-O entry point and identity. Unsigned
     # artwork inputs can share APFS blocks after the executables are signed.
     src = ROOT/'macos/studios'
@@ -258,10 +278,9 @@ def studios(images, packed):
         tools = Path(temp)
         run(['xcrun', 'clang', '-fobjc-arc', '-arch', 'arm64', '-mmacosx-version-min=13.0',
              '-framework', 'AppKit', src/'icon.m', '-o', tools/'icon'], check=True)
-        for mode, name, art, required in [
-                ('cutscenes', 'Cutscene Studio', 'lectern', ('SPELLDAT', 'DESC', 'MUSIC', 'SOUNDFX', 'BUILDDAT')),
-                ('combat', 'Combat Studio', 'company', ('CMBTSND', 'SOUNDFX', 'SPELLDAT', 'NEWSOUND')),
-                ('map', 'Map Studio', 'advisors', ('TERRAIN', 'TERRSTAT'))]:
+        for mode, name, art, required in STUDIOS:
+            if only and mode != only:
+                continue
             with tempfile.TemporaryDirectory(dir=DIST) as stage:
                 app = Path(stage)/(name+'.app')
                 mac, resources = app/'Contents/MacOS', app/'Contents/Resources'
@@ -279,7 +298,14 @@ def studios(images, packed):
                 if mode == 'map':
                     art_files = [f for f in images if f.parent == Path('maplib/hdart')
                                  or str(f) in ('skin/advisors.png', 'skin/regalia.png', 'skin/leather.png')]
-                if packed:
+                if mode == 'diplomacy':
+                    studio_dialogue(game, data)
+                    art_files = [f for f in images if str(f).startswith(('cinema/reply-', 'skin/wizard-'))
+                                 or str(f) in ('skin/audience.png', 'skin/regalia.png', 'skin/leather.png')]
+                if packed and only:
+                    # The existing game may predate changes in the checkout.
+                    compact.prepare(resources, art_files, game.parent, store)
+                elif packed:
                     compact.subset(resources, art_files, game.parent, store)
                 else:
                     include_art(resources, art_files)
@@ -298,13 +324,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, default=DEFAULT_DATA)
     parser.add_argument('--reference', action='store_true', help='Also build the ReMoM comparison app')
-    parser.add_argument('--hd', action='store_true', help='Build the 1440p game and all three standalone studios')
+    parser.add_argument('--hd', action='store_true', help='Build the 1440p game and all four standalone studios')
+    parser.add_argument('--studio', choices=[s[0] for s in STUDIOS],
+                        help='Build only this studio using GameData from the HD app in dist')
     parser.add_argument('--original-art', action='store_true',
                         help='keep source formats and the optional restored opening for HD development')
     args = parser.parse_args()
     packed = args.hd and not args.original_art
     source = args.data.resolve()
     BUILD.mkdir(exist_ok=True)
+    if args.studio:
+        if args.hd or args.reference:
+            parser.error('--studio builds one app. Omit --hd and --reference.')
+        resources = DIST/'Master of Magic HD.app/Contents/Resources'
+        if not (resources/'GameData').is_dir():
+            parser.error('Build the game with --hd before using --studio.')
+        studios(bundle_art(), not args.original_art and (resources/compact.INDEX).is_file(), args.studio)
+        return
     # The signed app is the deliverable. Release the large unsigned staging
     # binary as soon as packaging finishes, including failed builds.
     with tempfile.TemporaryDirectory(dir=BUILD) as temp:

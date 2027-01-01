@@ -8,6 +8,8 @@ For a fresh clone, follow the [recovery instructions](../README.md). The game ne
 
 **[Cutscene Studio](../dist/Cutscene%20Studio.app)** opens on Merlin learning Summoning Circle. **[Combat Studio](../dist/Combat%20Studio.app)** opens on Longbowmen facing a Guardian Spirit. Both work independently of your saves. [Studio guide](studios/README.md) · [Local preview movies](../dist/Previews/Animation-studio/index.html)
 
+**[Diplomacy Studio](../dist/Diplomacy%20Studio.app)** opens on Merlin greeting Tlaloc. Pick a line, change the speaker or player name and listen with the game's normal or hostile music. [Dialogue controls and comparisons](studios/README.md#diplomacy-studio)
+
 **New Game** remembers the four dropdown choices when you press **OK**. Cancel keeps your last confirmed settings. In **Custom → Books and Abilities**, click the position for the number of books you want or drag along the shelf and release. Click **×** to empty a realm. The shelf under the portrait shows your committed books.
 
 **Saved Presets** is next to Custom. When you finish a custom wizard and reach Select Race, the game saves the wizard with its starting spells and research pool. Next time, select that wizard, check **Wizard**, **Spells** or **Research**, and press **OK** to choose a new race and banner. **Edit copy** keeps the original. **Delete** asks for confirmation and leaves campaigns intact.

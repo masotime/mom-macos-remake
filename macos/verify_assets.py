@@ -103,10 +103,12 @@ def check_bundle_art(app, expected):
 
 
 def check_studios(game, expected):
+    source = game / "Contents/Resources/GameData"
     for mode, name, required in [
         ("cutscenes", "Cutscene Studio", {"SPELLDAT.LBX", "DESC.LBX", "MUSIC.LBX", "SOUNDFX.LBX", "BUILDDAT.LBX"}),
         ("combat", "Combat Studio", {"CMBTSND.LBX", "SOUNDFX.LBX", "SPELLDAT.LBX", "NEWSOUND.LBX"}),
         ("map", "Map Studio", {"TERRAIN.LBX", "TERRSTAT.LBX"}),
+        ("diplomacy", "Diplomacy Studio", {"DIPLOMSG.LBX", "MUSIC.LBX"}),
     ]:
         bundle = game.with_name(name + ".app")
         info = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
@@ -116,10 +118,19 @@ def check_studios(game, expected):
         subprocess.run(["codesign", "--verify", "--strict", "--deep", bundle], check=True)
         subprocess.run(["lipo", "-verify_arch", "arm64", bundle / "Contents/MacOS" / name], check=True)
         data = bundle / "Contents/Resources/GameData"
-        if {p.name for p in data.iterdir()} != required:
+        if mode == "diplomacy":
+            if (source / "DIPLO131.DAT").exists():
+                required.add("DIPLO131.DAT")
+            for actor in range(14):
+                bank = f"WizardVoices/{actor:02d}.zip"
+                if (source / bank).exists():
+                    required.add(bank)
+        inventory = {str(p.relative_to(data)) for p in data.rglob("*")}
+        folders = {str(Path(f).parent) for f in required} - {"."}
+        if inventory != required | folders or any((data / f).is_symlink() for f in folders):
             raise ValueError(f"Unexpected data inventory in {name}")
         for file in required:
-            if (data / file).is_symlink() or digest(data / file) != digest(game / "Contents/Resources/GameData" / file):
+            if (data / file).is_symlink() or digest(data / file) != digest(source / file):
                 raise ValueError(f"Missing or linked local file in {name} {file}")
         art = expected
         if mode == "combat":
@@ -127,6 +138,10 @@ def check_studios(game, expected):
         if mode == "map":
             art = {file: sha for file, sha in expected.items() if file.parts[0] == "maplib"
                    or str(file) in {"skin/advisors.png", "skin/regalia.png", "skin/leather.png"}}
+        if mode == "diplomacy":
+            art = {file: sha for file, sha in expected.items()
+                   if str(file).startswith(("skin/wizard-", "cinema/reply-"))
+                   or str(file) in {"skin/audience.png", "skin/regalia.png", "skin/leather.png"}}
         check_bundle_art(bundle, art)
 
 

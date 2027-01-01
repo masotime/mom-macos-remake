@@ -82,6 +82,25 @@ class ArchiveTest(unittest.TestCase):
             pack.include_voices(self.root, target, shutil.copyfile)
         self.assertEqual([f.name for f in (target / "WizardVoices").iterdir()], ["00.zip"])
 
+    def test_studio_follows_the_installed_cast(self):
+        from ..build import studio_dialogue
+
+        target = self.root / "Studio"
+        target.mkdir()
+        studio_dialogue(self.root, target)
+        self.assertEqual(list(target.iterdir()), [])
+
+        pack.build_bank(self.root, self.bank, self.names)
+        (self.bank.parent / "14.zip").write_bytes(b"unrelated")
+        (self.bank.parent / "unused.txt").write_bytes(b"notes")
+        (self.root / "DIPLO131.DAT").write_bytes(b"prompt")
+        with patch.dict(os.environ, {"MOM_VOICES": str(self.root / "elsewhere")}):
+            studio_dialogue(self.root, target)
+        self.assertEqual({str(f.relative_to(target)) for f in target.rglob("*") if f.is_file()},
+                         {"DIPLO131.DAT", "WizardVoices/00.zip"})
+        self.assertEqual((target / "WizardVoices/00.zip").read_bytes(), self.bank.read_bytes())
+        self.assertEqual((target / "DIPLO131.DAT").read_bytes(), b"prompt")
+
     def test_rejected_replacement_leaves_old_bank(self):
         pack.build_bank(self.root, self.bank, self.names)
         before = self.bank.read_bytes()

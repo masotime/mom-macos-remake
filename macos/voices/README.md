@@ -52,7 +52,15 @@ Unpredictable values such as a player-named city, spell, gold amount or
 current year stay exact on screen. Spoken references are generalized.
 The spoken spellings of some wizard names guide pronunciation.
 
-## Listen in the game
+## Compare performances
+
+Open [Diplomacy Studio](../studios/README.md#diplomacy-studio) to hear
+one line across the cast, compare named and neutral readings, or check
+the mix with a fixed score. It uses the same recordings as the HD app.
+Press **/** and enter a number such as `42.01` to select a specific
+variant. **T** plays it once for each wizard.
+
+## Listen in an interactive audience
 
 The diplomacy test opens a real audience with the matching portrait, lines
 and score. It runs without opening a save or starting a campaign. With
@@ -98,7 +106,7 @@ members and CRCs. It prints a SHA-256 digest for each bank. Both commands
 also accept `--actor`. The build picks up finished, numbered archives in
 `.build/voices/WizardVoices`. Set `MOM_VOICES` to override this directory.
 It must point directly at the folder containing `00.zip` through `13.zip`.
-Only the remasters package speech. The Classic build stays unchanged.
+The remasters and Diplomacy Studio package speech. The Classic build stays unchanged.
 
 Verify the installed banks with the game reader. This walks the original
 variant rolls, then opens an audience with a stock and a custom player

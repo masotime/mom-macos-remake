@@ -35,6 +35,11 @@ The [audience](../../game/magic/diplomacy/audience.go) uses the English Classic 
 
 ### Spoken audiences in the remaster
 
+[Diplomacy Studio](../../macos/studios/README.md#diplomacy-studio) lets you
+select an exact message by number or wording and compare speakers, names
+and background music. The studio lists every variant independently of the
+campaign's random rolls and event conditions.
+
 With [wizard recordings](../../macos/voices/README.md) installed, the rival
 speaks the chosen variant once when the page opens. Advancing the conversation
 cuts off that line. Reading the spell details or redrawing the same page
