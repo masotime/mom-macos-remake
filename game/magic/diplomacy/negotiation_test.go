@@ -393,7 +393,7 @@ func TestTributeAfterExchange(t *testing.T) {
 		t.Fatal("the old price disabled the tribute menu itself")
 	}
 	m.Items[0].Action()
-	if !m.leave || m.Title != m.line(dialogue.Message{Group: dialogue.Dismiss}) {
+	if !m.leave || m.Title != m.line(dialogue.Message{Group: dialogue.Dismiss}).Text {
 		t.Fatal("the previous price should rule out the cheap tribute")
 	}
 	other.Gold = 25

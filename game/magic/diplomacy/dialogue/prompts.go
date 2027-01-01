@@ -101,29 +101,70 @@ func ReadPrompts(base fs.FS) Prompts {
 }
 
 func (p Prompts) Request(gold int, spell string, roll func(int) int) string {
+	return p.RequestLine(gold, spell, roll).Text
+}
+
+func (p Prompts) RequestLine(gold int, spell string, roll func(int) int) Line {
 	if p.request[0][0] == "" {
 		if spell != "" {
-			return "I will agree if you teach me " + spell + "."
+			return Line{Text: "I will agree if you teach me " + spell + "."}
 		}
-		return fmt.Sprintf("I will agree for %d gold.", gold)
+		return Line{Text: fmt.Sprintf("I will agree for %d gold.", gold)}
 	}
-	return p.offer(p.request[roll(2)], gold, spell)
+	return p.offer("request", p.request, gold, spell, roll(2))
 }
 
 func (p Prompts) Incentive(gold int, spell string, roll func(int) int) string {
-	if p.incentive[0][0] == "" {
-		if spell != "" {
-			return "I will also teach you " + spell + "."
-		}
-		return fmt.Sprintf("What if I include %d gold?", gold)
-	}
-	return p.offer(p.incentive[roll(2)], gold, spell)
+	return p.IncentiveLine(gold, spell, roll).Text
 }
 
-func (p Prompts) offer(parts [2]string, gold int, spell string) string {
+func (p Prompts) IncentiveLine(gold int, spell string, roll func(int) int) Line {
+	if p.incentive[0][0] == "" {
+		if spell != "" {
+			return Line{Text: "I will also teach you " + spell + "."}
+		}
+		return Line{Text: fmt.Sprintf("What if I include %d gold?", gold)}
+	}
+	return p.offer("incentive", p.incentive, gold, spell, roll(2))
+}
+
+func (p Prompts) offer(kind string, variants [2][2]string, gold int, spell string, index int) Line {
+	parts := variants[index]
+	what := "gold"
 	item := fmt.Sprint(gold) + p.gold
 	if spell != "" {
+		what = "spell"
 		item = spell + p.spell
 	}
-	return parts[0] + item + parts[1]
+	return Line{Text: parts[0] + item + parts[1], Cue: fmt.Sprintf("%s-%d-%s", kind, index+1, what)}
+}
+
+// Only headings from the verified executable have matching voice takes.
+// Player choices and remaster confirmation dialogs never reach this method.
+func (p Prompts) Heading(text string) Line {
+	line := Line{Text: text}
+	if p.spell == "" {
+		return line
+	}
+	switch text {
+	case p.Main:
+		line.Cue = "main"
+	case p.Treaty:
+		line.Cue = "treaty"
+	case p.Actions:
+		line.Cue = "actions"
+	case p.WarTarget:
+		line.Cue = "war-target"
+	case p.AllyTarget:
+		line.Cue = "ally-target"
+	case p.Tribute:
+		line.Cue = "tribute"
+	case p.Learn:
+		line.Cue = "learn"
+	case p.Pay:
+		line.Cue = "pay"
+	case p.Receive:
+		line.Cue = "receive"
+	}
+	return line
 }

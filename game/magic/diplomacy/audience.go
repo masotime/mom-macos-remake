@@ -49,19 +49,19 @@ func (m *audienceMenu) open(cache *lbx.LbxCache, world World, year int, e *Envoy
 
 // Leave the choice of wording attached to the page, independent of
 // repaints, animation, pausing and opening a spell's help.
-func (m *audienceMenu) line(msg dialogue.Message) string {
+func (m *audienceMenu) line(msg dialogue.Message) dialogue.Line {
 	c := m.context
 	c.Treaty, c.BrokenTreaty = m.opinion.Treaty, m.opinion.Dialogue.BrokenTreaty
-	if text := m.archive.Text(msg, c, dice.IntN); text != "" {
-		return text
+	if line := m.archive.Choose(msg, c, dice.IntN); line.Text != "" {
+		return line
 	}
-	return fallback(msg, c)
+	return dialogue.Line{Text: fallback(msg, c)}
 }
 
 // A click anywhere acknowledges a speech. Escape backs out of a visit
 // or acknowledges an intermediate page. It never accepts a proposal.
-func (m *audienceMenu) pause(text string, next func(), leave bool) {
-	m.page(text)
+func (m *audienceMenu) pause(line dialogue.Line, next func(), leave bool) {
+	m.present(line)
 	m.leave = leave
 	m.UI.LeftClick = next
 	escape := next
@@ -83,8 +83,8 @@ func (m *audienceMenu) dismiss() {
 
 // A question has at most two answers, leaving the rest of the panel
 // available to wrap the full text of the proposal.
-func (m *audienceMenu) question(text string) {
-	m.page(text)
+func (m *audienceMenu) question(line dialogue.Line) {
+	m.present(line)
 	m.prose = true
 }
 

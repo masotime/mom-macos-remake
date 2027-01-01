@@ -226,7 +226,7 @@ func TestLeavingPressureCanEndAudience(t *testing.T) {
 				if m.Title != m.prompts.Main || len(m.Items) != 5 {
 					t.Fatal("dismissed at exactly -100")
 				}
-			} else if m.Title != m.line(dialogue.Message{Group: dialogue.Dismiss}) || m.UI.LeftClick == nil || len(m.Items) != 0 {
+			} else if m.Title != m.line(dialogue.Message{Group: dialogue.Dismiss}).Text || m.UI.LeftClick == nil || len(m.Items) != 0 {
 				t.Fatal("missing dismissal below -100")
 			}
 		}

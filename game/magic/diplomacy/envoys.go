@@ -528,7 +528,7 @@ func (m *audienceMenu) askTerms(e *Envoy, msg dialogue.Message, accept func(bool
 			refuse()
 			return
 		}
-		m.question(m.prompts.Incentive(e.gold, e.spell.Name, dice.IntN))
+		m.question(m.prompts.IncentiveLine(e.gold, e.spell.Name, dice.IntN))
 		m.AddItem(yes, true, func() { accept(true) })
 		m.addExit(no, refuse)
 	})

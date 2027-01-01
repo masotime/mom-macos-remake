@@ -113,6 +113,52 @@ func TestRetailMessages(t *testing.T) {
 	}
 }
 
+func TestTakeFollowsTheDisplayedRoll(t *testing.T) {
+	db := Archive{headers: make([]byte, groups*6), records: make([]byte, groups*variants*width)}
+	db.headers[int(Warm)*6+4] = 2
+	start := int(Warm) * variants * width
+	copy(db.records[start:], "\x81 to \x80")
+	copy(db.records[start+width:], "Other")
+	get := func(wizards int, name string) Line {
+		count := 0
+		line := db.Choose(Message{Group: Warm}, Context{Wizards: wizards, Player: name, Speaker: "A"}, func(n int) int {
+			count++
+			return n - 1
+		})
+		if count != 1 {
+			t.Fatalf("%d rolls for a single page", count)
+		}
+		return line
+	}
+	a, b := get(2, "Ada"), get(3, "Ada")
+	if a.Text != "A to Ada" || !a.AddressesPlayer || !a.NamesSpeaker || !strings.HasPrefix(a.Cue, "42.01-") ||
+		b.Text != "Other" || b.AddressesPlayer || b.NamesSpeaker || !strings.HasPrefix(b.Cue, "42.02-") {
+		t.Fatalf("shifted and unshifted lines: %+v, %+v", a, b)
+	}
+	if get(2, "Bea").Cue != a.Cue || get(2, "") != (Line{}) {
+		t.Fatal("substitution changed the recording key or left a stale key on failure")
+	}
+	db.records[start+1] = '!'
+	if get(2, "Ada").Cue == a.Cue {
+		t.Fatal("a modified script kept the old take")
+	}
+}
+
+func TestSpokenOffers(t *testing.T) {
+	p := Prompts{Main: "Choose", gold: " coins", spell: " charm",
+		request:   [2][2]string{{"Give ", "."}, {"Send ", "!"}},
+		incentive: [2][2]string{{"I add ", "."}, {"I offer ", "."}}}
+	if p.Heading(p.Main).Cue != "main" || p.Heading("Confirm").Cue != "" || ReadPrompts(nil).Heading("Choose").Cue != "" {
+		t.Fatal("voiced an unrelated prompt")
+	}
+	rolls := 0
+	roll := func(int) int { rolls++; return 1 }
+	a, b := p.RequestLine(10, "", roll), p.IncentiveLine(0, "Pearl", roll)
+	if rolls != 2 || a.Text != "Send 10 coins!" || a.Cue != "request-2-gold" || b.Text != "I offer Pearl charm." || b.Cue != "incentive-2-spell" {
+		t.Fatalf("%d rolls: %+v, %+v", rolls, a, b)
+	}
+}
+
 func TestPromptSource(t *testing.T) {
 	bad := fstest.MapFS{"DIPLO131.DAT": {Data: make([]byte, 447)}, "wizards.exe": {Data: []byte("short")}}
 	if ReadPrompts(bad) != ReadPrompts(nil) {

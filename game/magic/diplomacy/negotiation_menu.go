@@ -17,14 +17,20 @@ type audienceMenu struct {
 	exit    func()
 	archive dialogue.Archive
 	prompts dialogue.Prompts
+	current dialogue.Line
 	context dialogue.Context
 	wizards []*player.Player
 }
 
 func (m *audienceMenu) page(title string) {
+	m.present(m.prompts.Heading(title))
+}
+
+func (m *audienceMenu) present(line dialogue.Line) {
+	m.current = line
 	m.speak()
 	m.Clear()
-	m.SetTitle(title)
+	m.SetTitle(line.Text)
 }
 
 func (m *audienceMenu) main() {
@@ -96,7 +102,7 @@ func (m *audienceMenu) propose(kind proposal, target *player.Player) {
 	answer := m.consider(kind, target)
 	commit := func() {
 		if !m.sign(kind, target, answer) {
-			m.pause("Our terms are no longer valid.", m.main, false)
+			m.pause(dialogue.Line{Text: "Our terms are no longer valid."}, m.main, false)
 			return
 		}
 		m.reply(m.proposalReply(kind, target, true, dice.IntN))
@@ -105,7 +111,7 @@ func (m *audienceMenu) propose(kind proposal, target *player.Player) {
 	case answer.accepted:
 		commit()
 	case answer.gold > 0 || answer.spell.Valid():
-		m.question(m.prompts.Request(answer.gold, answer.spell.Name, dice.IntN))
+		m.question(m.prompts.RequestLine(answer.gold, answer.spell.Name, dice.IntN))
 		options := m.prompts.Options()
 		m.AddItem(options.Agree, true, commit)
 		if answer.spell.Valid() && scale.HD {
@@ -210,7 +216,7 @@ func (m *audienceMenu) trade() {
 							if traded {
 								m.main()
 							} else {
-								m.pause("That exchange is no longer possible.", m.main, false)
+								m.pause(dialogue.Line{Text: "That exchange is no longer possible."}, m.main, false)
 							}
 						})
 						m.addExit("Decline", choose)

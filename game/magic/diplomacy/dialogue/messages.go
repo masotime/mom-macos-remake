@@ -4,6 +4,7 @@ package dialogue
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
 	"strconv"
@@ -121,12 +122,26 @@ func (a Archive) count(group Group) int {
 	return count
 }
 
-// Text is called once on entering a page, never when drawing it. An empty
-// result asks the caller for its safe fallback (missing data or context).
+// Line is one audience page. Cue identifies the unexpanded record so that
+// changing a spell, city or player name doesn't change the take. An empty
+// cue leaves the page silent (for example, a confirmation by the player).
+type Line struct {
+	Text            string
+	Cue             string
+	AddressesPlayer bool
+	NamesSpeaker    bool
+}
+
 func (a Archive) Text(m Message, c Context, roll func(int) int) string {
+	return a.Choose(m, c, roll).Text
+}
+
+// Choose rolls once for both the displayed words and the recording.
+// Missing text or context asks the caller for its safe fallback.
+func (a Archive) Choose(m Message, c Context, roll func(int) int) Line {
 	count := a.count(m.Group)
 	if count == 0 {
-		return ""
+		return Line{}
 	}
 	index := roll(count)
 	// In a two-wizard game 1.31 subtracts two from the one-based
@@ -138,7 +153,7 @@ func (a Archive) Text(m Message, c Context, roll func(int) int) string {
 	record := a.records[start : start+width]
 	end := bytes.IndexByte(record, 0)
 	if end <= 0 {
-		return ""
+		return Line{}
 	}
 	var out strings.Builder
 	out.Grow(end)
@@ -149,11 +164,20 @@ func (a Archive) Text(m Message, c Context, roll func(int) int) string {
 		}
 		value := m.expand(b, c)
 		if value == "" {
-			return ""
+			return Line{}
 		}
 		out.WriteString(value)
 	}
-	return out.String()
+	// Do not play a stock line over a translation or a modded record
+	// that happens to use the same group and variant number.
+	record = record[:end]
+	sum := sha256.Sum256(record)
+	return Line{
+		Text:            out.String(),
+		Cue:             fmt.Sprintf("%02d.%02d-%x", m.Group, index+1, sum[:8]),
+		AddressesPlayer: bytes.IndexByte(record, 0x80) >= 0,
+		NamesSpeaker:    bytes.IndexByte(record, 0x81) >= 0,
+	}
 }
 
 func treatyName(t data.TreatyType) string {
